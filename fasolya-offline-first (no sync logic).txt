@@ -27,6 +27,14 @@ All the tables exists on both, local and cloud, never remove any of them and res
 If you must create a new table, follow my structure exactly.
 
 
+
+------
+instructions:
+-like the senior dev who gets paged when it breaks: it reads the code your change touches, not just the diff, and checks bugs, security, real load, missing tests, speed, and what to cut. Each finding says what the code does, what goes wrong, how to fix it, and what happens if you don't.
+-runs the same checks on the whole repo. It maps the code first: entry points, how data moves, what load the project expects. Then it ranks what it finds and tells you what to fix first. The old audit only listed what to delete.
+-always choose the lest complex approach top go with yet most efficient plan, do not over complicate things.
+
+
 -------
 CURRENCY RULE: id_currency is NOT NULL on reservation_transaction,
 invoice_transaction, add_take_money, expenditure.
@@ -794,29 +802,67 @@ product, booking, join_table, Log)
 -------
 
 
-Trigger — block all transactions on discharged reservations (BEFORE INSERT):
+Trigger — block bill-changing transactions on discharged reservations (BEFORE INSERT):
 
   trg_reservation_transaction_block_on_discharged
     Fires: BEFORE INSERT ON reservation_transaction FOR EACH ROW
+
+    -- Step 1: find the EFFECTIVE type and reservation.
+    -- A reversal row arrives with type / id_reservation not yet filled
+    -- (the reversal-fill trigger may run after this one), so read them
+    -- from the ORIGINAL row. This makes the result independent of
+    -- trigger firing order.
+    IF NEW.id_reversed_transaction IS NOT NULL THEN
+      SELECT t.type, t.id_reservation
+        INTO v_type, v_reservation
+        FROM reservation_transaction t
+       WHERE t.id_business = NEW.id_business
+         AND t.id          = NEW.id_reversed_transaction;
+    ELSE
+      v_type        := NEW.type;
+      v_reservation := NEW.id_reservation;
+    END IF;
+
+    -- Step 2: debt_payment is NOT part of the bill's math
+    -- (unpaid = final_total - SUM(payment, refund, write_off, debt)).
+    -- It only reduces what a business_customer owes, so it is allowed
+    -- on a closed bill. Its own overpay trigger (customer-level debt
+    -- check) still applies.
+    IF v_type = 'debt_payment' THEN
+      RETURN NEW;
+    END IF;
+
+    -- Step 3: every other type is blocked on a discharged reservation.
     IF EXISTS (SELECT 1 FROM Reservation
                WHERE id_business = NEW.id_business
-                 AND id = NEW.id_reservation
+                 AND id = v_reservation
                  AND is_discharged = true)
     THEN
       RAISE EXCEPTION
         'cannot insert a % transaction on discharged reservation %.%',
-        NEW.type, NEW.id_business, NEW.id_reservation
+        v_type, NEW.id_business, v_reservation
         USING ERRCODE = 'check_violation',
               HINT    = 'A discharged bill is closed. Corrections require a '
                         'new adjustment workflow (not yet implemented).';
     END IF;
 
-    Why this must block ALL types, including refund and reversal:
+    Why this blocks payment, refund, write_off, debt and their reversals:
       Once discharged, the invariant "paid >= final_total" is locked in.
-      Any INSERT that reduces paid breaks it. Any INSERT that increases
-      paid is impossible (overpay trigger already rejects). So the ONLY
-      consistent rule is: no INSERT at all. Refunds on closed bills must
-      go through a separate adjustment ledger, not this one.
+      Any INSERT of these types that reduces paid breaks it. Any INSERT
+      that increases paid is impossible (overpay trigger already rejects).
+      So for these types the ONLY consistent rule is: no INSERT at all.
+      Refunds on closed bills must go through a separate adjustment
+      ledger, not this one.
+
+    Why debt_payment is the exception:
+      debt_payment is not in the bill's unpaid formula, so it cannot
+      break "paid >= final_total". A customer takes debt at close_bill
+      (type='debt', bill discharged), then pays it days later
+      (type='debt_payment' on the same id_reservation). Blocking it would
+      make every debt permanently unpayable. Safety comes from the
+      debt_payment overpay trigger (customer total_debt check) and from
+      fn_recompute_reservation_is_paid_on_ledger, which already skips
+      discharged bills.
 
 Trigger — validate base-currency conversion (BEFORE INSERT):
 
@@ -876,7 +922,7 @@ CHECK (
 
 UNIQUE (id_reversed_transaction)   -- a row can be cancelled only once
 
-DELETE is blocked by trg_reservation_transaction_immutable → fn_raise_immutable.
+UPDATE and DELETE are blocked by trg_reservation_transaction_immutable → fn_raise_immutable.
 Corrections are new rows with id_reversed_transaction set.
 
 
@@ -1234,6 +1280,9 @@ PRIMARY KEY (id_business, id, created_at)   -- partition-safe composite
 CHECK (id_staff IS NULL OR id_customer IS NULL)   -- not both. If both are null, the system (trigger or cron job) made the change
 CHECK (details IS NOT NULL)   -- all three actions require details, no need to enumerate
 
+UPDATE and DELETE are blocked by trg_log_immutable → fn_raise_immutable.
+Corrections are new rows.
+
 INDEX (id_business, table_name, record_id)
 ----------
 
@@ -1317,6 +1366,8 @@ product_price_history (immutable log, append-only, never edited or deleted):
 -changed_at (timestamp)
 
 PRIMARY KEY (id_business, id)
+
+UPDATE and DELETE are blocked by trg_product_price_history_immutable → fn_raise_immutable.
 
 Trigger on product_price (INSERT or UPDATE):
   INSERT INTO product_price_history (id_business, id_product, price, id_staff, changed_at)
@@ -1489,7 +1540,7 @@ CHECK (
   -- the net outflow: quantity − SUM = item_left.
 
 
-DELETE is blocked by trg_product_finish_movement_immutable → fn_raise_immutable.
+UPDATE and DELETE are blocked by trg_product_finish_movement_immutable → fn_raise_immutable.
 Corrections are new rows with id_reversed_movement set.
 
 UNIQUE (id_reversed_movement)   -- a row can be cancelled only once
@@ -1947,7 +1998,7 @@ Trigger — validate base-currency conversion (BEFORE INSERT):
     -- the original × -1 by the reversal trigger, already validated.
 
 
-DELETE is blocked by trg_invoice_transaction_immutable → fn_raise_immutable.
+UPDATE and DELETE are blocked by trg_invoice_transaction_immutable → fn_raise_immutable.
 Corrections are new rows with id_reversed_transaction set.
 
 Triggers:
@@ -2120,7 +2171,7 @@ UNIQUE (id_reversed_transaction)
 CHECK (id_staff_receiver IS NOT NULL OR id_supplier IS NOT NULL OR recipient_name IS NOT NULL)
 CHECK (NOT (id_staff_receiver IS NOT NULL AND id_supplier IS NOT NULL))
 
-DELETE is blocked by trg_expenditure_immutable → fn_raise_immutable.
+UPDATE and DELETE are blocked by trg_expenditure_immutable → fn_raise_immutable.
 Corrections are new rows with id_reversed_transaction set.
 
 Trigger — validate base-currency conversion (BEFORE INSERT):
@@ -2163,7 +2214,7 @@ add_take_money: (immutable ledger: rows are never edited or deleted, corrections
 CHECK (amount <> 0)
 UNIQUE (id_reversed_transaction)   -- a row can be cancelled only once
 
-DELETE is blocked by trg_add_take_money_immutable → fn_raise_immutable.
+UPDATE and DELETE are blocked by trg_add_take_money_immutable → fn_raise_immutable.
 Corrections are new rows with id_reversed_transaction set.
 
 Trigger — validate base-currency conversion (BEFORE INSERT):
@@ -2318,6 +2369,8 @@ exchange_rate_history (immutable log, append-only, never edited or deleted):
 
 PRIMARY KEY (id_business, id)
 
+UPDATE and DELETE are blocked by trg_exchange_rate_history_immutable → fn_raise_immutable.
+
 Trigger on exchange_rate (INSERT or UPDATE):
   INSERT INTO exchange_rate_history (id_business, id_currency_from, id_currency_to, rate, id_staff, changed_at)
   VALUES (NEW.id_business, NEW.id_currency_from, NEW.id_currency_to, NEW.rate, NEW.updated_by_staff, now())
@@ -2443,15 +2496,28 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
         - SUM(expenditure.amount_in_base_currency WHERE id_currency = C)
         - SUM(invoice_transaction.amount_in_base_currency WHERE type IN ('payment','refund') AND id_currency = C)
   debt = SUM(business_supplier_summary.total_due_base WHERE id_currency = C)
-  customer_debt = SUM(reservation_transaction.amount_in_base_currency WHERE type IN ('debt','debt_payment') AND id_currency = C)
+  customer_debt = SUM(reservation_transaction.amount_in_base_currency WHERE type = 'debt' AND id_currency = C)
+                - SUM(reservation_transaction.amount_in_base_currency WHERE type = 'debt_payment' AND id_currency = C)
+  -- must be identical to fn_business_summary_recompute. debt_payment is
+  -- stored positive, so it is SUBTRACTED, never added.
 
 -----------------------------------------------------------------------------
         3. Supplier Summary Reconciliation (`business_supplier_summary`)
 -----------------------------------------------------------------------------
 - Function Name: `reconcile_supplier_summaries(p_id_business bigint)`
 - Logic:
-    - Recalculates total due per supplier per currency by summing active invoices minus transaction ledgers (`invoice_transaction`).
-    - Updates `business_supplier_summary.total_due` to ensure absolute parity with supplier ledgers.
+    - Recalculates BOTH columns per supplier per currency, using exactly
+      the formulas in fn_supplier_summary_recompute:
+        total_due_base = SUM(Invoice.final_total_base)
+                       - SUM(invoice_transaction.amount_in_base_currency
+                             WHERE type IN ('payment','refund','write_off'))
+        total_due      = SUM(Invoice.final_total)
+                       - SUM(payments converted to the invoice currency)
+    - Updates BOTH business_supplier_summary.total_due AND total_due_base.
+    - RUN ORDER: reconcile_product_inventory, then
+      reconcile_supplier_summaries, THEN reconcile_business_summary.
+      business_summary.debt reads total_due_base, so the supplier
+      summaries must be correct before it is rebuilt.
 
 
 
@@ -3251,7 +3317,7 @@ INDEX (id_business, status, attempts)
                                               -- SYNC RULES Rule 5)
 
 Enqueue trigger— every SYNCED table (PUSH and BOTH categories) gets
-this AFTER INSERT OR UPDATE. Two explicit exclusions:
+this AFTER INSERT OR UPDATE. Three explicit exclusions:
 
   - `reservation_order_pending` — not covered by any sync mechanism.
     Never enters sync_queue.
@@ -3260,19 +3326,19 @@ this AFTER INSERT OR UPDATE. Two explicit exclusions:
     by the migration script directly. Never enters sync_queue.
   - `sync_queue`, `business_sync` — sync infrastructure. Never
     enter sync_queue.
-  - `business_summary`, `business_supplier_summary` — caches
-    recomputed by trigger on both sides from the same synced
-    ledgers. Never enter sync_queue.
 
-  Implementation: put a WHEN clause on the trigger creation so these
-  two tables never receive the trigger:
+
+  Implementation: put a WHEN clause on the trigger creation so the
+  excluded tables never receive the trigger:
     CREATE TRIGGER trg_<table>_sync_enqueue
       AFTER INSERT OR UPDATE ON <table>
       FOR EACH ROW
-      WHEN (TG_TABLE_NAME NOT IN ('reservation_order_pending','Business'))
+      WHEN (TG_TABLE_NAME NOT IN
+            ('reservation_order_pending','Business',
+             'sync_queue','business_sync'))
       EXECUTE FUNCTION fn_sync_enqueue();
   Or (cleaner) create the trigger only on the tables in the SYNCED list;
-  never create it on Business or reservation_order_pending.
+  never create it on the excluded tables.
 
 Every SYNCED table gets this AFTER INSERT OR UPDATE:
 
@@ -4603,17 +4669,21 @@ Removed from place_order_line:
 Ledger immutability guards
 -----------------------------------------------------------------------------
 
-The 5 ledger tables (reservation_transaction, invoice_transaction,
-product_finish_movement, add_take_money, expenditure) are documented as
-append-only. The following trigger function enforces it in the database —
-a DELETE raises instead of silently erasing money.
+Eight append-only tables are documented in this schema:
+  - The 5 money ledgers: reservation_transaction, invoice_transaction,
+    product_finish_movement, add_take_money, expenditure.
+  - The 3 history/audit logs: Log, product_price_history,
+    exchange_rate_history.
+All eight reject UPDATE and DELETE. The following trigger function
+enforces it in the database — a write raises instead of silently
+corrupting or erasing history.
 
 fn_raise_immutable
   RETURNS TRIGGER LANGUAGE plpgsql AS $$
   BEGIN
     RAISE EXCEPTION
-      '% is append-only: insert a reversal row instead of deleting',
-      TG_TABLE_NAME
+      '% is append-only: % is not allowed. Insert a reversal row instead.',
+      TG_TABLE_NAME, TG_OP
       USING ERRCODE = 'check_violation',
             HINT    = 'Use cancel_transaction / cancel_movement / reversal row.';
   END $$;
@@ -4621,14 +4691,29 @@ fn_raise_immutable
 Each of the 5 ledgers gets:
 
   CREATE TRIGGER trg_<table>_immutable
-    BEFORE DELETE ON <table>
+    BEFORE UPDATE OR DELETE ON <table>
     FOR EACH ROW EXECUTE FUNCTION fn_raise_immutable();
 
-UPDATE is allowed on these tables ONLY to fill reversal fields (the existing
-reversal-fill triggers). The app and functions never update ledger rows after
-insert — that is enforced by discipline, not by trigger, because the reversal
-triggers need UPDATE to fill amount_in_base_currency on the reversal row
-before INSERT completes.
+The 3 append-only history/audit tables get the same guard, explicitly:
+
+  CREATE TRIGGER trg_log_immutable
+    BEFORE UPDATE OR DELETE ON Log
+    FOR EACH ROW EXECUTE FUNCTION fn_raise_immutable();
+
+  CREATE TRIGGER trg_product_price_history_immutable
+    BEFORE UPDATE OR DELETE ON product_price_history
+    FOR EACH ROW EXECUTE FUNCTION fn_raise_immutable();
+
+  CREATE TRIGGER trg_exchange_rate_history_immutable
+    BEFORE UPDATE OR DELETE ON exchange_rate_history
+    FOR EACH ROW EXECUTE FUNCTION fn_raise_immutable();
+
+Reversal rows are filled by a BEFORE INSERT trigger that assigns fields on
+NEW before the row is written. No UPDATE statement is ever issued on any
+ledger row — not by the app, not by any function. The BEFORE UPDATE OR DELETE
+trigger above enforces this in the database: any attempt to edit a ledger
+row raises 'append-only: UPDATE is not allowed' and the whole transaction
+rolls back. Corrections remain new reversal rows.
 
 -----------------------------------------------------------------------------
 Overpay trigger
