@@ -1,0 +1,6 @@
+
+All images will be stored locally, then synced to the cloud on supabase.
+
+When the app is logged in try to find out what is not synced if the database is empty.
+
+
