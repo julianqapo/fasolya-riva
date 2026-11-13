@@ -120,7 +120,12 @@ WRITE-FLOW RULE:
                                 fn_reservation_sync_is_paid both recompute automatically.
                                 Never call DELETE and never call cancel_movement on a
                                 sold movement separately — that would double-reverse.)
-    place_order_line        → lock product_finish batches (FEFO/FIFO), split, insert reservation_order,
+    place_order_line        → FIRST: check if the parent Reservation has
+                              is_discharged = true. If yes, raise
+                              'cannot add order line to discharged reservation %.%'
+                              and return before doing anything else. A discharged
+                              bill is closed — no new lines, ever.
+                              Then: lock product_finish batches (FEFO/FIFO), split, insert reservation_order,
                               insert one product_finish_movement (type='sold') per split part,
                               with id_reservation_order = the reservation_order row just inserted.
                               reservation_order.price_buy := pf.cost_base (always base currency).
