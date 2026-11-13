@@ -44,6 +44,9 @@ syncing from cloud to the local should also be smooth, becuase no difference in 
 
 synce table will have counter auto increment to ensure everything goes in the right order, and there will never be skipped records, fialure will only happen if. there is an internet outage, if the record was inserted to the local, then it must be inserted to the cloud with no issue becuase they are both identical.
 there is no scenario were the sync could go wrong since both local and cloud are always identical and the schema never changes. they never disagree on anything.
+
+the business will go in lockdown mode, when there is 100 or less records in the (sync_queue) that their status == pending.
+
 ---
 
 -------
@@ -452,7 +455,7 @@ Staff:
 -email (nullable. cloud login via Supabase Auth. NULL if offline-only)
 -username (nullable. POS login. NULL if cloud-only)
 -password_hash (nullable. bcrypt. NEVER plaintext. only used for POS login. NULL if cloud-only)
--is_admin (to give the admin previladge permission
+-is_admin (to give the admin previladge permission)
 -is_active
 -is_deleted
 -created_at
@@ -462,9 +465,6 @@ UNIQUE (id_business, username) WHERE username IS NOT NULL
 UNIQUE (id_business, email) WHERE email IS NOT NULL
 UNIQUE (email) WHERE is_active = true AND is_deleted = false
   -- one staff can only be active at ONE restaurant at a time
-
-
-
 
 
 
@@ -530,6 +530,10 @@ access_list:
 -id
 -name #json type, because it will contain multiple languages {ar, en, kr}
 PRIMARY KEY (id)
+
+--------
+create a function that will check permission if the user staff have the right permission, it will return true, and allow the action, otherwise, raise an error to block that action.
+the function will take one input (section_trying_to_access), and it will search in (access_permission) to find out if the user has that permision or not.
 
 ---------
 
@@ -604,7 +608,7 @@ CHECK (
   -- if linked to a Customer, don't also store duplicate name/phone
 -----------
 
-#activate realtime database for this table
+#activate realtime database for this table 
 Reservation:
 -id
 -id_business
@@ -1094,6 +1098,8 @@ Note:  id_table_restaurant is not on this table on purpose.
 # those who join a table at a restaurant or place an online order, (if in person, for restaurant business type, it will be used as table join)
 I think this table will only be used for dine-in and there is no need to include delivery in it, let us discuss.
 Maybe activate realtime database for this table
+activate realtime, this table also writes on the cloud, the local never writes on it, only when discharging a reservation (closing reservation) and that is done by trigger function.
+why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
 join_table:
 -id
 -id_business
@@ -1103,7 +1109,7 @@ join_table:
 -created_at
 -discharged_at
 
-PRIMARY KEY (id_business, id)
+PRIMARY KEY (id_business, id) this will be the qr code they need to scan with their camera to join the reservation.
 
 UNIQUE (id_business, id_customer) WHERE is_discharged = false
   -- a customer can only be at ONE active table at a time.
@@ -2652,6 +2658,12 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 -----------------------------------------------------------------------------
         system_error_log Table Definition
 -----------------------------------------------------------------------------
+
+system_error_log_counter:
+-id
+-id_business
+-counter
+
 system_error_log:
 -id (bigint, primary key, auto-increment)
 -id_business (bigint, nullable. Associated tenant if the error is tenant-scoped)
@@ -2673,6 +2685,15 @@ system_error_log:
 -severity (ENUM: 'info', 'warning', 'critical')
 -is_resolved (boolean, default false)
 -created_at (timestamp, default now())
+-is_synced (this will let us know wether the record was synced or not)
+-id_system_error_log_counter (this counter will let is know the order of errors, each business starts from 1, this will let us know if there is somthing missing. for example if the cloud only 
+recerived 4, 10, which means we have 5-9 missing records in between)
+
+this table will exists on the local as well, this table will have its own sync queue, becuase the synce_queue table is only syncing business data, in case something wrong with that sync, we want this table to comntinue syncing so we 
+candebug the issue and know exactly what it is, and this sync not blocked by business sync
+
+
+
 
 -----------------------------------------------------------------------------
         Logging Helper Function & Trigger Pattern
@@ -2694,7 +2715,7 @@ system_error_log:
 
 
 #############################################################################
-        DEPLOYMENT MODES & SYNC ARCHITECTURE
+        DEPLOYMENT MODES 
 #############################################################################
 
 THE INVARIANT — ONE SERVER PER BUSINESS
@@ -2811,25 +2832,11 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
         retrying with backoff until connectivity returns, then
         succeeds automatically. No intervention.
 
-    (b) SYNC_WRITER CREDENTIALS INVALID. Rotated password, expired
-        token, dropped role, revoked RLS policy for the sync user.
-        Every push fails auth. The row keeps retrying forever.
-        Admin fixes credentials when they notice; the moment the
-        credentials are valid, the next scheduled retry succeeds
-        on its own.
-
-    (c) CLOUD DISK FULL OR QUOTA HIT. Disk full, row / table size
+    (b) CLOUD DISK FULL OR QUOTA HIT. Disk full, row / table size
         limit reached. INSERT rejected until space is freed. The
         row keeps retrying forever. Admin frees space; the next
         scheduled retry succeeds on its own.
 
-    (d) GENUINELY CORRUPT ROW THAT SHOULDN'T EXIST. A bug, a manual
-        superuser write, a stored function that bypassed a guard,
-        produced data the app's own rules would never produce. No
-        retry will ever succeed. The row stays pending forever,
-        retries every backoff interval, and shows up in health
-        alerts. Admin fixes the source row when convenient; the
-        next scheduled retry succeeds on its own.
 
   That is the entire list. No FK, no unique, no check, no schema
   drift. Those cannot fire under Rules 1–4.
@@ -2850,7 +2857,9 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
     These are data / schema problems. Retrying the same payload will
     never succeed. After 12 attempts (~1 hour at the 5-minute
     permanent-error backoff), the row transitions to status = 'failed',
-    next_attempt_at is set to NULL (so the cron skips it forever), and
+    next_attempt_at is set to NULL (so the cron skips it forever), 
+    and the sync process teminates perminantly stops, till it is manually resume again, and the restaurant turn to normal mode, and resume functionality, even if there is 100 or less in the sync_queue.
+    and
     a system_error_log row is written:
 
       error_source    = 'sync'
@@ -2877,54 +2886,9 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
     SQLSTATE '40001'    — serialization failure
     Any unrecognised SQLSTATE
 
-    These are infrastructure problems. The payload is fine; the pipe
-    is closed. Failing a transient row would DROP a valid write and
-    desync the cloud — worse than any stuck-queue symptom. These rows
-    therefore retry indefinitely with exponential backoff (cap: 1
-    hour), and self-heal on their own the moment the infrastructure
-    recovers.
 
-  NO OPERATOR ACTION is ever needed for a transient failure — it
-  clears itself. Manual retry exists ONLY for the 'failed' terminal
-  state, which only permanent-class errors can reach.
 
-  MANUAL RETRY — fn_retry_failed_sync(p_sync_queue_id bigint)
 
-    Refetches the source row's CURRENT state and creates a fresh
-    pending row from it. Does NOT reuse the stored payload in the
-    failed row, because:
-
-      If the source row changed after the failure and a newer pending
-      row already succeeded, the stored payload is stale. Pushing it
-      would overwrite current cloud data with old data. Refetching
-      guarantees the retry pushes the row's current value.
-
-    The failed row is marked 'completed' with note
-    "superseded by manual retry at <ts>" and stays as history
-    (purged after 30 days). A new row (new id) is inserted with the
-    fresh payload and status='pending'.
-
-    If the source row no longer exists (hard-deleted by a superuser,
-    should not normally happen), the failed row is marked 'completed'
-    with note "source row no longer exists" and nothing is enqueued.
-
-    Every manual retry writes a system_error_log row:
-      error_source = 'sync', error_code = 'SYNC_MANUAL_RETRY',
-      severity = 'info'.
-
-  BULK RETRY — fn_retry_all_failed_sync(p_id_business bigint)
-
-    Loops over every status='failed' row for the business and calls
-    fn_retry_failed_sync() on each. Returns {status, message, data}
-    with counts (total / ok / errored).
-
-  HEALTH CHECK — sync_failed_rows_check (runs every 15 min)
-
-    Any rows still in status='failed' fire a critical alert into
-    system_error_log (deduped per business per hour, same pattern as
-    SYNC_STUCK_ROWS). This makes terminal failures VISIBLE so an
-    operator knows to call the bulk retry once the underlying source
-    data has been fixed.
 
 -----------------------------------------------------------------------------
 MODE A — HYBRID (local server is source of truth)
