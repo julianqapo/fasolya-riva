@@ -385,24 +385,28 @@ Trigger:
       C — AFTER INSERT OR UPDATE OR DELETE ON invoice_transaction
       D — AFTER INSERT OR UPDATE OR DELETE ON add_take_money
       E — AFTER INSERT OR UPDATE OR DELETE ON expenditure
-    Body:
-      Resolve target (id_business, id_currency).
-      LOCK business_summary row FOR UPDATE.
-      v_balance :=
-          SUM(reservation_transaction.amount_in_base_currency
-              WHERE type IN ('payment','refund','debt_payment') AND id_currency = target)
-        + SUM(add_take_money.amount_in_base_currency WHERE id_currency = target)
-        − SUM(expenditure.amount_in_base_currency    WHERE id_currency = target)
-        − SUM(invoice_transaction.amount_in_base_currency
-              WHERE type IN ('payment','refund') AND id_currency = target)
-      v_debt := SUM(business_supplier_summary.total_due_base
-                    WHERE id_currency = target)
-      v_customer_debt :=
-          SUM(reservation_transaction.amount_in_base_currency WHERE type='debt'     AND id_currency = target)
-        − SUM(reservation_transaction.amount_in_base_currency WHERE type='debt_payment' AND id_currency = target)
-      UPDATE business_summary
-         SET balance = v_balance, debt = v_debt, customer_debt = v_customer_debt
-        WHERE id_business = target_biz AND id_currency = target_currency
+      Body
+      Resolve target idbusiness, idcurrency.
+      LOCK businesssummary row FOR UPDATE.
+      -- Native currency cash in drawer: must sum native amount, NOT amountinbasecurrency
+      vbalance = COALESCE(SUM(rt.amount), 0) FROM reservationtransaction rt
+                WHERE rt.idbusiness = targetbiz AND rt.idcurrency = target AND rt.type IN (payment,refund,debtpayment)
+              + COALESCE(SUM(atm.amount), 0) FROM addtakemoney atm
+                WHERE atm.idbusiness = targetbiz AND atm.idcurrency = target
+              - COALESCE(SUM(e.amount), 0) FROM expenditure e
+                WHERE e.idbusiness = targetbiz AND e.idcurrency = target
+              - COALESCE(SUM(it.amount), 0) FROM invoicetransaction it
+                WHERE it.idbusiness = targetbiz AND it.idcurrency = target AND it.type IN (payment,refund)
+      -- Supplier debt is denominated in invoice currency (target)
+      vdebt = COALESCE(SUM(bss.totaldue), 0) FROM businesssuppliersummary bss
+              WHERE bss.idbusiness = targetbiz AND bss.idcurrency = target
+      -- Customer debt in this native currency
+      vcustomerdebt = COALESCE(SUM(rt.amount), 0) FROM reservationtransaction rt
+                      WHERE rt.idbusiness = targetbiz AND rt.idcurrency = target AND rt.type = debt
+                    - COALESCE(SUM(rt.amount), 0) FROM reservationtransaction rt
+                      WHERE rt.idbusiness = targetbiz AND rt.idcurrency = target AND rt.type = debtpayment
+      UPDATE businesssummary SET balance = vbalance, debt = vdebt, customerdebt = vcustomerdebt
+      WHERE idbusiness = targetbiz AND idcurrency = targetcurrency
 
 Trigger:
 
@@ -2471,14 +2475,14 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 - Logic:
     - Rebuilds financial cache values by querying source-of-truth ledgers (`reservation_transaction`, `invoice_transaction`):
         - Recalculates total balance, outstanding business debt, and customer debt totals from immutable ledgers.
-        - Updates one `business_summary` row per `(id_business, id_currency)`:
-  balance = SUM(reservation_transaction.amount_in_base_currency WHERE type IN ('payment','refund','debt_payment') AND id_currency = C)
-        + SUM(add_take_money.amount_in_base_currency WHERE id_currency = C)
-        - SUM(expenditure.amount_in_base_currency WHERE id_currency = C)
-        - SUM(invoice_transaction.amount_in_base_currency WHERE type IN ('payment','refund') AND id_currency = C)
-  debt = SUM(business_supplier_summary.total_due_base WHERE id_currency = C)
-  customer_debt = SUM(reservation_transaction.amount_in_base_currency WHERE type = 'debt' AND id_currency = C)
-                - SUM(reservation_transaction.amount_in_base_currency WHERE type = 'debt_payment' AND id_currency = C)
+        - Updates one businesssummary row per (idbusiness, idcurrency)
+  balance = COALESCE(SUM(reservationtransaction.amount), 0) WHERE type IN (payment,refund,debtpayment) AND idcurrency = C
+          + COALESCE(SUM(addtakemoney.amount), 0) WHERE idcurrency = C
+          - COALESCE(SUM(expenditure.amount), 0) WHERE idcurrency = C
+          - COALESCE(SUM(invoicetransaction.amount), 0) WHERE type IN (payment,refund) AND idcurrency = C
+  debt = COALESCE(SUM(businesssuppliersummary.totaldue), 0) WHERE idcurrency = C
+  customerdebt = COALESCE(SUM(reservationtransaction.amount), 0) WHERE type = debt AND idcurrency = C
+               - COALESCE(SUM(reservationtransaction.amount), 0) WHERE type = debtpayment AND idcurrency = C
   -- must be identical to fn_business_summary_recompute. debt_payment is
   -- stored positive, so it is SUBTRACTED, never added.
 
