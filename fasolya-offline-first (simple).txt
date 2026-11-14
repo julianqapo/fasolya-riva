@@ -45,7 +45,7 @@ syncing from cloud to the local should also be smooth, becuase no difference in 
 synce table will have counter auto increment to ensure everything goes in the right order, and there will never be skipped records, fialure will only happen if. there is an internet outage, if the record was inserted to the local, then it must be inserted to the cloud with no issue becuase they are both identical.
 there is no scenario were the sync could go wrong since both local and cloud are always identical and the schema never changes. they never disagree on anything.
 
-the business will go in lockdown mode, when there is 100 or less records in the (sync_queue) that their status == pending.
+LOCKDOWN APPLIES ONLY DURING A MODE SWITCH (hybrid to cloud), never in normal operation. A short internet outage with a few pending rows never locks the business. See SYNC BARRIER.
 
 ---
 
@@ -296,6 +296,7 @@ business_sync:
                                    Auto-created by
                                    trg_business_create_sync_state when
                                    the Business row is inserted.)
+-switch_requested_to              (varchar, nullable. 'cloud' while the owner has requested a switch from hybrid to cloud and the drain is in progress. NULL otherwise. See SYNC BARRIER.)
 -is_lockdown_mode                 (boolean, NOT NULL, default false.
                                    THE lock flag. Read by
                                    fn_block_on_lockdown on every local
@@ -2992,9 +2993,12 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
 -----------------------------------------------------------------------------
 SYNC LOCK GUARD — role-based REVOKE (all synced tables, both modes)
 -----------------------------------------------------------------------------
-as there is more tha 100 in the sync_queue, then the business keeps operating, but when it drops to less than sync_queue, the business now is on is_lockdown_mode = true,
-to prevent any race on inserting new row to the queue, by stoping any operation on the restaurant, till the sync is done.
-once the sync is done, it will flip the business.sync_type = cloud, the remove the lockdown_mode and the business can resume the work back again.
+SYNC BARRIER (state machine for a mode switch from hybrid to cloud, the only time lockdown is used):
+1. The owner requests the switch. The request is stored in business_sync.switch_requested_to = 'cloud'. Nothing is locked, sync_type and done_sync do not change yet, and the business keeps operating while the worker drains sync_queue.
+2. When the number of 'pending' rows is 100 or fewer, the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start), and changes business.sync_type to 'cloud'. The existing trigger then sets done_sync = false. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
+3. While locked, the worker keeps draining. Each time the pending count goes down, it updates lockdown_last_progress_at and lockdown_last_progress_count.
+4. When no 'pending' or 'in_progress' rows are left, the cloud becomes the source of truth: is_lockdown_mode = false, done_sync = true, switch_requested_to = NULL, consecutive_failed_lockdowns = 0. The business resumes working on the cloud.
+5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.
 
 -----------------------------------------------------------------------------
 CONFLICT HANDLING (Mode A only)
