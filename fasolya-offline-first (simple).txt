@@ -2818,7 +2818,19 @@ RULE 4 — SCHEMA IS IDENTICAL ON BOTH SIDES. ALWAYS.
   Removing or renaming a column is not supported. If it becomes
   necessary, it follows the same dual-deploy discipline, with a
   transition period. Not a sync problem — a deployment discipline.
-Policy depends on table type, see below.
+
+  SCHEMA DEPLOYMENT RULE (closed decision, do not re-open as an issue):
+    - The per-table SQL files are the single source of truth for the
+      schema.
+    - Every schema change is applied to the CLOUD FIRST.
+    - Only after the cloud has the change is the update published.
+      Each local server then pulls the update and applies the same
+      migrations.
+    - Therefore the cloud schema is always the same as or newer than
+      any local schema. A local server can never hold a column or
+      table that the cloud does not have, so a sync push can never
+      meet an unknown column. Schema mismatch is not a sync failure
+      mode and needs no handling in the sync code.
 
 RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
 
