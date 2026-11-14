@@ -2792,6 +2792,18 @@ The cloud never recalculates, never adds its own history, log or movement rows, 
   already accepted under identical rules. That is not possible unless
   the schema or constraints have diverged — see RULE 4.
 
+  BAD ROWS NEVER ENTER THE QUEUE (closed decision, do not re-open as
+  an issue): the enqueue trigger runs in the same transaction as the
+  source write. If the local database rejects a row (constraint,
+  trigger, check), the write rolls back and nothing is queued. A row
+  in sync_queue was therefore already accepted by the local database
+  and is valid by definition. Since sync pushes skip triggers (see
+  SYNC PUSH SESSION RULE) and the cloud schema is always the same or
+  newer than local (see SCHEMA DEPLOYMENT RULE), the only reasons a
+  push can fail are infrastructure ones: network, disk, credentials.
+  Sync stops on a permanently failing row only as a safety net for
+  real software bugs, never for bad data.
+
 RULE 4 — SCHEMA IS IDENTICAL ON BOTH SIDES. ALWAYS.
 
   Local and cloud run the same schema, at all times. Schema changes
