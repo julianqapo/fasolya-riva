@@ -158,7 +158,7 @@ WRITE-FLOW RULE:
                                 4. set all reservation_order.is_done = true
                                    WHERE id_reservation = ? AND is_deleted = false
                                    (deleted lines are not "done" — they were cancelled)
-                                5. set all join_table.is_discharged = true for this reservation
+                                5. Mode B: set all join_table.is_discharged = true for this reservation. Mode A: do NOT touch join_table here (the local table is empty, join_table is cloud-created); the sync worker discharges the rows on the cloud, see JOIN TABLE OWNERSHIP RULE.
                                 6. insert Log row
                               Either the whole bill closes correctly, or nothing changes.
                               App calls close_bill (NOT discharge_reservation) when the customer leaves.
@@ -1102,7 +1102,7 @@ Note:  id_table_restaurant is not on this table on purpose.
 # those who join a table at a restaurant or place an online order, (if in person, for restaurant business type, it will be used as table join)
 I think this table will only be used for dine-in and there is no need to include delivery in it, let us discuss.
 Maybe activate realtime database for this table
-activate realtime, this table also writes on the cloud, the local never writes on it, only when discharging a reservation (closing reservation) and that is done by trigger function.
+activate realtime. JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The local copy of the table exists but stays empty. The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, close_bill does this directly on the cloud. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which sets is_discharged = true and discharged_at = now() on that reservation's join_table rows. The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
 why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
 join_table:
 -id
@@ -2772,7 +2772,7 @@ RULE 2 — ONLY THE SOURCE OF TRUTH IS WRITABLE.
   resolution, no last-writer-wins rule.
 
 RULE 3 — THE MIRROR MIRRORS IT NEVER DISAGREES. SYNC PUSH SESSION RULE: every sync push runs in its own database session with triggers turned off for that session only (session_replication_role = replica). 
-Triggers stay installed on the cloud and still run for normal cloud writes, such as customer orders or Mode B. The cloud saves exactly the row values the local server sent, including calculated columns, because every row changed by a trigger on the local server also gets its own syncqueue entry. 
+Triggers stay installed on the cloud and still run for normal cloud writes, such as customer orders or Mode B. The cloud saves exactly the row values the local server sent, including calculated columns, because every row changed by a trigger on the local server also gets its own sync_queue entry. 
 The cloud never recalculates, never adds its own history, log or movement rows, and never assigns its own invoice numbers or timestamps during a sync push. If the hosting role is not allowed to set session_replication_role, use a session setting app.sync_push = on and make every trigger except the immutability guards skip when it is on
 
   The mirror holds whatever the source-of-truth DB pushed. When a row
@@ -2956,7 +2956,7 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
 -----------------------------------------------------------------------------
 
   reservation, reservation_transaction, reservation_discount,
-  reservation_order, join_table, booking,
+    reservation_order, booking,
   invoice, invoice_transaction, invoice_discount,
   add_take_money, expenditure,
   product_finish, product_finish_movement,
@@ -2970,6 +2970,7 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
   customer_order_tracking, order_status, system_error_log,
   sync_queue, business_sync
   reservation_order_pending   (see note below — realtime only)
+  join_table                  (exists on both sides, but created ONLY by the cloud and never synced, see JOIN TABLE OWNERSHIP RULE)
 
   These are the POS's own records. The cloud stores them verbatim so
   dashboards and the PWA can read them.
@@ -3009,7 +3010,7 @@ Two policies, chosen by table type.
 
 Mutable tables (all synced tables except the append-only list below): upsert with INSERT ... ON CONFLICT (primary key) DO UPDATE. Overwriting a row with identical data changes nothing, and overwriting with newer data is the update case.
 
-Append-only tables (reservationtransaction, invoicetransaction, productfinishmovement, addtakemoney, expenditure, Log, productpricehistory, exchangeratehistory): insert with INSERT ... ON CONFLICT (primary key) DO NOTHING. These tables have BEFORE UPDATE triggers (fnraiseimmutable) that always raise. An ON CONFLICT DO UPDATE on an existing row would fire that trigger, raise a class 23 error, be classified as a permanent failure, and stop sync on a retry that should succeed. If the row already exists, it is by definition identical, so skipping it is correct.
+Append-only tables (reservation_transaction, invoice_transaction, product_finish_movement, add_take_money, expenditure, Log, product_price_history, exchange_rate_history): insert with INSERT ... ON CONFLICT (primary key) DO NOTHING. These tables have BEFORE UPDATE triggers (fn_raise_immutable) that always raise. An ON CONFLICT DO UPDATE on an existing row would fire that trigger, raise a class 23 error, be classified as a permanent failure, and stop sync on a retry that should succeed. If the row already exists, it is by definition identical, so skipping it is correct.
 
 The sync worker keeps a fixed list of append-only tables and picks the policy from it. A new append-only table must be added to this list in the same migration that creates its immutability trigger.
 
@@ -3075,10 +3076,11 @@ INDEX (id_business, status, attempts)
                                               -- SYNC RULES Rule 5)
 
 Enqueue trigger— every SYNCED table (PUSH and BOTH categories) gets
-this AFTER INSERT OR UPDATE. Three explicit exclusions:
+this AFTER INSERT OR UPDATE. Four explicit exclusions:
 
   - `reservation_order_pending` — not covered by any sync mechanism.
     Never enters sync_queue.
+  - `join_table` — created only by the cloud, never enters sync_queue.
   - `Business` — the two UPDATEs that flip sync_type / done_sync
     during migration are written by migration_runner and handled
     by the migration script directly. Never enters sync_queue.
@@ -3092,14 +3094,14 @@ this AFTER INSERT OR UPDATE. Three explicit exclusions:
       AFTER INSERT OR UPDATE ON <table>
       FOR EACH ROW
       WHEN (TG_TABLE_NAME NOT IN
-            ('reservation_order_pending','Business',
+            ('reservation_order_pending','Business','join_table',
              'sync_queue','business_sync'))
       EXECUTE FUNCTION fn_sync_enqueue();
   Or (cleaner) create the trigger only on the tables in the SYNCED list;
   never create it on the excluded tables.
 
-NO COALESCING RULE (this overrides every mention of coalescing, merging, ON CONFLICT or UPDATE on syncqueue in this document): the enqueue trigger always INSERTs a NEW syncqueue row for every INSERT or UPDATE on a synced table. 
-It never updates an existing queue row, has no ON CONFLICT clause, and there is no unique index on idbusiness, tablename, recordid. 
+NO COALESCING RULE (this overrides every mention of coalescing, merging, ON CONFLICT or UPDATE on sync_queue in this document): the enqueue trigger always INSERTs a NEW sync_queue row for every INSERT or UPDATE on a synced table. 
+It never updates an existing queue row, has no ON CONFLICT clause, and there is no unique index on (id_business, table_name, record_id).
 The queue is an exact ordered record of what happened, and each row holds the full row snapshot at that moment. 
 Every SYNCED table gets this AFTER INSERT OR UPDATE:
 
