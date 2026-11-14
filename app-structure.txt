@@ -1,0 +1,25 @@
+local app:
+they will install docker, supabase, and my app.
+it should be easy instalation for the staff.
+
+the backend will detect any printer and list it into the printer page setup, and the staff will assign each printer to a section.
+all the staff request will go to the localhost not to the cloud, when the app choose to use local first.
+
+
+-----------
+cloud app:
+they will not have to install docker, supabase.
+the only thing they need to install is a small nodejs app server, that will have a basic page automatically opens when the open the app, it will ask them to sign up.
+once signed up with token, by using the owner email, the owner will accept the session from his account from anywhere, then the token will be sent to the server, 
+they will be connected to the database, and list all the printers, then from that page, the only thing they do is assign printers, and the printer will be watching rin realtime specific table to get orders as soon as posible,
+after the server sends the requests to the printer queue, it will mark these orders as printed and write that on the cloud table. so it does not print them again.
+
+- the staff will send requests to local server, the local server will send the request to the cloud and write that record
+the server will be listening listener to the database order table (replica) and the staff will be reading from the local replica to reduce the realtime connectiosn to the server.
+
+
+----------
+all the customers will be sending request to the cloud, non will be sending to the local.
+
+----------
+for customers, if possible to reduce load on the server, if we make them first send requests to localhost, because the might be connected to the local network of the business, if not the send the request over the internet.

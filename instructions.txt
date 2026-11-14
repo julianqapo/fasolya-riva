@@ -62,3 +62,6 @@ Multi currency support.
 The app should have error handling for every case, and never fail or stuck on something.
 
 ----
+use dependency injection to make it easier to switch between different services with minor code change.
+
+----
