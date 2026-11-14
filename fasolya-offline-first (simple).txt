@@ -1311,7 +1311,7 @@ PRIMARY KEY (id_business, id)
 
 --------
 
-product_price (current price, ONE row per product — fast lookup, no sorting):
+product_price: (current price, ONE row per product — fast lookup, no sorting):
 -id
 -id_business
 -id_product
@@ -2706,7 +2706,7 @@ candebug the issue and know exactly what it is, and this sync not blocked by bus
 -----------------------------------------------------------------------------
         Reconciliation Mismatch Alerting Integration
 -----------------------------------------------------------------------------
-- Rule: Whenever a daily reconciliation function (e.g., `reconcile_business_summary` or `reconcile_product_inventory`) detects a discrepancy between the cached summary and the source-of-truth ledger:
+- Rule: Reconciliation jobs run on BOTH the local server and the cloud mirror. Because sync pushes skip triggers, these jobs are the safety net for any calculated value that did not copy correctly. Whenever a daily reconciliation function (e.g., `reconcile_business_summary` or `reconcile_product_inventory`) detects a discrepancy between the cached summary and the source-of-truth ledger:
     1. It automatically corrects the discrepancy.
     2. It inserts a record into `system_error_log` with `error_source = 'reconciliation'` and `severity = 'warning'` or 'critical'.
     3. The `error_details` JSON payload stores both the expected ledger sum and the actual corrupted cache value for auditing.
@@ -2771,13 +2771,14 @@ RULE 2 — ONLY THE SOURCE OF TRUTH IS WRITABLE.
   to defend against. This is why sync has no merge logic, no conflict
   resolution, no last-writer-wins rule.
 
-RULE 3 — THE MIRROR MIRRORS; IT NEVER DISAGREES.
+RULE 3 — THE MIRROR MIRRORS IT NEVER DISAGREES. SYNC PUSH SESSION RULE: every sync push runs in its own database session with triggers turned off for that session only (session_replication_role = replica). 
+Triggers stay installed on the cloud and still run for normal cloud writes, such as customer orders or Mode B. The cloud saves exactly the row values the local server sent, including calculated columns, because every row changed by a trigger on the local server also gets its own syncqueue entry. 
+The cloud never recalculates, never adds its own history, log or movement rows, and never assigns its own invoice numbers or timestamps during a sync push. If the hosting role is not allowed to set session_replication_role, use a session setting app.sync_push = on and make every trigger except the immutability guards skip when it is on
 
   The mirror holds whatever the source-of-truth DB pushed. When a row
   arrives at the mirror, it was already validated by every constraint
   and trigger on the source side. The mirror accepts it because the
-  mirror has the exact same schema, exact same constraints, exact same
-  triggers — it cannot reject what the source already accepted.
+  mirror has the exact same schema, exact same constraints, exact same triggers installed but not fired during sync pushes, see SYNC PUSH SESSION RULE above — it cannot reject what the source already accepted.
 
   Therefore, in steady-state operation, a sync push CANNOT fail on:
     - FK violations     (the parent was already pushed in a smaller id;
@@ -2810,14 +2811,14 @@ RULE 4 — SCHEMA IS IDENTICAL ON BOTH SIDES. ALWAYS.
     - Both sides identical.
     - The enqueue trigger's to_jsonb(NEW) includes the new column
       automatically.
-    - The push's ON CONFLICT ... SET dynamically reads columns from
+    - The push's ON CONFLICT ... SET (mutable tables only, append-only tables use DO NOTHING and need no column list) dynamically reads columns from
       information_schema — no hardcoded list to update.
     - Nothing else to change. The row flows.
 
   Removing or renaming a column is not supported. If it becomes
   necessary, it follows the same dual-deploy discipline, with a
   transition period. Not a sync problem — a deployment discipline.
-
+Policy depends on table type, see below.
 
 RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
 
@@ -2978,8 +2979,17 @@ row (same id_business, id), TWO possible things have happened:
      local server UPDATED it (e.g. reservation.is_discharged flipped
      false → true at close_bill). The next push carries new values.
 
-One policy handles both correctly:
-upsert to avoid any conflict, becuase there might be synced records failed to flip their sync sign, so overwriting the same row with the same data, does not effect anything.
+Policy depends on table type, see below.
+---
+Two policies, chosen by table type.
+
+Mutable tables (all synced tables except the append-only list below): upsert with INSERT ... ON CONFLICT (primary key) DO UPDATE. Overwriting a row with identical data changes nothing, and overwriting with newer data is the update case.
+
+Append-only tables (reservationtransaction, invoicetransaction, productfinishmovement, addtakemoney, expenditure, Log, productpricehistory, exchangeratehistory): insert with INSERT ... ON CONFLICT (primary key) DO NOTHING. These tables have BEFORE UPDATE triggers (fnraiseimmutable) that always raise. An ON CONFLICT DO UPDATE on an existing row would fire that trigger, raise a class 23 error, be classified as a permanent failure, and stop sync on a retry that should succeed. If the row already exists, it is by definition identical, so skipping it is correct.
+
+The sync worker keeps a fixed list of append-only tables and picks the policy from it. A new append-only table must be added to this list in the same migration that creates its immutability trigger.
+
+---
 
 
 
@@ -3013,7 +3023,7 @@ sync_queue:
 -last_attempt_at   (timestamptz, nullable.)
 -last_error        (text, nullable. SQLSTATE + message from last failure.)
 -created_at        (timestamptz, NOT NULL, default now.)
--updated_at        (timestamptz, NOT NULL, default now. Bumped on coalesce.)
+-updated_at        (timestamptz, NOT NULL, default now. Bumped on every status change.)
 -completed_at      (timestamptz, nullable. Set when status → 'completed'.)
 -next_attempt_at   (timestamptz, NOT NULL, default now. Backoff schedule.)
 -- no sync_priority column. FIFO by id is the entire ordering rule.
@@ -3021,20 +3031,12 @@ sync_queue:
 
 PRIMARY KEY (id)
 
-UNIQUE (id_business, table_name, record_id) WHERE status = 'pending'
-  -- coalescing: at most one pending row per source row. If the source
-  -- row is written twice before the cron pushes it, the second enqueue
-  -- UPSERTs the pending row (payload = latest, attempts = 0, status =
-  -- 'pending' — the retry budget restarts because the payload is now
-  -- different). Once a row moves to 'completed', a subsequent change
-  -- to the same source row creates a NEW pending entry — completed is
-  -- final.
-  --
-  -- 'in_progress' is not covered: the coalescing ON CONFLICT would
-  -- race the cron's active push. If a source row is edited while the
-  -- queue row is in_progress, a separate pending row is created;
-  -- Step 1a of fn_sync_batch reconciles the two if the in_progress
-  -- row goes stale.
+INDEX (id_business, table_name, record_id)
+  -- NOT unique. There is no coalescing: every INSERT or UPDATE on a
+  -- synced table adds a NEW sync_queue row (see NO COALESCING RULE).
+  -- Rows are pushed strictly in counter order. A 'completed' row is
+  -- final. If a worker crashes and leaves a row 'in_progress', the
+  -- next fn_sync_batch run resets that row to 'pending'.
 
 INDEX (id_business, status, next_attempt_at, id)
   WHERE status IN ('pending','in_progress')   -- cron hot path
@@ -3071,6 +3073,9 @@ this AFTER INSERT OR UPDATE. Three explicit exclusions:
   Or (cleaner) create the trigger only on the tables in the SYNCED list;
   never create it on the excluded tables.
 
+NO COALESCING RULE (this overrides every mention of coalescing, merging, ON CONFLICT or UPDATE on syncqueue in this document): the enqueue trigger always INSERTs a NEW syncqueue row for every INSERT or UPDATE on a synced table. 
+It never updates an existing queue row, has no ON CONFLICT clause, and there is no unique index on idbusiness, tablename, recordid. 
+The queue is an exact ordered record of what happened, and each row holds the full row snapshot at that moment. 
 Every SYNCED table gets this AFTER INSERT OR UPDATE:
 
   AFTER INSERT OR UPDATE ON <table> FOR EACH ROW:
@@ -3079,16 +3084,7 @@ Every SYNCED table gets this AFTER INSERT OR UPDATE:
                             payload, next_attempt_at)
     VALUES (
       NEW.id_business, TG_TABLE_NAME, NEW.id, to_jsonb(NEW), now()
-    )
-    ON CONFLICT (id_business, table_name, record_id)
-      WHERE status = 'pending'
-    DO UPDATE SET
-      status          = 'pending',
-      payload         = EXCLUDED.payload,
-      attempts        = 0,
-      next_attempt_at = now(),
-      last_error      = NULL,              -- clear the previous failure message
-      updated_at      = now();
+    );
 
   Why AFTER (not BEFORE): AFTER runs in the same transaction, so the
   enqueue commits atomically with the source write. If the source write
@@ -3099,9 +3095,10 @@ Every SYNCED table gets this AFTER INSERT OR UPDATE:
   Deltas require applying against cloud state and silently corrupt if
   they disagree. Snapshots are idempotent; deltas are not.
 
-  Why attempts := 0 on coalesce: if a row was attempted, failed, and
-  then changed locally, the new payload is a different problem from
-  the old one. Restart the retry budget.
+  Why a new row every time (no coalescing): the queue is an exact
+  ordered record of what happened. A later change never rewrites an
+  earlier queue row, so rows are always pushed in the order they were
+  recorded.
 
 
 
