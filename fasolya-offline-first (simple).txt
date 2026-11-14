@@ -3009,7 +3009,8 @@ sync_queue:
 -record_id         (bigint, NOT NULL. The `id` column of the source row.)
 -payload           (jsonb, NOT NULL. Full row snapshot as of the last local
                     write. to_jsonb(NEW). Never a delta.)
--counter            (autoincrement to ensure data goes in the right order and no issue with one record being synced before the parent record that depends on it, index this table on two field (status, and counter) both at the same index to get the unsynced rows, the table is never going to empty its data, it will just store all teh history in it.)
+-counter            (ORDER GUARANTEE: queue ids are assigned in commit order because the enqueue trigger takes pg_advisory_xact_lock(id_business) first, 
+so no row can commit with a lower id after a higher id was already pushed. autoincrement to ensure data goes in the right order and no issue with one record being synced before the parent record that depends on it,
 -status            (enum: 'pending', 'in_progress', 'completed', 'failed',
                     NOT NULL, default 'pending')
                     -- 'failed' is a TERMINAL state. Reached ONLY when a
@@ -3079,6 +3080,12 @@ The queue is an exact ordered record of what happened, and each row holds the fu
 Every SYNCED table gets this AFTER INSERT OR UPDATE:
 
   AFTER INSERT OR UPDATE ON <table> FOR EACH ROW:
+
+    -- ORDER LOCK (first statement of the enqueue trigger): take a
+    -- per-business transaction lock so queue ids are assigned in
+    -- commit order and a lower id can never commit after a higher id
+    -- was already pushed. The lock is released automatically at commit.
+    PERFORM pg_advisory_xact_lock(NEW.id_business);
 
     INSERT INTO sync_queue (id_business, table_name, record_id,
                             payload, next_attempt_at)

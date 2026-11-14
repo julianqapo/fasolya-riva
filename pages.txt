@@ -1,0 +1,18 @@
+#dashboard:
+
+
+
+
+#inventory:
+
+
+
+tables:
+-create tables, 
+-order 
+
+
+printer settings:
+
+
+
