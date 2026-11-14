@@ -273,9 +273,9 @@ Note — Business registration flow:
 
   3. trg_business_create_invoice_counter  (AFTER INSERT)
      Inserts the initial invoice counter row:
-       INSERT INTO business_invoice_counter (id_business, counter)
+       INSERT INTO business_invoice_counter (id, counter)
        VALUES (NEW.id, 0)
-       ON CONFLICT (id_business) DO NOTHING
+       ON CONFLICT (id) DO NOTHING
      Reason: fn_invoice_assign_number (BEFORE INSERT on Invoice)
      does ON CONFLICT DO NOTHING on the first invoice to bootstrap
      the counter, but bootstrapping here is cleaner — the counter
@@ -1733,10 +1733,10 @@ UNIQUE (id_business, id_supplier, id_currency)
 --------
 One per business, locked during increment to prevent duplicate inv_num.
 business_invoice_counter:
--id_business
+-id    = business.id (this table has exactly one row per business. It is named id, not id_business, because the sync needs an id column on every synced table: the enqueue trigger stores each row's id in sync_queue.record_id. This is the one exception to the id_business naming convention.)
 -counter (bigint, the last used invoice number)
 
-PRIMARY KEY (id_business)
+PRIMARY KEY (id)
 
 Note: a row is created automatically by
 trg_business_create_invoice_counter (AFTER INSERT ON Business) with
@@ -1750,9 +1750,9 @@ Rule:
   Creating an invoice MUST use this exact function (never a bare INSERT):
     BEGIN;
       SELECT counter FROM business_invoice_counter
-        WHERE id_business = ? FOR UPDATE;             -- row lock, blocks other cashiers
+        WHERE id = ? FOR UPDATE;                      -- row lock, blocks other cashiers
       UPDATE business_invoice_counter
-        SET counter = counter + 1 WHERE id_business = ?;
+        SET counter = counter + 1 WHERE id = ?;
       -- use counter value as inv_num, insert Invoice row in the same transaction
     COMMIT;
   The FOR UPDATE is the lock. Without it, two cashiers can read the same value.
@@ -2771,6 +2771,10 @@ RULE 2 — ONLY THE SOURCE OF TRUTH IS WRITABLE.
   to defend against. This is why sync has no merge logic, no conflict
   resolution, no last-writer-wins rule.
 
+SYNC CREDENTIAL RULE (closed decision, do not re-open as an issue): the local server pushes to the cloud as the logged-in business account (a dedicated sync account of that business, not a staff login), and NEVER holds the Supabase service role key, the secret key or the database owner password. The account's JWT carries the id_business claim. Isolation is enforced by row level security: every synced table has RLS policies that allow a sync account to INSERT and UPDATE only rows where id_business = (auth.jwt() ->> 'id_business')::bigint (for business_invoice_counter: id = that value). Because a sync push must run with triggers off (see SYNC PUSH SESSION RULE) and a logged-in account cannot change session_replication_role, pushes go through the cloud function apply_sync_batch(), which runs as SECURITY DEFINER. RLS does not apply inside that function, so it MUST repeat the same check: every row's business must equal the JWT claim, otherwise the whole batch is rejected and nothing is written. A dedicated sync account is used so that changes to staff permissions never break sync. Revoking that account stops sync for that business only. During build, test that the function can set session_replication_role on the hosted database.
+
+SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is queued (LISTEN/NOTIFY) and also on a 30 second timer. It sends up to 200 queued rows per call, ordered by queue id. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The business check is done once for the whole batch before any row is written.
+
 RULE 3 — THE MIRROR MIRRORS IT NEVER DISAGREES. SYNC PUSH SESSION RULE: every sync push runs in its own database session with triggers turned off for that session only (session_replication_role = replica). 
 Triggers stay installed on the cloud and still run for normal cloud writes, such as customer orders or Mode B. The cloud saves exactly the row values the local server sent, including calculated columns, because every row changed by a trigger on the local server also gets its own sync_queue entry. 
 The cloud never recalculates, never adds its own history, log or movement rows, and never assigns its own invoice numbers or timestamps during a sync push. If the hosting role is not allowed to set session_replication_role, use a session setting app.sync_push = on and make every trigger except the immutability guards skip when it is on
@@ -2910,6 +2914,11 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
     SQLSTATE '40001'    — serialization failure
     Any unrecognised SQLSTATE
 
+  SYNC HEALTH RULE (closed decision):
+    - Stale queue alert: if the oldest 'pending' row of a business is older than 30 minutes, write a system_error_log row (error_source='sync', error_code='SYNC_STUCK_ROWS', severity='warning'). If it is older than 1 hour, severity='critical' and the owner is notified. This also catches unrecognised SQLSTATE codes that retry forever.
+    - Daily check: once a day, per business, compare row counts and a checksum per synced table between the local server and the cloud. Any mismatch is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both values.
+    - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's counter keeps increasing and is never reused.
+
 
 
 
@@ -3014,6 +3023,12 @@ Append-only tables (reservation_transaction, invoice_transaction, product_finish
 
 The sync worker keeps a fixed list of append-only tables and picks the policy from it. A new append-only table must be added to this list in the same migration that creates its immutability trigger.
 
+PRIMARY KEY RULE FOR SYNC (closed decision, do not re-open as an issue):
+1. Every synced table has a column named id, because the enqueue trigger stores it as sync_queue.record_id.
+2. Every synced table has an id_business column, EXCEPT business_invoice_counter, where id = business.id (one row per business). For that table the enqueue trigger and the order lock use id as the business id.
+3. The ON CONFLICT target of every push is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), business_invoice_counter uses (id), monthly_business_summary_snapshot uses (id_business, id_currency, created_at), and partitioned tables such as Log use (id_business, id, created_at).
+4. Any new synced table must follow these rules.
+
 ---
 
 
@@ -3111,12 +3126,12 @@ Every SYNCED table gets this AFTER INSERT OR UPDATE:
     -- per-business transaction lock so queue ids are assigned in
     -- commit order and a lower id can never commit after a higher id
     -- was already pushed. The lock is released automatically at commit.
-    PERFORM pg_advisory_xact_lock(NEW.id_business);
+  PERFORM pg_advisory_xact_lock(COALESCE((to_jsonb(NEW)->>'id_business')::bigint, (to_jsonb(NEW)->>'id')::bigint));  
 
     INSERT INTO sync_queue (id_business, table_name, record_id,
                             payload, next_attempt_at)
     VALUES (
-      NEW.id_business, TG_TABLE_NAME, NEW.id, to_jsonb(NEW), now()
+      COALESCE((to_jsonb(NEW)->>'id_business')::bigint, (to_jsonb(NEW)->>'id')::bigint), TG_TABLE_NAME, (to_jsonb(NEW)->>'id')::bigint, to_jsonb(NEW), now()
     );
 
   Why AFTER (not BEFORE): AFTER runs in the same transaction, so the
