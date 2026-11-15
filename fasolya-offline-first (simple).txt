@@ -2963,12 +2963,20 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
   business_summary, business_supplier_summary, business_invoice_counter,
   monthly_business_summary_snapshot,
   customer_order_tracking, order_status, system_error_log,
+  Staff, access_permission,
   sync_queue, business_sync
   reservation_order_pending   (see note below — realtime only)
   join_table                  (exists on both sides, but created ONLY by the cloud and never synced, see JOIN TABLE OWNERSHIP RULE)
 
   These are the POS's own records. The cloud stores them verbatim so
   dashboards and the PWA can read them.
+
+  Tables that exist on both sides but are NEVER pushed through sync_queue:
+    - Customer            (global, cloud-owned, has no id_business. Customers register in the cloud. The local server only uses business_customer, which does sync.)
+    - business_type, access_list   (fixed lists, seeded by migration on both sides)
+    - Business            (written by registration and the migration script, see the enqueue exclusions)
+    - join_table, reservation_order_pending, sync_queue, business_sync   (see their own rules)
+  Every other table in the list above is pushed. There are no separate categories.
 
   reservation_order_pending is special — not covered by any sync
   mechanism. Never enters sync_queue. Listed here so the full
@@ -3079,8 +3087,10 @@ INDEX (id_business, status, attempts)
                                               -- persistent retry (see
                                               -- SYNC RULES Rule 5)
 
-Enqueue trigger— every SYNCED table (PUSH and BOTH categories) gets
-this AFTER INSERT OR UPDATE. Four explicit exclusions:
+Enqueue trigger— every table in the WHAT EXISTS ON BOTH SIDES list gets
+this AFTER INSERT OR UPDATE, except the tables named as never pushed
+(Customer, business_type, access_list, Business, join_table,
+reservation_order_pending, sync_queue, business_sync). Four explicit exclusions are explained below:
 
   - `reservation_order_pending` — not covered by any sync mechanism.
     Never enters sync_queue.
