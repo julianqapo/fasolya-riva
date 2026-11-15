@@ -1366,16 +1366,24 @@ product_img:
 -id
 -id_business
 -id_product
--local_path
--cloud_path
+-local_path   (varchar, nullable. File path on the local server disk: products/{id_product}/{id}.webp. NULL in cloud mode.)
+-cloud_path   (varchar, NOT NULL. Object path in the cloud storage bucket: {id_business}/products/{id_product}/{id}.webp. Built by the app from ids when the row is created, so it is never NULL. It does NOT mean the file has been uploaded; use is_uploaded for that.)
+-is_uploaded  (boolean, NOT NULL, default false. true once the file exists at cloud_path.)
 -is_main
-
-
 
 PRIMARY KEY (id_business, id)
 
-UNIQUE (id_business, id_product) WHERE is_main = true
-  -- at most ONE main image per product
+CREATE UNIQUE INDEX uq_product_img_main ON product_img (id_business, id_product) WHERE is_main = true;
+  -- at most ONE main image per product (a plain UNIQUE constraint cannot have a WHERE clause)
+
+IMAGE SYNC RULE (closed decision): image files are not rows and never go through sync_queue. Only the product_img row does.
+  - The row syncs normally, with is_uploaded = false. The cloud shows a placeholder image for any row where is_uploaded = false.
+  - A separate image upload worker on the local server looks for rows where local_path IS NOT NULL AND is_uploaded = false. It uploads the file to cloud_path in the storage bucket, then sets is_uploaded = true. That UPDATE is a normal local write, so the updated row syncs to the cloud through sync_queue.
+  - Retries use the same backoff as sync_queue. A failed upload never blocks sync_queue, and sync_queue never blocks uploads.
+  - Before saving, the app resizes the image to at most 1280 px on the long side and converts it to WebP (target under 300 KB).
+  - Storage policy: a sync account may write only to paths whose first folder equals the id_business in its JWT.
+  - Cloud mode: the app uploads straight to cloud_path, saves the row with local_path NULL and is_uploaded = true.
+  - Deleting a product_img row also deletes the file (the local file immediately, the cloud object by the upload worker).
 
 ----------
 # prepared product from raw materials
@@ -3486,6 +3494,8 @@ BEFORE INSERT on add_take_money, if id_reversed_transaction is set:
 
 Image cap trigger for product_img:
 BEFORE INSERT on product_img:
+  -- lock the product row first so two simultaneous uploads cannot both pass the check
+  PERFORM 1 FROM product WHERE id_business = NEW.id_business AND id = NEW.id_product FOR UPDATE;
   cnt = SELECT COUNT(*) FROM product_img
         WHERE id_business = NEW.id_business AND id_product = NEW.id_product
   IF cnt >= 3
