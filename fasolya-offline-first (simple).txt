@@ -2650,7 +2650,8 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 -----------------------------------------------------------------------------
 
 system_error_log:
--id (bigint, primary key, auto-increment)
+-id (bigint, auto-increment. Part of the primary key.)
+-origin (varchar, NOT NULL. 'local' or 'cloud': which server wrote the row. Set by log_system_error from the database setting app.origin. PRIMARY KEY (origin, id), so ids from the two servers never collide.)
 -id_business (bigint, nullable. Associated tenant if the error is tenant-scoped)
 -error_source (ENUM: 'trigger', 'cron_job', 'reconciliation', 'webhook', 'api', 'sync')
   -- 'sync' covers every failure logged by the sync pipeline:
@@ -2671,7 +2672,7 @@ system_error_log:
 -is_resolved (boolean, default false)
 -created_at (timestamp, default now())
 -is_synced (this will let us know wether the record was synced or not)
--counter (this counter will let is know the order of errors, each business starts from 1, lock each time till row is inserted, then increment again on new insertion, this will let us know if there is somthing missing. for example if the cloud only 
+-counter (this counter will let is know the order of errors, each business starts from 1 separately for each origin (local and cloud), lock each time till row is inserted, then increment again on new insertion, this will let us know if there is somthing missing. for example if the cloud only 
 recerived 4, 10, which means we have 5-9 missing records in between)
 
 this table will exists on the local as well, this table will have its own sync queue, becuase the synce_queue table is only syncing business data, in case something wrong with that sync, we want this table to comntinue syncing so we 
@@ -2679,6 +2680,15 @@ candebug the issue and know exactly what it is, and this sync not blocked by bus
 
 
 
+
+-----------------------------------------------------------------------------
+        SYSTEM ERROR LOG SYNC RULE (closed decision)
+-----------------------------------------------------------------------------
+- No second queue table. The rows with is_synced = false and origin = 'local' ARE the queue.
+- A separate log worker (its own session, not the sync_queue worker) pushes them in counter order, 200 rows per call, so a stuck business sync never blocks the logs.
+- The cloud inserts them with ON CONFLICT (origin, id) DO NOTHING, so a repeated push is harmless. After the cloud confirms, the local worker sets is_synced = true. This table has no enqueue trigger, so that UPDATE queues nothing.
+- Rows with origin = 'cloud' are never pushed anywhere (the cloud never writes back).
+- Gaps are checked per (id_business, origin) using counter.
 
 -----------------------------------------------------------------------------
         Logging Helper Function & Trigger Pattern
@@ -2962,7 +2972,8 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
   product_img, expenditure_type, shortcut_order,
   business_summary, business_supplier_summary, business_invoice_counter,
   monthly_business_summary_snapshot,
-  customer_order_tracking, order_status, system_error_log,
+  customer_order_tracking, order_status,
+  system_error_log            (exists on both sides, but has its own sync path, see SYSTEM ERROR LOG SYNC RULE. Never enters sync_queue.)
   Staff, access_permission,
   sync_queue, business_sync
   reservation_order_pending   (see note below — realtime only)
@@ -3098,8 +3109,8 @@ reservation_order_pending, sync_queue, business_sync). Four explicit exclusions 
   - `Business` — the two UPDATEs that flip sync_type / done_sync
     during migration are written by migration_runner and handled
     by the migration script directly. Never enters sync_queue.
-  - `sync_queue`, `business_sync` — sync infrastructure. Never
-    enter sync_queue.
+  - `sync_queue`, `business_sync`, `system_error_log` — sync infrastructure.
+    Never enter sync_queue.
 
 
   Implementation: put a WHEN clause on the trigger creation so the
