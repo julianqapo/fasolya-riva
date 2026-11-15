@@ -240,35 +240,20 @@ UNIQUE (email)
 Note — Business registration flow:
   Inserting a Business row fires two triggers in one transaction:
 
-  1. trg_business_check_owner_email   (BEFORE INSERT)
-     Rejects the insert if NEW.email already exists as an active
-     staff row at ANY other business:
-       EXISTS (SELECT 1 FROM Staff
-               WHERE email = NEW.email
-                 AND is_active = true
-                 AND is_deleted = false)
-     If yes → RAISE EXCEPTION
-       'email % is already an active staff member at another business.
-        Deactivate that staff row first.'
-     Reason: the current partial unique index on Staff is
-     UNIQUE (email) WHERE is_active = true AND is_deleted = false
-     — one email = one active staff slot. That index would also
-     catch it, but only AFTER the Business row has been inserted.
-     The BEFORE trigger fails before anything is written, so no
-     orphan Business row is left behind and the error is
-     human-readable.
+  1. (removed) Staff no longer has an email, so there is no cross-table email check. 
+  Business.email is protected by UNIQUE (email) above. A duplicate gives a normal unique-violation error, which the app shows as "this email is already registered".
 
   2. trg_business_create_owner_staff  (AFTER INSERT)
      Inserts the owner's Staff row:
        id_business   = NEW.id
-       email         = NEW.email
+
        username      = NULL
        password_hash = NULL
        is_admin      = true
        is_active     = true
        is_deleted    = false
      This is the ONLY place is_admin is set to true. The owner logs
-     in via Supabase Auth (email), not via POS username. Every other
+     in via Supabase Auth with Business.email (his Staff row has no email), and can set a POS username and password in settings to work offline. Every other
      staff row default is_admin = false.
 
   3. trg_business_create_invoice_counter  (AFTER INSERT)
@@ -457,9 +442,8 @@ PRIMARY KEY (id_business, id_currency, created_at)
 Staff:
 -id
 -id_business
--email (nullable. cloud login via Supabase Auth. NULL if offline-only)
--username (nullable. POS login. NULL if cloud-only)
--password_hash (nullable. bcrypt. NEVER plaintext. only used for POS login. NULL if cloud-only)
+-username (nullable only for the owner row until he sets one. Login is organization_slug + username. Required for every other staff.)
+-password_hash (nullable only when username is NULL. bcrypt. NEVER plaintext. Used for POS login. In cloud mode the app signs the staff member in through Supabase Auth with a generated address {username}@{organization_slug}.invalid, which is never shown to staff.)
 -is_admin (to give the admin previladge permission)
 -is_active
 -is_deleted
@@ -467,19 +451,12 @@ Staff:
 
 PRIMARY KEY (id_business, id)
 UNIQUE (id_business, username) WHERE username IS NOT NULL
-UNIQUE (id_business, email) WHERE email IS NOT NULL
-UNIQUE (email) WHERE is_active = true AND is_deleted = false
-  -- one staff can only be active at ONE restaurant at a time
-
-
-
-
 -
 CHECK (
   username IS NOT NULL
-  OR email IS NOT NULL
+  OR is_admin = true
 )
-  -- staff must be reachable via at least one login surface
+  -- every staff member has a username; only the owner row may start without one
 
 
 CHECK (
@@ -498,7 +475,7 @@ CHECK (
 
 Trigger:
 
-  trg_staff_check_email_conflict (BEFORE INSERT OR UPDATE OF email, is_active, is_deleted)
+    backstop — it can only fire if this trigger is somehow bypassed.
     Only checks when NEW.is_active = true AND NEW.is_deleted = false.
     Finds any OTHER active staff row with the same email (excluding
     the row being inserted/updated — that's why the owner's own row
