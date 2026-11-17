@@ -1211,8 +1211,9 @@ PRIMARY KEY (id)
 
 UNIQUE (email) WHERE is_deleted = false   -- email can be reused after account deletion
 
-RLS: see policies in RLS section. Staff can only see customers linked to
-their own business via business_customer. Customer can see/modify own row.
+RLS: see policies in RLS section. Staff can only see customers who joined a
+table or placed an order at their own business (join_table /
+reservation_order_pending). Customer can see/modify own row.
 
 --------------
 
@@ -1226,7 +1227,7 @@ customer_location:
 
 PRIMARY KEY (id)
 
-RLS: see policies in RLS section. Customer sees own rows only. Staff sees rows where business_customer links id_customer to their business.
+RLS: see policies in RLS section. Customer sees own rows only. Staff sees rows only for customers who joined a table or placed an order at their business (join_table / reservation_order_pending).
 ---------
 
 customer_contact:
@@ -1237,7 +1238,7 @@ customer_contact:
 PRIMARY KEY (id)
 
 
-RLS: see policies in RLS section. Customer sees own rows only. Staff sees rows where business_customer links id_customer to their business.
+RLS: see policies in RLS section. Customer sees own rows only. Staff sees rows only for customers who joined a table or placed an order at their business (join_table / reservation_order_pending).
 
 
 ------------
@@ -2514,15 +2515,29 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
     CREATE POLICY customer_self ON Customer
       FOR SELECT USING (id = auth.uid());
 
-    -- 2. staff sees customers who owe / have interacted with their business
+    -- 2. staff sees only customers who did something with their business
+    --    THEMSELVES on the cloud: joined one of its tables, or placed an
+    --    order with it. Both rows are created only by the customer through
+    --    cloud functions, so staff cannot fake them.
+    --    NOT business_customer: staff create those rows and type any
+    --    id_customer they like, so linking through it would let anyone with
+    --    a business account list ids 1, 2, 3 ... and read every customer's
+    --    name, email, phone and address across all businesses.
     CREATE POLICY customer_tenant ON Customer
       FOR SELECT USING (
-        EXISTS (
-          SELECT 1 FROM business_customer bc
-          WHERE bc.id_business = (auth.jwt() ->> 'id_business')::bigint
-            AND bc.id_customer = Customer.id
-        )
+        EXISTS (SELECT 1 FROM join_table jt
+                WHERE jt.id_business = (auth.jwt() ->> 'id_business')::bigint
+                  AND jt.id_customer = Customer.id)
+        OR
+        EXISTS (SELECT 1 FROM reservation_order_pending rop
+                WHERE rop.id_business = (auth.jwt() ->> 'id_business')::bigint
+                  AND rop.id_customer = Customer.id)
       );
+    -- customer_contact and customer_location get the same policy, comparing
+    -- jt.id_customer / rop.id_customer with their own id_customer column.
+    -- A registered customer who never joined or ordered through the app at
+    -- this business is not visible to its staff; staff record that person by
+    -- name / phone like any walk-in.
 
     -- 3. customer can update own row
     CREATE POLICY customer_self_update ON Customer
