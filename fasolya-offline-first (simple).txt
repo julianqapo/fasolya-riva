@@ -2739,16 +2739,11 @@ system_error_log:
 -id_business (bigint, NOT NULL. The business the error belongs to. Part of the primary key.)
 -error_source (ENUM: 'trigger', 'cron_job', 'reconciliation', 'webhook', 'api', 'sync')
   -- 'sync' covers every failure logged by the sync pipeline:
-  --   SYNC_PERMANENT_FAILURE   (sync_queue row failed 12 times on a
-  --                             permanent-class SQLSTATE → status='failed')
-  --   SYNC_STUCK_ROWS          (health-check: rows in persistent retry)
+  --   SYNC_STUCK_ROWS          (health-check: oldest pending row keeps
+  --                             failing; includes its last_error)
   --   SYNC_COMMIT_LOOP         (whole batch rolling back at commit)
   --   SYNC_BARRIER_TIMEOUT     (is_lockdown_mode auto-unlocked after
   --                             5 min of no progress)
-  --   SYNC_MANUAL_RETRY        (a 'failed' row was manually retried —
-  --                             severity='info', audit only)
-  --   SYNC_FAILED_ROWS_PENDING (cron alert: business still has rows in
-  --                             terminal 'failed' state)
 -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 -error_message (text, human-readable description)
 -error_details (jsonb, containing full stack trace, payload, or mismatch context)
@@ -2857,7 +2852,9 @@ RULE 2 — ONLY THE SOURCE OF TRUTH IS WRITABLE.
 
 SYNC CREDENTIAL RULE (closed decision, do not re-open as an issue): the local server pushes to the cloud as the logged-in business account (a dedicated sync account of that business, not a staff login), and NEVER holds the Supabase service role key, the secret key or the database owner password. The account's JWT carries the id_business claim. Isolation is enforced by row level security: every synced table has RLS policies that allow a sync account to INSERT and UPDATE only rows where id_business = (auth.jwt() ->> 'id_business')::bigint (for business_invoice_counter: id = that value). Because a sync push must run with triggers off (see SYNC PUSH SESSION RULE) and a logged-in account cannot change session_replication_role, pushes go through the cloud function apply_sync_batch(), which runs as SECURITY DEFINER. RLS does not apply inside that function, so it MUST repeat the same check: every row's business must equal the JWT claim, otherwise the whole batch is rejected and nothing is written. A dedicated sync account is used so that changes to staff permissions never break sync. Revoking that account stops sync for that business only. During build, test that the function can set session_replication_role on the hosted database.
 
-SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is queued (LISTEN/NOTIFY) and also on a 30 second timer. It sends up to 200 queued rows per call, ordered by queue id. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The business check is done once for the whole batch before any row is written.
+SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is queued (LISTEN/NOTIFY) and also on a 30 second timer. It sends up to 200 queued rows per call, ordered by queue id.
+  ORDER: the worker always starts from the OLDEST unfinished row of the business ('pending' or 'in_progress'). If that row's next_attempt_at is still in the future, the worker waits; it never skips ahead to a later row. The batch is that row plus the rows right after it.
+  ONE WORKER: the worker holds pg_try_advisory_lock(id_business) (a session lock) for as long as it runs. A second worker that cannot get the lock exits. Only the worker holding the lock may reset 'in_progress' rows to 'pending'. This stops two workers from pushing the same rows and the slower one writing old copies over newer ones. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The business check is done once for the whole batch before any row is written.
 
 RULE 3 — THE MIRROR MIRRORS IT NEVER DISAGREES. SYNC PUSH SESSION RULE: every sync push runs in its own database session with triggers turned off for that session only (session_replication_role = replica). 
 Triggers stay installed on the cloud and still run for normal cloud writes, such as customer orders or Mode B. The cloud saves exactly the row values the local server sent, including calculated columns, because every row changed by a trigger on the local server also gets its own sync_queue entry. 
@@ -2889,8 +2886,8 @@ The cloud never recalculates, never adds its own history, log or movement rows, 
   SYNC PUSH SESSION RULE) and the cloud schema is always the same or
   newer than local (see SCHEMA DEPLOYMENT RULE), the only reasons a
   push can fail are infrastructure ones: network, disk, credentials.
-  Sync stops on a permanently failing row only as a safety net for
-  real software bugs, never for bad data.
+  A row that still fails (a real software bug) is retried forever, see
+  RETRY RULE below.
 
 RULE 4 — SCHEMA IS IDENTICAL ON BOTH SIDES. ALWAYS.
 
@@ -2953,53 +2950,24 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
   That is the entire list. No FK, no unique, no check, no schema
   drift. Those cannot fire under Rules 1–4.
 
-  FAILURE CLASSIFICATION — TRANSIENT vs PERMANENT.
-
-  Every failed push is classified by its SQLSTATE. This is the switch
-  that decides whether the row keeps retrying or moves to the terminal
-  'failed' state.
-
-  PERMANENT CLASSES (fail after SYNC_MAX_PERMANENT_ATTEMPTS = 12):
-
-    SQLSTATE class '22' — data exception
-    SQLSTATE class '23' — integrity constraint violation
-    SQLSTATE class '42' — syntax / access rule violation
-    SQLSTATE class '0A' — feature not supported
-
-    These are data / schema problems. Retrying the same payload will
-    never succeed. After 12 attempts (~1 hour at the 5-minute
-    permanent-error backoff), the row transitions to status = 'failed',
-    next_attempt_at is set to NULL (so the cron skips it forever), 
-    and the sync process teminates perminantly stops, till it is manually resume again, and the restaurant turn to normal mode, and resume functionality, even if there is 100 or less in the sync_queue.
-    and
-    a system_error_log row is written:
-
-      error_source    = 'sync'
-      error_code      = 'SYNC_PERMANENT_FAILURE'
-      severity        = 'critical'
-      error_details   = { sync_queue_id, table_name, record_id,
-                          attempts, sqlstate, sqlerrm, payload,
-                          first_seen_at }
-
-    A failed row is invisible to fn_sync_batch (filter is
-    status='pending'). It stays until (a) someone calls
-    fn_retry_failed_sync() / fn_retry_all_failed_sync(), or
-    (b) the 30-day cleanup purges it.
-
-  TRANSIENT CLASSES (retry forever, no terminal state):
-
-    No SQLSTATE (network unreachable, connection reset)
-    SQLSTATE class '08' — connection exception
-    SQLSTATE class '28' — invalid authorization (rotated credentials,
-                           revoked role — admin fixes, retry succeeds)
-    SQLSTATE class '53' — insufficient resources (disk full, quota)
-    SQLSTATE '55P03'    — lock not available
-    SQLSTATE '40P01'    — deadlock
-    SQLSTATE '40001'    — serialization failure
-    Any unrecognised SQLSTATE
+  RETRY RULE (closed decision): a failing push is retried automatically,
+  forever. There is no 'failed' state, no attempt limit and no manual retry,
+  because a manual step can be forgotten.
+    - The row stays 'pending'. attempts and last_error are updated and
+      next_attempt_at moves forward: 10s, 30s, 1 min, 2 min, then every
+      5 minutes.
+    - Rows after it wait behind it, so the order is never broken. They go
+      out as soon as it succeeds.
+    - The error type does not matter. A network error, a full disk or a
+      software bug are all retried the same way.
+    - You find out through system_error_log, which syncs on its own path and
+      is never blocked by sync_queue (see SYNC HEALTH RULE below).
+    - If the cause is a real bug, the row keeps failing until a fixed version
+      is installed. The business keeps working locally and nothing is lost;
+      only the cloud copy stops updating until then.
 
   SYNC HEALTH RULE (closed decision):
-    - Stale queue alert: if the oldest 'pending' row of a business is older than 30 minutes, write a system_error_log row (error_source='sync', error_code='SYNC_STUCK_ROWS', severity='warning'). If it is older than 1 hour, severity='critical' and the owner is notified. This also catches unrecognised SQLSTATE codes that retry forever.
+    - Stale queue alert: if the oldest 'pending' row of a business is older than 30 minutes, write a system_error_log row (error_source='sync', error_code='SYNC_STUCK_ROWS', severity='warning') with the stuck row's sync_queue id, table_name, record_id, attempts and last_error, so the cause is visible on the cloud without logging into the business's server. If it is older than 1 hour, severity='critical' and the owner is notified.
     - Daily check: once a day, per business, compare row counts and a checksum per synced table between the local server and the cloud. Any mismatch is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both values.
     - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's counter keeps increasing and is never reused.
 
@@ -3155,7 +3123,7 @@ Two policies, chosen by table type.
 
 Mutable tables (all synced tables except the append-only list below): upsert with INSERT ... ON CONFLICT (primary key) DO UPDATE. Overwriting a row with identical data changes nothing, and overwriting with newer data is the update case.
 
-Append-only tables (reservation_transaction, invoice_transaction, product_finish_movement, add_take_money, expenditure, Log, product_price_history, exchange_rate_history): insert with INSERT ... ON CONFLICT (primary key) DO NOTHING. These tables have BEFORE UPDATE triggers (fn_raise_immutable) that always raise. An ON CONFLICT DO UPDATE on an existing row would fire that trigger, raise a class 23 error, be classified as a permanent failure, and stop sync on a retry that should succeed. If the row already exists, it is by definition identical, so skipping it is correct.
+Append-only tables (reservation_transaction, invoice_transaction, product_finish_movement, add_take_money, expenditure, Log, product_price_history, exchange_rate_history): insert with INSERT ... ON CONFLICT (primary key) DO NOTHING. These tables have BEFORE UPDATE triggers (fn_raise_immutable) that always raise. An ON CONFLICT DO UPDATE on an existing row would fire that trigger, raise an error on every retry and block the business's sync forever, on a retry that should succeed. If the row already exists, it is by definition identical, so skipping it is correct.
 
 Deleted rows (sync_queue.op = 'delete', any table): DELETE FROM <table> WHERE <primary key columns> = <values from the payload>. If the row is not on the cloud, nothing is deleted and nothing fails, so a retry is harmless. Append-only tables never queue a delete because they block DELETE locally.
 
@@ -3193,15 +3161,10 @@ sync_queue:
                     Never a delta.)
 -counter            (ORDER GUARANTEE: queue ids are assigned in commit order because the enqueue trigger takes pg_advisory_xact_lock(id_business) first, 
 so no row can commit with a lower id after a higher id was already pushed. autoincrement to ensure data goes in the right order and no issue with one record being synced before the parent record that depends on it,
--status            (enum: 'pending', 'in_progress', 'completed', 'failed',
+-status            (enum: 'pending', 'in_progress', 'completed',
                     NOT NULL, default 'pending')
-                    -- 'failed' is a TERMINAL state. Reached ONLY when a
-                    -- PERMANENT error class (SQLSTATE 22/23/42/0A) has been
-                    -- retried SYNC_MAX_PERMANENT_ATTEMPTS times. Transient
-                    -- errors (network / disk / auth / unknown SQLSTATE) retry
-                    -- forever with capped backoff and NEVER reach 'failed'.
-                    -- Recovery: fn_retry_failed_sync() (single) or
-                    -- fn_retry_all_failed_sync() (bulk). See SYNC RULES Rule 5.
+                    -- there is no 'failed' state: a failing row stays
+                    -- 'pending' and is retried forever (see RETRY RULE).
 -attempts          (int, NOT NULL, default 0. Bumped on every cron try.)
 -last_attempt_at   (timestamptz, nullable.)
 -last_error        (text, nullable. SQLSTATE + message from last failure.)
@@ -3219,7 +3182,8 @@ INDEX (id_business, table_name, record_id)
   -- synced table adds a NEW sync_queue row (see NO COALESCING RULE).
   -- Rows are pushed strictly in counter order. A 'completed' row is
   -- final. If a worker crashes and leaves a row 'in_progress', the
-  -- next fn_sync_batch run resets that row to 'pending'.
+  -- next worker resets it to 'pending' after it gets the worker lock
+  -- (see SYNC BATCH RULE).
 
 INDEX (id_business, status, next_attempt_at, id)
   WHERE status IN ('pending','in_progress')   -- cron hot path
