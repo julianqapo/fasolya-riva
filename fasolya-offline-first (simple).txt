@@ -2526,6 +2526,7 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 #############################################################################
 - Purpose: Automated background safety net to reconcile cached caches, item counts, and financial balances against the immutable source-of-truth ledgers in case a trigger function fails or race conditions occur.
 - Execution Frequency: Runs daily during off-peak hours (e.g., via PostgreSQL `pg_cron` extension).
+- Where it runs: only on the source of truth of each business. The local server runs it for its own (hybrid) business. The cloud runs it only for businesses with sync_type = 'cloud' and skips hybrid businesses, whose corrections reach the cloud through normal sync. The same applies to every cron job that writes data (snapshots included).
 - Error Handling & Logging: Reconciliation functions must run inside explicit transactions, log any discrepancies found into the `Log` table, and return structured JSON responses (`{ status, message, data }`).
 
 -----------------------------------------------------------------------------
@@ -2789,7 +2790,7 @@ candebug the issue and know exactly what it is, and this sync not blocked by bus
 -----------------------------------------------------------------------------
         Reconciliation Mismatch Alerting Integration
 -----------------------------------------------------------------------------
-- Rule: Reconciliation jobs run on BOTH the local server and the cloud mirror. Because sync pushes skip triggers, these jobs are the safety net for any calculated value that did not copy correctly. Whenever a daily reconciliation function (e.g., `reconcile_business_summary` or `reconcile_product_inventory`) detects a discrepancy between the cached summary and the source-of-truth ledger:
+- Rule: Reconciliation jobs run only on the source of truth of each business (see "Where it runs" above). They never write to the cloud copy of a hybrid business: that copy can be hours behind while the local server is offline, so a "correction" there would be wrong, and any row it inserts would take an id the local server will use later. Whenever a daily reconciliation function (e.g., `reconcile_business_summary` or `reconcile_product_inventory`) detects a discrepancy between the cached summary and the source-of-truth ledger:
     1. It automatically corrects the discrepancy.
     2. It inserts a record into `system_error_log` with `error_source = 'reconciliation'` and `severity = 'warning'` or 'critical'.
     3. The `error_details` JSON payload stores both the expected ledger sum and the actual corrupted cache value for auditing.
@@ -3094,8 +3095,32 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
 
 
 -----------------------------------------------------------------------------
-SYNC LOCK GUARD — role-based REVOKE (all synced tables, both modes)
+SYNC LOCK GUARD — the cloud copy of a hybrid business is read-only
 -----------------------------------------------------------------------------
+Every synced table gets this trigger, on both servers (the schema is identical):
+
+  trg_<table>_mirror_guard (BEFORE INSERT OR UPDATE OR DELETE, FOR EACH ROW)
+    IF current_setting('app.origin') = 'cloud'
+       AND EXISTS (SELECT 1 FROM Business
+                   WHERE id = COALESCE((to_jsonb(NEW)->>'id_business')::bigint,
+                                       (to_jsonb(OLD)->>'id_business')::bigint)
+                     AND sync_type = 'hybrid')
+    THEN
+      RAISE EXCEPTION 'business % is hybrid: its cloud copy is read-only, write to the local server',
+        COALESCE((to_jsonb(NEW)->>'id_business')::bigint, (to_jsonb(OLD)->>'id_business')::bigint)
+        USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN COALESCE(NEW, OLD);
+
+  What it does NOT block:
+    - sync pushes: they run with triggers off, so this trigger never fires for them
+    - the local server: its app.origin is 'local'
+    - cloud-mode businesses: they are not hybrid
+    - join_table and reservation_order_pending: the cloud must write them, and
+      they are not synced tables, so they do not get this trigger
+  For business_invoice_counter the business id is the row's id column, not
+  id_business, so its trigger reads id instead.
+
 SYNC BARRIER (state machine for a mode switch from hybrid to cloud, the only time lockdown is used):
 1. The owner requests the switch. The request is stored in business_sync.switch_requested_to = 'cloud'. Nothing is locked, sync_type and done_sync do not change yet, and the business keeps operating while the worker drains sync_queue.
 2. When the number of 'pending' rows is 100 or fewer, the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start), and changes business.sync_type to 'cloud'. The existing trigger then sets done_sync = false. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
