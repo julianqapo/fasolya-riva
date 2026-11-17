@@ -102,7 +102,19 @@ WRITE-FLOW RULE:
     record_damage             → insert product_finish_movement (type='damaged')
     record_return_to_supplier → insert product_finish_movement (type='returned_to_supplier')
     record_write_off          → insert product_finish_movement (type='write_off')
-    record_prep_usage         → upsert product_prep_daily_usage (end-of-day estimate, see that table)
+    record_consumption(id_product, quantity, note)
+                              → end-of-day estimate of a FINISHED product used up while
+                                preparing food. Takes the quantity from non-expired batches
+                                in FEFO/FIFO order (same order as place_order_line) and inserts
+                                one product_finish_movement (type='consumed') per batch it
+                                takes from. If the batches together hold less than the
+                                quantity, it raises 'insufficient stock' like a sale, and
+                                nothing is recorded. A wrong estimate is corrected with
+                                cancel_movement, then entered again.
+                                Why a function and not a separate table: the stock ledger
+                                already takes stock from the right batches, reverses mistakes,
+                                syncs and keeps item_left correct; consumption is just one more
+                                reason stock leaves.
     cancel_movement           → insert product_finish_movement (reversal row, id_reversed_movement set)
     cancel_order_line         → (called once per PARENT line, never one UPDATE across a whole bill.
                                 Why: the cancel trigger blocks cancelling a split child line
@@ -136,8 +148,9 @@ WRITE-FLOW RULE:
                                 id_reservation_order_pending is one of them, use its
                                 id_reservation. Otherwise create the bill: a new Reservation
                                 with order_type from the pending row, and for delivery /
-                                takeaway a customer_order_tracking row (id_customer,
-                                id_contact, id_customer_location from the pending row) plus
+                                takeaway a customer_order_tracking row (id_customer from the
+                                pending row; delivery_phone / delivery_address copied as text
+                                from the pending row's id_contact / id_customer_location) plus
                                 its first order_status 'preparing'.
                                 Why: all lines of one checkout must land on one bill. The
                                 business lock (fn_block_on_lockdown) makes approvals run one
@@ -647,12 +660,12 @@ Reservation:
 -order_type (ENUM: 'dine_in', 'takeaway', 'delivery')
 -id_table_restaurant        Could be null (if null, then it is a delivery)
 -total         (derived cache. written ONLY by fn_reservation_recompute_totals trigger.
-                truth = SUM(reservation_order.quantity * price_sell) for this reservation)
+                truth = ROUND(SUM(reservation_order.quantity * price_sell)) for this reservation)
 -final_total   (derived cache. written ONLY by fn_reservation_recompute_totals and
                 fn_reservation_recompute_discount triggers.
                 truth = discount_applied(total, reservation_discount) — see DISCOUNT CALCULATION section)
--profit        (derived cache. truth = total - SUM(reservation_order.quantity * price_buy))
--final_profit  (derived cache. truth = final_total - SUM(reservation_order.quantity * price_buy))
+-profit        (derived cache. truth = total - ROUND(SUM(reservation_order.quantity * price_buy)))
+-final_profit  (derived cache. truth = final_total - ROUND(SUM(reservation_order.quantity * price_buy)))
 -created_at
 -updated_at (check when was the last order but not as reliable as checking the actual order)
 -discharged_at
@@ -993,7 +1006,7 @@ reservation_order_pending:
   -- place_order_line, "bill for a new online order").
 -order_type (ENUM: 'dine_in', 'takeaway', 'delivery') (I'm not sure where to put this, here, or reservartion table, because the entire reservation could be a delivery or dine-in, but also a dine in person could take one or more orders as a delivery or take away)
 -id_product
--quantity
+-quantity (NUMERIC(14,3), > 0, in Product.unit)
 -note
 -id_customer (nullable. the registered customer who ordered from the app)
 -id_contact            (nullable. customer_contact.id, the phone to call. Required when
@@ -1064,7 +1077,9 @@ reservation_order:
 -id_reservation
 -order_type (ENUM: 'dine_in', 'takeaway', 'delivery') (I'm not sure where to put this, here, or reservartion table, because the entire reservation could be a delivery or dine-in, but also a dine in person could take one or more orders as a delivery or take away)
 -id_product
--quantity
+-quantity (NUMERIC(14,3), > 0, in Product.unit. Decimal because a line can be
+           sold by weight or volume, e.g. 0.5 kg; it must match the decimal
+           movement quantities it takes from stock.)
 -price_buy
 -price_sell
 -note
@@ -1252,18 +1267,25 @@ customer_order_tracking:
 -id_customer (Customer.id of the Customer who placed the online order. NO FOREIGN KEY, see CUSTOMER ID RULE.)
   -- Not nullable: online orders are always placed by a registered customer.
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
--id_contact            (nullable. phone to call. required when order_type='delivery'. customer_contact.id. NO FOREIGN KEY, see CUSTOMER ID RULE.)
-  -- Nullable: only delivery orders need a phone; takeaway does not (see CHECK below).
-  -- No foreign key on purpose: customer_contact exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
--id_customer_location  (nullable. address. required when order_type='delivery'. customer_location.id. NO FOREIGN KEY, see CUSTOMER ID RULE.)
-  -- Nullable: only delivery orders need an address; takeaway does not (see CHECK below).
-  -- No foreign key on purpose: customer_location exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
+-delivery_phone    (varchar, nullable. The phone to call, copied as text from
+                    customer_contact when the order is approved. Required for delivery.)
+-delivery_address  (text, nullable. The delivery address, copied as one text from
+                    customer_location (province, city, street, unit number) when the
+                    order is approved. Required for delivery.)
+  -- Nullable: only delivery orders need them; takeaway does not (see CHECK below).
+  -- Why text and not ids (customer_contact.id / customer_location.id): those rows live
+  -- only on the cloud, so the local server could never read them and the ticket printed
+  -- by the local printer would have no address or phone, above all when the internet is
+  -- down. A copy also keeps history right: if the customer later edits or deletes a
+  -- saved address, this order still shows where it was actually delivered. Approval
+  -- already needs internet (the pending order is on the cloud), so the text is always
+  -- available at that moment.
 
 PRIMARY KEY (id_business, id)
 
 CHECK (
   order_type = 'takeaway'
-  OR (order_type = 'delivery' AND id_customer_location IS NOT NULL AND id_contact IS NOT NULL)
+  OR (order_type = 'delivery' AND delivery_phone IS NOT NULL AND delivery_address IS NOT NULL)
 )
 
 --------------
@@ -1335,8 +1357,7 @@ on the cloud and are never copied to a local server. So the fields that hold the
 written by the local server have NO FOREIGN KEY, otherwise every local insert that fills them
 would fail. They are plain bigint fields:
   reservation_order.id_customer, business_customer.id_customer, booking.id_customer,
-  Log.id_customer, customer_order_tracking.id_customer, customer_order_tracking.id_contact,
-  customer_order_tracking.id_customer_location.
+  Log.id_customer, customer_order_tracking.id_customer.
 The schema is identical on both servers, so the cloud has no foreign key on them either. The ids
 are always valid because they always come from the cloud (a pending order, a table join, a
 scanned customer QR code); nobody types them by hand.
@@ -1440,7 +1461,15 @@ Product:
 -is_active
 -is_deleted (boolean, default false. soft-delete: preserves order history and references)
 -deleted_at (timestamp, nullable. filled when is_deleted → true)
--item_left (bigint cache. NEVER written by the app.
+-unit (ENUM: 'kg', 'g', 'l', 'ml', 'piece', 'portion', 'tray', NOT NULL. What ONE unit of
+       this product is. Every quantity of this product (stock, batches, movements,
+       order lines) is in this unit. The app translates the label; the database stores
+       only the code.)
+  -- Why: quantities are decimals (2.5, 0.75), so a number alone means nothing without
+  -- its unit: "2" chickpeas could be 2 kg one evening and "2000" the next if someone
+  -- thinks in grams. A fixed list (not free text) stops "kg", "Kg" and "kilo" from
+  -- becoming three different units.
+-item_left (NUMERIC(14,3) cache, in unit. NEVER written by the app.
             truth = SUM(product_finish.item_left) WHERE id_product = this
                     AND (expiry_date IS NULL OR expiry_date >= fn_business_today(id_business)).
             Written ONLY by fn_product_recompute_item_left.
@@ -1531,73 +1560,12 @@ product_prep:
 -id_business
 -id_product
 -name JSONB ({ar, en, kr})
--cost
+-cost (bigint, BASE currency, smallest unit. The cost of ONE unit of the product
+       (Product.unit).)
+  -- Why defined this way: "cost" alone did not say per what or in which currency.
+  -- Base currency matches product_finish.cost for source = 'production'.
 
 PRIMARY KEY (id_business, id)
-
---------
-# end-of-day estimate of how much of each prepared product was used, and why
-product_prep_daily_usage:
--id
--id_business
--id_product_prep  (FOREIGN KEY, NOT NULL. references product_prep(id_business, id).
-                   Many usage rows → one product_prep (one-to-many).)
--usage_date       (DATE, NOT NULL, no default. The BUSINESS day being closed, passed by
-                   the app. Not CURRENT_DATE or fn_business_today: a shift that closes at 2am still belongs to
-                   the previous day, and the local and cloud servers may be in different
-                   time zones.)
--type             (ENUM: 'consumed', 'damaged', 'wasted', 'staff_meal', 'complimentary', 'other')
-                    consumed      = used normally (sold or served)
-                    damaged       = spoiled / burnt / dropped
-                    wasted        = left over at end of day and thrown away
-                    staff_meal    = eaten by staff
-                    complimentary = given free to customers
-                    other         = anything else, note is required
--quantity         (NUMERIC(12,3), NOT NULL, >= 0. An ESTIMATE, so fractions are allowed
-                   (2.5 kg, 0.75 tray). Always in the same unit for a given product_prep.
-                   0 means "nothing of this type today". A wrong entry can be
-                   set to 0 or deleted.)
--note             (text, nullable. Required when type = 'other'.)
--id_staff         (FOREIGN KEY → Staff(id_business, id), NOT NULL. The staff member who
-                   last set this estimate.)
--created_at       (timestamp, NOT NULL, default now())
--updated_at       (timestamp, NOT NULL, default now(). Bumped on every change.)
-
-PRIMARY KEY (id_business, id)
-UNIQUE (id_business, id_product_prep, usage_date, type)
-  -- one estimate per product, per day, per type. Entering it again updates the
-  -- same row instead of adding a second one.
-CHECK (quantity >= 0)
-CHECK (type <> 'other' OR note IS NOT NULL)
-INDEX (id_business, usage_date)   -- daily / monthly reports
-
-Purpose:
-  Prepared products (product.is_prepared = true) have no batches and no item_left,
-  so they cannot be counted like finished products. At the end of the day staff
-  estimate how much of each prepared product was used and why. This table stores
-  those estimates for cost and waste reports. It does NOT change stock, money,
-  business_summary or any other table. No compute trigger reads it.
-
-Who writes it:
-  Only the function record_prep_usage(p_id_product_prep, p_usage_date, p_type,
-  p_quantity, p_note):
-    1. calls fn_block_on_lockdown()
-    2. INSERT ... ON CONFLICT (id_business, id_product_prep, usage_date, type)
-       DO UPDATE SET quantity = EXCLUDED.quantity, note = EXCLUDED.note,
-                     id_staff = EXCLUDED.id_staff, updated_at = now()
-    3. on update, inserts a Log row with the old and new quantity, so earlier
-       estimates are not lost.
-  The app never inserts or updates this table directly.
-
-Triggers:
-  trg_product_prep_daily_usage_sync_enqueue (AFTER INSERT OR UPDATE OR DELETE): the standard
-    fn_sync_enqueue trigger. This is a synced, MUTABLE table (upsert on push),
-    not an append-only one.
-  Plus the same lockdown guard every other synced table has.
-
-Relationships:
-  product_prep  1 → many  product_prep_daily_usage  (id_product_prep)
-  Staff         1 → many  product_prep_daily_usage  (id_staff)
 
 --------
 No need to have a discount table for this because it already have a cost field which we can use to specify the price after the discount. And if we want to compare the prices between different supplier, we don't need the discount amount, because one could offer huge discount but the price still more expensive than other supplier 
@@ -1609,8 +1577,10 @@ product_finish  (one row per batch. batch is either purchased from supplier or p
   # 'purchase'   → came from a supplier invoice, id_invoice is required
   # 'production' → made internally via product_prep, id_invoice is NULL
 -id_invoice (nullable. required when source='purchase', NULL when source='production')
--quantity      (bigint, never 0. batch size as received, immutable after insert)
--item_left     (bigint cache. NEVER written by the app.
+-quantity      (NUMERIC(14,3), > 0, in Product.unit. batch size as received, immutable after insert)
+  -- Why decimal: stock such as chickpeas or oil is bought and used in fractions
+  -- (12.5 kg, 0.75 l), and end-of-day consumption is an estimate like 2.5 kg.
+-item_left     (NUMERIC(14,3) cache, in Product.unit. NEVER written by the app.
                 truth = quantity − SUM(product_finish_movement.quantity)
                         WHERE id_product_finish = this.
                 Written ONLY by two triggers:
@@ -1619,7 +1589,7 @@ product_finish  (one row per batch. batch is either purchased from supplier or p
                   - fn_product_finish_apply_movement (AFTER INSERT/UPDATE/DELETE
                     on product_finish_movement) recomputes on every movement
                 Also constrained by CHECK (item_left >= 0).)
--cost      (NATIVE currency, smallest unit. Locked at insert.
+-cost      (NATIVE currency, smallest unit, for ONE Product.unit. Locked at insert.
             source='purchase'   → INVOICE currency (matches Invoice.total unit)
             source='production' → BASE currency (no invoice exists)
             The app enters it in the currency the supplier billed / the base
@@ -1702,12 +1672,18 @@ product_finish_movement  (immutable ledger: rows are never edited or deleted, co
 -id
 -id_business
 -id_product_finish
--type (ENUM: 'sold', 'damaged', 'returned_to_supplier', 'write_off')
+-type (ENUM: 'sold', 'damaged', 'returned_to_supplier', 'write_off', 'consumed')
     sold                  = customer bought it (via place_order_line, FEFO/FIFO)
+    consumed              = used up while preparing food (via record_consumption,
+                            FEFO/FIFO). Staff estimate it at the end of the day.
+                            Why: when a prepared product (hummus) is made from
+                            finished products (chickpeas, oil), nobody measures how
+                            much each dish used, so stock would never go down for
+                            them. The end-of-day estimate takes it out of stock.
     damaged               = broken / lost / spilled inside the business
     returned_to_supplier  = given back to supplier; reduces what we owe on the invoice
     write_off             = expired / thrown away; no supplier credit
--quantity (bigint, never 0. Normal rows are positive; reversal rows are negative)
+-quantity (NUMERIC(14,3), never 0, in Product.unit. Normal rows are positive; reversal rows are negative)
 
 -id_reservation_order (nullable. FK → reservation_order(id_business, id).
                        Set ONLY when type='sold' — links the movement to the
@@ -1760,6 +1736,7 @@ Who writes it:
   record_damage             → type='damaged'
   record_return_to_supplier → type='returned_to_supplier'
   record_write_off          → type='write_off'
+  record_consumption        → type='consumed' (one row per batch it takes from)
   cancel_movement           → reversal row (id_reversed_movement set)
 
   The app never writes product_finish.item_left directly. item_left is
@@ -2000,16 +1977,17 @@ Invoice:
                 the _base fields below.)
 -inv_num (invoice number starting from 1 for each id_business. obtained via the locked procedure above)
 -total        (derived cache, INVOICE currency. written ONLY by fn_invoice_recompute_total.
-               truth = SUM(product_finish.quantity * product_finish.cost) WHERE id_invoice = this
+               truth = ROUND(SUM(product_finish.quantity * product_finish.cost) WHERE id_invoice = this
                      − SUM(m.quantity * product_finish.cost
                            WHERE m.type = 'returned_to_supplier'
-                             AND m.id_product_finish → this invoice's product_finish rows).
+                             AND m.id_product_finish → this invoice's product_finish rows)),
+               rounded once because quantities are decimals.
                Empty invoice = total 0. App never writes it.)
 
 -total_base   (derived cache, BASE currency (smallest units). written ONLY by
                fn_invoice_recompute_total.
-               truth = SUM(product_finish.quantity × product_finish.cost_base)
-                     − SUM(m.quantity × product_finish.cost_base ...returns...).
+               truth = ROUND(SUM(product_finish.quantity × product_finish.cost_base)
+                     − SUM(m.quantity × product_finish.cost_base ...returns...)), rounded once.
                This is the actual value used for accounting. It is computed by
                summing per-row truncated conversions, so it may differ by ±1
                from `total × exchange_rate × POW(10, base_dec) / POW(10, invoice_dec)`
@@ -2087,7 +2065,7 @@ Triggers (two triggers, one function):
     join product_finish to find id_invoice and id_business).
 
     LOCK Invoice row FOR UPDATE.
-    v_total := (SELECT SUM(pf.quantity * pf.cost) FROM product_finish pf
+    v_total := ROUND((SELECT SUM(pf.quantity * pf.cost) FROM product_finish pf
                 WHERE pf.id_business = target_biz AND pf.id_invoice = target_invoice)
              − (SELECT COALESCE(SUM(m.quantity * pf.cost), 0)
                 FROM product_finish_movement m
@@ -2096,10 +2074,10 @@ Triggers (two triggers, one function):
                  AND pf.id          = m.id_product_finish
                 WHERE m.id_business = target_biz
                   AND pf.id_invoice = target_invoice
-                  AND m.type        = 'returned_to_supplier')
+                  AND m.type        = 'returned_to_supplier'))
     -- v_total is in INVOICE currency (pf.cost for source='purchase')
     -- v_total_base is in BASE currency (pf.cost_base — already converted at insert)
-    v_total_base := (SELECT COALESCE(SUM(pf.quantity * pf.cost_base), 0)
+    v_total_base := ROUND((SELECT COALESCE(SUM(pf.quantity * pf.cost_base), 0)
                      FROM product_finish pf
                      WHERE pf.id_business = target_biz AND pf.id_invoice = target_invoice)
                   − (SELECT COALESCE(SUM(m.quantity * pf.cost_base), 0)
@@ -2109,7 +2087,9 @@ Triggers (two triggers, one function):
                       AND pf.id          = m.id_product_finish
                      WHERE m.id_business = target_biz
                        AND pf.id_invoice = target_invoice
-                       AND m.type        = 'returned_to_supplier');
+                       AND m.type        = 'returned_to_supplier'));
+    -- Why ROUND: quantities are decimals (12.5 kg × cost), money is a whole number.
+    -- The whole total is rounded once, so batch fractions do not add up differently.
 
     UPDATE Invoice
        SET total      = v_total,
@@ -2886,8 +2866,9 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 
       Prepared products (is_prepared = true):
         No stock check applies. product_prep rows are made to order —
-        there is no item_left column, no batch to deplete. Raw-material
-        availability is the app's concern, not this schema's. The
+        there is no item_left column, no batch to deplete. The finished
+        products used to make them (chickpeas, oil) are taken out of stock
+        by the end-of-day estimate, record_consumption, not per dish. The
         insufficient-stock check fires only when
         reservation_order.id_product_finish IS NOT NULL.
 
@@ -3063,7 +3044,7 @@ RULE 2 — ONLY THE SOURCE OF TRUTH IS WRITABLE.
 SYNC CREDENTIAL RULE (closed decision, do not re-open as an issue): the local server pushes to the cloud as the logged-in business account (a dedicated sync account of that business, not a staff login), and NEVER holds the Supabase service role key, the secret key or the database owner password. The account's JWT carries the id_business claim. Isolation is enforced by row level security: every synced table has RLS policies that allow a sync account to INSERT and UPDATE only rows where id_business = (auth.jwt() ->> 'id_business')::bigint (for business_invoice_counter: id = that value). Because a sync push must run with triggers off (see SYNC PUSH SESSION RULE) and a logged-in account cannot change session_replication_role, pushes go through the cloud function apply_sync_batch(), which runs as SECURITY DEFINER. RLS does not apply inside that function, so it MUST repeat the same check: every row's business must equal the JWT claim, otherwise the whole batch is rejected and nothing is written. A dedicated sync account is used so that changes to staff permissions never break sync. Revoking that account stops sync for that business only. When the cloud rejects the sync account's token (expired or revoked), the local server shows the owner a banner on the local screens: "Cloud sync needs you to log in again". Why: both syncs (sync_queue and system_error_log) use this same login, so an error log about it can never reach the cloud; the only place anyone can see the problem is the local screen. During build, test that the function can set session_replication_role on the hosted database.
 
 SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is queued (LISTEN/NOTIFY) and also on a 30 second timer. It sends up to 200 queued rows per call, ordered by queue id.
-  ORDER: the worker always starts from the OLDEST unfinished row of the business ('pending' or 'in_progress'). If that row's next_attempt_at is still in the future, the worker waits; it never skips ahead to a later row. The batch is that row plus the rows right after it.
+  ORDER: the worker always starts from the OLDEST unfinished row of the business ('pending' or 'in_progress'). If that row's next_attempt_at is still in the future, the worker waits; it never skips ahead to a later row. The batch is that row plus the rows right after it. Why: every change to a row is queued as a full copy of that row. If a newer copy were applied first and an older one second, the cloud would go back in time, e.g. a closed bill would become open again.
   FAILING ROW: apply_sync_batch() keeps the sync_queue id of the row it is applying in a variable. Its single error handler (EXCEPTION WHEN OTHERS around the whole batch) re-raises the error with that queue id, the SQLSTATE and the message in the error detail. The worker then:
     1. updates ONLY that row: attempts + 1, last_error, next_attempt_at (RETRY RULE). The other rows are not touched.
     2. if the failing row was not the first of the batch, immediately resends the rows before it as their own batch. They succeed, and the failing row becomes the oldest pending row, so the rows after it wait behind it (ORDER rule).
@@ -3281,13 +3262,18 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
 
   reservation, reservation_transaction, reservation_discount,
     reservation_order, booking, Table_restaurant,
+      -- Why Table_restaurant is synced: staff create tables / rooms on the local
+      -- server, and Reservation and booking point to them. Without it the cloud
+      -- dashboard and customer QR codes find no table, and with the app.sync_push
+      -- fallback (foreign keys checked) the first bill with a table would block the
+      -- whole sync.
   invoice, invoice_transaction, invoice_discount,
   add_take_money, expenditure,
   product_finish, product_finish_movement,
   business_customer, Log,
     supplier, menu, menu_printer,
   currency, exchange_rate, exchange_rate_history,
-  product, product_prep, product_prep_daily_usage, product_price, product_price_history,
+  product, product_prep, product_price, product_price_history,
   product_img, expenditure_type, shortcut_order,
   business_summary, business_supplier_summary, business_invoice_counter,
   monthly_business_summary_snapshot,
@@ -3579,10 +3565,13 @@ Trigger A — fn_reservation_recompute_totals
            COALESCE(NEW.id_business,    OLD.id_business).
 
   LOCK Reservation row FOR UPDATE.        -- serializes concurrent order inserts
-  v_total := SUM(quantity * price_sell) FROM reservation_order
+  v_total := ROUND(SUM(quantity * price_sell)) FROM reservation_order
              WHERE id_reservation = target AND is_deleted = false
-  v_cost  := SUM(quantity * price_buy)  FROM reservation_order
+  v_cost  := ROUND(SUM(quantity * price_buy))  FROM reservation_order
              WHERE id_reservation = target AND is_deleted = false
+  -- Why ROUND: quantity is a decimal and money is a whole number in the smallest
+  -- unit, so a line can produce a fraction (0.333 kg × 12,500 = 4,162.5). The sum
+  -- is rounded once, so line fractions do not add up to a different total.
 
   read reservation_discount (type, value) for target
   v_final := discount_applied(v_total, discount)
@@ -3965,8 +3954,8 @@ Given `total` in the row's NATIVE currency, smallest unit, and one discount row:
 
 final_profit (reservations only):
     = final_total - cost
-    where cost = SUM(reservation_order.quantity × reservation_order.price_buy
-                     WHERE is_deleted = false)
+    where cost = ROUND(SUM(reservation_order.quantity × reservation_order.price_buy
+                     WHERE is_deleted = false))
     — price_buy is always base currency (see place_order_line rule), so
     final_profit is always in base currency. Deleted lines are excluded from
     cost just as they are from total — otherwise profit shows cost for goods
