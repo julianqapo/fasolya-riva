@@ -1863,6 +1863,17 @@ fn_product_recompute_item_left
   Target product = COALESCE(NEW.id_product, OLD.id_product)
   Target biz     = COALESCE(NEW.id_business, OLD.id_business)
 
+  PERFORM 1 FROM product WHERE id_business = target_biz AND id = target_product FOR UPDATE;
+  -- Why lock BEFORE adding up: two sales of the same product from different
+  -- batches at the same moment would each add up the batches without seeing the
+  -- other's sale (both count 19 when the real stock is 18) and the last write
+  -- wins, so the product shows a dish that is already gone. With the lock the
+  -- second sale waits and its total includes the first. Every other cached total
+  -- (Reservation, Invoice, business_summary, supplier summary) already locks
+  -- first. On the local server the business lock already prevents this; on the
+  -- cloud this line is the only protection. Only one product row is locked, so
+  -- only sales of the same product wait for each other.
+
   v_left := SUM(pf.item_left) FROM product_finish pf
             WHERE pf.id_business = target_biz
               AND pf.id_product  = target_product
