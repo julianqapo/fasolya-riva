@@ -2733,9 +2733,9 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 -----------------------------------------------------------------------------
 
 system_error_log:
--id (bigint, auto-increment. Part of the primary key.)
--origin (varchar, NOT NULL. 'local' or 'cloud': which server wrote the row. Set by log_system_error from the database setting app.origin. PRIMARY KEY (origin, id), so ids from the two servers never collide.)
--id_business (bigint, nullable. Associated tenant if the error is tenant-scoped)
+-id (bigint, auto-increment. Numbered by the server that wrote the row. Pushed rows keep the same id on the cloud. Part of the primary key.)
+-origin (varchar, NOT NULL. 'local' or 'cloud': which server wrote the row. Set by log_system_error from the database setting app.origin.)
+-id_business (bigint, NOT NULL. The business the error belongs to. Part of the primary key.)
 -error_source (ENUM: 'trigger', 'cron_job', 'reconciliation', 'webhook', 'api', 'sync')
   -- 'sync' covers every failure logged by the sync pipeline:
   --   SYNC_PERMANENT_FAILURE   (sync_queue row failed 12 times on a
@@ -2758,6 +2758,10 @@ system_error_log:
 -counter (this counter will let is know the order of errors, each business starts from 1 separately for each origin (local and cloud), lock each time till row is inserted, then increment again on new insertion, this will let us know if there is somthing missing. for example if the cloud only 
 recerived 4, 10, which means we have 5-9 missing records in between)
 
+PRIMARY KEY (origin, id_business, id)
+  -- every local server numbers its ids from 1, so id_business must be part of
+  -- the key or two businesses' rows look like the same row on the cloud.
+
 this table will exists on the local as well, this table will have its own sync queue, becuase the synce_queue table is only syncing business data, in case something wrong with that sync, we want this table to comntinue syncing so we 
 candebug the issue and know exactly what it is, and this sync not blocked by business sync
 
@@ -2769,7 +2773,7 @@ candebug the issue and know exactly what it is, and this sync not blocked by bus
 -----------------------------------------------------------------------------
 - No second queue table. The rows with is_synced = false and origin = 'local' ARE the queue.
 - A separate log worker (its own session, not the sync_queue worker) pushes them in counter order, 200 rows per call, so a stuck business sync never blocks the logs.
-- The cloud inserts them with ON CONFLICT (origin, id) DO NOTHING, so a repeated push is harmless. After the cloud confirms, the local worker sets is_synced = true. This table has no enqueue trigger, so that UPDATE queues nothing.
+- The cloud inserts them with ON CONFLICT (origin, id_business, id) DO NOTHING, so a repeated push is harmless. After the cloud confirms, the local worker sets is_synced = true. This table has no enqueue trigger, so that UPDATE queues nothing.
 - Rows with origin = 'cloud' are never pushed anywhere (the cloud never writes back).
 - Gaps are checked per (id_business, origin) using counter.
 
