@@ -227,11 +227,23 @@ Business:
             its own copy. Apps read it to know which server to connect to.
             On the local server, sync_type = 'cloud' means the switch is
             finished and the local server rejects every write for good.)
+-timezone  (varchar, NOT NULL. IANA time zone name, e.g. 'Asia/Baghdad'. Set at
+            signup from the owner's location.)
+  -- Why: "today" must be the business's own day. CURRENT_DATE is the date where
+  -- the SERVER is: the local PC in Baghdad is UTC+3 but Supabase runs on UTC.
+  -- At 01:00 on the 17th in Baghdad the cloud still thinks it is the 16th, so a
+  -- batch that expired on the 16th could still be sold for 3 hours, and sales
+  -- just after midnight on the 1st would land in the previous month's report.
 -- (is_lockdown_mode lives on `business_sync`, not here. The barrier
 --  is local-enforced; only the local copy of business_sync is read
 --  or written. See the business_sync section below.)
 
 UNIQUE (organization_slug)   -- globally unique, login depends on it
+
+fn_business_today(p_id_business bigint) RETURNS date
+  SELECT (now() AT TIME ZONE timezone)::date FROM Business WHERE id = p_id_business;
+  -- Every rule that means "today for this business" uses this, never
+  -- CURRENT_DATE (see Business.timezone for why).
 UNIQUE (email)
 
 
@@ -1377,7 +1389,7 @@ Product:
 -deleted_at (timestamp, nullable. filled when is_deleted → true)
 -item_left (bigint cache. NEVER written by the app.
             truth = SUM(product_finish.item_left) WHERE id_product = this
-                    AND (expiry_date IS NULL OR expiry_date >= CURRENT_DATE).
+                    AND (expiry_date IS NULL OR expiry_date >= fn_business_today(id_business)).
             Written ONLY by fn_product_recompute_item_left.
             If the trigger fails, the daily reconcile_product_inventory cron repairs it.)
 -is_prepared (whether it was something made or finished product)
@@ -1478,7 +1490,7 @@ product_prep_daily_usage:
 -id_product_prep  (FOREIGN KEY, NOT NULL. references product_prep(id_business, id).
                    Many usage rows → one product_prep (one-to-many).)
 -usage_date       (DATE, NOT NULL, no default. The BUSINESS day being closed, passed by
-                   the app. Not CURRENT_DATE: a shift that closes at 2am still belongs to
+                   the app. Not CURRENT_DATE or fn_business_today: a shift that closes at 2am still belongs to
                    the previous day, and the local and cloud servers may be in different
                    time zones.)
 -type             (ENUM: 'consumed', 'damaged', 'wasted', 'staff_meal', 'complimentary', 'other')
@@ -1804,7 +1816,7 @@ fn_product_recompute_item_left
   v_left := SUM(pf.item_left) FROM product_finish pf
             WHERE pf.id_business = target_biz
               AND pf.id_product  = target_product
-              AND (pf.expiry_date IS NULL OR pf.expiry_date >= CURRENT_DATE)
+              AND (pf.expiry_date IS NULL OR pf.expiry_date >= fn_business_today(target_biz))
   UPDATE product SET item_left = v_left
     WHERE id_business = target_biz AND id = target_product
 
@@ -2577,6 +2589,8 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
     - Example: CREATE UNIQUE INDEX ... WHERE is_deleted = false;
 - Row-Level Locking: Order placement and stock deduction functions on product_finish must enforce explicit row-level locking (SELECT ... FOR UPDATE) to eliminate race conditions during concurrent high-speed ordering.
 - Immutable Ledger Partitioning: High-growth append-only ledgers (reservation_transaction, invoice_transaction, log) should utilize PostgreSQL declarative monthly range partitioning on created_at for long-term query performance.
+  Every partitioned table also gets a DEFAULT partition.
+  Why: if the local PC's clock is wrong (a dead clock battery boots it into the year 2000), created_at falls in a month that has no partition and the INSERT fails. close_bill writes a Log row, so no bill could be closed. The DEFAULT partition accepts any date, so a wrong clock never stops work; its rows can be moved to the right partition later.
 
 #############################################################################
         Row-Level Security (RLS) & Multi-Tenant Isolation
@@ -2633,7 +2647,8 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
         Daily Reconciliation Functions & Cron Jobs
 #############################################################################
 - Purpose: Automated background safety net to reconcile cached caches, item counts, and financial balances against the immutable source-of-truth ledgers in case a trigger function fails or race conditions occur.
-- Execution Frequency: Runs daily during off-peak hours (e.g., via PostgreSQL `pg_cron` extension).
+- Execution Frequency: Runs once a day per business, after that business's local midnight. The pg_cron job runs every hour and processes only the businesses whose local time (Business.timezone) has just passed midnight.
+  Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
 - Where it runs: only on the source of truth of each business. The local server runs it for its own (hybrid) business. The cloud runs it only for businesses with sync_type = 'cloud' and skips hybrid businesses, whose corrections reach the cloud through normal sync. The same applies to every cron job that writes data (snapshots included).
 - Error Handling & Logging: Reconciliation functions must run inside explicit transactions, log any discrepancies found into the `Log` table, and return structured JSON responses (`{ status, message, data }`).
 
@@ -2696,6 +2711,7 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
     - Weekly Snapshots: Generated every Sunday at midnight via cron job.
     - Monthly Snapshots: Generated on the 1st of every month (replaces or builds upon your existing monthly_business_summary_snapshot).
     - Yearly Snapshots: Generated on January 1st for annual tax and performance review.
+    - "Midnight", "Sunday", "the 1st" and "January 1st" are in each business's own time zone (Business.timezone), using the same hourly job as the daily reconciliation. Why: otherwise sales just after local midnight land in the wrong period.
 - Locked Periods: Once a monthly or yearly snapshot is generated and closed, underlying historical summaries for that period become read-only. Any late corrections are captured in the active period's ledger.
 
 
@@ -2722,12 +2738,12 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
     0. **Expired batches are never allocated.** Before FEFO/FIFO runs, the
        candidate pool is filtered to:
          WHERE item_left > 0
-           AND (expiry_date IS NULL OR expiry_date >= CURRENT_DATE)
+           AND (expiry_date IS NULL OR expiry_date >= fn_business_today(id_business))
        A batch whose expiry_date is in the past is skipped regardless of
        how much item_left it still shows. It remains in product_finish as
        historical stock until written off via record_write_off (or the
        daily reconciliation). This is a HARD rule, not a preference —
-       expiry_date < CURRENT_DATE means the physical item is no longer
+       expiry_date < fn_business_today(id_business) means the physical item is no longer
        sellable and must never appear on a customer's bill.
        This filter is the same one used by fn_product_recompute_item_left,
        so the numbers the trigger maintains and the batches the function
@@ -2856,6 +2872,8 @@ system_error_log:
   --   SYNC_COMMIT_LOOP         (whole batch rolling back at commit)
   --   SYNC_BARRIER_TIMEOUT     (is_lockdown_mode auto-unlocked after
   --                             5 min of no progress)
+  --   SYNC_CLOCK_DRIFT         (local server clock differs from the cloud
+  --                             by more than 5 minutes)
 -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 -error_message (text, human-readable description)
 -error_details (jsonb, containing full stack trace, payload, or mismatch context)
@@ -3126,6 +3144,17 @@ MODE A — HYBRID (local server is source of truth)
                        COALESCE(MAX(id), 0) + 1, false) FROM <table>;
     3. Only then accept writes. If the cloud cannot be reached, the local
        server does not start, because it cannot know which ids are taken.
+
+  LOCAL CLOCK RULE:
+    - The install turns on automatic time sync (NTP) in the operating system.
+    - When the local server starts, and on every sync push, it compares its
+      clock with the cloud's. If they differ by more than 5 minutes, it writes
+      SYNC_CLOCK_DRIFT to system_error_log (severity 'warning', both times in
+      error_details) and shows the owner a warning. It never blocks work.
+    Why: every created_at, every expiry check and every report uses the local
+    clock. Cheap PCs often lose the time, and nothing else would notice. Work
+    is not blocked because the restaurant must keep running offline, where the
+    clock cannot be checked.
 
   LOCAL LOGIN RULE:
     - Before installing the local server, the owner sets a POS username and
