@@ -211,22 +211,12 @@ Business:
             Set at registration by the signup form's mode selector.
             'hybrid'  → Mode A. Local server is the source of truth.
             'cloud'   → Mode B. Cloud Postgres is the source of truth.
-            CAN be changed later — but only via the migration flow.
-            Changing it automatically flips done_sync to false; the business is
-            locked until a migration runs and done_sync flips back to
-            true.)
--done_sync (boolean, NOT NULL, default true.
-            true  → normal operation. Writes are allowed.
-            false → MIGRATION IN PROGRESS. All money/state-changing
-                    functions call fn_assert_business_writable() and
-                    raise if done_sync = false. App must also read
-                    done_sync and show a blocking screen.
-                    Only migration_runner (and the unlock path) may
-                    set this back to true.
-            Flipped to false automatically by
-            fn_business_lock_on_sync_type_change when sync_type changes.
-            Flipped back to true by the admin after the migration
-            completes — see SYNC MODE MIGRATION.)
+            CAN be changed later, but only by the SYNC BARRIER, which
+            changes it at its last step, first on the cloud and then on
+            the local server. Business is not synced, so each server has
+            its own copy. Apps read it to know which server to connect to.
+            On the local server, sync_type = 'cloud' means the switch is
+            finished and the local server rejects every write for good.)
 -- (is_lockdown_mode lives on `business_sync`, not here. The barrier
 --  is local-enforced; only the local copy of business_sync is read
 --  or written. See the business_sync section below.)
@@ -1424,7 +1414,7 @@ Purpose:
 Who writes it:
   Only the function record_prep_usage(p_id_product_prep, p_usage_date, p_type,
   p_quantity, p_note):
-    1. calls fn_assert_business_writable()
+    1. calls fn_block_on_lockdown()
     2. INSERT ... ON CONFLICT (id_business, id_product_prep, usage_date, type)
        DO UPDATE SET quantity = EXCLUDED.quantity, note = EXCLUDED.note,
                      id_staff = EXCLUDED.id_staff, updated_at = now()
@@ -2809,8 +2799,8 @@ only that one server ever allocates `id`, so cross-terminal collisions
 cannot exist.
 
 Every business chooses one of two modes at registration. The mode can be
-changed at any time by the owner via the migration flow (see SYNC MODE
-MIGRATION and SYNC LOCK GUARD below). Changing modes is a deliberate
+changed at any time by the owner via the migration flow (see SYNC
+BARRIER below). Changing modes is a deliberate
 operation with an explicit lock, drain, and unlock — not a background
 switch.
 
@@ -2854,7 +2844,7 @@ SYNC CREDENTIAL RULE (closed decision, do not re-open as an issue): the local se
 
 SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is queued (LISTEN/NOTIFY) and also on a 30 second timer. It sends up to 200 queued rows per call, ordered by queue id.
   ORDER: the worker always starts from the OLDEST unfinished row of the business ('pending' or 'in_progress'). If that row's next_attempt_at is still in the future, the worker waits; it never skips ahead to a later row. The batch is that row plus the rows right after it.
-  ONE WORKER: the worker holds pg_try_advisory_lock(id_business) (a session lock) for as long as it runs. A second worker that cannot get the lock exits. Only the worker holding the lock may reset 'in_progress' rows to 'pending'. This stops two workers from pushing the same rows and the slower one writing old copies over newer ones. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The business check is done once for the whole batch before any row is written.
+  ONE WORKER: the worker holds pg_try_advisory_lock(id_business) (a session lock) for as long as it runs. A second worker that cannot get the lock exits. Only the worker holding the lock may reset 'in_progress' rows to 'pending'. This stops two workers from pushing the same rows and the slower one writing old copies over newer ones. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The business check is done once for the whole batch before any row is written. In the same check, the batch is rejected if the cloud's Business.sync_type for this business is not 'hybrid': after a switch to cloud, a late push from the old local server must never overwrite rows the cloud has written since.
 
 RULE 3 — THE MIRROR MIRRORS IT NEVER DISAGREES. SYNC PUSH SESSION RULE: every sync push runs in its own database session with triggers turned off for that session only (session_replication_role = replica). 
 Triggers stay installed on the cloud and still run for normal cloud writes, such as customer orders or Mode B. The cloud saves exactly the row values the local server sent, including calculated columns, because every row changed by a trigger on the local server also gets its own sync_queue entry. 
@@ -3090,15 +3080,19 @@ Every synced table gets this trigger, on both servers (the schema is identical):
   id_business, so its trigger reads id instead.
 
 SYNC BARRIER (state machine for a mode switch from hybrid to cloud, the only time lockdown is used):
-1. The owner requests the switch. The request is stored in business_sync.switch_requested_to = 'cloud'. Nothing is locked, sync_type and done_sync do not change yet, and the business keeps operating while the worker drains sync_queue.
-2. When the number of 'pending' rows is 100 or fewer, the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start), and changes business.sync_type to 'cloud'. The existing trigger then sets done_sync = false. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
+fn_block_on_lockdown (local server, BEFORE INSERT/UPDATE/DELETE on every synced table, and called at the top of every write function) raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud'. The second condition keeps the local server read-only forever once a switch has finished.
+1. The owner requests the switch. The request is stored in business_sync.switch_requested_to = 'cloud'. Nothing is locked, sync_type does not change yet, and the business keeps operating while the worker drains sync_queue.
+2. When the number of 'pending' rows is 100 or fewer, the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start). It does NOT change sync_type yet, so a timeout at step 5 can fully unlock. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
 3. While locked, the worker keeps draining. Each time the pending count goes down, it updates lockdown_last_progress_at and lockdown_last_progress_count.
 4. When no 'pending' or 'in_progress' rows are left, first move every cloud id sequence past this business's highest id. The cloud sequence is shared by all businesses, so it only ever moves forward:
      SELECT setval(pg_get_serial_sequence('<table>', 'id'),
                    GREATEST((SELECT last_value FROM <that sequence>),
                             (SELECT COALESCE(MAX(id), 0) FROM <table> WHERE id_business = <this business>)));
-   Without this, the cloud can give a new row an id this business already used locally. Then the cloud becomes the source of truth: is_lockdown_mode = false, done_sync = true, switch_requested_to = NULL, consecutive_failed_lockdowns = 0. The business resumes working on the cloud.
-5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.
+   Without this, the cloud can give a new row an id this business already used locally. Then, in this order:
+     a. On the cloud: Business.sync_type = 'cloud'. From this moment the cloud is the source of truth, cloud writes are allowed (SYNC LOCK GUARD) and apply_sync_batch() rejects any further push for this business.
+     b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local server now rejects every write for good, and apps that read sync_type = 'cloud' reconnect to the cloud.
+   If the worker stops between a and b, it repeats b on its next run: the cloud already says 'cloud', so it only has to finish the local side.
+5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.
 
 -----------------------------------------------------------------------------
 CONFLICT HANDLING (Mode A only)
@@ -3204,9 +3198,9 @@ reservation_order_pending, sync_queue, business_sync). Four explicit exclusions 
   - `reservation_order_pending` — not covered by any sync mechanism.
     Never enters sync_queue.
   - `join_table` — created only by the cloud, never enters sync_queue.
-  - `Business` — the two UPDATEs that flip sync_type / done_sync
-    during migration are written by migration_runner and handled
-    by the migration script directly. Never enters sync_queue.
+  - `Business` — sync_type is changed only by the SYNC BARRIER, which
+    writes it on the cloud and on the local server itself.
+    Never enters sync_queue.
   - `sync_queue`, `business_sync`, `system_error_log` — sync infrastructure.
     Never enter sync_queue.
 
