@@ -3103,13 +3103,27 @@ RULE 4 — SCHEMA IS IDENTICAL ON BOTH SIDES. ALWAYS.
   not happen by design.
 
   Adding a new column:
+    - A new column on a synced table is ALWAYS nullable or has a DEFAULT.
+      Never NOT NULL without a DEFAULT.
+      Why: the cloud is updated first and a local server that is offline or
+      not updated yet keeps pushing rows WITHOUT the new column for hours or
+      days. A required column with no default would reject every one of
+      those rows and stop that business's sync until its server updates.
     - Migration to cloud: ADD COLUMN.
     - Migration to local: ADD COLUMN.
     - Both sides identical.
     - The enqueue trigger's to_jsonb(NEW) includes the new column
       automatically.
-    - The push's ON CONFLICT ... SET (mutable tables only, append-only tables use DO NOTHING and need no column list) dynamically reads columns from
-      information_schema — no hardcoded list to update.
+    - The push writes ONLY the columns present in the pushed payload (its
+      keys that are also columns of the table), for the INSERT column list
+      and for the ON CONFLICT ... DO UPDATE SET list (mutable tables only;
+      append-only tables use DO NOTHING). No hardcoded list to update.
+      Why: a payload from an older local server has no key for a new column.
+      Building a full row from it would set that column to NULL (not its
+      DEFAULT), so a DEFAULT 0 NOT NULL column would still fail on insert,
+      and an update would overwrite the new column with NULL on every push.
+      With only the payload's columns, a missing column gets its DEFAULT on
+      insert and is left untouched on update.
     - Nothing else to change. The row flows.
 
   Removing or renaming a column is not supported. If it becomes
