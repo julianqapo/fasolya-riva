@@ -681,7 +681,7 @@ business_customer:
 -note
 -is_active
 -is_deleted (boolean, NOT NULL, default false. Soft-delete per SOFT-DELETE RULE.
-            PUSH category — hard-deletes would not propagate to the cloud.)
+            Kept as soft delete so debt history keeps pointing at the row.)
 -deleted_at (timestamp, nullable. Stamped when is_deleted → true.)
 -created_at
 
@@ -882,7 +882,11 @@ CHECK (
   OR id_business_customer IS NOT NULL
 )   -- debt always needs to know who owes it
 
-UNIQUE (id_reversed_transaction)   -- a row can be cancelled only once
+UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
+FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES reservation_transaction(id_business, id)
+  -- per business: every local server starts ids at 1, so a global UNIQUE would
+  -- reject business B reversing its row 5 after business A reversed its row 5
+  -- on the cloud, and B's sync would stop.
 
 UPDATE and DELETE are blocked by trg_reservation_transaction_immutable → fn_raise_immutable.
 Corrections are new rows with id_reversed_transaction set.
@@ -1361,7 +1365,7 @@ IMAGE SYNC RULE (closed decision): image files are not rows and never go through
   - Before saving, the app resizes the image to at most 1280 px on the long side and converts it to WebP (target under 300 KB).
   - Storage policy: a sync account may write only to paths whose first folder equals the id_business in its JWT.
   - Cloud mode: the app uploads straight to cloud_path, saves the row with local_path NULL and is_uploaded = true.
-  - Deleting a product_img row also deletes the file (the local file immediately, the cloud object by the upload worker).
+  - Deleting a product_img row also deletes the file: the local file immediately, and the cloud object at cloud_path (taken from the queued delete payload) by the local worker right after that delete is pushed. The delete of the row itself syncs through sync_queue like any other delete.
 
 ----------
 # prepared product from raw materials
@@ -1394,8 +1398,8 @@ product_prep_daily_usage:
                     other         = anything else, note is required
 -quantity         (NUMERIC(12,3), NOT NULL, >= 0. An ESTIMATE, so fractions are allowed
                    (2.5 kg, 0.75 tray). Always in the same unit for a given product_prep.
-                   0 means "nothing of this type today" and is how a wrong entry is
-                   cleared, because rows are never deleted.)
+                   0 means "nothing of this type today". A wrong entry can be
+                   set to 0 or deleted.)
 -note             (text, nullable. Required when type = 'other'.)
 -id_staff         (FOREIGN KEY → Staff(id_business, id), NOT NULL. The staff member who
                    last set this estimate.)
@@ -1429,10 +1433,7 @@ Who writes it:
   The app never inserts or updates this table directly.
 
 Triggers:
-  trg_product_prep_daily_usage_block_delete (BEFORE DELETE): always raises
-    'product_prep_daily_usage %.% cannot be deleted; set quantity = 0 instead'.
-    Hard deletes are blocked because they would not reach the cloud mirror.
-  trg_product_prep_daily_usage_sync_enqueue (AFTER INSERT OR UPDATE): the standard
+  trg_product_prep_daily_usage_sync_enqueue (AFTER INSERT OR UPDATE OR DELETE): the standard
     fn_sync_enqueue trigger. This is a synced, MUTABLE table (upsert on push),
     not an append-only one.
   Plus the same lockdown guard every other synced table has.
@@ -1582,7 +1583,9 @@ CHECK (
 UPDATE and DELETE are blocked by trg_product_finish_movement_immutable → fn_raise_immutable.
 Corrections are new rows with id_reversed_movement set.
 
-UNIQUE (id_reversed_movement)   -- a row can be cancelled only once
+UNIQUE (id_business, id_reversed_movement)   -- a row can be cancelled only once
+FOREIGN KEY (id_business, id_reversed_movement) REFERENCES product_finish_movement(id_business, id)
+  -- per business, same reason as reservation_transaction.
 
 INDEX (id_business, id_product_finish)
 INDEX (id_business, id_reservation_order)   -- used by trg_reservation_order_soft_delete
@@ -2011,7 +2014,11 @@ CHECK (
   -- amount and amount_in_base_currency must carry the same sign.
   -- Reversal trigger must negate both fields.
 
-UNIQUE (id_reversed_transaction)   -- a row can be cancelled only once
+UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
+FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES invoice_transaction(id_business, id)
+  -- per business: every local server starts ids at 1, so a global UNIQUE would
+  -- reject business B reversing its row 5 after business A reversed its row 5
+  -- on the cloud, and B's sync would stop.
 
 Trigger — validate base-currency conversion (BEFORE INSERT):
 
@@ -2204,7 +2211,11 @@ Expenditure:
 
 PRIMARY KEY (id_business, id)
 
-UNIQUE (id_reversed_transaction)
+UNIQUE (id_business, id_reversed_transaction)
+FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES Expenditure(id_business, id)
+  -- per business: every local server starts ids at 1, so a global UNIQUE would
+  -- reject business B reversing its row 5 after business A reversed its row 5
+  -- on the cloud, and B's sync would stop.
 
 
 CHECK (id_staff_receiver IS NOT NULL OR id_supplier IS NOT NULL OR recipient_name IS NOT NULL)
@@ -2251,7 +2262,11 @@ add_take_money: (immutable ledger: rows are never edited or deleted, corrections
 
 
 CHECK (amount <> 0)
-UNIQUE (id_reversed_transaction)   -- a row can be cancelled only once
+UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
+FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES add_take_money(id_business, id)
+  -- per business: every local server starts ids at 1, so a global UNIQUE would
+  -- reject business B reversing its row 5 after business A reversed its row 5
+  -- on the cloud, and B's sync would stop.
 
 UPDATE and DELETE are blocked by trg_add_take_money_immutable → fn_raise_immutable.
 Corrections are new rows with id_reversed_transaction set.
@@ -3097,12 +3112,14 @@ Mutable tables (all synced tables except the append-only list below): upsert wit
 
 Append-only tables (reservation_transaction, invoice_transaction, product_finish_movement, add_take_money, expenditure, Log, product_price_history, exchange_rate_history): insert with INSERT ... ON CONFLICT (primary key) DO NOTHING. These tables have BEFORE UPDATE triggers (fn_raise_immutable) that always raise. An ON CONFLICT DO UPDATE on an existing row would fire that trigger, raise a class 23 error, be classified as a permanent failure, and stop sync on a retry that should succeed. If the row already exists, it is by definition identical, so skipping it is correct.
 
+Deleted rows (sync_queue.op = 'delete', any table): DELETE FROM <table> WHERE <primary key columns> = <values from the payload>. If the row is not on the cloud, nothing is deleted and nothing fails, so a retry is harmless. Append-only tables never queue a delete because they block DELETE locally.
+
 The sync worker keeps a fixed list of append-only tables and picks the policy from it. A new append-only table must be added to this list in the same migration that creates its immutability trigger.
 
 PRIMARY KEY RULE FOR SYNC (closed decision, do not re-open as an issue):
 1. Every synced table has a column named id, because the enqueue trigger stores it as sync_queue.record_id.
 2. Every synced table has an id_business column, EXCEPT business_invoice_counter, where id = business.id (one row per business). For that table the enqueue trigger and the order lock use id as the business id.
-3. The ON CONFLICT target of every push is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), business_invoice_counter uses (id), monthly_business_summary_snapshot uses (id_business, id_currency, created_at), and partitioned tables such as Log use (id_business, id, created_at).
+3. The ON CONFLICT target of every push (and the WHERE of every pushed delete) is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), business_invoice_counter uses (id), monthly_business_summary_snapshot uses (id_business, id_currency, created_at), and partitioned tables such as Log use (id_business, id, created_at).
 4. Any new synced table must follow these rules.
 
 ---
@@ -3123,8 +3140,12 @@ sync_queue:
 -id_business       (bigint, NOT NULL.)
 -table_name        (varchar(60), NOT NULL. Which cloud table this row targets.)
 -record_id         (bigint, NOT NULL. The `id` column of the source row.)
+-op                (enum: 'upsert', 'delete', NOT NULL, default 'upsert'.
+                    'delete' when the local row was deleted. The push then
+                    deletes the row on the cloud by its primary key.)
 -payload           (jsonb, NOT NULL. Full row snapshot as of the last local
-                    write. to_jsonb(NEW). Never a delta.)
+                    write: to_jsonb(NEW), or to_jsonb(OLD) for a delete.
+                    Never a delta.)
 -counter            (ORDER GUARANTEE: queue ids are assigned in commit order because the enqueue trigger takes pg_advisory_xact_lock(id_business) first, 
 so no row can commit with a lower id after a higher id was already pushed. autoincrement to ensure data goes in the right order and no issue with one record being synced before the parent record that depends on it,
 -status            (enum: 'pending', 'in_progress', 'completed', 'failed',
@@ -3149,7 +3170,7 @@ so no row can commit with a lower id after a higher id was already pushed. autoi
 PRIMARY KEY (id)
 
 INDEX (id_business, table_name, record_id)
-  -- NOT unique. There is no coalescing: every INSERT or UPDATE on a
+  -- NOT unique. There is no coalescing: every INSERT, UPDATE or DELETE on a
   -- synced table adds a NEW sync_queue row (see NO COALESCING RULE).
   -- Rows are pushed strictly in counter order. A 'completed' row is
   -- final. If a worker crashes and leaves a row 'in_progress', the
@@ -3167,7 +3188,7 @@ INDEX (id_business, status, attempts)
                                               -- SYNC RULES Rule 5)
 
 Enqueue trigger— every table in the WHAT EXISTS ON BOTH SIDES list gets
-this AFTER INSERT OR UPDATE, except the tables named as never pushed
+this AFTER INSERT OR UPDATE OR DELETE, except the tables named as never pushed
 (Customer, business_type, access_list, Business, join_table,
 reservation_order_pending, sync_queue, business_sync). Four explicit exclusions are explained below:
 
@@ -3184,7 +3205,7 @@ reservation_order_pending, sync_queue, business_sync). Four explicit exclusions 
   Implementation: put a WHEN clause on the trigger creation so the
   excluded tables never receive the trigger:
     CREATE TRIGGER trg_<table>_sync_enqueue
-      AFTER INSERT OR UPDATE ON <table>
+      AFTER INSERT OR UPDATE OR DELETE ON <table>
       FOR EACH ROW
       WHEN (TG_TABLE_NAME NOT IN
             ('reservation_order_pending','Business','join_table',
@@ -3193,29 +3214,40 @@ reservation_order_pending, sync_queue, business_sync). Four explicit exclusions 
   Or (cleaner) create the trigger only on the tables in the SYNCED list;
   never create it on the excluded tables.
 
-NO COALESCING RULE (this overrides every mention of coalescing, merging, ON CONFLICT or UPDATE on sync_queue in this document): the enqueue trigger always INSERTs a NEW sync_queue row for every INSERT or UPDATE on a synced table. 
+NO COALESCING RULE (this overrides every mention of coalescing, merging, ON CONFLICT or UPDATE on sync_queue in this document): the enqueue trigger always INSERTs a NEW sync_queue row for every INSERT, UPDATE or DELETE on a synced table.
 It never updates an existing queue row, has no ON CONFLICT clause, and there is no unique index on (id_business, table_name, record_id).
 The queue is an exact ordered record of what happened, and each row holds the full row snapshot at that moment. 
-Every SYNCED table gets this AFTER INSERT OR UPDATE:
+Every SYNCED table gets this AFTER INSERT OR UPDATE OR DELETE:
 
-  AFTER INSERT OR UPDATE ON <table> FOR EACH ROW:
+  AFTER INSERT OR UPDATE OR DELETE ON <table> FOR EACH ROW:
 
     -- ORDER LOCK (first statement of the enqueue trigger): take a
     -- per-business transaction lock so queue ids are assigned in
     -- commit order and a lower id can never commit after a higher id
     -- was already pushed. The lock is released automatically at commit.
-  PERFORM pg_advisory_xact_lock(COALESCE((to_jsonb(NEW)->>'id_business')::bigint, (to_jsonb(NEW)->>'id')::bigint));  
+    -- on DELETE there is no NEW, so the payload is the deleted row (OLD)
+    v_row := CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;
+  PERFORM pg_advisory_xact_lock(COALESCE((v_row->>'id_business')::bigint, (v_row->>'id')::bigint));
 
     INSERT INTO sync_queue (id_business, table_name, record_id,
-                            payload, next_attempt_at)
+                            op, payload, next_attempt_at)
     VALUES (
-      COALESCE((to_jsonb(NEW)->>'id_business')::bigint, (to_jsonb(NEW)->>'id')::bigint), TG_TABLE_NAME, (to_jsonb(NEW)->>'id')::bigint, to_jsonb(NEW), now()
+      COALESCE((v_row->>'id_business')::bigint, (v_row->>'id')::bigint), TG_TABLE_NAME, (v_row->>'id')::bigint,
+      CASE WHEN TG_OP = 'DELETE' THEN 'delete' ELSE 'upsert' END, v_row, now()
     );
+    RETURN NULL;
 
   Why AFTER (not BEFORE): AFTER runs in the same transaction, so the
   enqueue commits atomically with the source write. If the source write
   rolls back, the enqueue rolls back too. If the enqueue fails, the
   source write fails. Cannot desync.
+
+  Why DELETE is queued too: a row deleted locally but kept on the cloud
+  blocks later rows through UNIQUE constraints (remove a discount and add a
+  new one, change the main image, re-add a currency) and sync stops. Ledger
+  and history tables already block DELETE, so they never queue one.
+  ON DELETE CASCADE needs nothing extra: each cascaded child row fires its
+  own enqueue trigger and queues its own delete.
 
   Why to_jsonb(NEW) not a delta: the cloud needs a full row to UPSERT.
   Deltas require applying against cloud state and silently corrupt if
