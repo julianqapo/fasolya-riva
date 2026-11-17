@@ -3388,17 +3388,21 @@ reservation_order_pending, sync_queue, business_sync). Four explicit exclusions 
     Never enter sync_queue.
 
 
-  Implementation: put a WHEN clause on the trigger creation so the
-  excluded tables never receive the trigger:
+  Implementation: create the trigger only on the tables in the SYNCED list;
+  never create it on the excluded tables.
     CREATE TRIGGER trg_<table>_sync_enqueue
       AFTER INSERT OR UPDATE OR DELETE ON <table>
       FOR EACH ROW
-      WHEN (TG_TABLE_NAME NOT IN
-            ('reservation_order_pending','Business','join_table',
-             'sync_queue','business_sync'))
       EXECUTE FUNCTION fn_sync_enqueue();
-  Or (cleaner) create the trigger only on the tables in the SYNCED list;
-  never create it on the excluded tables.
+  Why not a WHEN clause that lists the excluded tables: a trigger's WHEN can
+  only read the row (OLD / NEW), not TG_TABLE_NAME, so Postgres rejects it.
+
+  TABLE NAME RULE: every table is created WITHOUT quotes, so its real name is
+  lowercase (business, log, reservation, invoice). This document writes some
+  names with a capital letter (Business, Log) only for readability.
+  Why: TG_TABLE_NAME, sync_queue.table_name and the push all use the real
+  name. A table created as "Business" in quotes would have to be written with
+  that exact case everywhere, and the sync push would fail to find it.
 
 NO COALESCING RULE (this overrides every mention of coalescing, merging, ON CONFLICT or UPDATE on sync_queue in this document): the enqueue trigger always INSERTs a NEW sync_queue row for every INSERT, UPDATE or DELETE on a synced table.
 It never updates an existing queue row, has no ON CONFLICT clause, and there is no unique index on (id_business, table_name, record_id).
