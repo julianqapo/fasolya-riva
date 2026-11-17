@@ -104,7 +104,12 @@ WRITE-FLOW RULE:
     record_write_off          → insert product_finish_movement (type='write_off')
     record_prep_usage         → upsert product_prep_daily_usage (end-of-day estimate, see that table)
     cancel_movement           → insert product_finish_movement (reversal row, id_reversed_movement set)
-    cancel_order_line         → UPDATE reservation_order SET is_deleted = true,
+    cancel_order_line         → (called once per PARENT line, never one UPDATE across a whole bill.
+                                Why: the cancel trigger blocks cancelling a split child line
+                                directly; an UPDATE that cancels all lines of a bill at once
+                                includes the children and the whole update fails. The parent's
+                                trigger cancels its children itself.)
+                                UPDATE reservation_order SET is_deleted = true,
                                 deleted_by_staff = ?, WHERE id_business = ? AND id = ?
                                 (trg_reservation_order_soft_delete reverses the sold
                                 movement; fn_reservation_recompute_totals and
@@ -477,10 +482,15 @@ monthly_business_summary_snapshot:
 -balance
 -debt
 -customer_debt
+-period_month (date, NOT NULL. The 1st day of the month this snapshot covers, in the
+               business's time zone.)
 -created_at
 -updated_at
 
-PRIMARY KEY (id_business, id_currency, created_at)
+PRIMARY KEY (id_business, id_currency, period_month)
+  -- Why period_month, not created_at: if the job runs twice for the same month (a
+  -- retry or a manual re-run), created_at differs and a second snapshot would be
+  -- added. With period_month the re-run updates the same row.
 
 ---------
 
@@ -2467,6 +2477,22 @@ Triggers:
     currency would not be visible in business_supplier_summary — the
     total_due would silently stay NULL/missing.
 
+  trg_currency_lock_base (BEFORE UPDATE OF is_base)
+    WHEN (OLD.is_base IS DISTINCT FROM NEW.is_base)
+    IF EXISTS (SELECT 1 FROM reservation_transaction WHERE id_business = NEW.id_business)
+    OR EXISTS (SELECT 1 FROM invoice_transaction     WHERE id_business = NEW.id_business)
+    OR EXISTS (SELECT 1 FROM expenditure             WHERE id_business = NEW.id_business)
+    OR EXISTS (SELECT 1 FROM add_take_money          WHERE id_business = NEW.id_business)
+    OR EXISTS (SELECT 1 FROM product_finish          WHERE id_business = NEW.id_business)
+    THEN
+      RAISE EXCEPTION 'the base currency of business % cannot change once money has been recorded',
+        NEW.id_business USING ERRCODE = 'check_violation';
+    END IF;
+    -- Why: every _base column (payments, costs, invoice totals, summaries) holds
+    -- the base currency of the moment it was saved. If base changed from IQD to
+    -- USD, old rows would still hold IQD numbers but be read as USD, and every
+    -- total would be wrong. Before any money row exists it can still be changed.
+
   trg_currency_guard_delete (BEFORE DELETE)
     -- Two checks, both must pass:
 
@@ -2980,7 +3006,7 @@ RULE 2 — ONLY THE SOURCE OF TRUTH IS WRITABLE.
   to defend against. This is why sync has no merge logic, no conflict
   resolution, no last-writer-wins rule.
 
-SYNC CREDENTIAL RULE (closed decision, do not re-open as an issue): the local server pushes to the cloud as the logged-in business account (a dedicated sync account of that business, not a staff login), and NEVER holds the Supabase service role key, the secret key or the database owner password. The account's JWT carries the id_business claim. Isolation is enforced by row level security: every synced table has RLS policies that allow a sync account to INSERT and UPDATE only rows where id_business = (auth.jwt() ->> 'id_business')::bigint (for business_invoice_counter: id = that value). Because a sync push must run with triggers off (see SYNC PUSH SESSION RULE) and a logged-in account cannot change session_replication_role, pushes go through the cloud function apply_sync_batch(), which runs as SECURITY DEFINER. RLS does not apply inside that function, so it MUST repeat the same check: every row's business must equal the JWT claim, otherwise the whole batch is rejected and nothing is written. A dedicated sync account is used so that changes to staff permissions never break sync. Revoking that account stops sync for that business only. During build, test that the function can set session_replication_role on the hosted database.
+SYNC CREDENTIAL RULE (closed decision, do not re-open as an issue): the local server pushes to the cloud as the logged-in business account (a dedicated sync account of that business, not a staff login), and NEVER holds the Supabase service role key, the secret key or the database owner password. The account's JWT carries the id_business claim. Isolation is enforced by row level security: every synced table has RLS policies that allow a sync account to INSERT and UPDATE only rows where id_business = (auth.jwt() ->> 'id_business')::bigint (for business_invoice_counter: id = that value). Because a sync push must run with triggers off (see SYNC PUSH SESSION RULE) and a logged-in account cannot change session_replication_role, pushes go through the cloud function apply_sync_batch(), which runs as SECURITY DEFINER. RLS does not apply inside that function, so it MUST repeat the same check: every row's business must equal the JWT claim, otherwise the whole batch is rejected and nothing is written. A dedicated sync account is used so that changes to staff permissions never break sync. Revoking that account stops sync for that business only. When the cloud rejects the sync account's token (expired or revoked), the local server shows the owner a banner on the local screens: "Cloud sync needs you to log in again". Why: both syncs (sync_queue and system_error_log) use this same login, so an error log about it can never reach the cloud; the only place anyone can see the problem is the local screen. During build, test that the function can set session_replication_role on the hosted database.
 
 SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is queued (LISTEN/NOTIFY) and also on a 30 second timer. It sends up to 200 queued rows per call, ordered by queue id.
   ORDER: the worker always starts from the OLDEST unfinished row of the business ('pending' or 'in_progress'). If that row's next_attempt_at is still in the future, the worker waits; it never skips ahead to a later row. The batch is that row plus the rows right after it.
@@ -2993,7 +3019,7 @@ SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is qu
 
 RULE 3 — THE MIRROR MIRRORS IT NEVER DISAGREES. SYNC PUSH SESSION RULE: every sync push runs in its own database session with triggers turned off for that session only (session_replication_role = replica). 
 Triggers stay installed on the cloud and still run for normal cloud writes, such as customer orders or Mode B. The cloud saves exactly the row values the local server sent, including calculated columns, because every row changed by a trigger on the local server also gets its own sync_queue entry. 
-The cloud never recalculates, never adds its own history, log or movement rows, and never assigns its own invoice numbers or timestamps during a sync push. If the hosting role is not allowed to set session_replication_role, use a session setting app.sync_push = on and make every trigger except the immutability guards skip when it is on
+The cloud never recalculates, never adds its own history, log or movement rows, and never assigns its own invoice numbers or timestamps during a sync push. If the hosting role is not allowed to set session_replication_role, use a session setting app.sync_push = on and make every trigger except the immutability guards skip when it is on. A trigger skips only when app.sync_push = on AND current_user is the owner role of apply_sync_batch(). Why: any database session can set app.sync_push itself; without the role check, anyone who sets it would skip every business rule
 
   The mirror holds whatever the source-of-truth DB pushed. When a row
   arrives at the mirror, it was already validated by every constraint
@@ -3314,8 +3340,10 @@ The sync worker keeps a fixed list of append-only tables and picks the policy fr
 PRIMARY KEY RULE FOR SYNC (closed decision, do not re-open as an issue):
 1. Every synced table has a column named id, because the enqueue trigger stores it as sync_queue.record_id.
 2. Every synced table has an id_business column, EXCEPT business_invoice_counter, where id = business.id (one row per business). For that table the enqueue trigger and the order lock use id as the business id.
-3. The ON CONFLICT target of every push (and the WHERE of every pushed delete) is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), business_invoice_counter uses (id), monthly_business_summary_snapshot uses (id_business, id_currency, created_at), and partitioned tables such as Log use (id_business, id, created_at).
-4. Any new synced table must follow these rules.
+3. The ON CONFLICT target of every push (and the WHERE of every pushed delete) is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), business_invoice_counter uses (id), monthly_business_summary_snapshot uses (id_business, id_currency, period_month), and partitioned tables such as Log use (id_business, id, created_at).
+4. Synced tables never use GENERATED columns (GENERATED ALWAYS AS ...) or GENERATED ALWAYS AS IDENTITY. Ids are bigserial; calculated values are filled by triggers.
+   Why: the push inserts the full row copy, including every column. Postgres refuses an INSERT that sets a GENERATED column, so the push would fail forever on that table.
+5. Any new synced table must follow these rules.
 
 ---
 
