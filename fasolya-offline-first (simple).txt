@@ -545,7 +545,9 @@ booking:
 -id
 -id_business
 -id_table_restaurant
--id_customer       (nullable. references Customer.id when booker is a registered app user)
+-id_customer       (nullable. Customer.id when booker is a registered app user. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+  -- Nullable: walk-in and phone bookings have no app account; booker_name / booker_phone are used instead.
+  -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 -booker_name       (nullable. name for walk-in / phone bookings)
 -booker_phone      (nullable. phone for walk-in / phone bookings)
 -booked_for        (timestamp. the date and time the customers will arrive)
@@ -667,7 +669,9 @@ business_customer:
 -id_business
 -name
 -phone_number (nullable)
--id_customer (nullable. fill it only if this person has a registered account)
+-id_customer (nullable. Customer.id, fill it only if this person has a registered account. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+  -- Nullable: most people who take debt have no app account; only name / phone are known.
+  -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 -note
 -is_active
 -is_deleted (boolean, NOT NULL, default false. Soft-delete per SOFT-DELETE RULE.
@@ -942,7 +946,9 @@ reservation_order:
 -note
 -customer_number (give number to customer, to know which one what they order without asking about their name, this will help to split the bill)
 -id_staff (nullable. the staff member who added this order)
--id_customer (nullable. the registered customer who ordered from the app)
+-id_customer (nullable. Customer.id of the registered customer who ordered from the app. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+  -- Nullable: lines added by staff have no customer (id_staff is set instead); only lines approved from the app have one.
+  -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 -id_product_prep (nullable. FOREIGN KEY → product_prep.id. filled when the product is prepared, is_prepared=true)
 -id_product_finish (nullable. FOREIGN KEY → product_finish.id. filled when the product is finished, is_prepared=false)
 -parent_order_id (nullable. references reservation_order(id_business, id)
@@ -1102,9 +1108,15 @@ customer_order_tracking:
 -id_reservation 
 -order_type (ENUM: 'delivery', 'takeaway')
 -status (ENUM: 'preparing', 'done', 'shipping', 'delivered', 'picked_up'). the current status, updated by a trigger when a new order_status row is added)
--id_customer (the Customer who placed the online order)
--id_contact            (nullable. phone to call. required when order_type='delivery')
--id_customer_location  (nullable. address. required when order_type='delivery')
+-id_customer (Customer.id of the Customer who placed the online order. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+  -- Not nullable: online orders are always placed by a registered customer.
+  -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
+-id_contact            (nullable. phone to call. required when order_type='delivery'. customer_contact.id. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+  -- Nullable: only delivery orders need a phone; takeaway does not (see CHECK below).
+  -- No foreign key on purpose: customer_contact exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
+-id_customer_location  (nullable. address. required when order_type='delivery'. customer_location.id. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+  -- Nullable: only delivery orders need an address; takeaway does not (see CHECK below).
+  -- No foreign key on purpose: customer_location exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 
 PRIMARY KEY (id_business, id)
 
@@ -1177,6 +1189,17 @@ Triggers:
 
 --------------
 
+CUSTOMER ID RULE (closed decision): Customer, customer_contact and customer_location live only
+on the cloud and are never copied to a local server. So the fields that hold their ids on tables
+written by the local server have NO FOREIGN KEY, otherwise every local insert that fills them
+would fail. They are plain bigint fields:
+  reservation_order.id_customer, business_customer.id_customer, booking.id_customer,
+  Log.id_customer, customer_order_tracking.id_customer, customer_order_tracking.id_contact,
+  customer_order_tracking.id_customer_location.
+The schema is identical on both servers, so the cloud has no foreign key on them either. The ids
+are always valid because they always come from the cloud (a pending order, a table join, a
+scanned customer QR code); nobody types them by hand.
+
 Customer:
 -id
 -email
@@ -1229,7 +1252,9 @@ Log:
                 {field_name: new_value} on insert;
                 {field_name: old_value} on delete)
 -id_staff (nullable. the staff member who made this change)
--id_customer (nullable. the registered customer who made this change)
+-id_customer (nullable. Customer.id of the registered customer who made this change. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+  -- Nullable: most changes are made by staff or by the system, not by a customer.
+  -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 -created_at
 
 
@@ -3019,7 +3044,7 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
 -----------------------------------------------------------------------------
 
   reservation, reservation_transaction, reservation_discount,
-    reservation_order, booking,
+    reservation_order, booking, Table_restaurant,
   invoice, invoice_transaction, invoice_discount,
   add_take_money, expenditure,
   product_finish, product_finish_movement,
@@ -3042,6 +3067,7 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
 
   Tables that exist on both sides but are NEVER pushed through sync_queue:
     - Customer            (global, cloud-owned, has no id_business. Customers register in the cloud. The local server only uses business_customer, which does sync.)
+    - customer_contact, customer_location   (global, cloud-owned, same as Customer. See CUSTOMER ID RULE.)
     - business_type, access_list   (fixed lists, seeded by migration on both sides)
     - Business            (written by registration and the migration script, see the enqueue exclusions)
     - join_table, reservation_order_pending, sync_queue, business_sync   (see their own rules)
