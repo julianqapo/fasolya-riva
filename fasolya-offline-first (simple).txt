@@ -1551,6 +1551,8 @@ IMAGE SYNC RULE (closed decision): image files are not rows and never go through
   - Before saving, the app resizes the image to at most 1280 px on the long side and converts it to WebP (target under 300 KB).
   - Storage policy: a sync account may write only to paths whose first folder equals the id_business in its JWT.
   - Cloud mode: the app uploads straight to cloud_path, saves the row with local_path NULL and is_uploaded = true.
+  - Switching modes: hybrid to cloud waits until every image is uploaded (SYNC BARRIER step 2). A new or reinstalled local server downloads the files (LOCAL START RULE step 4).
+  - local_path is a local-only detail (the cloud copy may keep an old value or NULL); it is never compared between the two servers.
   - Deleting a product_img row also deletes the file: the local file immediately, and the cloud object at cloud_path (taken from the queued delete payload) by the local worker right after that delete is pushed. The delete of the row itself syncs through sync_queue like any other delete.
 
 ----------
@@ -2935,6 +2937,8 @@ system_error_log:
   --                             5 min of no progress)
   --   SYNC_CLOCK_DRIFT         (local server clock differs from the cloud
   --                             by more than 5 minutes)
+  --   IMAGE_LOST               (a product image file existed only on a
+  --                             dead local disk; the owner must re-add it)
 -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 -error_message (text, human-readable description)
 -error_details (jsonb, containing full stack trace, payload, or mismatch context)
@@ -3164,7 +3168,7 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
 
   SYNC HEALTH RULE (closed decision):
     - Stale queue alert: if the oldest 'pending' row of a business is older than 30 minutes, write a system_error_log row (error_source='sync', error_code='SYNC_STUCK_ROWS', severity='warning') with the stuck row's sync_queue id, table_name, record_id, attempts and last_error, so the cause is visible on the cloud without logging into the business's server. If it is older than 1 hour, severity='critical' and the owner is notified.
-    - Daily check: once a day, per business, compare row counts and a checksum per synced table between the local server and the cloud. Any mismatch is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both values.
+    - Daily check: once a day, per business, compare row counts and a checksum per synced table between the local server and the cloud. The checksum leaves out product_img.local_path (why: it is a local-only detail the cloud does not have, so including it would report a false mismatch on every image). Any mismatch is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both values.
     - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's counter keeps increasing and is never reused.
 
 
@@ -3210,6 +3214,19 @@ MODE A — HYBRID (local server is source of truth)
                        COALESCE(MAX(id), 0) + 1, false) FROM <table>;
     3. Only then accept writes. If the cloud cannot be reached, the local
        server does not start, because it cannot know which ids are taken.
+    4. In the background, after the server has started: for every product_img
+       row with is_uploaded = true, download the file from cloud_path to
+       products/{id_product}/{id}.webp and set local_path. A row with
+       is_uploaded = false has no copy anywhere (the file was only on the old
+       disk): set its local_path to NULL, so a placeholder is shown, and write a
+       warning to system_error_log (error_source 'sync', error_code
+       'IMAGE_LOST', the product and image ids) so the owner re-adds that photo.
+       These local_path updates are local-only details and are not queued.
+       Why: without the files, local screens show no pictures, above all when
+       offline. Why in the background: images do not affect money, stock or
+       ids, so a slow download must never keep the restaurant closed. Why
+       IMAGE_LOST: otherwise the upload worker would try forever to upload a
+       file that does not exist.
 
   LOCAL CLOCK RULE:
     - The install turns on automatic time sync (NTP) in the operating system.
@@ -3333,7 +3350,9 @@ Its FIRST line, before the checks, takes the business lock:
   PERFORM pg_advisory_xact_lock(<id_business>);
 Because fn_block_on_lockdown is the first thing every write runs, every transaction takes the business lock before any row lock. The enqueue trigger asks for the same lock later and already holds it. Without this, one transaction could hold a row (e.g. a Reservation) and wait for the business lock while another holds the business lock and waits for that row: a deadlock, and Postgres cancels one cashier's action. Writes of one business already run one at a time (the enqueue lock is held until commit), so this costs no speed. It also serializes stock recomputes such as fn_product_recompute_item_left, so two sales of one product cannot overwrite each other's total.
 1. The owner requests the switch. The request is stored in business_sync.switch_requested_to = 'cloud'. Nothing is locked, sync_type does not change yet, and the business keeps operating while the worker drains sync_queue.
-2. When the number of 'pending' rows is 100 or fewer, the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start). It does NOT change sync_type yet, so a timeout at step 5 can fully unlock. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
+2. When the number of 'pending' rows is 100 or fewer AND no image is waiting to upload (no product_img row with local_path IS NOT NULL AND is_uploaded = false), the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start). It does NOT change sync_type yet, so a timeout at step 5 can fully unlock. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
+   The image check and the lock are done in ONE transaction that first takes the business lock (pg_advisory_xact_lock(id_business)), the same lock every write takes first (fn_block_on_lockdown). So a photo added at that moment is either already counted (and the lock waits) or is blocked by the lock.
+   Why wait for images: an image file is not a row; it is uploaded separately and the upload worker then sets is_uploaded = true. After the switch the local server is read-only forever, so that update could never happen again and a file still waiting on the local disk would never reach the cloud. The cloud would show a placeholder for that dish forever.
 3. While locked, the worker keeps draining. Each time the pending count goes down, it updates lockdown_last_progress_at and lockdown_last_progress_count.
 4. When no 'pending' or 'in_progress' rows are left, first move every cloud id sequence past this business's highest id. The cloud sequence is shared by all businesses, so it only ever moves forward:
      SELECT setval(pg_get_serial_sequence('<table>', 'id'),

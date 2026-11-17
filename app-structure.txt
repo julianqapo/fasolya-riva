@@ -1,5 +1,5 @@
 local app:
-they will install docker, supabase, and my app.
+they will install the database (postgress), and my app.
 it should be easy instalation for the staff.
 
 the backend will detect any printer and list it into the printer page setup, and the staff will assign each printer to a section.
@@ -8,7 +8,7 @@ all the staff request will go to the localhost not to the cloud, when the app ch
 
 -----------
 cloud app:
-they will not have to install docker, supabase.
+they will install my app without database.
 the only thing they need to install is a small nodejs app server, that will have a basic page automatically opens when the open the app, it will ask them to sign up.
 once signed up with token, by using the owner email, the owner will accept the session from his account from anywhere, then the token will be sent to the server, 
 they will be connected to the database, and list all the printers, then from that page, the only thing they do is assign printers, and the printer will be watching rin realtime specific table to get orders as soon as posible,
