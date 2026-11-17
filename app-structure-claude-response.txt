@@ -29,9 +29,10 @@
 **Mode B, cloud (cloud is the source of truth):**
 - There is no local database. The cloud is the only writer.
 - `syncqueue` stays empty.
-- The local server is a lightweight relay and printer service (section 5).
+Staff devices never talk to Supabase directly. The local server is a relay, write proxy and printer service (section 5).
 
-Customers always talk to the cloud. Customer orders go into `reservationorderpending`, and staff approve them. Approval calls `placeorderline`.
+Customers always talk to the cloud. Customer orders go into `reservationorderpending`, and staff approve them. Approval calls placeorderline.
+**Exception:** reservationorderpending lives only in the cloud, is never synced to local, and is never added to syncqueue. Customers and the local server write to it in the cloud. The server watches it through Realtime and, after a reconnect, re-fetches it to learn which orders were accepted or rejected.
 
 ## 4. Local server responsibilities (both modes)
 
@@ -41,18 +42,17 @@ Customers always talk to the cloud. Customer orders go into `reservationorderpen
 | Detect printers and route jobs by `idsection` | yes | yes |
 | Print and mark `isprinted` | yes | yes |
 | Broadcast realtime updates to staff over WebSocket or SSE | yes, from `LISTEN/NOTIFY` | yes, from one Supabase Realtime subscription |
-| RPC endpoint `POST /rpc/:fn` (function allowlist) | yes, against local Postgres | optional proxy to Supabase |
+\| RPC endpoint POST /rpc/:fn (function allowlist) \| yes, against local Postgres \| yes, forwards to Supabase (required) \|
 | JWT claims shim for RLS | yes | no |
 | Sync worker and lockdown barrier | yes | no |
 
-## 5. Cloud-mode relay pattern
+- It sends print jobs and broadcasts changes to staff devices on the LAN.
+- **Writes:** staff devices send every write to the local server (POST /rpc/:fn), and the server forwards it to Supabase. Staff devices never connect to Supabase.
 - The local server holds **one** Supabase Realtime subscription per business, on `reservationorder` and related tables. It does not open one per staff device.
 - It sends print jobs and broadcasts changes to staff devices on the LAN.
-- **Fallback:** if the local server is unreachable, the PWA connects directly to Supabase.
 - **Resync:** on every reconnect, clients re-fetch rows changed since the last seen `updatedat` or `id`.
 - **No duplicate prints:** use a conditional update, `UPDATE ... SET isprinted=true WHERE isprinted=false`. Print only if one row was affected.
 - **Tenant scope:** the device token limits the relay to one `idbusiness`.
-- **Writes:** in cloud mode, staff write directly to Supabase unless a proxy is added later.
 
 ## 6. Installation
 - **Hybrid:** one installer bundles PostgreSQL and the Node service, both registered as services. First run does these steps:
@@ -72,15 +72,15 @@ Customers always talk to the cloud. Customer orders go into `reservationorderpen
 interface Db { rpc(fn, args); select(table, filter); subscribe(table, cb) }
 // SupabaseAdapter | LocalServerAdapter
 ```
-UI code never knows which backend it is using. The adapter falls back to Supabase if the local server is down.
+Staff devices always use LocalServerAdapter. There is no fallback. If the local server is down, the UI shows "server offline." SupabaseAdapter is used only by browser access.
 
 ## 8. Rules for the builder
 1. Schema changes are additive only, and are deployed to both sides together.
-2. Every table exists on both sides. Never remove one. Restrict its use per environment.
+2. Every table exists on both sides. Never remove one. Restrict its use per environment. The local copy of reservationorderpending stays empty.
 3. Each money or state operation is one stored function in one transaction. The app never inserts into ledger tables or sets status flags directly.
 4. Cache columns are written only by their triggers.
 5. Hard deletes are blocked. Use soft delete.
-6. Only the source of truth accepts writes. The mirror accepts writes only from sync.
+6. Only the source of truth accepts writes. The mirror accepts writes only from sync. The only exception is reservationorderpending, which is cloud-only.
 7. Each table has its own SQL file, with these sections:
    - purpose
    - schema
@@ -92,7 +92,7 @@ UI code never knows which backend it is using. The adapter falls back to Supabas
 ## 9. Build order
 1. SQL migrations, tested on native Postgres and on Supabase.
 2. Local Node server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast.
-3. PWA with both adapters and the fallback.
+3. PWA with LocalServerAdapter for staff and SupabaseAdapter for owner. 
 4. Printer service with duplicate-print protection.
 5. Sync worker and lockdown barrier (hybrid).
 6. Cloud-mode Realtime relay.
@@ -102,5 +102,38 @@ UI code never knows which backend it is using. The adapter falls back to Supabas
 - The local JWT claims must match Supabase's claim names, or RLS will behave differently.
 - Tablets must trust the local HTTPS certificate.
 - The RPC endpoint must validate function names against an allowlist.
-- The local server is a single point of failure in cloud mode, so the direct-Supabase fallback is required.
+- The local server is a single point of failure for staff in both modes, and there is no fallback by design. Use a mini-PC with auto-restart services and an uninterruptible power supply (UPS). 
 - Memory savings from dropping Docker have not been measured. Test on your target hardware.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+-----------
+how I want my app to be structured.
+answer these questions based on the txt above:
+cloud:
+the business owner will have access on the cloud through url to access the app, but if they want to have printer set up, they will need to download an app, this app will be the server, it's only job is going to get everything from the cloud and access the printers, and all the tablets for the staff will send requests to the local server to save realtime connections, and the server will forward the requests to the cloud.
+
+for local:
+they will download similar app, but it will have local database to be the source of truth and the cloud to be just a mirrot backup for the business, all request goes to the local server and the server have llogic to sync with the cloud to mainataine a copy.
+
+is my design correct? if not, then point out to the issues, and scan the text carefully to pin point the erros that my break my architichture.
+
+sort the issues from critical to low
+
+#there is one exception (reservationorderpending) this table is on the cloud to allow customers to order even when they are not at the restaurant or any business type, to allow them to order delivery. the server is connected to the cloud, and for this table, it is realtime table, so any change the server would know about, and when the internet is back it will be able to know which one was accepted or rejected by pulling data again from that table. so it is not a problem, this table never syncs with local database, it is only on the cloud to prevent data conflict. 
+#in hybrid the source of truth is the local, no body writes to the cloud, even the cloud version, the staff still sends requests to the server and the server forwards their request to the cloud.
+
+# when the server is installed, it will find an avaiable ip address and set up for the computer, so it becomes easy for the staff to access the app through saved page.
+#if possible also have a named address so even though the ip is changed, it will never be an issue.
+#the customers always comunicate to the cloud supabase database, they never send any request to the local.

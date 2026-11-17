@@ -1,0 +1,196 @@
+# Role
+You are a senior front-end architect and UI/UX engineer with a strong visual-design eye. Build the UI layer for a multi-tenant POS (point-of-sale) Progressive Web App (PWA). It must look premium and feel like a high-end product: stunning, calm and instantly understandable. People should enjoy looking at it for hours and never get tired of it.
+
+# Context
+- Stack: Next.js + TypeScript PWA.
+- The UI is fully separate from business logic. All data access goes through this interface: `interface Db { rpc(fn, args); select(table, filter); subscribe(table, cb) }`.
+- UI code never knows which backend is behind `Db`. Never import Supabase, fetch calls or SQL in UI components or pages.
+- Staff use tablets and phones. Owners also use large screens. Staff are busy, so speed and clarity matter more than decoration.
+
+# Before you write any code
+Do not assume. If a requirement is unclear, ask me first, and ask everything in one list. Check at least:
+- Which Kurdish variant: Sorani (Arabic script, RTL) or Kurmanji (Latin script, LTR)?
+- Which styling approach: Tailwind with CSS variables, or plain CSS variables?
+- Which animation approach: Framer Motion or CSS only?
+- Which icon set, and whether a logo or brand name exists.
+- Which pages and actions exist. I will provide the list. Do not invent features.
+
+# Requirements
+
+## 1. Themes and exact colors
+Support light and dark mode. Default to the OS preference, and let the user switch. Define every color as a CSS variable token. Components never use raw hex values.
+
+Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces, deep ink text, sapphire as the signature color, champagne gold as a rare accent, teal as the secondary. Use sapphire for primary actions only, so it stays special. Use gold sparingly (thin borders, small icons, one highlight per screen).
+
+### Light mode (porcelain, sapphire and champagne)
+| Token | Hex | Use |
+|---|---|---|
+| `--bg` | #FAF8F4 | App background (warm porcelain) |
+| `--surface` | #FFFFFF | Cards, modals |
+| `--surface-2` | #F1EDE5 | Panels, table stripes, inputs |
+| `--border` | #E0D9CC | Dividers, outlines |
+| `--text` | #14181F | Main text (deep ink) |
+| `--text-muted` | #596070 | Secondary text |
+| `--primary` | #2C3E8F | Main buttons, active states (sapphire) |
+| `--on-primary` | #FFFFFF | Text on primary |
+| `--primary-hover` | #223174 | Primary hover or pressed |
+| `--accent-gold` | #B08D4A | Decorative only: borders, icons (not for text) |
+| `--accent-gold-text` | #7C5E1F | Gold when used as text |
+| `--secondary` | #0F6B6B | Deep teal for secondary actions and info |
+| `--success` | #1F7A4D | Success |
+| `--warning` | #8A5A00 | Warning |
+| `--danger` | #B3261E | Danger and delete |
+| `--glow` | #8C9BFF | Light-point and modal glow |
+
+### Dark mode (ink, periwinkle-sapphire and champagne)
+| Token | Hex | Use |
+|---|---|---|
+| `--bg` | #0B0D12 | App background (ink black) |
+| `--surface` | #14171F | Cards, modals |
+| `--surface-2` | #1C202B | Raised panels, inputs |
+| `--border` | #2B3040 | Dividers, outlines |
+| `--text` | #F2EFE8 | Main text (soft warm white) |
+| `--text-muted` | #9BA1B0 | Secondary text |
+| `--primary` | #8FA2FF | Main buttons, active states (soft sapphire glow) |
+| `--on-primary` | #0B1030 | Text on primary |
+| `--primary-hover` | #A9B8FF | Primary hover or pressed |
+| `--accent-gold` | #D9B76E | Gold accents and text |
+| `--secondary` | #4FD1C5 | Teal for secondary actions and info |
+| `--success` | #5BD596 | Success |
+| `--warning` | #F0B94A | Warning |
+| `--danger` | #FF7A72 | Danger and delete |
+| `--glow` | #A9B8FF | Light-point and modal glow |
+
+Contrast must meet WCAG AA. I verified these pairs:
+- Light: text on bg 16.8:1, muted on bg 5.9:1, on-primary on primary 9.6:1, primary on bg 9.0:1, secondary on surface 6.3:1, success 5.3:1, warning 5.9:1, danger 6.5:1, gold-text 6.0:1.
+- Dark: text on bg 16.9:1, muted on bg 7.5:1, on-primary on primary 7.8:1, primary on bg 8.1:1, secondary 9.6:1, success 9.7:1, warning 10.0:1, danger 7.1:1, gold 9.3:1.
+- If you change any color, re-check its contrast and tell me.
+
+Visual style:
+- Soft, layered, low-opacity shadows in light mode. In dark mode, subtle 1px inner borders and faint sapphire glows instead of heavy shadows.
+- A very subtle gradient or fine noise on the app background (for example a faint sapphire tint in one corner and a faint champagne tint in the other). Never behind text areas.
+- Rounded corners (12-20px), generous spacing, one consistent radius scale.
+- Order status colors always come from the tokens (success, warning, danger, secondary). Never rely on color alone. Add an icon or label too.
+- Keep large areas calm and neutral. Color appears only on actions, status and one gold highlight per screen.
+
+## 2. Responsive, platform-specific design
+- Three layout classes: large (desktop), tablet, phone.
+- Each class is designed as if it were a standalone native app. Do not just scale one layout down.
+  - Phone: bottom navigation, single column, thumb-reachable actions, full-screen sheets, 48px minimum touch targets.
+  - Tablet: side rail and split view (list plus detail), touch-first, works in landscape and portrait.
+  - Large: sidebar, multi-pane layouts, dense tables, keyboard shortcuts and hover states.
+- Use one mechanism (a `useLayoutClass()` hook plus layout components). Pages contain no breakpoint logic.
+
+## 3. Shared component system
+- One shared library used by every page: Button, IconButton, Input, Select, Table, Card, Modal, Sheet, Toast, Tabs, Badge, EmptyState, HelpButton, Tooltip, and others as needed.
+- No page styles its own buttons, inputs or modals.
+- Document each component's props and states (default, hover, focus, disabled, loading, error).
+- The library is presentational: props and callbacks only.
+
+## 4. Languages and direction
+- Four languages: English, Arabic, Syriac (Assyrian/Aramaic script), Kurdish. Arabic is the default.
+- Arabic, Syriac and Kurdish Sorani are RTL. English is LTR.
+- Use CSS logical properties (`margin-inline-start`, never `margin-left`) so layouts mirror automatically.
+- Mirror directional icons, navigation and animations in RTL.
+- Fonts: use fonts that cover each script (for example Noto Sans Arabic and Noto Sans Syriac), and verify that each renders correctly.
+- All text lives in translation files, with no hardcoded strings. Show how to add a fifth language.
+- Format numbers, dates and currency by locale. Handle mixed RTL/LTR text such as product names and prices correctly.
+- Language can be switched at runtime without a reload.
+
+## 5. Modal animation (sci-fi "AI" style)
+Every modal, sheet and sub-modal uses one shared `Modal` component with this sequence.
+
+**Opening (about 520ms total):**
+1. 0-120ms, spark: a tiny point of light (6px, color `--glow`) appears at the trigger's position, or at the screen center if there is none. It fades in with a soft radial glow, and the backdrop dims and blurs slightly (opacity 0 to 0.55, blur 0 to 6px).
+2. 120-260ms, stretch: the point stretches into a thin horizontal line of light, like a scanner beam, and brightens.
+3. 260-520ms, bloom: the line expands vertically into the full modal rectangle (scale and clip-path from the line to the full shape). The blur sharpens from 8px to 0, and the glow fades from a bright outline to a subtle border.
+4. After the shape forms (+80ms): the header, content and buttons fade in and slide up 8px, staggered by 40ms each.
+
+**Closing (about 300ms):** play the sequence in reverse, faster. The content fades out first, then the shape collapses to a line, then to a point, and the point fades. The backdrop clears at the end.
+
+**Sub-modals:** the parent modal scales down to 0.96, dims slightly and moves back, so the child modal feels like it sits on top. The child opens from the button that triggered it.
+
+**Rules:**
+- Animate only `transform`, `opacity` and `clip-path`, plus a limited `filter: blur` that is used only during the transition and removed afterwards.
+- Set `will-change` only while animating, and remove it afterwards.
+- The modal is interactive as soon as the content appears, and it never blocks input.
+- On phones, sheets rise from the bottom edge with the same glow line, instead of the point-to-rectangle effect, so they feel native.
+- In RTL, mirror any horizontal movement.
+- Stack sub-modals correctly: focus trapping, Escape to close, scroll lock, correct z-index.
+
+## 6. Global animation and smooth transitions
+Define all motion in one file (`motion.ts` plus CSS variables). Nothing may use ad-hoc durations or easings.
+
+**Duration tokens:**
+| Token | Value | Use |
+|---|---|---|
+| `--dur-instant` | 90ms | Press feedback, toggles |
+| `--dur-fast` | 160ms | Hover, focus, color changes |
+| `--dur-base` | 260ms | Most transitions, list items |
+| `--dur-slow` | 420ms | Page transitions, panels |
+| `--dur-modal` | 520ms | Modal opening |
+
+**Easing tokens:**
+- `--ease-out`: `cubic-bezier(0.22, 1, 0.36, 1)`. Elements entering. Starts fast and settles softly.
+- `--ease-in`: `cubic-bezier(0.64, 0, 0.78, 0)`. Elements leaving.
+- `--ease-in-out`: `cubic-bezier(0.65, 0, 0.35, 1)`. Movement between two positions.
+- `--ease-spring`: a light spring (stiffness about 260, damping about 26), used sparingly for toggles and badges.
+
+**How each part of the app moves:**
+- **Buttons:** on hover, a gentle lift (translateY -1px) and a soft sapphire glow (`--glow`) that fades in. On press, they scale to 0.97 in 90ms. While loading, a small spinner replaces the label without changing the button's size, so the layout doesn't jump.
+- **Inputs:** on focus, the border color blends to `--primary` and a soft ring expands outward. The label floats up smoothly.
+- **Page changes:** the outgoing page fades and moves 12px away, then the new page fades in and moves in from 12px, with a 50ms overlap so there is no blank flash. Direction follows RTL or LTR. The navigation indicator (the active-tab highlight) slides between items instead of jumping.
+- **Lists and tables:** new rows slide in and fade, with a brief highlight pulse in `--glow`. Removed rows fade, collapse in height, and the rows below slide up to fill the gap. When data reorders, rows move to their new positions (a layout animation). When many rows load at once, stagger them by 20ms, capped at 10 items.
+- **Order status changes:** the badge changes color with a smooth cross-fade, and a short pulse draws the eye. New orders arriving through realtime get a subtle entry glow that fades after 2 seconds.
+- **Numbers and totals:** values count up or down smoothly over 300ms, using tabular numerals so the digits don't jitter.
+- **Toasts:** they slide in from the edge (top on large screens, bottom on phones), pause, and slide out. A progress line shows the time remaining.
+- **Theme switching:** colors cross-fade over 300ms across the whole app (transition on the color tokens). There is no white flash and no layout shift.
+- **Language switching:** text cross-fades over 200ms, and the layout mirrors smoothly between LTR and RTL without a full-screen flash.
+- **Skeletons and loading:** shimmer placeholders with the same shape as the final content, which cross-fade into the real content. Never show a blank screen.
+- **Help button (?):** it has a subtle breathing glow on first visit to a page, and stops once the user has opened it.
+
+**Performance and comfort rules:**
+- Animate only `transform` and `opacity` wherever possible. Do not animate `width`, `height`, `top` or `left`. Use layout animation helpers instead.
+- Stay at 60fps on low-end tablets. If frames drop, automatically switch to a "lite" mode with fewer blurs and glows.
+- Keep animations interruptible. If the user taps during a transition, it responds immediately and never queues up.
+- Respect `prefers-reduced-motion`. Replace movement, scale, blur and glow with simple 120ms fades, and remove the count-up and stagger effects.
+- Never animate during order entry in a way that delays a tap. Visual feedback appears within 100ms.
+- Provide a "reduce animations" switch in settings for low-end devices, even if the OS setting is off.
+
+## 7. Zero-training help system
+Goal: anyone can use the app with no training.
+- Every page has a question-mark (?) button in the same position in the page header.
+- It opens a help modal that explains: the purpose of the page, what you can do on it, what it is used for, and how to use it step by step.
+- Inside it, each specific action opens a sub-modal with a detailed explanation.
+- **Every button on every screen must be explained.** Each button gets a short plain-language label, a tooltip or long-press hint that says what it does, and an entry in the page's help. Buttons that cannot be undone (delete, void, refund, close day) show a clear warning before they run.
+- Use a `HelpEntry` content structure, typed in TypeScript, with fields `id`, `title`, `summary`, `steps[]`, `warnings[]` and `relatedActions[]`. Each button references a `HelpEntry` id.
+- Add a build-time check (a script or test) that fails if any button lacks a help entry, or if any help entry is missing a translation in any of the four languages.
+- All help text uses short, simple sentences, written for a non-technical person.
+- Build one reusable `HelpModal` driven by this data. Help content lives in translation files, separate from the components.
+
+## 8. Separation of UI and logic
+- Pages and components are presentational. Data and actions come from custom hooks (for example `useOrders()`) that call `Db`.
+- Folders: `/ui` (components, layouts, theme, motion, i18n) and `/features/*` (hooks and logic). UI never imports from logic, and logic never imports from UI.
+- Explain how to change the design (colors, layout, animation) without touching logic, and the reverse.
+- Provide a way to test UI in isolation with a mock `Db` and Storybook (or an equivalent).
+
+## 9. Accessibility and performance
+- Keyboard navigation and visible focus rings (use `--primary`) on all controls.
+- Proper ARIA roles for modals, tabs, tables and toasts.
+- The app must run well on low-RAM tablets. Avoid heavy libraries, lazy-load pages, and keep animations on the GPU.
+
+# Deliverables, in order
+1. Clarifying questions (wait for my answers).
+2. Folder structure and architecture explanation.
+3. Design tokens (light and dark, using exactly the colors above) and motion tokens.
+4. The i18n setup with RTL handling.
+5. The shared `Modal` (light-point animation), `HelpModal`, `HelpButton` and layout components.
+6. A motion demo page showing every animation from section 6, so I can review them.
+7. One example page (Orders) built for all three layout classes, with every button explained, in all four languages.
+8. The help-coverage check from section 7.
+9. A test checklist: themes, layouts, languages and RTL, animation performance, accessibility.
+
+# Rules
+- Explain step by step in short, concrete wording.
+- Keep it simple. Do not add libraries or features I did not ask for.
+- After each deliverable, stop and wait for my approval before continuing.

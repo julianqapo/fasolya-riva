@@ -102,6 +102,7 @@ WRITE-FLOW RULE:
     record_damage             → insert product_finish_movement (type='damaged')
     record_return_to_supplier → insert product_finish_movement (type='returned_to_supplier')
     record_write_off          → insert product_finish_movement (type='write_off')
+    record_prep_usage         → upsert product_prep_daily_usage (end-of-day estimate, see that table)
     cancel_movement           → insert product_finish_movement (reversal row, id_reversed_movement set)
     cancel_order_line         → UPDATE reservation_order SET is_deleted = true,
                                 deleted_by_staff = ?, WHERE id_business = ? AND id = ?
@@ -1372,6 +1373,73 @@ product_prep:
 -cost
 
 PRIMARY KEY (id_business, id)
+
+--------
+# end-of-day estimate of how much of each prepared product was used, and why
+product_prep_daily_usage:
+-id
+-id_business
+-id_product_prep  (FOREIGN KEY, NOT NULL. references product_prep(id_business, id).
+                   Many usage rows → one product_prep (one-to-many).)
+-usage_date       (DATE, NOT NULL, no default. The BUSINESS day being closed, passed by
+                   the app. Not CURRENT_DATE: a shift that closes at 2am still belongs to
+                   the previous day, and the local and cloud servers may be in different
+                   time zones.)
+-type             (ENUM: 'consumed', 'damaged', 'wasted', 'staff_meal', 'complimentary', 'other')
+                    consumed      = used normally (sold or served)
+                    damaged       = spoiled / burnt / dropped
+                    wasted        = left over at end of day and thrown away
+                    staff_meal    = eaten by staff
+                    complimentary = given free to customers
+                    other         = anything else, note is required
+-quantity         (NUMERIC(12,3), NOT NULL, >= 0. An ESTIMATE, so fractions are allowed
+                   (2.5 kg, 0.75 tray). Always in the same unit for a given product_prep.
+                   0 means "nothing of this type today" and is how a wrong entry is
+                   cleared, because rows are never deleted.)
+-note             (text, nullable. Required when type = 'other'.)
+-id_staff         (FOREIGN KEY → Staff(id_business, id), NOT NULL. The staff member who
+                   last set this estimate.)
+-created_at       (timestamp, NOT NULL, default now())
+-updated_at       (timestamp, NOT NULL, default now(). Bumped on every change.)
+
+PRIMARY KEY (id_business, id)
+UNIQUE (id_business, id_product_prep, usage_date, type)
+  -- one estimate per product, per day, per type. Entering it again updates the
+  -- same row instead of adding a second one.
+CHECK (quantity >= 0)
+CHECK (type <> 'other' OR note IS NOT NULL)
+INDEX (id_business, usage_date)   -- daily / monthly reports
+
+Purpose:
+  Prepared products (product.is_prepared = true) have no batches and no item_left,
+  so they cannot be counted like finished products. At the end of the day staff
+  estimate how much of each prepared product was used and why. This table stores
+  those estimates for cost and waste reports. It does NOT change stock, money,
+  business_summary or any other table. No compute trigger reads it.
+
+Who writes it:
+  Only the function record_prep_usage(p_id_product_prep, p_usage_date, p_type,
+  p_quantity, p_note):
+    1. calls fn_assert_business_writable()
+    2. INSERT ... ON CONFLICT (id_business, id_product_prep, usage_date, type)
+       DO UPDATE SET quantity = EXCLUDED.quantity, note = EXCLUDED.note,
+                     id_staff = EXCLUDED.id_staff, updated_at = now()
+    3. on update, inserts a Log row with the old and new quantity, so earlier
+       estimates are not lost.
+  The app never inserts or updates this table directly.
+
+Triggers:
+  trg_product_prep_daily_usage_block_delete (BEFORE DELETE): always raises
+    'product_prep_daily_usage %.% cannot be deleted; set quantity = 0 instead'.
+    Hard deletes are blocked because they would not reach the cloud mirror.
+  trg_product_prep_daily_usage_sync_enqueue (AFTER INSERT OR UPDATE): the standard
+    fn_sync_enqueue trigger. This is a synced, MUTABLE table (upsert on push),
+    not an append-only one.
+  Plus the same lockdown guard every other synced table has.
+
+Relationships:
+  product_prep  1 → many  product_prep_daily_usage  (id_product_prep)
+  Staff         1 → many  product_prep_daily_usage  (id_staff)
 
 --------
 No need to have a discount table for this because it already have a cost field which we can use to specify the price after the discount. And if we want to compare the prices between different supplier, we don't need the discount amount, because one could offer huge discount but the price still more expensive than other supplier 
@@ -2968,7 +3036,7 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
   business_customer, Log,
     supplier, menu, menu_printer,
   currency, exchange_rate, exchange_rate_history,
-  product, product_prep, product_price, product_price_history,
+  product, product_prep, product_prep_daily_usage, product_price, product_price_history,
   product_img, expenditure_type, shortcut_order,
   business_summary, business_supplier_summary, business_invoice_counter,
   monthly_business_summary_snapshot,
