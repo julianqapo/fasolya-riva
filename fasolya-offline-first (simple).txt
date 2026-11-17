@@ -3025,6 +3025,18 @@ MODE A — HYBRID (local server is source of truth)
 
   Chosen when: internet is unreliable, or the business needs local control.
 
+  LOCAL START RULE (first install or reinstall, empty local database):
+    1. Download every row of this business from the cloud (triggers off, same
+       as a sync push, so nothing is recalculated or re-created).
+    2. Move every table's id sequence past the highest downloaded id. Rows
+       inserted with an explicit id do NOT advance the sequence, so without
+       this the next new row gets id 1 and collides with a downloaded row.
+       For every table that has an auto-increment id:
+         SELECT setval(pg_get_serial_sequence('<table>', 'id'),
+                       COALESCE(MAX(id), 0) + 1, false) FROM <table>;
+    3. Only then accept writes. If the cloud cannot be reached, the local
+       server does not start, because it cannot know which ids are taken.
+
 -----------------------------------------------------------------------------
 MODE B — ONLINE (cloud Postgres is source of truth)
 -----------------------------------------------------------------------------
@@ -3088,7 +3100,11 @@ SYNC BARRIER (state machine for a mode switch from hybrid to cloud, the only tim
 1. The owner requests the switch. The request is stored in business_sync.switch_requested_to = 'cloud'. Nothing is locked, sync_type and done_sync do not change yet, and the business keeps operating while the worker drains sync_queue.
 2. When the number of 'pending' rows is 100 or fewer, the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start), and changes business.sync_type to 'cloud'. The existing trigger then sets done_sync = false. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
 3. While locked, the worker keeps draining. Each time the pending count goes down, it updates lockdown_last_progress_at and lockdown_last_progress_count.
-4. When no 'pending' or 'in_progress' rows are left, the cloud becomes the source of truth: is_lockdown_mode = false, done_sync = true, switch_requested_to = NULL, consecutive_failed_lockdowns = 0. The business resumes working on the cloud.
+4. When no 'pending' or 'in_progress' rows are left, first move every cloud id sequence past this business's highest id. The cloud sequence is shared by all businesses, so it only ever moves forward:
+     SELECT setval(pg_get_serial_sequence('<table>', 'id'),
+                   GREATEST((SELECT last_value FROM <that sequence>),
+                            (SELECT COALESCE(MAX(id), 0) FROM <table> WHERE id_business = <this business>)));
+   Without this, the cloud can give a new row an id this business already used locally. Then the cloud becomes the source of truth: is_lockdown_mode = false, done_sync = true, switch_requested_to = NULL, consecutive_failed_lockdowns = 0. The business resumes working on the cloud.
 5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.
 
 -----------------------------------------------------------------------------
