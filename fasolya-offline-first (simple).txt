@@ -344,19 +344,34 @@ business_summary:
 -id
 -id_business
 -id_currency (FOREIGN KEY, references currency(id_business, id) ON DELETE CASCADE)
--balance       (bigint cache, BASE currency. NEVER written by the app.
+-balance       (bigint cache, THIS ROW'S currency (id_currency), smallest unit.
+                NEVER written by the app. written ONLY by fn_business_summary_recompute.
+                The cash of this currency physically in the drawer: SUM of the
+                native `amount` (not amount_in_base_currency) of payments, refunds
+                and debt payments received, plus money put in / taken out, minus
+                expenditures, minus supplier payments, all in this currency.)
+  -- Why native: the USD row must show the dollars actually in the drawer. A
+  -- customer who pays $50 adds $50 to the USD row, not 65,500 to the IQD row.
+-debt          (bigint cache, THIS ROW'S currency. NEVER written by the app.
                 written ONLY by fn_business_summary_recompute.
-                Aggregates amount_in_base_currency from reservation_transaction,
-                add_take_money, invoice_transaction, and expenditure, all
-                filtered by id_currency = this row's id_currency.)
--debt          (bigint cache, BASE currency. NEVER written by the app.
-                written ONLY by fn_business_summary_recompute.
-                truth = SUM(business_supplier_summary.total_due_base
+                truth = SUM(business_supplier_summary.total_due
                             WHERE id_currency = this row's id_currency).)
+  -- Why native: supplier invoices are owed in their own currency, and
+  -- business_supplier_summary.total_due already converts payments made in
+  -- other currencies back to the invoice currency at the invoice's rate.
 -customer_debt (bigint cache, BASE currency. NEVER written by the app.
                 written ONLY by fn_business_summary_recompute.
-                Aggregates amount_in_base_currency from reservation_transaction
-                types debt / debt_payment, filtered by this row's id_currency.)
+                Set ONLY on the base-currency row (currency.is_base = true);
+                0 on every other row.
+                truth = SUM(amount_in_base_currency WHERE type = 'debt')
+                      - SUM(amount_in_base_currency WHERE type = 'debt_payment')
+                over ALL currencies.)
+  -- Why base, on one row: bills are measured in base currency, so a debt is a
+  -- base amount. A customer may take a debt in IQD and pay it back in USD. Per
+  -- currency, the IQD row would show the debt owed forever and the USD row a
+  -- negative debt, and neither is true. In base, the debt goes down by what the
+  -- payment is worth, and the cash itself still lands in the USD row's balance.
+  -- This matches the debt overpay trigger, which also compares in base.
 
 PRIMARY KEY (id_business, id_currency)
 
@@ -367,33 +382,51 @@ Trigger:
   fn_business_summary_recompute
     Fires from these triggers:
       A — AFTER UPDATE ON business_supplier_summary
-          WHEN (NEW.total_due_base IS DISTINCT FROM OLD.total_due_base)
+          WHEN (NEW.total_due IS DISTINCT FROM OLD.total_due)
+          -- Why total_due: debt is summed from total_due (native). Firing on
+          -- total_due_base could miss a change, or fire when nothing used changed.
       B — AFTER INSERT OR UPDATE OR DELETE ON reservation_transaction
       C — AFTER INSERT OR UPDATE OR DELETE ON invoice_transaction
       D — AFTER INSERT OR UPDATE OR DELETE ON add_take_money
       E — AFTER INSERT OR UPDATE OR DELETE ON expenditure
       Body
-      Resolve target idbusiness, idcurrency.
-      LOCK businesssummary row FOR UPDATE.
-      -- Native currency cash in drawer: must sum native amount, NOT amountinbasecurrency
-      vbalance = COALESCE(SUM(rt.amount), 0) FROM reservationtransaction rt
-                WHERE rt.idbusiness = targetbiz AND rt.idcurrency = target AND rt.type IN (payment,refund,debtpayment)
-              + COALESCE(SUM(atm.amount), 0) FROM addtakemoney atm
-                WHERE atm.idbusiness = targetbiz AND atm.idcurrency = target
-              - COALESCE(SUM(e.amount), 0) FROM expenditure e
-                WHERE e.idbusiness = targetbiz AND e.idcurrency = target
-              - COALESCE(SUM(it.amount), 0) FROM invoicetransaction it
-                WHERE it.idbusiness = targetbiz AND it.idcurrency = target AND it.type IN (payment,refund)
-      -- Supplier debt is denominated in invoice currency (target)
-      vdebt = COALESCE(SUM(bss.totaldue), 0) FROM businesssuppliersummary bss
-              WHERE bss.idbusiness = targetbiz AND bss.idcurrency = target
-      -- Customer debt in this native currency
-      vcustomerdebt = COALESCE(SUM(rt.amount), 0) FROM reservationtransaction rt
-                      WHERE rt.idbusiness = targetbiz AND rt.idcurrency = target AND rt.type = debt
-                    - COALESCE(SUM(rt.amount), 0) FROM reservationtransaction rt
-                      WHERE rt.idbusiness = targetbiz AND rt.idcurrency = target AND rt.type = debtpayment
-      UPDATE businesssummary SET balance = vbalance, debt = vdebt, customerdebt = vcustomerdebt
-      WHERE idbusiness = targetbiz AND idcurrency = targetcurrency
+      Resolve target_biz and target_currency (the id_currency of the row that
+      fired; for trigger A, business_supplier_summary.id_currency).
+
+      LOCK business_summary row (target_biz, target_currency) FOR UPDATE.
+      -- Cash in the drawer in this currency: native amount, NOT amount_in_base_currency
+      v_balance = COALESCE((SELECT SUM(rt.amount) FROM reservation_transaction rt
+                            WHERE rt.id_business = target_biz AND rt.id_currency = target_currency
+                              AND rt.type IN ('payment','refund','debt_payment')), 0)
+                + COALESCE((SELECT SUM(atm.amount) FROM add_take_money atm
+                            WHERE atm.id_business = target_biz AND atm.id_currency = target_currency), 0)
+                - COALESCE((SELECT SUM(e.amount) FROM expenditure e
+                            WHERE e.id_business = target_biz AND e.id_currency = target_currency), 0)
+                - COALESCE((SELECT SUM(it.amount) FROM invoice_transaction it
+                            WHERE it.id_business = target_biz AND it.id_currency = target_currency
+                              AND it.type IN ('payment','refund')), 0)
+      -- Supplier debt, in this currency (invoice currency)
+      v_debt = COALESCE((SELECT SUM(bss.total_due) FROM business_supplier_summary bss
+                         WHERE bss.id_business = target_biz AND bss.id_currency = target_currency), 0)
+      UPDATE business_summary SET balance = v_balance, debt = v_debt
+       WHERE id_business = target_biz AND id_currency = target_currency
+
+      -- Customer debt, in BASE, over all currencies, on the base row only.
+      -- Done on every call from trigger B, because a debt_payment in USD fires
+      -- for the USD row but changes the base row's customer_debt.
+      IF the call came from trigger B (reservation_transaction) THEN
+        LOCK the base-currency business_summary row FOR UPDATE.
+        v_customer_debt = COALESCE((SELECT SUM(rt.amount_in_base_currency) FROM reservation_transaction rt
+                                    WHERE rt.id_business = target_biz AND rt.type = 'debt'), 0)
+                        - COALESCE((SELECT SUM(rt.amount_in_base_currency) FROM reservation_transaction rt
+                                    WHERE rt.id_business = target_biz AND rt.type = 'debt_payment'), 0)
+        UPDATE business_summary bs SET customer_debt = v_customer_debt
+          FROM currency c
+         WHERE bs.id_business = target_biz
+           AND c.id_business = bs.id_business AND c.id = bs.id_currency AND c.is_base = true
+      END IF
+      -- Why the underscores matter: an earlier version of this body had lost
+      -- them (reservationtransaction, idbusiness); copied as written it fails.
 
 Trigger:
 
@@ -823,6 +856,32 @@ Trigger — fill base-currency amount (BEFORE INSERT):
       NEW.amount_in_base_currency :=
         ROUND((NEW.amount * NEW.exchange_rate * POWER(10, v_base_dec))
               / POWER(10, v_pay_dec));
+
+      -- Rounding cap for the payment that settles a customer debt.
+      IF NEW.type = 'debt_payment' THEN
+        v_owed := COALESCE((SELECT SUM(amount_in_base_currency) FROM reservation_transaction
+                            WHERE id_business = NEW.id_business
+                              AND id_business_customer = NEW.id_business_customer
+                              AND type = 'debt'), 0)
+                - COALESCE((SELECT SUM(amount_in_base_currency) FROM reservation_transaction
+                            WHERE id_business = NEW.id_business
+                              AND id_business_customer = NEW.id_business_customer
+                              AND type = 'debt_payment'), 0);
+        IF NEW.amount_in_base_currency > v_owed
+           AND ROUND(((NEW.amount - 1) * NEW.exchange_rate * POWER(10, v_base_dec))
+                     / POWER(10, v_pay_dec)) < v_owed THEN
+          NEW.amount_in_base_currency := v_owed;
+        END IF;
+      END IF;
+      -- Why: the customer owes in base currency but may pay in another one, and
+      -- one smallest unit of that currency can be worth many base units
+      -- (1 US cent = 13.1 IQD at 1310). If the debt is 65,514 IQD, $50.01 is
+      -- 65,513 (1 IQD left owing forever) and $50.02 is 65,526 (rejected as
+      -- overpay). When the payment is the smallest amount in its currency that
+      -- covers the debt (one unit less would not), its base value is capped to
+      -- exactly what is owed, so the debt reaches 0. The cash in the drawer is
+      -- still the native amount paid ($50.02). Any larger overpay is still
+      -- rejected by the debt overpay trigger.
     END IF;
     -- The app never sends amount_in_base_currency; this trigger always sets it.
     -- The exact result often has decimals ($50.01 at 1310 = 65,513.1 IQD) and the
@@ -2329,6 +2388,10 @@ Drawer cash in currency C =
 + SUM(reservation_transaction.amount WHERE id_currency = C
       AND type IN ('payment','refund','debt_payment'))
 - SUM(expenditure.amount WHERE id_currency = C)
+- SUM(invoice_transaction.amount WHERE id_currency = C
+      AND type IN ('payment','refund'))
+  -- Why supplier payments are here: paying a supplier in cash takes money out
+  -- of the drawer. This formula must equal business_summary.balance for C.
 -------
 
 
@@ -2590,16 +2653,20 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 - Logic:
     - Rebuilds financial cache values by querying source-of-truth ledgers (`reservation_transaction`, `invoice_transaction`):
         - Recalculates total balance, outstanding business debt, and customer debt totals from immutable ledgers.
-        - Updates one businesssummary row per (idbusiness, idcurrency)
-  balance = COALESCE(SUM(reservationtransaction.amount), 0) WHERE type IN (payment,refund,debtpayment) AND idcurrency = C
-          + COALESCE(SUM(addtakemoney.amount), 0) WHERE idcurrency = C
-          - COALESCE(SUM(expenditure.amount), 0) WHERE idcurrency = C
-          - COALESCE(SUM(invoicetransaction.amount), 0) WHERE type IN (payment,refund) AND idcurrency = C
-  debt = COALESCE(SUM(businesssuppliersummary.totaldue), 0) WHERE idcurrency = C
-  customerdebt = COALESCE(SUM(reservationtransaction.amount), 0) WHERE type = debt AND idcurrency = C
-               - COALESCE(SUM(reservationtransaction.amount), 0) WHERE type = debtpayment AND idcurrency = C
+        - Updates one business_summary row per (id_business, id_currency)
+  balance = COALESCE(SUM(reservation_transaction.amount), 0) WHERE type IN ('payment','refund','debt_payment') AND id_currency = C
+          + COALESCE(SUM(add_take_money.amount), 0) WHERE id_currency = C
+          - COALESCE(SUM(expenditure.amount), 0) WHERE id_currency = C
+          - COALESCE(SUM(invoice_transaction.amount), 0) WHERE type IN ('payment','refund') AND id_currency = C
+  debt = COALESCE(SUM(business_supplier_summary.total_due), 0) WHERE id_currency = C
+  customer_debt (base-currency row only; 0 on every other row)
+               = COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt'
+               - COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt_payment'
+                 (all currencies)
   -- must be identical to fn_business_summary_recompute. debt_payment is
   -- stored positive, so it is SUBTRACTED, never added.
+  -- Why identical: if the two formulas differ, the nightly job "corrects" the
+  -- trigger's right numbers into wrong ones every night.
 
 -----------------------------------------------------------------------------
         3. Supplier Summary Reconciliation (`business_supplier_summary`)
