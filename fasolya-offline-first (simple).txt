@@ -129,6 +129,21 @@ WRITE-FLOW RULE:
                               When called from a pending approval: copies id_customer from the
                               pending row into reservation_order.id_customer (id_staff stays NULL),
                               and sets id_reservation_order_pending on the parent row.
+                              Bill for a new online order (pending id_reservation is empty):
+                                the app sends the pending ids of all lines with the same
+                                order_group (it already reads them from the cloud to show the
+                                order). If a reservation_order exists whose
+                                id_reservation_order_pending is one of them, use its
+                                id_reservation. Otherwise create the bill: a new Reservation
+                                with order_type from the pending row, and for delivery /
+                                takeaway a customer_order_tracking row (id_customer,
+                                id_contact, id_customer_location from the pending row) plus
+                                its first order_status 'preparing'.
+                                Why: all lines of one checkout must land on one bill. The
+                                business lock (fn_block_on_lockdown) makes approvals run one
+                                at a time, so two waiters approving two lines of the same
+                                order at once cannot create two bills: the second one sees
+                                the first one's line. No new field on Reservation is needed.
                               Before anything else, even before the discharged check: if a
                               reservation_order with this id_reservation_order_pending already
                               exists, return that line and insert nothing.
@@ -962,12 +977,29 @@ This table will be used to hold pending orders from customers because their orde
 reservation_order_pending:
 -id
 -id_business
--id_reservation
+-id_reservation (nullable. The bill this line belongs to. Set for a dine-in customer who
+                 joined a table (that table's open bill). EMPTY for a new delivery or
+                 takeaway order: the bill is created when staff approve it.)
+  -- Why nullable: a new online order has no bill yet, and the customer cannot create
+  -- one, because the cloud copy of a hybrid business is read-only (SYNC LOCK GUARD).
+-order_group (uuid, NOT NULL. Created by the customer app once per checkout and stored on
+              every line of that checkout.)
+  -- Why: one checkout (burger, fries, drink) arrives as several pending rows, one per
+  -- product. Approving them must put all of them on ONE bill, not one bill each. The
+  -- approval uses order_group to find the lines of the same checkout (see
+  -- place_order_line, "bill for a new online order").
 -order_type (ENUM: 'dine_in', 'takeaway', 'delivery') (I'm not sure where to put this, here, or reservartion table, because the entire reservation could be a delivery or dine-in, but also a dine in person could take one or more orders as a delivery or take away)
 -id_product
 -quantity
 -note
 -id_customer (nullable. the registered customer who ordered from the app)
+-id_contact            (nullable. customer_contact.id, the phone to call. Required when
+                        order_type = 'delivery'. Chosen by the customer at checkout.)
+-id_customer_location  (nullable. customer_location.id, the delivery address. Required when
+                        order_type = 'delivery'. Chosen by the customer at checkout.)
+  -- Why on the pending row: approval creates customer_order_tracking, which needs the
+  -- phone and address for a delivery. Only the customer knows them, and the pending
+  -- row is the only thing the customer writes.
 -status (ENUM: 'pending', 'approved', 'rejected')   
 -id_staff_approved (nullable. who approved or rejected)
 -approved_at       (timestamp, nullable. filled when status → 'approved' or 'rejected')
@@ -984,6 +1016,14 @@ CHECK (
   OR (status = 'approved' AND id_staff_approved IS NOT NULL AND approved_at IS NOT NULL)
   OR (status = 'rejected' AND id_staff_approved IS NOT NULL AND approved_at IS NOT NULL AND rejected_reason IS NOT NULL)
 )
+
+CHECK (
+  order_type <> 'delivery'
+  OR (id_contact IS NOT NULL AND id_customer_location IS NOT NULL)
+)   -- a delivery order must say where to deliver and whom to call
+
+-- Decision: pending orders have no timeout. If the restaurant is offline they wait;
+-- staff accept or reject them when it is back online.
 
 
 
