@@ -474,37 +474,11 @@ CHECK (
   -- is_deleted = true means "removed from the business": is_active must be false.
   -- is_active = false with is_deleted = false means "suspended but still on record".
 
-Trigger:
-
-    backstop — it can only fire if this trigger is somehow bypassed.
-    Only checks when NEW.is_active = true AND NEW.is_deleted = false.
-    Finds any OTHER active staff row with the same email (excluding
-    the row being inserted/updated — that's why the owner's own row
-    at his own business never self-conflicts):
-
-      SELECT s.id_business, s.is_admin INTO conflict
-      FROM Staff s
-      WHERE s.email = NEW.email
-        AND s.is_active = true
-        AND s.is_deleted = false
-        AND NOT (s.id_business = NEW.id_business AND s.id = NEW.id)
-      LIMIT 1
-
-    If found:
-      IF conflict.is_admin = true THEN
-        RAISE EXCEPTION
-          'email % is the owner (admin) of business %. An owner cannot be an active staff member at a different business.',
-          NEW.email, conflict.id_business
-          USING ERRCODE = 'unique_violation'
-      ELSE
-        RAISE EXCEPTION
-          'email % is already an active staff member at business %. Deactivate that staff row first.',
-          NEW.email, conflict.id_business
-          USING ERRCODE = 'unique_violation'
-      END IF
-
-    Otherwise, allow. The partial unique index on Staff remains as a
-    backstop — it can only fire if this trigger is somehow bypassed.
+-- No cross-business email trigger: Staff has no email (login is organization_slug + username,
+-- unique per business), so a person working at two businesses is two separate Staff rows.
+-- Why written here: an older version had a trigger comparing Staff.email; that column was
+-- removed, and leaving the trigger would make Postgres reject it ("column email does not
+-- exist") and block every Staff insert, including the owner row created at registration.
 
 
 ------
