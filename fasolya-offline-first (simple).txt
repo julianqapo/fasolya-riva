@@ -376,6 +376,13 @@ business_sync:
                                    has expired.)
 -last_lockdown_failure_pending    (int, nullable. Pending count at the
                                    last timeout — diagnostics only.)
+-is_log_download_done            (boolean, NOT NULL, default true. Local
+                                   only. Set false when a LOCAL START begins and
+                                   true when the background download of old Log
+                                   rows has finished (LOCAL START RULE step 5).)
+  -- Why: while old Log rows are still arriving, Log differs between the cloud and
+  -- the local server on purpose. The daily comparison and the check before a switch
+  -- to cloud read this flag so they do not report or refuse because of it.
 -created_at                       (timestamp)
 -updated_at                       (timestamp)
 
@@ -3182,7 +3189,7 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
 
   SYNC HEALTH RULE (closed decision):
     - Stale queue alert: if the oldest 'pending' row of a business is older than 30 minutes, write a system_error_log row (error_source='sync', error_code='SYNC_STUCK_ROWS', severity='warning') with the stuck row's sync_queue id, table_name, record_id, attempts and last_error, so the cause is visible on the cloud without logging into the business's server. If it is older than 1 hour, severity='critical' and the owner is notified.
-    - Daily check: once a day, per business, compare row counts and a checksum per synced table between the local server and the cloud. The checksum leaves out product_img.local_path (why: it is a local-only detail the cloud does not have, so including it would report a false mismatch on every image). It covers only the columns that exist on BOTH servers: the local server sends its column list per table and the cloud computes its checksum over the same columns. Why: right after a schema update the cloud has new columns the not-yet-updated local server does not; including them would report a mismatch every day and would make the switch to cloud (SYNC BARRIER step 4) refuse forever. Any mismatch is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both values.
+    - Daily check: once a day, per business, compare row counts and a checksum per synced table between the local server and the cloud (Log is skipped while business_sync.is_log_download_done = false, because it is still arriving on purpose). The checksum leaves out product_img.local_path (why: it is a local-only detail the cloud does not have, so including it would report a false mismatch on every image). It covers only the columns that exist on BOTH servers: the local server sends its column list per table and the cloud computes its checksum over the same columns. Why: right after a schema update the cloud has new columns the not-yet-updated local server does not; including them would report a mismatch every day and would make the switch to cloud (SYNC BARRIER step 4) refuse forever. Any mismatch is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both values.
     - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's counter keeps increasing and is never reused.
 
 
@@ -3211,7 +3218,8 @@ MODE A — HYBRID (local server is source of truth)
   LOCAL START RULE (first install or reinstall, empty local database):
     1. Download every row of this business from the cloud (triggers off, same
        as a sync push, so nothing is recalculated or re-created): every table
-       in the synced list, PLUS Business and business_sync.
+       in the synced list EXCEPT Log, PLUS Business and business_sync. Set
+       business_sync.is_log_download_done = false. Log comes in step 5.
        Why Business and business_sync are named: they are not in the synced
        list, but every table points to Business (without it every local insert
        fails), and fn_block_on_lockdown reads business_sync (without it the
@@ -3226,6 +3234,10 @@ MODE A — HYBRID (local server is source of truth)
        For every table that has an auto-increment id:
          SELECT setval(pg_get_serial_sequence('<table>', 'id'),
                        COALESCE(MAX(id), 0) + 1, false) FROM <table>;
+       For Log, which is not downloaded yet, the highest id is read from the
+       cloud (one small query) and the local Log sequence is set past it.
+       Why: new local Log rows must never take an id that an old Log row
+       will arrive with in step 5.
     3. Only then accept writes. If the cloud cannot be reached, the local
        server does not start, because it cannot know which ids are taken.
     4. In the background, after the server has started: for every product_img
@@ -3241,6 +3253,18 @@ MODE A — HYBRID (local server is source of truth)
        ids, so a slow download must never keep the restaurant closed. Why
        IMAGE_LOST: otherwise the upload worker would try forever to upload a
        file that does not exist.
+    5. In the background, after the server has started: download the old Log
+       rows from the cloud, oldest first, with triggers off (so they are NOT
+       queued back to the cloud, which already has them). Inserts use
+       ON CONFLICT DO NOTHING, so after a restart it simply continues. When
+       every Log row up to the cloud's highest id at start is present, set
+       business_sync.is_log_download_done = true.
+       Why Log last: after a year Log is usually by far the biggest table, and
+       nothing on the local server calculates money, stock or bills from it.
+       Downloading it before opening would keep the restaurant closed (the
+       cloud is frozen during a switch from cloud to hybrid) for most of the
+       download time. The full history still ends up on the local server, so
+       change-history screens work offline once it is done.
 
   LOCAL CLOCK RULE:
     - The install turns on automatic time sync (NTP) in the operating system.
@@ -3364,7 +3388,8 @@ Its FIRST line, before the checks, takes the business lock:
   PERFORM pg_advisory_xact_lock(<id_business>);
 Because fn_block_on_lockdown is the first thing every write runs, every transaction takes the business lock before any row lock. The enqueue trigger asks for the same lock later and already holds it. Without this, one transaction could hold a row (e.g. a Reservation) and wait for the business lock while another holds the business lock and waits for that row: a deadlock, and Postgres cancels one cashier's action. Writes of one business already run one at a time (the enqueue lock is held until commit), so this costs no speed. It also serializes stock recomputes such as fn_product_recompute_item_left, so two sales of one product cannot overwrite each other's total.
 1. The owner requests the switch. The request is stored in business_sync.switch_requested_to = 'cloud'. Nothing is locked, sync_type does not change yet, and the business keeps operating while the worker drains sync_queue.
-2. When the number of 'pending' rows is 100 or fewer AND no image is waiting to upload (no product_img row with local_path IS NOT NULL AND is_uploaded = false), the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start). It does NOT change sync_type yet, so a timeout at step 5 can fully unlock. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
+2. When the number of 'pending' rows is 100 or fewer AND no image is waiting to upload (no product_img row with local_path IS NOT NULL AND is_uploaded = false) AND business_sync.is_log_download_done = true, the worker sets business_sync.is_lockdown_mode = true (and lockdown_started_at, lockdown_pending_at_start). It does NOT change sync_type yet, so a timeout at step 5 can fully unlock. Every write is rejected (fn_block_on_lockdown) and staff see a blocking screen. This stops new rows from entering the queue during the final drain.
+   Why the Log condition: while old Log rows are still downloading after a local start, Log differs from the cloud on purpose, so the comparison in step 4 would refuse the switch. Waiting BEFORE locking keeps the restaurant working meanwhile.
    The image check and the lock are done in ONE transaction that first takes the business lock (pg_advisory_xact_lock(id_business)), the same lock every write takes first (fn_block_on_lockdown). So a photo added at that moment is either already counted (and the lock waits) or is blocked by the lock.
    Why wait for images: an image file is not a row; it is uploaded separately and the upload worker then sets is_uploaded = true. After the switch the local server is read-only forever, so that update could never happen again and a file still waiting on the local disk would never reach the cloud. The cloud would show a placeholder for that dish forever.
 3. While locked, the worker keeps draining. Each time the pending count goes down, it updates lockdown_last_progress_at and lockdown_last_progress_count.
