@@ -1,0 +1,9 @@
+-- Template for a trigger function file. Copy to sql/triggers/<fn_name>.sql and fill every section.
+--
+-- fn_name() RETURNS trigger
+--
+-- PURPOSE:  what it does and why it must be a trigger.
+-- KIND:     GUARD (raises on a rule violation) or COMPUTE (only recomputes cached values).
+-- ATTACHED: trg_name ON table_name — BEFORE/AFTER INSERT/UPDATE/DELETE, FOR EACH ROW/STATEMENT.
+-- TABLES:   every table it reads or writes.
+-- ERRORS:   every error it raises, and when.

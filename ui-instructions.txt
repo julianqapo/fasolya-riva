@@ -9,9 +9,9 @@ You are a senior front-end architect and UI/UX engineer with a strong visual-des
 
 # Before you write any code
 Do not assume. If a requirement is unclear, ask me first, and ask everything in one list. Check at least:
-- Which Kurdish variant: Sorani (Arabic script, RTL) or Kurmanji (Latin script, LTR)?
-- Which styling approach: Tailwind with CSS variables, or plain CSS variables?
-- Which animation approach: Framer Motion or CSS only?
+- DECIDED: Kurdish variant is Sorani (Arabic script, RTL).
+- DECIDED: styling is CSS Modules with CSS variable tokens (not Tailwind). See CLAUDE.md section 5.
+- DECIDED: animation is Framer Motion (`motion` package, via LazyMotion); simple hover/press stays in CSS. See CLAUDE.md section 5.
 - Which icon set, and whether a logo or brand name exists.
 - Which pages and actions exist. I will provide the list. Do not invent features.
 
@@ -88,7 +88,7 @@ Visual style:
 - The library is presentational: props and callbacks only.
 
 ## 4. Languages and direction
-- Four languages: English, Arabic, Syriac (Assyrian/Aramaic script), Kurdish. Arabic is the default.
+- Four languages: English, Arabic, Syriac (Assyrian/Aramaic script), Kurdish Sorani. Arabic is the default.
 - Arabic, Syriac and Kurdish Sorani are RTL. English is LTR.
 - Use CSS logical properties (`margin-inline-start`, never `margin-left`) so layouts mirror automatically.
 - Mirror directional icons, navigation and animations in RTL.
@@ -170,7 +170,7 @@ Goal: anyone can use the app with no training.
 
 ## 8. Separation of UI and logic
 - Pages and components are presentational. Data and actions come from custom hooks (for example `useOrders()`) that call `Db`.
-- Folders: `/ui` (components, layouts, theme, motion, i18n) and `/features/*` (hooks and logic). UI never imports from logic, and logic never imports from UI.
+- Folders (DECIDED, see CLAUDE.md section 1): there are two separate apps, `apps/staff/` and `apps/customer/`. Each page's logic, views, styles, help and translations live inside that page's own folder in its app's `app/` folder, in separate files. Only shared components (layouts, theme, motion) go in `shared/ui/`, used by both apps. There is no `/features` folder. Views never import services, and logic files never contain JSX or styles.
 - Explain how to change the design (colors, layout, animation) without touching logic, and the reverse.
 - Provide a way to test UI in isolation with a mock `Db` and Storybook (or an equivalent).
 

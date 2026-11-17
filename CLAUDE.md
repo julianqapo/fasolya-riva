@@ -1,0 +1,381 @@
+# AI RULES — READ THIS WHOLE FILE BEFORE TOUCHING ANYTHING
+
+These rules apply to Claude and to every other AI agent or tool working in this repo.
+They are not suggestions. If a request conflicts with a rule here, stop and ask the owner
+before doing anything. If a rule here is unclear, ask. Never assume.
+
+**What this app is:** one app for many business types — restaurants, hotels, retailers, clinics,
+and any business that sells products and manages inventory. The type is stored per business
+(`business_type.name`: `restaurant`, `hotel`, `retailer`, `clinic`) and never changes.
+
+**Business types — same database, different screens:**
+- One database, one set of SQL functions and one design system for all types. Only the screens
+  differ: a restaurant has a floor plan and kitchen, a hotel has rooms and check-in, a clinic has
+  appointments, a retailer has a fast checkout.
+  Why: every type sells, takes payment and moves stock the same way underneath; only the front differs.
+- Pages are grouped by type with Next.js route groups (a folder in brackets, not part of the URL):
+  - `(shared)/` — pages every type uses with the same screen (inventory, products, suppliers,
+    invoices, expenses, reports, staff, printers, settings).
+  - `(restaurant)/`, `(hotel)/`, `(clinic)/`, `(retailer)/` — pages only that type uses.
+    Group names are exactly the `business_type.name` values.
+- Each type group has one `layout.tsx` guard: if the business is not that type, the user is sent
+  to their own home page. The check lives only there, never in each page.
+  Why: one check per type cannot be forgotten on a new page.
+- Each app has one file per type: `business-types/<type>.ts` (its menu, its home page, and which
+  shared pages and buttons it shows). This is the only place that decides what a type sees —
+  never scattered `if (type === …)` checks in pages.
+- Shared page or own page? If only words and a few buttons differ, it is one `(shared)` page and the
+  type file turns those parts on or off. If the screen is really different, the type gets its own
+  page in its group.
+- Page folder names must be unique across all groups of an app (Next.js fails to build if two
+  groups have the same path). Example: not `(restaurant)/bookings` and `(hotel)/bookings`.
+- Words that differ by type use a key with the type in it (`place.restaurant` = "Table",
+  `place.hotel` = "Room"), and the shared translate function picks the current business type.
+  Never hardcode them. Why: a clinic owner who sees "Kitchen" or "Table 4" thinks the app is not for them.
+- Adding a new business type = one new group folder, one new `business-types/<type>.ts`, and its
+  translations, in each app. No existing page changes.
+
+---
+
+## 0. Before you start any task
+
+1. Read this file completely.
+2. Read [docs/INDEX.md](docs/INDEX.md) to find every page, service, table and function involved.
+3. Read the docs page for each page you will touch, and the SQL file for each table / function you will touch.
+4. Read the existing code the change touches (callers too, not only the file you edit).
+5. If you are fixing a problem: explain the problem and the fix first, then **wait for the owner's
+   explicit OK** before editing. An OK for one fix does not carry over to the next one.
+6. Before you finish, run the consistency checklist in section 11.
+
+Reference notes that already exist (read when the task touches their area):
+- `instructions.txt` — remaining product notes: gift push notifications, theme colors.
+- `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
+- `app-structure-claude-response.txt` — architecture: hybrid / cloud modes, local server, sync.
+- `fasolya-offline-first (simple).txt` — the database design notes. Each table is moved from here
+  into its own file in `sql/` (section 3). Once a table has a file in `sql/`, that file wins.
+
+If these notes disagree with this file, this file wins. Tell the owner about the disagreement.
+
+---
+
+## 1. Folder structure
+
+There are **two separate apps**, both Next.js PWAs, that share one design and one set of services:
+- `apps/staff/` — for the owner and staff (orders, tables, inventory, printers, reports, …).
+- `apps/customer/` — for customers (browse, order, track their order). Talks only to the cloud.
+
+Why separate: customers must never download or see staff code and screens, and each app can be
+changed and deployed without risking the other.
+
+**Web addresses:**
+
+| Address | What it is |
+|---|---|
+| `https://fasolya.com` | Product website and business sign-up (not one of the two apps). |
+| `https://business.fasolya.com` | The staff app (`apps/staff/`), for owners and staff. |
+| `https://go.fasolya.com/<organization_slug>` | The customer app (`apps/customer/`). One link per business, e.g. `go.fasolya.com/riva`. |
+
+- Why one customer app with a path per business, not a subdomain per business: customers have one
+  account across all businesses. A subdomain per business would make them log in again and install
+  a new app for every business.
+- Why the word "go": it fits every business type (order, booking, appointment).
+- Reserved names: a business's `organization_slug` must never equal a top-level page name of the
+  customer app (`login`, `account`, `orders`, `settings`, `help`, …). The database rejects these at
+  sign-up, and the list lives in the business table's file in `sql/`. Adding a new top-level
+  customer page means adding its name to that list in the same change.
+  Why: a business called "login" would get the link `go.fasolya.com/login`, which opens the login
+  page, so its customers could never reach the business.
+
+```
+apps/
+  staff/                     the staff + owner app
+    app/                     Next.js routes. One folder per page.
+      (shared)/              pages every business type uses
+        inventory/  products/  suppliers/  invoices/  expenses/  reports/  staff/  printers/  settings/
+      (restaurant)/          layout.tsx guard + restaurant-only pages, e.g. floor/  kitchen/
+      (hotel)/               layout.tsx guard + hotel-only pages, e.g. rooms/  check-in/
+      (clinic)/              layout.tsx guard + clinic-only pages, e.g. appointments/  patients/
+      (retailer)/            layout.tsx guard + retailer-only pages, e.g. checkout/
+    business-types/          restaurant.ts  hotel.ts  clinic.ts  retailer.ts
+    services.container.ts    picks the service implementations for this app (section 4)
+  customer/                  the customer app
+    app/
+      [slug]/                go.fasolya.com/<organization_slug>
+        page.tsx             reads the business type, sends the customer to that type's home page
+        (restaurant)/menu/   go.fasolya.com/riva/menu
+        (hotel)/rooms/       go.fasolya.com/<hotel>/rooms
+        (clinic)/appointments/
+        (retailer)/shop/
+    business-types/          restaurant.ts  hotel.ts  clinic.ts  retailer.ts
+    services.container.ts
+shared/                      code used by BOTH apps (or by two or more pages)
+  ui/                        shared presentational components, layout, theme tokens, motion
+  services/                  service interfaces + implementations + mocks (section 4)
+docs/                        documentation. Mirrors apps/ exactly (section 2)
+sql/                         database source of truth (section 3)
+  tables/  rpc/  triggers/
+```
+
+Inside each app's `app/` folder, every page looks like this:
+
+```
+app/
+  <page>/                    a page
+    page.tsx                 entry only: reads layout class, wires logic → view. No UI, no logic.
+    <page>.logic.ts          state, data loading, actions (a hook: use<Page>()). No JSX, no styles.
+    <page>.view.desktop.tsx  UI for large screens. Props in, callbacks out. No data access.
+    <page>.view.tablet.tsx   UI for tablets.
+    <page>.view.phone.tsx    UI for phones.
+    <page>.module.css        styles for this page only. Tokens only, no raw colors.
+    <page>.help.ts           help entries for this page and every button on it (section 6).
+    i18n/                    one file per language: en.json, ar.json, syr.json, ku.json
+    <subpage>/               a sub page: same structure, nested inside its parent page
+```
+
+- The two apps never import from each other. Anything both need goes in `shared/`.
+  Why: one app must never break because the other one changed.
+
+- Every page is a folder. Every sub page is a folder inside its parent page's folder.
+- Everything that belongs to one page — its logic, views, styles, help and translations — lives
+  inside that page's folder, next to its `page.tsx`. Never put a page's logic or styles anywhere
+  else (no global `features/`, `hooks/` or `styles/` folders for page code).
+  Why: open one folder and you see the whole page; delete or move a page and nothing is left behind.
+  Only code used by two or more pages goes in `shared/ui/` or `shared/services/`.
+- One responsibility per file: logic, view, style, help and text are never mixed in one file.
+  Why: changing logic must never break the UI or styles, and the reverse.
+- Shared things go in `shared/ui/` (Button, Modal, Table, HelpButton, …). A page never builds its
+  own button, input or modal. Use the shared ones so the design stays consistent across both apps.
+  Every modal, sheet and confirm dialog in both apps is the one shared `Modal`. If a page needs
+  something it cannot do, extend the shared `Modal` — never make a page-only copy.
+
+## 2. Documentation (docs/)
+
+- `docs/INDEX.md` is the map of both apps: every page, sub page, service, table, RPC and
+  trigger, each with one line and a link. Every new thing is added to it in the same change.
+- `docs/` mirrors `apps/` folder for folder, route groups included:
+  `apps/staff/app/(hotel)/rooms/` → `docs/staff/(hotel)/rooms/README.md`,
+  `apps/staff/app/(shared)/inventory/` → `docs/staff/(shared)/inventory/README.md`,
+  `apps/customer/app/[slug]/(restaurant)/menu/` → `docs/customer/[slug]/(restaurant)/menu/README.md`.
+  Each type file is documented in `docs/<app>/business-types/<type>.md`.
+  Shared components and services: `docs/shared/ui/<component>.md`, `docs/shared/services/<service>.md`.
+- Each page's README explains: what the page is for, which business types see it, who uses it,
+  every button and what it does,
+  which logic hook and services it uses, which RPCs / tables it reads and writes, and how it
+  looks on desktop, tablet and phone.
+- Every rule or design choice written in the docs carries its **why** next to it, with a short
+  example of what goes wrong without it.
+
+## 3. SQL (sql/) — the database source of truth
+
+- `sql/tables/<table_name>.sql` — one file per table.
+- `sql/rpc/<function_name>.sql` — one file per RPC / stored function.
+- `sql/triggers/<trigger_function_name>.sql` — one file per trigger function.
+- `sql/INDEX.md` lists every file with one line on what it does.
+
+**Order of every database change — never skip or reorder:**
+1. Change the file in `sql/` first.
+2. Then update the app code that uses it.
+3. Then update the docs (`docs/`, `sql/INDEX.md`, `docs/INDEX.md`).
+4. Only then apply it to the cloud database (and the local database for hybrid).
+
+Never change the database directly by hand. If the live database and `sql/` disagree, `sql/` is right.
+
+Daily check: a background cron job re-checks each day's calculations and fixes wrong values
+automatically, so by the end of the day everything is correct. Its exact design is in the design
+notes; once it is moved to `sql/`, that file wins.
+
+**Every table file starts with this header, in this exact format** (see `sql/tables/_template.sql`):
+
+```
+-- table_name:
+-- -id
+-- -id_parent_table      (a foreign key starts with id_ + the table it points to)
+-- -field_name
+--
+-- PURPOSE:       what this table stores and why it exists
+-- USED BY:       which pages / logic hooks / RPCs read or write it
+-- RELATIONSHIPS: every connected table, the exact field names that connect them
+--                (other_table.id → this_table.id_other_table), and
+--                one-to-one / one-to-many / many-to-many
+-- FIELDS:        each field: data type, what it stores, when it is used, where the value is used
+-- TRIGGERS:      every trigger on it, its trigger function, and when it fires
+--                (BEFORE/AFTER INSERT / UPDATE / DELETE). Write "none" if it has no trigger.
+-- FUNCTIONS:     every RPC / function that reads or writes it
+-- RULES:         constraints and business rules, each with its why
+```
+
+Then the `CREATE TABLE` code. Table and field names are lowercase `snake_case`.
+RPC and trigger files use the same idea: a header that explains purpose, inputs, outputs,
+which tables it touches, who calls it, and what errors it raises.
+
+## 4. Dependency injection (services)
+
+- Every outside dependency (database, auth, printer, storage, notifications, …) is an
+  **interface** in `shared/services/`, with one or more implementations
+  (example: `Db` → `SupabaseAdapter`, `LocalServerAdapter`).
+- Each app chooses its implementations in **one place**: its own `services.container.ts`
+  (`apps/staff/services.container.ts`, `apps/customer/services.container.ts`).
+  Switching a service = changing that one file. Nothing else changes.
+  The customer container only ever uses cloud implementations (never `LocalServerAdapter`).
+- Logic hooks get services through `useServices()`. They never import an implementation,
+  Supabase, `fetch`, or SQL directly. Views never touch services at all.
+- Every interface has a mock implementation so pages can be tested without a real backend.
+
+## 5. UI: three layouts, smooth motion
+
+- **Customers use their own separate app (`apps/customer/`) as a Progressive Web App (PWA)**: they open the business's link (`go.fasolya.com/<organization_slug>`)
+  and can install it on their phone's home screen like a normal app, with its own icon, opening
+  full screen, and receiving push notifications (section 7).
+  - The customer PWA talks **only to the cloud** (Supabase adapter), never to a business's
+    local server. Why: customers order from anywhere (delivery), not only inside the business network.
+  - Customers mostly use phones, so the phone layout is the most important one for customer
+    pages — but tablet and desktop layouts are still required.
+  - When the network drops, the PWA still opens and shows a clear "no connection" screen
+    instead of the browser's error page, and recovers by itself when the connection returns.
+
+- **The staff app (`apps/staff/`) is also a Progressive Web App (PWA)**, installed on staff
+  tablets, phones and computers like a normal app, with its own icon, opening full screen.
+  - Why: staff must get push notifications (section 7) — when a customer places a pending order,
+    and when an order is done — even when the app is in the background or the screen is off.
+  - Where staff open it: in cloud mode, `business.fasolya.com`; in hybrid mode, the business's
+    local server address on the local network (owners can still use `business.fasolya.com` from anywhere).
+  - Push and installing only work on HTTPS with a certificate the device trusts. So in hybrid
+    mode the local server MUST serve HTTPS that tablets accept without any manual setup.
+    How the local server gets that certificate must be agreed with the owner before it is built.
+  - Push still needs internet: the notification travels through the browser's push service
+    (Apple / Google), even on the local network. When the internet is down, staff rely on the
+    realtime on-screen update from the local server instead.
+  - When the network drops, the app still opens and shows a clear "server offline" screen,
+    and recovers by itself when the connection returns.
+
+- Three layouts, each designed as if it were its own app — not one layout scaled down:
+  - **Desktop:** sidebar, multi-pane, dense tables, hover states, keyboard shortcuts.
+  - **Tablet:** side rail, list + detail split view, touch-first, portrait and landscape.
+  - **Phone:** bottom navigation, one column, actions within thumb reach, full-screen sheets,
+    touch targets at least 48px.
+- The breakpoints live in one place (`useLayoutClass()` in `shared/ui/`). `page.tsx` picks the
+  view file. View files contain no breakpoint checks.
+- Every page must work on any screen size with no overflow, no clipped text, no horizontal
+  scroll, in LTR and RTL. Check all three layouts before calling a page done.
+- Motion is smooth and premium, like a high-graphics game: every state change (open, close,
+  add, remove, reorder, page change, theme change) animates with a smooth transition — nothing
+  jumps or pops. Use the shared motion tokens only. Animate only `transform` and `opacity`, and
+  stay at 60fps on low-end tablets. Respect `prefers-reduced-motion` and the in-app
+  "reduce animations" setting. Full spec: `ui-instructions.txt` section 6.
+- Modal animation (shared `Modal`, every modal): it starts as a tiny point of light, stretches
+  into a thin line of light, then expands into the full modal, like a sci-fi movie; closing plays
+  it in reverse, faster. Exact timings: `ui-instructions.txt` section 5.
+- Tables: in every table the user can reorder the columns by dragging the header (mouse and
+  touch), or with "move left / move right" in the column menu (keyboard users). This is built
+  once into the shared `Table`, never per page.
+  - The order is saved in the browser (`localStorage`, key `columns:<page>/<table id>`), so the
+    table opens in the user's order every time they open the browser on that device.
+    It is per device: another tablet keeps its own order.
+  - If the saved order no longer matches the table (a column was added or removed in an update),
+    unknown columns are dropped and new columns are added at the end. It never breaks the table.
+  - A "reset column order" option returns the default order.
+  - On phone, where tables show as cards, the same order sets the order of fields in each card.
+- Animation library: **Framer Motion** (`motion` package), loaded through `LazyMotion` to keep it small.
+  Why: the modal light-point sequence, rows sliding into place (layout animation) and exit
+  animations (closing modal, toast leaving) cannot be done cleanly with CSS alone.
+  Simple hover / press effects stay in CSS, because CSS is cheaper for those.
+- Styling: **CSS Modules** + CSS variable tokens, not Tailwind.
+  Why: Tailwind puts styles inside the view code, which breaks the "style in its own file" rule.
+- Colors come only from theme tokens (CSS variables). Never a raw hex value in a page.
+- No hardcoded text in views: every string comes from the page's `i18n/` files. Each page has
+  its own translations, and each language is its own file (`i18n/en.json`, `ar.json`, …).
+  Every file has the same keys; a key missing in any language is a bug.
+- Multi-currency: the app supports several currencies. Every money amount on screen shows its
+  currency, formatted by the user's locale. Every money write passes its currency explicitly —
+  never "empty means base currency" (design notes: CURRENCY RULE).
+  Languages: English (en), Arabic (ar, default), Syriac (syr), Kurdish Sorani (ku, Arabic script).
+  ar, syr, ku are RTL; en is LTR.
+  Use CSS logical properties (`margin-inline-start`, never `margin-left`).
+
+## 6. Help on every page (zero training)
+
+Goal: anyone can understand any page in a few seconds, with no training.
+
+- Every page has a `?` icon in the same place in its header (shared `HelpButton`).
+- Clicking it makes the icon rotate, then opens a help modal that says: what this page is for, what you can do here,
+  how to do it step by step, and what you cannot do here.
+- The help modal lists **every button on the page**. Clicking one opens a second modal that
+  explains what that button does and how to use it, step by step.
+- Buttons that cannot be undone (delete, void, refund, close day) also show a clear warning.
+- Help content lives in `<page>.help.ts` (structure) and the page's `i18n/` files (text), in
+  all four languages. Short, simple sentences for a non-technical person.
+- Adding, removing or changing a button means updating its help entry in the same change.
+
+## 7. Push notifications
+
+Both apps (staff and customer) are PWAs and receive push notifications (Web Push), so people
+know without watching the screen.
+
+| Event | Who gets it | Source |
+|---|---|---|
+| A customer places an online order (new row in `reservation_order_pending`) | Staff of that business | cloud |
+| An order is done (new `order_status` row with status `done`) | The customer who ordered, and staff | cloud |
+
+- Sending goes through a `PushService` interface (section 4), never called from views.
+- Push subscriptions are stored in a table that is defined in `sql/` first (section 3).
+- Sent from the cloud. Why: `reservation_order_pending` exists only on the cloud, and customers
+  only talk to the cloud. Careful: in hybrid mode, `order_status` rows reach the cloud through
+  sync, which runs with triggers off (design notes: SYNC PUSH SESSION RULE). A normal cloud
+  trigger will NOT fire for them. How push is triggered for synced rows must be agreed with the
+  owner before it is built.
+- Notification text is translated into the receiver's language, and tapping it opens the order.
+- iPhone / iPad only receive push when the app is added to the home screen (iOS 16.4+). The app
+  must show a short guide to do that when push is turned on from an iPhone or iPad.
+- Push is a bonus, not the only signal: the order also appears on screen in realtime.
+  Why: push can be late, blocked or turned off by the user.
+
+## 8. Error handling — never fail, never get stuck
+
+- Every service call in a logic hook handles failure. The user sees a short, translated,
+  plain-language message that says what happened and what to do next — never raw error text,
+  stack traces or SQL errors.
+- No endless loading: every request has a timeout. After it, show the error with a "Try again" button.
+- Every page has an error boundary: if one page crashes, it shows "Something went wrong" with
+  "Try again", and the rest of the app keeps working.
+- Never lose what the user typed: on failure, the form keeps its values.
+- Buttons that send data are disabled while their request runs, so one tap = one request.
+  Why: a double tap must never create two orders or two payments.
+- Offline / server down: show a clear "server offline" state and recover by itself when the
+  connection returns. No page reload needed.
+- Database functions raise specific error codes/messages (design notes: WRITE-FLOW RULE); the
+  app maps each one to a translated message. Server-side errors are logged to `system_error_log`.
+
+## 9. Code comments
+
+- Every file starts with a comment: what this file is, and which page / service / table it belongs to.
+- Every function, hook, component and non-obvious block gets a comment that says what it does
+  and why, in plain words. Nothing vague: no "handles stuff", "misc", "helper".
+- SQL: every table, field, constraint, trigger and function gets a comment with its why.
+- When code changes, its comments change with it. A wrong comment is a bug.
+
+## 10. No drift — code, SQL, docs, help and translations must always agree
+
+One change updates **everything** it affects, in the same commit:
+- the `sql/` file (if the database is affected),
+- the code (logic, view files for all three layouts, styles),
+- the help entries and all four translation files,
+- the page's docs README, `docs/INDEX.md` and `sql/INDEX.md`,
+- the code comments.
+
+If you find two places that say different things, do not pick one silently.
+Stop, show the owner both, and ask which is correct. Then fix every place.
+
+## 11. Consistency checklist (run before saying a task is done)
+
+- [ ] SQL changed first, and the table header (fields, relationships, triggers, functions) matches the code.
+- [ ] Logic, view and style are still in separate files; views have no data access.
+- [ ] Services used only through interfaces + `useServices()`.
+- [ ] Desktop, tablet and phone views all updated and checked; LTR and RTL both work.
+- [ ] Every button has a help entry; help text and all strings exist in en, ar, syr, ku.
+- [ ] Only the shared `Modal` and `Table` are used; tables keep column reordering.
+- [ ] The page is in the right business-type group, and what each type sees is decided only in
+      `business-types/<type>.ts`; type-specific words use type keys in all four languages.
+- [ ] Every failure shows a clear message and a way out; nothing can spin forever or lose input.
+- [ ] Docs README for the page, `docs/INDEX.md` and `sql/INDEX.md` updated.
+- [ ] Comments match what the code does now.
+- [ ] Nothing contradicts anything else. Report anything you could not check.

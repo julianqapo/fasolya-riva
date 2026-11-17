@@ -1,0 +1,10 @@
+-- Template for an RPC / stored function file. Copy to sql/rpc/<function_name>.sql and fill every section.
+--
+-- function_name(arg_one type, arg_two type) RETURNS type
+--
+-- PURPOSE:   what it does and why it is one function (one operation = one transaction).
+-- INPUTS:    each argument: what it means, allowed values.
+-- OUTPUT:    what it returns.
+-- TABLES:    every table it reads or writes, and how.
+-- CALLED BY: which pages / logic hooks call it.
+-- ERRORS:    every error it raises, and when.
