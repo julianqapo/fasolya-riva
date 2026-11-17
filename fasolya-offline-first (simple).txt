@@ -122,7 +122,17 @@ WRITE-FLOW RULE:
                               reservation_order.price_buy := pf.cost_base (always base currency).
                               product.item_left is updated by trigger, not by the function.
                               When called from a pending approval: copies id_customer from the
-                              pending row into reservation_order.id_customer (id_staff stays NULL).
+                              pending row into reservation_order.id_customer (id_staff stays NULL),
+                              and sets id_reservation_order_pending on the parent row.
+                              Before anything else, even before the discharged check: if a
+                              reservation_order with this id_reservation_order_pending already
+                              exists, return that line and insert nothing.
+                              Why: the approval may be retried after the cloud status update
+                              failed (see reservation_order_pending "Approval order"). A retry
+                              must not add the dish to the bill a second time. It runs before
+                              the discharged check because the line is already on the bill; a
+                              retry after the bill was closed must still succeed so the cloud
+                              status can be set to 'approved'.
                               When called by staff directly: sets id_staff, id_customer stays NULL.
                               HARD FAIL on insufficient stock: if the sum of available item_left
                               across non-expired product_finish batches is less than the requested
@@ -931,6 +941,19 @@ Status rules:
                            rejected_reason required
 
 On approve: a real row is INSERTED into reservation_order (trigger or function).
+
+Approval order (Mode A):
+  1. LOCAL first: place_order_line adds the line to the bill, with
+     id_reservation_order_pending = this pending row's id.
+  2. CLOUD second: set this pending row to status='approved'.
+  If step 2 fails (internet drops), the order still shows 'pending' and staff can
+  simply approve it again: step 1 finds the existing line and adds nothing, then
+  step 2 is tried again.
+  Why this order: the two steps are on different servers and cannot be one
+  transaction. Cloud first would be worse: if the local step then failed, the
+  customer would see 'approved' but nothing would reach the bill or the kitchen.
+  Local first plus the UNIQUE on reservation_order.id_reservation_order_pending
+  makes a repeated approval harmless.
 On reject:  nothing is inserted into reservation_order. Pending row stays as history.
 
 
@@ -977,6 +1000,23 @@ reservation_order:
               trg_reservation_order_soft_delete when is_deleted flips to true.)
 -deleted_by_staff (nullable. FK → Staff. who cancelled the line. NULL if the
                    system cancelled it.)
+-id_reservation_order_pending (nullable. The reservation_order_pending.id this line was
+                   approved from. Set only on lines that came from an online order, and
+                   only on the parent row when the line is split across batches (split
+                   children have parent_order_id instead). NULL for lines staff add.
+                   NO FOREIGN KEY: pending rows live on the cloud and the local copy of
+                   reservation_order_pending is empty, same reason as CUSTOMER ID RULE.)
+  -- Why: approving an online order writes on two servers (the line on the local
+  -- server, the 'approved' status on the cloud), which cannot be one transaction.
+  -- If the internet drops between the two, the order still shows 'pending', the
+  -- waiter approves it again, and without this field the customer gets the dish
+  -- twice on the bill and stock goes down twice. With it, place_order_line sees the
+  -- line already exists and adds nothing, so approving twice is harmless.
+
+UNIQUE (id_business, id_reservation_order_pending)
+  -- Why: guarantees one bill line per online order even if two waiters approve the
+  -- same order at the same moment. NULLs do not conflict, so staff-added lines and
+  -- split children are not affected.
 
 
 CHECK (
