@@ -3041,7 +3041,16 @@ MODE A — HYBRID (local server is source of truth)
 
   LOCAL START RULE (first install or reinstall, empty local database):
     1. Download every row of this business from the cloud (triggers off, same
-       as a sync push, so nothing is recalculated or re-created).
+       as a sync push, so nothing is recalculated or re-created): every table
+       in the synced list, PLUS Business and business_sync.
+       Why Business and business_sync are named: they are not in the synced
+       list, but every table points to Business (without it every local insert
+       fails), and fn_block_on_lockdown reads business_sync (without it the
+       lockdown check has nothing to read). business_type and access_list are
+       not downloaded; they are seeded by the install migration.
+       Why triggers off: with triggers on, inserting the Business row would
+       run the registration triggers and create a second owner Staff row, a
+       second invoice counter and second summaries with new ids.
     2. Move every table's id sequence past the highest downloaded id. Rows
        inserted with an explicit id do NOT advance the sequence, so without
        this the next new row gets id 1 and collides with a downloaded row.
@@ -3050,6 +3059,22 @@ MODE A — HYBRID (local server is source of truth)
                        COALESCE(MAX(id), 0) + 1, false) FROM <table>;
     3. Only then accept writes. If the cloud cannot be reached, the local
        server does not start, because it cannot know which ids are taken.
+
+  LOCAL LOGIN RULE:
+    - Before installing the local server, the owner sets a POS username and
+      password on the cloud (owner Staff row). The install refuses to start
+      while the owner Staff row has no username.
+      Why: the owner normally logs in through Supabase Auth with
+      Business.email, but the local Supabase has no account for them. The
+      downloaded Staff rows are the only logins the local server has; without
+      an owner username nobody could log in to the new local server.
+    - The local server checks logins itself: find the Staff row by username
+      in this business (is_active = true, is_deleted = false), compare the
+      password with password_hash (bcrypt), then issue a token signed with the
+      local server's own JWT secret that carries id_business and id_staff.
+      Why: RLS reads auth.jwt() ->> 'id_business', so the token must carry
+      it. Staff created on the local server only ever exist there, so the
+      cloud cannot check them.
 
 -----------------------------------------------------------------------------
 MODE B — ONLINE (cloud Postgres is source of truth)
@@ -3147,7 +3172,10 @@ Because fn_block_on_lockdown is the first thing every write runs, every transact
      SELECT setval(pg_get_serial_sequence('<table>', 'id'),
                    GREATEST((SELECT last_value FROM <that sequence>),
                             (SELECT COALESCE(MAX(id), 0) FROM <table> WHERE id_business = <this business>)));
-   Without this, the cloud can give a new row an id this business already used locally. Then, in this order:
+   Without this, the cloud can give a new row an id this business already used locally.
+   Next, a cloud function creates one Supabase Auth account per Staff row of this business with is_active = true and a username: email {username}@{organization_slug}.invalid, with the existing bcrypt password_hash imported as is. An account that already exists is skipped, so repeating this step is harmless.
+   Why: in cloud mode staff sign in through Supabase Auth, but a hybrid business's staff were created on the local server and have no cloud account, so after the switch nobody could log in. Importing the existing hash keeps every password the same, so no one needs a reset. It runs as a cloud function because creating auth accounts needs admin rights the local server must never hold (SYNC CREDENTIAL RULE).
+   Then, in this order:
      a. On the cloud: Business.sync_type = 'cloud'. From this moment the cloud is the source of truth, cloud writes are allowed (SYNC LOCK GUARD) and apply_sync_batch() rejects any further push for this business.
      b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local server now rejects every write for good, and apps that read sync_type = 'cloud' reconnect to the cloud.
    If the worker stops between a and b, it repeats b on its next run: the cloud already says 'cloud', so it only has to finish the local side.
