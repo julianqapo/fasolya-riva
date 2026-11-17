@@ -314,7 +314,7 @@ business_sync:
                                    Auto-created by
                                    trg_business_create_sync_state when
                                    the Business row is inserted.)
--switch_requested_to              (varchar, nullable. 'cloud' while the owner has requested a switch from hybrid to cloud and the drain is in progress. NULL otherwise. See SYNC BARRIER.)
+-switch_requested_to              (varchar, nullable. 'cloud' while a switch from hybrid to cloud is in progress (see SYNC BARRIER), 'hybrid' while a switch from cloud to hybrid is in progress (see SWITCH FROM CLOUD TO HYBRID). NULL otherwise.)
 -is_lockdown_mode                 (boolean, NOT NULL, default false.
                                    THE lock flag. Read by
                                    fn_block_on_lockdown on every local
@@ -514,7 +514,10 @@ Staff:
 -id
 -id_business
 -username (nullable only for the owner row until he sets one. Login is organization_slug + username. Required for every other staff.)
--password_hash (nullable only when username is NULL. bcrypt. NEVER plaintext. Used for POS login. In cloud mode the app signs the staff member in through Supabase Auth with a generated address {username}@{organization_slug}.invalid, which is never shown to staff.)
+-password_hash (nullable only when username is NULL. bcrypt. NEVER plaintext. Used for POS login. In cloud mode the app signs the staff member in through Supabase Auth with a generated address {username}@{organization_slug}.invalid, which is never shown to staff. In cloud mode, whenever a password is set or changed, password_hash is updated in the same step as the Supabase Auth password.)
+  -- Why keep password_hash in cloud mode: if the business later switches to hybrid,
+  -- the local server checks logins against password_hash (LOCAL LOGIN RULE). If it
+  -- were only in Supabase Auth, nobody could log in after the switch.
 -is_admin (to give the admin previladge permission)
 -is_active
 -is_deleted
@@ -3016,7 +3019,7 @@ only that one server ever allocates `id`, so cross-terminal collisions
 cannot exist.
 
 Every business chooses one of two modes at registration. The mode can be
-changed at any time by the owner via the migration flow (see SYNC
+changed at any time by the owner (see SWITCH FROM CLOUD TO HYBRID and SYNC
 BARRIER below). Changing modes is a deliberate
 operation with an explicit lock, drain, and unlock — not a background
 switch.
@@ -3358,6 +3361,16 @@ Because fn_block_on_lockdown is the first thing every write runs, every transact
      b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local server now rejects every write for good, and apps that read sync_type = 'cloud' reconnect to the cloud.
    If the worker stops between a and b, it repeats b on its next run: the cloud already says 'cloud', so it only has to finish the local side.
 5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.
+
+SWITCH FROM CLOUD TO HYBRID (the other direction):
+1. Request. The owner requests the switch (cloud business_sync.switch_requested_to = 'hybrid') and installs the local server. The owner's POS username must already be set (LOCAL LOGIN RULE).
+2. Freeze the cloud. Set the cloud Business.sync_type = 'hybrid'. From this moment the SYNC LOCK GUARD blocks every cloud write for this business except sync pushes.
+   Why: the local server is about to copy everything. If the cloud kept taking orders during the copy, the rows written meanwhile would exist only on the cloud and never reach the local server. The existing guard is the lock; nothing new is needed.
+3. Download. The local server runs the LOCAL START RULE: downloads every row (consistent, because the cloud is frozen), moves its id sequences past them, sets its own Business.sync_type = 'hybrid', and starts accepting writes. Sync pushes to the cloud begin. Then cloud switch_requested_to = NULL.
+4. Reconnect. Apps read sync_type = 'hybrid' and connect to the local server.
+If step 3 fails (no internet, broken install), set the cloud Business.sync_type back to 'cloud' and the business continues on the cloud as before.
+Downtime: between steps 2 and 3 nobody can write, for as long as one business's download takes (usually minutes). Do the switch outside opening hours.
+Why this order: freezing first, then copying, then opening the local server means there is never a moment with two writers (RULE 1) and never a row that was written but not copied.
 
 -----------------------------------------------------------------------------
 CONFLICT HANDLING (Mode A only)
