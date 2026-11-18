@@ -77,7 +77,7 @@ changed and deployed without risking the other.
 
 | Address | What it is |
 |---|---|
-| `https://fasolya.com` | Product website and business sign-up (not one of the two apps). |
+| `https://fasolya.com` | Product website only (not one of the two apps). It links to each business type's address; nobody signs up here. |
 | `https://<type>.fasolya.com` — `restaurant.`, `hotel.`, `clinic.`, `retailer.fasolya.com` | The staff app (`apps/staff/`), for owners and staff, one address per business type. Logged out: that type's product page and sign-up. Logged in: that type's app. |
 | `https://business.fasolya.com` | Login door only: you log in and are sent to your type's address. For staff who do not know which address is theirs. |
 | `https://go.fasolya.com/<organization_slug>` | The customer app (`apps/customer/`). One link per business, e.g. `go.fasolya.com/riva`. |
@@ -90,6 +90,10 @@ changed and deployed without risking the other.
     installed from. One address per type means a restaurant installs "Fasolya Restaurant" with a
     restaurant icon and a hotel installs "Fasolya Hotel": each feels like the app made for them.
   - Each type has its own PWA manifest (name, icon, colors), chosen by the address.
+  - **Sign-up happens on the type's address, and the address sets the business type.** An owner
+    who signs up on `restaurant.fasolya.com` gets a restaurant business; there is no "choose
+    your type" step. Why: the owner already chose by coming to that address, and the type can
+    never change afterwards, so asking again could only lead to a wrong choice.
   - Wrong address: a user whose business is another type is sent to their own type's address after
     logging in. A business's type never changes, so nobody ever has to move.
   - Logins are separate per address. Fine: a business has exactly one type. An owner with a
@@ -188,7 +192,8 @@ lives in Postgres (section 4). Choose the least complex approach. If a requireme
 
 ### Two modes (per business, `Business.sync_type`)
 
-Chosen at sign-up. It can change later, but only through the SYNC BARRIER (design notes).
+Chosen at sign-up. It can change later, but only through the switch steps in the design notes:
+hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO HYBRID.
 
 **Hybrid (`hybrid`) — the local database is the source of truth.**
 - The local Postgres is the only writer. The cloud is a read-only mirror (design notes: SYNC LOCK GUARD).
@@ -232,7 +237,7 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
 | Job | Hybrid | Cloud (only if installed) |
 |---|---|---|
 | Serve the staff PWA on the LAN | yes | yes |
-| Detect printers, route print jobs by section (`menu_printer`) | yes | yes |
+| Detect printers, route print jobs by section (the line's `id_menu` → `menu_printer`) | yes | yes |
 | Print, then mark printed (no duplicates, see below) | yes | yes |
 | Broadcast live changes to staff devices (WebSocket or SSE) | from `LISTEN/NOTIFY` | from **one** Supabase Realtime subscription per business, not one per device |
 | RPC endpoint `POST /rpc/:fn`, only for functions on an allow-list | against local Postgres | forwards to Supabase |
@@ -637,17 +642,44 @@ know without watching the screen.
 
 ## 11. No drift — code, SQL, docs, help and translations must always agree
 
+**STRICT RULE — EVERY MENTION, EVERY FILE, SAME CHANGE.** This is a law for every AI model and
+every person working here, with no exceptions:
+
+Any change to the app — a table, field, function, trigger, rule, page, button, address, name,
+number or decision — must update **every file in the repo that mentions it**, in the same
+change, so the code, the SQL and the documentation never disagree.
+
+How, every time:
+1. **Search before you finish.** Search the whole repo (all files and folders, not only the
+   ones you edited) for every name you touched, the old wording, and the rule names involved
+   (e.g. `grep -rn "id_reservation_gifter"`, `grep -rn "business.fasolya.com"`).
+2. **Update every hit:** `CLAUDE.md`, `AGENTS.md`, the design notes, `ui-instructions.txt`,
+   `sql/` (table, rpc, trigger and migration files, the templates, `sql/INDEX.md`), `docs/`
+   (page READMEs and `docs/INDEX.md`), the code, code comments, help entries, all four
+   translation files, and any other notes file. `parked/` designs are updated too when the
+   change affects what they describe, so they stay usable.
+3. **Old wording is a bug.** Never leave an old sentence next to the new one. Replace it, or
+   mark it clearly as replaced and point to the new rule.
+4. **Say what you checked.** When reporting the change, list what you searched for and which
+   files you updated, and anything you could not check.
+
 One change updates **everything** it affects, in the same commit:
 - the `sql/` file (if the database is affected),
 - the code (logic, view files for all three layouts, styles),
 - the help entries and all four translation files,
 - the page's docs README, `docs/INDEX.md` and `sql/INDEX.md`,
-- the code comments.
+- the code comments,
+- every other file the search in step 1 finds.
 
 If you find two places that say different things, do not pick one silently.
 Stop, show the owner both, and ask which is correct. Then fix every place.
+Why: a rule written one way in one file and another way in a second file means whoever
+builds from the second file builds the wrong thing, and nobody notices until it breaks.
 
 ## 12. Consistency checklist (run before saying a task is done)
+
+- [ ] Searched the whole repo for every name and rule I touched, and updated every file that
+      mentions it (section 11, STRICT RULE). No old wording left anywhere.
 
 - [ ] SQL changed first, and the table header (fields, relationships, triggers, functions) matches the code.
 - [ ] Every database change has a new numbered migration; no old migration was edited.

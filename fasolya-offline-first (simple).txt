@@ -9,7 +9,7 @@ Those will be the main character for this business
 Riva & Adam
 
 This app will be progressive web app, and support sending notification to the user.
-Each table will be an sql file, it will be the source of truth in the actual database, any change should go to the code, then run queries directly to the database.
+Each table will be an sql file, it will be the source of truth in the actual database. Any change goes to the sql file first, together with a new numbered migration in sql/migrations/; the migration then runs on the cloud first and on each local server when it updates. Never change a database by running queries on it by hand (CLAUDE.md section 4).
 Each sql file will specify simply the purpose of the table, then it.s schema similar to my format, and below it write all the rules that applies for this table, and show all the trigger functionality and functions that include this table, and show all the relationship between this table and other tables with they id that connects them. Description enough to make any ai agent understand how this table work and to what it contributes because there might be map connected to the api.
 
 
@@ -37,13 +37,10 @@ instructions:
 -------
 sync_queue
 the sync should be simple process, only one database at a time will be the writer.
-there is no schema change, so the sync process should be smooth, if a record is inserted to the local, then it can be insert to cloud with no issue becuase both are using teh same tables and same database.
-syncing from cloud to the local should also be smooth, becuase no difference in the two databases, the are both identical.
 -sync_type = cloud: the cloud will be the writer, nothing else is going to write to the database.
--sync_type = hybdrid: the local will be the writer, and the cloud will only be a mirror of the local, everything will be queued in the exact same order to be pushed to the cloud with no issue becuase it was inserted to the local with no issue, it should also be inserted to the cloud with no issue, becuase they are both identical, ther will never be a case where there will be a schema difference.
-
-synce table will have counter auto increment to ensure everything goes in the right order, and there will never be skipped records, fialure will only happen if. there is an internet outage, if the record was inserted to the local, then it must be inserted to the cloud with no issue becuase they are both identical.
-there is no scenario were the sync could go wrong since both local and cloud are always identical and the schema never changes. they never disagree on anything.
+-sync_type = hybrid: the local will be the writer, and the cloud will only be a mirror of the local. Everything is queued in the exact same order and pushed to the cloud. A row the local database accepted is accepted by the cloud too, because the cloud has the same tables, constraints and rules.
+Schema: the cloud is always the same as or NEWER than a local server, never older. Every schema change runs on the cloud first; a local server that is offline or not updated yet can be behind for a while, so the cloud can have new fields the local server does not have yet. The sync is written for that case (SCHEMA DEPLOYMENT RULE, RULE 4).
+The queue's id gives the order: rows are pushed strictly in id order, so nothing is skipped and a parent row always arrives before the rows that depend on it. A push only fails for outside reasons (internet down, cloud full); it is then retried until it succeeds (RETRY RULE).
 
 LOCKDOWN APPLIES ONLY DURING A MODE SWITCH (hybrid to cloud), never in normal operation. A short internet outage with a few pending rows never locks the business. See SYNC BARRIER.
 
@@ -350,15 +347,19 @@ Business:
 -email
 -name
 -id_business_type (FOREIGN KEY, NOT NULL. references business_type(id).
-                   Required at insert. Immutable after creation — a
-                   business cannot change its type; see trigger below.)
+                   Required at insert. Set at sign-up from the address the
+                   owner signed up on (restaurant.fasolya.com → 'restaurant',
+                   hotel.fasolya.com → 'hotel', ...); the owner never picks it
+                   from a list. Immutable after creation — a business cannot
+                   change its type; see trigger below.)
 -sync_type (ENUM: 'cloud', 'hybrid', NOT NULL, default 'hybrid'.
             Set at registration by the signup form's mode selector.
             'hybrid'  → Mode A. Local server is the source of truth.
             'cloud'   → Mode B. Cloud Postgres is the source of truth.
-            CAN be changed later, but only by the SYNC BARRIER, which
-            changes it at its last step, first on the cloud and then on
-            the local server. Business is not synced, so each server has
+            CAN be changed later, but only by the two switch procedures:
+            hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH
+            FROM CLOUD TO HYBRID. Each writes it on the cloud and on the
+            local server itself. Business is not synced, so each server has
             its own copy. Apps read it to know which server to connect to.
             On the local server, sync_type = 'cloud' means the switch is
             finished and the local server rejects every write for good.)
@@ -702,7 +703,12 @@ CHECK (
 
 access_list:
 -id
--name #json type, because it will contain multiple languages {ar, en, kr}
+-name #json type, because it will contain multiple languages {en, ar, syr, ku}
+  -- Every multi-language name field (access_list, Menu, Product, product_prep, ...) uses
+  -- exactly these four keys, the same codes as the app's translation files (CLAUDE.md:
+  -- English en, Arabic ar, Syriac syr, Kurdish Sorani ku). Why: an older version used
+  -- {ar, en, kr}, which had no Syriac and a Kurdish code the app does not use, so those
+  -- names would show blank in two languages.
 PRIMARY KEY (id)
 
 --------
@@ -1416,7 +1422,13 @@ reservation_order:
                   blocked by trg_reservation_order_block_delete. Kept in case a
                   future migration needs to clean up an entire reservation.)
 -is_printed (to check if it was printed by the printer)
--id_section (which section to print (kitchen, shesha, somewhere else)
+-id_menu (FOREIGN KEY → Menu(id_business, id). The section that prints this line (kitchen,
+          shisha, bar, ...): Menu is the table of sections, and menu_printer maps each Menu
+          row to its printer. Copied from the product's Product.id_menu when the line is
+          added, so the line keeps the section it was printed in even if the product is
+          later moved to another section.)
+  -- Why id_menu and not id_section: there is no "section" table; the naming rule says a
+  -- field that points to another table is id_ + that table's name. (Renamed from id_section.)
 -created_at
 -updated_at
 -is_done (boolean cache. written ONLY by staff tapping "done" or by close_bill function. app never writes)
@@ -1977,7 +1989,7 @@ INDEX (id_business, table_name, record_id)
 Menu:
 -id
 -id_business
--name (JSONB {ar, en, kr})   -- e.g. {"ar": "المطبخ", "en": "Kitchen", "kr": "چێشتخانە"}
+-name (JSONB {en, ar, syr, ku})   -- e.g. {"en": "Kitchen", "ar": "المطبخ", "syr": "…", "ku": "چێشتخانە"}
 
 PRIMARY KEY (id_business, id)
 
@@ -1998,7 +2010,7 @@ Product:
 -id
 -id_business
 -id_menu 
--name (JSONB {ar, en, kr})
+-name (JSONB {en, ar, syr, ku})
 -is_active
 -is_deleted (boolean, default false. soft-delete: preserves order history and references)
 -deleted_at (timestamp, nullable. filled when is_deleted → true)
@@ -2102,7 +2114,7 @@ product_prep:
 -id
 -id_business
 -id_product
--name JSONB ({ar, en, kr})
+-name JSONB ({en, ar, syr, ku})
 -cost (bigint, BASE currency, smallest unit. The cost of ONE unit of the product
        (Product.unit).)
   -- Why defined this way: "cost" alone did not say per what or in which currency.
@@ -3352,24 +3364,33 @@ ERROR LAYERS RULE (closed decision):
 #############################################################################
         Periodic Data Snapshots & Archival Strategy
 #############################################################################
-- Purpose: Maintain pre-aggregated historical performance records (weekly, monthly, yearly) to ensure instant dashboard loading and immutable financial reporting without heavy ledger table scans.
-- Execution & Automation:
-    - Weekly Snapshots: Generated every Sunday at midnight via cron job.
-    - Monthly Snapshots: Generated on the 1st of every month (replaces or builds upon your existing monthly_business_summary_snapshot).
-    - Yearly Snapshots: Generated on January 1st for annual tax and performance review.
-    - "Midnight", "Sunday", "the 1st" and "January 1st" are in each business's own time zone (Business.timezone), using the same hourly job as the daily reconciliation. Why: otherwise sales just after local midnight land in the wrong period.
-- Locked Periods: Once a monthly or yearly snapshot is generated and closed, underlying historical summaries for that period become read-only. Any late corrections are captured in the active period's ledger.
+- Purpose: keep one pre-calculated summary per month (monthly_business_summary_snapshot) so dashboards load instantly without adding up the whole ledger.
+- Only MONTHLY snapshots exist. (Weekly and yearly snapshots were removed by the owner; a year's figures are the sum of its 12 monthly snapshots.)
+- Execution: generated on the 1st of every month for the month that just ended, in each business's own time zone (Business.timezone), by the same hourly job as the daily reconciliation. Why: otherwise sales just after local midnight land in the wrong month.
+- Locked Periods: once a month's snapshot is generated, that month's figures are final. Any late correction is recorded in the current month's ledger, never by changing the old month.
 
 
 
 ################################################################-------------
-        Connection Pooling & PgBouncer Configuration
+        Database Connections (who connects, pooling)
 -----------------------------------------------------------------------------
-- Architecture: Deploy PgBouncer in front of PostgreSQL to manage concurrent PWA client connections and prevent backend exhaustion.
-- Mode Selection: 
-    - Transaction Mode: Used for 95% of standard API queries, CRUD operations, and fast reads/writes to maximize connection reuse.
-    - Session Mode: Reserved strictly for operations requiring persistent session states or explicit transaction blocks.
-- RLS Compatibility: Because Transaction Mode shares database connections across users, multi-tenant RLS policies must evaluate identity per-query via JWT claims (e.g., auth.jwt()) rather than relying on global session variables.
+- No app connects to PostgreSQL directly. Staff devices talk to the local server (hybrid, or
+  cloud mode with printers) or to the cloud API / Supabase (cloud mode); customers talk to
+  Supabase for reads and the cloud API for writes (CLAUDE.md section 2). So the only database
+  clients are the local server and Supabase's own services.
+- Local server (plain PostgreSQL): no PgBouncer. The one Node service keeps a small pool of
+  direct connections (about 5-10) for requests, plus dedicated connections of its own for:
+    - the sync worker (it holds its session lock (1, id_business) for as long as it runs,
+      LOCK NAMES), and
+    - LISTEN/NOTIFY (live updates to staff screens, and the sync worker's wake-up).
+  Why dedicated: a session lock and LISTEN only work on a connection that stays the same;
+  a pooled connection is handed to other requests between uses.
+- Cloud: Supabase's own connection pooler sits in front of the cloud database; every API and
+  RPC call (apps, Edge Functions, apply_sync_batch) goes through it, one call = one
+  transaction. Session settings a call needs (e.g. the sync push session setting) are set
+  with SET LOCAL inside that call's function, never left on a connection.
+- RLS: because pooled connections are shared between users, identity is read per query from
+  the JWT (auth.jwt() / auth.uid()), never from a setting left on the connection.
 
 
 #############################################################################
@@ -3790,7 +3811,7 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
   data. The complete list:
 
     (a) NETWORK / CLOUD UNREACHABLE. Internet down, Supabase
-        paused, Postgres restarting, PgBouncer pool exhausted. The
+        paused, Postgres restarting, the cloud connection pool full. The
         data is fine; the pipe is just closed. The row keeps
         retrying with backoff until connectivity returns, then
         succeeds automatically. No intervention.
@@ -3849,8 +3870,12 @@ MODE A — HYBRID (local server is source of truth)
   - All app writes go to the LOCAL server.
   - Every write to a synced table enqueues a row into `sync_queue`
     (same transaction).
-  - A cron job retries pushing enqueued rows to the cloud periodically
-    until they succeed.
+  - The sync worker pushes queued rows to the cloud the moment they are queued
+    (woken by LISTEN/NOTIFY, with a 30-second safety timer), batch after batch
+    until the queue is empty, and retries a failing row until it succeeds
+    (SYNC BATCH RULE, RETRY RULE). It is not a scheduled cron job.
+    Why: a cron job every few minutes would leave the cloud dashboard and the
+    customer app minutes behind; the worker keeps it seconds behind.
   - The cloud never writes back to the local server. Direction: local → cloud only.
   - If the local server goes offline, the business keeps operating.
     The queue grows. When connectivity returns, the queue drains.
@@ -3930,7 +3955,7 @@ MODE A — HYBRID (local server is source of truth)
       password on the cloud (owner Staff row). The install refuses to start
       while the owner Staff row has no username.
       Why: the owner normally logs in through Supabase Auth with
-      Business.email, but the local Supabase has no account for them. The
+      Business.email, but the local server runs plain PostgreSQL (no Supabase, no Supabase Auth), so it has no account for them. The
       downloaded Staff rows are the only logins the local server has; without
       an owner username nobody could log in to the new local server.
     - The local server checks logins itself: find the Staff row by username
@@ -3957,7 +3982,7 @@ MODE B — ONLINE (cloud Postgres is source of truth)
     local server).
   - `sync_queue` exists but stays empty — the cloud does not push
     anywhere.
-  - No sync cron runs.
+  - No sync worker runs.
   - Ids are assigned by the cloud.
   - If internet is down, the app is down. No offline queue.
 
@@ -4099,14 +4124,14 @@ Why this order: freezing first, then copying, then opening the local server mean
 CONFLICT HANDLING (Mode A only)
 -----------------------------------------------------------------------------
 
-When the cron pushes a row to the cloud and the cloud already has that
+When the sync worker pushes a row to the cloud and the cloud already has that
 row (same id_business, id), TWO possible things have happened:
 
   1. Retry case — the previous push succeeded on the cloud but the
      acknowledgment failed (network drop between cloud INSERT and
-     local UPDATE-to-completed). The next cron run sees the row still
-     'pending' locally, tries again, and finds it already on the cloud.
-     The payload is byte-for-byte identical to what the cloud has.
+     local UPDATE-to-completed). The worker's next try sees the row still
+     'pending' locally, tries again, and finds it already on the cloud
+     with the same values (compared as described below, not as raw text).
 
   2. Update case — the row was successfully pushed once, then the
      local server UPDATED it (e.g. reservation.is_discharged flipped
@@ -4180,7 +4205,7 @@ sync_queue:
                     NOT NULL, default 'pending')
                     -- there is no 'failed' state: a failing row stays
                     -- 'pending' and is retried forever (see RETRY RULE).
--attempts          (int, NOT NULL, default 0. Bumped on every cron try.)
+-attempts          (int, NOT NULL, default 0. Bumped on every push try by the sync worker.)
 -last_attempt_at   (timestamptz, nullable.)
 -last_error        (text, nullable. SQLSTATE + message from last failure.)
 -created_at        (timestamptz, NOT NULL, default now.)
@@ -4201,7 +4226,7 @@ INDEX (id_business, table_name, record_id)
   -- (see SYNC BATCH RULE).
 
 INDEX (id_business, status, next_attempt_at, id)
-  WHERE status IN ('pending','in_progress')   -- cron hot path
+  WHERE status IN ('pending','in_progress')   -- sync worker hot path
 
 INDEX (id_business, status, completed_at)
   WHERE status = 'completed'                  -- cleanup / audit
@@ -4219,8 +4244,9 @@ reservation_order_pending, sync_queue, business_sync). Four explicit exclusions 
   - `reservation_order_pending` — not covered by any sync mechanism.
     Never enters sync_queue.
   - `join_table` — created only by the cloud, never enters sync_queue.
-  - `Business` — sync_type is changed only by the SYNC BARRIER, which
-    writes it on the cloud and on the local server itself.
+  - `Business` — sync_type is changed only by the SYNC BARRIER (hybrid → cloud) or
+    SWITCH FROM CLOUD TO HYBRID (cloud → hybrid), which write it on the cloud and on the
+    local server themselves.
     Never enters sync_queue.
   - `sync_queue`, `business_sync`, `system_error_log` — sync infrastructure.
     Never enter sync_queue.

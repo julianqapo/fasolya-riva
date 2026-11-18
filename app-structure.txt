@@ -1,25 +1,26 @@
-local app:
-they will install the database (postgress), and my app.
+(Original notes. The decided architecture is in CLAUDE.md section 2; if this file and CLAUDE.md
+ever disagree, CLAUDE.md is right.)
+
+local app (hybrid):
+they will install the database (plain PostgreSQL), and my app.
 it should be easy instalation for the staff.
 
 the backend will detect any printer and list it into the printer page setup, and the staff will assign each printer to a section.
-all the staff request will go to the localhost not to the cloud, when the app choose to use local first.
+all the staff request will go to the local server, not to the cloud.
 
 
 -----------
 cloud app:
-they will install my app without database.
-the only thing they need to install is a small nodejs app server, that will have a basic page automatically opens when the open the app, it will ask them to sign up.
-once signed up with token, by using the owner email, the owner will accept the session from his account from anywhere, then the token will be sent to the server, 
-they will be connected to the database, and list all the printers, then from that page, the only thing they do is assign printers, and the printer will be watching rin realtime specific table to get orders as soon as posible,
+the business works from the cloud; a local server is only needed if they want printers.
+if they want printers, they install a small nodejs app server. it opens a setup page where the owner logs in (sign-up already happened on their business type's address, e.g. restaurant.fasolya.com).
+the owner approves this device from his account from anywhere, then the token is sent to the server,
+they will be connected to the cloud, and list all the printers, then from that page, the only thing they do is assign printers, and the printer will be watching in realtime to get orders as soon as posible,
 after the server sends the requests to the printer queue, it will mark these orders as printed and write that on the cloud table. so it does not print them again.
 
-- the staff will send requests to local server, the local server will send the request to the cloud and write that record
-the server will be listening listener to the database order table (replica) and the staff will be reading from the local replica to reduce the realtime connectiosn to the server.
+- with a local server, the staff send requests to the local server, and the local server sends them to the cloud.
+the server listens to the cloud order tables (one realtime connection) and passes changes to the staff devices, to reduce realtime connections.
+- without a local server, staff use their type's address (e.g. restaurant.fasolya.com) and talk to the cloud directly.
 
 
 ----------
-all the customers will be sending request to the cloud, non will be sending to the local.
-
-----------
-for customers, if possible to reduce load on the server, if we make them first send requests to localhost, because the might be connected to the local network of the business, if not the send the request over the internet.
+all the customers send requests to the cloud, never to a local server.
