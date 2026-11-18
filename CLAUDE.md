@@ -32,8 +32,11 @@ and any business that sells products and manages inventory. The type is stored p
 - Words that differ by type use a key with the type in it (`place.restaurant` = "Table",
   `place.hotel` = "Room"), and the shared translate function picks the current business type.
   Never hardcode them. Why: a clinic owner who sees "Kitchen" or "Table 4" thinks the app is not for them.
-- Adding a new business type = one new group folder, one new `business-types/<type>.ts`, and its
-  translations, in each app. No existing page changes.
+- Each type has its own address for the staff app: `<type>.fasolya.com` (section 1, Web
+  addresses). The address picks the type before login (product page, PWA name and icon); after
+  login the business's real type is checked and a mismatch is sent to the right address.
+- Adding a new business type = one new group folder, one new `business-types/<type>.ts`, its
+  translations, in each app, plus its staff subdomain and PWA manifest. No existing page changes.
 
 ---
 
@@ -48,7 +51,6 @@ and any business that sells products and manages inventory. The type is stored p
 6. Before you finish, run the consistency checklist in section 12.
 
 Reference notes that already exist (read when the task touches their area):
-- `instructions.txt` — remaining product notes: gift push notifications, theme colors.
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
 - `fasolya-offline-first (simple).txt` — the database design notes. Each table is moved from here
   into its own file in `sql/` (section 4). Once a table has a file in `sql/`, that file wins.
@@ -71,9 +73,25 @@ changed and deployed without risking the other.
 | Address | What it is |
 |---|---|
 | `https://fasolya.com` | Product website and business sign-up (not one of the two apps). |
-| `https://business.fasolya.com` | The staff app (`apps/staff/`), for owners and staff. |
+| `https://<type>.fasolya.com` — `restaurant.`, `hotel.`, `clinic.`, `retailer.fasolya.com` | The staff app (`apps/staff/`), for owners and staff, one address per business type. Logged out: that type's product page and sign-up. Logged in: that type's app. |
+| `https://business.fasolya.com` | Login door only: you log in and are sent to your type's address. For staff who do not know which address is theirs. |
 | `https://go.fasolya.com/<organization_slug>` | The customer app (`apps/customer/`). One link per business, e.g. `go.fasolya.com/riva`. |
 
+- **One staff app on several addresses, not several apps.** The same `apps/staff/` code is served
+  on every `<type>.fasolya.com`. The app reads the address it was opened on and shows that type's
+  pages, words and design (route groups and `business-types/<type>.ts`, see Business types above).
+  Subdomain names are exactly the `business_type.name` values, so the address always matches the code.
+  - Why: an installed PWA takes its name, icon, colors and splash screen from the address it was
+    installed from. One address per type means a restaurant installs "Fasolya Restaurant" with a
+    restaurant icon and a hotel installs "Fasolya Hotel": each feels like the app made for them.
+  - Each type has its own PWA manifest (name, icon, colors), chosen by the address.
+  - Wrong address: a user whose business is another type is sent to their own type's address after
+    logging in. A business's type never changes, so nobody ever has to move.
+  - Logins are separate per address. Fine: a business has exactly one type. An owner with a
+    restaurant and a hotel logs in once on each.
+  - Setup per type: Supabase must allow the address as a login return address; one wildcard
+    certificate (`*.fasolya.com`) covers all of them.
+  - Adding a business type adds its subdomain and manifest (see "Adding a new business type").
 - Why one customer app with a path per business, not a subdomain per business: customers have one
   account across all businesses. A subdomain per business would make them log in again and install
   a new app for every business.
@@ -182,16 +200,16 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
 
 | Who | Hybrid | Cloud, no local server | Cloud, with local server |
 |---|---|---|---|
-| Staff at the business | local server (LAN) → local database | `business.fasolya.com` → cloud | local server → cloud |
-| Owner / staff away from the business | `business.fasolya.com`, **view only** | `business.fasolya.com`, full use | `business.fasolya.com`, full use |
+| Staff at the business | `<slug>.local.fasolya.com` → local database | `<type>.fasolya.com` → cloud | `<slug>.local.fasolya.com` → cloud |
+| Owner / staff away from the business | `<type>.fasolya.com`, **view only** | `<type>.fasolya.com`, full use | `<type>.fasolya.com`, full use |
 | Customers | `go.fasolya.com` → cloud, always | same | same |
 
-- **Hybrid view-only mode:** when a hybrid business opens `business.fasolya.com`, the staff app runs
+- **Hybrid view-only mode:** when a hybrid business opens its `<type>.fasolya.com`, the staff app runs
   read-only: every button that changes data is disabled, and its help says changes are made on the
   business's local network. Why: the cloud copy of a hybrid business rejects writes (SYNC LOCK
   GUARD), and the data shown is a few seconds behind the local server.
 - **Which adapter (section 5):** the staff app's container picks it from the address it was opened
-  from — `<organization_slug>.local.fasolya.com` → `LocalServerAdapter`; `business.fasolya.com` → `SupabaseAdapter`
+  from — `<organization_slug>.local.fasolya.com` → `LocalServerAdapter`; `<type>.fasolya.com` → `SupabaseAdapter`
   (read-only for hybrid businesses). The customer app always uses `SupabaseAdapter`:
   reads (menu, own orders) go straight to Supabase, but every customer **write** (checkout,
   joining a bill, adding a phone or address) goes through the cloud API (a Supabase Edge
@@ -199,7 +217,7 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
   the phone would fail without any log (design notes: WHO LOGS A FAILED ACTION).
 - Staff devices on the local server never connect to Supabase directly; the server relays.
 - If the local server is down: staff see "server offline". In cloud mode the screen also offers to
-  continue at `business.fasolya.com` (without printing). In hybrid mode there is no other way to
+  continue at its `<type>.fasolya.com` (without printing). In hybrid mode there is no other way to
   write, so they wait for the server.
 - Customers never talk to a local server.
 
@@ -431,8 +449,11 @@ which tables it touches, who calls it, and what errors it raises.
   - Why: staff must get push notifications (section 8) — when a customer places a pending order,
     and when an order is done — even when the app is in the background or the screen is off.
   - Where staff open it: `https://<organization_slug>.local.fasolya.com` when the business has a
-    local server, otherwise `business.fasolya.com`. A hybrid business on `business.fasolya.com`
-    is view only (section 2).
+    local server, otherwise its type's address (`restaurant.fasolya.com`, `hotel.fasolya.com`, …).
+    A hybrid business on its `<type>.fasolya.com` is view only (section 2).
+  - It installs with its type's name, icon and colors ("Fasolya Restaurant", "Fasolya Hotel"),
+    from one PWA manifest per type chosen by the address (section 1, Web addresses).
+    On the local server address, the manifest of the business's own type is served.
   - Push and installing only work on HTTPS with a certificate the device trusts. The local
     server gets a real certificate for its name, and answers that name itself so it works
     without internet (section 2, Local address and HTTPS). No setup on any tablet.

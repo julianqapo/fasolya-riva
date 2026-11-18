@@ -149,7 +149,12 @@ WRITE-FLOW RULE:
                                 p_order_type, p_id_customer, p_id_reservation (set only for a
                                 dine-in customer who joined a table), p_order_group_pending_ids
                                 (the pending ids of every line of the same checkout),
-                                p_delivery_phone, p_delivery_address (text).
+                                p_delivery_phone, p_delivery_address (text),
+                                p_id_reservation_gift_receiver (set only for an approved gift
+                                wish: the wisher's bill, copied into
+                                reservation_order.id_reservation_gift_receiver; for a gift,
+                                p_id_reservation is the GIFTER's bill and p_id_customer the
+                                gifter, see GIFT WISH RULE step 4).
                               Why inputs and not a lookup: in hybrid mode this function runs in
                               the LOCAL database, where reservation_order_pending is empty and
                               customer_contact / customer_location do not exist (CUSTOMER ID
@@ -217,7 +222,7 @@ WRITE-FLOW RULE:
                                 4. set all reservation_order.is_done = true
                                    WHERE id_reservation = ? AND is_deleted = false
                                    (deleted lines are not "done" — they were cancelled)
-                                5. Mode B: set all join_table.is_discharged = true for this reservation. Mode A: do NOT touch join_table here (the local table is empty, join_table is cloud-created); the sync worker discharges the rows on the cloud, see JOIN TABLE OWNERSHIP RULE.
+                                5. Mode B: set all join_table.is_discharged = true for this reservation, and close or reopen this bill's gift wishes (GIFT WISH RULE step 5). Mode A: do NOT touch join_table here (the local table is empty, join_table is cloud-created); the sync worker discharges the rows on the cloud, see JOIN TABLE OWNERSHIP RULE.
                                 6. insert Log row
                               Either the whole bill closes correctly, or nothing changes.
                               App calls close_bill (NOT discharge_reservation) when the customer leaves.
@@ -1072,10 +1077,22 @@ reservation_order_pending:
   -- read (the pending rows) instead of three; (2) if the customer edits or deletes that
   -- saved address while the order waits, the order still has the address it was placed
   -- with, so approval never fails and the driver goes where the customer asked.
--status (ENUM: 'pending', 'approved', 'rejected')
+-status (ENUM: 'pending', 'approved', 'rejected', 'expired')
+  -- 'expired' is used only by gift wishes: the wisher's bill closed before anyone gifted it
+  -- (GIFT WISH RULE).
 -id_staff_approved (nullable. who approved or rejected)
 -approved_at       (timestamp, nullable. filled when status → 'approved' or 'rejected')
 -rejected_reason   (nullable. required when status = 'rejected')
+-is_gift_wish        (boolean, NOT NULL, default false. true = this row is a wish other
+                      customers in the restaurant can gift, not a normal order. Restaurant
+                      business type only. See GIFT WISH RULE.)
+  -- For a wish, the existing fields mean: id_customer = the wisher (who receives it),
+  -- id_reservation = the wisher's bill (where it is delivered).
+-id_reservation_gifter (nullable. The bill of the customer who gifts the wish; the item is
+                      billed here. Empty until someone gifts it. Set by the cloud from the
+                      gifter's open join at this restaurant, never from the app.)
+-id_customer_gifter  (uuid, nullable. The customer who gifts the wish. Set by the cloud to
+                      auth.uid(), never from the app (CUSTOMER FROM LOGIN RULE).)
 -created_at
 -updated_at
 
@@ -1087,7 +1104,28 @@ CHECK (
   status = 'pending'
   OR (status = 'approved' AND id_staff_approved IS NOT NULL AND approved_at IS NOT NULL)
   OR (status = 'rejected' AND id_staff_approved IS NOT NULL AND approved_at IS NOT NULL AND rejected_reason IS NOT NULL)
+  OR (status = 'expired' AND is_gift_wish = true AND id_customer_gifter IS NULL)
 )
+
+CHECK (
+  is_gift_wish = false
+  OR (order_type = 'dine_in' AND id_reservation IS NOT NULL AND quantity = 1)
+)   -- a wish is always one item, for someone seated at an open bill
+
+CHECK ((id_reservation_gifter IS NULL) = (id_customer_gifter IS NULL))
+  -- the gifter's bill and the gifter are set together, or neither
+
+CHECK (is_gift_wish = true OR id_customer_gifter IS NULL)
+  -- only wishes can have a gifter
+
+CHECK (id_customer_gifter IS NULL OR id_customer_gifter <> id_customer)
+CHECK (id_reservation_gifter IS NULL OR id_reservation_gifter <> id_reservation)
+  -- nobody gifts themselves or someone at their own table (they can just order)
+
+UNIQUE (id_business, id_customer) WHERE is_gift_wish = true AND status = 'pending'
+  -- one open wish per customer per restaurant at a time. Why: together with the monthly
+  -- check this keeps "one gift per month"; without it a customer could post several wishes
+  -- and have them all gifted the same night.
 
 CHECK (
   order_type <> 'delivery'
@@ -1114,7 +1152,9 @@ Approval order (Mode A):
   0. FETCH: the waiter's tablet sends only "approve pending row X" to the local
      server. The local server reads row X and every row with the same order_group
      from the cloud, checks that each is still status = 'pending' and belongs to
-     this business, and passes their values (product, quantity, note, order_type,
+     this business (for a gift wish also that it has a gifter, and it passes the
+     gifter's bill and the wisher's bill as GIFT WISH RULE step 4 says),
+     and passes their values (product, quantity, note, order_type,
      id_customer, id_reservation, delivery_phone, delivery_address, the group's
      pending ids) to place_order_line as inputs. If a row is no longer pending
      (the customer cancelled it, or another waiter already handled it), nothing
@@ -1140,6 +1180,69 @@ Approval order (Mode A):
   Local first plus the UNIQUE on reservation_order.id_reservation_order_pending
   makes a repeated approval harmless.
 On reject:  nothing is inserted into reservation_order. Pending row stays as history.
+
+GIFT WISH RULE (closed decision, restaurant business type only):
+  Idea: a customer seated in the restaurant wishes for one menu item. Every customer in the
+  same restaurant sees the wish. If someone at another table gifts it, the item is added to
+  the gifter's bill and served to the wisher for free. It gives strangers a reason to talk.
+  A wish is a reservation_order_pending row with is_gift_wish = true, so it uses the same
+  approval path as every online order (no separate table: it would copy this one).
+
+  Who counts as "in the restaurant": a customer with an open join (join_table.is_discharged
+  = false) on an open bill of this business.
+
+  1. MAKE A WISH — cloud function create_gift_wish(p_id_business, p_id_product), called
+     through the cloud API (customer writes always go through it). It refuses unless:
+       - the business type is 'restaurant';
+       - the caller (auth.uid()) has a Customer.nickname;
+       - the caller has an open join here (that bill becomes id_reservation);
+       - the product is an active product of this business;
+       - the caller has no other open wish here (UNIQUE above);
+       - the caller has NOT received a gift here this calendar month: no row with
+         is_gift_wish = true, id_customer = caller, this id_business, status = 'approved'
+         and approved_at in the current month of the business's time zone (Business.timezone).
+         Only gifted wishes count; a wish that expired or was rejected does not.
+     It inserts: is_gift_wish = true, order_type 'dine_in', quantity 1, id_customer =
+     auth.uid(), id_reservation = the caller's joined bill, status 'pending', and a new
+     order_group (gen_random_uuid(); a wish is a checkout of its own).
+     A wish does not expire with time; it stays open until the wisher's bill closes.
+
+  2. SEE WISHES — cloud function list_gift_wishes(p_id_business). Only for a caller with an
+     open join here. Returns ONLY: wish id, the wisher's nickname, the product, the wisher's
+     table number, for open wishes (status 'pending', no gifter yet), not the caller's own
+     table. Customers never read reservation_order_pending rows of others directly.
+     Why: the row holds other customers' ids; only the nickname, item and table are shown,
+     so customers stay anonymous.
+
+  3. GIFT IT — cloud function gift_wish(p_id_business, p_id_wish), through the cloud API.
+     The caller must have an open join here on a different bill than the wish. In ONE
+     statement:
+       UPDATE reservation_order_pending
+          SET id_reservation_gifter = <caller's joined bill>, id_customer_gifter = auth.uid()
+        WHERE id_business = p_id_business AND id = p_id_wish
+          AND is_gift_wish = true AND status = 'pending' AND id_customer_gifter IS NULL;
+     0 rows changed → 'someone was faster, or this wish is no longer open'.
+     Why one conditional UPDATE: if two customers tap at the same moment, only one can win.
+
+  4. STAFF APPROVE — staff see a wish ONLY once it has a gifter (is_gift_wish = false OR
+     id_customer_gifter IS NOT NULL). Approval is the normal Approval order (fetch, then
+     place_order_line), with: the line billed to id_reservation_gifter, id_customer = the
+     gifter, and reservation_order.id_reservation_gift_receiver = id_reservation (the
+     wisher's bill). The kitchen ticket prints where to deliver it (SPLIT-PRINTING RULE).
+     The wisher sees "<gifter's table> gifted you <item>" in the app.
+     Reject → status 'rejected'; it does not count toward the month.
+
+  5. WHEN A BILL CLOSES (in the same cloud step that discharges its join_table rows,
+     fn_discharge_join_tables in Mode A, close_bill in Mode B):
+       - open wishes on that bill (id_reservation = the closed bill, status 'pending', no
+         gifter) → status 'expired';
+       - wishes this bill had gifted but staff had not approved yet (id_reservation_gifter =
+         the closed bill, status 'pending') → back to open: id_reservation_gifter and
+         id_customer_gifter set to NULL, so someone else can gift it.
+         Why: approving it would fail (the gifter's bill is closed), and the wish would be
+         stuck forever.
+       - a wish with a gifter whose WISHER's bill closed first → status 'expired' and the
+         gifter fields cleared: there is nobody left to serve it to.
 
 
 -----
@@ -1199,6 +1302,13 @@ reservation_order:
   -- waiter approves it again, and without this field the customer gets the dish
   -- twice on the bill and stock goes down twice. With it, place_order_line sees the
   -- line already exists and adds nothing, so approving twice is harmless.
+
+-id_reservation_gift_receiver (nullable. FOREIGN KEY → Reservation(id_business, id). Set only on
+                   a line that is a gift (GIFT WISH RULE): the WISHER's bill. The line itself
+                   is on the gifter's bill (id_reservation), which pays for it.)
+  -- Why: the item is billed to one table but served to another. The local server cannot
+  -- read the pending row (cloud only), so the line must carry the receiver itself; the
+  -- kitchen ticket reads it to print where to deliver.
 
 UNIQUE (id_business, id_reservation_order_pending)
   -- Why: guarantees one bill line per online order even if two waiters approve the
@@ -1311,7 +1421,7 @@ Note:  id_table_restaurant is not on this table on purpose.
 # those who join a table at a restaurant or place an online order, (if in person, for restaurant business type, it will be used as table join)
 I think this table will only be used for dine-in and there is no need to include delivery in it, let us discuss.
 Maybe activate realtime database for this table
-activate realtime. JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The local copy of the table exists but stays empty. The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, close_bill does this directly on the cloud. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which sets is_discharged = true and discharged_at = now() on that reservation's join_table rows. The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
+activate realtime. JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The local copy of the table exists but stays empty. The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, close_bill does this directly on the cloud. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which sets is_discharged = true and discharged_at = now() on that reservation's join_table rows, and closes or reopens that bill's gift wishes (GIFT WISH RULE step 5). The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
 why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
 join_table:
 -id
@@ -1494,6 +1604,12 @@ Customer:
   -- its customer row, so customers would see none of their orders, phones or addresses.
 -email
 -name
+-nickname (varchar(30), nullable. The name other customers see on gift wishes (and later
+           chat), instead of the real name. Required before the customer can make or gift a
+           wish; the app asks for it the first time.)
+  -- Why: customers who do not know each other must stay anonymous. The real name, email,
+  -- phone and address are never shown to other customers; only the nickname and the
+  -- table number.
 -is_deleted (boolean, default false. soft-delete: preserves order history, business_customer rows)
 -deleted_at (timestamp, nullable. filled when is_deleted → true)
 
@@ -3523,7 +3639,8 @@ MODE B — ONLINE (cloud Postgres is source of truth)
   - A local server is OPTIONAL, only needed for printers. When installed,
     it relays staff requests from the business network to the cloud and
     prints; it stores no business data. Without it, staff use
-    business.fasolya.com and write to the cloud directly (no printing).
+    their type's address (restaurant.fasolya.com, hotel.fasolya.com, ...) and write to the
+    cloud directly (no printing).
     Why: a business without printers can start with nothing to install.
   - All app writes go to the cloud (directly, or relayed by the optional
     local server).
@@ -4427,6 +4544,11 @@ Printing:
     The sum is always complete: place_order_line saves the parent and all its
     children in one transaction, so when the printer sees the parent, every child
     already exists. The duplicate-print guard stays on the parent row only.
+  - A gift line (id_reservation_gift_receiver set) prints where to serve it:
+    "Chocolate cake × 1 → table 5 (gift from table 9)". The receiver's table comes
+    from that Reservation's table, the gifter's from the line's own bill.
+    Why: the line is on table 9's bill, but the cake goes to table 5; without this
+    the waiter brings it to the table that pays.
 
 Cancellation:
   - Cancelling the parent means cancelling the whole line (parent + children).
