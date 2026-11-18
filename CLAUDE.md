@@ -250,8 +250,9 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
 - `join_table` is also created only by the cloud (design notes: JOIN TABLE OWNERSHIP RULE).
 - Customer chat (`customer_chat`, `customer_chat_message`, `customer_block`) is cloud only,
   never synced, and no business can read it: only the two customers in a chat. One to one,
-  starts with a request the other person accepts, restaurant only, deleted when the bill
-  closes; blocks last until the blocker removes them (design notes: CUSTOMER CHAT RULE).
+  starts with a request the other person accepts, restaurant only, deleted for both people as
+  soon as either one leaves (their join ends: the bill closes, or they leave early); blocks
+  last until the blocker removes them (design notes: CUSTOMER CHAT RULE).
 
 ### Database rules
 
@@ -265,7 +266,7 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
    into ledger tables or sets status flags directly (design notes: WRITE-FLOW RULE).
 5. Cache columns are written only by their triggers.
 6. Hard deletes are blocked. Use soft delete. One deliberate exception: customer chats and
-   their messages are hard-deleted when the customer's bill closes (design notes: CUSTOMER
+   their messages are hard-deleted when either customer leaves (design notes: CUSTOMER
    CHAT RULE), because the point is that the conversation does not survive the evening.
 7. Only the source of truth accepts writes. The mirror accepts writes only from sync. Exceptions:
    the cloud-only tables above.

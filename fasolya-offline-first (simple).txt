@@ -1515,10 +1515,16 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      so they can unblock.
      Why it lasts beyond the visit: blocking is for someone you do not want to hear from;
      if it ended with the bill, the same person could ask again on the next visit.
-  6. DELETED WHEN THE BILL CLOSES — when a customer's join is discharged (they leave, or the
-     bill closes), every chat they are in, with all its messages, is DELETED for good, in the
-     same cloud step that discharges the join (fn_discharge_join_tables in Mode A, close_bill
-     in Mode B). customer_block rows are kept.
+  6. DELETED WHEN EITHER CUSTOMER LEAVES — when a customer's join is discharged, every chat
+     they are in, with all its messages, is DELETED for good. The chat is deleted for BOTH
+     people: it is one shared row, so neither of them can see it again.
+     Whatever discharges a join row does this, in the same cloud step:
+       - the bill closes: fn_discharge_join_tables in Mode A, close_bill in Mode B;
+       - one customer leaves while the table's bill stays open: the cloud function that
+         discharges that single join row.
+     Why both cases: if only the bill closing deleted chats, a friend who left early would
+     keep their chats until the whole table paid, hours later.
+     customer_block rows are kept.
      This is a deliberate exception to the soft-delete rule: these rows are hard-deleted,
      because the point is that the conversation does not survive the evening.
   All customer actions go through the cloud API with id_customer = auth.uid() (CUSTOMER FROM
