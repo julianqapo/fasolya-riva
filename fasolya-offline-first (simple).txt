@@ -277,6 +277,21 @@ fn_business_today(p_id_business bigint) RETURNS date
   SELECT (now() AT TIME ZONE timezone)::date FROM Business WHERE id = p_id_business;
   -- Every rule that means "today for this business" uses this, never
   -- CURRENT_DATE (see Business.timezone for why).
+
+TIME RULE (closed decision):
+  - Every time field in this document (created_at, updated_at, changed_at, booked_for,
+    discharged_at, ... written as "timestamp") is timestamptz: it stores the exact moment,
+    not a wall-clock reading. Plain `timestamp` (without time zone) is never used.
+  - Both databases run in UTC: ALTER DATABASE <db> SET timezone = 'UTC' on the local server
+    (set by the installer) and on the cloud (Supabase default).
+  - Times are shown to people in Business.timezone by the app, and "today" is always
+    fn_business_today. Neither depends on the server's time zone.
+  Why: Postgres writes a timestamptz as text in the session's time zone. With the local PC
+  on Baghdad time and the cloud on UTC, the same moment is written '...10:00:00+03:00' on one
+  side and '...07:00:00+00:00' on the other. Any comparison of the two as text (the retry
+  check in CONFLICT HANDLING, the checksum) then says "different" although nothing differs.
+  And with plain `timestamp`, a business that switches modes would see every time move by
+  3 hours, because one server saved Baghdad clock times and the other UTC clock times.
 UNIQUE (email)
 
 
@@ -3191,6 +3206,13 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
   SYNC HEALTH RULE (closed decision):
     - Stale queue alert: if the oldest 'pending' row of a business is older than 30 minutes, write a system_error_log row (error_source='sync', error_code='SYNC_STUCK_ROWS', severity='warning') with the stuck row's sync_queue id, table_name, record_id, attempts and last_error, so the cause is visible on the cloud without logging into the business's server. If it is older than 1 hour, severity='critical' and the owner is notified.
     - Daily check: once a day, per business, compare row counts and a checksum per synced table between the local server and the cloud (Log is skipped while business_sync.is_log_download_done = false, because it is still arriving on purpose). The checksum leaves out product_img.local_path (why: it is a local-only detail the cloud does not have, so including it would report a false mismatch on every image). It covers only the columns that exist on BOTH servers: the local server sends its column list per table and the cloud computes its checksum over the same columns. Why: right after a schema update the cloud has new columns the not-yet-updated local server does not; including them would report a mismatch every day and would make the switch to cloud (SYNC BARRIER step 4) refuse forever. Any mismatch is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both values.
+      HOW THE CHECKSUM IS CALCULATED (the same function on both servers, also used by SYNC BARRIER step 4):
+        fn_sync_checksum(p_table, p_id_business, p_columns text[]) RETURNS text
+          1. SET LOCAL timezone = 'UTC' (inside the function, so it never depends on the server's setting).
+          2. Take this business's rows of p_table in primary key order.
+          3. For each row, build to_jsonb(row) and keep only the keys in p_columns (the columns both servers have, minus product_img.local_path).
+          4. Join the rows as text and return md5 of the result, plus the row count.
+        Why defined exactly: the two servers must turn the same data into the same text, or every day reports a mismatch although nothing differs. Without a fixed time zone the same moment is written differently on each side (TIME RULE); without a fixed row order the same rows give a different result; without the shared-column list a new cloud column makes every table differ. Any false mismatch would also make the switch to cloud (SYNC BARRIER step 4c) refuse forever.
       When it runs: only when nothing is in flight. (1) Note the newest sync_queue id and check that no row is 'pending' or 'in_progress'. (2) Compute the local and the cloud checksums. (3) Check again: still nothing pending and the newest queue id unchanged. If anything changed in between, throw the result away and try again in an hour; otherwise compare. The check runs after the business's local midnight (hourly job), so it normally succeeds on the first try.
       If it cannot run all day because the queue is never empty (e.g. internet down), that is not a mismatch; the stale queue alert above covers it.
       Why: the cloud is normally a few seconds behind, and hours behind after an outage. Comparing then reports a mismatch every day although nothing is wrong; after a week nobody reads the alert, and a REAL mismatch, which this check exists for, is ignored too. Comparing only when both sides are still makes every alert a real one.
@@ -3456,7 +3478,14 @@ Two policies, chosen by table type.
 
 Mutable tables (all synced tables except the append-only list below): upsert with INSERT ... ON CONFLICT (primary key) DO UPDATE. Overwriting a row with identical data changes nothing, and overwriting with newer data is the update case.
 
-Append-only tables (reservation_transaction, invoice_transaction, product_finish_movement, add_take_money, expenditure, Log, product_price_history, exchange_rate_history): insert with INSERT ... ON CONFLICT (primary key) DO NOTHING. These tables have BEFORE UPDATE triggers (fn_raise_immutable) that always raise. An ON CONFLICT DO UPDATE on an existing row would fire that trigger, raise an error on every retry and block the business's sync forever, on a retry that should succeed. If nothing was inserted, apply_sync_batch() reads the existing cloud row and compares it with the pushed copy (to_jsonb(existing_row) = payload):
+Append-only tables (reservation_transaction, invoice_transaction, product_finish_movement, add_take_money, expenditure, Log, product_price_history, exchange_rate_history): insert with INSERT ... ON CONFLICT (primary key) DO NOTHING. These tables have BEFORE UPDATE triggers (fn_raise_immutable) that always raise. An ON CONFLICT DO UPDATE on an existing row would fire that trigger, raise an error on every retry and block the business's sync forever, on a retry that should succeed. If nothing was inserted, apply_sync_batch() reads the existing cloud row and compares it with the pushed copy, like this:
+    1. Read the pushed copy into a real row of the table: v_pushed := jsonb_populate_record(NULL::<table>, payload).
+    2. Write both rows out the same way, on the cloud: to_jsonb(existing_row) and to_jsonb(v_pushed).
+    3. Keep only the keys that the payload has (on both sides), then compare the two.
+  Never compare to_jsonb(existing_row) = payload directly.
+  Why: (a) the payload was written as text by the local server, the existing row by the cloud. Even with both databases on UTC (TIME RULE), a server set up wrongly writes the same moment as '...10:00:00+03:00' on one side and '...07:00:00+00:00' on the other. Reading the payload into a real row first and writing both out on the cloud makes the format identical. (b) The cloud is updated first (SCHEMA DEPLOYMENT RULE), so its row can have a new column the older local server's payload does not have. Comparing only the payload's keys ignores that column. Without both, a normal retry is reported as an id collision: e.g. a 50,000 IQD payment taken at 9pm is pushed, the internet drops before the "OK" comes back, the retry is called a collision, retried forever, every row behind it waits, and the cloud stops updating. Updating the local server would not help, because the stuck queue row keeps its old payload.
+  A real collision is still caught: a different amount, bill, currency or date in any column both sides have still makes the rows different.
+  Result of the comparison:
   - identical → a normal retry (the earlier push succeeded but its confirmation was lost). Skip it.
   - different → an id collision. RAISE 'id collision on <table> <primary key>: the cloud already has a different row'. The RETRY RULE keeps retrying it, the FAILING ROW rule marks exactly that row, rows after it wait, and SYNC_STUCK_ROWS reports it through system_error_log.
 Why: DO NOTHING alone skips ANY existing row with the same key, not only the same row arriving again. If ids ever collide (a future bug, a reinstall that missed the LOCAL START RULE sequence step, a manual restore), today's 50,000 IQD payment (7, 500) would be skipped because last month's 20,000 IQD payment already has (7, 500), the local side would mark it done, and that money would never reach the cloud with no warning anywhere. The comparison turns that silent loss into a visible stuck row.
