@@ -3007,6 +3007,12 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
         Centralized System Error Logging & Alerting Framework.         SECURITY
 ##############################################################################################################################################################################################################
 - Purpose: Capture unhandled database exceptions, background cron job failures, reconciliation mismatches, and third-party webhook errors in a dedicated, system-level table strictly isolated from tenant RLS visibility.
+- WHO LOGS A FAILED ACTION (closed decision): the caller, AFTER the database has undone the failed action, in a new separate transaction. Never the trigger or function that fails.
+    - Triggers and functions only RAISE (WRITE-FLOW RULE). They never write system_error_log in a transaction that is about to fail.
+    - The local server (hybrid, every staff request goes through POST /rpc/:fn) and the cloud API (cloud mode) catch every database error and call log_system_error with the function name, SQLSTATE, message and id_business.
+    - Severity: errors raised by the business guards (ERRCODE check_violation, e.g. overpay, insufficient stock, closed bill) are normal mistakes the cashier can fix → 'info' (counted, no alert). Every other error means something unexpected, probably a bug → 'critical' (alerts the admin).
+    - Cron jobs: the job runner catches a failed run and logs it the same way (error_source 'cron_job'). Reconciliation corrections are not failures: their log row commits together with the correction, so they keep logging inside the job.
+  Why: a transaction is all or nothing. A trigger that writes a log row and then raises loses the log row too, because the whole transaction is undone. Example: one exchange rate is missing, a payment trigger fails, the cashier sees an error and tries again, the log row is undone with the payment, and the admin never learns of it, while it fails every day. Logging from inside the database anyway needs an extension that opens a second connection (dblink / pg_background): more moving parts, and the caller already sees every error.
 - Retention & Monitoring: Designed for platform administrators to audit background system health, inspect error stacks, and track discrepancy alerts.
 
 -----------------------------------------------------------------------------
@@ -3018,6 +3024,8 @@ system_error_log:
 -origin (varchar, NOT NULL. 'local' or 'cloud': which server wrote the row. Set by log_system_error from the database setting app.origin.)
 -id_business (bigint, NOT NULL. The business the error belongs to. Part of the primary key.)
 -error_source (ENUM: 'trigger', 'cron_job', 'reconciliation', 'webhook', 'api', 'sync')
+  -- 'trigger' = an error raised inside a trigger, logged by the caller after the
+  --  rollback (WHO LOGS A FAILED ACTION), never by the trigger itself.
   -- 'sync' covers every failure logged by the sync pipeline:
   --   SYNC_STUCK_ROWS          (health-check: oldest pending row keeps
   --                             failing; includes its last_error)
@@ -3062,6 +3070,7 @@ candebug the issue and know exactly what it is, and this sync not blocked by bus
 -----------------------------------------------------------------------------
 - Function Name: `log_system_error(p_id_business bigint, p_source varchar, p_code varchar, p_msg text, p_details jsonb, p_severity varchar)`
 - Logic:
+    - Must never be called inside a transaction that is about to fail: the log row would be undone with it (see WHO LOGS A FAILED ACTION). It is called by the caller after a failure, or inside a job whose transaction commits (e.g. a reconciliation correction).
     - Runs with `SECURITY DEFINER` privileges to bypass RLS so system scripts and cron jobs can insert logs successfully.
     - Automatically captures timestamps and serializes context details into `error_details` (JSONB).
     - If severity is set to 'critical' (e.g., a reconciliation script finds a ledger vs. cache mismatch), it triggers an asynchronous notification or webhook alert to platform administrators.
