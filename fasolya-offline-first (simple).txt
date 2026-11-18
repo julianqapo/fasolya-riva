@@ -132,7 +132,7 @@ WRITE-FLOW RULE:
                                 sold movement separately — that would double-reverse.)
     place_order_line        → FIRST: check if the parent Reservation has
                               is_discharged = true. If yes, raise
-                              'cannot add order line to discharged reservation %.%'
+                              'cannot add order line to discharged reservation %.%' (DETAIL code BILL_CLOSED, table reservation, id = the bill)
                               and return before doing anything else. A discharged
                               bill is closed — no new lines, ever.
                               Then: lock product_finish batches (FEFO/FIFO), split, insert reservation_order,
@@ -919,7 +919,7 @@ Trigger — block bill-changing transactions on discharged reservations (BEFORE 
       RAISE EXCEPTION
         'cannot insert a % transaction on discharged reservation %.%',
         v_type, NEW.id_business, v_reservation
-        USING ERRCODE = 'check_violation',
+        USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','BILL_CLOSED','table','reservation','id',v_reservation)::text,
               HINT    = 'A discharged bill is closed. Corrections require a '
                         'new adjustment workflow (not yet implemented).';
     END IF;
@@ -1229,7 +1229,7 @@ Triggers:
       RAISE EXCEPTION
         'cannot cancel order line %.%: reservation %.% is discharged',
         NEW.id_business, NEW.id, NEW.id_business, NEW.id_reservation
-        USING ERRCODE = 'check_violation';
+        USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','BILL_CLOSED','table','reservation_order','id',NEW.id)::text;
     END IF;
 
     -- Step 2: split-child direct-cancel guard.
@@ -2758,11 +2758,41 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 #############################################################################
         Database Error Handling & Response Format
 #############################################################################
-- All stored procedures, functions, and triggers must return a standardized JSON object to ensure human-readable error handling on the application layer.
-- Response JSON format: { status, message, data }
+ERROR LAYERS RULE (closed decision):
+- Inside the database: ALWAYS RAISE. Functions and triggers never return an error object.
+  When something is wrong they RAISE EXCEPTION with a clear message, so Postgres undoes the
+  whole action (WRITE-FLOW RULE). On success a function may return its result (e.g. the new
+  bill id).
+- Every guard's RAISE carries a small JSON in DETAIL: a short fixed code, the table the
+  error is about, and that row's id, e.g.
+    RAISE EXCEPTION 'overpay: bill=%, paid=%, attempted=%', ...
+      USING ERRCODE = 'check_violation',
+            DETAIL  = json_build_object('code','OVERPAY','table','reservation','id',NEW.id_reservation)::text;
+  The server reads it once: "code" chooses the translated message, "table" and "id" go into
+  system_error_log.table_name / record_id. The ids also stay in the message text for people.
+  Why: a fixed key is needed to translate, and the row is needed to debug; reading them from
+  the English message text would break whenever a message is reworded.
+  Codes in use: OVERPAY, DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED, MAX_IMAGES. A new
+  guard adds its code here in the same change. Other guards in this document that do not
+  show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
+  get one when their file is written in sql/; until then the server shows a generic
+  translated "this action is not allowed" message for them.
+- The JSON format { status, message, data } is the SERVER's reply, not the database's. The
+  local server (POST /rpc/:fn) and the cloud API wrap every call:
+    - success      → { status: 'success', message, data: <function result> }
+    - raised error → { status: 'error', message: <translated text chosen by the DETAIL code,
+                       in the user's language>, data: null }, and the error is logged
+                       (WHO LOGS A FAILED ACTION).
     - status: 'success' or 'error'
     - message: Human-readable description (ready for frontend toast/UI display)
     - data: Result payload or null on failure
+  Why: a trigger cannot return JSON at all, and a function that RETURNS an error instead of
+  raising keeps everything it already saved, because to Postgres a normal return is success.
+  Example: record_payment saves a 50,000 IQD payment row, then finds a problem and returns
+  {status:'error'}. The cashier sees "error", but the payment is saved; the cashier tries
+  again and the customer has paid twice in the system. A returned error is also invisible
+  to the server's error logging. The DETAIL code exists because the database's message is
+  English and technical; the server needs a fixed key to show the right translated text.
 
 -----------------------------------------------------------------------------
         Indexing & Sharding Strategy
@@ -2842,7 +2872,7 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 - Execution Frequency: Runs once a day per business, after that business's local midnight. The pg_cron job runs every hour and processes only the businesses whose local time (Business.timezone) has just passed midnight.
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
 - Where it runs: only on the source of truth of each business. The local server runs it for its own (hybrid) business. The cloud runs it only for businesses with sync_type = 'cloud' and skips hybrid businesses, whose corrections reach the cloud through normal sync. The same applies to every cron job that writes data (snapshots included).
-- Error Handling & Logging: Reconciliation functions must run inside explicit transactions, log any discrepancies found into the `Log` table, and return structured JSON responses (`{ status, message, data }`).
+- Error Handling & Logging: Reconciliation functions must run inside explicit transactions, log any discrepancies found into the `Log` table, return a summary of what they corrected on success, and RAISE on failure (ERROR LAYERS RULE: the { status, message, data } format is added by the server, not by the function).
 
 -----------------------------------------------------------------------------
         1. Product Inventory Reconciliation (`product` & `product_finish`)
@@ -2957,7 +2987,7 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
         RAISE EXCEPTION
           'insufficient stock for product %: requested %, available %',
           NEW.id_product, v_requested, v_available
-          USING ERRCODE = 'check_violation',
+          USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','INSUFFICIENT_STOCK','table','product','id',NEW.id_product)::text,
                 HINT    = 'Reduce the quantity, or add stock via a new
                           product_finish batch, then retry.';
 
@@ -3050,7 +3080,14 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 - Purpose: Capture unhandled database exceptions, background cron job failures, reconciliation mismatches, and third-party webhook errors in a dedicated, system-level table strictly isolated from tenant RLS visibility.
 - WHO LOGS A FAILED ACTION (closed decision): the caller, AFTER the database has undone the failed action, in a new separate transaction. Never the trigger or function that fails.
     - Triggers and functions only RAISE (WRITE-FLOW RULE). They never write system_error_log in a transaction that is about to fail.
-    - The local server (hybrid, every staff request goes through POST /rpc/:fn) and the cloud API (cloud mode) catch every database error and call log_system_error with the function name, SQLSTATE, message and id_business.
+    - The local server (hybrid, every staff request goes through POST /rpc/:fn) and the cloud API (cloud mode, and every customer action) catch every database error and call log_system_error with:
+        id_business  (from the caller's login or device token; 0 for a customer-account action with no business),
+        id_staff or id_customer (from the login, never from the app),
+        table_name, record_id (from the guard's DETAIL JSON, ERROR LAYERS RULE),
+        error_code (the DETAIL code, else the SQLSTATE), error_message,
+        error_details = {"function": ..., "inputs": {...}} (never passwords, hashes or tokens).
+    - Customer actions that write (checkout, join_reservation, adding a phone or address) go through the cloud API (a Supabase Edge Function), not straight from the phone to the database. Reading (menu, own orders) can stay direct.
+      Why: an error from a direct call goes straight back to the phone and nothing is logged, and the phone cannot be allowed to write the log itself, because anyone could flood it with fake errors.
     - Severity: errors raised by the business guards (ERRCODE check_violation, e.g. overpay, insufficient stock, closed bill) are normal mistakes the cashier can fix → 'info' (counted, no alert). Every other error means something unexpected, probably a bug → 'critical' (alerts the admin).
     - Cron jobs: the job runner catches a failed run and logs it the same way (error_source 'cron_job'). Reconciliation corrections are not failures: their log row commits together with the correction, so they keep logging inside the job.
   Why: a transaction is all or nothing. A trigger that writes a log row and then raises loses the log row too, because the whole transaction is undone. Example: one exchange rate is missing, a payment trigger fails, the cashier sees an error and tries again, the log row is undone with the payment, and the admin never learns of it, while it fails every day. Logging from inside the database anyway needs an extension that opens a second connection (dblink / pg_background): more moving parts, and the caller already sees every error.
@@ -3063,7 +3100,24 @@ D. Foreign Key Integrity & Multi-Tenant Partitioning (id_business)
 system_error_log:
 -id (bigint, auto-increment. Numbered by the server that wrote the row. Pushed rows keep the same id on the cloud. Part of the primary key.)
 -origin (varchar, NOT NULL. 'local' or 'cloud': which server wrote the row. Set by log_system_error from the database setting app.origin.)
--id_business (bigint, NOT NULL. The business the error belongs to. Part of the primary key.)
+-id_business (bigint, NOT NULL. The business the error belongs to. Part of the primary key.
+              Filled by the server from the caller's login or device token, never from the
+              app. 0 = no business: an error on a customer's own account (adding an address,
+              editing their profile), which belongs to no business.)
+  -- Why 0 and not NULL: id_business is part of the primary key, so it cannot be NULL.
+-table_name  (varchar(60), nullable. The table the error is about, e.g. 'reservation'. Taken
+              from the "table" key of the guard's DETAIL JSON (ERROR LAYERS RULE). NULL for
+              errors that are not raised by a guard, e.g. a real bug.)
+-record_id   (bigint, nullable. The id of that row, e.g. 1234 for bill 1234. Taken from the
+              "id" key of the guard's DETAIL JSON. NULL when the error names no row.)
+-id_staff    (bigint, nullable. The staff member who was acting, from the staff login.)
+-id_customer (uuid, nullable. The customer who was acting, from the customer login
+              (auth.uid()), never from the app (CUSTOMER FROM LOGIN RULE).)
+  -- Why these four: with only the business and a message, debugging means reading text
+  -- and guessing which row it was. With them the admin can filter "every error on bill
+  -- 1234 of business 7", see who hit it, and go straight to the row.
+CHECK (id_staff IS NULL OR id_customer IS NULL)
+  -- one actor at most. Both NULL = the system (sync worker, cron job). Same rule as Log.
 -error_source (ENUM: 'trigger', 'cron_job', 'reconciliation', 'webhook', 'api', 'sync')
   -- 'trigger' = an error raised inside a trigger, logged by the caller after the
   --  rollback (WHO LOGS A FAILED ACTION), never by the trigger itself.
@@ -3079,7 +3133,11 @@ system_error_log:
   --                             dead local disk; the owner must re-add it)
 -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 -error_message (text, human-readable description)
--error_details (jsonb, containing full stack trace, payload, or mismatch context)
+-error_details (jsonb, containing full stack trace, payload, or mismatch context. For a failed
+                call it holds the function name and the exact inputs it was given, e.g.
+                {"function":"record_payment","inputs":{"p_id_reservation":1234,"p_amount":5000,
+                "p_id_currency":2}}, so the call can be repeated while debugging. Passwords,
+                password hashes and tokens are never stored here.)
 -severity (ENUM: 'info', 'warning', 'critical')
 -is_resolved (boolean, default false)
 -created_at (timestamp, default now())
@@ -3828,7 +3886,7 @@ Trigger B-guard — fn_reservation_discount_guard
      RAISE EXCEPTION
        'cannot change discount on discharged reservation %.%',
        target_business, target_reservation
-       USING ERRCODE = 'check_violation',
+       USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','BILL_CLOSED','table','reservation','id',target_reservation)::text,
              HINT    = 'Closed bills are historical. Issue a refund transaction instead.';
   END IF;
 
@@ -4035,7 +4093,8 @@ if NEW.type IN ('payment','debt'):
                AND type IN ('payment','refund','write_off','debt')
 
   IF NEW.amount_in_base_currency > unpaid_now
-     THEN REJECT {status:'error', message:'overpay: bill=X, paid=Y, attempted=Z', data:null}
+     THEN RAISE EXCEPTION 'overpay: bill=%, paid=%, attempted=%', ...
+          USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','OVERPAY','table','reservation','id',NEW.id_reservation)::text   -- ERROR LAYERS RULE
 
 
 BEFORE INSERT on invoice_transaction,
@@ -4050,9 +4109,8 @@ if NEW.type = 'payment':
                AND type IN ('payment','refund','write_off')
 
   IF NEW.amount_in_base_currency > unpaid_now
-     THEN REJECT {status:'error',
-                  message:'overpay: invoice final_total_base=X, paid_base=Y, attempted_base=Z',
-                  data:null}
+     THEN RAISE EXCEPTION 'overpay: invoice final_total_base=%, paid_base=%, attempted_base=%', ...
+          USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','OVERPAY','table','invoice','id',NEW.id_invoice)::text   -- ERROR LAYERS RULE
 
 
 BEFORE INSERT on reservation_transaction,
@@ -4067,9 +4125,8 @@ if NEW.type = 'debt_payment':
         AND id_business_customer = NEW.id_business_customer )
 
   IF NEW.amount_in_base_currency > total_debt
-     THEN REJECT {status:'error',
-                  message:'debt overpay: customer owes X, attempted Y',
-                  data:null}
+     THEN RAISE EXCEPTION 'debt overpay: customer owes %, attempted %', ...
+          USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','DEBT_OVERPAY','table','business_customer','id',NEW.id_business_customer)::text   -- ERROR LAYERS RULE
 -----------------------------------------------------------------------------
 
 
@@ -4123,7 +4180,8 @@ BEFORE INSERT on product_img:
   cnt = SELECT COUNT(*) FROM product_img
         WHERE id_business = NEW.id_business AND id_product = NEW.id_product
   IF cnt >= 3
-     THEN REJECT {status:'error', message:'product already has 3 images (max)', data:null}
+     THEN RAISE EXCEPTION 'product % already has 3 images (max)', NEW.id_product
+          USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','MAX_IMAGES','table','product','id',NEW.id_product)::text   -- ERROR LAYERS RULE
 
 
 -----------------------------------------------------------------------------

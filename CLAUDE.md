@@ -192,7 +192,11 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
   GUARD), and the data shown is a few seconds behind the local server.
 - **Which adapter (section 5):** the staff app's container picks it from the address it was opened
   from — the local server address → `LocalServerAdapter`; `business.fasolya.com` → `SupabaseAdapter`
-  (read-only for hybrid businesses). The customer app always uses `SupabaseAdapter`.
+  (read-only for hybrid businesses). The customer app always uses `SupabaseAdapter`:
+  reads (menu, own orders) go straight to Supabase, but every customer **write** (checkout,
+  joining a bill, adding a phone or address) goes through the cloud API (a Supabase Edge
+  Function). Why: the API catches and logs failures in `system_error_log`; a direct call from
+  the phone would fail without any log (design notes: WHO LOGS A FAILED ACTION).
 - Staff devices on the local server never connect to Supabase directly; the server relays.
 - If the local server is down: staff see "server offline". In cloud mode the screen also offers to
   continue at `business.fasolya.com` (without printing). In hybrid mode there is no other way to
