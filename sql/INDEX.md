@@ -15,3 +15,10 @@ _None yet._ Add one line per function: `- [function_name](rpc/function_name.sql)
 ## Trigger functions (`triggers/`)
 
 _None yet._ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which table, when it fires, what it does`
+
+## Migrations (`migrations/`)
+
+Numbered update steps, run in order, never edited once run. Each starts with a comment: what it
+changes, why, and which `sql/` files it matches.
+
+_None yet._ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.sql) — what it changes`

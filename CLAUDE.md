@@ -45,14 +45,13 @@ and any business that sells products and manages inventory. The type is stored p
 4. Read the existing code the change touches (callers too, not only the file you edit).
 5. If you are fixing a problem: explain the problem and the fix first, then **wait for the owner's
    explicit OK** before editing. An OK for one fix does not carry over to the next one.
-6. Before you finish, run the consistency checklist in section 11.
+6. Before you finish, run the consistency checklist in section 12.
 
 Reference notes that already exist (read when the task touches their area):
 - `instructions.txt` — remaining product notes: gift push notifications, theme colors.
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
-- `app-structure-claude-response.txt` — architecture: hybrid / cloud modes, local server, sync.
 - `fasolya-offline-first (simple).txt` — the database design notes. Each table is moved from here
-  into its own file in `sql/` (section 3). Once a table has a file in `sql/`, that file wins.
+  into its own file in `sql/` (section 4). Once a table has a file in `sql/`, that file wins.
 
 If these notes disagree with this file, this file wins. Tell the owner about the disagreement.
 
@@ -97,7 +96,7 @@ apps/
       (clinic)/              layout.tsx guard + clinic-only pages, e.g. appointments/  patients/
       (retailer)/            layout.tsx guard + retailer-only pages, e.g. checkout/
     business-types/          restaurant.ts  hotel.ts  clinic.ts  retailer.ts
-    services.container.ts    picks the service implementations for this app (section 4)
+    services.container.ts    picks the service implementations for this app (section 5)
   customer/                  the customer app
     app/
       [slug]/                go.fasolya.com/<organization_slug>
@@ -110,10 +109,10 @@ apps/
     services.container.ts
 shared/                      code used by BOTH apps (or by two or more pages)
   ui/                        shared presentational components, layout, theme tokens, motion
-  services/                  service interfaces + implementations + mocks (section 4)
-docs/                        documentation. Mirrors apps/ exactly (section 2)
-sql/                         database source of truth (section 3)
-  tables/  rpc/  triggers/
+  services/                  service interfaces + implementations + mocks (section 5)
+docs/                        documentation. Mirrors apps/ exactly (section 3)
+sql/                         database source of truth (section 4)
+  tables/  rpc/  triggers/  migrations/
 ```
 
 Inside each app's `app/` folder, every page looks like this:
@@ -127,7 +126,7 @@ app/
     <page>.view.tablet.tsx   UI for tablets.
     <page>.view.phone.tsx    UI for phones.
     <page>.module.css        styles for this page only. Tokens only, no raw colors.
-    <page>.help.ts           help entries for this page and every button on it (section 6).
+    <page>.help.ts           help entries for this page and every button on it (section 7).
     i18n/                    one file per language: en.json, ar.json, syr.json, ku.json
     <subpage>/               a sub page: same structure, nested inside its parent page
 ```
@@ -148,7 +147,138 @@ app/
   Every modal, sheet and confirm dialog in both apps is the one shared `Modal`. If a page needs
   something it cannot do, extend the shared `Modal` — never make a page-only copy.
 
-## 2. Documentation (docs/)
+## 2. Architecture
+
+### Stack
+
+| Layer | Choice |
+|---|---|
+| Apps | Two Next.js + TypeScript PWAs: staff (`apps/staff/`) and customer (`apps/customer/`) |
+| Cloud | Supabase (Postgres, Auth, Realtime, RLS, Storage) |
+| Local database (hybrid only) | Native PostgreSQL, installed as an OS service. **No Docker.** Why: staff must install it easily on low-RAM machines. |
+| Local server | One Node.js (TypeScript) service, used in both modes |
+| Local HTTPS | **OPEN — must be agreed with the owner before it is built** (see Known risks) |
+
+Local and cloud run the **same** schema, functions, triggers and RLS policies. All business logic
+lives in Postgres (section 4). Choose the least complex approach. If a requirement is unclear, ask.
+
+### Two modes (per business, `Business.sync_type`)
+
+Chosen at sign-up. It can change later, but only through the SYNC BARRIER (design notes).
+
+**Hybrid (`hybrid`) — the local database is the source of truth.**
+- The local Postgres is the only writer. The cloud is a read-only mirror (design notes: SYNC LOCK GUARD).
+- Every write to a synced table adds a `sync_queue` row in the same transaction. A worker pushes
+  them to the cloud in order (design notes: sync rules).
+- If the internet drops, the business keeps working and the queue grows.
+- A local server is **required**.
+
+**Cloud (`cloud`) — the cloud is the source of truth.**
+- No local database. The cloud is the only writer. `sync_queue` stays empty.
+- A local server is **optional**: it is only needed to use printers.
+  Why: a business without printers can start with nothing to install.
+
+### Who talks to what
+
+| Who | Hybrid | Cloud, no local server | Cloud, with local server |
+|---|---|---|---|
+| Staff at the business | local server (LAN) → local database | `business.fasolya.com` → cloud | local server → cloud |
+| Owner / staff away from the business | `business.fasolya.com`, **view only** | `business.fasolya.com`, full use | `business.fasolya.com`, full use |
+| Customers | `go.fasolya.com` → cloud, always | same | same |
+
+- **Hybrid view-only mode:** when a hybrid business opens `business.fasolya.com`, the staff app runs
+  read-only: every button that changes data is disabled, and its help says changes are made on the
+  business's local network. Why: the cloud copy of a hybrid business rejects writes (SYNC LOCK
+  GUARD), and the data shown is a few seconds behind the local server.
+- **Which adapter (section 5):** the staff app's container picks it from the address it was opened
+  from — the local server address → `LocalServerAdapter`; `business.fasolya.com` → `SupabaseAdapter`
+  (read-only for hybrid businesses). The customer app always uses `SupabaseAdapter`.
+- Staff devices on the local server never connect to Supabase directly; the server relays.
+- If the local server is down: staff see "server offline". In cloud mode the screen also offers to
+  continue at `business.fasolya.com` (without printing). In hybrid mode there is no other way to
+  write, so they wait for the server.
+- Customers never talk to a local server.
+
+### Local server jobs
+
+| Job | Hybrid | Cloud (only if installed) |
+|---|---|---|
+| Serve the staff PWA on the LAN | yes | yes |
+| Detect printers, route print jobs by section (`menu_printer`) | yes | yes |
+| Print, then mark printed (no duplicates, see below) | yes | yes |
+| Broadcast live changes to staff devices (WebSocket or SSE) | from `LISTEN/NOTIFY` | from **one** Supabase Realtime subscription per business, not one per device |
+| RPC endpoint `POST /rpc/:fn`, only for functions on an allow-list | against local Postgres | forwards to Supabase |
+| JWT claims shim, so RLS works the same as on Supabase | yes | no |
+| Sync worker and SYNC BARRIER | yes | no |
+
+- **No duplicate prints:** `UPDATE … SET is_printed = true WHERE is_printed = false`; print only if
+  exactly one row changed. Why: two workers or a retry must never print the same ticket twice.
+- **Resync:** on every reconnect, clients re-fetch rows changed since the last seen `updated_at` or `id`.
+- **Tenant scope:** the device token limits the server to one `id_business`.
+
+### Customer orders — `reservation_order_pending`
+
+- Customers always write to the cloud. Their orders go into `reservation_order_pending`, and staff
+  approve them; approval calls `place_order_line`.
+- This table lives **only on the cloud**: never synced, never in `sync_queue`; the local copy stays
+  empty. The local server watches it through Realtime and, after a reconnect, re-fetches it to learn
+  which orders were accepted or rejected. Why: one writer per table, so it can never conflict.
+- Customer writes never touch money tables directly; they only go through this table.
+- `join_table` is also created only by the cloud (design notes: JOIN TABLE OWNERSHIP RULE).
+
+### Database rules
+
+1. Schema changes are additive only (add, never remove or rename).
+2. Every schema change is applied to the **cloud first**, then each local server pulls and applies
+   it (design notes: SCHEMA DEPLOYMENT RULE). Why: a local server can then never push a column the
+   cloud does not have.
+   Changes reach live databases as numbered migrations in `sql/migrations/` (section 4).
+3. Every table exists on both sides. Never remove one; restrict its use per environment instead.
+4. Each money or state operation is one stored function in one transaction. The app never inserts
+   into ledger tables or sets status flags directly (design notes: WRITE-FLOW RULE).
+5. Cache columns are written only by their triggers.
+6. Hard deletes are blocked. Use soft delete.
+7. Only the source of truth accepts writes. The mirror accepts writes only from sync. Exceptions:
+   the cloud-only tables above.
+
+### Installation and pairing
+
+- **Hybrid:** one installer bundles PostgreSQL and the Node service, both registered as OS services
+  with auto-restart. First run: create the database and roles, run all migrations, open `/setup`.
+  Every app update runs any new migrations before the server starts.
+- **Cloud with printers:** install only the Node service. First run opens `/setup`.
+- **Pairing:**
+  1. The owner logs in on the setup page.
+  2. The owner approves the device from their own account, from anywhere.
+  3. The cloud issues a device token; the server stores it and connects.
+  4. The server lists detected printers; staff assign each one to a section (`menu_printer`).
+- Tablets and phones open the server's LAN address and install the staff PWA.
+  A small Linux mini-PC is recommended for low-RAM sites.
+
+### Build order
+
+1. SQL, tested on native Postgres and on Supabase.
+2. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast.
+3. Staff app, with `LocalServerAdapter` and `SupabaseAdapter` (including hybrid view-only mode).
+4. Customer app.
+5. Printer service with duplicate-print protection.
+6. Sync worker and SYNC BARRIER (hybrid).
+7. Cloud-mode Realtime relay.
+8. Installer and device pairing.
+
+### Known risks
+
+- The local JWT claims must use exactly Supabase's claim names, or RLS behaves differently.
+- Tablets must trust the local server's HTTPS certificate without manual setup, or the staff app
+  cannot be installed or receive push. **OPEN:** proposed answer is `<slug>.local.fasolya.com` with a
+  real Let's Encrypt certificate, which also gives a fixed name when the IP changes; some routers
+  block such addresses (DNS rebinding protection) and must be tested.
+- The RPC endpoint must check every function name against the allow-list.
+- The local server is a single point of failure for staff on it. Use a mini-PC with auto-restart
+  services and a UPS (uninterruptible power supply).
+- Memory savings from not using Docker have not been measured. Test on the target hardware.
+
+## 3. Documentation (docs/)
 
 - `docs/INDEX.md` is the map of both apps: every page, sub page, service, table, RPC and
   trigger, each with one line and a link. Every new thing is added to it in the same change.
@@ -165,18 +295,41 @@ app/
 - Every rule or design choice written in the docs carries its **why** next to it, with a short
   example of what goes wrong without it.
 
-## 3. SQL (sql/) — the database source of truth
+## 4. SQL (sql/) — the database source of truth
 
 - `sql/tables/<table_name>.sql` — one file per table.
 - `sql/rpc/<function_name>.sql` — one file per RPC / stored function.
 - `sql/triggers/<trigger_function_name>.sql` — one file per trigger function.
+- `sql/migrations/<NNNN>_<what_changed>.sql` — numbered update steps (e.g. `0007_add_note_to_booking.sql`).
 - `sql/INDEX.md` lists every file with one line on what it does.
 
+**Two kinds of files, two jobs:**
+- `tables/`, `rpc/`, `triggers/` show what the database looks like **now**, fully documented.
+  They are the ones people and AI read.
+- `migrations/` are the steps that take a live database from one version to the next. A
+  `CREATE TABLE` file cannot be re-run on a database that already has the table; a migration
+  (`ALTER TABLE … ADD COLUMN …`, `CREATE OR REPLACE FUNCTION …`) can.
+- Running every migration in order on an empty database must give exactly what the
+  `tables/`, `rpc/` and `triggers/` files describe. If they differ, it is a bug.
+
+**Migration rules:**
+- Every database change (table, column, constraint, index, function, trigger, RLS policy) gets a
+  new migration with the next number, in the same change as the `tables/` / `rpc/` / `triggers/` edit.
+- Each migration starts with a comment: what it changes, why, and which `sql/` files it matches.
+- Never edit or delete a migration once it has run on any database. Fix mistakes with a new one.
+  Why: a database that already ran it will never run it again, so an edit would make databases differ.
+- Migrations are additive only (section 2, Database rules).
+- Each database records which migrations it has run (in a tracking table, defined in `sql/tables/`
+  like any other). It runs only the missing ones, in number order, each in one transaction.
+- A new database (fresh install, new local server) is built by running all migrations from `0001`.
+  Why: one way to build a database means the install path is always the tested path.
+
 **Order of every database change — never skip or reorder:**
-1. Change the file in `sql/` first.
+1. Change the file in `tables/`, `rpc/` or `triggers/`, and add the matching migration.
 2. Then update the app code that uses it.
 3. Then update the docs (`docs/`, `sql/INDEX.md`, `docs/INDEX.md`).
-4. Only then apply it to the cloud database (and the local database for hybrid).
+4. Only then run the migration on the **cloud first**, then publish the update so each local
+   server runs it (section 2: SCHEMA DEPLOYMENT RULE).
 
 Never change the database directly by hand. If the live database and `sql/` disagree, `sql/` is right.
 
@@ -208,7 +361,7 @@ Then the `CREATE TABLE` code. Table and field names are lowercase `snake_case`.
 RPC and trigger files use the same idea: a header that explains purpose, inputs, outputs,
 which tables it touches, who calls it, and what errors it raises.
 
-## 4. Dependency injection (services)
+## 5. Dependency injection (services)
 
 - Every outside dependency (database, auth, printer, storage, notifications, …) is an
   **interface** in `shared/services/`, with one or more implementations
@@ -221,11 +374,11 @@ which tables it touches, who calls it, and what errors it raises.
   Supabase, `fetch`, or SQL directly. Views never touch services at all.
 - Every interface has a mock implementation so pages can be tested without a real backend.
 
-## 5. UI: three layouts, smooth motion
+## 6. UI: three layouts, smooth motion
 
 - **Customers use their own separate app (`apps/customer/`) as a Progressive Web App (PWA)**: they open the business's link (`go.fasolya.com/<organization_slug>`)
   and can install it on their phone's home screen like a normal app, with its own icon, opening
-  full screen, and receiving push notifications (section 7).
+  full screen, and receiving push notifications (section 8).
   - The customer PWA talks **only to the cloud** (Supabase adapter), never to a business's
     local server. Why: customers order from anywhere (delivery), not only inside the business network.
   - Customers mostly use phones, so the phone layout is the most important one for customer
@@ -235,12 +388,12 @@ which tables it touches, who calls it, and what errors it raises.
 
 - **The staff app (`apps/staff/`) is also a Progressive Web App (PWA)**, installed on staff
   tablets, phones and computers like a normal app, with its own icon, opening full screen.
-  - Why: staff must get push notifications (section 7) — when a customer places a pending order,
+  - Why: staff must get push notifications (section 8) — when a customer places a pending order,
     and when an order is done — even when the app is in the background or the screen is off.
-  - Where staff open it: in cloud mode, `business.fasolya.com`; in hybrid mode, the business's
-    local server address on the local network (owners can still use `business.fasolya.com` from anywhere).
-  - Push and installing only work on HTTPS with a certificate the device trusts. So in hybrid
-    mode the local server MUST serve HTTPS that tablets accept without any manual setup.
+  - Where staff open it: the local server address when the business has one, otherwise
+    `business.fasolya.com`. A hybrid business on `business.fasolya.com` is view only (section 2).
+  - Push and installing only work on HTTPS with a certificate the device trusts. So the local
+    server MUST serve HTTPS that tablets accept without any manual setup.
     How the local server gets that certificate must be agreed with the owner before it is built.
   - Push still needs internet: the notification travels through the browser's push service
     (Apple / Google), even on the local network. When the internet is down, staff rely on the
@@ -292,7 +445,7 @@ which tables it touches, who calls it, and what errors it raises.
   ar, syr, ku are RTL; en is LTR.
   Use CSS logical properties (`margin-inline-start`, never `margin-left`).
 
-## 6. Help on every page (zero training)
+## 7. Help on every page (zero training)
 
 Goal: anyone can understand any page in a few seconds, with no training.
 
@@ -306,7 +459,7 @@ Goal: anyone can understand any page in a few seconds, with no training.
   all four languages. Short, simple sentences for a non-technical person.
 - Adding, removing or changing a button means updating its help entry in the same change.
 
-## 7. Push notifications
+## 8. Push notifications
 
 Both apps (staff and customer) are PWAs and receive push notifications (Web Push), so people
 know without watching the screen.
@@ -316,8 +469,8 @@ know without watching the screen.
 | A customer places an online order (new row in `reservation_order_pending`) | Staff of that business | cloud |
 | An order is done (new `order_status` row with status `done`) | The customer who ordered, and staff | cloud |
 
-- Sending goes through a `PushService` interface (section 4), never called from views.
-- Push subscriptions are stored in a table that is defined in `sql/` first (section 3).
+- Sending goes through a `PushService` interface (section 5), never called from views.
+- Push subscriptions are stored in a table that is defined in `sql/` first (section 4).
 - Sent from the cloud. Why: `reservation_order_pending` exists only on the cloud, and customers
   only talk to the cloud. Careful: in hybrid mode, `order_status` rows reach the cloud through
   sync, which runs with triggers off (design notes: SYNC PUSH SESSION RULE). A normal cloud
@@ -329,7 +482,7 @@ know without watching the screen.
 - Push is a bonus, not the only signal: the order also appears on screen in realtime.
   Why: push can be late, blocked or turned off by the user.
 
-## 8. Error handling — never fail, never get stuck
+## 9. Error handling — never fail, never get stuck
 
 - Every service call in a logic hook handles failure. The user sees a short, translated,
   plain-language message that says what happened and what to do next — never raw error text,
@@ -345,7 +498,7 @@ know without watching the screen.
 - Database functions raise specific error codes/messages (design notes: WRITE-FLOW RULE); the
   app maps each one to a translated message. Server-side errors are logged to `system_error_log`.
 
-## 9. Code comments
+## 10. Code comments
 
 - Every file starts with a comment: what this file is, and which page / service / table it belongs to.
 - Every function, hook, component and non-obvious block gets a comment that says what it does
@@ -353,7 +506,7 @@ know without watching the screen.
 - SQL: every table, field, constraint, trigger and function gets a comment with its why.
 - When code changes, its comments change with it. A wrong comment is a bug.
 
-## 10. No drift — code, SQL, docs, help and translations must always agree
+## 11. No drift — code, SQL, docs, help and translations must always agree
 
 One change updates **everything** it affects, in the same commit:
 - the `sql/` file (if the database is affected),
@@ -365,9 +518,10 @@ One change updates **everything** it affects, in the same commit:
 If you find two places that say different things, do not pick one silently.
 Stop, show the owner both, and ask which is correct. Then fix every place.
 
-## 11. Consistency checklist (run before saying a task is done)
+## 12. Consistency checklist (run before saying a task is done)
 
 - [ ] SQL changed first, and the table header (fields, relationships, triggers, functions) matches the code.
+- [ ] Every database change has a new numbered migration; no old migration was edited.
 - [ ] Logic, view and style are still in separate files; views have no data access.
 - [ ] Services used only through interfaces + `useServices()`.
 - [ ] Desktop, tablet and phone views all updated and checked; LTR and RTL both work.
