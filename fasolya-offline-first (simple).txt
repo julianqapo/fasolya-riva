@@ -710,6 +710,15 @@ Reservation:
 -is_paid (boolean cache. written ONLY by the two is_paid triggers. functions and app never write it.
           truth = (final_total - SUM(amount_in_base_currency) WHERE type IN ('payment','refund','write_off','debt')) <= 0.
           A discharged reservation is always is_paid = true; is_discharged can only flip to true when that unpaid sum is <= 0)
+-join_token (uuid, NOT NULL, DEFAULT gen_random_uuid(). A random code created
+             automatically when the bill is opened. Shown only inside the join QR code,
+             see join_table "HOW A CUSTOMER JOINS A BILL".)
+  -- Why: bill ids are counting numbers (1234, 1235 ...). If the QR held only the id,
+  -- a customer on bill 1234 could type 1235 and join table 4's open bill from their
+  -- seat, see it, and order on it. The random code cannot be guessed, and every new
+  -- bill gets a new one, so an old QR never works again.
+  -- It syncs like every other Reservation column. It has a DEFAULT, so it follows
+  -- the "new synced column is nullable or has a DEFAULT" rule.
 
 PRIMARY KEY (id_business, id)
 
@@ -1313,7 +1322,39 @@ join_table:
 -created_at
 -discharged_at
 
-PRIMARY KEY (id_business, id) this will be the qr code they need to scan with their camera to join the reservation.
+PRIMARY KEY (id_business, id)
+
+HOW A CUSTOMER JOINS A BILL:
+  1. The first customer asks a waiter. The waiter opens the bill (Reservation) for the table.
+  2. On the waiter's tablet the bill has a QR icon. It shows a QR code for
+     go.fasolya.com/<organization_slug>/join/<id_reservation>/<join_token>.
+  3. The customer scans it and logs in. join_reservation creates their join_table row.
+  4. A friend who arrives later scans the same QR from the first customer's phone (the
+     customer app shows the QR of the bill they joined). No waiter needed.
+  5. When the bill is closed, the QR stops working. The next bill on that table has a
+     new join_token, so a photo of an old QR is useless.
+  (Correction: an older line here said the QR is this table's own primary key. It cannot
+  be: a join_table row only exists after the customer has joined. The QR identifies the
+  bill: id_business, id_reservation and Reservation.join_token.)
+
+join_reservation(p_id_business, p_id_reservation, p_join_token)   -- cloud function, called by the customer app
+  1. Find the Reservation with this id_business, id and join_token AND is_discharged = false.
+     Not found → 'This table is not open yet, or the code is wrong. Ask the waiter,
+     or try again in a moment.' A closed bill is never found, so nobody can join it.
+     Why "try again": in hybrid mode the bill reaches the cloud through sync a few
+     seconds after the waiter opens it.
+  2. If this customer already has a join_table row for this bill, return it (scanning
+     twice is harmless).
+  3. Otherwise insert join_table (id_business, id_reservation, id_customer = auth.uid()).
+     The id_customer comes from the login, never from the app (CUSTOMER FROM LOGIN RULE).
+     The UNIQUE (id_business, id_customer) WHERE is_discharged = false below keeps
+     "one open table per customer".
+  Known, harmless gap (hybrid): a bill is closed on the local server and the cloud learns
+  it through sync, normally seconds later (later if the internet is down). Until then the
+  cloud still sees the bill as open, so someone holding its QR can still join. They cannot
+  add anything: an order on a closed bill is refused at approval by place_order_line
+  ('cannot add order line to discharged reservation'), and their join_table row is
+  discharged as soon as the closed bill syncs (fn_discharge_join_tables).
 
 UNIQUE (id_business, id_customer) WHERE is_discharged = false
   -- a customer can only be at ONE active table at a time.
