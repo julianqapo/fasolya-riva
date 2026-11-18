@@ -2872,7 +2872,7 @@ ERROR LAYERS RULE (closed decision):
 - Execution Frequency: Runs once a day per business, after that business's local midnight. The pg_cron job runs every hour and processes only the businesses whose local time (Business.timezone) has just passed midnight.
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
 - Where it runs: only on the source of truth of each business. The local server runs it for its own (hybrid) business. The cloud runs it only for businesses with sync_type = 'cloud' and skips hybrid businesses, whose corrections reach the cloud through normal sync. The same applies to every cron job that writes data (snapshots included).
-- Error Handling & Logging: Reconciliation functions must run inside explicit transactions, log any discrepancies found into the `Log` table, return a summary of what they corrected on success, and RAISE on failure (ERROR LAYERS RULE: the { status, message, data } format is added by the server, not by the function).
+- Error Handling & Logging: Reconciliation functions must run inside explicit transactions, record every correction in BOTH places (a `Log` row with id_staff and id_customer NULL = the system, as the row's change history; and a `system_error_log` row with error_source 'reconciliation', as the developer's alert, see the alerting section below), return a summary of what they corrected on success, and RAISE on failure (ERROR LAYERS RULE: the { status, message, data } format is added by the server, not by the function).
 
 -----------------------------------------------------------------------------
         1. Product Inventory Reconciliation (`product` & `product_finish`)
@@ -2881,7 +2881,7 @@ ERROR LAYERS RULE (closed decision):
 - Logic:
     - Calculates true active stock by summing `item_left` across all non-expired batches in `product_finish` for each product.
     - Overwrites `product.item_left` with the calculated true sum.
-    - If a discrepancy is detected between `product.item_left` and the ledger sum, writes an audit record to the `Log` table detailing the correction.
+    - If a discrepancy is detected between `product.item_left` and the ledger sum, writes a `Log` row and a `system_error_log` row detailing the correction.
 
 -----------------------------------------------------------------------------
         2. Business Summary Cache Reconciliation (`business_summary`)
@@ -3092,6 +3092,11 @@ ERROR LAYERS RULE (closed decision):
     - Cron jobs: the job runner catches a failed run and logs it the same way (error_source 'cron_job'). Reconciliation corrections are not failures: their log row commits together with the correction, so they keep logging inside the job.
   Why: a transaction is all or nothing. A trigger that writes a log row and then raises loses the log row too, because the whole transaction is undone. Example: one exchange rate is missing, a payment trigger fails, the cashier sees an error and tries again, the log row is undone with the payment, and the admin never learns of it, while it fails every day. Logging from inside the database anyway needs an extension that opens a second connection (dblink / pg_background): more moving parts, and the caller already sees every error.
 - Retention & Monitoring: Designed for platform administrators to audit background system health, inspect error stacks, and track discrepancy alerts.
+- DEVELOPER ONLY (closed decision): system_error_log is for the developer, never for owners, staff or customers.
+    - Neither app (staff or customer) has a screen for it, and no app role (staff, owner, customer, sync account except for its own pushes) has an RLS policy that can SELECT it. The developer reads it on the cloud with admin access.
+    - Owners and staff see only the change history (Log) in the app.
+    - Anything the owner must act on is shown to them in the app in its own way, never by reading this table: e.g. a lost product photo shows "photo lost, add it again" on that product (its product_img row has local_path NULL and is_uploaded = false), the sync login banner, the clock-drift warning, the stale-sync notification.
+  Why: the rows hold technical details (function inputs, SQL errors, row ids of every business on the cloud) that mean nothing to an owner and must not leak between businesses; the owner needs a clear action, not an error log.
 
 -----------------------------------------------------------------------------
         system_error_log Table Definition
@@ -3130,7 +3135,9 @@ CHECK (id_staff IS NULL OR id_customer IS NULL)
   --   SYNC_CLOCK_DRIFT         (local server clock differs from the cloud
   --                             by more than 5 minutes)
   --   IMAGE_LOST               (a product image file existed only on a
-  --                             dead local disk; the owner must re-add it)
+  --                             dead local disk; the owner must re-add it. The owner
+  --                             learns it from the product screen, not from this log,
+  --                             see DEVELOPER ONLY)
 -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 -error_message (text, human-readable description)
 -error_details (jsonb, containing full stack trace, payload, or mismatch context. For a failed
@@ -3181,6 +3188,8 @@ candebug the issue and know exactly what it is, and this sync not blocked by bus
     1. It automatically corrects the discrepancy.
     2. It inserts a record into `system_error_log` with `error_source = 'reconciliation'` and `severity = 'warning'` or 'critical'.
     3. The `error_details` JSON payload stores both the expected ledger sum and the actual corrupted cache value for auditing.
+    4. It also inserts a `Log` row for the corrected row (action 'update', details {field: {old_value, new_value}}, id_staff and id_customer NULL = the system).
+    Why both: `Log` is the row's change history, which the owner sees in the app ("item_left changed from 18 to 17 by the system"); `system_error_log` is the developer's alert that something went wrong and was fixed. An older version named only one of them in each section.
 
 
 
@@ -3287,18 +3296,24 @@ The cloud never recalculates, never adds its own history, log or movement rows, 
   A row that still fails (a real software bug) is retried forever, see
   RETRY RULE below.
 
-RULE 4 — SCHEMA IS IDENTICAL ON BOTH SIDES. ALWAYS.
+RULE 4 — THE CLOUD SCHEMA IS ALWAYS THE SAME AS OR NEWER THAN ANY LOCAL SERVER. NEVER OLDER.
 
-  Local and cloud run the same schema, at all times. Schema changes
-  are additive only (new columns, new tables, new optional indexes).
-  A schema change is deployed to both sides as part of the same
-  release — the local server receives the update, the cloud receives
-  the update, both are now identical.
+  Schema changes are additive only (new columns, new tables, new
+  optional indexes). Every change runs on the CLOUD FIRST; each local
+  server runs it later, when it updates (SCHEMA DEPLOYMENT RULE below).
+  A local server that is offline or not updated yet can be hours or
+  days behind. Once every server has updated, they are identical again.
 
-  Consequence: there is no "the local DB has a column the cloud DB
-  doesn't have" situation. The push payload is always valid on the
-  destination. Schema drift is not a failure mode because it does
-  not happen by design.
+  Consequence: there is never a "the local DB has a column the cloud DB
+  doesn't have" situation, so a push payload is always valid on the
+  cloud. The opposite DOES happen: the cloud can have a column the
+  local server does not have yet. The push, the retry comparison and
+  the checksum are written for that case (only the payload's columns /
+  only the shared columns).
+  Why reworded: an older version said both sides are "identical at all
+  times" and updated "in the same release". That is not how updates
+  ship, and a builder who believed it would skip the code that handles
+  a newer cloud.
 
   Adding a new column:
     - A new column on a synced table is ALWAYS nullable or has a DEFAULT.
@@ -3391,7 +3406,7 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
       When it runs: only when nothing is in flight. (1) Note the newest sync_queue id and check that no row is 'pending' or 'in_progress'. (2) Compute the local and the cloud checksums. (3) Check again: still nothing pending and the newest queue id unchanged. If anything changed in between, throw the result away and try again in an hour; otherwise compare. The check runs after the business's local midnight (hourly job), so it normally succeeds on the first try.
       If it cannot run all day because the queue is never empty (e.g. internet down), that is not a mismatch; the stale queue alert above covers it.
       Why: the cloud is normally a few seconds behind, and hours behind after an outage. Comparing then reports a mismatch every day although nothing is wrong; after a week nobody reads the alert, and a REAL mismatch, which this check exists for, is ignored too. Comparing only when both sides are still makes every alert a real one.
-    - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's counter keeps increasing and is never reused.
+    - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's id keeps increasing and is never reused.
 
 
 
@@ -3447,7 +3462,7 @@ MODE A — HYBRID (local server is source of truth)
        is_uploaded = false has no copy anywhere (the file was only on the old
        disk): set its local_path to NULL, so a placeholder is shown, and write a
        warning to system_error_log (error_source 'sync', error_code
-       'IMAGE_LOST', the product and image ids) so the owner re-adds that photo.
+       'IMAGE_LOST', the product and image ids) for the developer. The owner sees "photo lost, add it again" on that product's screen (DEVELOPER ONLY rule) and re-adds the photo.
        These local_path updates are local-only details and are not queued.
        Why: without the files, local screens show no pictures, above all when
        offline. Why in the background: images do not affect money, stock or
@@ -3498,9 +3513,15 @@ MODE A — HYBRID (local server is source of truth)
 MODE B — ONLINE (cloud Postgres is source of truth)
 -----------------------------------------------------------------------------
 
-  No local server. Cloud Postgres is the ONLY writer.
+  No local database. Cloud Postgres is the ONLY writer.
 
-  - All app writes go to the cloud directly.
+  - A local server is OPTIONAL, only needed for printers. When installed,
+    it relays staff requests from the business network to the cloud and
+    prints; it stores no business data. Without it, staff use
+    business.fasolya.com and write to the cloud directly (no printing).
+    Why: a business without printers can start with nothing to install.
+  - All app writes go to the cloud (directly, or relayed by the optional
+    local server).
   - `sync_queue` exists but stays empty — the cloud does not push
     anywhere.
   - No sync cron runs.
@@ -3608,10 +3629,19 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    While comparing and repairing, the worker keeps updating lockdown_last_progress_at, so the 5-minute "no progress" timeout (step 5) does not fire during a long comparison.
    Why: from the moment of the switch the cloud copy is the real database and the local copy is never used again. If the cloud had drifted during the year (an old bug, a manual fix on one side, a row pushed wrongly once), e.g. a 50,000 IQD payment missing on the cloud, the switch would make that error permanent with no way to recover the correct row. Checking under the lock is the only moment both sides are guaranteed to be still.
    Only when every table matches, move every cloud id sequence past this business's highest id. The cloud sequence is shared by all businesses, so it only ever moves forward:
-     SELECT setval(pg_get_serial_sequence('<table>', 'id'),
-                   GREATEST((SELECT last_value FROM <that sequence>),
-                            (SELECT COALESCE(MAX(id), 0) FROM <table> WHERE id_business = <this business>)));
+     For each table, in its own short transaction:
+       LOCK TABLE <table> IN EXCLUSIVE MODE;   -- other businesses' saves on this table wait a few milliseconds
+       v_max := (SELECT COALESCE(MAX(id), 0) FROM <table> WHERE id_business = <this business>);
+       IF v_max > (SELECT last_value FROM <that sequence>) THEN
+         PERFORM setval(pg_get_serial_sequence('<table>', 'id'), v_max);
+       END IF;
+       COMMIT;
    Without this, the cloud can give a new row an id this business already used locally.
+   Why the lock and the "only if greater": the sequence is shared by all businesses. Reading
+   it and then setting it is two steps; if another business saved a row in between, setval
+   could move the sequence BACK below that row, and that business's next save would get an
+   id it already used and fail once. With the table locked nobody can save to it during the
+   two steps, and the sequence only ever moves forward.
    Next, a cloud function creates one Supabase Auth account per Staff row of this business with is_active = true and a username: email {username}@{organization_slug}.invalid, with the existing bcrypt password_hash imported as is. An account that already exists is skipped, so repeating this step is harmless.
    Why: in cloud mode staff sign in through Supabase Auth, but a hybrid business's staff were created on the local server and have no cloud account, so after the switch nobody could log in. Importing the existing hash keeps every password the same, so no one needs a reset. It runs as a cloud function because creating auth accounts needs admin rights the local server must never hold (SYNC CREDENTIAL RULE).
    Then, in this order:
@@ -3692,7 +3722,16 @@ N priority lanes — see SYNC ORDER for why FIFO is already correct.
 
 sync_queue:
 
--id                (bigserial. local sequence, never synced.)
+-id                (bigserial. local sequence, never synced. THE order of the queue:
+                    rows are pushed strictly in id order.
+                    ORDER GUARANTEE: queue ids are assigned in commit order because the
+                    enqueue trigger takes pg_advisory_xact_lock(id_business) first, so no
+                    row can commit with a lower id after a higher id was already pushed,
+                    and a parent row is always pushed before the child that depends on it.)
+  -- No separate counter column. Why: an older version had both id and counter, numbered at
+  -- the same moment under the same lock, so always in the same order; the worker rules
+  -- ordered by id while the cleanup rule named counter, and a builder could not tell which
+  -- was the real order.
 -id_business       (bigint, NOT NULL.)
 -table_name        (varchar(60), NOT NULL. Which cloud table this row targets.)
 -record_id         (bigint, NOT NULL. The `id` column of the source row.)
@@ -3702,8 +3741,6 @@ sync_queue:
 -payload           (jsonb, NOT NULL. Full row snapshot as of the last local
                     write: to_jsonb(NEW), or to_jsonb(OLD) for a delete.
                     Never a delta.)
--counter            (ORDER GUARANTEE: queue ids are assigned in commit order because the enqueue trigger takes pg_advisory_xact_lock(id_business) first, 
-so no row can commit with a lower id after a higher id was already pushed. autoincrement to ensure data goes in the right order and no issue with one record being synced before the parent record that depends on it,
 -status            (enum: 'pending', 'in_progress', 'completed',
                     NOT NULL, default 'pending')
                     -- there is no 'failed' state: a failing row stays
@@ -3723,7 +3760,7 @@ PRIMARY KEY (id)
 INDEX (id_business, table_name, record_id)
   -- NOT unique. There is no coalescing: every INSERT, UPDATE or DELETE on a
   -- synced table adds a NEW sync_queue row (see NO COALESCING RULE).
-  -- Rows are pushed strictly in counter order. A 'completed' row is
+  -- Rows are pushed strictly in id order. A 'completed' row is
   -- final. If a worker crashes and leaves a row 'in_progress', the
   -- next worker resets it to 'pending' after it gets the worker lock
   -- (see SYNC BATCH RULE).

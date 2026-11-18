@@ -501,6 +501,10 @@ know without watching the screen.
   connection returns. No page reload needed.
 - Database functions raise specific error codes/messages (design notes: WRITE-FLOW RULE); the
   app maps each one to a translated message. Server-side errors are logged to `system_error_log`.
+- `system_error_log` is for the developer only. Neither app has a screen for it, and no app
+  role can read it. Owners and staff see only the change history (`Log`). Anything the owner
+  must act on (a lost photo, a sync login problem) is shown on its own screen, never as a log.
+  Why: it holds technical details and data from every business; the owner needs a clear action.
 
 ## 10. Code comments
 
