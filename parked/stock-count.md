@@ -74,7 +74,7 @@ Reports show stock missing by counts as its own line (−quantity × batch cost_
 - `product_finish_movement.type`: add `'stock_count'` ("a count found less on the shelf than
   the system had; the reason is unknown"); add `id_stock_count` (FK → stock_count); add
   `record_stock_count` to "Who writes it".
-- Add `stock_count` to the synced table list (WHAT EXISTS ON BOTH SIDES), to the sync
+- Add `stock_count` to group 1, BOTH, SYNCED of WHERE EACH TABLE EXISTS, to the sync
   worker's append-only list (CONFLICT HANDLING), and to the immutability guards
   ("Nine append-only tables", plus `trg_stock_count_immutable`).
 - Add `stock_count` to the "never hard-deleted" list of the SOFT-DELETE RULE.

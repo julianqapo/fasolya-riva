@@ -2,6 +2,8 @@
 --
 -- fn_name() RETURNS trigger
 --
+-- RUNS ON:  both | cloud only | local only. A trigger on both never touches a cloud-only
+--           or local-only table (design notes: WHERE EACH TABLE EXISTS).
 -- PURPOSE:  what it does and why it must be a trigger.
 -- KIND:     GUARD (raises on a rule violation) or COMPUTE (only recomputes cached values).
 -- ATTACHED: trg_name ON table_name — BEFORE/AFTER INSERT/UPDATE/DELETE, FOR EACH ROW/STATEMENT.

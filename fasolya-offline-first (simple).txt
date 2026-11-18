@@ -23,7 +23,7 @@ Supported business:
 
 
 Never assume anything if you are not sure about it.
-All the tables exists on both, local and cloud, never remove any of them and restrict It's use on specific environment.
+Each table exists on both servers, on the cloud only, or on the local server only, and is never removed. The one list: WHERE EACH TABLE EXISTS. (Replaced: an older note said every table exists on both.)
 If you must create a new table, follow my structure exactly.
 
 
@@ -235,8 +235,8 @@ WRITE-FLOW RULE:
                                 p_id_reservation is the GIFTER's bill and p_id_customer the
                                 gifter, see GIFT WISH RULE step 4).
                               Why inputs and not a lookup: in hybrid mode this function runs in
-                              the LOCAL database, where reservation_order_pending is empty and
-                              customer_contact / customer_location do not exist (CUSTOMER ID
+                              the LOCAL database, where reservation_order_pending, customer_contact and
+                              customer_location do not exist (CLOUD ONLY) (CUSTOMER ID
                               RULE). A lookup finds nothing: no customer, no order type, no
                               phone or address, so every online order would fail to approve.
                               The same inputs are used in cloud mode, so there is one code path.
@@ -301,7 +301,13 @@ WRITE-FLOW RULE:
                                 4. set all reservation_order.is_done = true
                                    WHERE id_reservation = ? AND is_deleted = false
                                    (deleted lines are not "done" — they were cancelled)
-                                5. Mode B: call fn_discharge_join_row for every open join_table row of this reservation (LEAVING RULE), and reopen the wishes this bill had gifted but staff had not approved (GIFT WISH RULE step 5). Mode A: do NOT touch join_table here (the local table is empty, join_table is cloud-created); the sync worker discharges the rows on the cloud, see JOIN TABLE OWNERSHIP RULE.
+                                5. join_table is NOT touched here, in either mode: it is CLOUD ONLY,
+                                   and close_bill is the same function on both servers (WHERE EACH
+                                   TABLE EXISTS). Ending the joins is fn_discharge_join_tables, on the
+                                   cloud: in Mode A the sync worker calls it after pushing the closed
+                                   bill; in Mode B the cloud API calls close_bill_cloud, which runs
+                                   close_bill and then fn_discharge_join_tables in ONE transaction
+                                   (JOIN TABLE OWNERSHIP RULE).
                                 6. insert Log row
                               Either the whole bill closes correctly, or nothing changes.
                               App calls close_bill (NOT discharge_reservation) when the customer leaves.
@@ -1393,7 +1399,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
      wish (no gifter yet) as soon as they leave, even if their table stays.
      Why: a dessert wished for by someone who has gone must not be gifted and served.
      WHEN A BILL CLOSES (in the same cloud step that discharges its join_table rows,
-     fn_discharge_join_tables in Mode A, close_bill in Mode B):
+     fn_discharge_join_tables, in both modes, JOIN TABLE OWNERSHIP RULE):
        - open wishes on that bill (id_reservation = the closed bill, status 'pending', no
          gifter) → status 'expired';
        - wishes this bill had gifted but staff had not approved yet (id_reservation_gifter =
@@ -1461,8 +1467,8 @@ reservation_order:
                    approved from. Set only on lines that came from an online order, and
                    only on the parent row when the line is split across batches (split
                    children have parent_order_id instead). NULL for lines staff add.
-                   NO FOREIGN KEY: pending rows live on the cloud and the local copy of
-                   reservation_order_pending is empty, same reason as CUSTOMER ID RULE.)
+                   NO FOREIGN KEY: reservation_order_pending exists only on the cloud
+                   (CLOUD ONLY), same reason as CUSTOMER ID RULE.)
   -- Why: approving an online order writes on two servers (the line on the local
   -- server, the 'approved' status on the cloud), which cannot be one transaction.
   -- If the internet drops between the two, the order still shows 'pending', the
@@ -1591,14 +1597,14 @@ Note:  id_table_restaurant is not on this table on purpose.
 # those who join a table at a restaurant or place an online order, (if in person, for restaurant business type, it will be used as table join)
 I think this table will only be used for dine-in and there is no need to include delivery in it, let us discuss.
 Maybe activate realtime database for this table
-activate realtime. JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The local copy of the table exists but stays empty. The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, close_bill does this directly on the cloud. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which calls fn_discharge_join_row for each open join_table row of that reservation (LEAVING RULE: ends the join, deletes that customer's chats, expires their open wish), and reopens the wishes this bill had gifted but staff had not approved (GIFT WISH RULE step 5). The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
+activate realtime. JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The table exists only on the cloud (CLOUD ONLY, WHERE EACH TABLE EXISTS). The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, the cloud API closes a bill with close_bill_cloud(same inputs as close_bill), a cloud-only function that calls close_bill and then fn_discharge_join_tables(id_business, id_reservation) in one transaction, so the bill and its joins close together. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which calls fn_discharge_join_row for each open join_table row of that reservation (LEAVING RULE: ends the join, deletes that customer's chats, expires their open wish), and reopens the wishes this bill had gifted but staff had not approved (GIFT WISH RULE step 5). The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
 why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
 join_table:
 -id
 -id_business
 -id_customer (uuid, the registered Customer seated at this table. Set by the cloud join function to auth.uid(), never sent by the app, see CUSTOMER FROM LOGIN RULE)
 -id_reservation            
--is_discharged (this CUSTOMER left THIS table. can flip true while Reservation stays open for others. when Reservation.is_discharged = true, close_bill sets all its join_table rows to true)
+-is_discharged (this CUSTOMER left THIS table. can flip true while Reservation stays open for others. when the bill closes, fn_discharge_join_tables sets all its open join_table rows to true, see JOIN TABLE OWNERSHIP RULE)
 -created_at
 -discharged_at
 
@@ -1620,9 +1626,9 @@ HOW A CUSTOMER JOINS A BILL:
 join_reservation(p_id_business, p_id_reservation, p_join_token)   -- cloud function, called by the customer app
   1. Lock the Reservation (SELECT ... FOR UPDATE, LOCK BEFORE READ), then check it has this
      join_token AND is_discharged = false.
-     Why the lock: in cloud mode close_bill ends every join of the bill inside its own
-     transaction; a join created at the same moment without the lock would read "open",
-     be created after close_bill ended the others, and never be ended.
+     Why the lock: in cloud mode close_bill_cloud closes the bill and ends every join of it
+     inside one transaction; a join created at the same moment without the lock would read
+     "open", be created after the others were ended, and never be ended.
      Not found → 'This table is not open yet, or the code is wrong. Ask the waiter,
      or try again in a moment.' A closed bill is never found, so nobody can join it.
      Why "try again": in hybrid mode the bill reaches the cloud through sync a few
@@ -1662,7 +1668,7 @@ customer from a table.
     - the customer taps "Leave table": cloud function leave_table(p_id_business), for the
       caller's own open join only (id_customer = auth.uid());
     - the customer joins another bill, here or in another restaurant (join_reservation step 3);
-    - the bill closes: fn_discharge_join_tables (Mode A) / close_bill (Mode B) call it for
+    - the bill closes: fn_discharge_join_tables (both modes, JOIN TABLE OWNERSHIP RULE) calls it for
       every open join of that bill.
   Why only the customer: it is their presence and their chats; the owner decided staff do
   not remove customers. A customer who walks out without tapping "Leave table" stays joined
@@ -1677,9 +1683,8 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
   "In the restaurant" = an open join (join_table.is_discharged = false) on an open bill of
   this business, same as the GIFT WISH RULE.
 
-  WHERE IT LIVES: the three tables below exist only on the cloud. They exist on both servers
-  (schema identical) but the local copy stays empty, they never enter sync_queue, and no
-  business can read them: no RLS policy for staff, owners or sync accounts, and the local
+  WHERE IT LIVES: the three tables below exist only on the cloud (CLOUD ONLY, WHERE EACH TABLE
+  EXISTS); the local server has no such tables. No business can read them: no RLS policy for staff, owners or sync accounts, and the local
   server never reads them. Only the two customers in a chat can read it.
   Why: these are private conversations between customers; the business has no reason to see
   them. (The developer's admin access to the cloud database can technically reach any table;
@@ -1718,7 +1723,7 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      people: it is one shared row, so neither of them can see it again.
      fn_discharge_join_row does this, and every way a join ends goes through it (LEAVING
      RULE, next to join_table):
-       - the bill closes: fn_discharge_join_tables in Mode A, close_bill in Mode B;
+       - the bill closes: fn_discharge_join_tables (both modes, JOIN TABLE OWNERSHIP RULE);
        - the customer taps "Leave table" while the table's bill stays open (leave_table);
        - the customer joins another bill (join_reservation).
      Why both cases: if only the bill closing deleted chats, a friend who left early would
@@ -1906,15 +1911,18 @@ the app sends one, it is ignored.
   name, join a table as them, or add an address to their account. The RLS rule "staff see
   only customers who joined or ordered at their business" also relies on these rows being
   created by the real customer.
-The schema is identical on both servers, so the cloud has no foreign key on them either. The ids
+These fields are on tables that exist on both servers with the same schema, so the cloud has no
+foreign key on them either. The ids
 are always valid because they always come from the cloud (a pending order, a table join, a
 scanned customer QR code); nobody types them by hand.
 
 Customer:
 -id (uuid. The customer's Supabase login id: the same value as auth.uid() for this
      customer. Set by the registration flow from the new auth account; never generated
-     separately. NO FOREIGN KEY to auth.users: that table does not exist on the local
-     server, and the schema is identical on both servers (same reason as CUSTOMER ID RULE).)
+     separately. NO FOREIGN KEY to auth.users for now. The old reason (Customer had to
+     exist on the local server, where auth.users does not) no longer holds, since Customer is
+     CLOUD ONLY. Whether to add it is an OPEN QUESTION for the owner, decided together with
+     account deletion.)
   -- Why the login id and not a separate number: the access rules must tell which customer
   -- row belongs to the person logged in. With Customer.id = auth.uid(), "your own row" is
   -- simply id = auth.uid(). With a separate bigint id, `id = auth.uid()` compares a number
@@ -2293,7 +2301,7 @@ FOREIGN KEY (id_business, id_reversed_movement) REFERENCES product_finish_moveme
 
 INDEX (id_business, id_product_finish)
 INDEX (id_business, id_reservation_order)   -- used by trg_reservation_order_soft_delete
-INDEX (id_business, created_at)   -- for monthly partitioning later
+INDEX (id_business, created_at)   -- for date-range reports (not partitioned, PARTITIONING RULE)
 
 Purpose:
 
@@ -3312,8 +3320,18 @@ ERROR LAYERS RULE (closed decision):
     - A table that needs hard deletes is added to the MAY list, with its case and its why, in
       the same change.
 - Row-Level Locking: Order placement and stock deduction functions on product_finish must enforce explicit row-level locking (SELECT ... FOR UPDATE) to eliminate race conditions during concurrent high-speed ordering.
-- Immutable Ledger Partitioning: High-growth append-only ledgers (reservation_transaction, invoice_transaction, log) should utilize PostgreSQL declarative monthly range partitioning on created_at for long-term query performance.
-  Every partitioned table also gets a DEFAULT partition.
+- PARTITIONING RULE (closed decision): ONLY Log is split into monthly partitions (PostgreSQL
+  declarative range partitioning on created_at). Every other table, the money and stock ledgers
+  included, stays one normal table with an INDEX (id_business, created_at) for date ranges.
+  Why only Log: Postgres requires every primary key and UNIQUE rule of a partitioned table to
+  include the partition column. Log's key (id_business, id, created_at) already does, it has no
+  "only once" rule, and no table points to it. The ledgers do have such rules, e.g.
+  UNIQUE (id_business, id_reversed_transaction) = "a payment can be cancelled only once". With
+  created_at added it would mean "only once per moment": a cashier who taps Cancel twice, one
+  second apart, would save two cancellations, and the drawer would be off by that amount. The
+  ledgers also stay small for Postgres (500 payments a day is about 180,000 rows a year).
+  (Replaced: an older line said reservation_transaction and invoice_transaction are partitioned too.)
+  Log also gets a DEFAULT partition.
   Why: if the local PC's clock is wrong (a dead clock battery boots it into the year 2000), created_at falls in a month that has no partition and the INSERT fails. close_bill writes a Log row, so no bill could be closed. The DEFAULT partition accepts any date, so a wrong clock never stops work; its rows can be moved to the right partition later.
 
 #############################################################################
@@ -3673,8 +3691,9 @@ PRIMARY KEY (origin, id_business, id)
   -- every local server numbers its ids from 1, so id_business must be part of
   -- the key or two businesses' rows look like the same row on the cloud.
 
-this table will exists on the local as well, this table will have its own sync queue, becuase the synce_queue table is only syncing business data, in case something wrong with that sync, we want this table to comntinue syncing so we 
-candebug the issue and know exactly what it is, and this sync not blocked by business sync
+This table exists on both servers (BOTH, NOT SYNCED, WHERE EACH TABLE EXISTS). Local rows reach the cloud by
+their own path, never through sync_queue, so a stuck business sync never blocks the error logs (SYSTEM
+ERROR LOG SYNC RULE below). (Replaced: an older note here said it has "its own sync queue"; there is no second queue table.)
 
 
 
@@ -3960,7 +3979,7 @@ MODE A — HYBRID (local server is source of truth)
   LOCAL START RULE (first install or reinstall, empty local database):
     1. Download every row of this business from the cloud (triggers off, same
        as a sync push, so nothing is recalculated or re-created): every table
-       in the synced list EXCEPT Log, PLUS Business and business_sync. Set
+       in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) EXCEPT Log, PLUS Business and business_sync. Set
        business_sync.is_log_download_done = false. Log comes in step 5.
        Why Business and business_sync are named: they are not in the synced
        list, but every table points to Business (without it every local insert
@@ -4049,8 +4068,8 @@ MODE B — ONLINE (cloud Postgres is source of truth)
     Why: a business without printers can start with nothing to install.
   - All app writes go to the cloud (directly, or relayed by the optional
     local server).
-  - `sync_queue` exists but stays empty — the cloud does not push
-    anywhere.
+  - There is no `sync_queue` on the cloud (LOCAL ONLY, WHERE EACH TABLE EXISTS): the cloud
+    does not push anywhere.
   - No sync worker runs.
   - Ids are assigned by the cloud.
   - If internet is down, the app is down. No offline queue.
@@ -4061,55 +4080,90 @@ MODE B — ONLINE (cloud Postgres is source of truth)
 
 
 -----------------------------------------------------------------------------
-WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
+WHERE EACH TABLE EXISTS — the ONE list (closed decision)
 -----------------------------------------------------------------------------
 
-  reservation, reservation_transaction, reservation_discount,
-    reservation_order, booking, Table_restaurant,
-      -- Why Table_restaurant is synced: staff create tables / rooms on the local
-      -- server, and Reservation and booking point to them. Without it the cloud
-      -- dashboard and customer QR codes find no table, and with the app.sync_push
-      -- fallback (foreign keys checked) the first bill with a table would block the
-      -- whole sync.
-  invoice, invoice_transaction, invoice_discount,
-  add_take_money, expenditure,
-  product_finish, product_finish_movement,
-  business_customer, Log,
-    supplier, menu, menu_printer,
-  currency, exchange_rate, exchange_rate_history,
-  product, product_prep, product_price, product_price_history,
-  product_img, expenditure_type, shortcut_order,
-  business_summary, business_supplier_summary, business_invoice_counter,
-  monthly_business_summary_snapshot,
-  customer_order_tracking, order_status,
-  system_error_log            (exists on both sides, but has its own sync path, see SYSTEM ERROR LOG SYNC RULE. Never enters sync_queue.)
-  Staff, access_permission,
-  sync_queue, business_sync
-  reservation_order_pending   (see note below — realtime only)
-  join_table                  (exists on both sides, but created ONLY by the cloud and never synced, see JOIN TABLE OWNERSHIP RULE)
-  customer_chat, customer_chat_message, customer_block   (exist on both sides, cloud only, never synced, see CUSTOMER CHAT RULE)
+  Every table is in exactly ONE of the four groups below. This is the only place that says
+  where a table exists and whether it syncs. Every other section (migrations, the enqueue
+  trigger, the SYNC LOCK GUARD, fn_block_on_lockdown, the LOCAL START RULE, the daily
+  checksum) points here instead of keeping its own copy. A new table is added to exactly one
+  group in the same change that creates it, and its sql/tables/ file says the same group on
+  its EXISTS ON line (CLAUDE.md section 4).
+  Why one list: two copies once disagreed. One left the customer chat tables out of the "not
+  synced" side, so a builder would have put the SYNC LOCK GUARD on them, and in every hybrid
+  restaurant the cloud would have refused every chat message.
+  Why a table can exist on one server only: a table that can never hold a row on a server is
+  clutter there, and an empty copy invites code that reads it on the wrong server and
+  silently finds nothing (e.g. an approval that looks for reservation_order_pending on the
+  local server finds no order, so every online order fails to approve).
 
-  These are the POS's own records. The cloud stores them verbatim so
-  dashboards and the PWA can read them.
+  1. BOTH, SYNCED — created on both servers. In hybrid mode every change on the local server
+     is copied to the cloud through sync_queue. Each gets the enqueue trigger (local server),
+     the SYNC LOCK GUARD and fn_block_on_lockdown. These are the POS's own records; the cloud
+     stores them verbatim so dashboards and the PWA can read them:
+       reservation, reservation_transaction, reservation_discount,
+       reservation_order, booking, Table_restaurant,
+         -- Why Table_restaurant is synced: staff create tables / rooms on the local
+         -- server, and Reservation and booking point to them. Without it the cloud
+         -- dashboard and customer QR codes find no table, and with the app.sync_push
+         -- fallback (foreign keys checked) the first bill with a table would block the
+         -- whole sync.
+       invoice, invoice_transaction, invoice_discount,
+       add_take_money, expenditure,
+       product_finish, product_finish_movement,
+       business_customer, Log,
+       supplier, menu, menu_printer,
+       currency, exchange_rate, exchange_rate_history,
+       product, product_prep, product_price, product_price_history,
+       product_img, expenditure_type, shortcut_order,
+       business_summary, business_supplier_summary, business_invoice_counter,
+       monthly_business_summary_snapshot,
+       customer_order_tracking, order_status,
+       Staff, access_permission
 
-  Tables that exist on both sides but are NEVER pushed through sync_queue:
-    - Customer            (global, cloud-owned, has no id_business. Customers register in the cloud. The local server only uses business_customer, which does sync.)
-    - customer_contact, customer_location   (global, cloud-owned, same as Customer. See CUSTOMER ID RULE.)
-    - business_type, access_list   (fixed lists, seeded by migration on both sides)
-    - Business            (written by registration and the migration script, see the enqueue exclusions)
-    - join_table, reservation_order_pending, sync_queue, business_sync   (see their own rules)
-    - customer_chat, customer_chat_message, customer_block   (cloud only, local copy empty, never readable by any business; CUSTOMER CHAT RULE)
-  Every other table in the list above is pushed. There are no separate categories.
+  2. BOTH, NOT SYNCED — created on both servers because both use them, but never copied
+     through sync_queue and given none of the three triggers above:
+       - business_type, access_list   (fixed lists, seeded by migration on both servers)
+       - Business            (written by registration; sync_type is changed only by the SYNC
+                              BARRIER or SWITCH FROM CLOUD TO HYBRID, which write it on both
+                              servers themselves)
+       - business_sync       (each server keeps its own copy; written by the switch steps)
+       - system_error_log    (each server logs its own errors; local rows reach the cloud by
+                              their own path, SYSTEM ERROR LOG SYNC RULE)
+       - the migration tracking table   (each server records which migrations it ran,
+                              CLAUDE.md section 4)
 
-  reservation_order_pending is special — not covered by any sync
-  mechanism. Never enters sync_queue. Listed here so the full
-  inventory of tables that exist on both sides is complete.
+  3. CLOUD ONLY — created only on the cloud. The local server has no such table:
+       - Customer, customer_contact, customer_location   (customer accounts, phones and
+                              addresses. Tables on both servers keep only the customer's uuid,
+                              without a foreign key, CUSTOMER ID RULE.)
+       - join_table          (JOIN TABLE OWNERSHIP RULE)
+       - reservation_order_pending   (the local server reads it from the cloud through
+                              Realtime and re-fetches it after a reconnect, never through sync)
+       - customer_chat, customer_chat_message, customer_block   (CUSTOMER CHAT RULE)
+
+  4. LOCAL ONLY — created only on the local server:
+       - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
+                              local database and the cloud never pushes anywhere.)
+
+  FUNCTIONS AND TRIGGERS follow the same groups (closed decision):
+    - A function or trigger that touches only tables of groups 1 and 2 is the SAME file on
+      both servers. It never reads or writes a CLOUD ONLY or LOCAL ONLY table, so there is
+      never a second version of the same function.
+      Why: the owner manages one function, not two copies that can drift apart.
+    - A function that uses a CLOUD ONLY table exists only on the cloud (joining a table, gift
+      wishes, chat, checkout, close_bill_cloud, ...).
+    - Only two pieces exist only on the local server, both for sync: the enqueue trigger
+      (it writes sync_queue) and the business lock inside fn_block_on_lockdown.
+      fn_block_on_lockdown itself is on both servers, because every write function calls it;
+      on the cloud (app.origin = 'cloud') it returns at once and takes no lock.
+    - Each rpc/ and triggers/ file says where it runs on its RUNS ON line (CLAUDE.md section 4).
 
 
 -----------------------------------------------------------------------------
 SYNC LOCK GUARD — the cloud copy of a hybrid business is read-only
 -----------------------------------------------------------------------------
-Every synced table gets this trigger, on both servers (the schema is identical):
+Every table in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this trigger, on both servers:
 
   trg_<table>_mirror_guard (BEFORE INSERT OR UPDATE OR DELETE, FOR EACH ROW)
     IF current_setting('app.origin') = 'cloud'
@@ -4128,13 +4182,14 @@ Every synced table gets this trigger, on both servers (the schema is identical):
     - sync pushes: they run with triggers off, so this trigger never fires for them
     - the local server: its app.origin is 'local'
     - cloud-mode businesses: they are not hybrid
-    - join_table and reservation_order_pending: the cloud must write them, and
-      they are not synced tables, so they do not get this trigger
+    - every table outside group 1 (e.g. join_table, reservation_order_pending, the customer
+      chat tables, system_error_log): the cloud must write them, and they do not get
+      this trigger
   For business_invoice_counter the business id is the row's id column, not
   id_business, so its trigger reads id instead.
 
 SYNC BARRIER (state machine for a mode switch from hybrid to cloud, the only time lockdown is used):
-fn_block_on_lockdown (local server, BEFORE INSERT/UPDATE/DELETE on every synced table, and called at the top of every write function) raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud'. The second condition keeps the local server read-only forever once a switch has finished.
+fn_block_on_lockdown (BEFORE INSERT/UPDATE/DELETE on every table in group 1, BOTH, SYNCED of WHERE EACH TABLE EXISTS, and called at the top of every write function; on both servers, but on the cloud (app.origin = 'cloud') it returns at once and takes no lock) raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud'. The second condition keeps the local server read-only forever once a switch has finished.
 Its FIRST line, before the checks, takes the business lock:
   PERFORM pg_advisory_xact_lock(<id_business>);
 Because fn_block_on_lockdown is the first thing every write runs, every transaction takes the business lock before any row lock. The enqueue trigger asks for the same lock later and already holds it. Without this, one transaction could hold a row (e.g. a Reservation) and wait for the business lock while another holds the business lock and waits for that row: a deadlock, and Postgres cancels one cashier's action. Writes of one business already run one at a time (the enqueue lock is held until commit), so this costs no speed. It also serializes stock recomputes such as fn_product_recompute_item_left, so two sales of one product cannot overwrite each other's total.
@@ -4232,7 +4287,7 @@ The sync worker keeps a fixed list of append-only tables and picks the policy fr
 PRIMARY KEY RULE FOR SYNC (closed decision, do not re-open as an issue):
 1. Every synced table has a column named id, because the enqueue trigger stores it as sync_queue.record_id.
 2. Every synced table has an id_business column, EXCEPT business_invoice_counter, where id = business.id (one row per business). For that table the enqueue trigger and the order lock use id as the business id.
-3. The ON CONFLICT target of every push (and the WHERE of every pushed delete) is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), business_invoice_counter uses (id), monthly_business_summary_snapshot uses (id_business, id_currency, period_month), and partitioned tables such as Log use (id_business, id, created_at).
+3. The ON CONFLICT target of every push (and the WHERE of every pushed delete) is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), business_invoice_counter uses (id), monthly_business_summary_snapshot uses (id_business, id_currency, period_month), and Log, the only partitioned table (PARTITIONING RULE), uses (id_business, id, created_at).
 4. Synced tables never use GENERATED columns (GENERATED ALWAYS AS ...) or GENERATED ALWAYS AS IDENTITY. Ids are bigserial; calculated values are filled by triggers.
    Why: the push inserts the full row copy, including every column. Postgres refuses an INSERT that sets a GENERATED column, so the push would fail forever on that table.
 5. Any new synced table must follow these rules.
@@ -4305,24 +4360,12 @@ INDEX (id_business, status, attempts)
                                               -- persistent retry (see
                                               -- SYNC RULES Rule 5)
 
-Enqueue trigger— every table in the WHAT EXISTS ON BOTH SIDES list gets
-this AFTER INSERT OR UPDATE OR DELETE, except the tables named as never pushed
-(Customer, business_type, access_list, Business, join_table,
-reservation_order_pending, sync_queue, business_sync). Four explicit exclusions are explained below:
-
-  - `reservation_order_pending` — not covered by any sync mechanism.
-    Never enters sync_queue.
-  - `join_table` — created only by the cloud, never enters sync_queue.
-  - `Business` — sync_type is changed only by the SYNC BARRIER (hybrid → cloud) or
-    SWITCH FROM CLOUD TO HYBRID (cloud → hybrid), which write it on the cloud and on the
-    local server themselves.
-    Never enters sync_queue.
-  - `sync_queue`, `business_sync`, `system_error_log` — sync infrastructure.
-    Never enter sync_queue.
+Enqueue trigger— created only on the LOCAL server (it writes sync_queue, LOCAL ONLY), on every
+table in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS): AFTER INSERT OR UPDATE OR DELETE.
+No other table gets it.
 
 
-  Implementation: create the trigger only on the tables in the SYNCED list;
-  never create it on the excluded tables.
+  Implementation: create the trigger only on the tables of group 1, and only on the local server.
     CREATE TRIGGER trg_<table>_sync_enqueue
       AFTER INSERT OR UPDATE OR DELETE ON <table>
       FOR EACH ROW
@@ -4340,7 +4383,7 @@ reservation_order_pending, sync_queue, business_sync). Four explicit exclusions 
 NO COALESCING RULE (this overrides every mention of coalescing, merging, ON CONFLICT or UPDATE on sync_queue in this document): the enqueue trigger always INSERTs a NEW sync_queue row for every INSERT, UPDATE or DELETE on a synced table.
 It never updates an existing queue row, has no ON CONFLICT clause, and there is no unique index on (id_business, table_name, record_id).
 The queue is an exact ordered record of what happened, and each row holds the full row snapshot at that moment. 
-Every SYNCED table gets this AFTER INSERT OR UPDATE OR DELETE:
+Every table of group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this AFTER INSERT OR UPDATE OR DELETE, on the local server:
 
   AFTER INSERT OR UPDATE OR DELETE ON <table> FOR EACH ROW:
 

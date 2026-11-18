@@ -187,7 +187,9 @@ app/
 | Local server | One Node.js (TypeScript) service, used in both modes |
 | Local HTTPS | A real Let's Encrypt certificate for `<organization_slug>.local.fasolya.com`, with the name answered by the local server itself (see Local address and HTTPS) |
 
-Local and cloud run the **same** schema, functions, triggers and RLS policies. All business logic
+Every table exists on both servers, on the cloud only, or on the local server only. The one list
+is in the design notes, WHERE EACH TABLE EXISTS. Every table, function, trigger and RLS policy
+that exists on both is the **same** on both: one file, never two versions. All business logic
 lives in Postgres (section 4). Choose the least complex approach. If a requirement is unclear, ask.
 
 ### Two modes (per business, `Business.sync_type`)
@@ -203,7 +205,8 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
 - A local server is **required**.
 
 **Cloud (`cloud`) — the cloud is the source of truth.**
-- No local database. The cloud is the only writer. `sync_queue` stays empty.
+- No local database. The cloud is the only writer. Nothing is queued: `sync_queue` exists only
+  on the local server.
 - A local server is **optional**: it is only needed to use printers.
   Why: a business without printers can start with nothing to install.
 
@@ -253,8 +256,8 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
 
 - Customers always write to the cloud. Their orders go into `reservation_order_pending`, and staff
   approve them; approval calls `place_order_line`.
-- This table lives **only on the cloud**: never synced, never in `sync_queue`; the local copy stays
-  empty. The local server watches it through Realtime and, after a reconnect, re-fetches it to learn
+- This table exists **only on the cloud**: the local server has no such table, and it is never
+  synced. The local server watches it through Realtime and, after a reconnect, re-fetches it to learn
   which orders were accepted or rejected. Why: one writer per table, so it can never conflict.
 - Customer writes never touch money tables directly; they only go through this table.
 - `join_table` is also created only by the cloud (design notes: JOIN TABLE OWNERSHIP RULE).
@@ -271,7 +274,12 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
    it (design notes: SCHEMA DEPLOYMENT RULE). Why: a local server can then never push a column the
    cloud does not have.
    Changes reach live databases as numbered migrations in `sql/migrations/` (section 4).
-3. Every table exists on both sides. Never remove one; restrict its use per environment instead.
+3. Each table exists where it is used: on both servers, on the cloud only, or on the local server
+   only. The ONE list is in the design notes, WHERE EACH TABLE EXISTS, and each table's `sql/`
+   file says the same on its `EXISTS ON` line. Never remove a table.
+   Why: a table that can never hold a row on a server is clutter there, and an empty copy invites
+   code that reads it on the wrong server and silently finds nothing (an approval that looks for
+   pending orders on the local server would find none, and every online order would fail).
 4. Each money or state operation is one stored function in one transaction. The app never inserts
    into ledger tables or sets status flags directly (design notes: WRITE-FLOW RULE).
 5. Cache columns are written only by their triggers.
@@ -401,13 +409,18 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 - `migrations/` are the steps that take a live database from one version to the next. A
   `CREATE TABLE` file cannot be re-run on a database that already has the table; a migration
   (`ALTER TABLE … ADD COLUMN …`, `CREATE OR REPLACE FUNCTION …`) can.
-- Running every migration in order on an empty database must give exactly what the
-  `tables/`, `rpc/` and `triggers/` files describe. If they differ, it is a bug.
+- Running every migration meant for a server, in order, on an empty database must give exactly
+  what the `tables/`, `rpc/` and `triggers/` files describe for that server. If they differ, it
+  is a bug.
 
 **Migration rules:**
 - Every database change (table, column, constraint, index, function, trigger, RLS policy) gets a
   new migration with the next number, in the same change as the `tables/` / `rpc/` / `triggers/` edit.
-- Each migration starts with a comment: what it changes, why, and which `sql/` files it matches.
+- Each migration starts with a comment: what it changes, why, which `sql/` files it matches, and
+  where it runs: `RUNS ON: both`, `RUNS ON: cloud` or `RUNS ON: local` (it follows the group of
+  the tables it touches, design notes: WHERE EACH TABLE EXISTS). One migration never mixes groups.
+  Each server runs only the migrations meant for it and records the others as not for it.
+  Why: a cloud-only table created on the local server is exactly the empty copy rule 3 forbids.
 - Never edit or delete a migration once it has run on any database. Fix mistakes with a new one.
   Why: a database that already ran it will never run it again, so an edit would make databases differ.
 - Migrations are additive only (section 2, Database rules).
@@ -437,6 +450,8 @@ notes; once it is moved to `sql/`, that file wins.
 -- -id_parent_table      (a foreign key starts with id_ + the table it points to)
 -- -field_name
 --
+-- EXISTS ON:     both, synced | both, not synced | cloud only | local only
+--                (must match design notes: WHERE EACH TABLE EXISTS)
 -- PURPOSE:       what this table stores and why it exists
 -- USED BY:       which pages / logic hooks / RPCs read or write it
 -- RELATIONSHIPS: every connected table, the exact field names that connect them
@@ -450,8 +465,10 @@ notes; once it is moved to `sql/`, that file wins.
 ```
 
 Then the `CREATE TABLE` code. Table and field names are lowercase `snake_case`.
-RPC and trigger files use the same idea: a header that explains purpose, inputs, outputs,
-which tables it touches, who calls it, and what errors it raises.
+RPC and trigger files use the same idea: a header that explains purpose, where it runs
+(`RUNS ON: both | cloud only | local only`; a function on both never touches a cloud-only or
+local-only table), inputs, outputs, which tables it touches, who calls it, and what errors it
+raises.
 
 ## 5. Dependency injection (services)
 
@@ -687,6 +704,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 
 - [ ] SQL changed first, and the table header (fields, relationships, triggers, functions) matches the code.
 - [ ] Every database change has a new numbered migration; no old migration was edited.
+- [ ] Every table is in exactly one group of WHERE EACH TABLE EXISTS (design notes), and its
+      `EXISTS ON` line, its migrations' `RUNS ON` line and `sql/INDEX.md` say the same group.
 - [ ] Every insert/update that depends on another value locks it first (LOCK BEFORE READ), and
       its file's `LOCKS:` line says what it locks.
 - [ ] Logic, view and style are still in separate files; views have no data access.

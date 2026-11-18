@@ -2,6 +2,8 @@
 --
 -- function_name(arg_one type, arg_two type) RETURNS type
 --
+-- RUNS ON:   both | cloud only | local only. A function on both never touches a cloud-only
+--            or local-only table (design notes: WHERE EACH TABLE EXISTS).
 -- PURPOSE:   what it does and why it is one function (one operation = one transaction).
 -- INPUTS:    each argument: what it means, allowed values.
 -- OUTPUT:    what it returns.
