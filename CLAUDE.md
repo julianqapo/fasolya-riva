@@ -275,9 +275,13 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
 4. Each money or state operation is one stored function in one transaction. The app never inserts
    into ledger tables or sets status flags directly (design notes: WRITE-FLOW RULE).
 5. Cache columns are written only by their triggers.
-6. Hard deletes are blocked. Use soft delete. One deliberate exception: customer chats and
-   their messages are hard-deleted when either customer leaves (design notes: CUSTOMER
-   CHAT RULE), because the point is that the conversation does not survive the evening.
+6. No hard deletes, except a short fixed list. Rows are soft-deleted (`is_deleted`) or get a
+   status. Only the tables on the "may be hard-deleted" list may be deleted, each only in
+   its stated case, e.g. removing a discount from an open bill, a product photo, old
+   finished `sync_queue` rows, customer chats when either person leaves. The apps' database
+   role has the DELETE privilege only on those tables. Full list: design notes,
+   SOFT-DELETE RULE. Why: bills, payments, stock and reports point to these rows; deleting
+   the product "Burger" would leave last month's bills pointing to nothing.
 7. Only the source of truth accepts writes. The mirror accepts writes only from sync. Exceptions:
    the cloud-only tables above.
 8. **LOCK BEFORE READ — strict, no exceptions.** Every INSERT or UPDATE whose result depends

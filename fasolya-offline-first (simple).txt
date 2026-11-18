@@ -743,6 +743,9 @@ Table_restaurant:
   #   reserved  → EXISTS (booking WHERE id_table_restaurant=? AND status='pending' AND booked_for >= now())
   #   seated    → EXISTS (Reservation WHERE id_table_restaurant=? AND is_discharged=false)
   # The UI shows both by joining bookings/reservations, never by reading this column.
+-is_deleted (boolean, NOT NULL, default false. true = the table or room was removed for good;
+            it is no longer shown. SOFT-DELETE RULE: old bills and bookings still point to it.)
+-deleted_at (timestamp, nullable. filled when is_deleted → true)
 
 
 PRIMARY KEY (id_business, id)
@@ -1176,7 +1179,16 @@ reservation_order_pending:
   -- product. Approving them must put all of them on ONE bill, not one bill each. The
   -- approval uses order_group to find the lines of the same checkout (see
   -- place_order_line, "bill for a new online order").
--order_type (ENUM: 'dine_in', 'takeaway', 'delivery') (I'm not sure where to put this, here, or reservartion table, because the entire reservation could be a delivery or dine-in, but also a dine in person could take one or more orders as a delivery or take away)
+-order_type (ENUM: 'dine_in', 'takeaway', 'delivery'. The type of the bill this order goes on:
+             for a new delivery / takeaway order, approval creates the bill with this type
+             (Reservation.order_type); for a dine-in customer who joined a table it is 'dine_in'.)
+  -- ORDER TYPE RULE (closed decision): order_type lives on the bill (Reservation) and, before
+  -- a bill exists, on this pending row. Bill lines (reservation_order) have none.
+  -- Why: one bill reaches the customer one way (at the table, picked up, or delivered), and
+  -- order tracking depends on it. A type per line could say 'delivery' on a dine-in bill with
+  -- no address and no tracking, and nobody could tell which is true.
+  -- One item to go on a dine-in bill (a family takes a cake home) is a note on that line,
+  -- "to go", usually a saved shortcut_order note; it prints on the kitchen ticket.
 -id_product
 -quantity (NUMERIC(14,3), > 0, in Product.unit)
 -note
@@ -1400,7 +1412,8 @@ reservation_order:
 -id
 -id_business
 -id_reservation
--order_type (ENUM: 'dine_in', 'takeaway', 'delivery') (I'm not sure where to put this, here, or reservartion table, because the entire reservation could be a delivery or dine-in, but also a dine in person could take one or more orders as a delivery or take away)
+  -- (No order_type here: it is on the bill, see ORDER TYPE RULE at reservation_order_pending.
+  --  An item to go on a dine-in bill carries the note "to go".)
 -id_product
 -quantity (NUMERIC(14,3), > 0, in Product.unit. Decimal because a line can be
            sold by weight or volume, e.g. 0.5 kg; it must match the decimal
@@ -1711,8 +1724,8 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      Why both cases: if only the bill closing deleted chats, a friend who left early would
      keep their chats until the whole table paid, hours later.
      customer_block rows are kept.
-     This is a deliberate exception to the soft-delete rule: these rows are hard-deleted,
-     because the point is that the conversation does not survive the evening.
+     These rows are hard-deleted (they are on the SOFT-DELETE RULE's "may be hard-deleted"
+     list), because the point is that the conversation does not survive the evening.
   All customer actions go through the cloud API with id_customer = auth.uid() (CUSTOMER FROM
   LOGIN RULE). Chat message text is never written to system_error_log: a failed
   send_chat_message logs the error without p_body (WHO LOGS A FAILED ACTION).
@@ -1990,6 +2003,9 @@ Menu:
 -id
 -id_business
 -name (JSONB {en, ar, syr, ku})   -- e.g. {"en": "Kitchen", "ar": "المطبخ", "syr": "…", "ku": "چێشتخانە"}
+-is_deleted (boolean, NOT NULL, default false. SOFT-DELETE RULE: products and old order lines
+            (reservation_order.id_menu) still point to a removed section.)
+-deleted_at (timestamp, nullable. filled when is_deleted → true)
 
 PRIMARY KEY (id_business, id)
 
@@ -2484,7 +2500,9 @@ business_supplier_summary:
 -total_due_base  (bigint, BASE currency. written ONLY by fn_supplier_summary_recompute.
                   truth = SUM(invoice.final_total_base) - SUM(invoice_transaction.amount_in_base_currency)
                           filtered to this supplier + currency, types payment/refund/write_off.
-                  Consumed by fn_business_summary_recompute for debt.
+                  NOT used for business_summary.debt (that sums total_due, native, see
+                  business_summary.debt). Used for reports in base currency, e.g. "total
+                  owed to all suppliers, in IQD".
                   App never writes it.)
 
 PRIMARY KEY (id_business, id)
@@ -2878,7 +2896,7 @@ Triggers:
           AND id_supplier = target_supplier
           AND id_currency = target_currency
 
-    -- fires fn_business_summary_recompute (WHEN total_due_base changed)
+    -- fires fn_business_summary_recompute (WHEN total_due changed)
 
 
 
@@ -2888,7 +2906,10 @@ Triggers:
 expenditure_type:
 -id
 -id_business
--name 
+-name
+-is_deleted (boolean, NOT NULL, default false. SOFT-DELETE RULE: old expenditures still point
+            to a removed type.)
+-deleted_at (timestamp, nullable. filled when is_deleted → true)
 
 PRIMARY KEY (id_business, id)
 
@@ -3009,7 +3030,7 @@ Drawer cash in currency C =
 shortcut_order:
 -id
 -id_business
--shortcut (this field will be used to write fast notes on the orders, for example (extra salt, no onion, ..etc). Will save time to type this long and most used words on a daily basis.)
+-shortcut (this field will be used to write fast notes on the orders, for example (extra salt, no onion, to go, ..etc). Will save time to type this long and most used words on a daily basis.)
 
 
 
@@ -3240,8 +3261,56 @@ ERROR LAYERS RULE (closed decision):
 -----------------------------------------------------------------------------
         Data Integrity & Concurrency Controls
 -----------------------------------------------------------------------------
-- Soft Deletes & Partial Unique Indexes: Core operational entities (Staff, Product, Supplier, Customer) utilize is_deleted or deleted_at. Unique constraints must use partial indexes to allow reuse upon deletion:
-    - Example: CREATE UNIQUE INDEX ... WHERE is_deleted = false;
+- SOFT-DELETE RULE (closed decision): a row is never hard-deleted (DELETE) unless its table is
+  in the "may be hard-deleted" list below, and then only in the case written there.
+    - Everything else is soft-deleted: is_deleted = true plus deleted_at, or its own status
+      (booking 'cancelled', access_permission.is_active = false, Staff.is_active = false).
+      Unique constraints on soft-deleted tables are partial, so a name, phone or email can be
+      used again after deletion:
+        - Example: CREATE UNIQUE INDEX ... WHERE is_deleted = false;
+    Why: bills, payments, stock and reports point to these rows. Example: if the product
+    "Burger" were deleted, last month's bills would have lines pointing to nothing and the
+    monthly report could no longer say what was sold.
+    - NEVER hard-deleted (they hold money or history): Reservation, reservation_order,
+      reservation_transaction, invoice_transaction, expenditure, add_take_money,
+      product_finish_movement, Log, product_price_history, exchange_rate_history, Invoice,
+      Customer, business_customer, Product, Supplier, Staff, expenditure_type, Menu,
+      Table_restaurant. (Several also have a BEFORE DELETE trigger that raises.)
+    - MAY be hard-deleted, only in the case given (this is the complete list):
+        reservation_discount   only while the bill is open (fn_reservation_discount_guard
+                               blocks a closed bill). Why safe: the bill total is
+                               recomputed at once. Example: a cashier removes a 10%
+                               discount given by mistake.
+        product_img            any time; the file is deleted with it (IMAGE SYNC RULE).
+                               Why safe: a photo holds no money or history.
+        currency               only when all its summary totals are 0 and no money row uses
+                               it (trg_currency_guard_delete, and the ledgers' NOT NULL
+                               foreign keys). Its business_summary and
+                               business_supplier_summary rows go with it (ON DELETE CASCADE).
+                               Why safe: nothing points to it any more.
+        product_finish         only a batch with no stock movement
+                               (trg_product_finish_block_delete). Why safe: it was a typing
+                               mistake that never changed stock.
+        shortcut_order         any time. Why safe: a quick note text ("no onion"); nothing
+                               points to it.
+        menu_printer           any time. Why safe: only says which printer prints a section;
+                               nothing points to it.
+        customer_chat, customer_chat_message
+                               when either person's join ends (CUSTOMER CHAT RULE step 6) or
+                               one blocks the other. Why: the chat must not outlive the evening.
+        customer_block         when the blocker unblocks. Why safe: it is the customer's own
+                               setting.
+        sync_queue             only 'completed' rows older than 30 days (SYNC HEALTH RULE,
+                               cleanup). Why safe: they already reached the cloud.
+    - Enforced by privileges, not only by triggers: the database role the apps and the local
+      server's RPC use gets the DELETE privilege only on the tables in the MAY list. A DELETE
+      on any other table fails with "permission denied", even where a guard trigger was
+      forgotten.
+    - Sync: a hard delete on a synced table is queued like any other change (op 'delete') and
+      repeated on the cloud (CONFLICT HANDLING, "Deleted rows"). Tables that are never synced
+      (customer chat tables, customer_block, sync_queue) are deleted only where they live.
+    - A table that needs hard deletes is added to the MAY list, with its case and its why, in
+      the same change.
 - Row-Level Locking: Order placement and stock deduction functions on product_finish must enforce explicit row-level locking (SELECT ... FOR UPDATE) to eliminate race conditions during concurrent high-speed ordering.
 - Immutable Ledger Partitioning: High-growth append-only ledgers (reservation_transaction, invoice_transaction, log) should utilize PostgreSQL declarative monthly range partitioning on created_at for long-term query performance.
   Every partitioned table also gets a DEFAULT partition.
@@ -3356,7 +3425,7 @@ ERROR LAYERS RULE (closed decision):
     - Updates BOTH business_supplier_summary.total_due AND total_due_base.
     - RUN ORDER: reconcile_product_inventory, then
       reconcile_supplier_summaries, THEN reconcile_business_summary.
-      business_summary.debt reads total_due_base, so the supplier
+      business_summary.debt reads total_due, so the supplier
       summaries must be correct before it is rebuilt.
 
 

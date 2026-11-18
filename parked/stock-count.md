@@ -77,4 +77,5 @@ Reports show stock missing by counts as its own line (−quantity × batch cost_
 - Add `stock_count` to the synced table list (WHAT EXISTS ON BOTH SIDES), to the sync
   worker's append-only list (CONFLICT HANDLING), and to the immutability guards
   ("Nine append-only tables", plus `trg_stock_count_immutable`).
+- Add `stock_count` to the "never hard-deleted" list of the SOFT-DELETE RULE.
 - Add its migration in `sql/migrations/` (CLAUDE.md section 4).
