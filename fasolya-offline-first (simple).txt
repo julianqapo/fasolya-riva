@@ -95,7 +95,9 @@ WRITE-FLOW RULE:
     Required functions:
     record_payment            → insert reservation_transaction
     record_debt_payment       → insert reservation_transaction, validate debt
-    cancel_transaction        → insert reversal row
+    cancel_transaction        → insert reversal row (the trigger copies currency, rate and staff
+                                from the original, see REVERSAL RULE) + insert a Log row with
+                                id_staff = the staff member who pressed cancel
     record_expenditure        → insert Expenditure
     record_add_take_money     → insert add_take_money
     create_invoice            → lock business_invoice_counter FOR UPDATE, increment, insert Invoice
@@ -787,7 +789,7 @@ reservation_transaction (immutable ledger: rows are never edited or deleted, cor
 -id
 -id_business
 -id_reservation
--id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL)
+-id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL. On a cancellation row the trigger copies it from the original instead, see REVERSAL RULE)
 -exchange_rate (NUMERIC(18, 6))
 -type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment')
     payment = customer paid cash for this bill
@@ -798,7 +800,7 @@ reservation_transaction (immutable ledger: rows are never edited or deleted, cor
 -amount (bigint, never 0. For normal rows: refund is negative, all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
 -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
 -id_business_customer (nullable. who owes the money. REQUIRED when type is debt or debt_payment, null for all other types)
--id_staff (nullable. the staff member who received or recorded the money. this is what feeds the staff balance)
+-id_staff (nullable. the staff member who received or recorded the money. this is what feeds the staff balance. On a cancellation row it is the ORIGINAL row's staff member, see REVERSAL RULE)
 -id_reversed_transaction (nullable. if this row cancels a mistake, it points to the row it cancels. A cancellation row must have the same type, the same id_reservation, and the amount x -1 of the original. A trigger fills these in automatically, the cashier only says "cancel row X")
 -note
 -created_at
@@ -969,7 +971,7 @@ Trigger on insert, when id_reversed_transaction is set:
 
 look up the original row
 reject if the original is itself a cancellation row (id_reversed_transaction IS NOT NULL)
-overwrite type, id_reservation, id_business and id_business_customer with the original's values
+overwrite type, id_reservation, id_business, id_business_customer, id_currency, exchange_rate and id_staff with the original's values (REVERSAL RULE: the currency and staff member always come from the original, never from the app)
 set amount                 = original.amount × -1
 set amount_in_base_currency = original.amount_in_base_currency × -1
 
@@ -2167,7 +2169,7 @@ Trigger on insert, when id_reversed_transaction is set:
 
 look up the original row
 reject if the original is itself a cancellation row (id_reversed_transaction IS NOT NULL)
-overwrite type, id_business, id_supplier and id_invoice with the original's values
+overwrite type, id_business, id_supplier, id_invoice, id_currency, exchange_rate and id_staff with the original's values (REVERSAL RULE: the currency and staff member always come from the original, never from the app)
 set amount                 = original.amount × -1
 set amount_in_base_currency = original.amount_in_base_currency × -1
 
@@ -2425,7 +2427,7 @@ add_take_money: (immutable ledger: rows are never edited or deleted, corrections
 -id_staff (who put or took the money)
 -amount (bigint, never 0. positive = money put into the drawer, negative = money taken out. The app sets the sign from the Put / Take button, the user always types a positive number)
 -amount_in_base_currency (bigint, BASE currency, smallest unit. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
--id_reversed_transaction (nullable. if this row cancels a mistake, points to the original. Trigger fills amount, id_currency, id_staff from the original and sets amount = original.amount × -1)
+-id_reversed_transaction (nullable. if this row cancels a mistake, points to the original. Trigger fills id_currency, exchange_rate, id_staff from the original and sets amount = original.amount × -1, see REVERSAL RULE)
 -note
 -created_at
 
@@ -3961,19 +3963,38 @@ Reversal trigger for Expenditure:
 BEFORE INSERT on Expenditure, if id_reversed_transaction is set:
   look up original row
   reject if original is itself a reversal
-  overwrite id_business, id_expenditure_type, id_currency, id_staff_receiver,
-          id_supplier, recipient_name from original
+  overwrite id_business, id_expenditure_type, id_currency, exchange_rate, id_staff,
+          id_staff_receiver, id_supplier, recipient_name from original
   set amount = original.amount × -1
   set amount_in_base_currency = original.amount_in_base_currency × -1
-  set id_staff = the cashier performing the reversal
+  (REVERSAL RULE below)
 
 Reversal trigger for add_take_money:
 BEFORE INSERT on add_take_money, if id_reversed_transaction is set:
   look up original row
   reject if original is itself a reversal
-  overwrite id_business, id_currency, id_staff from original
+  overwrite id_business, id_currency, exchange_rate, id_staff from original
   set amount = original.amount × -1
   set amount_in_base_currency = original.amount_in_base_currency × -1
+  (REVERSAL RULE below)
+
+REVERSAL RULE (closed decision) — the four money ledgers (reservation_transaction,
+invoice_transaction, expenditure, add_take_money):
+  - A cancellation row copies id_currency, exchange_rate and id_staff from the ORIGINAL
+    row, never from what the app sends. On a cancellation the app sends only
+    id_reversed_transaction (and a note). id_currency is NOT NULL, which still works:
+    the BEFORE INSERT trigger fills it before the constraint is checked.
+    Why the currency: each currency has its own drawer (business_summary.balance, native
+    amounts). A $50 USD payment cancelled while the app's currency picker shows IQD
+    would be saved as −5,000 IQD: the USD drawer would still show the $50 that is gone,
+    the IQD drawer would show 5,000 IQD less than is in it, and if the IQD drawer was
+    nearly empty the cancellation would fail with "insufficient funds".
+    Why the staff member: id_staff feeds each staff member's balance. If Ahmed took
+    the $50 and Sara cancels it, the cancellation belongs to Ahmed, so his balance
+    returns to 0 and Sara's is untouched; each balance matches the money that person
+    actually handled.
+  - Who pressed cancel is recorded by cancel_transaction in a Log row (id_staff =
+    the staff member who cancelled), so it is never lost.
 
 
 -----------------------------------------------------------------------------
