@@ -4194,7 +4194,8 @@ Cost comparison:
         SPLIT-PRINTING RULE (READ BEFORE CODING)
 #############################################################################
 When FEFO/FIFO splits a single order line across multiple batches:
-  - The FIRST row (largest batch match) is the PARENT (parent_order_id = NULL).
+  - The FIRST row (the first batch taken in FEFO/FIFO order, not necessarily the
+    largest) is the PARENT (parent_order_id = NULL).
   - Every subsequent row has parent_order_id pointing at the parent row.
   - Each row still has its own id_product_prep OR id_product_finish.
 
@@ -4202,7 +4203,15 @@ Printing:
   - Only the PARENT row is sent to the kitchen printer.
   - Split children (parent_order_id IS NOT NULL) get is_printed = true at INSERT
     automatically, so they are never printed separately.
-  - The kitchen sees ONE ticket with the parent's quantity.
+  - The kitchen sees ONE ticket with the FULL quantity of the line: the parent's
+    quantity plus the quantities of all its children (parent_order_id = parent.id).
+    The printer service adds them up when it builds the ticket; no extra field.
+    Why: the parent holds only the first batch's part. Printing it alone would show
+    "Burger × 7" for an order of 10, the kitchen would cook 7, and the bill (which
+    already adds the rows) would charge 10.
+    The sum is always complete: place_order_line saves the parent and all its
+    children in one transaction, so when the printer sees the parent, every child
+    already exists. The duplicate-print guard stays on the parent row only.
 
 Cancellation:
   - Cancelling the parent means cancelling the whole line (parent + children).
@@ -4222,6 +4231,7 @@ Bill display:
 Example — customer orders 10 burgers, batch1 has 7, batch2 has 3:
   Row A: quantity=7, id_product_finish=batch1, parent_order_id=NULL,    is_printed=false  ← prints
   Row B: quantity=3, id_product_finish=batch2, parent_order_id=RowA.id, is_printed=true   ← never prints
+  Kitchen ticket: "Burger × 10" (Row A 7 + Row B 3), printed once, from Row A.
 #############################################################################
 
 
