@@ -20,6 +20,8 @@ Do not assume. If a requirement is unclear, ask me first, and ask everything in 
 ## 1. Themes and exact colors
 Support light and dark mode. Default to the OS preference, and let the user switch. Define every color as a CSS variable token. Components never use raw hex values.
 
+DECIDED (owner chose it from three previewed palettes): this is the FIRST theme and the default, light and dark, for both apps and every business type. Themes are plug-in files in `shared/ui/themes/` (CLAUDE.md section 6, Themes); this one becomes `shared/ui/themes/sapphire-champagne.ts`. The token names in the tables below are the fixed list every theme must fill; the values are this theme's.
+
 Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces, deep ink text, sapphire as the signature color, champagne gold as a rare accent, teal as the secondary. Use sapphire for primary actions only, so it stays special. Use gold sparingly (thin borders, small icons, one highlight per screen).
 
 ### Light mode (porcelain, sapphire and champagne)

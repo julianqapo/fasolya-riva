@@ -126,7 +126,8 @@ apps/
     business-types/          restaurant.ts  hotel.ts  clinic.ts  retailer.ts
     services.container.ts
 shared/                      code used by BOTH apps (or by two or more pages)
-  ui/                        shared presentational components, layout, theme tokens, motion
+  ui/                        shared presentational components, layout, motion
+    themes/                  one file per color theme + index.ts that lists them (section 6, Themes)
   services/                  service interfaces + implementations + mocks (section 5)
 docs/                        documentation. Mirrors apps/ exactly (section 3)
 sql/                         database source of truth (section 4)
@@ -497,6 +498,43 @@ which tables it touches, who calls it, and what errors it raises.
 - Styling: **CSS Modules** + CSS variable tokens, not Tailwind.
   Why: Tailwind puts styles inside the view code, which breaks the "style in its own file" rule.
 - Colors come only from theme tokens (CSS variables). Never a raw hex value in a page.
+- **Themes are plug-in files. The app is never tied to one theme.**
+  - Every theme lives in `shared/ui/themes/`, one file per theme, e.g.
+    `shared/ui/themes/sapphire-champagne.ts`:
+    ```ts
+    // Sapphire & Champagne: calm and premium; the default theme.
+    export default {
+      id: "sapphire-champagne",
+      name: { en: "Sapphire & Champagne", ar: "…", syr: "…", ku: "…" },
+      light: { bg: "#FAF8F4", surface: "#FFFFFF", text: "#14181F", primary: "#2C3E8F", /* every token */ },
+      dark:  { bg: "#0B0D12", surface: "#14171F", text: "#F2EFE8", primary: "#8FA2FF", /* every token */ },
+    } satisfies Theme;
+    ```
+  - `shared/ui/themes/index.ts` lists every theme and names the default.
+  - **Adding a theme = add one file + one line in `index.ts`.** No component, page or style
+    file changes. Why: components only use the token names (`var(--primary)`), never colors,
+    so any theme that fills every token works everywhere.
+  - The token names are fixed by the `Theme` type (the full list is in `ui-instructions.txt`
+    section 1). A theme that misses a token fails the build. Why TypeScript and not JSON: the
+    build catches a missing or misspelled color before anyone sees a broken screen.
+  - A build check also computes the contrast of every theme's text pairs, in light and dark,
+    and fails if any is below WCAG AA (4.5:1 for text). Why: a new theme can never make text
+    unreadable.
+  - The chosen theme's colors are written as CSS variables on the page before it is first
+    drawn, so there is no flash of the wrong colors. Switching theme or light/dark only
+    changes those variables (and cross-fades, see motion).
+  - The first theme, and the default, is **Sapphire & Champagne** (`ui-instructions.txt`
+    section 1 has its exact values and checked contrast).
+  - **Each user chooses their own theme and their own light / dark / system mode**, in
+    settings. Staff and owners: saved on their `Staff` row; customers: on their `Customer` row
+    (`theme_id`, `color_mode`). Why on the account and not the device: staff share tablets;
+    when Sara logs in, the tablet switches to Sara's theme, and her choice follows her to any
+    device.
+  - Before login (and to draw the first frame without a flash) the device uses the theme it
+    showed last, remembered in the browser; with nothing remembered, the default theme and
+    the device's light/dark setting.
+  - A `theme_id` that is no longer in `index.ts` (a removed theme) falls back to the default
+    theme. Why: removing a theme file must never leave someone with a broken screen.
 - No hardcoded text in views: every string comes from the page's `i18n/` files. Each page has
   its own translations, and each language is its own file (`i18n/en.json`, `ar.json`, …).
   Every file has the same keys; a key missing in any language is a bug.
