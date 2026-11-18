@@ -157,7 +157,7 @@ app/
 | Cloud | Supabase (Postgres, Auth, Realtime, RLS, Storage) |
 | Local database (hybrid only) | Native PostgreSQL, installed as an OS service. **No Docker.** Why: staff must install it easily on low-RAM machines. |
 | Local server | One Node.js (TypeScript) service, used in both modes |
-| Local HTTPS | **OPEN — must be agreed with the owner before it is built** (see Known risks) |
+| Local HTTPS | A real Let's Encrypt certificate for `<organization_slug>.local.fasolya.com`, with the name answered by the local server itself (see Local address and HTTPS) |
 
 Local and cloud run the **same** schema, functions, triggers and RLS policies. All business logic
 lives in Postgres (section 4). Choose the least complex approach. If a requirement is unclear, ask.
@@ -191,7 +191,7 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
   business's local network. Why: the cloud copy of a hybrid business rejects writes (SYNC LOCK
   GUARD), and the data shown is a few seconds behind the local server.
 - **Which adapter (section 5):** the staff app's container picks it from the address it was opened
-  from — the local server address → `LocalServerAdapter`; `business.fasolya.com` → `SupabaseAdapter`
+  from — `<organization_slug>.local.fasolya.com` → `LocalServerAdapter`; `business.fasolya.com` → `SupabaseAdapter`
   (read-only for hybrid businesses). The customer app always uses `SupabaseAdapter`:
   reads (menu, own orders) go straight to Supabase, but every customer **write** (checkout,
   joining a bill, adding a phone or address) goes through the cloud API (a Supabase Edge
@@ -256,8 +256,44 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
   2. The owner approves the device from their own account, from anywhere.
   3. The cloud issues a device token; the server stores it and connects.
   4. The server lists detected printers; staff assign each one to a section (`menu_printer`).
-- Tablets and phones open the server's LAN address and install the staff PWA.
-  A small Linux mini-PC is recommended for low-RAM sites.
+- Tablets and phones open `https://<organization_slug>.local.fasolya.com` and install the staff
+  PWA. A small Linux mini-PC is recommended for low-RAM sites.
+
+### Local address and HTTPS (closed decision)
+
+**Why it is needed:** browsers allow installing the PWA, push notifications and offline use
+only on HTTPS. On a bare LAN address like `http://192.168.1.20` the staff app can do none of
+them. A self-made certificate would show "Not secure" on every tablet until someone installs it
+by hand; a real certificate is trusted everywhere, but only for a real name on a domain we own.
+
+**How it works:**
+1. **Name:** each local server gets `<organization_slug>.local.fasolya.com` (e.g.
+   `riva.local.fasolya.com`). Staff always use this address, even if the server's IP changes.
+2. **Certificate:** after pairing, the local server requests a Let's Encrypt certificate for its
+   name. The private key is created on the local server and never leaves it. Let's Encrypt asks
+   for proof that we own the name (a DNS TXT record); the local server asks the cloud, with its
+   device token, to create that record. Only the cloud holds the DNS provider's key, and it only
+   creates records for that device's own business name.
+   Why: the same idea as the SYNC CREDENTIAL RULE: the local PC never holds a key that could
+   change other businesses' records.
+3. **Renewal:** automatic, about every 60 days (certificates last 90). Internet is needed only
+   at renewal, so an outage shorter than about a month changes nothing.
+4. **Public record:** on start, and whenever its IP changes, the local server asks the cloud to
+   point the name to its current LAN IP.
+5. **Answering the name locally:** the local server runs a small DNS service. It answers its own
+   name with its LAN IP and passes every other lookup on to the internet.
+   Why: tablets turn the name into an address by asking DNS. With only the public record, that
+   needs internet, so during an outage (exactly when hybrid matters) tablets could not find the
+   server. Answering locally also avoids routers that block public names pointing to local
+   addresses (DNS rebinding protection).
+6. **Router, set once during install** (by the installer, never on each tablet):
+   - a fixed LAN IP for the local server (DHCP reservation), so the router's DNS setting below
+     always points to it;
+   - DNS servers handed to devices: first the local server, second a public DNS (e.g.
+     `1.1.1.1`), so if the local server is down, the network still has internet name lookup.
+   If the router cannot be changed (locked by the internet provider), the install still works
+   with the public record only, and the installer warns: "staff tablets may not reach the server
+   during a long internet outage".
 
 ### Build order
 
@@ -273,10 +309,10 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
 ### Known risks
 
 - The local JWT claims must use exactly Supabase's claim names, or RLS behaves differently.
-- Tablets must trust the local server's HTTPS certificate without manual setup, or the staff app
-  cannot be installed or receive push. **OPEN:** proposed answer is `<slug>.local.fasolya.com` with a
-  real Let's Encrypt certificate, which also gives a fixed name when the IP changes; some routers
-  block such addresses (DNS rebinding protection) and must be tested.
+- A router that cannot be set up (locked by the internet provider) leaves the local name
+  answered only by public DNS: staff tablets may not reach the server during a long internet
+  outage (see Local address and HTTPS, step 6). Test the router setup on the routers customers
+  commonly have.
 - The RPC endpoint must check every function name against the allow-list.
 - The local server is a single point of failure for staff on it. Use a mini-PC with auto-restart
   services and a UPS (uninterruptible power supply).
@@ -394,11 +430,12 @@ which tables it touches, who calls it, and what errors it raises.
   tablets, phones and computers like a normal app, with its own icon, opening full screen.
   - Why: staff must get push notifications (section 8) — when a customer places a pending order,
     and when an order is done — even when the app is in the background or the screen is off.
-  - Where staff open it: the local server address when the business has one, otherwise
-    `business.fasolya.com`. A hybrid business on `business.fasolya.com` is view only (section 2).
-  - Push and installing only work on HTTPS with a certificate the device trusts. So the local
-    server MUST serve HTTPS that tablets accept without any manual setup.
-    How the local server gets that certificate must be agreed with the owner before it is built.
+  - Where staff open it: `https://<organization_slug>.local.fasolya.com` when the business has a
+    local server, otherwise `business.fasolya.com`. A hybrid business on `business.fasolya.com`
+    is view only (section 2).
+  - Push and installing only work on HTTPS with a certificate the device trusts. The local
+    server gets a real certificate for its name, and answers that name itself so it works
+    without internet (section 2, Local address and HTTPS). No setup on any tablet.
   - Push still needs internet: the notification travels through the browser's push service
     (Apple / Google), even on the local network. When the internet is down, staff rely on the
     realtime on-screen update from the local server instead.

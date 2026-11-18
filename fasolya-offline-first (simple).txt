@@ -3431,6 +3431,11 @@ MODE A — HYBRID (local server is source of truth)
 
   Chosen when: internet is unreliable, or the business needs local control.
 
+  LOCAL ADDRESS RULE: staff reach the local server at
+  https://<organization_slug>.local.fasolya.com, with a real Let's Encrypt certificate, and the
+  local server answers that name itself so tablets find it with no internet. Full rule (name,
+  certificate, renewal, router setup): CLAUDE.md, section 2, "Local address and HTTPS".
+
   LOCAL START RULE (first install or reinstall, empty local database):
     1. Download every row of this business from the cloud (triggers off, same
        as a sync push, so nothing is recalculated or re-created): every table
