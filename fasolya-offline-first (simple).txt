@@ -92,6 +92,49 @@ WRITE-FLOW RULE:
         recompute or RAISE with a specific message on failure. Silent
         `RETURN NULL` / `RETURN NEW` skipping a check is forbidden.
 
+  LOCK BEFORE READ RULE (closed decision, STRICT — no exceptions):
+    Every INSERT or UPDATE whose result depends on another value in the database (a
+    status, a total, a balance, a stock level, a counter, "is this bill still open",
+    "does this already exist") MUST lock what it depends on BEFORE reading it, in the
+    same transaction. Never read, decide, then write without the lock.
+    How:
+      - A single row it reads: SELECT ... FOR UPDATE on that row first.
+      - A value computed from many rows (a sum of lines, payments, movements): lock the
+        ONE parent row that every writer of that group also locks (the Reservation for
+        its lines and payments, the Invoice for its payments, the product_finish batch
+        for its movements, the product for its batches, the business_customer for its
+        debt). Writers of the same group then queue behind each other.
+      - "Only one may exist" checks: a UNIQUE constraint or partial unique index, so the
+        database itself refuses the second row.
+      - A one-statement compare-and-set is allowed instead of a separate lock, because
+        the UPDATE locks the row itself: UPDATE ... SET status = 'approved'
+        WHERE id = X AND status = 'pending' (0 rows changed = someone was faster).
+    Lock order, always the same, so two transactions never wait on each other in a
+    circle (a deadlock, which Postgres resolves by cancelling one cashier's action):
+      business lock (local server, fn_block_on_lockdown)
+      → business_customer → Reservation (the bill) → customer_order_tracking
+      → product_finish (batch) → product → Invoice
+      → business_supplier_summary → business_summary (the row's own currency first,
+        the base-currency row last).
+    This order is the order the existing triggers already take them in: a debt payment
+    locks the customer, then the bill (is_paid); a sale locks the bill, then batches, then
+    the product; a return to supplier locks the batch, then the invoice; every total ends
+    with the summary rows. A new function or trigger must fit into it.
+    Two locks outside that chain, which cannot form a circle with it:
+      - the Business row (BASE CURRENCY LOCK): money inserts take it FOR KEY SHARE; only a
+        base-currency change takes it FOR UPDATE, and that change takes no other lock.
+      - customer chat (cloud only): request_chat and block_customer lock the two Customer
+        rows, smaller id first, and nothing else.
+    It applies on BOTH servers. On the local server the business lock already makes
+    writes run one at a time, but the same code runs in cloud mode, where there is no
+    business lock, so the row locks are always written.
+    Every function's and trigger's SQL file lists what it locks (LOCKS line in the
+    header, sql/rpc/_template.sql and sql/triggers/_template.sql).
+    Why: without the lock, two actions at the same second both read the old value and
+    both act on it: two cashiers sell the last can, a refund lands on a bill that was
+    closing, the same order is marked "done" twice. Each is a wrong number or a wrong
+    status that nobody notices until the money does not add up.
+
     Required functions:
     record_payment            → insert reservation_transaction
     record_debt_payment       → insert reservation_transaction, validate debt
@@ -101,9 +144,27 @@ WRITE-FLOW RULE:
     record_expenditure        → insert Expenditure
     record_add_take_money     → insert add_take_money
     create_invoice            → lock business_invoice_counter FOR UPDATE, increment, insert Invoice
-    record_damage             → insert product_finish_movement (type='damaged')
-    record_return_to_supplier → insert product_finish_movement (type='returned_to_supplier')
-    record_write_off          → insert product_finish_movement (type='write_off')
+    record_damage(id_product, quantity, note)
+                              → insert product_finish_movement (type='damaged'), taking the
+                                quantity from the non-expired batches in FEFO/FIFO order (same
+                                order as place_order_line), one row per batch. Not enough →
+                                INSUFFICIENT_STOCK, nothing recorded.
+                                Why FEFO: staff do not know which delivery the broken bottle
+                                came from.
+    record_return_to_supplier(id_product_finish, quantity, note)
+                              → insert product_finish_movement (type='returned_to_supplier') on
+                                the batch staff choose. Only a purchased batch
+                                (source = 'purchase'); otherwise refused.
+                                Why a chosen batch: the money comes back on THAT batch's
+                                supplier invoice (fn_invoice_recompute_total).
+    record_write_off(id_product_finish, quantity, note)
+                              → insert product_finish_movement (type='write_off') on the batch
+                                staff choose; the screen lists the product's batches with their
+                                expiry dates, expired ones first.
+                                Why a chosen batch: write-offs are mostly expired stock, and
+                                FEFO never picks an expired batch.
+                              All three lock the batches they read (LOCK BEFORE READ) and can
+                              never take more than a batch holds (fn_product_finish_apply_movement).
     record_consumption(id_product, quantity, note)
                               → end-of-day estimate of a FINISHED product used up while
                                 preparing food. Takes the quantity from non-expired batches
@@ -130,7 +191,28 @@ WRITE-FLOW RULE:
                                 fn_reservation_sync_is_paid both recompute automatically.
                                 Never call DELETE and never call cancel_movement on a
                                 sold movement separately — that would double-reverse.)
-    place_order_line        → FIRST: check if the parent Reservation has
+    cancel_online_order(id_customer_order_tracking, reason)
+                              → staff cancel an approved delivery / takeaway order (the customer
+                                phoned, the kitchen ran out). One transaction:
+                                0. LOCK BEFORE READ: lock the Reservation, then its
+                                   customer_order_tracking row (FOR UPDATE, in that order),
+                                   so a payment or a status tap at the same moment waits.
+                                1. Refuse unless the tracking status is 'preparing' or 'done'
+                                   (too late once it is shipping or handed over).
+                                2. Refuse with REFUND_FIRST if the bill has any payment
+                                   (SUM of 'payment' rows > 0): money must be refunded first,
+                                   as a normal refund row.
+                                3. cancel_order_line for every active parent line of the bill
+                                   (stock returns to its batches).
+                                4. Insert order_status 'cancelled' with cancel_reason = reason
+                                   (the customer sees it and gets a push).
+                                5. close_bill for that bill (nothing is left to pay).
+                                Customers never cancel an approved order themselves: they call
+                                the restaurant. Why: once approved, the kitchen may already be
+                                cooking.
+    place_order_line        → FIRST: lock the parent Reservation (SELECT ... FOR UPDATE,
+                              LOCK BEFORE READ: a dish added while the bill is closing must
+                              not read "still open"), then check if it has
                               is_discharged = true. If yes, raise
                               'cannot add order line to discharged reservation %.%' (DETAIL code BILL_CLOSED, table reservation, id = the bill)
                               and return before doing anything else. A discharged
@@ -222,7 +304,7 @@ WRITE-FLOW RULE:
                                 4. set all reservation_order.is_done = true
                                    WHERE id_reservation = ? AND is_deleted = false
                                    (deleted lines are not "done" — they were cancelled)
-                                5. Mode B: set all join_table.is_discharged = true for this reservation, and close or reopen this bill's gift wishes (GIFT WISH RULE step 5), and delete the chats of its customers (CUSTOMER CHAT RULE step 6). Mode A: do NOT touch join_table here (the local table is empty, join_table is cloud-created); the sync worker discharges the rows on the cloud, see JOIN TABLE OWNERSHIP RULE.
+                                5. Mode B: call fn_discharge_join_row for every open join_table row of this reservation (LEAVING RULE), and reopen the wishes this bill had gifted but staff had not approved (GIFT WISH RULE step 5). Mode A: do NOT touch join_table here (the local table is empty, join_table is cloud-created); the sync worker discharges the rows on the cloud, see JOIN TABLE OWNERSHIP RULE.
                                 6. insert Log row
                               Either the whole bill closes correctly, or nothing changes.
                               App calls close_bill (NOT discharge_reservation) when the customer leaves.
@@ -861,8 +943,26 @@ Three rules to write at the top of the schema
 
     Conversion — payment smallest units → base smallest units:
       amount_in_base_currency =
-        ROUND( amount × exchange_rate × POW(10, base_decimal_places)
-               / POW(10, payment_decimal_places) )
+        ROUND( amount × exchange_rate × 10^base_decimal_places
+               / 10^payment_decimal_places )
+      Always computed by fn_to_base (MONEY MATH RULE below), never written out by hand.
+
+    MONEY MATH RULE (closed decision): money is never calculated in floating point.
+      Every conversion between currencies uses one of these two functions, the ONLY place
+      the conversion math is written:
+        fn_to_base(p_amount bigint, p_rate numeric, p_from_dec int, p_to_dec int) RETURNS bigint
+          = ROUND( p_amount::numeric * p_rate * POWER(10::numeric, p_to_dec - p_from_dec) )
+          -- an amount in another currency → base currency (rate = base per 1 of that currency)
+        fn_from_base(p_amount_base bigint, p_rate numeric, p_base_dec int, p_to_dec int) RETURNS bigint
+          = ROUND( p_amount_base::numeric / p_rate * POWER(10::numeric, p_to_dec - p_base_dec) )
+          -- a base amount → another currency, at that currency's rate
+      Both work in exact decimals (numeric) and end with ROUND on numeric, which rounds half
+      away from zero (ROUNDING RULE). Never write POWER(10, n) with plain whole numbers: in
+      Postgres that returns double precision (floating point), which turns the whole formula
+      into floating point, rounds halves to the EVEN neighbour and is not exact.
+      Why: a $0.15 payment at 1,310 is exactly 196.5 IQD; the ROUNDING RULE says 197, floating
+      point gives 196. And if the triggers rounded one way and the daily reconciliation
+      another, the nightly job would "correct" correct totals by 1 and raise false alerts.
 
     ROUNDING RULE: the result is rounded to a whole smallest unit with
     Postgres ROUND (half away from zero: 65,513.1 → 65,513, 0.5 → 1, -0.5 → -1).
@@ -923,6 +1023,10 @@ Trigger — block bill-changing transactions on discharged reservations (BEFORE 
     END IF;
 
     -- Step 3: every other type is blocked on a discharged reservation.
+    -- LOCK BEFORE READ: lock the bill first, so a close_bill running at the same moment
+    -- finishes before this check reads is_discharged. Without it, a refund saved while the
+    -- bill is closing reads "still open" and lands on a closed bill.
+    PERFORM 1 FROM Reservation WHERE id_business = NEW.id_business AND id = v_reservation FOR UPDATE;
     IF EXISTS (SELECT 1 FROM Reservation
                WHERE id_business = NEW.id_business
                  AND id = v_reservation
@@ -958,6 +1062,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
 
   trg_reservation_transaction_fill_base
     Fires: BEFORE INSERT ON reservation_transaction FOR EACH ROW
+    PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
     IF NEW.id_reversed_transaction IS NULL THEN
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_pay_dec, v_base_dec
@@ -965,11 +1070,15 @@ Trigger — fill base-currency amount (BEFORE INSERT):
         JOIN currency cb ON cb.id_business = ci.id_business AND cb.is_base = true
         WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
       NEW.amount_in_base_currency :=
-        ROUND((NEW.amount * NEW.exchange_rate * POWER(10, v_base_dec))
-              / POWER(10, v_pay_dec));
+        fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);   -- MONEY MATH RULE
 
       -- Rounding cap for the payment that settles a customer debt.
       IF NEW.type = 'debt_payment' THEN
+        -- LOCK BEFORE READ: lock the customer before adding up what they owe. This trigger
+        -- runs before the debt overpay trigger (which also locks it), so without this two
+        -- debt payments at the same moment would both cap against the old balance.
+        PERFORM 1 FROM business_customer
+         WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
         v_owed := COALESCE((SELECT SUM(amount_in_base_currency) FROM reservation_transaction
                             WHERE id_business = NEW.id_business
                               AND id_business_customer = NEW.id_business_customer
@@ -979,8 +1088,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
                               AND id_business_customer = NEW.id_business_customer
                               AND type = 'debt_payment'), 0);
         IF NEW.amount_in_base_currency > v_owed
-           AND ROUND(((NEW.amount - 1) * NEW.exchange_rate * POWER(10, v_base_dec))
-                     / POWER(10, v_pay_dec)) < v_owed THEN
+           AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_owed THEN
           NEW.amount_in_base_currency := v_owed;
         END IF;
       END IF;
@@ -1084,9 +1192,11 @@ reservation_order_pending:
   -- read (the pending rows) instead of three; (2) if the customer edits or deletes that
   -- saved address while the order waits, the order still has the address it was placed
   -- with, so approval never fails and the driver goes where the customer asked.
--status (ENUM: 'pending', 'approved', 'rejected', 'expired')
+-status (ENUM: 'pending', 'approved', 'rejected', 'expired', 'cancelled')
   -- 'expired' is used only by gift wishes: the wisher's bill closed before anyone gifted it
   -- (GIFT WISH RULE).
+  -- 'cancelled' = the CUSTOMER cancelled while it was still waiting (cancel_pending_order).
+  -- 'rejected' stays for staff.
 -id_staff_approved (nullable. who approved or rejected)
 -approved_at       (timestamp, nullable. filled when status → 'approved' or 'rejected')
 -rejected_reason   (nullable. required when status = 'rejected')
@@ -1112,6 +1222,7 @@ CHECK (
   OR (status = 'approved' AND id_staff_approved IS NOT NULL AND approved_at IS NOT NULL)
   OR (status = 'rejected' AND id_staff_approved IS NOT NULL AND approved_at IS NOT NULL AND rejected_reason IS NOT NULL)
   OR (status = 'expired' AND is_gift_wish = true AND id_customer_gifter IS NULL)
+  OR (status = 'cancelled' AND id_customer_gifter IS NULL)
 )
 
 CHECK (
@@ -1152,6 +1263,18 @@ Status rules:
                            (which fills id_product_prep or id_product_finish via FEFO/FIFO)
   - Manager rejects      → status='rejected', id_staff_approved=<staff>, approved_at=now(),
                            rejected_reason required
+  - Customer cancels     → status='cancelled', through the cloud function
+                           cancel_pending_order(p_id_business, p_order_group):
+                             - only the customer who ordered (id_customer = auth.uid());
+                             - cancels ALL lines of that checkout (same order_group) together,
+                               in one statement: UPDATE ... SET status = 'cancelled'
+                               WHERE order_group = p_order_group AND id_customer = auth.uid()
+                               AND status = 'pending';
+                             - a gift wish can be cancelled the same way, but only while nobody
+                               has gifted it (id_customer_gifter IS NULL).
+                           Why: an order the customer no longer wants must not be cooked and
+                           billed. After approval the customer calls the restaurant instead
+                           (cancel_online_order, staff only).
 
 On approve: a real row is INSERTED into reservation_order (trigger or function).
 
@@ -1177,7 +1300,15 @@ Approval order (Mode A):
      In Mode B the cloud API does the same step, then calls the same function.
   1. LOCAL first: place_order_line adds the line to the bill, with
      id_reservation_order_pending = this pending row's id.
-  2. CLOUD second: set this pending row to status='approved'.
+  2. CLOUD second: set this pending row to status='approved', ONLY IF it is still waiting:
+       UPDATE ... SET status = 'approved', ... WHERE id = X AND status = 'pending';
+     If 0 rows changed because the customer cancelled between step 0 and now
+     (status 'cancelled'), the local server immediately cancels the line it just added
+     (cancel_order_line, stock returns) and tells the waiter "the customer cancelled just
+     now". If 0 rows changed because it is already 'approved' (a repeated approval), that
+     is fine: nothing to do.
+     Why: without the condition, a dish the customer cancelled a second earlier would be
+     cooked and billed.
   If step 2 fails (internet drops), the order still shows 'pending' and staff can
   simply approve it again: step 1 finds the existing line and adds nothing, then
   step 2 is tried again.
@@ -1213,6 +1344,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
      auth.uid(), id_reservation = the caller's joined bill, status 'pending', and a new
      order_group (gen_random_uuid(); a wish is a checkout of its own).
      A wish does not expire with time; it stays open until the wisher's bill closes.
+     The wisher can cancel it (cancel_pending_order) only while nobody has gifted it yet.
 
   2. SEE WISHES — cloud function list_gift_wishes(p_id_business). Only for a caller with an
      open join here. Returns ONLY: wish id, the wisher's nickname, the product, the wisher's
@@ -1239,7 +1371,10 @@ GIFT WISH RULE (closed decision, restaurant business type only):
      The wisher sees "<gifter's table> gifted you <item>" in the app.
      Reject → status 'rejected'; it does not count toward the month.
 
-  5. WHEN A BILL CLOSES (in the same cloud step that discharges its join_table rows,
+  5. WHEN THE WISHER LEAVES: fn_discharge_join_row (LEAVING RULE) expires the wisher's open
+     wish (no gifter yet) as soon as they leave, even if their table stays.
+     Why: a dessert wished for by someone who has gone must not be gifted and served.
+     WHEN A BILL CLOSES (in the same cloud step that discharges its join_table rows,
      fn_discharge_join_tables in Mode A, close_bill in Mode B):
        - open wishes on that bill (id_reservation = the closed bill, status 'pending', no
          gifter) → status 'expired';
@@ -1338,6 +1473,9 @@ Triggers:
     WHEN (OLD.is_deleted = false AND NEW.is_deleted = true)
 
     -- Step 1: discharged guard. A closed bill is immutable.
+    -- LOCK BEFORE READ: lock the bill first (a line cancelled while the bill is closing
+    -- would otherwise read "still open").
+    PERFORM 1 FROM Reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
     IF EXISTS (SELECT 1 FROM Reservation
                WHERE id_business = NEW.id_business
                  AND id = NEW.id_reservation
@@ -1428,7 +1566,7 @@ Note:  id_table_restaurant is not on this table on purpose.
 # those who join a table at a restaurant or place an online order, (if in person, for restaurant business type, it will be used as table join)
 I think this table will only be used for dine-in and there is no need to include delivery in it, let us discuss.
 Maybe activate realtime database for this table
-activate realtime. JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The local copy of the table exists but stays empty. The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, close_bill does this directly on the cloud. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which sets is_discharged = true and discharged_at = now() on that reservation's join_table rows, and closes or reopens that bill's gift wishes (GIFT WISH RULE step 5), and deletes the chats of its customers (CUSTOMER CHAT RULE step 6). The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
+activate realtime. JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The local copy of the table exists but stays empty. The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, close_bill does this directly on the cloud. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which calls fn_discharge_join_row for each open join_table row of that reservation (LEAVING RULE: ends the join, deletes that customer's chats, expires their open wish), and reopens the wishes this bill had gifted but staff had not approved (GIFT WISH RULE step 5). The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
 why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
 join_table:
 -id
@@ -1455,14 +1593,21 @@ HOW A CUSTOMER JOINS A BILL:
   bill: id_business, id_reservation and Reservation.join_token.)
 
 join_reservation(p_id_business, p_id_reservation, p_join_token)   -- cloud function, called by the customer app
-  1. Find the Reservation with this id_business, id and join_token AND is_discharged = false.
+  1. Lock the Reservation (SELECT ... FOR UPDATE, LOCK BEFORE READ), then check it has this
+     join_token AND is_discharged = false.
+     Why the lock: in cloud mode close_bill ends every join of the bill inside its own
+     transaction; a join created at the same moment without the lock would read "open",
+     be created after close_bill ended the others, and never be ended.
      Not found → 'This table is not open yet, or the code is wrong. Ask the waiter,
      or try again in a moment.' A closed bill is never found, so nobody can join it.
      Why "try again": in hybrid mode the bill reaches the cloud through sync a few
      seconds after the waiter opens it.
   2. If this customer already has a join_table row for this bill, return it (scanning
      twice is harmless).
-  3. Otherwise insert join_table (id_business, id_reservation, id_customer = auth.uid()).
+  3. Otherwise, first end every other open join of this customer, in this restaurant or any
+     other, with fn_discharge_join_row (LEAVING RULE below): a person is in one place at a
+     time, so scanning a new table means they left the old one. Then insert join_table
+     (id_business, id_reservation, id_customer = auth.uid()).
      The id_customer comes from the login, never from the app (CUSTOMER FROM LOGIN RULE).
      The UNIQUE (id_business, id_customer) WHERE is_discharged = false below keeps
      "one open table per customer".
@@ -1476,7 +1621,29 @@ join_reservation(p_id_business, p_id_reservation, p_join_token)   -- cloud funct
 UNIQUE (id_business, id_customer) WHERE is_discharged = false
   -- a customer can only be at ONE active table at a time.
   -- when they move tables: discharge the old row (is_discharged=true) first,
-  -- then insert the new row.
+  -- then insert the new row (join_reservation step 3 does this).
+
+LEAVING RULE (closed decision): ONLY the customer ends their own join. Staff can never remove a
+customer from a table.
+  fn_discharge_join_row(p_id_business, p_id_join_table) — cloud, the ONE place that ends a join.
+  In one transaction it:
+    1. sets is_discharged = true, discharged_at = now();
+    2. deletes every chat this customer is in, for both people (CUSTOMER CHAT RULE step 6);
+    3. expires this customer's open gift wish on that bill if nobody has gifted it yet
+       (GIFT WISH RULE step 5).
+  Why one function: every way of leaving must do exactly the same cleanup; separate copies
+  would drift apart.
+  A join ends only in these ways, all through fn_discharge_join_row:
+    - the customer taps "Leave table": cloud function leave_table(p_id_business), for the
+      caller's own open join only (id_customer = auth.uid());
+    - the customer joins another bill, here or in another restaurant (join_reservation step 3);
+    - the bill closes: fn_discharge_join_tables (Mode A) / close_bill (Mode B) call it for
+      every open join of that bill.
+  Why only the customer: it is their presence and their chats; the owner decided staff do
+  not remove customers. A customer who walks out without tapping "Leave table" stays joined
+  until the bill closes, or until they tap it later from anywhere, or join another table.
+  Hybrid: join_table is cloud only, so "Leave table" needs internet on the customer's phone,
+  like joining does.
 
 --------------
 
@@ -1502,6 +1669,11 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      other (the caller sees only "this person isn't available for chat"); a chat between the
      two already exists here; or the other person already declined the caller during this
      visit. No message can be sent yet.
+     LOCK BEFORE READ: first lock both Customer rows (FOR UPDATE, the smaller id first),
+     then check blocks and existing chats, then insert. block_customer takes the same two
+     locks, so a request and a block between the same two people never pass at the same
+     moment (otherwise the request reads "not blocked" and creates a chat right after the
+     block was saved).
   3. ANSWER — the receiver accepts (status 'accepted') or declines (status 'declined').
      Only after 'accepted' can either of them send a message.
   4. MESSAGES — send_chat_message(p_id_customer_chat, p_body): only a participant, only on an
@@ -1509,7 +1681,8 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      characters. New messages reach the other person live (Supabase Realtime, protected by
      the same RLS).
   5. BLOCK — block_customer: the blocker picks someone from the list or from an open chat.
-     Saved in customer_block. Any chat between the two is deleted at once, and neither can
+     Saved in customer_block, after locking both Customer rows (FOR UPDATE, smaller id
+     first, same as request_chat). Any chat between the two is deleted at once, and neither can
      request a chat with the other again, in any restaurant, until the blocker unblocks them.
      The blocked person is not told. The blocker's settings list blocked people by nickname
      so they can unblock.
@@ -1518,10 +1691,11 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
   6. DELETED WHEN EITHER CUSTOMER LEAVES — when a customer's join is discharged, every chat
      they are in, with all its messages, is DELETED for good. The chat is deleted for BOTH
      people: it is one shared row, so neither of them can see it again.
-     Whatever discharges a join row does this, in the same cloud step:
+     fn_discharge_join_row does this, and every way a join ends goes through it (LEAVING
+     RULE, next to join_table):
        - the bill closes: fn_discharge_join_tables in Mode A, close_bill in Mode B;
-       - one customer leaves while the table's bill stays open: the cloud function that
-         discharges that single join row.
+       - the customer taps "Leave table" while the table's bill stays open (leave_table);
+       - the customer joins another bill (join_reservation).
      Why both cases: if only the bill closing deleted chats, a friend who left early would
      keep their chats until the whole table paid, hours later.
      customer_block rows are kept.
@@ -1582,7 +1756,7 @@ customer_order_tracking:
 -id_business
 -id_reservation 
 -order_type (ENUM: 'delivery', 'takeaway')
--status (ENUM: 'preparing', 'done', 'shipping', 'delivered', 'picked_up'). the current status, updated by a trigger when a new order_status row is added)
+-status (ENUM: 'preparing', 'done', 'shipping', 'delivered', 'picked_up', 'cancelled'). the current status, updated by a trigger when a new order_status row is added)
 -id_customer (uuid, Customer.id of the Customer who placed the online order. NO FOREIGN KEY, see CUSTOMER ID RULE.)
   -- Not nullable: online orders are always placed by a registered customer.
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
@@ -1614,22 +1788,33 @@ order_status:
 -id
 -id_business
 -id_customer_order_tracking
--status (ENUM: 'preparing', 'done', 'shipping', 'delivered', 'picked_up')
+-status (ENUM: 'preparing', 'done', 'shipping', 'delivered', 'picked_up', 'cancelled')
+-cancel_reason (text, nullable. Required when status = 'cancelled'; shown to the customer,
+                e.g. "Sorry, we ran out of dough". Written by cancel_online_order.)
 -created_at
 -updated_at
 
 PRIMARY KEY (id_business, id)
+CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))
+  -- a cancellation always says why; other steps never carry a reason
 
 Triggers:
 
   trg_order_status_validate_transition (BEFORE INSERT ON order_status)
     Fires: BEFORE INSERT FOR EACH ROW
-    -- Read the parent tracking row's current status and order_type.
+    -- LOCK the parent tracking row, then read its current status and order_type.
     SELECT status, order_type
       INTO v_curr, v_type
       FROM customer_order_tracking
      WHERE id_business = NEW.id_business
-       AND id          = NEW.id_customer_order_tracking;
+       AND id          = NEW.id_customer_order_tracking
+       FOR UPDATE;
+    -- Why FOR UPDATE: without the lock, two staff tapping at the same second both read
+    -- 'preparing' and both pass: two 'done' rows and two "your order is ready" pushes, or
+    -- an order that is both 'done' and 'cancelled'. With the lock the second tap waits a
+    -- few milliseconds, reads the new status and is refused (STATUS_ALREADY_CHANGED).
+    -- On the local server the business lock (fn_block_on_lockdown) already serializes
+    -- writes; in cloud mode this lock is the only protection.
 
     IF v_curr IS NULL THEN
       -- first ever status for this tracking row
@@ -1646,12 +1831,17 @@ Triggers:
           OR (v_curr = 'done'      AND NEW.status = 'shipping'  AND v_type = 'delivery')
           OR (v_curr = 'done'      AND NEW.status = 'picked_up' AND v_type = 'takeaway')
           OR (v_curr = 'shipping'  AND NEW.status = 'delivered' AND v_type = 'delivery')
+          OR (v_curr IN ('preparing', 'done') AND NEW.status = 'cancelled')
          )
       THEN
         RAISE EXCEPTION
           'invalid order_status transition % -> % for order_type %',
           v_curr, NEW.status, v_type
-          USING ERRCODE = 'check_violation';
+          USING ERRCODE = 'check_violation',
+                DETAIL  = json_build_object('code','STATUS_ALREADY_CHANGED',
+                            'table','customer_order_tracking','id',NEW.id_customer_order_tracking)::text;
+        -- The app shows: "This order was just updated by someone else; it is now <v_curr>",
+        -- and refreshes the screen.
       END IF;
     END IF;
 
@@ -1948,9 +2138,9 @@ product_finish  (one row per batch. batch is either purchased from supplier or p
             The app enters it in the currency the supplier billed / the base
             currency for in-house production.)
 -cost_base (BASE currency, smallest unit. Locked at insert.
-            source='purchase'   → cost × invoice.exchange_rate
-                                  × POW(10, base_decimal_places)
-                                  / POW(10, invoice_currency.decimal_places)
+            source='purchase'   → fn_to_base(cost, invoice.exchange_rate,
+                                  invoice_currency.decimal_places, base_decimal_places)
+                                  (MONEY MATH RULE: exact decimals, rounded half away from zero)
             source='production' → = cost (already base smallest units)
             Written ONLY by fn_product_finish_set_cost_base (BEFORE INSERT).
             Consumed by reservation_order.price_buy and Invoice.total_base.)
@@ -2002,6 +2192,7 @@ Triggers (two, both BEFORE INSERT, no ordering dependency):
     -- the column comment: item_left = quantity − SUM(movements).
 
   fn_product_finish_set_cost_base (BEFORE INSERT ON product_finish)
+    PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
     IF NEW.source = 'purchase' THEN
       -- Fetch invoice currency, base currency, and invoice's locked rate.
       SELECT i.exchange_rate, ci.decimal_places, cb.decimal_places
@@ -2014,8 +2205,7 @@ Triggers (two, both BEFORE INSERT, no ordering dependency):
       --   invoice_major = cost / 10^inv_dec
       --   base_major    = invoice_major × rate
       --   base_minor    = base_major × 10^base_dec
-      NEW.cost_base := (NEW.cost * v_rate * POWER(10, v_base_dec))
-                       / POWER(10, v_inv_dec);
+      NEW.cost_base := fn_to_base(NEW.cost, v_rate, v_inv_dec, v_base_dec);   -- MONEY MATH RULE
     ELSE  -- production
       NEW.cost_base := NEW.cost;   -- already base smallest units
     END IF;
@@ -2172,8 +2362,12 @@ fn_product_finish_apply_movement
       -COALESCE(NEW.quantity, -OLD.quantity),
       v_left
       USING ERRCODE = 'check_violation',
+            DETAIL  = json_build_object('code','INSUFFICIENT_STOCK',
+                        'table','product_finish','id',target_batch)::text,
             HINT    = 'Available stock cannot go below zero. '
                       'Reduce the quantity, or add stock via a new batch.';
+    -- DETAIL code (ERROR LAYERS RULE): staff see a translated "only N left in this batch"
+    -- instead of a technical error.
   END IF;
 
   UPDATE product_finish SET item_left = v_left
@@ -2342,8 +2536,8 @@ Invoice:
                truth = ROUND(SUM(product_finish.quantity × product_finish.cost_base)
                      − SUM(m.quantity × product_finish.cost_base ...returns...)), rounded once.
                This is the actual value used for accounting. It is computed by
-               summing per-row truncated conversions, so it may differ by ±1
-               from `total × exchange_rate × POW(10, base_dec) / POW(10, invoice_dec)`
+               summing each batch's cost_base (each already converted and rounded by
+               fn_to_base), so it may differ by ±1 from converting `total` in one step
                when the invoice has multiple batch rows and the rate is fractional.
                The SUM over cost_base is authoritative; the multiplication form
                is an approximation and MUST NOT be used for computation.)
@@ -2351,13 +2545,13 @@ Invoice:
                truth = discount_applied(total, invoice_discount). App never writes it.)
 -final_total_base (derived cache, BASE currency (smallest units). written ONLY by
                fn_invoice_recompute_final_total.
-               truth = final_total × exchange_rate × POW(10, base_dec)
-                                    / POW(10, invoice_dec).
+               truth = fn_to_base(final_total, exchange_rate, invoice_dec, base_dec)
+                       (MONEY MATH RULE).
                App never writes it.)
 -amount_paid  (derived cache, INVOICE currency (smallest units). DISPLAY ONLY.
                written ONLY by fn_invoice_recompute_amount_paid.
-               truth = amount_paid_base × POW(10, invoice_dec)
-                                        / (Invoice.exchange_rate × POW(10, base_dec)).
+               truth = fn_from_base(amount_paid_base, Invoice.exchange_rate, base_dec,
+                                    invoice_dec) (MONEY MATH RULE).
                Always derived from amount_paid_base — never sum(invoice_transaction.amount)
                directly, because payments can be in any currency. App never writes it.)
 -amount_paid_base (derived cache, BASE currency. SOURCE OF TRUTH for is_paid.
@@ -2525,6 +2719,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
 
   trg_invoice_transaction_fill_base
     Fires: BEFORE INSERT ON invoice_transaction FOR EACH ROW
+    PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
     IF NEW.id_reversed_transaction IS NULL THEN
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_pay_dec, v_base_dec
@@ -2532,8 +2727,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
         JOIN currency cb ON cb.id_business = ci.id_business AND cb.is_base = true
         WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
       NEW.amount_in_base_currency :=
-        ROUND((NEW.amount * NEW.exchange_rate * POWER(10, v_base_dec))
-              / POWER(10, v_pay_dec));
+        fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);   -- MONEY MATH RULE
     END IF;
     -- The app never sends amount_in_base_currency; this trigger always sets it.
     -- The exact result often has decimals ($50.01 at 1310 = 65,513.1 IQD) and the
@@ -2564,8 +2758,7 @@ Triggers:
         JOIN currency cb ON cb.id_business = i.id_business AND cb.is_base = true
         WHERE i.id_business = target_biz AND i.id = target_invoice;
       -- invoice smallest units → base smallest units
-      v_final_base := (v_final * v_rate * POWER(10, v_base_dec))
-                      / POWER(10, v_inv_dec);
+      v_final_base := fn_to_base(v_final, v_rate, v_inv_dec, v_base_dec);   -- MONEY MATH RULE
       UPDATE Invoice
          SET final_total      = v_final,
              final_total_base = v_final_base
@@ -2592,8 +2785,7 @@ Triggers:
       -- Display value in invoice smallest units. Derived from base using
       -- the invoice's locked rate AND both decimal places.
       -- Never SUM(amount) — that would mix payment currencies.
-      v_paid := (v_paid_base * POWER(10, v_inv_dec))
-                / (Invoice.exchange_rate * POWER(10, v_base_dec))
+      v_paid := fn_from_base(v_paid_base, Invoice.exchange_rate, v_base_dec, v_inv_dec)   -- MONEY MATH RULE
 
       UPDATE Invoice
          SET amount_paid      = v_paid,
@@ -2655,10 +2847,8 @@ Triggers:
         (SELECT COALESCE(SUM(
                   CASE
                     WHEN it.id_currency = i.id_currency THEN it.amount
-                                        ELSE ROUND(
-                      it.amount_in_base_currency * POWER(10, v_target_dec)
-                      / (i.exchange_rate * POWER(10, v_base_dec))
-                    )
+                                        ELSE fn_from_base(it.amount_in_base_currency,
+                                                          i.exchange_rate, v_base_dec, v_target_dec)   -- MONEY MATH RULE
                   END), 0)
            FROM invoice_transaction it
            JOIN Invoice i
@@ -2727,6 +2917,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
 
   trg_expenditure_fill_base
     Fires: BEFORE INSERT ON Expenditure FOR EACH ROW
+    PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
     IF NEW.id_reversed_transaction IS NULL THEN
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_pay_dec, v_base_dec
@@ -2734,8 +2925,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
         JOIN currency cb ON cb.id_business = ci.id_business AND cb.is_base = true
         WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
       NEW.amount_in_base_currency :=
-        ROUND((NEW.amount * NEW.exchange_rate * POWER(10, v_base_dec))
-              / POWER(10, v_pay_dec));
+        fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);   -- MONEY MATH RULE
     END IF;
     -- The app never sends amount_in_base_currency; this trigger always sets it.
     -- The exact result often has decimals ($50.01 at 1310 = 65,513.1 IQD) and the
@@ -2774,6 +2964,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
 
   trg_add_take_money_fill_base
     Fires: BEFORE INSERT ON add_take_money FOR EACH ROW
+    PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
     IF NEW.id_reversed_transaction IS NULL THEN
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_pay_dec, v_base_dec
@@ -2781,8 +2972,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
         JOIN currency cb ON cb.id_business = ci.id_business AND cb.is_base = true
         WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
       NEW.amount_in_base_currency :=
-        ROUND((NEW.amount * NEW.exchange_rate * POWER(10, v_base_dec))
-              / POWER(10, v_pay_dec));
+        fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);   -- MONEY MATH RULE
     END IF;
     -- The app never sends amount_in_base_currency; this trigger always sets it.
     -- The exact result often has decimals ($50.01 at 1310 = 65,513.1 IQD) and the
@@ -2866,6 +3056,7 @@ Triggers:
 
   trg_currency_lock_base (BEFORE UPDATE OF is_base)
     WHEN (OLD.is_base IS DISTINCT FROM NEW.is_base)
+    PERFORM 1 FROM Business WHERE id = NEW.id_business FOR UPDATE;      -- BASE CURRENCY LOCK
     IF EXISTS (SELECT 1 FROM reservation_transaction WHERE id_business = NEW.id_business)
     OR EXISTS (SELECT 1 FROM invoice_transaction     WHERE id_business = NEW.id_business)
     OR EXISTS (SELECT 1 FROM expenditure             WHERE id_business = NEW.id_business)
@@ -2875,6 +3066,13 @@ Triggers:
       RAISE EXCEPTION 'the base currency of business % cannot change once money has been recorded',
         NEW.id_business USING ERRCODE = 'check_violation';
     END IF;
+    -- BASE CURRENCY LOCK (LOCK BEFORE READ): this trigger locks the Business row FOR UPDATE
+    -- before checking for money rows, and every trigger that saves the first kind of money
+    -- row (the fill_base triggers of the four ledgers, fn_product_finish_set_cost_base)
+    -- locks it FOR KEY SHARE first. The two conflict, so a base change and a first payment
+    -- can never pass at the same moment (the change would read "no money yet" while the
+    -- payment is being saved in the old base). FOR KEY SHARE does not block normal edits of
+    -- the Business row (name, time zone), and money inserts do not block each other.
     -- Why: every _base column (payments, costs, invoice totals, summaries) holds
     -- the base currency of the moment it was saved. If base changed from IQD to
     -- USD, old rows would still hold IQD numbers but be read as USD, and every
@@ -2995,7 +3193,9 @@ ERROR LAYERS RULE (closed decision):
   system_error_log.table_name / record_id. The ids also stay in the message text for people.
   Why: a fixed key is needed to translate, and the row is needed to debug; reading them from
   the English message text would break whenever a message is reworded.
-  Codes in use: OVERPAY, DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED, MAX_IMAGES. A new
+  Codes in use: OVERPAY, DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED, MAX_IMAGES,
+  REFUND_FIRST (cancel_online_order on a bill that has a payment),
+  STATUS_ALREADY_CHANGED (someone else moved the order to another status first). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
   get one when their file is written in sql/; until then the server shows a generic
@@ -3139,7 +3339,8 @@ ERROR LAYERS RULE (closed decision):
                        - SUM(invoice_transaction.amount_in_base_currency
                              WHERE type IN ('payment','refund','write_off'))
         total_due      = SUM(Invoice.final_total)
-                       - SUM(payments converted to the invoice currency)
+                       - SUM(payments converted to the invoice currency with fn_from_base,
+                             exactly as fn_supplier_summary_recompute does; MONEY MATH RULE)
     - Updates BOTH business_supplier_summary.total_due AND total_due_base.
     - RUN ORDER: reconcile_product_inventory, then
       reconcile_supplier_summaries, THEN reconcile_business_summary.
@@ -3258,9 +3459,12 @@ ERROR LAYERS RULE (closed decision):
         reservation_order.id_product_finish IS NOT NULL.
 
       Sibling functions (record_damage, record_return_to_supplier,
-      record_write_off) also deplete stock but are NOT covered by this
-      decision — a separate policy is required if you want them to
-      fail on insufficient available as well. Not yet decided.
+      record_write_off) are refused in the same way when there is not
+      enough stock (decided). fn_product_finish_apply_movement refuses
+      EVERY movement that would push a batch below zero, whichever function
+      made it, so no function can get around it. Which batch each one takes
+      from is defined in the required functions list (WRITE-FLOW RULE).
+      (An older line here said "Not yet decided"; it was wrong.)
 
 -----------------------------------------------------------------------------
         2. Automated Batch Splitting Logic
@@ -4146,6 +4350,10 @@ Trigger B-guard — fn_reservation_discount_guard
   Target = COALESCE(NEW.id_reservation, OLD.id_reservation),
            COALESCE(NEW.id_business,    OLD.id_business).
 
+  -- LOCK BEFORE READ: lock the bill first; a discount added while the bill is closing
+  -- would otherwise read "still open" and change a closed bill's total.
+  PERFORM 1 FROM Reservation WHERE id_business = target_business AND id = target_reservation FOR UPDATE;
+
   IF EXISTS (SELECT 1 FROM Reservation
              WHERE id_business = target_business
                AND id = target_reservation
@@ -4186,6 +4394,11 @@ Trigger 1 — fn_recompute_reservation_is_paid_on_ledger
   Fires: AFTER INSERT OR UPDATE OR DELETE ON reservation_transaction FOR EACH ROW
   Target reservation = COALESCE(NEW.id_reservation, OLD.id_reservation)
   Target business    = COALESCE(NEW.id_business,    OLD.id_business)
+
+  -- LOCK BEFORE READ: lock the bill first, then add up in a new statement. A single UPDATE
+  -- with the SUM inside can add up with an old view while another transaction's refund or
+  -- write-off is committing, and leave is_paid wrong.
+  PERFORM 1 FROM Reservation WHERE id_business = target_business AND id = target_reservation FOR UPDATE;
 
   UPDATE Reservation
      SET is_paid = ( final_total
@@ -4551,11 +4764,17 @@ Valid transitions only:
   done       → shipping    (delivery only)
   done       → picked_up   (takeaway only)
   shipping   → delivered   (delivery only)
+  preparing  → cancelled   (cancel_online_order, staff only, with a reason)
+  done       → cancelled   (same)
 
 Rules:
   1. 'shipping' / 'delivered' are valid ONLY when order_type = 'delivery'.
   2. 'picked_up' is valid ONLY when order_type = 'takeaway'.
-  3. Status is a one-way street — no going backwards.
+  3. Status is a one-way street — no going backwards. 'cancelled', 'delivered' and
+     'picked_up' are final. Once an order is 'shipping' or handed over it can no longer be
+     cancelled.
+     Why 'cancelled' exists: without it, an approved order that staff cancel (the customer
+     phoned, the kitchen ran out) keeps showing "Preparing" in the customer's app forever.
   4. customer_order_tracking.status is a CACHE of the latest order_status row.
      On insert into order_status → trigger updates customer_order_tracking.status.
   5. Dine-in orders do NOT use this table (customer is at the table; waiter handles it).

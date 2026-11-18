@@ -6,5 +6,8 @@
 -- INPUTS:    each argument: what it means, allowed values.
 -- OUTPUT:    what it returns.
 -- TABLES:    every table it reads or writes, and how.
+-- LOCKS:     every row it locks before reading (FOR UPDATE / unique / compare-and-set), in
+--            lock order. "none" only if it writes nothing that depends on another value.
+--            See LOCK BEFORE READ (CLAUDE.md section 2, rule 8).
 -- CALLED BY: which pages / logic hooks call it.
 -- ERRORS:    every error it raises, and when.

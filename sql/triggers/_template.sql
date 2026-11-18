@@ -6,4 +6,7 @@
 -- KIND:     GUARD (raises on a rule violation) or COMPUTE (only recomputes cached values).
 -- ATTACHED: trg_name ON table_name — BEFORE/AFTER INSERT/UPDATE/DELETE, FOR EACH ROW/STATEMENT.
 -- TABLES:   every table it reads or writes.
+-- LOCKS:    every row it locks before reading, in lock order. "none" only if it writes
+--           nothing that depends on another value. See LOCK BEFORE READ (CLAUDE.md
+--           section 2, rule 8).
 -- ERRORS:   every error it raises, and when.

@@ -57,6 +57,11 @@ Reference notes that already exist (read when the task touches their area):
 
 If these notes disagree with this file, this file wins. Tell the owner about the disagreement.
 
+**`parked/`** holds designs the owner set aside on purpose (e.g. `parked/stock-count.md`).
+They are NOT part of the app: never build, use or copy from them, and never treat them as a
+source of truth. Mention a parked design only when a real need it solves comes up, and then
+ask the owner before using it.
+
 ---
 
 ## 1. Folder structure
@@ -270,6 +275,18 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
    CHAT RULE), because the point is that the conversation does not survive the evening.
 7. Only the source of truth accepts writes. The mirror accepts writes only from sync. Exceptions:
    the cloud-only tables above.
+8. **LOCK BEFORE READ — strict, no exceptions.** Every INSERT or UPDATE whose result depends
+   on another value in the database (a status, total, balance, stock level, counter, "is the
+   bill still open", "does it already exist") locks what it depends on **before** reading it,
+   in the same transaction: `SELECT … FOR UPDATE` on the row, or on the one parent row every
+   writer of that group locks; a UNIQUE constraint for "only one may exist"; or a one-statement
+   compare-and-set (`UPDATE … WHERE status = 'pending'`). Locks are always taken in the same
+   order (business lock → business_customer → bill → order tracking → batch → product →
+   invoice → supplier summary → business summary; see the design notes). It applies in both
+   modes, and every function and trigger file lists what it locks (`LOCKS:` in its header).
+   Why: without it, two actions at the same second both act on the old value: two cashiers
+   sell the last can, a refund lands on a closing bill, an order is marked "done" twice.
+   Full rule: design notes, LOCK BEFORE READ RULE.
 
 ### Installation and pairing
 
@@ -575,6 +592,7 @@ know without watching the screen.
 |---|---|---|
 | A customer places an online order (new row in `reservation_order_pending`) | Staff of that business | cloud |
 | An order is done (new `order_status` row with status `done`) | The customer who ordered, and staff | cloud |
+| Staff cancel an approved order (new `order_status` row `cancelled`, with the reason) | The customer who ordered | cloud |
 
 - Sending goes through a `PushService` interface (section 5), never called from views.
 - Push subscriptions are stored in a table that is defined in `sql/` first (section 4).
@@ -633,6 +651,8 @@ Stop, show the owner both, and ask which is correct. Then fix every place.
 
 - [ ] SQL changed first, and the table header (fields, relationships, triggers, functions) matches the code.
 - [ ] Every database change has a new numbered migration; no old migration was edited.
+- [ ] Every insert/update that depends on another value locks it first (LOCK BEFORE READ), and
+      its file's `LOCKS:` line says what it locks.
 - [ ] Logic, view and style are still in separate files; views have no data access.
 - [ ] Services used only through interfaces + `useServices()`.
 - [ ] Desktop, tablet and phone views all updated and checked; LTR and RTL both work.
