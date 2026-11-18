@@ -140,20 +140,33 @@ WRITE-FLOW RULE:
                               with id_reservation_order = the reservation_order row just inserted.
                               reservation_order.price_buy := pf.cost_base (always base currency).
                               product.item_left is updated by trigger, not by the function.
-                              When called from a pending approval: copies id_customer from the
-                              pending row into reservation_order.id_customer (id_staff stays NULL),
-                              and sets id_reservation_order_pending on the parent row.
-                              Bill for a new online order (pending id_reservation is empty):
-                                the app sends the pending ids of all lines with the same
-                                order_group (it already reads them from the cloud to show the
-                                order). If a reservation_order exists whose
-                                id_reservation_order_pending is one of them, use its
-                                id_reservation. Otherwise create the bill: a new Reservation
-                                with order_type from the pending row, and for delivery /
-                                takeaway a customer_order_tracking row (id_customer from the
-                                pending row; delivery_phone / delivery_address copied as text
-                                from the pending row's id_contact / id_customer_location) plus
-                                its first order_status 'preparing'.
+                              When called from a pending approval: it NEVER reads
+                              reservation_order_pending, customer_contact or customer_location.
+                              It receives every value as an input, fetched from the cloud by the
+                              server just before the call (see reservation_order_pending,
+                              "Approval order", step 0):
+                                p_id_reservation_order_pending, p_id_product, p_quantity, p_note,
+                                p_order_type, p_id_customer, p_id_reservation (set only for a
+                                dine-in customer who joined a table), p_order_group_pending_ids
+                                (the pending ids of every line of the same checkout),
+                                p_delivery_phone, p_delivery_address (text).
+                              Why inputs and not a lookup: in hybrid mode this function runs in
+                              the LOCAL database, where reservation_order_pending is empty and
+                              customer_contact / customer_location do not exist (CUSTOMER ID
+                              RULE). A lookup finds nothing: no customer, no order type, no
+                              phone or address, so every online order would fail to approve.
+                              The same inputs are used in cloud mode, so there is one code path.
+                              It copies p_id_customer into reservation_order.id_customer
+                              (id_staff stays NULL), and sets id_reservation_order_pending on
+                              the parent row.
+                              Bill for a new online order (p_id_reservation is empty):
+                                If a reservation_order exists whose id_reservation_order_pending
+                                is one of p_order_group_pending_ids, use its id_reservation.
+                                Otherwise create the bill: a new Reservation with order_type =
+                                p_order_type, and for delivery / takeaway a
+                                customer_order_tracking row (id_customer = p_id_customer,
+                                delivery_phone = p_delivery_phone, delivery_address =
+                                p_delivery_address) plus its first order_status 'preparing'.
                                 Why: all lines of one checkout must land on one bill. The
                                 business lock (fn_block_on_lockdown) makes approvals run one
                                 at a time, so two waiters approving two lines of the same
@@ -1040,7 +1053,17 @@ reservation_order_pending:
   -- Why on the pending row: approval creates customer_order_tracking, which needs the
   -- phone and address for a delivery. Only the customer knows them, and the pending
   -- row is the only thing the customer writes.
--status (ENUM: 'pending', 'approved', 'rejected')   
+-delivery_phone    (varchar, nullable. The phone as text, copied from customer_contact by
+                    the cloud checkout function when the order is placed. Required when
+                    order_type = 'delivery'. The customer app never sends the text itself.)
+-delivery_address  (text, nullable. The address as one text (province, city, street, unit
+                    number), copied from customer_location by the cloud checkout function
+                    when the order is placed. Required when order_type = 'delivery'.)
+  -- Why copied at checkout and not looked up at approval: (1) approval then needs ONE
+  -- read (the pending rows) instead of three; (2) if the customer edits or deletes that
+  -- saved address while the order waits, the order still has the address it was placed
+  -- with, so approval never fails and the driver goes where the customer asked.
+-status (ENUM: 'pending', 'approved', 'rejected')
 -id_staff_approved (nullable. who approved or rejected)
 -approved_at       (timestamp, nullable. filled when status → 'approved' or 'rejected')
 -rejected_reason   (nullable. required when status = 'rejected')
@@ -1059,7 +1082,8 @@ CHECK (
 
 CHECK (
   order_type <> 'delivery'
-  OR (id_contact IS NOT NULL AND id_customer_location IS NOT NULL)
+  OR (id_contact IS NOT NULL AND id_customer_location IS NOT NULL
+      AND delivery_phone IS NOT NULL AND delivery_address IS NOT NULL)
 )   -- a delivery order must say where to deliver and whom to call
 
 -- Decision: pending orders have no timeout. If the restaurant is offline they wait;
@@ -1078,6 +1102,23 @@ Status rules:
 On approve: a real row is INSERTED into reservation_order (trigger or function).
 
 Approval order (Mode A):
+  0. FETCH: the waiter's tablet sends only "approve pending row X" to the local
+     server. The local server reads row X and every row with the same order_group
+     from the cloud, checks that each is still status = 'pending' and belongs to
+     this business, and passes their values (product, quantity, note, order_type,
+     id_customer, id_reservation, delivery_phone, delivery_address, the group's
+     pending ids) to place_order_line as inputs. If a row is no longer pending
+     (the customer cancelled it, or another waiter already handled it), nothing
+     is added and the waiter sees why.
+     Why: the pending row exists only on the cloud, and place_order_line runs in
+     the local database, which cannot read the cloud. The server is connected to
+     both, so it reads from the cloud and hands the values over. The tablet never
+     sends the values itself, so nobody can change the customer, dish or address
+     on the tablet. Why the database does not connect to the cloud itself: it would
+     wait on the internet while holding the business lock (every other cashier
+     would wait too), and it would need the cloud password inside the local
+     database (SYNC CREDENTIAL RULE).
+     In Mode B the cloud API does the same step, then calls the same function.
   1. LOCAL first: place_order_line adds the line to the bill, with
      id_reservation_order_pending = this pending row's id.
   2. CLOUD second: set this pending row to status='approved'.
@@ -1291,11 +1332,12 @@ customer_order_tracking:
 -id_customer (Customer.id of the Customer who placed the online order. NO FOREIGN KEY, see CUSTOMER ID RULE.)
   -- Not nullable: online orders are always placed by a registered customer.
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
--delivery_phone    (varchar, nullable. The phone to call, copied as text from
-                    customer_contact when the order is approved. Required for delivery.)
--delivery_address  (text, nullable. The delivery address, copied as one text from
-                    customer_location (province, city, street, unit number) when the
-                    order is approved. Required for delivery.)
+-delivery_phone    (varchar, nullable. The phone to call. Copied at approval from the pending
+                    row's delivery_phone (itself copied from customer_contact at checkout),
+                    passed in by the server as p_delivery_phone. Required for delivery.)
+-delivery_address  (text, nullable. The delivery address. Copied at approval from the pending
+                    row's delivery_address (itself copied from customer_location at checkout),
+                    passed in by the server as p_delivery_address. Required for delivery.)
   -- Nullable: only delivery orders need them; takeaway does not (see CHECK below).
   -- Why text and not ids (customer_contact.id / customer_location.id): those rows live
   -- only on the cloud, so the local server could never read them and the ticket printed
