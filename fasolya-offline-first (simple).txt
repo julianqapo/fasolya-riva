@@ -222,7 +222,7 @@ WRITE-FLOW RULE:
                                 4. set all reservation_order.is_done = true
                                    WHERE id_reservation = ? AND is_deleted = false
                                    (deleted lines are not "done" — they were cancelled)
-                                5. Mode B: set all join_table.is_discharged = true for this reservation, and close or reopen this bill's gift wishes (GIFT WISH RULE step 5). Mode A: do NOT touch join_table here (the local table is empty, join_table is cloud-created); the sync worker discharges the rows on the cloud, see JOIN TABLE OWNERSHIP RULE.
+                                5. Mode B: set all join_table.is_discharged = true for this reservation, and close or reopen this bill's gift wishes (GIFT WISH RULE step 5), and delete the chats of its customers (CUSTOMER CHAT RULE step 6). Mode A: do NOT touch join_table here (the local table is empty, join_table is cloud-created); the sync worker discharges the rows on the cloud, see JOIN TABLE OWNERSHIP RULE.
                                 6. insert Log row
                               Either the whole bill closes correctly, or nothing changes.
                               App calls close_bill (NOT discharge_reservation) when the customer leaves.
@@ -1428,7 +1428,7 @@ Note:  id_table_restaurant is not on this table on purpose.
 # those who join a table at a restaurant or place an online order, (if in person, for restaurant business type, it will be used as table join)
 I think this table will only be used for dine-in and there is no need to include delivery in it, let us discuss.
 Maybe activate realtime database for this table
-activate realtime. JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The local copy of the table exists but stays empty. The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, close_bill does this directly on the cloud. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which sets is_discharged = true and discharged_at = now() on that reservation's join_table rows, and closes or reopens that bill's gift wishes (GIFT WISH RULE step 5). The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
+activate realtime. JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The local copy of the table exists but stays empty. The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, close_bill does this directly on the cloud. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which sets is_discharged = true and discharged_at = now() on that reservation's join_table rows, and closes or reopens that bill's gift wishes (GIFT WISH RULE step 5), and deletes the chats of its customers (CUSTOMER CHAT RULE step 6). The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
 why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
 join_table:
 -id
@@ -1479,6 +1479,96 @@ UNIQUE (id_business, id_customer) WHERE is_discharged = false
   -- then insert the new row.
 
 --------------
+
+CUSTOMER CHAT RULE (closed decision, restaurant business type only):
+  Customers in the same restaurant can chat one to one. There is no group chat.
+  "In the restaurant" = an open join (join_table.is_discharged = false) on an open bill of
+  this business, same as the GIFT WISH RULE.
+
+  WHERE IT LIVES: the three tables below exist only on the cloud. They exist on both servers
+  (schema identical) but the local copy stays empty, they never enter sync_queue, and no
+  business can read them: no RLS policy for staff, owners or sync accounts, and the local
+  server never reads them. Only the two customers in a chat can read it.
+  Why: these are private conversations between customers; the business has no reason to see
+  them. (The developer's admin access to the cloud database can technically reach any table;
+  the app never shows chats to anyone else.)
+
+  1. WHO CAN BE ASKED — list_people_here(p_id_business): for a caller with an open join here,
+     returns the nickname and table number of the other customers here who have a nickname.
+     Never their id, name, phone or email. A customer without a nickname is not listed.
+     Customers blocked by the caller, or who blocked the caller, are not listed.
+  2. REQUEST — request_chat(p_id_business, <the person picked from the list>): creates a
+     customer_chat row with status 'requested'. Refused when: either one has blocked the
+     other (the caller sees only "this person isn't available for chat"); a chat between the
+     two already exists here; or the other person already declined the caller during this
+     visit. No message can be sent yet.
+  3. ANSWER — the receiver accepts (status 'accepted') or declines (status 'declined').
+     Only after 'accepted' can either of them send a message.
+  4. MESSAGES — send_chat_message(p_id_customer_chat, p_body): only a participant, only on an
+     accepted chat, only while both still have an open join here. Text only, 1–1000
+     characters. New messages reach the other person live (Supabase Realtime, protected by
+     the same RLS).
+  5. BLOCK — block_customer: the blocker picks someone from the list or from an open chat.
+     Saved in customer_block. Any chat between the two is deleted at once, and neither can
+     request a chat with the other again, in any restaurant, until the blocker unblocks them.
+     The blocked person is not told. The blocker's settings list blocked people by nickname
+     so they can unblock.
+     Why it lasts beyond the visit: blocking is for someone you do not want to hear from;
+     if it ended with the bill, the same person could ask again on the next visit.
+  6. DELETED WHEN THE BILL CLOSES — when a customer's join is discharged (they leave, or the
+     bill closes), every chat they are in, with all its messages, is DELETED for good, in the
+     same cloud step that discharges the join (fn_discharge_join_tables in Mode A, close_bill
+     in Mode B). customer_block rows are kept.
+     This is a deliberate exception to the soft-delete rule: these rows are hard-deleted,
+     because the point is that the conversation does not survive the evening.
+  All customer actions go through the cloud API with id_customer = auth.uid() (CUSTOMER FROM
+  LOGIN RULE). Chat message text is never written to system_error_log: a failed
+  send_chat_message logs the error without p_body (WHO LOGS A FAILED ACTION).
+
+customer_chat:
+-id
+-id_business
+-id_customer_requester   (uuid. Who asked. = auth.uid() of the caller.)
+-id_customer_receiver    (uuid. Who was asked.)
+-id_reservation_requester (the requester's open bill at the time of the request)
+-id_reservation_receiver  (the receiver's open bill at the time of the request)
+  -- Why the bills: step 6 deletes the chat when either of these bills closes.
+-status                  (ENUM: 'requested', 'accepted', 'declined')
+-created_at
+-answered_at             (timestamptz, nullable. When the receiver accepted or declined.)
+
+PRIMARY KEY (id_business, id)
+CHECK (id_customer_requester <> id_customer_receiver)
+UNIQUE (id_business, LEAST(id_customer_requester, id_customer_receiver),
+                     GREATEST(id_customer_requester, id_customer_receiver))
+  -- one chat per pair per restaurant, whoever asked first. A declined row stays until the
+  -- visit ends, which is what blocks asking the same person again that evening.
+No foreign keys to Customer (CUSTOMER ID RULE). Hard-deleted by step 6.
+
+customer_chat_message:
+-id
+-id_business
+-id_customer_chat
+-id_customer_sender  (uuid. = auth.uid() of the caller; must be one of the two participants.)
+-body                (text, NOT NULL, 1–1000 characters)
+-created_at
+
+PRIMARY KEY (id_business, id)
+FOREIGN KEY (id_business, id_customer_chat) REFERENCES customer_chat(id_business, id) ON DELETE CASCADE
+  -- deleting a chat deletes its messages.
+CHECK (char_length(body) BETWEEN 1 AND 1000)
+
+customer_block:
+-id
+-id_customer_blocker (uuid. Who blocked.)
+-id_customer_blocked (uuid. Who is blocked.)
+-created_at
+
+PRIMARY KEY (id)
+UNIQUE (id_customer_blocker, id_customer_blocked)
+CHECK (id_customer_blocker <> id_customer_blocked)
+  -- No id_business: a block applies in every restaurant. Not deleted when a bill closes;
+  -- removed only when the blocker unblocks (the one row a customer may delete).
 
 #who ordered the food
 customer_order_tracking:
@@ -3212,7 +3302,7 @@ ERROR LAYERS RULE (closed decision):
         id_staff or id_customer (from the login, never from the app),
         table_name, record_id (from the guard's DETAIL JSON, ERROR LAYERS RULE),
         error_code (the DETAIL code, else the SQLSTATE), error_message,
-        error_details = {"function": ..., "inputs": {...}} (never passwords, hashes or tokens).
+        error_details = {"function": ..., "inputs": {...}} (never passwords, hashes or tokens, and never customer chat text: p_body of send_chat_message is left out, CUSTOMER CHAT RULE).
     - Customer actions that write (checkout, join_reservation, adding a phone or address) go through the cloud API (a Supabase Edge Function), not straight from the phone to the database. Reading (menu, own orders) can stay direct.
       Why: an error from a direct call goes straight back to the phone and nothing is logged, and the phone cannot be allowed to write the log itself, because anyone could flood it with fake errors.
     - Severity: errors raised by the business guards (ERRCODE check_violation, e.g. overpay, insufficient stock, closed bill) are normal mistakes the cashier can fix → 'info' (counted, no alert). Every other error means something unexpected, probably a bug → 'critical' (alerts the admin).
@@ -3693,6 +3783,7 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
   sync_queue, business_sync
   reservation_order_pending   (see note below — realtime only)
   join_table                  (exists on both sides, but created ONLY by the cloud and never synced, see JOIN TABLE OWNERSHIP RULE)
+  customer_chat, customer_chat_message, customer_block   (exist on both sides, cloud only, never synced, see CUSTOMER CHAT RULE)
 
   These are the POS's own records. The cloud stores them verbatim so
   dashboards and the PWA can read them.
@@ -3703,6 +3794,7 @@ WHAT EXISTS ON BOTH SIDES (Mode A) — two categories
     - business_type, access_list   (fixed lists, seeded by migration on both sides)
     - Business            (written by registration and the migration script, see the enqueue exclusions)
     - join_table, reservation_order_pending, sync_queue, business_sync   (see their own rules)
+    - customer_chat, customer_chat_message, customer_block   (cloud only, local copy empty, never readable by any business; CUSTOMER CHAT RULE)
   Every other table in the list above is pushed. There are no separate categories.
 
   reservation_order_pending is special — not covered by any sync

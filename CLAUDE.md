@@ -248,6 +248,10 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
   which orders were accepted or rejected. Why: one writer per table, so it can never conflict.
 - Customer writes never touch money tables directly; they only go through this table.
 - `join_table` is also created only by the cloud (design notes: JOIN TABLE OWNERSHIP RULE).
+- Customer chat (`customer_chat`, `customer_chat_message`, `customer_block`) is cloud only,
+  never synced, and no business can read it: only the two customers in a chat. One to one,
+  starts with a request the other person accepts, restaurant only, deleted when the bill
+  closes; blocks last until the blocker removes them (design notes: CUSTOMER CHAT RULE).
 
 ### Database rules
 
@@ -260,7 +264,9 @@ Chosen at sign-up. It can change later, but only through the SYNC BARRIER (desig
 4. Each money or state operation is one stored function in one transaction. The app never inserts
    into ledger tables or sets status flags directly (design notes: WRITE-FLOW RULE).
 5. Cache columns are written only by their triggers.
-6. Hard deletes are blocked. Use soft delete.
+6. Hard deletes are blocked. Use soft delete. One deliberate exception: customer chats and
+   their messages are hard-deleted when the customer's bill closes (design notes: CUSTOMER
+   CHAT RULE), because the point is that the conversation does not survive the evening.
 7. Only the source of truth accepts writes. The mirror accepts writes only from sync. Exceptions:
    the cloud-only tables above.
 
