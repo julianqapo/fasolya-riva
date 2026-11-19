@@ -141,6 +141,35 @@ WRITE-FLOW RULE:
     record_expenditure        → insert Expenditure
     record_add_take_money     → insert add_take_money
     create_invoice            → lock business_invoice_counter FOR UPDATE, increment, insert Invoice
+    record_invoice_payment(id_invoice, type, amount, id_currency, exchange_rate, note)
+                              → insert invoice_transaction: type 'payment' (we pay the supplier),
+                                'refund' (the supplier gives money back) or 'write_off' (the
+                                supplier forgives the rest). Locks the Invoice first; the overpay
+                                trigger (every row that raises "paid") still applies; supplier
+                                and business summaries update through their triggers.
+    receive_stock(id_product, quantity, cost, source, id_invoice, expiry_date)
+                              → insert one product_finish batch: source 'purchase' (on that
+                                invoice) or 'production' (made in-house, no invoice). Stock and
+                                invoice totals update through the existing triggers.
+    set_discount(id_reservation or id_invoice, type, value) / remove_discount(same)
+                              → insert or update the one discount row of that bill / invoice, or
+                                delete it (allowed only while the bill is open, SOFT-DELETE
+                                RULE). The existing guards still block a closed bill.
+    set_product_price(id_product, price)
+                              → update (or first insert) the product's one product_price row,
+                                locked FOR UPDATE; the history row is written by its trigger.
+    set_exchange_rate(id_currency_from, id_currency_to, rate)
+                              → same pattern on exchange_rate; history by its trigger.
+    Every function in this list: one transaction, the staff permission check first (the
+    permission function next to access_permission), locks in the LOCK BEFORE READ order, a
+    Log row with the staff member, and the DETAIL error codes (ERROR LAYERS RULE).
+    MISSING FUNCTION RULE: if a screen needs to change money, stock, prices or rates and no
+    function in this list does it, the function is added to this list first. The app never
+    writes those tables directly.
+      Why: an older version had no function for paying a supplier. A screen that wrote
+      invoice_transaction directly would have no permission check and no Log row: a waiter
+      could record a 500,000 IQD supplier payment, the drawer would drop by 500,000, and
+      nobody could see who did it.
     record_damage(id_product, quantity, note)
                               → insert product_finish_movement (type='damaged'), taking the
                                 quantity from the non-expired batches in FEFO/FIFO order (same
