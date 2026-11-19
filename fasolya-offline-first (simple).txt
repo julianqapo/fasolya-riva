@@ -2669,7 +2669,7 @@ product_finish  (one row per batch. batch is either purchased from supplier or p
   # 'purchase'   → came from a supplier invoice, id_invoice is required
   # 'production' → made internally via product_prep, id_invoice is NULL
 -id_invoice (nullable. required when source='purchase', NULL when source='production')
--quantity      (NUMERIC(14,3), > 0, in Product.unit. batch size as received, immutable after insert)
+-quantity      (NUMERIC(14,3), > 0, in Product.unit. batch size as received, immutable after insert (trg_product_finish_lock_fields))
   -- Why decimal: stock such as chickpeas or oil is bought and used in fractions
   -- (12.5 kg, 0.75 l), and end-of-day consumption is an estimate like 2.5 kg.
 -item_left     (NUMERIC(14,3) cache, in Product.unit. NEVER written by the app.
@@ -2681,19 +2681,21 @@ product_finish  (one row per batch. batch is either purchased from supplier or p
                   - fn_product_finish_apply_movement (AFTER INSERT/UPDATE/DELETE
                     on product_finish_movement) recomputes on every movement
                 Also constrained by CHECK (item_left >= 0).)
--cost      (NATIVE currency, smallest unit, for ONE Product.unit. Locked at insert.
+-cost      (NATIVE currency, smallest unit, for ONE Product.unit. Locked at insert
+            (trg_product_finish_lock_fields).
             source='purchase'   → INVOICE currency (matches Invoice.total unit)
             source='production' → BASE currency (no invoice exists)
             The app enters it in the currency the supplier billed / the base
             currency for in-house production.)
--cost_base (BASE currency, smallest unit. Locked at insert.
+-cost_base (BASE currency, smallest unit. Locked at insert (trg_product_finish_lock_fields).
             source='purchase'   → fn_to_base(cost, invoice.exchange_rate,
                                   invoice_currency.decimal_places, base_decimal_places)
                                   (MONEY MATH RULE: exact decimals, rounded half away from zero)
             source='production' → = cost (already base smallest units)
             Written ONLY by fn_product_finish_set_cost_base (BEFORE INSERT).
             Consumed by reservation_order.price_buy and Invoice.total_base.)
--expiry_date
+-expiry_date (date, nullable. Can be corrected after saving; the product's stock
+              recalculates through fn_product_recompute_item_left.)
 
 
 PRIMARY KEY (id_business, id)
@@ -2728,6 +2730,28 @@ Trigger:
          USING ERRCODE = 'check_violation',
                HINT    = 'Batches with movements are historical. Adjust item_left via a reversal movement instead.';
     END IF;
+
+  trg_product_finish_lock_fields (BEFORE UPDATE ON product_finish)
+    Fires: WHEN (OLD.id_product IS DISTINCT FROM NEW.id_product
+                 OR OLD.source     IS DISTINCT FROM NEW.source
+                 OR OLD.id_invoice IS DISTINCT FROM NEW.id_invoice
+                 OR OLD.quantity   IS DISTINCT FROM NEW.quantity
+                 OR OLD.cost       IS DISTINCT FROM NEW.cost
+                 OR OLD.cost_base  IS DISTINCT FROM NEW.cost_base)
+    RAISE EXCEPTION
+      'batch %.%: product, source, invoice, quantity and cost cannot change after it is saved',
+      NEW.id_business, NEW.id
+      USING ERRCODE = 'check_violation',
+            DETAIL  = json_build_object('code','BATCH_LOCKED','table','product_finish','id',NEW.id)::text,
+            HINT    = 'Delete the batch while nothing was taken from it, then enter it again.';
+    -- item_left (its triggers) and expiry_date stay changeable: correcting a date is normal,
+    -- and fn_product_recompute_item_left recalculates the product's stock when it changes.
+    -- Why: item_left is recalculated only when stock moves, and cost_base only when the
+    -- batch is saved, so an edit would leave them wrong. Example: 10 kg of chickpeas typed
+    -- as 100 kg, 5 kg sold, then edited to 10 kg: the batch would still show 95 kg left
+    -- and the system would sell chickpeas that do not exist. A wrong batch is fixed by
+    -- deleting it while it has no movement (trg_product_finish_block_delete) and entering
+    -- it again.
 
 Triggers (two, both BEFORE INSERT, no ordering dependency):
 
@@ -3081,7 +3105,7 @@ Invoice:
 -exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Rate at invoice creation.
                 base major units per 1 invoice major unit. Set by create_invoice
                 from fn_current_rate; the app never sends it (EXCHANGE RATE RULE).
-                Locked at insert time, never changes. Used only to derive
+                Locked at insert time, never changes (trg_invoice_lock_fields). Used only to derive
                 the _base fields below.)
 -inv_num (invoice number starting from 1 for each id_business. Set ONLY by fn_invoice_assign_number,
          INVOICE NUMBER RULE; the app never sends it.)
@@ -3137,6 +3161,25 @@ No currency-match constraint on invoice_transaction.
 PRIMARY KEY (id_business, id)
 UNIQUE (id_business, inv_num)   -- belt-and-suspenders: DB rejects duplicates even if the app forgets
 
+Trigger:
+
+  trg_invoice_lock_fields (BEFORE UPDATE ON Invoice)
+    Fires: WHEN (OLD.id_supplier   IS DISTINCT FROM NEW.id_supplier
+                 OR OLD.id_currency   IS DISTINCT FROM NEW.id_currency
+                 OR OLD.exchange_rate IS DISTINCT FROM NEW.exchange_rate
+                 OR OLD.inv_num       IS DISTINCT FROM NEW.inv_num)
+    RAISE EXCEPTION
+      'invoice %.%: supplier, currency, rate and number cannot change after it is saved',
+      NEW.id_business, NEW.id
+      USING ERRCODE = 'check_violation',
+            DETAIL  = json_build_object('code','INVOICE_LOCKED','table','invoice','id',NEW.id)::text;
+    -- Why: the base totals are converted with the saved rate and the supplier balances
+    -- are kept per supplier and currency, and nothing recalculates them for these
+    -- changes. Example: moving a 500,000 IQD invoice to another supplier would leave the
+    -- first supplier still owed 500,000 and the second owed nothing. A wrong invoice is
+    -- left empty (its batches deleted while nothing was taken from them, its payments
+    -- cancelled) and entered again.
+
 
 Triggers (two triggers, one function):
 
@@ -3160,7 +3203,8 @@ Triggers (two triggers, one function):
                   OR OLD.id_invoice IS DISTINCT FROM NEW.id_invoice
                 )
               )
-    New batch attached to invoice, batch removed, or batch fields changed.
+    New batch attached to invoice, or batch removed. (Its quantity, cost and invoice can
+    no longer change after saving: trg_product_finish_lock_fields.)
     A pure sale only changes item_left → recompute gives the same total →
     the WHEN guard on fn_invoice_recompute_final_total short-circuits.
 
@@ -3819,7 +3863,8 @@ ERROR LAYERS RULE (closed decision):
   (a local server that is no longer the business's active one, ONE ACTIVE SERVER RULE),
   TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE),
   PRODUCT_UNAVAILABLE (a removed or inactive product), PRICE_MISSING (no price set),
-  COST_MISSING (a prepared product with no cost row; all three from place_order_line). A new
+  COST_MISSING (a prepared product with no cost row; all three from place_order_line),
+  BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
   get one when their file is written in sql/; until then the server shows a generic
