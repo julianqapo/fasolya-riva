@@ -259,6 +259,16 @@ WRITE-FLOW RULE:
     status that nobody notices until the money does not add up.
 
     Required functions:
+    open_bill(id_place, order_type)
+                              → opens a bill (Reservation) for a table, room or counter spot,
+                                or with id_place NULL for a bill with no place (takeaway, a
+                                retailer's checkout). Refuses a place that is removed or
+                                'not_available'. If the place already has an open bill, it
+                                returns that bill instead of opening a second one: INSERT ...
+                                ON CONFLICT on Reservation's one-open-bill-per-place rule DO
+                                NOTHING, then it reads the open bill. So two waiters opening
+                                table 5 at the same moment both land on one bill. Online
+                                orders get their bill from approve_online_order instead.
     record_payment(id_reservation, amount, id_currency, payment_method, change_amount,
                    change_id_currency, tip_amount, keep_change, note)
                               → insert reservation_transaction type 'payment'. Change given
@@ -1076,6 +1086,7 @@ place:
   # 'reserved' and 'checked out' are NOT stored here — they are DERIVED:
   #   reserved  → EXISTS (booking WHERE id_place=? AND status='pending' AND booked_for >= now())
   #   seated    → EXISTS (Reservation WHERE id_place=? AND is_discharged=false)
+  #               (at most one such bill: the one-open-bill-per-place rule on Reservation)
   # The UI shows both by joining bookings/reservations, never by reading this column.
 -is_deleted (boolean, NOT NULL, default false. true = the table or room was removed for good;
             it is no longer shown. SOFT-DELETE RULE: old bills and bookings still point to it.)
@@ -1173,6 +1184,12 @@ Reservation:
   -- the "new synced column is nullable or has a DEFAULT" rule.
 
 PRIMARY KEY (id_business, id)
+
+UNIQUE (id_business, id_place) WHERE is_discharged = false AND id_place IS NOT NULL
+  -- one open bill per table, room or counter spot; open_bill relies on it.
+  -- Why: two waiters opening table 5 at the same moment would create two bills. Dishes go
+  -- on both, the cashier closes one, and the other one's food is never paid. Bills with no
+  -- place (takeaway, delivery, a retailer's checkout) are not limited.
 
 Trigger:
 
@@ -1994,7 +2011,7 @@ join_table:
 PRIMARY KEY (id_business, id)
 
 HOW A CUSTOMER JOINS A BILL:
-  1. The first customer asks a waiter. The waiter opens the bill (Reservation) for the table.
+  1. The first customer asks a waiter. The waiter opens the bill for the table (open_bill).
   2. On the waiter's tablet the bill has a QR icon. It shows a QR code for
      go.fasolya.com/<organization_slug>/join/<id_reservation>/<join_token>.
   3. The customer scans it and logs in. join_reservation creates their join_table row.
@@ -5416,7 +5433,7 @@ RULE 1: booking is a calendar. Reservation is a bill. They are unrelated.
 
 RULE 2: booking NEVER has id_reservation. No FK between them. Do not add one.
 
-RULE 3: When a booked customer arrives, staff insert a normal Reservation.
+RULE 3: When a booked customer arrives, staff open a normal bill (open_bill).
         The booking is marked status='arrived' and that's the end of it.
         No link, no merge, no automation.
 
