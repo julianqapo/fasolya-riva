@@ -213,7 +213,8 @@ WRITE-FLOW RULE:
     cancel_transaction        → insert reversal row (the trigger copies currency, rate and staff
                                 from the original, see REVERSAL RULE) + insert a Log row with
                                 id_staff = the staff member who pressed cancel
-    record_expenditure        → insert Expenditure
+    record_expenditure        → insert Expenditure (never for a supplier's invoice: that is
+                                record_invoice_payment, see Expenditure)
     record_add_take_money     → insert add_take_money
     register_business         → creates a business and its base currency in one transaction
                                 (BUSINESS REGISTRATION RULE, next to the Business table)
@@ -3252,9 +3253,19 @@ Expenditure:
 -amount_in_base_currency (BASE currency, smallest unit. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
 -id_staff (who recorded this expenditure)
 -id_staff_receiver (nullable. fill it if the money went to an employee)
--id_supplier (nullable. fill it if the money went to a supplier)
 -id_reversed_transaction (nullable. if this row cancels a mistake, points to the original)
--recipient_name (for anyone who is not in the system)
+-recipient_name (for anyone who is not staff, e.g. a plumber, or a supplier paid for something
+                 that is on no invoice, such as a delivery fee)
+  -- No id_supplier here (closed decision): paying a supplier's invoice always goes through
+  -- record_invoice_payment, the only path that lowers what is owed
+  -- (business_supplier_summary.total_due). The expense screen says: "Paying a supplier for
+  -- an invoice? Use Pay invoice."
+  -- Why: an expense to a supplier takes the cash out of the drawer but leaves the invoice
+  -- owed. Example: invoice #12 is 50,000 IQD; the cashier pays it as an expense, the invoice
+  -- still shows 50,000 owed, and the owner pays it again a week later: 100,000 for a
+  -- 50,000 invoice.
+  -- (Replaced: an older version had id_supplier on expenses. It was removed before any
+  -- database was built, so no migration removes a column.)
 -note
 -created_at
 
@@ -3286,8 +3297,8 @@ CHECK (
   -- amount and amount_in_base_currency always carry the same sign, as on the other money
   -- ledgers.
 
-CHECK (id_staff_receiver IS NOT NULL OR id_supplier IS NOT NULL OR recipient_name IS NOT NULL)
-CHECK (NOT (id_staff_receiver IS NOT NULL AND id_supplier IS NOT NULL))
+CHECK (id_staff_receiver IS NOT NULL OR recipient_name IS NOT NULL)
+  -- every expense says who got the money: an employee, or a named person.
 
 UPDATE and DELETE are blocked by trg_expenditure_immutable → fn_raise_immutable.
 Corrections are new rows with id_reversed_transaction set.
@@ -5178,7 +5189,7 @@ BEFORE INSERT on Expenditure, if id_reversed_transaction is set:
   look up original row
   reject if original is itself a reversal
   overwrite id_business, id_expenditure_type, id_currency, exchange_rate, id_staff,
-          id_staff_receiver, id_supplier, recipient_name from original
+          id_staff_receiver, recipient_name from original
   set amount = original.amount × -1
   set amount_in_base_currency = original.amount_in_base_currency × -1
   (REVERSAL RULE below)
