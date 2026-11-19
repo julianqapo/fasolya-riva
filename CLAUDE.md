@@ -100,6 +100,8 @@ changed and deployed without risking the other.
     who signs up on `restaurant.fasolya.com` gets a restaurant business; there is no "choose
     your type" step. Why: the owner already chose by coming to that address, and the type can
     never change afterwards, so asking again could only lead to a wrong choice.
+  - Sign-up cannot finish without choosing the business's **base currency**, even for a business
+    that uses only one currency; the step explains why (design notes: BUSINESS REGISTRATION RULE).
   - Wrong address: a user whose business is another type is sent to their own type's address after
     logging in. A business's type never changes, so nobody ever has to move.
   - Logins are separate per address. Fine: a business has exactly one type. An owner with a

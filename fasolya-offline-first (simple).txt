@@ -140,6 +140,8 @@ WRITE-FLOW RULE:
                                 id_staff = the staff member who pressed cancel
     record_expenditure        → insert Expenditure
     record_add_take_money     → insert add_take_money
+    register_business         → creates a business and its base currency in one transaction
+                                (BUSINESS REGISTRATION RULE, next to the Business table)
     create_invoice            → lock business_invoice_counter FOR UPDATE, increment, insert Invoice
     record_invoice_payment(id_invoice, type, amount, id_currency, exchange_rate, note)
                               → insert invoice_transaction: type 'payment' (we pay the supplier),
@@ -432,7 +434,8 @@ Business:
                    from a list. Immutable after creation — a business cannot
                    change its type; see trigger below.)
 -sync_type (ENUM: 'cloud', 'hybrid', NOT NULL, default 'hybrid'.
-            Set at registration by the signup form's mode selector.
+            Set at registration from the sign-up form's mode selector
+            (register_business, BUSINESS REGISTRATION RULE).
             'hybrid'  → Mode A. Local server is the source of truth.
             'cloud'   → Mode B. Cloud Postgres is the source of truth.
             CAN be changed later, but only by the two switch procedures:
@@ -527,41 +530,48 @@ UNIQUE (email)
 
 
 
-Note — Business registration flow:
-  Inserting a Business row fires two triggers in one transaction:
-
-  1. (removed) Staff no longer has an email, so there is no cross-table email check. 
-  Business.email is protected by UNIQUE (email) above. A duplicate gives a normal unique-violation error, which the app shows as "this email is already registered".
-
-  2. trg_business_create_owner_staff  (AFTER INSERT)
-     Inserts the owner's Staff row:
-       id_business   = NEW.id
-
-       username      = NULL
-       password_hash = NULL
-       is_admin      = true
-       is_active     = true
-       is_deleted    = false
-     This is the ONLY place is_admin is set to true. The owner logs
-     in via Supabase Auth with Business.email (his Staff row has no email), and can set a POS username and password in settings to work offline. Every other
-     staff row default is_admin = false.
-
-  3. trg_business_create_invoice_counter  (AFTER INSERT)
-     Inserts the initial invoice counter row:
-       INSERT INTO business_invoice_counter (id, counter)
-       VALUES (NEW.id, 0)
-       ON CONFLICT (id) DO NOTHING
-     Reason: fn_invoice_assign_number (BEFORE INSERT on Invoice)
-     does ON CONFLICT DO NOTHING on the first invoice to bootstrap
-     the counter, but bootstrapping here is cleaner — the counter
-     exists the moment the business exists, so any code that reads
-     it (dashboards, reconciliation, admin tools) never has to deal
-     with a missing row. ON CONFLICT DO NOTHING keeps it idempotent
-     and safe against re-runs.
-  If either trigger raises, the whole transaction rolls back: no
-  business, no staff, no business_summary, no default currency.
-  The app never inserts into Business directly without going through
-  these two triggers.
+BUSINESS REGISTRATION RULE (closed decision): a business is created ONLY by the cloud function
+register_business(p_name, p_email, p_organization_slug, p_timezone, p_sync_type,
+p_base_currency), called by the sign-up page on <type>.fasolya.com, in ONE transaction. The
+business type comes from the address, never from an input (CLAUDE.md section 1).
+  1. Insert the Business row. Three AFTER INSERT triggers then create:
+     a. trg_business_create_owner_staff: the owner's Staff row
+          id_business = NEW.id, username = NULL, password_hash = NULL,
+          is_admin = true, is_active = true, is_deleted = false.
+        This is the ONLY place is_admin is set to true. The owner logs in via Supabase Auth
+        with Business.email (his Staff row has no email), and can set a POS username and
+        password in settings to work offline. Every other staff row has is_admin = false.
+     b. trg_business_create_invoice_counter: the invoice counter
+          INSERT INTO business_invoice_counter (id, counter) VALUES (NEW.id, 0)
+          ON CONFLICT (id) DO NOTHING
+        Why here: the counter exists the moment the business exists, so any code that reads
+        it (dashboards, reconciliation, admin tools) never meets a missing row.
+     c. trg_business_create_sync_state: the business_sync row (see business_sync below).
+  2. Insert the BASE CURRENCY the owner chose (p_base_currency: code, symbol, decimal places,
+     is_base = true). Its trigger trg_currency_create_summaries creates the business_summary
+     row.
+  If any step fails, nothing is saved: no business, no staff, no counter, no business_sync,
+  no currency, no business_summary.
+  A duplicate email is refused by UNIQUE (email) above; the app shows "this email is already
+  registered".
+  BASE CURRENCY IS A REQUIRED SIGN-UP STEP (closed decision): the sign-up page has a step
+  "Your base currency". Its "Create my business" button stays disabled until a currency is
+  chosen, and the owner stays on that step, with this explanation shown, until they choose:
+    "This is the currency your whole business is counted in: prices, totals, profit and every
+     report. Even if you only ever use one currency, you must choose it now. Every sale,
+     payment and cost is saved in this currency; if you later accept another currency (for
+     example US dollars), the app converts it into your base currency, so all your numbers
+     always add up. You cannot change it after your first sale or purchase, because all your
+     past numbers are saved in it (trg_currency_lock_base). Choose the currency you keep your
+     accounts in."
+  (The text goes into the sign-up page's four translation files and its help entry.)
+  Why inside sign-up, not a page after it: if the business were created first and the currency
+  asked for later, an owner who closed the browser in between would have a business with no
+  base currency, and its first sale would fail (every payment trigger looks up the base
+  currency). Inside one transaction that moment can never exist.
+  Why this note was rewritten: an older version said "fires two triggers", left out
+  business_sync and never said who creates the base currency, so a sign-up built from it
+  could not make a single sale.
 
 ------
 
@@ -3271,7 +3281,7 @@ UNIQUE (id_business) WHERE is_base = true  -- at most one base per business
 Note: each business owns its own currency rows. Two businesses can both
 define 'IQD' — they are separate rows. is_base marks this business's
 base currency (exactly one, enforced by the partial unique index + the
-registration flow inserting the first currency with is_base = true).
+register_business inserting the base currency with is_base = true, BUSINESS REGISTRATION RULE).
 Every FK that says "id_currency" is composite: (id_business, id_currency)
 REFERENCES currency(id_business, id).
 This table replaces business_currency entirely — it no longer exists.
