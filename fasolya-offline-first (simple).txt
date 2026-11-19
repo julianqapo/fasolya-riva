@@ -225,9 +225,15 @@ WRITE-FLOW RULE:
                                    so a payment or a status tap at the same moment waits.
                                 1. Refuse unless the tracking status is 'preparing' or 'done'
                                    (too late once it is shipping or handed over).
-                                2. Refuse with REFUND_FIRST if the bill has any payment
-                                   (SUM of 'payment' rows > 0): money must be refunded first,
-                                   as a normal refund row.
+                                2. Refuse with REFUND_FIRST if the bill is still paid at all:
+                                   SUM(amount_in_base_currency) of its 'payment', 'refund',
+                                   'write_off' and 'debt' rows (cancellation rows included)
+                                   > 0, the same "paid" formula as everywhere else. Money must
+                                   be refunded first, as a normal refund row.
+                                   Why not payments only: after a correct refund the payments
+                                   alone are still > 0, so the order (paid 30,000, refunded
+                                   30,000) could never be cancelled and would show "Preparing"
+                                   on the customer's phone forever.
                                 3. cancel_order_line for every active parent line of the bill
                                    (stock returns to its batches).
                                 4. Insert order_status 'cancelled' with cancel_reason = reason
@@ -3332,7 +3338,7 @@ ERROR LAYERS RULE (closed decision):
   Why: a fixed key is needed to translate, and the row is needed to debug; reading them from
   the English message text would break whenever a message is reworded.
   Codes in use: OVERPAY, DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED, MAX_IMAGES,
-  REFUND_FIRST (cancel_online_order on a bill that has a payment),
+  REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
