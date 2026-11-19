@@ -361,20 +361,34 @@ WRITE-FLOW RULE:
                                 syncs and keeps item_left correct; consumption is just one more
                                 reason stock leaves.
     cancel_movement           → insert product_finish_movement (reversal row, id_reversed_movement set)
-    cancel_order_line         → (called once per PARENT line, never one UPDATE across a whole bill.
+    cancel_order_line(id_reservation_order, is_wasted)
+                              → (called once per PARENT line, never one UPDATE across a whole bill.
                                 Why: the cancel trigger blocks cancelling a split child line
                                 directly; an UPDATE that cancels all lines of a bill at once
                                 includes the children and the whole update fails. The parent's
                                 trigger cancels its children itself.)
                                 UPDATE reservation_order SET is_deleted = true,
-                                deleted_by_staff = ?, WHERE id_business = ? AND id = ?
+                                is_wasted = ?, deleted_by_staff = ?
+                                WHERE id_business = ? AND id = ?
                                 (trg_reservation_order_soft_delete reverses the sold
-                                movement; fn_reservation_recompute_totals recomputes the
+                                movement, and for a wasted line records the damage;
+                                fn_reservation_recompute_totals recomputes the
                                 totals and fn_reservation_set_is_paid the paid flag,
                                 automatically.
+                                WASTED LINE RULE (closed decision): staff choose when they
+                                cancel. "Put back in stock" (is_wasted = false): the item was
+                                not used, the sold movement is reversed and the stock goes
+                                back. "Wasted" (is_wasted = true): it was opened, cooked or
+                                served; the line still leaves the bill and the sold movement
+                                is still reversed, but in the same step a 'damaged' movement
+                                of the same quantity is recorded on the same batch, so the
+                                stock stays out and reports show a loss, not a sale.
+                                Why: a can of cola that was opened and poured, then
+                                cancelled, would otherwise go back into stock, and the
+                                system would show one more can than the fridge holds.
                                 Never call DELETE and never call cancel_movement on a
                                 sold movement separately — that would double-reverse.)
-    cancel_online_order(id_customer_order_tracking, reason)
+    cancel_online_order(id_customer_order_tracking, reason, is_wasted)
                               → staff cancel an approved delivery / takeaway order (the customer
                                 phoned, the kitchen ran out). One transaction:
                                 0. LOCK BEFORE READ: lock the Reservation, then its
@@ -391,8 +405,10 @@ WRITE-FLOW RULE:
                                    alone are still > 0, so the order (paid 30,000, refunded
                                    30,000) could never be cancelled and would show "Preparing"
                                    on the customer's phone forever.
-                                3. cancel_order_line for every active parent line of the bill
-                                   (stock returns to its batches).
+                                3. cancel_order_line(line, is_wasted) for every active parent
+                                   line of the bill: stock returns to its batches, unless
+                                   is_wasted (WASTED LINE RULE). The screen suggests "Wasted"
+                                   when the order is already 'done' (ready).
                                 4. Insert order_status 'cancelled' with cancel_reason = reason
                                    (the customer sees it and gets a push).
                                 5. close_bill for that bill (nothing is left to pay).
@@ -1732,7 +1748,8 @@ Approval order (Mode A):
        UPDATE ... SET status = 'approved', ... WHERE id = X AND status = 'pending';
      If 0 rows changed for a line because the customer cancelled between step 0 and now
      (status 'cancelled'), the local server immediately cancels the line it just added
-     (cancel_order_line, stock returns) and tells the waiter "the customer cancelled just
+     (cancel_order_line with is_wasted = false: nothing was cooked yet, so stock returns)
+     and tells the waiter "the customer cancelled just
      now". If 0 rows changed because it is already 'approved' (a repeated approval), that
      is fine: nothing to do.
      Why: without the condition, a dish the customer cancelled a second earlier would be
@@ -1869,6 +1886,10 @@ reservation_order:
               calls cancel_order_line.)
 -deleted_at  (timestamp, nullable. Stamped automatically by
               trg_reservation_order_soft_delete when is_deleted flips to true.)
+-is_wasted   (boolean, NOT NULL, default false. Set only by cancel_order_line, together
+              with is_deleted, when staff choose "Wasted": the item was opened, cooked or
+              served, so its stock is not returned (WASTED LINE RULE). Reports use it to
+              show what cancelled orders cost.)
 -deleted_by_staff (nullable. FK → Staff. who cancelled the line. NULL if the
                    system cancelled it.)
 -id_reservation_order_pending (nullable. The reservation_order_pending.id this line was
@@ -1903,6 +1924,9 @@ CHECK (
   OR
   (id_product_prep IS NULL AND id_product_finish IS NOT NULL)
 )   -- exactly one: prepared product OR finished product, never both, never neither
+
+CHECK (is_wasted = false OR is_deleted = true)
+  -- only a cancelled line can be wasted (WASTED LINE RULE).
 
 Triggers:
 
@@ -1946,6 +1970,7 @@ Triggers:
     IF NEW.parent_order_id IS NULL THEN
       UPDATE reservation_order
          SET is_deleted       = true,
+             is_wasted        = NEW.is_wasted,
              deleted_by_staff = NEW.deleted_by_staff
        WHERE id_business      = NEW.id_business
          AND parent_order_id  = NEW.id
@@ -1974,11 +1999,21 @@ Triggers:
         VALUES
           (NEW.id_business, m.id_product_finish, 'sold', -m.quantity, NULL,
            m.id, NEW.id, 'auto-reversal: order line cancelled');
+        IF NEW.is_wasted THEN
+          -- WASTED LINE RULE: the item was used, so it stays out of stock as damage.
+          INSERT INTO product_finish_movement
+            (id_business, id_product_finish, type, quantity, id_staff, note)
+          VALUES
+            (NEW.id_business, m.id_product_finish, 'damaged', m.quantity,
+             NEW.deleted_by_staff, 'wasted: order line cancelled');
+        END IF;
       END LOOP;
 
     -- Each reversal INSERT fires fn_product_finish_apply_movement which
     -- restores product_finish.item_left, cascading to
-    -- fn_product_recompute_item_left to restore product.item_left.
+    -- fn_product_recompute_item_left to restore product.item_left. For a
+    -- wasted line the damaged movement then takes the same quantity out again,
+    -- so the batch ends where it was; it can never go below zero.
 
     NEW.deleted_at := now();
     RETURN NEW;
@@ -2734,7 +2769,8 @@ product_finish_movement  (immutable ledger: rows are never edited or deleted, co
                             finished products (chickpeas, oil), nobody measures how
                             much each dish used, so stock would never go down for
                             them. The end-of-day estimate takes it out of stock.
-    damaged               = broken / lost / spilled inside the business
+    damaged               = broken / lost / spilled inside the business, or a cancelled
+                            order line that was already used (WASTED LINE RULE)
     returned_to_supplier  = given back to supplier; reduces what we owe on the invoice
     write_off             = expired / thrown away; no supplier credit
 -quantity (NUMERIC(14,3), never 0, in Product.unit. Normal rows are positive; reversal rows are negative)
@@ -2788,6 +2824,8 @@ Purpose:
 Who writes it:
   place_order_line          → type='sold' (one row per FEFO/FIFO split part)
   record_damage             → type='damaged'
+  trg_reservation_order_soft_delete → type='damaged' for a wasted cancelled line
+                              (WASTED LINE RULE), after reversing its sold movement
   record_return_to_supplier → type='returned_to_supplier'
   record_write_off          → type='write_off'
   record_consumption        → type='consumed' (one row per batch it takes from)
