@@ -1855,7 +1855,8 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
        - the customer joins another bill (join_reservation).
      Why both cases: if only the bill closing deleted chats, a friend who left early would
      keep their chats until the whole table paid, hours later.
-     customer_block rows are kept.
+     customer_block rows are kept (removed only by unblocking, or when either person deletes
+     their account, CUSTOMER ACCOUNT DELETION RULE).
      These rows are hard-deleted (they are on the SOFT-DELETE RULE's "may be hard-deleted"
      list), because the point is that the conversation does not survive the evening.
   All customer actions go through the cloud API with id_customer = auth.uid() (CUSTOMER FROM
@@ -1905,7 +1906,8 @@ PRIMARY KEY (id)
 UNIQUE (id_customer_blocker, id_customer_blocked)
 CHECK (id_customer_blocker <> id_customer_blocked)
   -- No id_business: a block applies in every restaurant. Not deleted when a bill closes;
-  -- removed only when the blocker unblocks (the one row a customer may delete).
+  -- removed only when the blocker unblocks, or when either person deletes their account
+  -- (CUSTOMER ACCOUNT DELETION RULE).
 
 #who ordered the food
 customer_order_tracking:
@@ -1928,7 +1930,9 @@ customer_order_tracking:
   -- only on the cloud, so the local server could never read them and the ticket printed
   -- by the local printer would have no address or phone, above all when the internet is
   -- down. A copy also keeps history right: if the customer later edits or deletes a
-  -- saved address, this order still shows where it was actually delivered. Approval
+  -- saved address, this order still shows where it was actually delivered (until the
+  -- customer deletes their account: then it becomes '[erased]', CUSTOMER ACCOUNT DELETION
+  -- RULE). Approval
   -- already needs internet (the pending order is on the cloud), so the text is always
   -- available at that moment.
 
@@ -2046,10 +2050,10 @@ scanned customer QR code); nobody types them by hand.
 Customer:
 -id (uuid. The customer's Supabase login id: the same value as auth.uid() for this
      customer. Set by the registration flow from the new auth account; never generated
-     separately. NO FOREIGN KEY to auth.users for now. The old reason (Customer had to
-     exist on the local server, where auth.users does not) no longer holds, since Customer is
-     CLOUD ONLY. Whether to add it is an OPEN QUESTION for the owner, decided together with
-     account deletion.)
+     separately. NO FOREIGN KEY to auth.users (closed decision): when a customer deletes
+     their account, the login is deleted but the cleared Customer row stays, because old
+     bills point to its id (CUSTOMER ACCOUNT DELETION RULE). A foreign key would either block
+     deleting the login or delete the row old bills point to.)
   -- Why the login id and not a separate number: the access rules must tell which customer
   -- row belongs to the person logged in. With Customer.id = auth.uid(), "your own row" is
   -- simply id = auth.uid(). With a separate bigint id, `id = auth.uid()` compares a number
@@ -2076,7 +2080,57 @@ UNIQUE (email) WHERE is_deleted = false   -- email can be reused after account d
 
 RLS: see policies in RLS section. Staff can only see customers who joined a
 table or placed an order at their own business (join_table /
-reservation_order_pending). Customer can see/modify own row.
+reservation_order_pending), and never a deleted one. Customer can see/modify own row.
+
+CUSTOMER ACCOUNT DELETION RULE (closed decision): a customer who taps "Delete my account" has
+their personal data erased everywhere; the money history stays correct.
+  0. Not while an order is active: if the customer has a delivery / takeaway order that is not
+     finished (customer_order_tracking.status not 'delivered', 'picked_up' or 'cancelled'), the
+     app says "You have an order in progress. You can delete your account once it is finished."
+     Why: the driver still needs the address.
+  1. Cloud function delete_customer_account(), through the cloud API, for the caller only
+     (auth.uid()), in ONE transaction. LOCKS: the caller's Customer row FOR UPDATE (the same lock
+     request_chat and block_customer take).
+       - Customer row: name, email, nickname, theme_id set to NULL; is_deleted = true,
+         deleted_at = now(). The row stays: bills and order lines point to its id.
+       - customer_contact and customer_location rows of the customer: hard-deleted.
+       - Every open join of the customer: ended with fn_discharge_join_row (LEAVING RULE), so
+         their chats are deleted and their open gift wish expires.
+       - Their waiting orders (reservation_order_pending, status 'pending'): set 'cancelled'.
+       - On ALL their reservation_order_pending rows: delivery_phone and delivery_address
+         replaced with the text '[erased]'.
+       - customer_block rows where they are the blocker or the blocked: hard-deleted.
+       - Their finished delivery records in CLOUD-mode businesses: customer_order_tracking
+         delivery_phone and delivery_address replaced with '[erased]' (same as
+         erase_customer_delivery_data below).
+       - Their Supabase login (auth user) is deleted, so they cannot log in again and the
+         email is free for a new account.
+     Why '[erased]' and not NULL: a delivery row must have a phone and an address (its CHECK);
+     a fixed text keeps the rule true and shows nobody the real values.
+  2. HYBRID businesses: their customer_order_tracking rows live on the local server (the cloud
+     copy is read-only, SYNC LOCK GUARD), so the cloud cannot erase them. On its regular check
+     of the cloud (at least every hour, and after every reconnect), each local server calls
+     the cloud function list_deleted_customers(p_id_business): the ids of deleted customers who
+     still have a finished delivery record at this business whose phone or address is not
+     '[erased]' (read from the synced cloud copy). For each id it runs
+     erase_customer_delivery_data(p_id_customer) on its own database; the change syncs to the
+     cloud like any other write.
+     Why this way: no new table or field is needed; the list empties itself once every row is
+     erased, so an offline PC catches up when it reconnects, and an order that was still
+     active is erased on a later check, once finished.
+  3. erase_customer_delivery_data(p_id_customer) — on BOTH servers, the same file (WHERE EACH
+     TABLE EXISTS): replaces delivery_phone and delivery_address with '[erased]' on this
+     customer's FINISHED customer_order_tracking rows of this business. LOCKS: each tracking row
+     FOR UPDATE. System change: Log row with id_staff and id_customer NULL.
+  4. Kept on purpose: bills, order lines, payments (only the customer's id, no personal data),
+     and a business's own business_customer rows (a name and phone the staff typed themselves,
+     e.g. for a debt; that is the business's record, not the customer's account).
+  5. Never copied anywhere that cannot be erased: a customer's phone or address is never written
+     into Log details or into system_error_log error_details (Log cannot be edited, so it could
+     never be erased there).
+  Why: a deleted account must not leave the person's name, phone or home address readable by
+  restaurants or kept forever. Example: Sara deletes her account; before this rule, Riva's staff
+  could still open her profile with her phone and home address, and she could even log in again.
 
 --------------
 
@@ -3458,8 +3512,12 @@ ERROR LAYERS RULE (closed decision):
         customer_chat, customer_chat_message
                                when either person's join ends (CUSTOMER CHAT RULE step 6) or
                                one blocks the other. Why: the chat must not outlive the evening.
-        customer_block         when the blocker unblocks. Why safe: it is the customer's own
-                               setting.
+        customer_block         when the blocker unblocks, or when either person deletes their
+                               account. Why safe: it is the customer's own setting.
+        customer_contact, customer_location
+                               when the customer removes a saved phone / address, or deletes
+                               their account (CUSTOMER ACCOUNT DELETION RULE). Why safe: orders
+                               keep their own text copy; nothing else needs the saved row.
         sync_queue             only 'completed' rows older than 30 days (SYNC HEALTH RULE,
                                cleanup). Why safe: they already reached the cloud.
     - Enforced by privileges, not only by triggers: the database role the apps and the local
@@ -3513,6 +3571,8 @@ ERROR LAYERS RULE (closed decision):
     --    customer's name, email, phone and address across all businesses.
     CREATE POLICY customer_tenant ON Customer
       FOR SELECT USING (
+        Customer.is_deleted = false     -- never a deleted customer (CUSTOMER ACCOUNT DELETION RULE)
+        AND (
         EXISTS (SELECT 1 FROM join_table jt
                 WHERE jt.id_business = (auth.jwt() ->> 'id_business')::bigint
                   AND jt.id_customer = Customer.id)
@@ -3520,6 +3580,7 @@ ERROR LAYERS RULE (closed decision):
         EXISTS (SELECT 1 FROM reservation_order_pending rop
                 WHERE rop.id_business = (auth.jwt() ->> 'id_business')::bigint
                   AND rop.id_customer = Customer.id)
+        )
       );
     -- customer_contact and customer_location get the same policy, comparing
     -- jt.id_customer / rop.id_customer with their own id_customer column.
@@ -3772,7 +3833,7 @@ ERROR LAYERS RULE (closed decision):
         id_staff or id_customer (from the login, never from the app),
         table_name, record_id (from the guard's DETAIL JSON, ERROR LAYERS RULE),
         error_code (the DETAIL code, else the SQLSTATE), error_message,
-        error_details = {"function": ..., "inputs": {...}} (never passwords, hashes or tokens, and never customer chat text: p_body of send_chat_message is left out, CUSTOMER CHAT RULE).
+        error_details = {"function": ..., "inputs": {...}} (never passwords, hashes or tokens, never customer chat text: p_body of send_chat_message is left out, CUSTOMER CHAT RULE, and never a customer's phone or address: p_delivery_phone / p_delivery_address are left out, CUSTOMER ACCOUNT DELETION RULE).
     - Customer actions that write (checkout, join_reservation, adding a phone or address) go through the cloud API (a Supabase Edge Function), not straight from the phone to the database. Reading (menu, own orders) can stay direct.
       Why: an error from a direct call goes straight back to the phone and nothing is logged, and the phone cannot be allowed to write the log itself, because anyone could flood it with fake errors.
     - Severity: errors raised by the business guards (ERRCODE check_violation, e.g. overpay, insufficient stock, closed bill) are normal mistakes the cashier can fix → 'info' (counted, no alert). Every other error means something unexpected, probably a bug → 'critical' (alerts the admin).

@@ -257,6 +257,7 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
 | RPC endpoint `POST /rpc/:fn`, only for functions on an allow-list | against local Postgres | forwards to Supabase |
 | JWT claims shim, so RLS works the same as on Supabase | yes | no |
 | Sync worker and SYNC BARRIER | yes | no |
+| Erase deleted customers' delivery data (design notes: CUSTOMER ACCOUNT DELETION RULE) | yes | no (the cloud erases its own) |
 
 - **No duplicate prints:** `UPDATE … SET is_printed = true WHERE is_printed = false`; print only if
   exactly one row changed. Why: two workers or a retry must never print the same ticket twice.
