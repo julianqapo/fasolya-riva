@@ -1,5 +1,5 @@
-(Original notes. The decided architecture is in CLAUDE.md section 2; if this file and CLAUDE.md
-ever disagree, CLAUDE.md is right.)
+(Original notes. The decided architecture is in CLAUDE.md section 2. If this file and CLAUDE.md
+ever disagree, ask the owner (CLAUDE.md section 0).)
 
 local app (hybrid):
 they will install the database (plain PostgreSQL), and my app.

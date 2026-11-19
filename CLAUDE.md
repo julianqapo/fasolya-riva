@@ -53,9 +53,15 @@ and any business that sells products and manages inventory. The type is stored p
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
 - `fasolya-offline-first (simple).txt` — the database design notes. Each table is moved from here
-  into its own file in `sql/` (section 4). Once a table has a file in `sql/`, that file wins.
+  into its own file in `sql/` (section 4). Once a table has a file in `sql/`, that file is where
+  it is defined (the notes then point to it).
 
-If these notes disagree with this file, this file wins. Tell the owner about the disagreement.
+**When two files disagree, always stop and ask the owner.** No file automatically wins: not
+this one, not the notes, not `sql/`. Show the owner both places, ask which is correct, build
+nothing that depends on the disputed point until they answer, then fix every place (section 11).
+Why: the outdated side can be any file. Example: CLAUDE.md once said "no hard deletes except
+chats" while the notes already allowed removing a wrong discount; "CLAUDE.md wins" would have
+silently thrown away the owner's real decision.
 
 **`parked/`** holds designs the owner set aside on purpose (e.g. `parked/stock-count.md`).
 They are NOT part of the app: never build, use or copy from them, and never treat them as a
@@ -294,6 +300,8 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
    role has the DELETE privilege only on those tables. Full list: design notes,
    SOFT-DELETE RULE. Why: bills, payments, stock and reports point to these rows; deleting
    the product "Burger" would leave last month's bills pointing to nothing.
+   A business itself is never deleted; it is closed and keeps its data (design notes: CLOSED
+   BUSINESS RULE).
 7. Only the source of truth accepts writes. The mirror accepts writes only from sync. Exceptions:
    the cloud-only tables above.
 8. **LOCK BEFORE READ — strict, no exceptions.** Every INSERT or UPDATE whose result depends
@@ -444,7 +452,7 @@ Never change the database directly by hand. If the live database and `sql/` disa
 
 Daily check: a background cron job re-checks each day's calculations and fixes wrong values
 automatically, so by the end of the day everything is correct. Its exact design is in the design
-notes; once it is moved to `sql/`, that file wins.
+notes; once it is moved to `sql/`, that file is where it is defined.
 
 **Every table file starts with this header, in this exact format** (see `sql/tables/_template.sql`):
 

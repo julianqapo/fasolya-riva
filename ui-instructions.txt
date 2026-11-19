@@ -56,7 +56,8 @@ Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces,
 | `--primary` | #8FA2FF | Main buttons, active states (soft sapphire glow) |
 | `--on-primary` | #0B1030 | Text on primary |
 | `--primary-hover` | #A9B8FF | Primary hover or pressed |
-| `--accent-gold` | #D9B76E | Gold accents and text |
+| `--accent-gold` | #D9B76E | Decorative gold: borders, icons |
+| `--accent-gold-text` | #D9B76E | Gold when used as text (same value as `--accent-gold`; bright enough on dark) |
 | `--secondary` | #4FD1C5 | Teal for secondary actions and info |
 | `--success` | #5BD596 | Success |
 | `--warning` | #F0B94A | Warning |
@@ -65,7 +66,7 @@ Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces,
 
 Contrast must meet WCAG AA. I verified these pairs:
 - Light: text on bg 16.8:1, muted on bg 5.9:1, on-primary on primary 9.6:1, primary on bg 9.0:1, secondary on surface 6.3:1, success 5.3:1, warning 5.9:1, danger 6.5:1, gold-text 6.0:1.
-- Dark: text on bg 16.9:1, muted on bg 7.5:1, on-primary on primary 7.8:1, primary on bg 8.1:1, secondary 9.6:1, success 9.7:1, warning 10.0:1, danger 7.1:1, gold 9.3:1.
+- Dark: text on bg 16.9:1, muted on bg 7.5:1, on-primary on primary 7.8:1, primary on bg 8.1:1, secondary 9.6:1, success 9.7:1, warning 10.0:1, danger 7.1:1, gold and gold-text 9.3:1.
 - If you change any color, re-check its contrast and tell me.
 
 Visual style:

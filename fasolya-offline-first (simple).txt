@@ -374,6 +374,8 @@ Business:
             finished and the local server rejects every write for good.)
 -timezone  (varchar, NOT NULL. IANA time zone name, e.g. 'Asia/Baghdad'. Set at
             signup from the owner's location.)
+-closed_at (timestamptz, nullable. NULL = open. Set once, when the owner closes the business
+            (CLOSED BUSINESS RULE below); never set back to NULL by the app.)
   -- Why: "today" must be the business's own day. CURRENT_DATE is the date where
   -- the SERVER is: the local PC in Baghdad is UTC+3 but Supabase runs on UTC.
   -- At 01:00 on the 17th in Baghdad the cloud still thinks it is the 16th, so a
@@ -384,6 +386,30 @@ Business:
 --  or written. See the business_sync section below.)
 
 UNIQUE (organization_slug)   -- globally unique, login depends on it
+
+CLOSED BUSINESS RULE (closed decision): a business is never deleted; it is CLOSED.
+  1. Only the owner closes it, from settings, after a warning that the app cannot undo it.
+     A cloud function sets Business.closed_at = now() on the cloud.
+     A hybrid business is first switched to cloud (SYNC BARRIER), then closed. Why: the
+     switch already drains every queued row and leaves the local server read-only for good,
+     so nothing is lost and no late push can reach the cloud after the close.
+  2. Once closed:
+     - every write is refused with BUSINESS_CLOSED: fn_block_on_lockdown checks closed_at on
+       both servers, and every customer cloud function (checkout, joining a table, gift
+       wishes, chat) checks it too;
+     - nobody can log in to the staff app; the customer link go.fasolya.com/<slug> shows
+       "This business is closed";
+     - the slug stays taken (the row is kept), so a new business can never take over the old
+       link and receive its customers.
+  3. All data is kept: bills, payments and invoices are accounting records the business may
+     need later, e.g. for tax. Before closing, the owner can download their data.
+  4. A full erase is done only by the developer, on the owner's written request, with a
+     documented manual procedure (written before the first such request). Never a button in
+     the app. Why: one wrong tap would erase years of records for good.
+  Why close and not delete: a half delete is worse than none. An older note said the monthly
+  snapshots are deleted with the account; that would erase the yearly totals while the
+  payments behind them stay, and on a hybrid business the still-running local server would
+  keep pushing rows to a business that no longer exists.
 
 SLUG RULE (closed decision): the database itself checks every organization_slug, not only the
 sign-up screen.
@@ -657,7 +683,7 @@ Trigger:
 
 
 monthly_business_summary_snapshot, On the 1st of every month, the past month will be calculated and taken a snapshot that does not change (or it could change by trigger function), or could be calculated as they order by trigger.
-It will be delete when the owner deletes his account 
+Never deleted: a business is closed, not deleted, and keeps its snapshots (CLOSED BUSINESS RULE). (Replaced: an older line said they are deleted with the account.)
 monthly_business_summary_snapshot:
 -id
 -id_business
@@ -3260,7 +3286,8 @@ ERROR LAYERS RULE (closed decision):
   the English message text would break whenever a message is reworded.
   Codes in use: OVERPAY, DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED, MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that has a payment),
-  STATUS_ALREADY_CHANGED (someone else moved the order to another status first). A new
+  STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
   get one when their file is written in sql/; until then the server shows a generic
@@ -3307,7 +3334,9 @@ ERROR LAYERS RULE (closed decision):
       reservation_transaction, invoice_transaction, expenditure, add_take_money,
       product_finish_movement, Log, product_price_history, exchange_rate_history, Invoice,
       Customer, business_customer, Product, Supplier, Staff, expenditure_type, Menu,
-      Table_restaurant. (Several also have a BEFORE DELETE trigger that raises.)
+      Table_restaurant, Business and monthly_business_summary_snapshot (a business is closed,
+      never deleted: CLOSED BUSINESS RULE). (Several also have a BEFORE DELETE trigger that
+      raises.)
     - MAY be hard-deleted, only in the case given (this is the complete list):
         reservation_discount   only while the bill is open (fn_reservation_discount_guard
                                blocks a closed bill). Why safe: the bill total is
@@ -3781,7 +3810,8 @@ SYNC RULES — non-negotiable, read before changing anything
 
 These rules are the foundation of the entire sync design. Every section
 below assumes them. If a design decision ever contradicts one of them,
-the design is wrong, not the rule.
+stop and ask the owner (CLAUDE.md section 0). They are the foundation, so
+normally the design changes, not the rule.
 
 RULE 1 — EXACTLY ONE SOURCE OF TRUTH AT ANY MOMENT.
 
@@ -4180,7 +4210,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
     - Only two pieces exist only on the local server, both for sync: the enqueue trigger
       (it writes sync_queue) and the business lock inside fn_block_on_lockdown.
       fn_block_on_lockdown itself is on both servers, because every write function calls it;
-      on the cloud (app.origin = 'cloud') it returns at once and takes no lock.
+      on the cloud (app.origin = 'cloud') it takes no lock and skips the lockdown checks; it
+      only refuses a closed business (CLOSED BUSINESS RULE).
     - Each rpc/ and triggers/ file says where it runs on its RUNS ON line (CLAUDE.md section 4).
 
 
@@ -4213,7 +4244,7 @@ Every table in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this trigger
   id_business, so its trigger reads id instead.
 
 SYNC BARRIER (state machine for a mode switch from hybrid to cloud, the only time lockdown is used):
-fn_block_on_lockdown (BEFORE INSERT/UPDATE/DELETE on every table in group 1, BOTH, SYNCED of WHERE EACH TABLE EXISTS, and called at the top of every write function; on both servers, but on the cloud (app.origin = 'cloud') it returns at once and takes no lock) raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud'. The second condition keeps the local server read-only forever once a switch has finished.
+fn_block_on_lockdown (BEFORE INSERT/UPDATE/DELETE on every table in group 1, BOTH, SYNCED of WHERE EACH TABLE EXISTS, and called at the top of every write function; on both servers) raises BUSINESS_CLOSED when Business.closed_at is set (CLOSED BUSINESS RULE), on both servers. On the local server it also raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud'; the second condition keeps the local server read-only forever once a switch has finished. On the cloud (app.origin = 'cloud') it skips those two checks and takes no lock.
 Its FIRST line, before the checks, takes the business lock:
   PERFORM pg_advisory_xact_lock(<id_business>);
 Because fn_block_on_lockdown is the first thing every write runs, every transaction takes the business lock before any row lock. The enqueue trigger asks for the same lock later and already holds it. Without this, one transaction could hold a row (e.g. a Reservation) and wait for the business lock while another holds the business lock and waits for that row: a deadlock, and Postgres cancels one cashier's action. Writes of one business already run one at a time (the enqueue lock is held until commit), so this costs no speed. It also serializes stock recomputes such as fn_product_recompute_item_left, so two sales of one product cannot overwrite each other's total.
