@@ -186,7 +186,7 @@ WRITE-FLOW RULE:
       → business_supplier_summary → business_summary (the row's own currency first,
         the base-currency row last).
     This order is the order the existing triggers already take them in: a debt payment
-    locks the customer, then the bill (is_paid); a sale locks the bill, then batches, then
+    locks the customer, then the bill (paid); a sale locks the bill, then batches, then
     the product, then reads the price; a return to supplier locks the batch, then the invoice; every total ends
     with the summary rows. A new function or trigger must fit into it.
     Three locks outside that chain, which cannot form a circle with it:
@@ -299,8 +299,9 @@ WRITE-FLOW RULE:
                                 UPDATE reservation_order SET is_deleted = true,
                                 deleted_by_staff = ?, WHERE id_business = ? AND id = ?
                                 (trg_reservation_order_soft_delete reverses the sold
-                                movement; fn_reservation_recompute_totals and
-                                fn_reservation_sync_is_paid both recompute automatically.
+                                movement; fn_reservation_recompute_totals recomputes the
+                                totals and fn_reservation_set_is_paid the paid flag,
+                                automatically.
                                 Never call DELETE and never call cancel_movement on a
                                 sold movement separately — that would double-reverse.)
     cancel_online_order(id_customer_order_tracking, reason)
@@ -480,9 +481,8 @@ WRITE-FLOW RULE:
     Reservation.is_discharged, reservation_order.is_done
       written ONLY by these functions. The app never writes them directly.
     Reservation.is_paid
-      derived cache. Written ONLY by the two is_paid triggers
-      (fn_recompute_reservation_is_paid_on_ledger on ledger change,
-      fn_reservation_sync_is_paid on final_total / is_discharged change).
+      derived cache. Written ONLY by fn_reservation_set_is_paid, the bill
+      row's own trigger, from its paid and final_total (PAID FLAG RULE).
       No function and no app code writes it.
 
 
@@ -854,7 +854,7 @@ Trigger:
     The transaction rolls back entirely — the payment, the refund, the
     order-line cancellation, everything. The caller gets one clear error.
     Discharged reservations cannot have unpaid balance (already enforced by
-    trg_reservation_sync_is_paid). This trigger closes the complementary
+    fn_reservation_set_is_paid, PAID FLAG RULE). This trigger closes the complementary
     case: the drawer cannot be over-drawn by refunds or supplier payments.
 
 ------
@@ -1058,9 +1058,14 @@ Reservation:
 -updated_at (check when was the last order but not as reliable as checking the actual order)
 -discharged_at
 -is_discharged (boolean cache. written ONLY by close_bill function. app never writes)
--is_paid (boolean cache. written ONLY by the two is_paid triggers. functions and app never write it.
-          truth = (final_total - SUM(amount_in_base_currency) WHERE type IN ('payment','refund','write_off','debt')) <= 0.
-          A discharged reservation is always is_paid = true; is_discharged can only flip to true when that unpaid sum is <= 0)
+-paid (bigint cache, BASE currency, NOT NULL, default 0. What has been paid on this bill:
+       SUM(amount_in_base_currency) of its 'payment', 'refund', 'write_off' and 'debt' rows,
+       cancellation rows included. Written ONLY by fn_reservation_recompute_paid; the app
+       never writes it (PAID FLAG RULE). debt_payment is not in it: paying a debt later
+       does not change the closed bill.)
+-is_paid (boolean cache. written ONLY by fn_reservation_set_is_paid, the bill row's own trigger (PAID FLAG RULE). functions and app never write it.
+          truth = (final_total - paid) <= 0.
+          A discharged reservation is always is_paid = true; is_discharged can only flip to true when final_total - paid is <= 0)
 -join_token (uuid, NOT NULL, DEFAULT gen_random_uuid(). A random code created
              automatically when the bill is opened. Shown only inside the join QR code,
              see join_table "HOW A CUSTOMER JOINS A BILL".)
@@ -1312,8 +1317,8 @@ Trigger — block bill-changing transactions on discharged reservations (BEFORE 
       (type='debt_payment' on the same id_reservation). Blocking it would
       make every debt permanently unpayable. Safety comes from the
       debt_payment overpay trigger (customer total_debt check) and from
-      fn_recompute_reservation_is_paid_on_ledger, which already skips
-      discharged bills.
+      Reservation.paid, which does not count debt_payment, so a debt paid
+      later never changes the closed bill (PAID FLAG RULE).
 
 Trigger — fill base-currency amount (BEFORE INSERT):
 
@@ -2915,7 +2920,8 @@ Invoice:
                truth = SUM(invoice_transaction.amount_in_base_currency)
                        WHERE id_invoice = this AND type IN ('payment','refund','write_off').
                Payments can be in any currency; this is the base-equivalent sum. App never writes it.)
--is_paid      (derived cache. written ONLY by fn_invoice_recompute_amount_paid.
+-is_paid      (derived cache. written ONLY by fn_invoice_set_is_paid, the invoice row's
+               own trigger (PAID FLAG RULE).
                truth = (amount_paid_base >= final_total_base)  -- BASE vs BASE.
                Exact for any mix of payment currencies, same mechanism as
                Reservation.is_paid (which also compares in base). App never writes it.)
@@ -3146,13 +3152,21 @@ Triggers:
 
       UPDATE Invoice
          SET amount_paid      = v_paid,
-             amount_paid_base = v_paid_base,
-             is_paid          = (v_paid_base >= final_total_base)   -- base vs base
+             amount_paid_base = v_paid_base
         WHERE id_business = target_biz AND id = target_invoice
+      -- This UPDATE fires fn_invoice_set_is_paid, which sets is_paid (PAID FLAG RULE).
 
-    is_paid and amount_paid_base are the source of truth. The overpay
+    amount_paid_base is the source of truth for is_paid. The overpay
     trigger already rejects any payment that would push amount_paid_base
     above final_total_base.
+
+  fn_invoice_set_is_paid (THE one writer of Invoice.is_paid, PAID FLAG RULE)
+    Fires: BEFORE INSERT OR UPDATE ON Invoice FOR EACH ROW
+    NEW.is_paid := COALESCE(NEW.amount_paid_base, 0) >= COALESCE(NEW.final_total_base, 0);   -- base vs base
+    RETURN NEW;
+    -- Every change that can flip it reaches this row: a payment updates amount_paid_base
+    -- (fn_invoice_recompute_amount_paid); a delivery, a return or a discount updates
+    -- final_total_base (fn_invoice_recompute_final_total).
 
 
   fn_supplier_summary_recompute
@@ -4931,50 +4945,54 @@ discount_applied(total, discount):
 
 
 -----------------------------------------------------------------------------
-Reservation is_paid triggers — derived cache (two triggers)
+Reservation is_paid — derived cache, one writer (PAID FLAG RULE)
 -----------------------------------------------------------------------------
 
-Rule: Reservation.is_paid is never written by application code and never
-written by any function (record_payment, record_debt_payment,
-cancel_transaction, close_bill, discharge_reservation, place_order_line).
-It is recomputed by two triggers from the immutable ledger plus final_total.
+PAID FLAG RULE (closed decision): is_paid on Reservation and on Invoice has exactly ONE
+writer each: a BEFORE INSERT OR UPDATE trigger on that row itself, which compares two numbers
+stored on the same row, what was paid and the total. Every change that can flip it (order
+lines, discounts, deliveries, returns, payments, closing the bill) changes one of those two
+numbers on that row, so the row's trigger always sees it. No other trigger, function or app
+code writes is_paid.
+  The two numbers on each row:
+    Reservation: paid (Trigger 1 below) and final_total (the totals triggers above).
+    Invoice:     amount_paid_base (fn_invoice_recompute_amount_paid) and final_total_base
+                 (fn_invoice_recompute_final_total). Its one writer is fn_invoice_set_is_paid.
+  Why: an older version recomputed Invoice.is_paid only when a supplier payment was added.
+  Invoice #12 was paid in full at 50,000 IQD, then the rest of the delivery (30,000) was added
+  to it; it still showed "paid" while 30,000 was owed, so nobody paid it. With the decision on
+  the row, a new table that changes a total needs no is_paid code of its own.
+  Why not a trigger on every table that affects it: a trigger on an order line or a discount
+  runs before the total is recalculated, so it would decide with the old total.
+  (Replaced: Reservation.is_paid had two writers, fn_recompute_reservation_is_paid_on_ledger
+  and fn_reservation_sync_is_paid, each adding up the payments itself.)
 
-Trigger 1 — fn_recompute_reservation_is_paid_on_ledger
+Trigger 1 — fn_reservation_recompute_paid (keeps Reservation.paid)
   Fires: AFTER INSERT OR UPDATE OR DELETE ON reservation_transaction FOR EACH ROW
   Target reservation = COALESCE(NEW.id_reservation, OLD.id_reservation)
   Target business    = COALESCE(NEW.id_business,    OLD.id_business)
 
   -- LOCK BEFORE READ: lock the bill first, then add up in a new statement. A single UPDATE
   -- with the SUM inside can add up with an old view while another transaction's refund or
-  -- write-off is committing, and leave is_paid wrong.
+  -- write-off is committing, and leave paid wrong.
   PERFORM 1 FROM Reservation WHERE id_business = target_business AND id = target_reservation FOR UPDATE;
 
   UPDATE Reservation
-     SET is_paid = ( final_total
-                     - COALESCE((SELECT SUM(amount_in_base_currency)
-                                 FROM reservation_transaction
-                                 WHERE id_business = target_business
-                                   AND id_reservation = target_reservation
-                                   AND type IN ('payment','refund','write_off','debt')), 0)
-                   ) <= 0
+     SET paid = COALESCE((SELECT SUM(amount_in_base_currency)
+                          FROM reservation_transaction
+                          WHERE id_business = target_business
+                            AND id_reservation = target_reservation
+                            AND type IN ('payment','refund','write_off','debt')), 0)
    WHERE id_business = target_business
      AND id          = target_reservation
-     AND is_discharged = false
-  -- discharged bills are left alone: a later reversal on a closed bill
-  -- must not un-pay it. The discharge guard (Trigger 2) is the only path
-  -- that can flip is_paid on a discharged reservation.
+  -- This UPDATE fires Trigger 2, which sets is_paid.
+  -- A closed bill's paid never changes: debt_payment is not in this sum, and every other
+  -- type is blocked on a closed bill (trg_reservation_transaction_block_on_discharged).
 
-Trigger 2 — fn_reservation_sync_is_paid
-  Fires: BEFORE UPDATE ON Reservation FOR EACH ROW
-         WHEN ( NEW.final_total   IS DISTINCT FROM OLD.final_total
-                OR NEW.is_discharged IS DISTINCT FROM OLD.is_discharged )
+Trigger 2 — fn_reservation_set_is_paid (THE one writer of Reservation.is_paid)
+  Fires: BEFORE INSERT OR UPDATE ON Reservation FOR EACH ROW
 
-  LOCK Reservation row FOR UPDATE (serializes against Trigger 1)
-
-  paid   = COALESCE(SUM(amount_in_base_currency), 0)
-           WHERE type IN ('payment','refund','write_off','debt')
-           for this reservation
-  unpaid = NEW.final_total - paid
+  unpaid = COALESCE(NEW.final_total, 0) - COALESCE(NEW.paid, 0)
 
   -- Block overpayment: paid must never exceed final_total.
   -- This fires on ANY final_total reduction (soft-delete, discount
@@ -4985,37 +5003,34 @@ Trigger 2 — fn_reservation_sync_is_paid
      RAISE EXCEPTION
        'overpayment on reservation %.%: paid = %, new final_total = %, '
        'excess = %. Reduce paid to <= final_total before this change.',
-       NEW.id_business, NEW.id, paid, NEW.final_total, -unpaid
+       NEW.id_business, NEW.id, NEW.paid, NEW.final_total, -unpaid
        USING ERRCODE = 'check_violation',
              HINT    = 'Record a refund row, or reverse the appropriate '
                        'write_off / debt rows, so paid matches the new '
                        'final_total. Then retry the change.';
   END IF;
 
-  IF NEW.is_discharged = true THEN
-     IF unpaid > 0 THEN
-        RAISE EXCEPTION
-          'cannot discharge reservation: unpaid = %, bill = %, paid = %'
-          USING ERRCODE = 'check_violation'
-     END IF
-     NEW.is_paid := true
-  ELSE
-     NEW.is_paid := (unpaid <= 0)
+  IF NEW.is_discharged = true AND unpaid > 0 THEN
+     RAISE EXCEPTION
+       'cannot discharge reservation: unpaid = %, bill = %, paid = %'
+       USING ERRCODE = 'check_violation'
   END IF
 
+  NEW.is_paid := (unpaid <= 0)
   RETURN NEW
 
-Why BEFORE UPDATE, not AFTER:
-  assigning NEW.is_paid writes the column as part of the same UPDATE, so
-  Trigger 2 never issues a second UPDATE and cannot recurse. The WHEN
-  clause fires only on final_total or is_discharged changes — neither of
-  which Trigger 1 touches — so Trigger 1 and Trigger 2 never fire each
-  other. No-loop is structural, not a guard flag.
+Why BEFORE INSERT OR UPDATE, with no WHEN:
+  assigning NEW.is_paid writes the column as part of the same statement, so
+  Trigger 2 never issues a second UPDATE and cannot recurse. Both numbers are
+  on the row, so the check is two comparisons with no query: running it on
+  every insert and update costs nothing and can never miss a case.
 
-Why the LOCK:
+Why the LOCK in Trigger 1:
   two sessions (adding an order line vs recording a payment) can otherwise
-  each write is_paid from a stale view of the other's write. The row lock
-  serializes them; the second one re-reads the committed state.
+  each write from a stale view of the other's write. The row lock
+  serializes them; the second one re-reads the committed state. Trigger 2
+  needs no lock of its own: it runs inside the UPDATE of that row, which
+  already holds it.
 
 New invariant: a reservation cannot transition to is_discharged = true
 while unpaid > 0. close_bill must insert a payment / debt / write_off
@@ -5024,7 +5039,7 @@ row first. Discharged-with-balance is now a loud error, not a silent bug.
 Composition with the totals triggers above:
   Both totals triggers (fn_reservation_recompute_totals,
   fn_reservation_recompute_discount) issue UPDATE Reservation SET final_total = …
-  which fires fn_reservation_sync_is_paid. is_paid recomputes automatically.
+  which fires fn_reservation_set_is_paid. is_paid recomputes automatically.
 
 
 Why FOR UPDATE in both triggers:
@@ -5040,12 +5055,13 @@ Why two triggers and not one:
   Both recompute from both inputs so they agree regardless of insertion
   order (discount added before lines, after lines, or removed entirely).
 
-Composition with the is_paid trigger (fn_reservation_sync_is_paid):
+Composition with the is_paid trigger (fn_reservation_set_is_paid):
   Both triggers issue UPDATE Reservation SET final_total = … which fires
-  fn_reservation_sync_is_paid (the BEFORE UPDATE is_paid trigger, Trigger 2 above).
-  is_paid recomputes automatically. No extra wiring needed. The whole
-  chain per order line is: INSERT → Trigger A → UPDATE Reservation →
-  BEFORE UPDATE is_paid trigger → commit. Three hops, one transaction.
+  fn_reservation_set_is_paid (the bill row's BEFORE INSERT OR UPDATE trigger,
+  Trigger 2 above, PAID FLAG RULE). is_paid recomputes automatically. No extra
+  wiring needed. The whole chain per order line is: INSERT → Trigger A →
+  UPDATE Reservation → the row's is_paid trigger → commit. Three hops, one
+  transaction.
 
 Removed from place_order_line:
   It no longer writes total / final_total / profit / final_profit.
