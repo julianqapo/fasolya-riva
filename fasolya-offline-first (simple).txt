@@ -349,7 +349,10 @@ never inserts into it at runtime.
 
 Business:
 -id
--organization_slug (so the staff can login without email, like AWS)
+-organization_slug (varchar(40), NOT NULL. The business's link name, e.g. 'riva'. Staff log in
+                   with it (no email, like AWS), and it is in the customer link
+                   go.fasolya.com/<organization_slug> and the local server address
+                   <organization_slug>.local.fasolya.com. See SLUG RULE below.)
 -email
 -name
 -id_business_type (FOREIGN KEY, NOT NULL. references business_type(id).
@@ -381,6 +384,27 @@ Business:
 --  or written. See the business_sync section below.)
 
 UNIQUE (organization_slug)   -- globally unique, login depends on it
+
+SLUG RULE (closed decision): the database itself checks every organization_slug, not only the
+sign-up screen.
+  CHECK (organization_slug ~ '^[a-z][a-z0-9-]{1,38}[a-z0-9]$')
+    -- 3 to 40 characters: lowercase English letters, digits and hyphens; starts with a
+    -- letter, does not end with a hyphen. Allowed: riva, riva-erbil, cafe-2.
+    -- Why: the slug is part of a web address and of a domain name. "Riva Café" or Arabic
+    -- letters break the link when it is shared, and riva café.local.fasolya.com is not a valid
+    -- name, so no certificate can be issued and staff tablets cannot install the app or get
+    -- push notifications. The business's own name (Business.name) can be in any language.
+  CHECK (organization_slug NOT IN ('login', 'logout', 'signup', 'account', 'orders',
+                                   'settings', 'help', 'offline'))
+    -- RESERVED NAMES: every top-level page name of the customer app (apps/customer/app/).
+    -- This is the ONE list (CLAUDE.md section 1 points here).
+    -- Why: a business called "orders" would get go.fasolya.com/orders, which opens the
+    -- customer app's own orders page, so its customers could never reach its menu.
+  Adding a top-level customer page: first check that no business already has that word as
+  its slug; if one does, choose another page name. Then add the word to this list, in a new
+  migration, in the same change as the page.
+  Why: the migration that adds the CHECK would fail on that business, or the business would
+  lose its link.
 
 fn_business_today(p_id_business bigint) RETURNS date
   SELECT (now() AT TIME ZONE timezone)::date FROM Business WHERE id = p_id_business;

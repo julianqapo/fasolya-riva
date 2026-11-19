@@ -105,10 +105,14 @@ changed and deployed without risking the other.
   account across all businesses. A subdomain per business would make them log in again and install
   a new app for every business.
 - Why the word "go": it fits every business type (order, booking, appointment).
-- Reserved names: a business's `organization_slug` must never equal a top-level page name of the
-  customer app (`login`, `account`, `orders`, `settings`, `help`, …). The database rejects these at
-  sign-up, and the list lives in the business table's file in `sql/`. Adding a new top-level
-  customer page means adding its name to that list in the same change.
+- Link names: a business's `organization_slug` is 3–40 lowercase English letters, digits and
+  hyphens, and must never equal a top-level page name of the customer app (`login`, `account`,
+  `orders`, `settings`, `help`, …). The database rejects anything else at sign-up. The rule and
+  the one reserved list live with the Business table (design notes: SLUG RULE, until its `sql/`
+  file exists). Adding a new top-level customer page means first checking no business uses that
+  word, then adding it to that list in the same change.
+  Why the format: the slug is part of a web address and of the local server's domain name;
+  spaces or Arabic letters break the link and block its security certificate.
   Why: a business called "login" would get the link `go.fasolya.com/login`, which opens the login
   page, so its customers could never reach the business.
 
