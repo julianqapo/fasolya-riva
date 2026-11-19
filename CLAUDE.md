@@ -620,7 +620,8 @@ raises.
   Every file has the same keys; a key missing in any language is a bug.
 - Multi-currency: the app supports several currencies. Every money amount on screen shows its
   currency, formatted by the user's locale. Every money write passes its currency explicitly —
-  never "empty means base currency" (design notes: CURRENCY RULE).
+  never "empty means base currency" (design notes: CURRENCY RULE). It never passes an exchange
+  rate: the database uses the rate the owner set (design notes: EXCHANGE RATE RULE).
   Languages: English (en), Arabic (ar, default), Syriac (syr), Kurdish Sorani (ku, Arabic script).
   ar, syr, ku are RTL; en is LTR.
   Use CSS logical properties (`margin-inline-start`, never `margin-left`).

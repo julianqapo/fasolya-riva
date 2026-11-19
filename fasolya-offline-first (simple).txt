@@ -52,6 +52,31 @@ invoice_transaction, add_take_money, expenditure.
 The app must explicitly pass the currency on every insert.
 Never rely on "NULL means base currency" — that convention is banned.
 
+EXCHANGE RATE RULE (closed decision): the app never sends an exchange rate. The database
+uses the rate the owner set, the same way place_order_line reads the price (LINE PRICE RULE).
+  fn_current_rate(p_id_business bigint, p_id_currency bigint) RETURNS numeric is the ONLY
+  place a rate is looked up (internal, never granted to logins, RPC ONLY RULE):
+    - the business's base currency → 1;
+    - any other currency → exchange_rate.rate WHERE id_currency_from = p_id_currency AND
+      id_currency_to = the base currency, read FOR SHARE (LOCK BEFORE READ: a rate change at
+      the same second waits for this payment);
+    - no such row → RAISE 'no exchange rate set for currency %' with DETAIL code
+      RATE_MISSING (table currency, id = p_id_currency), and nothing is saved.
+  Who uses it:
+    - the fill_base trigger of each money ledger (reservation_transaction,
+      invoice_transaction, expenditure, add_take_money) sets NEW.exchange_rate :=
+      fn_current_rate(...) on every normal row before converting, overwriting anything sent.
+      A cancellation row keeps the original row's rate (REVERSAL RULE).
+    - create_invoice sets Invoice.exchange_rate the same way; it then stays locked for the
+      invoice's life.
+  exchange_rate is NOT NULL with CHECK (exchange_rate > 0) on those five tables, and
+  exchange_rate.rate has CHECK (rate > 0).
+  Why: a rate sent by the app could be anything. Example: the owner's rate is 1 USD =
+  1,310 IQD; a cashier records a $5 payment with the rate 13,100. The 65,500 IQD bill shows
+  fully paid, only $5 is in the drawer, and the drawer report expects only $5, so nothing
+  looks wrong. Why NOT NULL and > 0 as well: an empty rate makes the base amount empty, so
+  the drawer would count the payment while the bill ignores it.
+
 ------
 
 WRITE-FLOW RULE:
@@ -164,9 +189,12 @@ WRITE-FLOW RULE:
     locks the customer, then the bill (is_paid); a sale locks the bill, then batches, then
     the product, then reads the price; a return to supplier locks the batch, then the invoice; every total ends
     with the summary rows. A new function or trigger must fit into it.
-    Two locks outside that chain, which cannot form a circle with it:
+    Three locks outside that chain, which cannot form a circle with it:
       - the Business row (BASE CURRENCY LOCK): money inserts take it FOR KEY SHARE; only a
         base-currency change takes it FOR UPDATE, and that change takes no other lock.
+      - the exchange_rate row (EXCHANGE RATE RULE): money inserts read it FOR SHARE through
+        fn_current_rate; only set_exchange_rate takes it FOR UPDATE, and that change takes
+        no other lock.
       - customer chat (cloud only): request_chat and block_customer lock the two Customer
         rows, smaller id first, and nothing else.
     It applies on BOTH servers. On the local server the business lock already makes
@@ -191,13 +219,16 @@ WRITE-FLOW RULE:
                                 (BUSINESS REGISTRATION RULE, next to the Business table)
     create_invoice            → checks the inputs and inserts the Invoice. It never touches the
                                 counter: the number comes from fn_invoice_assign_number (INVOICE
-                                NUMBER RULE, at business_invoice_counter).
-    record_invoice_payment(id_invoice, type, amount, id_currency, exchange_rate, note)
+                                NUMBER RULE, at business_invoice_counter). Its exchange_rate
+                                comes from fn_current_rate, never from the app (EXCHANGE RATE
+                                RULE).
+    record_invoice_payment(id_invoice, type, amount, id_currency, note)
                               → insert invoice_transaction: type 'payment' (we pay the supplier),
                                 'refund' (the supplier gives money back) or 'write_off' (the
                                 supplier forgives the rest). Locks the Invoice first; the overpay
                                 trigger (every row that raises "paid") still applies; supplier
-                                and business summaries update through their triggers.
+                                and business summaries update through their triggers. The rate
+                                is never an input (EXCHANGE RATE RULE).
     receive_stock(id_product, quantity, cost, source, id_invoice, expiry_date)
                               → insert one product_finish batch: source 'purchase' (on that
                                 invoice) or 'production' (made in-house, no invoice). Stock and
@@ -1119,7 +1150,7 @@ reservation_transaction (immutable ledger: rows are never edited or deleted, cor
 -id_business
 -id_reservation
 -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL. On a cancellation row the trigger copies it from the original instead, see REVERSAL RULE)
--exchange_rate (NUMERIC(18, 6))
+-exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_reservation_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment')
     payment = customer paid cash for this bill
     refund = we gave money back
@@ -1277,6 +1308,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
     Fires: BEFORE INSERT ON reservation_transaction FOR EACH ROW
     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
     IF NEW.id_reversed_transaction IS NULL THEN
+      NEW.exchange_rate := fn_current_rate(NEW.id_business, NEW.id_currency);   -- EXCHANGE RATE RULE
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_pay_dec, v_base_dec
         FROM currency ci
@@ -2827,8 +2859,9 @@ Invoice:
 -id_currency (FOREIGN KEY, NOT NULL. references currency(id_business, id).
               The invoice is issued in exactly one currency. Never NULL.
               Native currency for total / final_total / amount_paid.)
--exchange_rate (NUMERIC(18, 6), NOT NULL. Rate at invoice creation.
-                base major units per 1 invoice major unit.
+-exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Rate at invoice creation.
+                base major units per 1 invoice major unit. Set by create_invoice
+                from fn_current_rate; the app never sends it (EXCHANGE RATE RULE).
                 Locked at insert time, never changes. Used only to derive
                 the _base fields below.)
 -inv_num (invoice number starting from 1 for each id_business. Set ONLY by fn_invoice_assign_number,
@@ -2986,7 +3019,7 @@ invoice_transaction: (immutable ledger: rows are never edited or deleted, correc
               amount is in this currency; amount_in_base_currency is the
               base-currency equivalent using this row's exchange_rate.
               Same pattern as reservation_transaction. Never NULL.)
--exchange_rate (NUMERIC(18, 6))
+-exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_invoice_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -type (ENUM: 'payment', 'refund', 'write_off')   (payment = we paid the supplier, refund = supplier gave money back, write_off = supplier forgave the remainder)
 -amount (bigint, never 0. For normal rows: payment and write_off are positive, refund is negative. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this)
 -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
@@ -3031,6 +3064,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
     Fires: BEFORE INSERT ON invoice_transaction FOR EACH ROW
     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
     IF NEW.id_reversed_transaction IS NULL THEN
+      NEW.exchange_rate := fn_current_rate(NEW.id_business, NEW.id_currency);   -- EXCHANGE RATE RULE
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_pay_dec, v_base_dec
         FROM currency ci
@@ -3200,7 +3234,7 @@ Expenditure:
 -id_business
 -id_expenditure_type
 -id_currency (FOREIGN KEY, NOT NULL. always set by the app, never NULL)
--exchange_rate (NUMERIC(18,6))
+-exchange_rate (NUMERIC(18,6), NOT NULL, > 0. Set by trg_expenditure_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -amount (bigint, PAYMENT currency, smallest unit, never 0. Positive for an expense; negative only
          on a cancellation row. CHECK enforces this.)
 -amount_in_base_currency (BASE currency, smallest unit. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
@@ -3252,6 +3286,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
     Fires: BEFORE INSERT ON Expenditure FOR EACH ROW
     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
     IF NEW.id_reversed_transaction IS NULL THEN
+      NEW.exchange_rate := fn_current_rate(NEW.id_business, NEW.id_currency);   -- EXCHANGE RATE RULE
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_pay_dec, v_base_dec
         FROM currency ci
@@ -3273,7 +3308,7 @@ add_take_money: (immutable ledger: rows are never edited or deleted, corrections
 -id
 -id_business
 -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL)
--exchange_rate (NUMERIC(18, 6))
+-exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_add_take_money_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -id_staff (who put or took the money)
 -amount (bigint, never 0. positive = money put into the drawer, negative = money taken out. The app sets the sign from the Put / Take button, the user always types a positive number)
 -amount_in_base_currency (bigint, BASE currency, smallest unit. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
@@ -3299,6 +3334,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
     Fires: BEFORE INSERT ON add_take_money FOR EACH ROW
     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
     IF NEW.id_reversed_transaction IS NULL THEN
+      NEW.exchange_rate := fn_current_rate(NEW.id_business, NEW.id_currency);   -- EXCHANGE RATE RULE
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_pay_dec, v_base_dec
         FROM currency ci
@@ -3449,7 +3485,9 @@ exchange_rate (current rate, ONE row per pair — fast lookup, no sorting):
 -id_business
 -id_currency_from
 -id_currency_to
--rate (NUMERIC(18, 6). base major units per 1 payment major unit)
+-rate (NUMERIC(18, 6), CHECK (rate > 0). base major units per 1 payment major unit. Money
+      rows use only the pairs whose id_currency_to is the base currency, through
+      fn_current_rate (EXCHANGE RATE RULE).)
 -updated_at
 -updated_by_staff (nullable. who changed the rate)
 
@@ -3483,7 +3521,7 @@ Rules:
   - exchange_rate holds exactly one row per (business, from, to): the current rate.
   - exchange_rate_history is the audit trail — never edit or delete.
   - Every INSERT or UPDATE on exchange_rate fires a trigger appending to history.
-  - To get current rate:
+  - To get current rate (fn_current_rate does this for every money row, EXCHANGE RATE RULE):
       SELECT rate FROM exchange_rate
       WHERE id_business=? AND id_currency_from=? AND id_currency_to=?
     (single row, PK lookup, cannot go wrong)
@@ -3529,7 +3567,8 @@ ERROR LAYERS RULE (closed decision):
   Codes in use: OVERPAY, DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED, MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE). A new
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), RATE_MISSING (no
+  exchange rate is set for the payment's currency, EXCHANGE RATE RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
   get one when their file is written in sql/; until then the server shows a generic
