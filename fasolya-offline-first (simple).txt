@@ -110,12 +110,12 @@ WRITE-FLOW RULE:
     circle (a deadlock, which Postgres resolves by cancelling one cashier's action):
       business lock (local server, fn_block_on_lockdown)
       → business_customer → Reservation (the bill) → customer_order_tracking
-      → product_finish (batch) → product → Invoice
+      → product_finish (batch) → product → product_price (read with FOR SHARE) → Invoice
       → business_supplier_summary → business_summary (the row's own currency first,
         the base-currency row last).
     This order is the order the existing triggers already take them in: a debt payment
     locks the customer, then the bill (is_paid); a sale locks the bill, then batches, then
-    the product; a return to supplier locks the batch, then the invoice; every total ends
+    the product, then reads the price; a return to supplier locks the batch, then the invoice; every total ends
     with the summary rows. A new function or trigger must fit into it.
     Two locks outside that chain, which cannot form a circle with it:
       - the Business row (BASE CURRENCY LOCK): money inserts take it FOR KEY SHARE; only a
@@ -217,7 +217,20 @@ WRITE-FLOW RULE:
                               Then: lock product_finish batches (FEFO/FIFO), split, insert reservation_order,
                               insert one product_finish_movement (type='sold') per split part,
                               with id_reservation_order = the reservation_order row just inserted.
-                              reservation_order.price_buy := pf.cost_base (always base currency).
+                              LINE PRICE RULE (closed decision): this function sets both prices
+                              itself; the app never sends a price.
+                                price_sell := the product's current product_price.price (base
+                                  currency), read with SELECT ... FOR SHARE (LOCK BEFORE READ: a
+                                  price change at the same second waits for this sale).
+                                price_buy := pf.cost_base of the batch (finished product), or
+                                  product_prep.cost (prepared product, base currency per unit).
+                                A cheaper price for one customer is a bill discount
+                                (reservation_discount), never a changed line price.
+                              Why: if the tablet sent the price, a 15,000 IQD grill could be
+                              billed at 1,000 with nothing looking wrong; and without a cost on
+                              prepared dishes, profit counts the whole sale as profit (50 hummus
+                              plates at 4,000 costing 1,500 each would show 200,000 profit, not
+                              125,000).
                               product.item_left is updated by trigger, not by the function.
                               When called from a pending approval: it NEVER reads
                               reservation_order_pending, customer_contact or customer_location.
@@ -1474,8 +1487,11 @@ reservation_order:
 -quantity (NUMERIC(14,3), > 0, in Product.unit. Decimal because a line can be
            sold by weight or volume, e.g. 0.5 kg; it must match the decimal
            movement quantities it takes from stock.)
--price_buy
--price_sell
+-price_buy  (bigint, BASE currency, per unit. What one unit cost us. Set ONLY by place_order_line
+            (LINE PRICE RULE): the batch's cost_base, or product_prep.cost for a prepared product.)
+-price_sell (bigint, BASE currency, per unit. What the customer pays for one unit. Set ONLY by
+            place_order_line from product_price.price at that moment (LINE PRICE RULE); the app
+            never sends it.)
 -note
 -customer_number (give number to customer, to know which one what they order without asking about their name, this will help to split the bill)
 -id_staff (nullable. the staff member who added this order)
@@ -2133,6 +2149,8 @@ Rules:
       SELECT price FROM product_price_history
       WHERE id_business=? AND id_product=? AND changed_at <= ?
       ORDER BY changed_at DESC LIMIT 1
+  - place_order_line reads the current price with FOR SHARE and copies it into
+    reservation_order.price_sell (LINE PRICE RULE); an old bill keeps the price it was sold at.
   - To get current price:
       SELECT price FROM product_price WHERE id_business=? AND id_product=?
     (single row, no ORDER BY, no LIMIT — cannot go wrong)
@@ -4760,8 +4778,25 @@ overpay trigger's name must sort after the fill trigger's name
 (e.g. trg_reservation_transaction_overpay runs after
 trg_reservation_transaction_fill_base). Otherwise it reads NULL.
 
+EFFECTIVE VALUES: for a cancellation row (id_reversed_transaction set), each overpay
+trigger reads the type, the bill / invoice / customer and the amount from the ORIGINAL row
+itself: v_type = original.type, v_amount_base = original.amount_in_base_currency × -1. For a
+normal row: v_type = NEW.type, v_amount_base = NEW.amount_in_base_currency. Same pattern as
+trg_reservation_transaction_block_on_discharged, so the result never depends on whether the
+reversal trigger has already run.
+
+WHAT IS CHECKED (closed decision): every row that RAISES "paid", not only some types. A row
+raises paid when its type is in the paid formula and v_amount_base > 0. That covers payments,
+debts, write-offs AND cancellations of refunds (a refund is negative, so cancelling it adds
+the money back).
+  Why: an older version checked only 'payment' and 'debt'. Example: bill 100,000, paid
+  100,000; the cashier refunds 20,000 (paid 80,000) and cancels a 20,000 dish (bill 80,000);
+  a manager then cancels the refund by mistake and paid becomes 100,000 on an 80,000 bill.
+  The drawer expects 20,000 that is not there and the reports show a sale that never happened.
+  Rows that lower paid (a refund, a cancelled payment) cannot overpay and are not checked here.
+
 BEFORE INSERT on reservation_transaction,
-if NEW.type IN ('payment','debt'):
+if v_type IN ('payment','refund','write_off','debt') AND v_amount_base > 0:
 
   LOCK reservation row FOR UPDATE
 
@@ -4769,13 +4804,13 @@ if NEW.type IN ('payment','debt'):
                WHERE id_reservation = NEW.id_reservation
                AND type IN ('payment','refund','write_off','debt')
 
-  IF NEW.amount_in_base_currency > unpaid_now
+  IF v_amount_base > unpaid_now
      THEN RAISE EXCEPTION 'overpay: bill=%, paid=%, attempted=%', ...
           USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','OVERPAY','table','reservation','id',NEW.id_reservation)::text   -- ERROR LAYERS RULE
 
 
 BEFORE INSERT on invoice_transaction,
-if NEW.type = 'payment':
+if v_type IN ('payment','refund','write_off') AND v_amount_base > 0:
 
   LOCK invoice row FOR UPDATE
 
@@ -4785,13 +4820,16 @@ if NEW.type = 'payment':
                WHERE id_invoice = NEW.id_invoice
                AND type IN ('payment','refund','write_off')
 
-  IF NEW.amount_in_base_currency > unpaid_now
+  IF v_amount_base > unpaid_now
      THEN RAISE EXCEPTION 'overpay: invoice final_total_base=%, paid_base=%, attempted_base=%', ...
           USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','OVERPAY','table','invoice','id',NEW.id_invoice)::text   -- ERROR LAYERS RULE
 
 
 BEFORE INSERT on reservation_transaction,
-if NEW.type = 'debt_payment':
+if v_type = 'debt_payment' AND v_amount_base > 0:
+  -- (A cancelled debt_payment raises what the customer owes, so it cannot overpay. A
+  --  'debt' row can never be cancelled: debts exist only on closed bills, and
+  --  trg_reservation_transaction_block_on_discharged blocks it.)
 
   LOCK business_customer row FOR UPDATE
 
@@ -4801,7 +4839,7 @@ if NEW.type = 'debt_payment':
   - ( SUM(amount_in_base_currency) WHERE type='debt_payment'
         AND id_business_customer = NEW.id_business_customer )
 
-  IF NEW.amount_in_base_currency > total_debt
+  IF v_amount_base > total_debt
      THEN RAISE EXCEPTION 'debt overpay: customer owes %, attempted %', ...
           USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','DEBT_OVERPAY','table','business_customer','id',NEW.id_business_customer)::text   -- ERROR LAYERS RULE
 -----------------------------------------------------------------------------
