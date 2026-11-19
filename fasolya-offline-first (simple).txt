@@ -77,6 +77,22 @@ uses the rate the owner set, the same way place_order_line reads the price (LINE
   looks wrong. Why NOT NULL and > 0 as well: an empty rate makes the base amount empty, so
   the drawer would count the payment while the bill ignores it.
 
+PAYMENT METHOD RULE (closed decision): every money row that moves money says how, in
+payment_method (ENUM: 'cash', 'card', 'transfer'; 'transfer' covers bank transfers and mobile
+wallets).
+  - Required on reservation_transaction rows of type 'payment', 'refund' and 'debt_payment',
+    on invoice_transaction rows of type 'payment' and 'refund', and on every expenditure row.
+    NULL on 'write_off' and 'debt' rows, where no money moves (a CHECK on each table).
+    add_take_money has none: putting money in or taking it out of the drawer is always cash.
+  - The app always sends it: the cashier picks it on the screen, with cash selected first. A
+    cancellation row copies the original's method (REVERSAL RULE).
+  - The drawer (business_summary.balance, and the insufficient-funds guard that reads it)
+    counts cash rows only. Card and transfer money is reported from the same rows by method.
+  Why: the drawer must match what is physically in it. Example: a hotel guest pays a 300,000
+  IQD bill by card; counted as cash, the drawer is 300,000 short at night, and real theft can
+  hide behind "it was card payments". And a supplier paid by bank transfer would be taken out
+  of the drawer and refused as "insufficient funds".
+
 ------
 
 WRITE-FLOW RULE:
@@ -223,7 +239,7 @@ WRITE-FLOW RULE:
                                 NUMBER RULE, at business_invoice_counter). Its exchange_rate
                                 comes from fn_current_rate, never from the app (EXCHANGE RATE
                                 RULE).
-    record_invoice_payment(id_invoice, type, amount, id_currency, note)
+    record_invoice_payment(id_invoice, type, amount, id_currency, payment_method, note)
                               → insert invoice_transaction: type 'payment' (we pay the supplier),
                                 'refund' (the supplier gives money back) or 'write_off' (the
                                 supplier forgives the rest). Locks the Invoice first; the overpay
@@ -447,8 +463,8 @@ WRITE-FLOW RULE:
                                    If remaining <= 0 (bill was already fully
                                    settled by earlier payments), insert NOTHING.
                                    Otherwise insert reservation_transaction
-                                   rows totalling `remaining` — payment (cash
-                                   handed at the counter), debt (registered
+                                   rows totalling `remaining` — payment (cash,
+                                   card or transfer: PAYMENT METHOD RULE), debt (registered
                                    or business_customer takes the tab), or
                                    write_off (owner forgives the remainder).
                                    The overpay trigger from the reservation
@@ -753,7 +769,8 @@ business_summary:
                 The cash of this currency physically in the drawer: SUM of the
                 native `amount` (not amount_in_base_currency) of payments, refunds
                 and debt payments received, plus money put in / taken out, minus
-                expenditures, minus supplier payments, all in this currency.)
+                expenditures, minus supplier payments, all in this currency, cash rows
+                only (payment_method = 'cash', PAYMENT METHOD RULE).)
   -- Why native: the USD row must show the dollars actually in the drawer. A
   -- customer who pays $50 adds $50 to the USD row, not 65,500 to the IQD row.
 -debt          (bigint cache, THIS ROW'S currency. NEVER written by the app.
@@ -798,17 +815,21 @@ Trigger:
       fired; for trigger A, business_supplier_summary.id_currency).
 
       LOCK business_summary row (target_biz, target_currency) FOR UPDATE.
-      -- Cash in the drawer in this currency: native amount, NOT amount_in_base_currency
+      -- Cash in the drawer in this currency: native amount, NOT amount_in_base_currency,
+      -- cash rows only (PAYMENT METHOD RULE)
       v_balance = COALESCE((SELECT SUM(rt.amount) FROM reservation_transaction rt
                             WHERE rt.id_business = target_biz AND rt.id_currency = target_currency
-                              AND rt.type IN ('payment','refund','debt_payment')), 0)
+                              AND rt.type IN ('payment','refund','debt_payment')
+                              AND rt.payment_method = 'cash'), 0)
                 + COALESCE((SELECT SUM(atm.amount) FROM add_take_money atm
                             WHERE atm.id_business = target_biz AND atm.id_currency = target_currency), 0)
                 - COALESCE((SELECT SUM(e.amount) FROM expenditure e
-                            WHERE e.id_business = target_biz AND e.id_currency = target_currency), 0)
+                            WHERE e.id_business = target_biz AND e.id_currency = target_currency
+                              AND e.payment_method = 'cash'), 0)
                 - COALESCE((SELECT SUM(it.amount) FROM invoice_transaction it
                             WHERE it.id_business = target_biz AND it.id_currency = target_currency
-                              AND it.type IN ('payment','refund')), 0)
+                              AND it.type IN ('payment','refund')
+                              AND it.payment_method = 'cash'), 0)
       -- Supplier debt, in this currency (invoice currency)
       v_debt = COALESCE((SELECT SUM(bss.total_due) FROM business_supplier_summary bss
                          WHERE bss.id_business = target_biz AND bss.id_currency = target_currency), 0)
@@ -1170,11 +1191,12 @@ reservation_transaction (immutable ledger: rows are never edited or deleted, cor
 -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL. On a cancellation row the trigger copies it from the original instead, see REVERSAL RULE)
 -exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_reservation_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment')
-    payment = customer paid cash for this bill
+    payment = customer paid for this bill (cash, card or transfer: payment_method)
     refund = we gave money back
     write_off = we forgave the remainder, nobody owes it
-    debt = a business_customer (registered or not) takes the unpaid remainder to pay later (not cash)
-    debt_payment = that business_customer pays the debt later (cash)
+    debt = a business_customer (registered or not) takes the unpaid remainder to pay later (no money moves)
+    debt_payment = that business_customer pays the debt later (money comes in: payment_method)
+-payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund' and 'debt_payment'; NULL for 'write_off' and 'debt'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 -amount (bigint, never 0. For normal rows: refund is negative, all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
 -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
 -id_business_customer (nullable. who owes the money. REQUIRED when type is debt or debt_payment, null for all other types)
@@ -1193,6 +1215,7 @@ Customer X owes =
 
 Cash received =
   SUM(amount_in_base_currency) WHERE type IN ('payment','refund','debt_payment')
+                                 AND payment_method = 'cash'
 
 
 Three rules to write at the top of the schema
@@ -1376,7 +1399,7 @@ Trigger on insert, when id_reversed_transaction is set:
 
 look up the original row
 reject if the original is itself a cancellation row (id_reversed_transaction IS NOT NULL)
-overwrite type, id_reservation, id_business, id_business_customer, id_currency, exchange_rate and id_staff with the original's values (REVERSAL RULE: the currency and staff member always come from the original, never from the app)
+overwrite type, id_reservation, id_business, id_business_customer, id_currency, exchange_rate, payment_method and id_staff with the original's values (REVERSAL RULE: the currency, method and staff member always come from the original, never from the app)
 set amount                 = original.amount × -1
 set amount_in_base_currency = original.amount_in_base_currency × -1
 
@@ -1403,6 +1426,9 @@ CHECK (
   type NOT IN ('debt', 'debt_payment')
   OR id_business_customer IS NOT NULL
 )   -- debt always needs to know who owes it
+
+CHECK ((type IN ('write_off', 'debt')) = (payment_method IS NULL))
+  -- only rows that move money carry a method (PAYMENT METHOD RULE).
 
 UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
 FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES reservation_transaction(id_business, id)
@@ -3040,6 +3066,7 @@ invoice_transaction: (immutable ledger: rows are never edited or deleted, correc
               Same pattern as reservation_transaction. Never NULL.)
 -exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_invoice_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -type (ENUM: 'payment', 'refund', 'write_off')   (payment = we paid the supplier, refund = supplier gave money back, write_off = supplier forgave the remainder)
+-payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment' and 'refund'; NULL for 'write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 -amount (bigint, never 0. For normal rows: payment and write_off are positive, refund is negative. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this)
 -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
 -id_staff (who recorded it)
@@ -3052,7 +3079,7 @@ Trigger on insert, when id_reversed_transaction is set:
 
 look up the original row
 reject if the original is itself a cancellation row (id_reversed_transaction IS NOT NULL)
-overwrite type, id_business, id_supplier, id_invoice, id_currency, exchange_rate and id_staff with the original's values (REVERSAL RULE: the currency and staff member always come from the original, never from the app)
+overwrite type, id_business, id_supplier, id_invoice, id_currency, exchange_rate, payment_method and id_staff with the original's values (REVERSAL RULE: the currency, method and staff member always come from the original, never from the app)
 set amount                 = original.amount × -1
 set amount_in_base_currency = original.amount_in_base_currency × -1
 
@@ -3070,6 +3097,9 @@ CHECK (
 )
   -- amount and amount_in_base_currency must carry the same sign.
   -- Reversal trigger must negate both fields.
+
+CHECK ((type = 'write_off') = (payment_method IS NULL))
+  -- only rows that move money carry a method (PAYMENT METHOD RULE).
 
 UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
 FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES invoice_transaction(id_business, id)
@@ -3265,6 +3295,7 @@ Expenditure:
 -amount (bigint, PAYMENT currency, smallest unit, never 0. Positive for an expense; negative only
          on a cancellation row. CHECK enforces this.)
 -amount_in_base_currency (BASE currency, smallest unit. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
+-payment_method (ENUM: 'cash', 'card', 'transfer', NOT NULL. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 -id_staff (who recorded this expenditure)
 -id_staff_receiver (nullable. fill it if the money went to an employee)
 -id_reversed_transaction (nullable. if this row cancels a mistake, points to the original)
@@ -3391,10 +3422,11 @@ Trigger — fill base-currency amount (BEFORE INSERT):
 Drawer cash in currency C =
   SUM(add_take_money.amount WHERE id_currency = C)
 + SUM(reservation_transaction.amount WHERE id_currency = C
-      AND type IN ('payment','refund','debt_payment'))
-- SUM(expenditure.amount WHERE id_currency = C)
+      AND type IN ('payment','refund','debt_payment') AND payment_method = 'cash')
+- SUM(expenditure.amount WHERE id_currency = C AND payment_method = 'cash')
 - SUM(invoice_transaction.amount WHERE id_currency = C
-      AND type IN ('payment','refund'))
+      AND type IN ('payment','refund') AND payment_method = 'cash')
+  -- Cash rows only: card and transfer money never enters the drawer (PAYMENT METHOD RULE).
   -- Why supplier payments are here: paying a supplier in cash takes money out
   -- of the drawer. This formula must equal business_summary.balance for C.
 -------
@@ -3797,10 +3829,10 @@ ERROR LAYERS RULE (closed decision):
     - Rebuilds financial cache values by querying the four source-of-truth money ledgers (`reservation_transaction`, `invoice_transaction`, `add_take_money`, `expenditure`):
         - Recalculates total balance, outstanding business debt, and customer debt totals from immutable ledgers.
         - Updates one business_summary row per (id_business, id_currency)
-  balance = COALESCE(SUM(reservation_transaction.amount), 0) WHERE type IN ('payment','refund','debt_payment') AND id_currency = C
+  balance = COALESCE(SUM(reservation_transaction.amount), 0) WHERE type IN ('payment','refund','debt_payment') AND payment_method = 'cash' AND id_currency = C
           + COALESCE(SUM(add_take_money.amount), 0) WHERE id_currency = C
-          - COALESCE(SUM(expenditure.amount), 0) WHERE id_currency = C
-          - COALESCE(SUM(invoice_transaction.amount), 0) WHERE type IN ('payment','refund') AND id_currency = C
+          - COALESCE(SUM(expenditure.amount), 0) WHERE payment_method = 'cash' AND id_currency = C
+          - COALESCE(SUM(invoice_transaction.amount), 0) WHERE type IN ('payment','refund') AND payment_method = 'cash' AND id_currency = C
   debt = COALESCE(SUM(business_supplier_summary.total_due), 0) WHERE id_currency = C
   customer_debt (base-currency row only; 0 on every other row)
                = COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt'
@@ -5204,8 +5236,8 @@ Reversal trigger for Expenditure:
 BEFORE INSERT on Expenditure, if id_reversed_transaction is set:
   look up original row
   reject if original is itself a reversal
-  overwrite id_business, id_expenditure_type, id_currency, exchange_rate, id_staff,
-          id_staff_receiver, recipient_name from original
+  overwrite id_business, id_expenditure_type, id_currency, exchange_rate, payment_method,
+          id_staff, id_staff_receiver, recipient_name from original
   set amount = original.amount × -1
   set amount_in_base_currency = original.amount_in_base_currency × -1
   (REVERSAL RULE below)
@@ -5221,7 +5253,8 @@ BEFORE INSERT on add_take_money, if id_reversed_transaction is set:
 
 REVERSAL RULE (closed decision) — the four money ledgers (reservation_transaction,
 invoice_transaction, expenditure, add_take_money):
-  - A cancellation row copies id_currency, exchange_rate and id_staff from the ORIGINAL
+  - A cancellation row copies id_currency, exchange_rate, payment_method (on the tables
+    that have one, PAYMENT METHOD RULE) and id_staff from the ORIGINAL
     row, never from what the app sends. On a cancellation the app sends only
     id_reversed_transaction (and a note). id_currency is NOT NULL, which still works:
     the BEFORE INSERT trigger fills it before the constraint is checked.
@@ -5234,6 +5267,8 @@ invoice_transaction, expenditure, add_take_money):
     the $50 and Sara cancels it, the cancellation belongs to Ahmed, so his balance
     returns to 0 and Sara's is untouched; each balance matches the money that person
     actually handled.
+    Why the method: a 300,000 IQD card payment cancelled as cash would take 300,000
+    out of a drawer it never entered.
   - Who pressed cancel is recorded by cancel_transaction in a Log row (id_staff =
     the staff member who cancelled), so it is never lost.
 
