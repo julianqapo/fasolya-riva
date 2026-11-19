@@ -261,17 +261,27 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
 |---|---|---|
 | Serve the staff PWA on the LAN | yes | yes |
 | Detect printers, route print jobs by section (the line's `id_menu` → `menu_printer`) | yes | yes |
-| Print, then mark printed (no duplicates, see below) | yes | yes |
+| Print, then mark printed (see Printing below) | yes | yes |
 | Broadcast live changes to staff devices (WebSocket or SSE) | from `LISTEN/NOTIFY` | from **one** Supabase Realtime subscription per business, not one per device |
 | RPC endpoint `POST /rpc/:fn`, only for functions on an allow-list | against local Postgres | forwards to Supabase |
 | JWT claims shim, so RLS works the same as on Supabase | yes | no |
 | Sync worker and SYNC BARRIER | yes | no |
 | Erase deleted customers' delivery data (design notes: CUSTOMER ACCOUNT DELETION RULE) | yes | no (the cloud erases its own) |
 
-- **No duplicate prints:** `UPDATE … SET is_printed = true WHERE is_printed = false`; print only if
-  exactly one row changed. Why: two workers or a retry must never print the same ticket twice.
-  In cloud mode this runs inside a cloud function, because the local server is a login there
-  (design notes: RPC ONLY RULE).
+- **Printing:** print first, then set `is_printed = true` only after the printer accepts the
+  ticket. Why: marking it first loses the ticket when the print fails (paper out, printer
+  off), so the dish is billed but never cooked.
+  - One local server per business means one print worker (design notes:
+    ONE ACTIVE SERVER RULE). It remembers the lines it is printing right now, so a line that
+    arrives twice (the live update and the re-fetch after a reconnect) is printed once.
+  - The only possible duplicate: a crash between "printer accepted" and "marked printed".
+    That one ticket prints again after the restart, which is better than a lost ticket.
+  - A line still not printed one minute after it was added shows "Printer problem: table 5's
+    order didn't print" on staff screens (from `is_printed` and `created_at`).
+  - In cloud mode, marking it printed runs inside a cloud function, because the local server
+    is a login there (design notes: RPC ONLY RULE).
+  (Replaced: an older line marked the line printed first and printed only if that one row
+  changed.)
 - **Resync:** on every reconnect, clients re-fetch rows changed since the last seen `updated_at` or `id`.
 - **Tenant scope:** the device token limits the server to one `id_business`.
 

@@ -1865,7 +1865,10 @@ reservation_order:
                   point at it. CASCADE is a safety net only — hard deletes are
                   blocked by trg_reservation_order_block_delete. Kept in case a
                   future migration needs to clean up an entire reservation.)
--is_printed (to check if it was printed by the printer)
+-is_printed (boolean, NOT NULL, default false. true only after the printer accepted the ticket;
+            set by the local server's print worker, which prints first and marks second
+            (CLAUDE.md section 2, Printing). Split children are true from the start
+            (SPLIT-PRINTING RULE).)
 -id_menu (FOREIGN KEY → Menu(id_business, id). The section that prints this line (kitchen,
           shisha, bar, ...): Menu is the table of sections, and menu_printer maps each Menu
           row to its printer. Copied from the product's Product.id_menu when the line is
@@ -5675,7 +5678,8 @@ Printing:
     already adds the rows) would charge 10.
     The sum is always complete: place_order_line saves the parent and all its
     children in one transaction, so when the printer sees the parent, every child
-    already exists. The duplicate-print guard stays on the parent row only.
+    already exists. Only the parent row is marked printed, after the printer accepts
+    the ticket (CLAUDE.md section 2, Printing).
   - A gift line (id_reservation_gift_receiver set) prints where to serve it:
     "Chocolate cake × 1 → table 5 (gift from table 9)". The receiver's table comes
     from that Reservation's table, the gifter's from the line's own bill.
