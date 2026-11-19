@@ -12,4 +12,9 @@
 --            lock order. "none" only if it writes nothing that depends on another value.
 --            See LOCK BEFORE READ (CLAUDE.md section 2, rule 8).
 -- CALLED BY: which pages / logic hooks call it.
+-- ACCESS:    granted to logins (and which kind: staff, customer, or the business's own local
+--            server; it refuses the others) or internal (never granted). A granted function is
+--            SECURITY DEFINER with SET search_path = public, pg_temp, and takes id_business,
+--            id_staff and id_customer from the login, never from its inputs (design notes:
+--            RPC ONLY RULE).
 -- ERRORS:    every error it raises, and when.

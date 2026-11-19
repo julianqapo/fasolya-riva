@@ -270,6 +270,8 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
 
 - **No duplicate prints:** `UPDATE … SET is_printed = true WHERE is_printed = false`; print only if
   exactly one row changed. Why: two workers or a retry must never print the same ticket twice.
+  In cloud mode this runs inside a cloud function, because the local server is a login there
+  (design notes: RPC ONLY RULE).
 - **Resync:** on every reconnect, clients re-fetch rows changed since the last seen `updated_at` or `id`.
 - **Tenant scope:** the device token limits the server to one `id_business`.
 
@@ -302,14 +304,18 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
    Why: a table that can never hold a row on a server is clutter there, and an empty copy invites
    code that reads it on the wrong server and silently finds nothing (an approval that looks for
    pending orders on the local server would find none, and every online order would fail).
-4. Each money or state operation is one stored function in one transaction. The app never inserts
-   into ledger tables or sets status flags directly (design notes: WRITE-FLOW RULE).
+4. Each money or state operation is one stored function in one transaction. No login (staff,
+   owner, customer, or a local server on the cloud) ever writes a table directly, on either
+   server: logins only read and call the functions granted to them, and only the functions
+   write (design notes: WRITE-FLOW RULE, RPC ONLY RULE). Why: the permission check lives inside
+   each function; with write rights on a table, anyone could skip it, e.g. set a saved order
+   line's price to 0 without any check.
 5. Cache columns are written only by their triggers.
 6. No hard deletes, except a short fixed list. Rows are soft-deleted (`is_deleted`) or get a
    status. Only the tables on the "may be hard-deleted" list may be deleted, each only in
    its stated case, e.g. removing a discount from an open bill, a product photo, old
-   finished `sync_queue` rows, customer chats when either person leaves. The apps' database
-   role has the DELETE privilege only on those tables. Full list: design notes,
+   finished `sync_queue` rows, customer chats when either person leaves. Logins have no DELETE
+   privilege at all; the role that owns the functions has it only on those tables. Full list: design notes,
    SOFT-DELETE RULE. Why: bills, payments, stock and reports point to these rows; deleting
    the product "Burger" would leave last month's bills pointing to nothing.
    A business itself is never deleted; it is closed and keeps its data (design notes: CLOSED
