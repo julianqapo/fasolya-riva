@@ -5,5 +5,8 @@ and follow every rule in it. It applies to all AI agents and tools, not only Cla
 
 Above all: any change must update every file in the repo that mentions what you changed, in the
 same change (CLAUDE.md section 11, STRICT RULE). Search the whole repo before you finish.
+When two files disagree, stop and ask the owner (CLAUDE.md section 0).
+
+Every commit runs `scripts/check-consistency.py`. Never skip it (`--no-verify`).
 
 (This file only points to CLAUDE.md so the rules live in one place and never drift.)

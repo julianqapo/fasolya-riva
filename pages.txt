@@ -1,3 +1,5 @@
+(Original notes, not the page list. The real list of pages is docs/INDEX.md.)
+
 #dashboard:
 
 

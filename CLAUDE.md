@@ -49,6 +49,11 @@ and any business that sells products and manages inventory. The type is stored p
 5. If you are fixing a problem: explain the problem and the fix first, then **wait for the owner's
    explicit OK** before editing. An OK for one fix does not carry over to the next one.
 6. Before you finish, run the consistency checklist in section 12.
+7. Every commit runs `scripts/check-consistency.py` automatically (git hook in `.githooks/`). On a
+   new computer, turn it on once: `git config core.hooksPath .githooks`. Never skip it
+   (`git commit --no-verify`); if the check itself is wrong, fix the check, with the owner's OK.
+   Why: the rules in this file are text; an agent that skims or forgets them could otherwise
+   commit an edited migration or a reference to a rule that does not exist.
 
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
@@ -153,6 +158,8 @@ shared/                      code used by BOTH apps (or by two or more pages)
 docs/                        documentation. Mirrors apps/ exactly (section 3)
 sql/                         database source of truth (section 4)
   tables/  rpc/  triggers/  migrations/
+scripts/check-consistency.py the automatic repo check run before every commit (section 0)
+.githooks/pre-commit         runs that check (turn on once: git config core.hooksPath .githooks)
 ```
 
 Inside each app's `app/` folder, every page looks like this:
@@ -663,7 +670,7 @@ know without watching the screen.
   Why: a double tap must never create two orders or two payments.
 - Offline / server down: show a clear "server offline" state and recover by itself when the
   connection returns. No page reload needed.
-- Database functions raise specific error codes/messages (design notes: WRITE-FLOW RULE); the
+- Database functions raise specific error codes/messages (design notes: ERROR LAYERS RULE); the
   app maps each one to a translated message. Server-side errors are logged to `system_error_log`.
 - `system_error_log` is for the developer only. Neither app has a screen for it, and no app
   role can read it. Owners and staff see only the change history (`Log`). Anything the owner
@@ -700,6 +707,11 @@ How, every time:
    mark it clearly as replaced and point to the new rule.
 4. **Say what you checked.** When reporting the change, list what you searched for and which
    files you updated, and anything you could not check.
+5. **The automatic check is a floor, not the rule.** `scripts/check-consistency.py` (section 0)
+   refuses a commit with an edited migration, a reference to a rule that does not exist, a `sql/`
+   file without its header lines or `sql/INDEX.md` line, or a table outside WHERE EACH TABLE
+   EXISTS. It cannot see two files that say different things in meaning; steps 1–4 are the
+   only guard for that.
 
 One change updates **everything** it affects, in the same commit:
 - the `sql/` file (if the database is affected),

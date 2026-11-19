@@ -142,7 +142,9 @@ WRITE-FLOW RULE:
     record_add_take_money     → insert add_take_money
     register_business         → creates a business and its base currency in one transaction
                                 (BUSINESS REGISTRATION RULE, next to the Business table)
-    create_invoice            → lock business_invoice_counter FOR UPDATE, increment, insert Invoice
+    create_invoice            → checks the inputs and inserts the Invoice. It never touches the
+                                counter: the number comes from fn_invoice_assign_number (INVOICE
+                                NUMBER RULE, at business_invoice_counter).
     record_invoice_payment(id_invoice, type, amount, id_currency, exchange_rate, note)
                               → insert invoice_transaction: type 'payment' (we pay the supplier),
                                 'refund' (the supplier gives money back) or 'write_off' (the
@@ -322,7 +324,7 @@ WRITE-FLOW RULE:
                                  return its bill and insert nothing (the order was already
                                  approved; e.g. the cloud status update failed and staff tapped
                                  again).
-                              2. THE BILL: p_id_reservation given (a dine-in customer who joined
+                              2. THE BILL: p_id_reservation given (an on-site customer who joined
                                  a table, or a gift: the GIFTER's bill) → use it. Otherwise create
                                  one Reservation with order_type = p_order_type, and for delivery
                                  / takeaway its customer_order_tracking row (id_customer =
@@ -681,7 +683,7 @@ business_summary:
 
 PRIMARY KEY (id_business, id_currency)
 
-Note: this table is a cache, not the source of truth. The real numbers are in reservation_transaction and invoice_transaction. If a number looks wrong, rebuild it by summing the ledgers.
+Note: this table is a cache, not the source of truth. The real numbers are in the four money ledgers: reservation_transaction, invoice_transaction, add_take_money and expenditure. If a number looks wrong, rebuild it by summing the ledgers.
 
 Trigger:
 
@@ -866,8 +868,12 @@ PRIMARY KEY (id_business, id)
 
 --------
 Current reservation (status)
-#this will be tables for restaurant, or rooms for hotel ... etc for other businesses 
-Table_restaurant:
+place:
+  -- A spot where a customer is served: a restaurant table, a hotel room, a clinic room, a
+  -- shop counter. One table for every business type. The screen shows each type's own word
+  -- through translation keys (place.restaurant = "Table", place.hotel = "Room", CLAUDE.md).
+  -- (Renamed from place: a restaurant-only name made builders think hotels need
+  -- a separate room table, so hotel bookings would point to a list the hotel never fills.)
 -id
 -id_business
 -number
@@ -876,8 +882,8 @@ Table_restaurant:
   # 'available'    = normal, can be booked or seated
   # 'not_available' = closed for maintenance / broken / offline
   # 'reserved' and 'checked out' are NOT stored here — they are DERIVED:
-  #   reserved  → EXISTS (booking WHERE id_table_restaurant=? AND status='pending' AND booked_for >= now())
-  #   seated    → EXISTS (Reservation WHERE id_table_restaurant=? AND is_discharged=false)
+  #   reserved  → EXISTS (booking WHERE id_place=? AND status='pending' AND booked_for >= now())
+  #   seated    → EXISTS (Reservation WHERE id_place=? AND is_discharged=false)
   # The UI shows both by joining bookings/reservations, never by reading this column.
 -is_deleted (boolean, NOT NULL, default false. true = the table or room was removed for good;
             it is no longer shown. SOFT-DELETE RULE: old bills and bookings still point to it.)
@@ -890,7 +896,7 @@ For future reservation (status)
 booking:
 -id
 -id_business
--id_table_restaurant
+-id_place
 -id_customer       (uuid, nullable. Customer.id when booker is a registered app user. NO FOREIGN KEY, see CUSTOMER ID RULE.)
   -- Nullable: walk-in and phone bookings have no app account; booker_name / booker_phone are used instead.
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
@@ -933,8 +939,18 @@ CHECK (
 Reservation:
 -id
 -id_business
--order_type (ENUM: 'dine_in', 'takeaway', 'delivery')
--id_table_restaurant        Could be null (if null, then it is a delivery)
+-order_type (ENUM: 'on_site', 'takeaway', 'delivery'. How the customer receives the order:
+             on_site = served at the business (at a table, in a room, at the counter, in the
+             clinic); takeaway = picked up; delivery = brought to an address. Business-type
+             neutral on purpose: the screen shows each type's own word through translation keys
+             ("Dine in" for a restaurant, "In store" for a retailer, "In-house" for a hotel,
+             "In clinic" for a clinic), and business-types/<type>.ts decides which of the three
+             a type offers (e.g. a clinic: on_site only).
+             (Replaced: the value was called 'dine_in', a restaurant-only word that fits no
+             counter sale, hotel stay or clinic visit.))
+-id_place        (nullable. NULL = the bill has no place: takeaway, delivery, or a business
+                             type without tables, e.g. a retailer's checkout. The kind of order is
+                             always read from order_type, never guessed from this field.)
 -total         (derived cache. written ONLY by fn_reservation_recompute_totals trigger.
                 truth = ROUND(SUM(reservation_order.quantity * price_sell)) for this reservation)
 -final_total   (derived cache. written ONLY by fn_reservation_recompute_totals and
@@ -1304,7 +1320,7 @@ This table will be used to hold pending orders from customers because their orde
 reservation_order_pending:
 -id
 -id_business
--id_reservation (nullable. The bill this line belongs to. Set for a dine-in customer who
+-id_reservation (nullable. The bill this line belongs to. Set for an on-site customer who
                  joined a table (that table's open bill). EMPTY for a new delivery or
                  takeaway order: the bill is created when staff approve it.)
   -- Why nullable: a new online order has no bill yet, and the customer cannot create
@@ -1315,15 +1331,15 @@ reservation_order_pending:
   -- product. Approving them must put all of them on ONE bill, not one bill each. The
   -- approval uses order_group to find the lines of the same checkout (see
   -- place_order_line, "bill for a new online order").
--order_type (ENUM: 'dine_in', 'takeaway', 'delivery'. The type of the bill this order goes on:
+-order_type (ENUM: 'on_site', 'takeaway', 'delivery'. The type of the bill this order goes on:
              for a new delivery / takeaway order, approval creates the bill with this type
-             (Reservation.order_type); for a dine-in customer who joined a table it is 'dine_in'.)
+             (Reservation.order_type); for an on-site customer who joined a table it is 'on_site'.)
   -- ORDER TYPE RULE (closed decision): order_type lives on the bill (Reservation) and, before
   -- a bill exists, on this pending row. Bill lines (reservation_order) have none.
   -- Why: one bill reaches the customer one way (at the table, picked up, or delivered), and
-  -- order tracking depends on it. A type per line could say 'delivery' on a dine-in bill with
+  -- order tracking depends on it. A type per line could say 'delivery' on an on-site bill with
   -- no address and no tracking, and nobody could tell which is true.
-  -- One item to go on a dine-in bill (a family takes a cake home) is a note on that line,
+  -- One item to go on an on-site bill (a family takes a cake home) is a note on that line,
   -- "to go", usually a saved shortcut_order note; it prints on the kitchen ticket.
 -id_product
 -quantity (NUMERIC(14,3), > 0, in Product.unit)
@@ -1381,7 +1397,7 @@ CHECK (
 
 CHECK (
   is_gift_wish = false
-  OR (order_type = 'dine_in' AND id_reservation IS NOT NULL AND quantity = 1)
+  OR (order_type = 'on_site' AND id_reservation IS NOT NULL AND quantity = 1)
 )   -- a wish is always one item, for someone seated at an open bill
 
 CHECK ((id_reservation_gifter IS NULL) = (id_customer_gifter IS NULL))
@@ -1497,7 +1513,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
          is_gift_wish = true, id_customer = caller, this id_business, status = 'approved'
          and approved_at in the current month of the business's time zone (Business.timezone).
          Only gifted wishes count; a wish that expired or was rejected does not.
-     It inserts: is_gift_wish = true, order_type 'dine_in', quantity 1, id_customer =
+     It inserts: is_gift_wish = true, order_type 'on_site', quantity 1, id_customer =
      auth.uid(), id_reservation = the caller's joined bill, status 'pending', and a new
      order_group (gen_random_uuid(); a wish is a checkout of its own).
      A wish does not expire with time; it stays open until the wisher's bill closes.
@@ -1552,7 +1568,7 @@ reservation_order:
 -id_business
 -id_reservation
   -- (No order_type here: it is on the bill, see ORDER TYPE RULE at reservation_order_pending.
-  --  An item to go on a dine-in bill carries the note "to go".)
+  --  An item to go on an on-site bill carries the note "to go".)
 -id_product
 -quantity (NUMERIC(14,3), > 0, in Product.unit. Decimal because a line can be
            sold by weight or volume, e.g. 0.5 kg; it must match the decimal
@@ -1726,15 +1742,16 @@ Triggers:
       OLD.id_business, OLD.id
       USING ERRCODE = 'check_violation';
 
-Note:  id_table_restaurant is not on this table on purpose.
+Note:  id_place is not on this table on purpose.
 
 -------
 
 
-# those who join a table at a restaurant or place an online order, (if in person, for restaurant business type, it will be used as table join)
-I think this table will only be used for dine-in and there is no need to include delivery in it, let us discuss.
-Maybe activate realtime database for this table
-activate realtime. JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The table exists only on the cloud (CLOUD ONLY, WHERE EACH TABLE EXISTS). The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, the cloud API closes a bill with close_bill_cloud(same inputs as close_bill), a cloud-only function that calls close_bill and then fn_discharge_join_tables(id_business, id_reservation) in one transaction, so the bill and its joins close together. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which calls fn_discharge_join_row for each open join_table row of that reservation (LEAVING RULE: ends the join, deletes that customer's chats, expires their open wish), and reopens the wishes this bill had gifted but staff had not approved (GIFT WISH RULE step 5). The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
+join_table: one row per customer who joined a bill by scanning its QR code (on-site only; online
+orders never go here, they use reservation_order_pending). Realtime is on. Rules: JOIN TABLE
+OWNERSHIP RULE below.
+(Replaced: older notes here said it was also for online orders and that realtime was undecided.)
+JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The table exists only on the cloud (CLOUD ONLY, WHERE EACH TABLE EXISTS). The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, the cloud API closes a bill with close_bill_cloud(same inputs as close_bill), a cloud-only function that calls close_bill and then fn_discharge_join_tables(id_business, id_reservation) in one transaction, so the bill and its joins close together. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which calls fn_discharge_join_row for each open join_table row of that reservation (LEAVING RULE: ends the join, deletes that customer's chats, expires their open wish), and reopens the wishes this bill had gifted but staff had not approved (GIFT WISH RULE step 5). The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
 why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
 join_table:
 -id
@@ -1880,7 +1897,9 @@ customer_chat:
 -id_customer_receiver    (uuid. Who was asked.)
 -id_reservation_requester (the requester's open bill at the time of the request)
 -id_reservation_receiver  (the receiver's open bill at the time of the request)
-  -- Why the bills: step 6 deletes the chat when either of these bills closes.
+  -- Why the bills: they show which table each person sat at. The chat is deleted when
+  -- either person's join ends (CUSTOMER CHAT RULE step 6, LEAVING RULE), not only when a
+  -- bill closes.
 -status                  (ENUM: 'requested', 'accepted', 'declined')
 -created_at
 -answered_at             (timestamptz, nullable. When the receiver accepted or declined.)
@@ -2071,8 +2090,8 @@ Customer:
   -- its customer row, so customers would see none of their orders, phones or addresses.
 -email
 -name
--nickname (varchar(30), nullable. The name other customers see on gift wishes (and later
-           chat), instead of the real name. Required before the customer can make or gift a
+-nickname (varchar(30), nullable. The name other customers see on gift wishes and in
+           chat, instead of the real name. Required before the customer can make or gift a
            wish; the app asks for it the first time.)
   -- Why: customers who do not know each other must stay anonymous. The real name, email,
   -- phone and address are never shown to other customers; only the nickname and the
@@ -2711,7 +2730,7 @@ PRIMARY KEY (id_business, id)
 UNIQUE (id_business, id_supplier, id_currency)
 
 --------
-One per business, locked during increment to prevent duplicate inv_num.
+One per business. Increased ONLY by fn_invoice_assign_number (INVOICE NUMBER RULE below).
 business_invoice_counter:
 -id    = business.id (this table has exactly one row per business. It is named id, not id_business, because the sync needs an id column on every synced table: the enqueue trigger stores each row's id in sync_queue.record_id. This is the one exception to the id_business naming convention.)
 -counter (bigint, the last used invoice number)
@@ -2721,21 +2740,26 @@ PRIMARY KEY (id)
 Note: a row is created automatically by
 trg_business_create_invoice_counter (AFTER INSERT ON Business) with
 counter = 0, so the row always exists before the first invoice is
-issued. The BEFORE INSERT trigger on Invoice still does
-ON CONFLICT DO NOTHING as a backstop in case a business was somehow
-created without the counter (manual restore, migration, etc.).
+issued (BUSINESS REGISTRATION RULE).
 
 
-Rule:
-  Creating an invoice MUST use this exact function (never a bare INSERT):
-    BEGIN;
-      SELECT counter FROM business_invoice_counter
-        WHERE id = ? FOR UPDATE;                      -- row lock, blocks other cashiers
-      UPDATE business_invoice_counter
-        SET counter = counter + 1 WHERE id = ?;
-      -- use counter value as inv_num, insert Invoice row in the same transaction
-    COMMIT;
-  The FOR UPDATE is the lock. Without it, two cashiers can read the same value.
+INVOICE NUMBER RULE (closed decision): ONE writer, the trigger fn_invoice_assign_number.
+  trg_invoice_assign_number BEFORE INSERT ON Invoice FOR EACH ROW → fn_invoice_assign_number:
+    INSERT INTO business_invoice_counter (id, counter) VALUES (NEW.id_business, 1)
+    ON CONFLICT (id) DO UPDATE SET counter = business_invoice_counter.counter + 1
+    RETURNING counter INTO NEW.inv_num;
+  - One statement: it locks the counter row while adding 1 (LOCK BEFORE READ, one-statement
+    form), so two invoices at the same second get 42 and 43, never both 42. If the counter
+    row were ever missing (manual restore), it is created at 1.
+  - If the invoice insert fails, the whole transaction is undone, the +1 included, so no
+    number is wasted.
+  - It always overwrites NEW.inv_num: the app never sends a number, and anything sent is ignored.
+  - create_invoice and every other function never touch the counter.
+  - Sync pushes and the LOCAL START download run with triggers off, so the cloud keeps the
+    local server's numbers and never adds 1 again.
+  Why a trigger: every invoice, whatever inserts it, gets a number; nothing can bypass it.
+  Why one writer: if create_invoice also added 1, every invoice would add 2 and the numbers
+  would come out 2, 4, 6, 8, which looks like deleted invoices to an accountant.
 
 
 
@@ -2753,7 +2777,8 @@ Invoice:
                 base major units per 1 invoice major unit.
                 Locked at insert time, never changes. Used only to derive
                 the _base fields below.)
--inv_num (invoice number starting from 1 for each id_business. obtained via the locked procedure above)
+-inv_num (invoice number starting from 1 for each id_business. Set ONLY by fn_invoice_assign_number,
+         INVOICE NUMBER RULE; the app never sends it.)
 -total        (derived cache, INVOICE currency. written ONLY by fn_invoice_recompute_total.
                truth = ROUND(SUM(product_finish.quantity * product_finish.cost) WHERE id_invoice = this
                      − SUM(m.quantity * product_finish.cost
@@ -3497,7 +3522,7 @@ ERROR LAYERS RULE (closed decision):
       reservation_transaction, invoice_transaction, expenditure, add_take_money,
       product_finish_movement, Log, product_price_history, exchange_rate_history, Invoice,
       Customer, business_customer, Product, Supplier, Staff, expenditure_type, Menu,
-      Table_restaurant, Business and monthly_business_summary_snapshot (a business is closed,
+      place, Business and monthly_business_summary_snapshot (a business is closed,
       never deleted: CLOSED BUSINESS RULE). (Several also have a BEFORE DELETE trigger that
       raises.)
     - MAY be hard-deleted, only in the case given (this is the complete list):
@@ -3633,7 +3658,7 @@ ERROR LAYERS RULE (closed decision):
 -----------------------------------------------------------------------------
 - Function Name: `reconcile_business_summary(p_id_business bigint)`
 - Logic:
-    - Rebuilds financial cache values by querying source-of-truth ledgers (`reservation_transaction`, `invoice_transaction`):
+    - Rebuilds financial cache values by querying the four source-of-truth money ledgers (`reservation_transaction`, `invoice_transaction`, `add_take_money`, `expenditure`):
         - Recalculates total balance, outstanding business debt, and customer debt totals from immutable ledgers.
         - Updates one business_summary row per (id_business, id_currency)
   balance = COALESCE(SUM(reservation_transaction.amount), 0) WHERE type IN ('payment','refund','debt_payment') AND id_currency = C
@@ -3991,7 +4016,7 @@ RULE 1 — EXACTLY ONE SOURCE OF TRUTH AT ANY MOMENT.
   At any given second, exactly one of these is THE writer. There is
   never a moment where both are sources of truth. The owner can switch
   the mode at any time, but the switch itself is an explicit migration
-  operation (see SYNC LOCK GUARD): the current source is locked, its
+  operation (see SYNC BARRIER): the current source is locked, its
   data is drained to the destination, and only then does the
   destination become the new source. During normal operation, no
   migration is running.
@@ -4034,7 +4059,7 @@ The cloud never recalculates, never adds its own history, log or movement rows, 
 
   Therefore, in steady-state operation, a sync push CANNOT fail on:
     - FK violations     (the parent was already pushed in a smaller id;
-                         see SYNC ORDER)
+                         see sync_queue.id ORDER GUARANTEE and SYNC BATCH RULE, ORDER)
     - UNIQUE violations (same value accepted locally, same value here)
     - CHECK violations  (same value accepted locally, same value here)
     - NOT NULL          (same)
@@ -4326,8 +4351,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
      the SYNC LOCK GUARD and fn_block_on_lockdown. These are the POS's own records; the cloud
      stores them verbatim so dashboards and the PWA can read them:
        reservation, reservation_transaction, reservation_discount,
-       reservation_order, booking, Table_restaurant,
-         -- Why Table_restaurant is synced: staff create tables / rooms on the local
+       reservation_order, booking, place,
+         -- Why place is synced: staff create tables / rooms on the local
          -- server, and Reservation and booking point to them. Without it the cloud
          -- dashboard and customer QR codes find no table, and with the app.sync_push
          -- fallback (foreign keys checked) the first bill with a table would block the
@@ -4532,7 +4557,7 @@ PRIMARY KEY RULE FOR SYNC (closed decision, do not re-open as an issue):
 #############################################################################
 
 No sync_table_order table. There is one ordered stream of writes, not
-N priority lanes — see SYNC ORDER for why FIFO is already correct.
+N priority lanes — see sync_queue.id ORDER GUARANTEE and SYNC BATCH RULE, ORDER for why FIFO is already correct.
 
 sync_queue:
 
@@ -4567,7 +4592,7 @@ sync_queue:
 -completed_at      (timestamptz, nullable. Set when status → 'completed'.)
 -next_attempt_at   (timestamptz, NOT NULL, default now. Backoff schedule.)
 -- no sync_priority column. FIFO by id is the entire ordering rule.
--- See SYNC ORDER for why this is sufficient.
+-- See sync_queue.id ORDER GUARANTEE and SYNC BATCH RULE, ORDER for why this is sufficient.
 
 PRIMARY KEY (id)
 
@@ -4859,9 +4884,9 @@ Why two triggers and not one:
   Both recompute from both inputs so they agree regardless of insertion
   order (discount added before lines, after lines, or removed entirely).
 
-Composition with the is_paid trigger (Edit 5):
+Composition with the is_paid trigger (fn_reservation_sync_is_paid):
   Both triggers issue UPDATE Reservation SET final_total = … which fires
-  fn_reservation_sync_is_paid (the BEFORE UPDATE trigger from Edit 5).
+  fn_reservation_sync_is_paid (the BEFORE UPDATE is_paid trigger, Trigger 2 above).
   is_paid recomputes automatically. No extra wiring needed. The whole
   chain per order line is: INSERT → Trigger A → UPDATE Reservation →
   BEFORE UPDATE is_paid trigger → commit. Three hops, one transaction.
@@ -5168,7 +5193,8 @@ Rules:
      phoned, the kitchen ran out) keeps showing "Preparing" in the customer's app forever.
   4. customer_order_tracking.status is a CACHE of the latest order_status row.
      On insert into order_status → trigger updates customer_order_tracking.status.
-  5. Dine-in orders do NOT use this table (customer is at the table; waiter handles it).
+  5. On-site orders (order_type 'on_site') do NOT use this table (the customer is at the
+     business; staff hand it over).
 #############################################################################
 
 
@@ -5202,9 +5228,9 @@ Debt payment (debt_payment):
 
 
 #############################################################################
-        TABLE STATUS — DERIVED, NOT STORED (READ BEFORE CODING)
+        PLACE STATUS — DERIVED, NOT STORED (READ BEFORE CODING)
 #############################################################################
-Table_restaurant.status stores ONLY 'available' or 'not_available'.
+place.status stores ONLY 'available' or 'not_available'.
 It describes whether the table EXISTS for use at all.
 
 Do NOT store 'reserved' or 'checked out' on the table.

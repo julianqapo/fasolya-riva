@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the repo consistency check before every commit (CLAUDE.md section 0). Never skip it.
+exec python3 "$(git rev-parse --show-toplevel)/scripts/check-consistency.py"

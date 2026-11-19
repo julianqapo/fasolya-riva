@@ -1,7 +1,7 @@
 # Documentation index
 
 The map of both apps. Every page, sub page, shared component, service, table, RPC and trigger is
-listed here with one line and a link. Rules: see [CLAUDE.md](../CLAUDE.md) section 2.
+listed here with one line and a link. Rules: see [CLAUDE.md](../CLAUDE.md) section 3.
 
 `docs/` mirrors `apps/` folder for folder, route groups included:
 `apps/<app>/app/(<group>)/<page>/<subpage>/` → `docs/<app>/(<group>)/<page>/<subpage>/README.md`.

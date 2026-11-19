@@ -1,3 +1,5 @@
+(Original notes. The rules are in CLAUDE.md, section 1.)
+
 install ponytail
 
 -the ui should be splitted from the logic and also teh style, any change in logic, does not break any of the ui or style.
