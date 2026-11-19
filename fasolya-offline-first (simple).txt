@@ -93,6 +93,41 @@ wallets).
   hide behind "it was card payments". And a supplier paid by bank transfer would be taken out
   of the drawer and refused as "insufficient funds".
 
+CHANGE GIVEN BACK RULE (closed decision): change handed back to a customer is recorded with
+the payment, in the same call (record_payment, or the payment part of close_bill).
+  - The payment screen asks for any change given back: amount and currency. Change is always
+    cash.
+  - The function inserts the change first, as a reservation_transaction 'refund' row with
+    is_change = true, payment_method 'cash', in the change currency, and then the payment row.
+    Change first, so the per-row overpay check sees the bill's real net amount.
+  - Reports count is_change rows as change, never as refunds.
+  Why: customers hand over more than the bill and get the difference back, often in another
+  currency. Example: the bill is 65,000 IQD; the customer gives $50 (65,500 IQD at 1,310) and
+  gets 500 IQD back. Recorded as $50 alone, it is refused as overpay. With the change row
+  first, the bill ends at exactly 65,000, the USD drawer gets +$50 and the IQD drawer -500.
+
+TIP RULE (closed decision): a tip is the staff's money, not the business's, so it is kept
+apart from the bill, from sales and from the business's own cash.
+  - A tip is a reservation_transaction row of type 'tip': positive, with its currency and
+    payment_method. It is never in the bill's paid, total, profit or sales.
+  - record_payment and close_bill take it: a tip amount, or "keep the change", which splits
+    the money handed over: the payment covers exactly what is left on the bill (with the
+    rounding cap of trg_reservation_transaction_fill_base), and the rest becomes the tip,
+    in the same currency and method.
+  - business_summary.tips (one per currency) is the tip money not yet handed to staff: +
+    every tip row, − every tip payout. It can never go below 0
+    (trg_business_summary_no_negative_tips). Handing tips out is an add_take_money take-out
+    with is_tip_payout = true.
+  - business_summary.balance (the drawer) still counts cash tips and cash payouts, because
+    the cash is physically there; a card tip raises tips but not the drawer.
+  - A tip may be added to a closed bill, like a debt payment: it is not part of the bill's
+    math, and a customer may leave one after paying.
+  Why: without it, "keep the change" cannot be recorded (the extra is refused as overpay),
+  and tip money would mix with the business's cash. Example: the bill is 65,000 IQD; the
+  customer gives $50 and says keep the change. Saved: a $49.62 payment (exactly 65,000 after
+  the cap) and a $0.38 tip. The USD drawer gets +$50, tips shows $0.38 for the staff, and
+  when the cashier hands it out, tips is back to 0.
+
 ------
 
 WRITE-FLOW RULE:
@@ -224,21 +259,30 @@ WRITE-FLOW RULE:
     status that nobody notices until the money does not add up.
 
     Required functions:
-    record_payment            → insert reservation_transaction
+    record_payment(id_reservation, amount, id_currency, payment_method, change_amount,
+                   change_id_currency, tip_amount, keep_change, note)
+                              → insert reservation_transaction type 'payment'. Change given
+                                back (change_amount > 0) is inserted first, in the same call,
+                                as a cash 'refund' row with is_change = true
+                                (CHANGE GIVEN BACK RULE). A tip (tip_amount > 0, or
+                                keep_change = true: the part of amount above what is left on
+                                the bill) is inserted as a 'tip' row in the payment's
+                                currency and method (TIP RULE).
     record_debt_payment       → insert reservation_transaction, validate debt
     cancel_transaction        → insert reversal row (the trigger copies currency, rate and staff
                                 from the original, see REVERSAL RULE) + insert a Log row with
                                 id_staff = the staff member who pressed cancel
     record_expenditure        → insert Expenditure (never for a supplier's invoice: that is
                                 record_invoice_payment, see Expenditure)
-    record_add_take_money     → insert add_take_money
+    record_add_take_money     → insert add_take_money (handing tips to staff sets
+                                is_tip_payout, TIP RULE)
     register_business         → creates a business and its base currency in one transaction
                                 (BUSINESS REGISTRATION RULE, next to the Business table)
     create_invoice            → checks the inputs and inserts the Invoice. It never touches the
                                 counter: the number comes from fn_invoice_assign_number (INVOICE
                                 NUMBER RULE, at business_invoice_counter). Its exchange_rate
-                                comes from fn_current_rate, never from the app (EXCHANGE RATE
-                                RULE).
+                                comes from fn_current_rate, never from the app
+                                (EXCHANGE RATE RULE).
     record_invoice_payment(id_invoice, type, amount, id_currency, payment_method, note)
                               → insert invoice_transaction: type 'payment' (we pay the supplier),
                                 'refund' (the supplier gives money back) or 'write_off' (the
@@ -464,7 +508,10 @@ WRITE-FLOW RULE:
                                    settled by earlier payments), insert NOTHING.
                                    Otherwise insert reservation_transaction
                                    rows totalling `remaining` — payment (cash,
-                                   card or transfer: PAYMENT METHOD RULE), debt (registered
+                                   card or transfer: PAYMENT METHOD RULE; change
+                                   given back is recorded with it,
+                                   CHANGE GIVEN BACK RULE, and so is a tip,
+                                   TIP RULE), debt (registered
                                    or business_customer takes the tab), or
                                    write_off (owner forgives the remainder).
                                    The overpay trigger from the reservation
@@ -767,12 +814,19 @@ business_summary:
 -balance       (bigint cache, THIS ROW'S currency (id_currency), smallest unit.
                 NEVER written by the app. written ONLY by fn_business_summary_recompute.
                 The cash of this currency physically in the drawer: SUM of the
-                native `amount` (not amount_in_base_currency) of payments, refunds
-                and debt payments received, plus money put in / taken out, minus
+                native `amount` (not amount_in_base_currency) of payments, refunds,
+                debt payments and tips received, plus money put in / taken out, minus
                 expenditures, minus supplier payments, all in this currency, cash rows
                 only (payment_method = 'cash', PAYMENT METHOD RULE).)
   -- Why native: the USD row must show the dollars actually in the drawer. A
   -- customer who pays $50 adds $50 to the USD row, not 65,500 to the IQD row.
+-tips          (bigint cache, THIS ROW'S currency, smallest unit. NEVER written by the app.
+                written ONLY by fn_business_summary_recompute. Tip money not yet handed
+                to staff (TIP RULE): SUM of the native amount of 'tip' rows (any payment
+                method) plus add_take_money rows with is_tip_payout = true (negative), in
+                this currency. Never below 0 (trg_business_summary_no_negative_tips).)
+  -- Why apart from balance: tips are the staff's money. balance still counts cash tips,
+  -- because the cash is in the drawer; tips says how much of it belongs to the staff.
 -debt          (bigint cache, THIS ROW'S currency. NEVER written by the app.
                 written ONLY by fn_business_summary_recompute.
                 truth = SUM(business_supplier_summary.total_due
@@ -819,7 +873,7 @@ Trigger:
       -- cash rows only (PAYMENT METHOD RULE)
       v_balance = COALESCE((SELECT SUM(rt.amount) FROM reservation_transaction rt
                             WHERE rt.id_business = target_biz AND rt.id_currency = target_currency
-                              AND rt.type IN ('payment','refund','debt_payment')
+                              AND rt.type IN ('payment','refund','debt_payment','tip')
                               AND rt.payment_method = 'cash'), 0)
                 + COALESCE((SELECT SUM(atm.amount) FROM add_take_money atm
                             WHERE atm.id_business = target_biz AND atm.id_currency = target_currency), 0)
@@ -833,7 +887,14 @@ Trigger:
       -- Supplier debt, in this currency (invoice currency)
       v_debt = COALESCE((SELECT SUM(bss.total_due) FROM business_supplier_summary bss
                          WHERE bss.id_business = target_biz AND bss.id_currency = target_currency), 0)
-      UPDATE business_summary SET balance = v_balance, debt = v_debt
+      -- Tips not yet handed to staff, in this currency, any payment method (TIP RULE)
+      v_tips = COALESCE((SELECT SUM(rt.amount) FROM reservation_transaction rt
+                         WHERE rt.id_business = target_biz AND rt.id_currency = target_currency
+                           AND rt.type = 'tip'), 0)
+             + COALESCE((SELECT SUM(atm.amount) FROM add_take_money atm
+                         WHERE atm.id_business = target_biz AND atm.id_currency = target_currency
+                           AND atm.is_tip_payout = true), 0)
+      UPDATE business_summary SET balance = v_balance, debt = v_debt, tips = v_tips
        WHERE id_business = target_biz AND id_currency = target_currency
 
       -- Customer debt, in BASE, over all currencies, on the base row only.
@@ -878,6 +939,19 @@ Trigger:
     fn_reservation_set_is_paid, PAID FLAG RULE). This trigger closes the complementary
     case: the drawer cannot be over-drawn by refunds or supplier payments.
 
+Trigger:
+
+  trg_business_summary_no_negative_tips
+    Fires: BEFORE UPDATE ON business_summary FOR EACH ROW
+           WHEN (NEW.tips < 0 AND OLD.tips >= 0)
+    RAISE EXCEPTION
+      'tips handed out in currency % (business %) would be more than the tips collected: %',
+      NEW.id_currency, NEW.id_business, NEW.tips
+      USING ERRCODE = 'check_violation',
+            DETAIL  = json_build_object('code','TIPS_EXCEEDED','table','business_summary','id',NEW.id_currency)::text;   -- ERROR LAYERS RULE
+    -- Why: nobody can hand out more tip money than customers left (TIP RULE). Example:
+    -- 25,000 IQD of tips were collected; a payout of 30,000 is refused.
+
 ------
 
 
@@ -890,6 +964,7 @@ monthly_business_summary_snapshot:
 -balance
 -debt
 -customer_debt
+-tips
 -period_month (date, NOT NULL. The 1st day of the month this snapshot covers, in the
                business's time zone.)
 -created_at
@@ -1190,13 +1265,15 @@ reservation_transaction (immutable ledger: rows are never edited or deleted, cor
 -id_reservation
 -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL. On a cancellation row the trigger copies it from the original instead, see REVERSAL RULE)
 -exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_reservation_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
--type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment')
+-type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment', 'tip')
     payment = customer paid for this bill (cash, card or transfer: payment_method)
     refund = we gave money back
     write_off = we forgave the remainder, nobody owes it
     debt = a business_customer (registered or not) takes the unpaid remainder to pay later (no money moves)
     debt_payment = that business_customer pays the debt later (money comes in: payment_method)
--payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund' and 'debt_payment'; NULL for 'write_off' and 'debt'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
+    tip = money the customer leaves for the staff; never part of the bill (TIP RULE)
+-payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment' and 'tip'; NULL for 'write_off' and 'debt'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
+-is_change (boolean, NOT NULL, default false. true only on a 'refund' row that is change handed back with a payment, always cash (CHANGE GIVEN BACK RULE). Reports count these as change, never as refunds. A cancellation row copies the original's.)
 -amount (bigint, never 0. For normal rows: refund is negative, all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
 -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
 -id_business_customer (nullable. who owes the money. REQUIRED when type is debt or debt_payment, null for all other types)
@@ -1216,6 +1293,7 @@ Customer X owes =
 Cash received =
   SUM(amount_in_base_currency) WHERE type IN ('payment','refund','debt_payment')
                                  AND payment_method = 'cash'
+  (tips are not in it: they are the staff's money, TIP RULE)
 
 
 Three rules to write at the top of the schema
@@ -1298,12 +1376,12 @@ Trigger — block bill-changing transactions on discharged reservations (BEFORE 
       v_reservation := NEW.id_reservation;
     END IF;
 
-    -- Step 2: debt_payment is NOT part of the bill's math
+    -- Step 2: debt_payment and tip are NOT part of the bill's math
     -- (unpaid = final_total - SUM(payment, refund, write_off, debt)).
-    -- It only reduces what a business_customer owes, so it is allowed
-    -- on a closed bill. Its own overpay trigger (customer-level debt
-    -- check) still applies.
-    IF v_type = 'debt_payment' THEN
+    -- debt_payment only reduces what a business_customer owes, and a tip is
+    -- the staff's money (TIP RULE), so both are allowed on a closed bill. The
+    -- debt payment's own overpay trigger (customer-level debt check) still applies.
+    IF v_type IN ('debt_payment', 'tip') THEN
       RETURN NEW;
     END IF;
 
@@ -1342,6 +1420,8 @@ Trigger — block bill-changing transactions on discharged reservations (BEFORE 
       debt_payment overpay trigger (customer total_debt check) and from
       Reservation.paid, which does not count debt_payment, so a debt paid
       later never changes the closed bill (PAID FLAG RULE).
+      A tip is allowed on a closed bill for the same reason: it is not in the
+      bill's math, and a customer may leave one after paying (TIP RULE).
 
 Trigger — fill base-currency amount (BEFORE INSERT):
 
@@ -1357,6 +1437,24 @@ Trigger — fill base-currency amount (BEFORE INSERT):
         WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
       NEW.amount_in_base_currency :=
         fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);   -- MONEY MATH RULE
+
+      -- Rounding cap for the payment that settles a bill: the same idea as the debt cap below.
+      IF NEW.type = 'payment' THEN
+        -- LOCK BEFORE READ: lock the bill before reading what is left on it.
+        -- trg_reservation_transaction_block_on_discharged already locked it in this statement.
+        SELECT final_total - paid INTO v_left FROM Reservation
+         WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+        IF NEW.amount_in_base_currency > v_left
+           AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_left THEN
+          NEW.amount_in_base_currency := v_left;
+        END IF;
+      END IF;
+      -- Why: the bill is in base currency but the customer may pay in another one. If the
+      -- bill is 65,514 IQD at 1,310, $50.01 is 65,513 (1 IQD left, the bill can never close)
+      -- and $50.02 is 65,526 (rejected as overpay). When the payment is the smallest amount
+      -- in its currency that covers what is left, its base value is capped to exactly what
+      -- is left; the drawer still gets the native $50.02. In the base currency the cap never
+      -- applies (one unit less never covers less), so only foreign payments are affected.
 
       -- Rounding cap for the payment that settles a customer debt.
       IF NEW.type = 'debt_payment' THEN
@@ -1399,7 +1497,7 @@ Trigger on insert, when id_reversed_transaction is set:
 
 look up the original row
 reject if the original is itself a cancellation row (id_reversed_transaction IS NOT NULL)
-overwrite type, id_reservation, id_business, id_business_customer, id_currency, exchange_rate, payment_method and id_staff with the original's values (REVERSAL RULE: the currency, method and staff member always come from the original, never from the app)
+overwrite type, id_reservation, id_business, id_business_customer, id_currency, exchange_rate, payment_method, is_change and id_staff with the original's values (REVERSAL RULE: the currency, method and staff member always come from the original, never from the app)
 set amount                 = original.amount × -1
 set amount_in_base_currency = original.amount_in_base_currency × -1
 
@@ -1429,6 +1527,9 @@ CHECK (
 
 CHECK ((type IN ('write_off', 'debt')) = (payment_method IS NULL))
   -- only rows that move money carry a method (PAYMENT METHOD RULE).
+
+CHECK (is_change = false OR (type = 'refund' AND payment_method = 'cash'))
+  -- change is cash handed back, so it is always a cash refund row (CHANGE GIVEN BACK RULE).
 
 UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
 FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES reservation_transaction(id_business, id)
@@ -3380,13 +3481,16 @@ add_take_money: (immutable ledger: rows are never edited or deleted, corrections
 -id_staff (who put or took the money)
 -amount (bigint, never 0. positive = money put into the drawer, negative = money taken out. The app sets the sign from the Put / Take button, the user always types a positive number)
 -amount_in_base_currency (bigint, BASE currency, smallest unit. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
--id_reversed_transaction (nullable. if this row cancels a mistake, points to the original. Trigger fills id_currency, exchange_rate, id_staff from the original and sets amount = original.amount × -1, see REVERSAL RULE)
+-id_reversed_transaction (nullable. if this row cancels a mistake, points to the original. Trigger fills id_currency, exchange_rate, id_staff and is_tip_payout from the original and sets amount = original.amount × -1, see REVERSAL RULE)
+-is_tip_payout (boolean, NOT NULL, default false. true when this take-out is tip money handed to staff; it lowers business_summary.tips (TIP RULE). A cancellation row copies the original's.)
 -note
 -created_at
 
 
 
 CHECK (amount <> 0)
+CHECK (is_tip_payout = false OR amount < 0 OR id_reversed_transaction IS NOT NULL)
+  -- handing tips out takes money out; only its cancellation puts it back (TIP RULE).
 UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
 FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES add_take_money(id_business, id)
   -- per business: every local server starts ids at 1, so a global UNIQUE would
@@ -3422,7 +3526,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
 Drawer cash in currency C =
   SUM(add_take_money.amount WHERE id_currency = C)
 + SUM(reservation_transaction.amount WHERE id_currency = C
-      AND type IN ('payment','refund','debt_payment') AND payment_method = 'cash')
+      AND type IN ('payment','refund','debt_payment','tip') AND payment_method = 'cash')
 - SUM(expenditure.amount WHERE id_currency = C AND payment_method = 'cash')
 - SUM(invoice_transaction.amount WHERE id_currency = C
       AND type IN ('payment','refund') AND payment_method = 'cash')
@@ -3474,8 +3578,8 @@ Triggers:
 
   trg_currency_create_summaries (AFTER INSERT)
     -- 1. business_summary for this currency
-    INSERT INTO business_summary (id_business, id_currency, balance, debt, customer_debt)
-    VALUES (NEW.id_business, NEW.id, 0, 0, 0)
+    INSERT INTO business_summary (id_business, id_currency, balance, debt, customer_debt, tips)
+    VALUES (NEW.id_business, NEW.id, 0, 0, 0, 0)
     ON CONFLICT (id_business, id_currency) DO NOTHING
 
     -- 2. business_supplier_summary for every existing supplier
@@ -3523,7 +3627,7 @@ Triggers:
     IF EXISTS (SELECT 1 FROM business_summary
                WHERE id_business = OLD.id_business
                  AND id_currency = OLD.id
-                 AND (balance <> 0 OR debt <> 0 OR customer_debt <> 0))
+                 AND (balance <> 0 OR debt <> 0 OR customer_debt <> 0 OR tips <> 0))
     THEN RAISE EXCEPTION
       'cannot delete currency % (%): business_summary has non-zero values',
       OLD.code, OLD.id USING ERRCODE = 'check_violation'
@@ -3638,7 +3742,8 @@ ERROR LAYERS RULE (closed decision):
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), RATE_MISSING (no
   exchange rate is set for the payment's currency, EXCHANGE RATE RULE), SERVER_REPLACED
-  (a local server that is no longer the business's active one, ONE ACTIVE SERVER RULE). A new
+  (a local server that is no longer the business's active one, ONE ACTIVE SERVER RULE),
+  TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
   get one when their file is written in sql/; until then the server shows a generic
@@ -3829,11 +3934,13 @@ ERROR LAYERS RULE (closed decision):
     - Rebuilds financial cache values by querying the four source-of-truth money ledgers (`reservation_transaction`, `invoice_transaction`, `add_take_money`, `expenditure`):
         - Recalculates total balance, outstanding business debt, and customer debt totals from immutable ledgers.
         - Updates one business_summary row per (id_business, id_currency)
-  balance = COALESCE(SUM(reservation_transaction.amount), 0) WHERE type IN ('payment','refund','debt_payment') AND payment_method = 'cash' AND id_currency = C
+  balance = COALESCE(SUM(reservation_transaction.amount), 0) WHERE type IN ('payment','refund','debt_payment','tip') AND payment_method = 'cash' AND id_currency = C
           + COALESCE(SUM(add_take_money.amount), 0) WHERE id_currency = C
           - COALESCE(SUM(expenditure.amount), 0) WHERE payment_method = 'cash' AND id_currency = C
           - COALESCE(SUM(invoice_transaction.amount), 0) WHERE type IN ('payment','refund') AND payment_method = 'cash' AND id_currency = C
   debt = COALESCE(SUM(business_supplier_summary.total_due), 0) WHERE id_currency = C
+  tips = COALESCE(SUM(reservation_transaction.amount), 0) WHERE type = 'tip' AND id_currency = C
+       + COALESCE(SUM(add_take_money.amount), 0) WHERE is_tip_payout = true AND id_currency = C
   customer_debt (base-currency row only; 0 on every other row)
                = COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt'
                - COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt_payment'
@@ -4176,8 +4283,8 @@ business and refuses every other one.
      sync worker stops. fn_block_on_lockdown then rejects every write on it for good (code
      SERVER_REPLACED), and the local screens tell the owner: "This server was replaced by a
      newer one. N changes on it never reached the cloud." (N = its pending sync_queue rows.)
-     It is never used again; to use that PC again, reinstall it (empty database, LOCAL START
-     RULE).
+     It is never used again; to use that PC again, reinstall it (empty database,
+     LOCAL START RULE).
   4. When another server is already active, the approve screen first warns: "This switches
      off the old server. Anything it has not sent yet will be lost. If you can, connect it
      to the internet first and let it finish."
@@ -5246,7 +5353,7 @@ Reversal trigger for add_take_money:
 BEFORE INSERT on add_take_money, if id_reversed_transaction is set:
   look up original row
   reject if original is itself a reversal
-  overwrite id_business, id_currency, exchange_rate, id_staff from original
+  overwrite id_business, id_currency, exchange_rate, id_staff, is_tip_payout from original
   set amount = original.amount × -1
   set amount_in_base_currency = original.amount_in_base_currency × -1
   (REVERSAL RULE below)
