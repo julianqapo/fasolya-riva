@@ -4638,9 +4638,12 @@ Composition with the is_paid trigger (Edit 5):
 
 Removed from place_order_line:
   It no longer writes total / final_total / profit / final_profit.
-  After this change, place_order_line's only jobs are: lock batches,
-  split, INSERT rows, update product.item_left. Everything else is
-  trigger-owned. Its body shrinks by ~15 lines.
+  place_order_line's only jobs are: lock batches, split, INSERT rows.
+  product.item_left is updated by the stock triggers
+  (fn_product_finish_apply_movement → fn_product_recompute_item_left),
+  never by this function. Everything else is trigger-owned.
+  Why: a second writer would count every sale twice (the trigger recounts
+  18 → 16, then the function subtracts 2 again → 14). Its body shrinks by ~15 lines.
 
 -----------------------------------------------------------------------------
 Ledger immutability guards
