@@ -418,6 +418,15 @@ WRITE-FLOW RULE:
                                   product_prep.cost (prepared product, base currency per unit).
                                 A cheaper price for one customer is a bill discount
                                 (reservation_discount), never a changed line price.
+                              Before it saves a new line it refuses, and saves nothing:
+                                - a removed or inactive product (Product.is_deleted = true or
+                                  is_active = false): PRODUCT_UNAVAILABLE;
+                                - a product with no product_price row: PRICE_MISSING;
+                                - a prepared product with no product_prep row: COST_MISSING.
+                              Why refuse: an empty price is saved as an empty line price and
+                              the bill total skips it, so the dish goes out free; an empty cost
+                              makes profit count the whole sale; and a tablet still showing an
+                              old menu could sell "Fish of the day" hours after it was removed.
                               Why: if the tablet sent the price, a 15,000 IQD grill could be
                               billed at 1,000 with nothing looking wrong; and without a cost on
                               prepared dishes, profit counts the whole sale as profit (50 hummus
@@ -1819,11 +1828,12 @@ reservation_order:
 -quantity (NUMERIC(14,3), > 0, in Product.unit. Decimal because a line can be
            sold by weight or volume, e.g. 0.5 kg; it must match the decimal
            movement quantities it takes from stock.)
--price_buy  (bigint, BASE currency, per unit. What one unit cost us. Set ONLY by place_order_line
+-price_buy  (bigint, NOT NULL, BASE currency, per unit. What one unit cost us. Set ONLY by place_order_line
             (LINE PRICE RULE): the batch's cost_base, or product_prep.cost for a prepared product.)
--price_sell (bigint, BASE currency, per unit. What the customer pays for one unit. Set ONLY by
+-price_sell (bigint, NOT NULL, BASE currency, per unit. What the customer pays for one unit. Set ONLY by
             place_order_line from product_price.price at that moment (LINE PRICE RULE); the app
-            never sends it.)
+            never sends it. A product with no price is refused (PRICE_MISSING), never saved
+            with an empty price.)
 -note
 -customer_number (give number to customer, to know which one what they order without asking about their name, this will help to split the bill)
 -id_staff (nullable. the staff member who added this order)
@@ -2492,8 +2502,10 @@ Product:
 -id_business
 -id_menu 
 -name (JSONB {en, ar, syr, ku})
--is_active
--is_deleted (boolean, default false. soft-delete: preserves order history and references)
+-is_active (boolean. false = not sold right now, e.g. sold out or off the menu for today;
+            place_order_line refuses it with PRODUCT_UNAVAILABLE)
+-is_deleted (boolean, default false. soft-delete: preserves order history and references;
+            place_order_line refuses a removed product with PRODUCT_UNAVAILABLE)
 -deleted_at (timestamp, nullable. filled when is_deleted → true)
 -unit (ENUM: 'kg', 'g', 'l', 'ml', 'piece', 'portion', 'tray', NOT NULL. What ONE unit of
        this product is. Every quantity of this product (stock, batches, movements,
@@ -2604,6 +2616,10 @@ product_prep:
   -- Base currency matches product_finish.cost for source = 'production'.
 
 PRIMARY KEY (id_business, id)
+UNIQUE (id_business, id_product)
+  -- one cost row per prepared product; place_order_line reads it as the line's price_buy.
+  -- Why: with two rows (an old recipe at 1,500 and a new one at 1,800) nothing says which
+  -- cost a sale uses, so the same dish shows a different profit depending on the row read.
 
 --------
 No need to have a discount table for this because it already have a cost field which we can use to specify the price after the discount. And if we want to compare the prices between different supplier, we don't need the discount amount, because one could offer huge discount but the price still more expensive than other supplier 
@@ -3760,7 +3776,9 @@ ERROR LAYERS RULE (closed decision):
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), RATE_MISSING (no
   exchange rate is set for the payment's currency, EXCHANGE RATE RULE), SERVER_REPLACED
   (a local server that is no longer the business's active one, ONE ACTIVE SERVER RULE),
-  TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE). A new
+  TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE),
+  PRODUCT_UNAVAILABLE (a removed or inactive product), PRICE_MISSING (no price set),
+  COST_MISSING (a prepared product with no cost row; all three from place_order_line). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
   get one when their file is written in sql/; until then the server shows a generic
