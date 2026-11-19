@@ -93,7 +93,7 @@ WRITE-FLOW RULE:
     A local server's writes to the cloud are function calls too (sync pushes,
     fn_discharge_join_tables, the error-log push, the approval status of online orders,
     marking lines printed in cloud mode, the mode-switch steps); those functions refuse
-    every login that is not that business's own local server.
+    every login that is not that business's active local server (ONE ACTIVE SERVER RULE).
     The functions are the same files on both servers (WHERE EACH TABLE EXISTS), and so is
     this rule.
     How the database enforces it (one migration, RUNS ON: both):
@@ -722,6 +722,18 @@ business_sync:
   -- Why: while old Log rows are still arriving, Log differs between the cloud and
   -- the local server on purpose. The daily comparison and the check before a switch
   -- to cloud read this flag so they do not report or refuse because of it.
+-id_local_server                  (uuid, nullable. The id of the business's ONE active local
+                                   server (ONE ACTIVE SERVER RULE). Written on the cloud copy
+                                   when the owner approves a server in pairing; the LOCAL
+                                   START download copies it to the local server. NULL while
+                                   no local server was ever paired.)
+  -- Why: the cloud must know which server may push. A second server pushing rows with the
+  -- same ids would overwrite the first one's bills on the cloud.
+-is_replaced                      (boolean, NOT NULL, default false. Local only. Set true when
+                                   the cloud refuses this server with SERVER_REPLACED; from
+                                   then on fn_block_on_lockdown rejects every write on it.)
+  -- Why: a replaced server's writes can never reach the cloud, so it must not keep taking
+  -- orders and payments that would be lost.
 -created_at                       (timestamp)
 -updated_at                       (timestamp)
 
@@ -3568,7 +3580,8 @@ ERROR LAYERS RULE (closed decision):
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), RATE_MISSING (no
-  exchange rate is set for the payment's currency, EXCHANGE RATE RULE). A new
+  exchange rate is set for the payment's currency, EXCHANGE RATE RULE), SERVER_REPLACED
+  (a local server that is no longer the business's active one, ONE ACTIVE SERVER RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
   get one when their file is written in sql/; until then the server shows a generic
@@ -4048,7 +4061,7 @@ ERROR LOG SYNC RULE below). (Replaced: an older note here said it has "its own s
 -----------------------------------------------------------------------------
 - No second queue table. The rows with is_synced = false and origin = 'local' ARE the queue.
 - A separate log worker (its own session, not the sync_queue worker) pushes them in counter order, 200 rows per call, so a stuck business sync never blocks the logs.
-- The cloud inserts them, inside a cloud function that only the business's own local server may call (RPC ONLY RULE), with ON CONFLICT (origin, id_business, id) DO NOTHING, so a repeated push is harmless. After the cloud confirms, the local worker sets is_synced = true. This table has no enqueue trigger, so that UPDATE queues nothing.
+- The cloud inserts them, inside a cloud function that only the business's active local server may call (RPC ONLY RULE, ONE ACTIVE SERVER RULE), with ON CONFLICT (origin, id_business, id) DO NOTHING, so a repeated push is harmless. After the cloud confirms, the local worker sets is_synced = true. This table has no enqueue trigger, so that UPDATE queues nothing.
 - Rows with origin = 'cloud' are never pushed anywhere (the cloud never writes back).
 - Gaps are checked per (id_business, origin) using counter.
 
@@ -4088,7 +4101,35 @@ generate ids.
 
 This is why (id_business, id) is safe even though `id` is an integer:
 only that one server ever allocates `id`, so cross-terminal collisions
-cannot exist.
+cannot exist. The cloud enforces it (ONE ACTIVE SERVER RULE, next).
+
+ONE ACTIVE SERVER RULE (closed decision): the cloud keeps exactly one active local server per
+business and refuses every other one.
+  1. At install, each local server creates a random id for itself. When the owner approves
+     the server in pairing (CLAUDE.md section 2, Installation and pairing), the cloud stores
+     that id in its business_sync.id_local_server, and the LOCAL START download copies it to
+     the server's own business_sync. From then on this server is the active one, and any
+     server paired before it is not. Pairing comes before the download, so an older server
+     can no longer push while the new one downloads.
+  2. Every call a local server makes to the cloud (apply_sync_batch and the other local
+     server functions of the RPC ONLY RULE) carries its id. The cloud refuses a call whose id
+     is not its business_sync.id_local_server with the code SERVER_REPLACED and writes
+     nothing.
+  3. A server that gets SERVER_REPLACED sets its own business_sync.is_replaced = true, and its
+     sync worker stops. fn_block_on_lockdown then rejects every write on it for good (code
+     SERVER_REPLACED), and the local screens tell the owner: "This server was replaced by a
+     newer one. N changes on it never reached the cloud." (N = its pending sync_queue rows.)
+     It is never used again; to use that PC again, reinstall it (empty database, LOCAL START
+     RULE).
+  4. When another server is already active, the approve screen first warns: "This switches
+     off the old server. Anything it has not sent yet will be lost. If you can, connect it
+     to the internet first and let it finish."
+  In cloud mode (a local server only for printers) the same rule keeps one printer server.
+  Why: two servers number new rows from the same point, so they create different rows with
+  the same ids. Example: the internet is down and the old PC has bill 501, which the cloud
+  does not have; a new PC downloads the cloud (bills up to 500) and also numbers its next
+  bill 501. When the old PC reconnects, its bill 501 overwrites the new PC's bill 501 on the
+  cloud, and its payments clash with the new PC's, so its sync gets stuck forever.
 
 Every business chooses one of two modes at registration. The mode can be
 changed at any time by the owner (see SWITCH FROM CLOUD TO HYBRID and SYNC
@@ -4143,7 +4184,7 @@ SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is qu
   Why: the batch is all or nothing, so one bad row (e.g. row 157 of 200) undoes all 200. Without the queue id, the worker cannot tell which row failed: all 200 would get the same error and the SYNC_STUCK_ROWS alert would point at row 1, which is fine, and rows 1–156 would never reach the cloud although nothing is wrong with them. One error handler for the whole batch is used instead of one per row because a per-row handler opens a sub-transaction for every row, which is slower.
   A failure at COMMIT (after every row was applied) cannot be blamed on one row and is still logged as SYNC_COMMIT_LOOP.
   ONE WORKER: the worker holds pg_try_advisory_lock(1, id_business::integer) (a session lock, two-number name, see LOCK NAMES) for as long as it runs. A second worker that cannot get the lock exits.
-  Why a two-number name and not pg_try_advisory_lock(id_business): Postgres treats locks with the same name as one lock, and every staff write takes pg_advisory_xact_lock(id_business) (fn_block_on_lockdown). A worker holding that same name for as long as it runs would make every sale, payment and order wait until the worker stops, so the business would freeze. A two-number name never clashes with a one-number name. Only the worker holding the lock may reset 'in_progress' rows to 'pending'. This stops two workers from pushing the same rows and the slower one writing old copies over newer ones. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The business check is done once for the whole batch before any row is written. In the same check, the batch is rejected if the cloud's Business.sync_type for this business is not 'hybrid': after a switch to cloud, a late push from the old local server must never overwrite rows the cloud has written since.
+  Why a two-number name and not pg_try_advisory_lock(id_business): Postgres treats locks with the same name as one lock, and every staff write takes pg_advisory_xact_lock(id_business) (fn_block_on_lockdown). A worker holding that same name for as long as it runs would make every sale, payment and order wait until the worker stops, so the business would freeze. A two-number name never clashes with a one-number name. Only the worker holding the lock may reset 'in_progress' rows to 'pending'. This stops two workers from pushing the same rows and the slower one writing old copies over newer ones. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The business check is done once for the whole batch before any row is written. In the same check, the batch is rejected if the cloud's Business.sync_type for this business is not 'hybrid': after a switch to cloud, a late push from the old local server must never overwrite rows the cloud has written since. It is also rejected with SERVER_REPLACED when the batch's server id is not the cloud's business_sync.id_local_server (ONE ACTIVE SERVER RULE).
 
 RULE 3 — THE MIRROR MIRRORS IT NEVER DISAGREES. SYNC PUSH SESSION RULE: every sync push runs in its own database session with triggers turned off for that session only (session_replication_role = replica). 
 Triggers stay installed on the cloud and still run for normal cloud writes, such as customer orders or Mode B. The cloud saves exactly the row values the local server sent, including calculated columns, because every row changed by a trigger on the local server also gets its own sync_queue entry. 
@@ -4240,9 +4281,8 @@ RULE 4 — THE CLOUD SCHEMA IS ALWAYS THE SAME AS OR NEWER THAN ANY LOCAL SERVER
 
 RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
 
-  Given Rules 1–4, a sync_queue row can only keep retrying forever
-  without succeeding for reasons outside the schema and outside the
-  data. The complete list:
+  Given Rules 1–4, a sync_queue row can only keep failing for reasons
+  outside the schema and outside the data. The complete list:
 
     (a) NETWORK / CLOUD UNREACHABLE. Internet down, Supabase
         paused, Postgres restarting, the cloud connection pool full. The
@@ -4255,6 +4295,10 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
         row keeps retrying forever. Admin frees space; the next
         scheduled retry succeeds on its own.
 
+    (c) SERVER REPLACED. The owner approved a newer local server, so the
+        cloud refuses this one with SERVER_REPLACED (ONE ACTIVE SERVER RULE).
+        This is the one failure that is not retried: the worker stops for
+        good and the owner is told.
 
   That is the entire list. No FK, no unique, no check, no schema
   drift. Those cannot fire under Rules 1–4.
@@ -4268,7 +4312,8 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
     - Rows after it wait behind it, so the order is never broken. They go
       out as soon as it succeeds.
     - The error type does not matter. A network error, a full disk or a
-      software bug are all retried the same way.
+      software bug are all retried the same way. The one exception is
+      SERVER_REPLACED: the worker stops for good (ONE ACTIVE SERVER RULE).
     - You find out through system_error_log, which syncs on its own path and
       is never blocked by sync_queue (see SYNC HEALTH RULE below).
     - If the cause is a real bug, the row keeps failing until a fixed version
@@ -4323,7 +4368,9 @@ MODE A — HYBRID (local server is source of truth)
   certificate, renewal, router setup): CLAUDE.md, section 2, "Local address and HTTPS".
 
   LOCAL START RULE (first install or reinstall, empty local database):
-    1. Download every row of this business from the cloud (triggers off, same
+    1. Pairing has already made this server the active one (ONE ACTIVE SERVER RULE), so
+       no older server can push while this download runs.
+       Download every row of this business from the cloud (triggers off, same
        as a sync push, so nothing is recalculated or re-created): every table
        in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) EXCEPT Log, PLUS Business and business_sync. Set
        business_sync.is_log_download_done = false. Log comes in step 5.
@@ -4473,7 +4520,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        - Business            (written by registration; sync_type is changed only by the SYNC
                               BARRIER or SWITCH FROM CLOUD TO HYBRID, which write it on both
                               servers themselves)
-       - business_sync       (each server keeps its own copy; written by the switch steps)
+       - business_sync       (each server keeps its own copy; written by the switch steps and
+                              by pairing, ONE ACTIVE SERVER RULE)
        - system_error_log    (each server logs its own errors; local rows reach the cloud by
                               their own path, SYSTEM ERROR LOG SYNC RULE)
        - the migration tracking table   (each server records which migrations it ran,
@@ -4541,7 +4589,7 @@ Every table in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this trigger
   id_business, so its trigger reads id instead.
 
 SYNC BARRIER (state machine for a mode switch from hybrid to cloud, the only time lockdown is used):
-fn_block_on_lockdown (BEFORE INSERT/UPDATE/DELETE on every table in group 1, BOTH, SYNCED of WHERE EACH TABLE EXISTS, and called at the top of every write function; on both servers) raises BUSINESS_CLOSED when Business.closed_at is set (CLOSED BUSINESS RULE), on both servers. On the local server it also raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud'; the second condition keeps the local server read-only forever once a switch has finished. On the cloud (app.origin = 'cloud') it skips those two checks and takes no lock.
+fn_block_on_lockdown (BEFORE INSERT/UPDATE/DELETE on every table in group 1, BOTH, SYNCED of WHERE EACH TABLE EXISTS, and called at the top of every write function; on both servers) raises BUSINESS_CLOSED when Business.closed_at is set (CLOSED BUSINESS RULE), on both servers. On the local server it also raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud' OR business_sync.is_replaced = true; the second condition keeps the local server read-only forever once a switch has finished, the third once a newer server replaced it (code SERVER_REPLACED, ONE ACTIVE SERVER RULE). On the cloud (app.origin = 'cloud') it skips those three checks and takes no lock.
 Its FIRST line, before the checks, takes the business lock:
   PERFORM pg_advisory_xact_lock(<id_business>);
 Because fn_block_on_lockdown is the first thing every write runs, every transaction takes the business lock before any row lock. The enqueue trigger asks for the same lock later and already holds it. Without this, one transaction could hold a row (e.g. a Reservation) and wait for the business lock while another holds the business lock and waits for that row: a deadlock, and Postgres cancels one cashier's action. Writes of one business already run one at a time (the enqueue lock is held until commit), so this costs no speed. It also serializes stock recomputes such as fn_product_recompute_item_left, so two sales of one product cannot overwrite each other's total.
@@ -4630,7 +4678,7 @@ Append-only tables (reservation_transaction, invoice_transaction, product_finish
   - identical → a normal retry (the earlier push succeeded but its confirmation was lost). Skip it.
   - different → an id collision. RAISE 'id collision on <table> <primary key>: the cloud already has a different row'. The RETRY RULE keeps retrying it, the FAILING ROW rule marks exactly that row, rows after it wait, and SYNC_STUCK_ROWS reports it through system_error_log.
 Why: DO NOTHING alone skips ANY existing row with the same key, not only the same row arriving again. If ids ever collide (a future bug, a reinstall that missed the LOCAL START RULE sequence step, a manual restore), today's 50,000 IQD payment (7, 500) would be skipped because last month's 20,000 IQD payment already has (7, 500), the local side would mark it done, and that money would never reach the cloud with no warning anywhere. The comparison turns that silent loss into a visible stuck row.
-Mutable tables cannot be checked this way: their pushes legitimately change existing rows (a bill closing), so "different" is expected. The id rules (LOCAL START RULE, SYNC BARRIER step 4) are their protection.
+Mutable tables cannot be checked this way: their pushes legitimately change existing rows (a bill closing), so "different" is expected. The id rules (LOCAL START RULE, SYNC BARRIER step 4) and the ONE ACTIVE SERVER RULE are their protection.
 
 Deleted rows (sync_queue.op = 'delete', any table): DELETE FROM <table> WHERE <primary key columns> = <values from the payload>. If the row is not on the cloud, nothing is deleted and nothing fails, so a retry is harmless. Append-only tables never queue a delete because they block DELETE locally.
 

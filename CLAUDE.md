@@ -343,7 +343,10 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
 - **Cloud with printers:** install only the Node service. First run opens `/setup`.
 - **Pairing:**
   1. The owner logs in on the setup page.
-  2. The owner approves the device from their own account, from anywhere.
+  2. The owner approves the device from their own account, from anywhere. Approving a server
+     makes it the business's one active server and switches an older one off for good; the
+     approve screen first warns that anything the old one has not sent is lost
+     (design notes: ONE ACTIVE SERVER RULE).
   3. The cloud issues a device token; the server stores it and connects.
   4. The server lists detected printers; staff assign each one to a section (`menu_printer`).
 - Tablets and phones open `https://<organization_slug>.local.fasolya.com` and install the staff
