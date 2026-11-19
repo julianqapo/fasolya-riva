@@ -199,7 +199,8 @@ app/
 
 Every table exists on both servers, on the cloud only, or on the local server only. The one list
 is in the design notes, WHERE EACH TABLE EXISTS. Every table, function, trigger and RLS policy
-that exists on both is the **same** on both: one file, never two versions. All business logic
+that exists on both is the **same** on both: one file, never two versions, and correct on its
+own on both (it never relies on the local server's business lock; rule 8). All business logic
 lives in Postgres (section 4). Choose the least complex approach. If a requirement is unclear, ask.
 
 ### Two modes (per business, `Business.sync_type`)
@@ -265,7 +266,8 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
 ### Customer orders — `reservation_order_pending`
 
 - Customers always write to the cloud. Their orders go into `reservation_order_pending`, and staff
-  approve them; approval calls `place_order_line`.
+  approve them: one tap approves the whole order, through `approve_online_order` (one bill per
+  order, one transaction), which calls `place_order_line` for each line.
 - This table exists **only on the cloud**: the local server has no such table, and it is never
   synced. The local server watches it through Realtime and, after a reconnect, re-fetches it to learn
   which orders were accepted or rejected. Why: one writer per table, so it can never conflict.

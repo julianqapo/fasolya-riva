@@ -267,43 +267,22 @@ WRITE-FLOW RULE:
                               plates at 4,000 costing 1,500 each would show 200,000 profit, not
                               125,000).
                               product.item_left is updated by trigger, not by the function.
-                              When called from a pending approval: it NEVER reads
-                              reservation_order_pending, customer_contact or customer_location.
-                              It receives every value as an input, fetched from the cloud by the
-                              server just before the call (see reservation_order_pending,
-                              "Approval order", step 0):
-                                p_id_reservation_order_pending, p_id_product, p_quantity, p_note,
-                                p_order_type, p_id_customer, p_id_reservation (set only for a
-                                dine-in customer who joined a table), p_order_group_pending_ids
-                                (the pending ids of every line of the same checkout),
-                                p_delivery_phone, p_delivery_address (text),
+                              When called by approve_online_order (a line approved from the
+                              customer app): it receives every value as an input and never reads
+                              a CLOUD ONLY table:
+                                p_id_reservation (the bill; for online orders always given by
+                                approve_online_order), p_id_product, p_quantity, p_note,
+                                p_id_reservation_order_pending, p_id_customer,
                                 p_id_reservation_gift_receiver (set only for an approved gift
                                 wish: the wisher's bill, copied into
                                 reservation_order.id_reservation_gift_receiver; for a gift,
                                 p_id_reservation is the GIFTER's bill and p_id_customer the
                                 gifter, see GIFT WISH RULE step 4).
-                              Why inputs and not a lookup: in hybrid mode this function runs in
-                              the LOCAL database, where reservation_order_pending, customer_contact and
-                              customer_location do not exist (CLOUD ONLY) (CUSTOMER ID
-                              RULE). A lookup finds nothing: no customer, no order type, no
-                              phone or address, so every online order would fail to approve.
-                              The same inputs are used in cloud mode, so there is one code path.
                               It copies p_id_customer into reservation_order.id_customer
                               (id_staff stays NULL), and sets id_reservation_order_pending on
                               the parent row.
-                              Bill for a new online order (p_id_reservation is empty):
-                                If a reservation_order exists whose id_reservation_order_pending
-                                is one of p_order_group_pending_ids, use its id_reservation.
-                                Otherwise create the bill: a new Reservation with order_type =
-                                p_order_type, and for delivery / takeaway a
-                                customer_order_tracking row (id_customer = p_id_customer,
-                                delivery_phone = p_delivery_phone, delivery_address =
-                                p_delivery_address) plus its first order_status 'preparing'.
-                                Why: all lines of one checkout must land on one bill. The
-                                business lock (fn_block_on_lockdown) makes approvals run one
-                                at a time, so two waiters approving two lines of the same
-                                order at once cannot create two bills: the second one sees
-                                the first one's line. No new field on Reservation is needed.
+                              place_order_line NEVER creates a bill. A new online order's bill is
+                              created once, by approve_online_order.
                               Before anything else, even before the discharged check: if a
                               reservation_order with this id_reservation_order_pending already
                               exists, return that line and insert nothing.
@@ -322,6 +301,49 @@ WRITE-FLOW RULE:
                               reduce the quantity or receive a new batch. Full decision in the
                               FEFO section's INSUFFICIENT STOCK note.
 
+    approve_online_order(p_lines, p_order_type, p_id_customer, p_id_reservation,
+                         p_delivery_phone, p_delivery_address, p_id_reservation_gift_receiver)
+                            → approves ONE whole online order (one checkout = one order_group) in
+                              ONE transaction. Staff tap "Approve order" once; items they untick
+                              are rejected with a reason and are not passed in.
+                              p_lines = the approved lines: for each, its pending id, product,
+                              quantity and note. Every value is fetched from the cloud by the
+                              server just before the call (reservation_order_pending, "Approval
+                              order", step 0); this function never reads a CLOUD ONLY table.
+                              Why inputs and not a lookup: in hybrid mode it runs in the LOCAL
+                              database, where reservation_order_pending, customer_contact and
+                              customer_location do not exist (CLOUD ONLY, CUSTOMER ID RULE); a
+                              lookup would find nothing and every online order would fail. The
+                              same inputs are used in cloud mode, so there is one code path.
+                              1. RETRY: if a reservation_order already exists whose
+                                 id_reservation_order_pending is one of p_lines' pending ids,
+                                 return its bill and insert nothing (the order was already
+                                 approved; e.g. the cloud status update failed and staff tapped
+                                 again).
+                              2. THE BILL: p_id_reservation given (a dine-in customer who joined
+                                 a table, or a gift: the GIFTER's bill) → use it. Otherwise create
+                                 one Reservation with order_type = p_order_type, and for delivery
+                                 / takeaway its customer_order_tracking row (id_customer =
+                                 p_id_customer, delivery_phone, delivery_address) plus its first
+                                 order_status 'preparing'.
+                              3. LINES: place_order_line once per line, on that bill, in
+                                 pending-id order.
+                              4. Returns the bill id.
+                              Why one call per order (closed decision): all lines of one checkout
+                              must land on ONE bill, on both servers, with no extra field or
+                              lock. If two staff tap "Approve order" at the same second, both
+                              create a bill, then both insert the first line; the existing
+                              UNIQUE (id_business, id_reservation_order_pending) on
+                              reservation_order lets only one through. The other transaction
+                              waits, fails and is undone completely, its bill included. The
+                              server then calls once more: step 1 finds the lines and returns the
+                              bill, and that staff member sees "already approved". An older
+                              version approved line by line and relied on the local server's
+                              business lock, which the cloud does not have, so in cloud mode two
+                              taps on the burger and the fries created two bills and two
+                              deliveries.
+                              Why pending-id order: both transactions meet on the same first
+                              line, instead of each holding a line the other needs (a deadlock).
     close_bill              → THE final step. Called when the customer leaves.
                               Intermediate payments via record_payment /
                               record_debt_payment may have already happened
@@ -1380,9 +1402,11 @@ CHECK (
 
 Status rules:
   - New row from PWA     → status='pending', id_staff_approved=NULL, approved_at=NULL
-    - Manager approves     → status='approved', id_staff_approved=<staff>, approved_at=now(),
-                           a new row is INSERTED into reservation_order by place_order_line
-                           (which fills id_product_prep or id_product_finish via FEFO/FIFO)
+  - Manager approves     → status='approved', id_staff_approved=<staff>, approved_at=now().
+                           The whole order (same order_group) is approved at once by
+                           approve_online_order, which creates the bill once and calls
+                           place_order_line per line (FEFO/FIFO). Lines staff untick are
+                           rejected in the same action.
   - Manager rejects      → status='rejected', id_staff_approved=<staff>, approved_at=now(),
                            rejected_reason required
   - Customer cancels     → status='cancelled', through the cloud function
@@ -1398,20 +1422,20 @@ Status rules:
                            billed. After approval the customer calls the restaurant instead
                            (cancel_online_order, staff only).
 
-On approve: a real row is INSERTED into reservation_order (trigger or function).
+On approve: real rows are INSERTED into reservation_order by approve_online_order.
 
 Approval order (Mode A):
-  0. FETCH: the waiter's tablet sends only "approve pending row X" to the local
-     server. The local server reads row X and every row with the same order_group
+  0. FETCH: the waiter's tablet sends only "approve order G, reject lines Y with this
+     reason" to the local server. The local server reads every row of order_group G
      from the cloud, checks that each is still status = 'pending' and belongs to
      this business (for a gift wish also that it has a gifter, and it passes the
      gifter's bill and the wisher's bill as GIFT WISH RULE step 4 says),
      and passes their values (product, quantity, note, order_type,
-     id_customer, id_reservation, delivery_phone, delivery_address, the group's
-     pending ids) to place_order_line as inputs. If a row is no longer pending
+     id_customer, id_reservation, delivery_phone, delivery_address and each line's
+     pending id) to approve_online_order as inputs. If the order is no longer pending
      (the customer cancelled it, or another waiter already handled it), nothing
      is added and the waiter sees why.
-     Why: the pending row exists only on the cloud, and place_order_line runs in
+     Why: the pending rows exist only on the cloud, and approve_online_order runs in
      the local database, which cannot read the cloud. The server is connected to
      both, so it reads from the cloud and hands the values over. The tablet never
      sends the values itself, so nobody can change the customer, dish or address
@@ -1420,11 +1444,12 @@ Approval order (Mode A):
      would wait too), and it would need the cloud password inside the local
      database (SYNC CREDENTIAL RULE).
      In Mode B the cloud API does the same step, then calls the same function.
-  1. LOCAL first: place_order_line adds the line to the bill, with
-     id_reservation_order_pending = this pending row's id.
-  2. CLOUD second: set this pending row to status='approved', ONLY IF it is still waiting:
+  1. LOCAL first: approve_online_order puts the approved lines on one bill, each with
+     id_reservation_order_pending = its pending row's id.
+  2. CLOUD second: set the approved rows to status='approved' and the unticked rows to
+     'rejected' with the reason, each ONLY IF it is still waiting:
        UPDATE ... SET status = 'approved', ... WHERE id = X AND status = 'pending';
-     If 0 rows changed because the customer cancelled between step 0 and now
+     If 0 rows changed for a line because the customer cancelled between step 0 and now
      (status 'cancelled'), the local server immediately cancels the line it just added
      (cancel_order_line, stock returns) and tells the waiter "the customer cancelled just
      now". If 0 rows changed because it is already 'approved' (a repeated approval), that
@@ -1432,7 +1457,7 @@ Approval order (Mode A):
      Why: without the condition, a dish the customer cancelled a second earlier would be
      cooked and billed.
   If step 2 fails (internet drops), the order still shows 'pending' and staff can
-  simply approve it again: step 1 finds the existing line and adds nothing, then
+  simply approve it again: step 1 finds the existing lines and adds nothing, then
   step 2 is tried again.
   Why this order: the two steps are on different servers and cannot be one
   transaction. Cloud first would be worse: if the local step then failed, the
@@ -1487,7 +1512,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
 
   4. STAFF APPROVE — staff see a wish ONLY once it has a gifter (is_gift_wish = false OR
      id_customer_gifter IS NOT NULL). Approval is the normal Approval order (fetch, then
-     place_order_line), with: the line billed to id_reservation_gifter, id_customer = the
+     approve_online_order, a one-line order), with: the line billed to id_reservation_gifter, id_customer = the
      gifter, and reservation_order.id_reservation_gift_receiver = id_reservation (the
      wisher's bill). The kitchen ticket prints where to deliver it (SPLIT-PRINTING RULE).
      The wisher sees "<gifter's table> gifted you <item>" in the app.
@@ -1585,8 +1610,9 @@ reservation_order:
   -- kitchen ticket reads it to print where to deliver.
 
 UNIQUE (id_business, id_reservation_order_pending)
-  -- Why: guarantees one bill line per online order even if two waiters approve the
-  -- same order at the same moment. NULLs do not conflict, so staff-added lines and
+  -- Why: guarantees one bill line per online order line even if two waiters approve the
+  -- same order at the same moment. Because approve_online_order places all lines of an
+  -- order in one transaction, it also guarantees one bill per order (see that function). NULLs do not conflict, so staff-added lines and
   -- split children are not affected.
 
 
@@ -4257,6 +4283,11 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
     - A function or trigger that touches only tables of groups 1 and 2 is the SAME file on
       both servers. It never reads or writes a CLOUD ONLY or LOCAL ONLY table, so there is
       never a second version of the same function.
+    - Such a function must be correct on its own on both servers. It never relies on the
+      business lock (local server only) to be correct; it takes its own row locks or uses a
+      UNIQUE rule (LOCK BEFORE READ). Why: the same code then behaves the same everywhere;
+      e.g. approving an online order line by line relied on the business lock and created
+      two bills in cloud mode; approve_online_order fixed it with an existing UNIQUE rule.
       Why: the owner manages one function, not two copies that can drift apart.
     - A function that uses a CLOUD ONLY table exists only on the cloud (joining a table, gift
       wishes, chat, checkout, close_bill_cloud, ...).
