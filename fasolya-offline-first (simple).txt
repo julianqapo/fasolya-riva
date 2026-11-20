@@ -1026,59 +1026,51 @@ Trigger:
           WHEN (NEW.total_due IS DISTINCT FROM OLD.total_due)
           -- Why total_due: debt is summed from total_due (native). Firing on
           -- total_due_base could miss a change, or fire when nothing used changed.
-      B — AFTER INSERT OR UPDATE OR DELETE ON reservation_transaction
-      C — AFTER INSERT OR UPDATE OR DELETE ON invoice_transaction
-      D — AFTER INSERT OR UPDATE OR DELETE ON add_take_money
-      E — AFTER INSERT OR UPDATE OR DELETE ON expenditure
-      Body
-      Resolve target_biz and target_currency (the id_currency of the row that
-      fired; for trigger A, business_supplier_summary.id_currency).
+      B — AFTER INSERT ON reservation_transaction
+      C — AFTER INSERT ON invoice_transaction
+      D — AFTER INSERT ON add_take_money
+      E — AFTER INSERT ON expenditure
+      -- INSERT only: the four ledgers are append-only (fn_raise_immutable refuses UPDATE
+      -- and DELETE), so a new row is the only change they can have.
+      Body — adds the one row's own amount (a delta); it never adds up the history again.
+      target_biz = NEW.id_business; target_currency = NEW.id_currency (for trigger A, the
+      business_supplier_summary row's id_currency).
+      Deltas, in the row's own (native) currency, 0 when the row does not count:
+        A: d_debt    = NEW.total_due - OLD.total_due   (supplier debt, invoice currency)
+        B: d_balance = amount, if type IN ('payment','refund','debt_payment','tip')
+                       AND payment_method = 'cash'   (cash only, PAYMENT METHOD RULE)
+           d_tips    = amount, if type = 'tip'        (any method, TIP RULE)
+           d_customer_debt (BASE, base row) = amount_in_base_currency if type = 'debt',
+                       - amount_in_base_currency if type = 'debt_payment'
+        C: d_balance = - amount, if type IN ('payment','refund') AND payment_method = 'cash'
+        D: d_balance = amount;  d_tips = amount, if is_tip_payout
+        E: d_balance = - amount, if payment_method = 'cash'
+      A cancellation row has the opposite sign of the row it cancels, so its delta undoes
+      that row exactly. Nothing is updated when every delta is 0 (e.g. a card payment).
 
-      LOCK business_summary row (target_biz, target_currency) FOR UPDATE.
-      -- Cash in the drawer in this currency: native amount, NOT amount_in_base_currency,
-      -- cash rows only (PAYMENT METHOD RULE)
-      v_balance = COALESCE((SELECT SUM(rt.amount) FROM reservation_transaction rt
-                            WHERE rt.id_business = target_biz AND rt.id_currency = target_currency
-                              AND rt.type IN ('payment','refund','debt_payment','tip')
-                              AND rt.payment_method = 'cash'), 0)
-                + COALESCE((SELECT SUM(atm.amount) FROM add_take_money atm
-                            WHERE atm.id_business = target_biz AND atm.id_currency = target_currency), 0)
-                - COALESCE((SELECT SUM(e.amount) FROM expenditure e
-                            WHERE e.id_business = target_biz AND e.id_currency = target_currency
-                              AND e.payment_method = 'cash'), 0)
-                - COALESCE((SELECT SUM(it.amount) FROM invoice_transaction it
-                            WHERE it.id_business = target_biz AND it.id_currency = target_currency
-                              AND it.type IN ('payment','refund')
-                              AND it.payment_method = 'cash'), 0)
-      -- Supplier debt, in this currency (invoice currency)
-      v_debt = COALESCE((SELECT SUM(bss.total_due) FROM business_supplier_summary bss
-                         WHERE bss.id_business = target_biz AND bss.id_currency = target_currency), 0)
-      -- Tips not yet handed to staff, in this currency, any payment method (TIP RULE)
-      v_tips = COALESCE((SELECT SUM(rt.amount) FROM reservation_transaction rt
-                         WHERE rt.id_business = target_biz AND rt.id_currency = target_currency
-                           AND rt.type = 'tip'), 0)
-             + COALESCE((SELECT SUM(atm.amount) FROM add_take_money atm
-                         WHERE atm.id_business = target_biz AND atm.id_currency = target_currency
-                           AND atm.is_tip_payout = true), 0)
-      UPDATE business_summary SET balance = v_balance, debt = v_debt, tips = v_tips
-       WHERE id_business = target_biz AND id_currency = target_currency
+      -- One statement: the UPDATE locks the row itself (LOCK BEFORE READ, compare-and-set form).
+      UPDATE business_summary
+         SET balance = balance + d_balance, debt = debt + d_debt, tips = tips + d_tips
+       WHERE id_business = target_biz AND id_currency = target_currency;
 
-      -- Customer debt, in BASE, over all currencies, on the base row only.
-      -- Done on every call from trigger B, because a debt_payment in USD fires
-      -- for the USD row but changes the base row's customer_debt.
-      IF the call came from trigger B (reservation_transaction) THEN
-        LOCK the base-currency business_summary row FOR UPDATE.
-        v_customer_debt = COALESCE((SELECT SUM(rt.amount_in_base_currency) FROM reservation_transaction rt
-                                    WHERE rt.id_business = target_biz AND rt.type = 'debt'), 0)
-                        - COALESCE((SELECT SUM(rt.amount_in_base_currency) FROM reservation_transaction rt
-                                    WHERE rt.id_business = target_biz AND rt.type = 'debt_payment'), 0)
-        UPDATE business_summary bs SET customer_debt = v_customer_debt
+      -- Customer debt, in BASE, over all currencies, on the base row only, and only for
+      -- 'debt' and 'debt_payment' rows. It is a second UPDATE, after the row's own currency
+      -- (lock order: the base-currency row last). A debt_payment in USD changes the USD
+      -- row's balance and the base row's customer_debt.
+      IF d_customer_debt <> 0 THEN
+        UPDATE business_summary bs SET customer_debt = customer_debt + d_customer_debt
           FROM currency c
          WHERE bs.id_business = target_biz
-           AND c.id_business = bs.id_business AND c.id = bs.id_currency AND c.is_base = true
+           AND c.id_business = bs.id_business AND c.id = bs.id_currency AND c.is_base = true;
       END IF
-      -- Why the underscores matter: an earlier version of this body had lost
-      -- them (reservationtransaction, idbusiness); copied as written it fails.
+      -- Why deltas: an older version added up every cash row of four ledgers, every tip and
+      -- every debt of the business, about nine sums over the whole history, for every row
+      -- saved, while holding the drawer row (and, on the local server, the business lock).
+      -- Example: a restaurant saving 800 money rows a day has about 290,000 a year; after a
+      -- year or two a payment with change and a tip could take a second or more on a mini-PC,
+      -- and every other tablet waited. A delta costs the same on day 1 and in year 5.
+      -- The nightly reconcile_business_summary still rebuilds every value from the ledgers and
+      -- logs any difference, so a delta that ever went wrong is found and fixed.
 
 Trigger:
 
@@ -4215,10 +4207,11 @@ ERROR LAYERS RULE (closed decision):
                = COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt'
                - COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt_payment'
                  (all currencies of this business)
-  -- must be identical to fn_business_summary_recompute. debt_payment is
-  -- stored positive, so it is SUBTRACTED, never added.
-  -- Why identical: if the two formulas differ, the nightly job "corrects" the
-  -- trigger's right numbers into wrong ones every night.
+  -- must count exactly the rows whose deltas fn_business_summary_recompute adds (same
+  -- types, methods and signs). debt_payment is stored positive, so it is SUBTRACTED,
+  -- never added.
+  -- Why the same rows: if the two differ, the nightly job "corrects" the trigger's right
+  -- numbers into wrong ones every night.
 
 -----------------------------------------------------------------------------
         3. Supplier Summary Reconciliation (`business_supplier_summary`)
