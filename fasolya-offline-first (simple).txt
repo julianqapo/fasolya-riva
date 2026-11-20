@@ -277,7 +277,7 @@ WRITE-FLOW RULE:
       it unticked; the server, never the app, supplies those values.
     Why: every extra input is something a changed app or a wrong tap can fake. Example: if an
     order took the price, a 15,000 IQD grill could be billed at 1,000; if it took the batch,
-    an expired batch could be sold; if a payment took the staff member, a cashier could put
+    a waiter could sell from the newest batch and leave the older one to expire; if a payment took the staff member, a cashier could put
     a payment on a colleague's balance.
 
   ATOMICITY — how the guarantee is actually met:
@@ -443,13 +443,13 @@ WRITE-FLOW RULE:
       invoice_transaction directly would have no permission check and no Log row: a waiter
       could record a 500,000 IQD supplier payment, the drawer would drop by 500,000, and
       nobody could see who did it.
-    record_damage(id_product, quantity, note)
-                              → insert product_finish_movement (type='damaged'), taking the
-                                quantity from the non-expired batches in FEFO/FIFO order (same
-                                order as place_order_line), one row per batch. Not enough →
-                                INSUFFICIENT_STOCK, nothing recorded.
-                                Why FEFO: staff do not know which delivery the broken bottle
-                                came from.
+    record_damage(id_product_finish, quantity, note)
+                              → insert product_finish_movement (type='damaged') on the batch
+                                staff choose. More than that batch holds → INSUFFICIENT_STOCK,
+                                nothing recorded.
+                                Why a chosen batch: only the staff member who found the damage
+                                knows which batch it was; the app never picks it for them.
+                                (Replaced: it took the quantity from the batches in FEFO order.)
     record_return_to_supplier(id_product_finish, quantity, note)
                               → insert product_finish_movement (type='returned_to_supplier') on
                                 the batch staff choose. Only a purchased batch
@@ -460,18 +460,18 @@ WRITE-FLOW RULE:
                               → insert product_finish_movement (type='write_off') on the batch
                                 staff choose; the screen lists the product's batches with their
                                 expiry dates, expired ones first.
-                                Why a chosen batch: write-offs are mostly expired stock, and
-                                FEFO never picks an expired batch.
+                                Why a chosen batch: staff write off the batch they actually
+                                found expired or spoiled, which is not always the next one in
+                                the automatic order.
                               All three lock the batches they read (LOCK BEFORE READ) and can
                               never take more than a batch holds (fn_product_finish_apply_movement).
-    record_consumption(id_product, quantity, note)
+    record_consumption(id_product_finish, quantity, note)
                               → end-of-day estimate of a FINISHED product used up while
-                                preparing food. Takes the quantity from non-expired batches
-                                in FEFO/FIFO order (same order as place_order_line) and inserts
-                                one product_finish_movement (type='consumed') per batch it
-                                takes from. If the batches together hold less than the
-                                quantity, it raises 'insufficient stock' like a sale, and
-                                nothing is recorded. A wrong estimate is corrected with
+                                preparing food, on the batch staff choose: one
+                                product_finish_movement (type='consumed'). More than that batch
+                                holds → INSUFFICIENT_STOCK, nothing recorded. Why a chosen
+                                batch: staff know which batch they used; the app never picks it.
+                                (Replaced: it took the quantity from the batches in FEFO order.) A wrong estimate is corrected with
                                 cancel_movement, then entered again.
                                 Why a function and not a separate table: the stock ledger
                                 already takes stock from the right batches, reverses mistakes,
@@ -599,7 +599,7 @@ WRITE-FLOW RULE:
                               status can be set to 'approved'.
                               When called by staff directly: sets id_staff, id_customer stays NULL.
                               HARD FAIL on insufficient stock: if the sum of available item_left
-                              across non-expired product_finish batches is less than the requested
+                              across the product's batches (expired ones included) is less than the requested
                               quantity, raises 'insufficient stock for product %: requested %,
                               available %' and the entire order line rolls back. No reservation_order
                               row, no product_finish_movement row, no item_left change. Staff must
@@ -849,7 +849,7 @@ Business:
   -- Why: "today" must be the business's own day. CURRENT_DATE is the date where
   -- the SERVER is: the local PC in Baghdad is UTC+3 but Supabase runs on UTC.
   -- At 01:00 on the 17th in Baghdad the cloud still thinks it is the 16th, so a
-  -- batch that expired on the 16th could still be sold for 3 hours, and sales
+  -- batch that expired on the 16th would not show as expired for 3 hours, and sales
   -- just after midnight on the 1st would land in the previous month's report.
 -- (is_lockdown_mode lives on `business_sync`, not here. The barrier
 --  is local-enforced; only the local copy of business_sync is read
@@ -2771,10 +2771,21 @@ Product:
   -- thinks in grams. A fixed list (not free text) stops "kg", "Kg" and "kilo" from
   -- becoming three different units.
 -item_left (NUMERIC(14,3) cache, in unit. NEVER written by the app.
-            truth = SUM(product_finish.item_left) WHERE id_product = this
-                    AND (expiry_date IS NULL OR expiry_date >= fn_business_today(id_business)).
+            truth = SUM(product_finish.item_left) WHERE id_product = this (every batch,
+                    expired or not: EXPIRED STOCK RULE).
             Written ONLY by fn_product_recompute_item_left.
             If the trigger fails, the daily reconcile_product_inventory cron repairs it.)
+  EXPIRED STOCK RULE (closed decision): an expired batch stays in stock until staff record it
+  as written off or damaged (record_write_off, record_damage). Nothing removes it by itself;
+  if staff do nothing, it stays in the count, and it is sold like any other batch: sales
+  take the soonest expiry date first (an expired batch goes first), then batches with no
+  date, oldest purchase first (FEFO/FIFO). A sale is never refused as out of stock while
+  there are units left. The screen shows how many of the units
+  left are expired ("20 left (5 expired)").
+  Why: the count must match the shelf; the expired cartons are physically there until someone
+  removes them, and writing them off is the moment the loss is recorded. (Replaced: the count
+  skipped expired batches by itself at midnight, which no trigger updated, so the nightly
+  check "corrected" it and raised a false alarm every night.)
 -is_prepared (whether it was something made or finished product)
 
 PRIMARY KEY (id_business, id)
@@ -2986,8 +2997,8 @@ Trigger:
       USING ERRCODE = 'check_violation',
             DETAIL  = json_build_object('code','BATCH_LOCKED','table','product_finish','id',NEW.id)::text,
             HINT    = 'Delete the batch while nothing was taken from it, then enter it again.';
-    -- item_left (its triggers) and expiry_date stay changeable: correcting a date is normal,
-    -- and fn_product_recompute_item_left recalculates the product's stock when it changes.
+    -- item_left (its triggers) and expiry_date stay changeable: correcting a date is normal;
+    -- it changes which batches can be sold, not the stock count (EXPIRED STOCK RULE).
     -- Why: item_left is recalculated only when stock moves, and cost_base only when the
     -- batch is saved, so an edit would leave them wrong. Example: 10 kg of chickpeas typed
     -- as 100 kg, 5 kg sold, then edited to 10 kg: the batch would still show 95 kg left
@@ -3032,8 +3043,8 @@ product_finish_movement  (immutable ledger: rows are never edited or deleted, co
 -id_product_finish
 -type (ENUM: 'sold', 'damaged', 'returned_to_supplier', 'write_off', 'consumed')
     sold                  = customer bought it (via place_order_line, FEFO/FIFO)
-    consumed              = used up while preparing food (via record_consumption,
-                            FEFO/FIFO). Staff estimate it at the end of the day.
+    consumed              = used up while preparing food (via record_consumption, on
+                            the batch staff choose). Staff estimate it at the end of the day.
                             Why: when a prepared product (hummus) is made from
                             finished products (chickpeas, oil), nobody measures how
                             much each dish used, so stock would never go down for
@@ -3096,12 +3107,12 @@ Purpose:
 
 Who writes it:
   place_order_line          → type='sold' (one row per FEFO/FIFO split part)
-  record_damage             → type='damaged'
+  record_damage             → type='damaged' (on the batch staff choose)
   trg_reservation_order_soft_delete → type='damaged' for a wasted cancelled line
                               (WASTED LINE RULE), after reversing its sold movement
   record_return_to_supplier → type='returned_to_supplier'
   record_write_off          → type='write_off'
-  record_consumption        → type='consumed' (one row per batch it takes from)
+  record_consumption        → type='consumed' (on the batch staff choose)
   return_items              → type='sold' for the kept part of a returned line, and
                               type='damaged' for returned units that cannot be sold again
                               (CLOSED BILL BALANCE RULE)
@@ -3232,8 +3243,7 @@ fn_product_recompute_item_left
 
   v_left := SUM(pf.item_left) FROM product_finish pf
             WHERE pf.id_business = target_biz
-              AND pf.id_product  = target_product
-              AND (pf.expiry_date IS NULL OR pf.expiry_date >= fn_business_today(target_biz))
+              AND pf.id_product  = target_product   -- every batch, expired ones too
   UPDATE product SET item_left = v_left
     WHERE id_business = target_biz AND id = target_product
 
@@ -3242,8 +3252,7 @@ fn_product_recompute_item_left
     - batch deleted             → stock down
     - fn_product_finish_apply_movement updates item_left → stock reflects sale/return
 
-  Expired batches are excluded so product.item_left is always sellable
-  stock. The batch row stays for history; only the sum skips it.
+  Expired batches are counted until staff write them off (EXPIRED STOCK RULE).
 
 -----------
 
@@ -4394,7 +4403,7 @@ ERROR LAYERS RULE (closed decision):
 -----------------------------------------------------------------------------
 - Function Name: `reconcile_product_inventory(p_id_business bigint)`
 - Logic:
-    - Calculates true active stock by summing `item_left` across all non-expired batches in `product_finish` for each product of this business (every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE).
+    - Calculates true stock by summing `item_left` across all batches in `product_finish`, expired ones too (EXPIRED STOCK RULE), for each product of this business (every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE).
     - Overwrites `product.item_left` with the calculated true sum.
     - If a discrepancy is detected between `product.item_left` and the ledger sum, writes a `Log` row and a `system_error_log` row detailing the correction.
 
@@ -4488,31 +4497,23 @@ ERROR LAYERS RULE (closed decision):
         1. Allocation Strategy (FEFO / FIFO Rule)
 -----------------------------------------------------------------------------
 - Rule: When an order line item is processed against inventory:
-    0. **Expired batches are never allocated.** Before FEFO/FIFO runs, the
-       candidate pool is filtered to:
-         WHERE item_left > 0
-           AND (expiry_date IS NULL OR expiry_date >= fn_business_today(id_business))
-       A batch whose expiry_date is in the past is skipped regardless of
-       how much item_left it still shows. It remains in product_finish as
-       historical stock until written off via record_write_off (or the
-       daily reconciliation). This is a HARD rule, not a preference —
-       expiry_date < fn_business_today(id_business) means the physical item is no longer
-       sellable and must never appear on a customer's bill.
-       This filter is the same one used by fn_product_recompute_item_left,
-       so the numbers the trigger maintains and the batches the function
-       allocates from are guaranteed to be the same set.
+    0. **Every batch counts, expired ones included.** The candidate pool is every
+       batch of the product WHERE item_left > 0. A sale is never refused while the
+       batches together hold enough (EXPIRED STOCK RULE).
+       (Replaced: expired batches were never allocated, so a sale was refused as
+       out of stock while the shelf still had units.)
 
-    1. **FEFO (First-Expired, First-Out):** Among the non-expired candidate
-       pool from step 0, the system first targets batches with an explicit
-       expiry_date, prioritizing those expiring **sooner**.
-    2. **FIFO (First-In, First-Out):** If products have null or identical
-       expiry dates, the system falls back to prioritizing batches that
-       were acquired **earliest** (ordered by `created_at` or batch
-       insertion sequence).
+    1. **FEFO (First-Expired, First-Out):** batches with an expiry_date come
+       first, the one that expires soonest first; an already expired batch has
+       the earliest date, so it goes first.
+    2. **FIFO (First-In, First-Out):** batches with no expiry_date come after,
+       the one bought first first (created_at); batches with the same expiry_date
+       also go by created_at.
+       In SQL: ORDER BY expiry_date ASC NULLS LAST, created_at ASC, id ASC.
 
     INSUFFICIENT STOCK — HARD FAIL (decided):
-      If the sum of item_left across the non-expired candidate pool is
-      less than the requested quantity, place_order_line raises and the
+      If the sum of item_left across all the product's batches (expired ones
+      included) is less than the requested quantity, place_order_line raises and the
       entire order line rolls back:
 
         RAISE EXCEPTION
@@ -4522,7 +4523,7 @@ ERROR LAYERS RULE (closed decision):
                 HINT    = 'Reduce the quantity, or add stock via a new
                           product_finish batch, then retry.';
 
-      Example: customer orders 10 burgers. Non-expired batches have
+      Example: customer orders 10 burgers. The batches have
       item_left = 3 (batch1) + 2 (batch2) = 5 available. Sum (5) <
       requested (10) → raise 'insufficient stock for product 7:
       requested 10, available 5'. No reservation_order row is inserted,
@@ -4564,9 +4565,10 @@ ERROR LAYERS RULE (closed decision):
         insufficient-stock check fires only when
         reservation_order.id_product_finish IS NOT NULL.
 
-      Sibling functions (record_damage, record_return_to_supplier,
-      record_write_off) are refused in the same way when there is not
-      enough stock (decided). fn_product_finish_apply_movement refuses
+      Sibling functions (record_damage, record_consumption,
+      record_return_to_supplier, record_write_off) work on the batch staff
+      choose, never in FEFO order, and are refused when that batch does not
+      hold enough (decided). Only sales use the FEFO/FIFO order. fn_product_finish_apply_movement refuses
       EVERY movement that would push a batch below zero, whichever function
       made it, so no function can get around it. Which batch each one takes
       from is defined in the required functions list (WRITE-FLOW RULE).
