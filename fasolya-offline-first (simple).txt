@@ -144,6 +144,15 @@ WRITE-FLOW RULE:
     cloud (its sync account, or its device token in cloud mode). Logins only read tables
     (SELECT, limited by RLS) and call the functions granted to them. Every INSERT, UPDATE
     and DELETE happens inside a function, which checks the permission and writes the Log row.
+    Exception: the customer app's cloud functions (checkout, joining a table, gift wishes,
+    chat, cancelling a waiting order, account changes) write no Log row. They write only
+    cloud-only tables, which keep their own record (a waiting order keeps its status, its
+    times and who approved it; a join keeps when it started and ended). The business's Log
+    gets the row when staff act on it, e.g. approve_online_order on the business's server.
+    Why: for a hybrid business, Log on the cloud is read-only (SYNC LOCK GUARD); a customer
+    function that wrote a Log row would be refused, and the customer's whole action with it.
+    Example: Sara orders a burger from a hybrid restaurant; the cloud saves her order, then
+    its Log row is refused, and her order is undone with "Something went wrong".
     A local server's writes to the cloud are function calls too (sync pushes,
     fn_discharge_join_tables, the error-log push, the approval status of online orders,
     marking lines printed in cloud mode, the mode-switch steps); those functions refuse
@@ -2711,7 +2720,7 @@ Log:
                 {field_name: new_value} on insert;
                 {field_name: old_value} on delete)
 -id_staff (nullable. the staff member who made this change)
--id_customer (uuid, nullable. Customer.id of the registered customer who made this change. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+-id_customer (uuid, nullable. Customer.id of the registered customer who made this change. NO FOREIGN KEY, see CUSTOMER ID RULE. Today no function sets it: customer functions write no Log row (RPC ONLY RULE, exception); it stays for a future customer action that changes a business table.)
   -- Nullable: most changes are made by staff or by the system, not by a customer.
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 -created_at
