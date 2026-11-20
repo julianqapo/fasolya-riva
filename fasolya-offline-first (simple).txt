@@ -2200,6 +2200,30 @@ Triggers:
     -- stock would tell different stories. Backstop for cancel_order_line's own check
     -- (REQUEST VALIDATION RULE). (Replaced: it blocked only un-cancelling.)
 
+  trg_reservation_order_lock_fields (BEFORE UPDATE ON reservation_order)
+    Fires: WHEN (OLD.id_reservation    IS DISTINCT FROM NEW.id_reservation
+                 OR OLD.id_product        IS DISTINCT FROM NEW.id_product
+                 OR OLD.quantity          IS DISTINCT FROM NEW.quantity
+                 OR OLD.price_sell        IS DISTINCT FROM NEW.price_sell
+                 OR OLD.price_buy         IS DISTINCT FROM NEW.price_buy
+                 OR OLD.id_product_finish IS DISTINCT FROM NEW.id_product_finish
+                 OR OLD.id_product_prep   IS DISTINCT FROM NEW.id_product_prep
+                 OR OLD.parent_order_id   IS DISTINCT FROM NEW.parent_order_id)
+    RAISE EXCEPTION
+      'order line %.%: bill, product, quantity, prices and batch cannot change after it is saved',
+      NEW.id_business, NEW.id
+      USING ERRCODE = 'check_violation',
+            DETAIL  = json_build_object('code','LINE_LOCKED','table','reservation_order','id',NEW.id)::text,
+            HINT    = 'Cancel the line (cancel_order_line) or return part of it (return_items).';
+    -- A missing safeguard, not a current bug: no function edits these fields today. Why the
+    -- database refuses anyway: the stock movements and the bill totals are made when a line
+    -- is added or cancelled, never when it is edited, so an edit would leave them wrong.
+    -- Example: a line edited from 2 burgers to 3 charges 3 while stock gave out 2; a line
+    -- moved from table 5's bill to table 7's raises table 7's total but never lowers table
+    -- 5's. Fewer units, another dish or another table = cancel or return, then a new line.
+    -- is_done, is_printed, note and the cancel fields stay changeable (the cancel fields only
+    -- through cancel_order_line, trg_reservation_order_block_undelete).
+
   trg_reservation_order_block_delete (BEFORE DELETE ON reservation_order)
     ALWAYS raises:
     RAISE EXCEPTION
@@ -4172,7 +4196,8 @@ ERROR LAYERS RULE (closed decision):
   COST_MISSING (a prepared product with no cost row; all three from place_order_line),
   BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
   and PRODUCT_LOCKED (a used currency's code or decimal places, a used product's unit or
-  prepared flag), LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
+  prepared flag), LINE_LOCKED (a saved order line's bill, product, quantity, prices or batch),
+  LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
   cancelled, REQUEST VALIDATION RULE), CUSTOMER_INACTIVE (a debt on an inactive or removed
   customer), CUSTOMER_HAS_DEBT (removing a customer who still owes), NOT_FOUND (an
   id the caller sent is not in the caller's business, BUSINESS ISOLATION RULE). A new
