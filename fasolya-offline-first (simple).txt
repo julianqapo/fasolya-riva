@@ -69,6 +69,9 @@ uses the rate the owner set, the same way place_order_line reads the price (LINE
       A cancellation row keeps the original row's rate (REVERSAL RULE).
     - create_invoice sets Invoice.exchange_rate the same way; it then stays locked for the
       invoice's life.
+    - trg_invoice_transaction_fill_base also reads the invoice currency's rate, to save what
+      a payment in another currency settles in the invoice's currency
+      (INVOICE SETTLEMENT RULE).
   exchange_rate is NOT NULL with CHECK (exchange_rate > 0) on those five tables, and
   exchange_rate.rate has CHECK (rate > 0).
   Why: a rate sent by the app could be anything. Example: the owner's rate is 1 USD =
@@ -354,7 +357,8 @@ WRITE-FLOW RULE:
                                 supplier forgives the rest). Locks the Invoice first; the overpay
                                 trigger (every row that raises "paid") still applies; supplier
                                 and business summaries update through their triggers. The rate
-                                is never an input (EXCHANGE RATE RULE).
+                                is never an input (EXCHANGE RATE RULE). What each row settles
+                                is counted in the invoice's currency (INVOICE SETTLEMENT RULE).
     receive_stock(id_product, quantity, cost, source, id_invoice, expiry_date)
                               → insert one product_finish batch: source 'purchase' (on that
                                 invoice) or 'production' (made in-house, no invoice). Stock and
@@ -929,8 +933,9 @@ business_summary:
                 truth = SUM(business_supplier_summary.total_due
                             WHERE id_currency = this row's id_currency).)
   -- Why native: supplier invoices are owed in their own currency, and
-  -- business_supplier_summary.total_due already converts payments made in
-  -- other currencies back to the invoice currency at the invoice's rate.
+  -- business_supplier_summary.total_due already counts payments made in other
+  -- currencies in the invoice currency, at the rate of the day each was paid
+  -- (INVOICE SETTLEMENT RULE).
 -customer_debt (bigint cache, BASE currency. NEVER written by the app.
                 written ONLY by fn_business_summary_recompute.
                 Set ONLY on the base-currency row (currency.is_base = true);
@@ -2938,7 +2943,7 @@ How it flows:
       → fn_product_recompute_item_left   (cascade: product.item_left)
     → fn_invoice_recompute_total         (only WHEN type='returned_to_supplier')
       → fn_invoice_recompute_final_total (WHEN Invoice.total changed)
-        → fn_supplier_summary_recompute  (WHEN Invoice.final_total changed)
+        → fn_supplier_summary_recompute  (WHEN Invoice.final_total or amount_paid changed)
           → fn_business_summary_recompute(WHEN total_due changed)
 
 Reversal trigger (BEFORE INSERT on product_finish_movement,
@@ -3109,16 +3114,18 @@ business_supplier_summary:
   -- summary for it is zero. The BEFORE DELETE trigger on currency
   -- (below) is what stops the cascade while any total_due <> 0.
 -total_due       (bigint, IN id_currency. written ONLY by fn_supplier_summary_recompute.
-                  truth = SUM(invoice.final_total WHERE id_currency = C)
-                        − SUM(payments_on_invoices_in_C converted to C, per-invoice)
-                  The inner conversion uses each invoice's locked exchange_rate,
-                  so a supplier who billed in USD and received some IQD cash
-                  sees the IQD converted back to USD at the rate the invoice
-                  was issued at — historic value preserved.
+                  truth = SUM(Invoice.final_total - Invoice.amount_paid) of this supplier's
+                          invoices in currency C: what is still owed, in the invoices' own
+                          currency (INVOICE SETTLEMENT RULE). A payment in another currency
+                          counts at the rate of the day it was paid.
                   Negative = supplier owes us (credit). App never writes it.)
+  -- (Replaced: an older version converted payments in another currency at the invoice's
+  -- own rate, "historic value preserved". A dollar debt is worth dollars, so a dinar payment
+  -- settles what it is worth on the day it is paid.)
 -total_due_base  (bigint, BASE currency. written ONLY by fn_supplier_summary_recompute.
-                  truth = SUM(invoice.final_total_base) - SUM(invoice_transaction.amount_in_base_currency)
-                          filtered to this supplier + currency, types payment/refund/write_off.
+                  truth = SUM(Invoice.final_total_base - Invoice.amount_paid_base): what is
+                          still owed, valued at each invoice's own rate. A fully paid invoice
+                          adds 0.
                   NOT used for business_summary.debt (that sums total_due, native, see
                   business_summary.debt). Used for reports in base currency, e.g. "total
                   owed to all suppliers, in IQD".
@@ -3219,28 +3226,61 @@ Invoice:
                truth = fn_to_base(final_total, exchange_rate, invoice_dec, base_dec)
                        (MONEY MATH RULE).
                App never writes it.)
--amount_paid  (derived cache, INVOICE currency (smallest units). DISPLAY ONLY.
+-amount_paid  (derived cache, INVOICE currency (smallest units). SOURCE OF TRUTH for is_paid.
                written ONLY by fn_invoice_recompute_amount_paid.
-               truth = fn_from_base(amount_paid_base, Invoice.exchange_rate, base_dec,
-                                    invoice_dec) (MONEY MATH RULE).
-               Always derived from amount_paid_base — never sum(invoice_transaction.amount)
-               directly, because payments can be in any currency. App never writes it.)
--amount_paid_base (derived cache, BASE currency. SOURCE OF TRUTH for is_paid.
-               written ONLY by fn_invoice_recompute_amount_paid.
-               truth = SUM(invoice_transaction.amount_in_base_currency)
-                       WHERE id_invoice = this AND type IN ('payment','refund','write_off').
-               Payments can be in any currency; this is the base-equivalent sum. App never writes it.)
+               truth = SUM(invoice_transaction.amount_in_invoice_currency)
+                       WHERE id_invoice = this AND type IN ('payment','refund','write_off'):
+                       what the payments have settled, in the invoice's own currency
+                       (INVOICE SETTLEMENT RULE). App never writes it.)
+-amount_paid_base (derived cache, BASE currency. written ONLY by fn_invoice_recompute_amount_paid.
+               truth = fn_to_base(amount_paid, exchange_rate, invoice_dec, base_dec)
+                       (MONEY MATH RULE): what has been settled, valued at the invoice's own
+                       rate, like final_total_base. Used for total_due_base. App never writes it.)
 -is_paid      (derived cache. written ONLY by fn_invoice_set_is_paid, the invoice row's
                own trigger (PAID FLAG RULE).
-               truth = (amount_paid_base >= final_total_base)  -- BASE vs BASE.
-               Exact for any mix of payment currencies, same mechanism as
-               Reservation.is_paid (which also compares in base). App never writes it.)
+               truth = (amount_paid >= final_total), both in the invoice's currency, so a
+               rate change can never change it (INVOICE SETTLEMENT RULE). App never writes it.)
+  -- (Replaced: an older version compared amount_paid_base with final_total_base, two base
+  -- values made at different rates; once the rate moved, a dollar invoice could never be
+  -- marked paid.)
 -created_at
 
 No currency-match constraint on invoice_transaction.
   The invoice currency and the payment currency are independent.
   A USD invoice can be paid with IQD cash; a base-IQD invoice can be paid
-  with USD cash. Same model as reservation_transaction / Reservation.is_paid.
+  with USD cash. How much of the invoice a payment settles: INVOICE SETTLEMENT RULE, next.
+
+INVOICE SETTLEMENT RULE (closed decision): a supplier invoice is a debt in its own currency.
+  - A payment in the invoice's currency settles exactly its amount: $1,000 paid settles
+    $1,000, whatever the rate is that day.
+  - A payment in another currency settles what it is worth in the invoice's currency on the
+    day it is paid, at that day's rates (fn_current_rate of both currencies).
+  - trg_invoice_transaction_fill_base saves that value once, in
+    invoice_transaction.amount_in_invoice_currency. Nothing is recalculated later; a
+    cancellation copies it × -1.
+  - The invoice is counted in its own currency: amount_paid, is_paid, the overpay check and
+    the supplier's total_due all use amount_in_invoice_currency.
+  - If a supplier agrees to a fixed amount in the base currency, the invoice is entered in
+    the base currency.
+  - The invoice screen shows what is left in the invoice's currency and its value in the
+    base currency at today's rate (the current exchange_rate row), computed when the screen
+    is shown, never saved.
+  - Currency gain or loss of an invoice (more or fewer base units paid than the purchase was
+    booked at) = SUM of its payments' amount_in_base_currency − amount_paid_base, for
+    reports; nothing extra is saved.
+  Why: the invoice's base value is fixed at the rate of the day it was entered, and each
+  payment's base value uses the rate of the day it is paid. Compared in the base currency,
+  the two never match once the rate moves. Example: invoice #12 is $1,000 entered at 1,310
+  (1,310,000 IQD). At 1,320, paying $1,000 (1,320,000 IQD) was refused as overpay and the
+  invoice could never show paid; at 1,300 it showed 10,000 IQD unpaid forever although
+  nothing was owed. Counted in dollars: 524,000 IQD paid on day 1 at 1,310 is saved as $400;
+  on day 10 the last $600 is paid as $600, or as 792,000 IQD at 1,320; the invoice is paid.
+  Why not recalculate the invoice at each payment's rate instead: earlier payments in another
+  currency would have to be recalculated too, which changes what they settled (524,000 IQD
+  would become $396.97 instead of the $400 the supplier credited); and the invoice's base
+  value is also the cost of its goods, which sets the profit of dishes already sold.
+  Bills are not affected: they are counted in the base currency, so a payment in another
+  currency is already converted at that day's rate.
 
 
 PRIMARY KEY (id_business, id)
@@ -3374,6 +3414,7 @@ invoice_transaction: (immutable ledger: rows are never edited or deleted, correc
 -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment' and 'refund'; NULL for 'write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 -amount (bigint, never 0. For normal rows: payment and write_off are positive, refund is negative. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this)
 -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
+-amount_in_invoice_currency (bigint, INVOICE currency, smallest unit. How much of the invoice this row settles (INVOICE SETTLEMENT RULE). Filled by trg_invoice_transaction_fill_base: the amount itself when the row's currency is the invoice's; otherwise converted at that day's rates. The app never sends it. On a cancellation row: the original's × -1, see REVERSAL RULE)
 -id_staff (who recorded it)
 -id_reversed_transaction (nullable. if this row cancels a mistake, it points to the row it cancels. A cancellation row must have the same type, the same id_supplier, the same id_invoice, and the amount x -1 of the original. A trigger fills these in automatically, the cashier only says "cancel row X")
 -note
@@ -3387,6 +3428,7 @@ reject if the original is itself a cancellation row (id_reversed_transaction IS 
 overwrite type, id_business, id_supplier, id_invoice, id_currency, exchange_rate, payment_method and id_staff with the original's values (REVERSAL RULE: the currency, method and staff member always come from the original, never from the app)
 set amount                 = original.amount × -1
 set amount_in_base_currency = original.amount_in_base_currency × -1
+set amount_in_invoice_currency = original.amount_in_invoice_currency × -1
 
 
 CHECK (
@@ -3401,7 +3443,11 @@ CHECK (
   (amount <  0 AND amount_in_base_currency <  0)
 )
   -- amount and amount_in_base_currency must carry the same sign.
-  -- Reversal trigger must negate both fields.
+  -- Reversal trigger must negate all three amounts.
+
+CHECK (amount_in_invoice_currency = 0 OR sign(amount_in_invoice_currency) = sign(amount))
+  -- what a row settles has the same sign as the money that moved. It may round to 0: a few
+  -- dinars toward a dollar invoice are worth less than one cent.
 
 CHECK ((type = 'write_off') = (payment_method IS NULL))
   -- only rows that move money carry a method (PAYMENT METHOD RULE).
@@ -3426,13 +3472,40 @@ Trigger — fill base-currency amount (BEFORE INSERT):
         WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
       NEW.amount_in_base_currency :=
         fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);   -- MONEY MATH RULE
+
+      -- INVOICE SETTLEMENT RULE: how much of the invoice this row settles, in its currency.
+      -- LOCK BEFORE READ: lock the invoice before reading what is left on it.
+      SELECT i.id_currency, ci.decimal_places, i.final_total - i.amount_paid
+        INTO v_inv_cur, v_inv_dec, v_left
+        FROM Invoice i
+        JOIN currency ci ON ci.id_business = i.id_business AND ci.id = i.id_currency
+       WHERE i.id_business = NEW.id_business AND i.id = NEW.id_invoice
+         FOR UPDATE OF i;
+      IF NEW.id_currency = v_inv_cur THEN
+        NEW.amount_in_invoice_currency := NEW.amount;
+      ELSE
+        v_inv_rate := fn_current_rate(NEW.id_business, v_inv_cur);   -- that day's rate, EXCHANGE RATE RULE
+        NEW.amount_in_invoice_currency :=
+          fn_from_base(NEW.amount_in_base_currency, v_inv_rate, v_base_dec, v_inv_dec);   -- MONEY MATH RULE
+        -- Rounding cap for the payment that settles the invoice (same idea as the bill's cap).
+        IF NEW.type = 'payment' AND NEW.amount_in_invoice_currency > v_left
+           AND fn_from_base(fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec),
+                            v_inv_rate, v_base_dec, v_inv_dec) < v_left THEN
+          NEW.amount_in_invoice_currency := v_left;
+        END IF;
+      END IF;
+      -- Why the cap: one smallest unit of the payment's currency can be worth several units
+      -- of the invoice's currency (1 US cent = 13.1 IQD at 1,310). An IQD invoice with 65,514
+      -- left: $50.01 settles 65,513 (1 IQD left forever) and $50.02 settles 65,526 (refused as
+      -- overpay). The smallest payment that covers what is left counts as exactly what is
+      -- left; the drawer still gets the native $50.02.
     END IF;
-    -- The app never sends amount_in_base_currency; this trigger always sets it.
+    -- The app never sends amount_in_base_currency or amount_in_invoice_currency; this
+    -- trigger always sets them.
     -- The exact result often has decimals ($50.01 at 1310 = 65,513.1 IQD) and the
     -- column is a whole number, so it must be rounded. Calculating it here means
     -- the app and the database can never round differently.
-    -- Reversal rows are skipped: the reversal trigger sets
-    -- original.amount_in_base_currency × -1.
+    -- Reversal rows are skipped: the reversal trigger sets both from the original × -1.
 
 
 UPDATE and DELETE are blocked by trg_invoice_transaction_immutable → fn_raise_immutable.
@@ -3474,7 +3547,7 @@ Triggers:
       Target: target_biz = COALESCE(NEW.id_business, OLD.id_business),
               target_invoice = COALESCE(NEW.id_invoice, OLD.id_invoice).
       LOCK Invoice row FOR UPDATE (WHERE id_business = target_biz AND id = target_invoice).
-      read Invoice.final_total_base, Invoice.exchange_rate, Invoice.id_currency
+      read Invoice.exchange_rate, Invoice.id_currency
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_inv_dec, v_base_dec
         FROM Invoice i
@@ -3482,94 +3555,56 @@ Triggers:
         JOIN currency cb ON cb.id_business = i.id_business AND cb.is_base = true
         WHERE i.id_business = target_biz AND i.id = target_invoice;
 
-      v_paid_base := SUM(amount_in_base_currency) FROM invoice_transaction
-                     WHERE id_business = target_biz AND id_invoice = target_invoice
-                       AND type IN ('payment','refund','write_off')
+      -- In the invoice's own currency (INVOICE SETTLEMENT RULE). Never SUM(amount): that
+      -- would mix payment currencies.
+      v_paid := COALESCE(SUM(amount_in_invoice_currency), 0) FROM invoice_transaction
+                WHERE id_business = target_biz AND id_invoice = target_invoice
+                  AND type IN ('payment','refund','write_off')
 
-      -- Display value in invoice smallest units. Derived from base using
-      -- the invoice's locked rate AND both decimal places.
-      -- Never SUM(amount) — that would mix payment currencies.
-      v_paid := fn_from_base(v_paid_base, Invoice.exchange_rate, v_base_dec, v_inv_dec)   -- MONEY MATH RULE
+      -- Valued at the invoice's own rate, like final_total_base.
+      v_paid_base := fn_to_base(v_paid, Invoice.exchange_rate, v_inv_dec, v_base_dec)   -- MONEY MATH RULE
 
       UPDATE Invoice
          SET amount_paid      = v_paid,
              amount_paid_base = v_paid_base
         WHERE id_business = target_biz AND id = target_invoice
-      -- This UPDATE fires fn_invoice_set_is_paid, which sets is_paid (PAID FLAG RULE).
+      -- This UPDATE fires fn_invoice_set_is_paid, which sets is_paid (PAID FLAG RULE), and
+      -- fn_supplier_summary_recompute (amount_paid changed).
 
-    amount_paid_base is the source of truth for is_paid. The overpay
-    trigger already rejects any payment that would push amount_paid_base
-    above final_total_base.
+    amount_paid is the source of truth for is_paid. The overpay trigger already rejects any
+    payment that would push amount_paid above final_total.
 
   fn_invoice_set_is_paid (THE one writer of Invoice.is_paid, PAID FLAG RULE)
     Fires: BEFORE INSERT OR UPDATE ON Invoice FOR EACH ROW
-    NEW.is_paid := COALESCE(NEW.amount_paid_base, 0) >= COALESCE(NEW.final_total_base, 0);   -- base vs base
+    NEW.is_paid := COALESCE(NEW.amount_paid, 0) >= COALESCE(NEW.final_total, 0);   -- invoice currency, INVOICE SETTLEMENT RULE
     RETURN NEW;
-    -- Every change that can flip it reaches this row: a payment updates amount_paid_base
+    -- Every change that can flip it reaches this row: a payment updates amount_paid
     -- (fn_invoice_recompute_amount_paid); a delivery, a return or a discount updates
-    -- final_total_base (fn_invoice_recompute_final_total).
+    -- final_total (fn_invoice_recompute_final_total).
 
 
   fn_supplier_summary_recompute
-    Fires from two triggers:
-      A — AFTER UPDATE ON Invoice
-          WHEN (NEW.final_total IS DISTINCT FROM OLD.final_total)
-      B — AFTER INSERT OR UPDATE OR DELETE ON invoice_transaction
+    Fires: AFTER UPDATE ON Invoice
+           WHEN (NEW.final_total IS DISTINCT FROM OLD.final_total
+                 OR NEW.amount_paid IS DISTINCT FROM OLD.amount_paid)
+    -- One trigger: a payment changes the invoice's amount_paid, so the summary only needs
+    -- to watch the invoice. (Replaced: a second trigger on invoice_transaction recounted
+    -- the payments itself.)
     Body:
-      Resolve target (id_business, id_supplier, id_currency):
-        A (invoice change):  NEW.id_supplier, NEW.id_currency
-        B (payment):         NEW.id_supplier, and the PARENT INVOICE's id_currency
-                             (NOT NEW.id_currency — the payment's currency is
-                              the medium, not the bucket. Supplier debt is
-                              denominated in the invoice's currency.)
-      LOCK business_supplier_summary row FOR UPDATE.
-      SELECT ci.decimal_places, cb.decimal_places
-        INTO v_target_dec, v_base_dec
-        FROM currency ci, currency cb
-        WHERE ci.id_business = target_biz AND ci.id = target_currency
-          AND cb.id_business = target_biz AND cb.is_base = true;
+      Target (id_business, id_supplier, id_currency) = NEW's: the invoice that changed. Its
+      supplier and currency never change (trg_invoice_lock_fields).
+      LOCK business_supplier_summary row FOR UPDATE (WHERE id_business = target_biz
+        AND id_supplier = target_supplier AND id_currency = target_currency).
 
-      -- Both sides in BASE currency — always exact.
-      v_due_base :=
-        (SELECT COALESCE(SUM(i.final_total_base), 0)
-           FROM Invoice i
-          WHERE i.id_business = target_biz
-            AND i.id_supplier = target_supplier
-            AND i.id_currency = target_currency)
-        −
-        (SELECT COALESCE(SUM(it.amount_in_base_currency), 0)
-           FROM invoice_transaction it
-           JOIN Invoice i
-             ON i.id_business = it.id_business
-            AND i.id          = it.id_invoice
-          WHERE it.id_business = target_biz
-            AND it.id_supplier = target_supplier
-            AND i.id_currency  = target_currency
-            AND it.type IN ('payment','refund','write_off'))
-
-      -- Native amount in target_currency. Each payment is converted using
-      -- its parent invoice's locked rate, so historic values never shift.
-      v_due :=
-        (SELECT COALESCE(SUM(i.final_total), 0)
-           FROM Invoice i
-          WHERE i.id_business = target_biz
-            AND i.id_supplier = target_supplier
-            AND i.id_currency = target_currency)
-        −
-        (SELECT COALESCE(SUM(
-                  CASE
-                    WHEN it.id_currency = i.id_currency THEN it.amount
-                                        ELSE fn_from_base(it.amount_in_base_currency,
-                                                          i.exchange_rate, v_base_dec, v_target_dec)   -- MONEY MATH RULE
-                  END), 0)
-           FROM invoice_transaction it
-           JOIN Invoice i
-             ON i.id_business = it.id_business
-            AND i.id          = it.id_invoice
-          WHERE it.id_business = target_biz
-            AND it.id_supplier = target_supplier
-            AND i.id_currency  = target_currency
-            AND it.type IN ('payment','refund','write_off'))
+      -- What is still owed, in the invoices' own currency (INVOICE SETTLEMENT RULE), and the
+      -- same valued at each invoice's own rate.
+      SELECT COALESCE(SUM(final_total - amount_paid), 0),
+             COALESCE(SUM(final_total_base - amount_paid_base), 0)
+        INTO v_due, v_due_base
+        FROM Invoice
+       WHERE id_business = target_biz
+         AND id_supplier = target_supplier
+         AND id_currency = target_currency;
 
       UPDATE business_supplier_summary
          SET total_due      = v_due,
@@ -4174,12 +4209,9 @@ ERROR LAYERS RULE (closed decision):
     - Recalculates BOTH columns per supplier per currency of this business (every SUM
       WHERE id_business = p_id_business, BUSINESS ISOLATION RULE), using exactly
       the formulas in fn_supplier_summary_recompute:
-        total_due_base = SUM(Invoice.final_total_base)
-                       - SUM(invoice_transaction.amount_in_base_currency
-                             WHERE type IN ('payment','refund','write_off'))
-        total_due      = SUM(Invoice.final_total)
-                       - SUM(payments converted to the invoice currency with fn_from_base,
-                             exactly as fn_supplier_summary_recompute does; MONEY MATH RULE)
+        total_due      = SUM(Invoice.final_total - Invoice.amount_paid)
+        total_due_base = SUM(Invoice.final_total_base - Invoice.amount_paid_base)
+                         (INVOICE SETTLEMENT RULE)
     - Updates BOTH business_supplier_summary.total_due AND total_due_base.
     - RUN ORDER: reconcile_product_inventory, then
       reconcile_supplier_summaries, THEN reconcile_business_summary.
@@ -5317,8 +5349,9 @@ numbers on that row, so the row's trigger always sees it. No other trigger, func
 code writes is_paid.
   The two numbers on each row:
     Reservation: paid (Trigger 1 below) and final_total (the totals triggers above).
-    Invoice:     amount_paid_base (fn_invoice_recompute_amount_paid) and final_total_base
-                 (fn_invoice_recompute_final_total). Its one writer is fn_invoice_set_is_paid.
+    Invoice:     amount_paid (fn_invoice_recompute_amount_paid) and final_total
+                 (fn_invoice_recompute_final_total), both in the invoice's currency
+                 (INVOICE SETTLEMENT RULE). Its one writer is fn_invoice_set_is_paid.
   Why: an older version recomputed Invoice.is_paid only when a supplier payment was added.
   Invoice #12 was paid in full at 50,000 IQD, then the rest of the delivery (30,000) was added
   to it; it still showed "paid" while 30,000 was owed, so nobody paid it. With the decision on
@@ -5487,8 +5520,8 @@ rolls back. Corrections remain new reversal rows.
 Overpay trigger
 -----------------------------------------------------------------------------
 
-ORDER: these overpay triggers read NEW.amount_in_base_currency, which is set
-by trg_<table>_fill_base. Postgres runs BEFORE triggers in name order, so each
+ORDER: these overpay triggers read NEW.amount_in_base_currency (the invoice one reads
+NEW.amount_in_invoice_currency), which is set by trg_<table>_fill_base. Postgres runs BEFORE triggers in name order, so each
 overpay trigger's name must sort after the fill trigger's name
 (e.g. trg_reservation_transaction_overpay runs after
 trg_reservation_transaction_fill_base). Otherwise it reads NULL.
@@ -5504,7 +5537,8 @@ trg_reservation_transaction_block_on_discharged, so the result never depends on 
 reversal trigger has already run.
 
 WHAT IS CHECKED (closed decision): every row that RAISES "paid", not only some types. A row
-raises paid when its type is in the paid formula and v_amount_base > 0. That covers payments,
+raises paid when its type is in the paid formula and v_amount_base > 0 (for an invoice:
+v_amount_inv > 0, in the invoice's currency, INVOICE SETTLEMENT RULE). That covers payments,
 debts, write-offs AND cancellations of refunds (a refund is negative, so cancelling it adds
 the money back).
   Why: an older version checked only 'payment' and 'debt'. Example: bill 100,000, paid
@@ -5529,20 +5563,22 @@ if v_type IN ('payment','refund','write_off','debt') AND v_amount_base > 0:
 
 
 BEFORE INSERT on invoice_transaction,
-if v_type IN ('payment','refund','write_off') AND v_amount_base > 0:
+if v_type IN ('payment','refund','write_off') AND v_amount_inv > 0:
+  (v_amount_inv = NEW.amount_in_invoice_currency; on a cancellation row
+   original.amount_in_invoice_currency × -1, EFFECTIVE VALUES above)
 
   LOCK the invoice FOR UPDATE: WHERE id_business = NEW.id_business AND id = v_invoice
 
-  -- Compare in BASE currency. final_total_base is base, amount_in_base_currency
-  -- is base — exact regardless of which currency the customer hands over.
-  unpaid_now = final_total_base - COALESCE(SUM(amount_in_base_currency), 0)
+  -- Compare in the INVOICE's currency (INVOICE SETTLEMENT RULE): final_total and every
+  -- row's amount_in_invoice_currency are in it, so a rate change can never make them differ.
+  unpaid_now = final_total - COALESCE(SUM(amount_in_invoice_currency), 0)
                WHERE id_business = NEW.id_business
                AND id_invoice = v_invoice
                AND type IN ('payment','refund','write_off')
 
-  IF v_amount_base > unpaid_now
-     THEN RAISE EXCEPTION 'overpay: invoice final_total_base=%, paid_base=%, attempted_base=%', ...
-          USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','OVERPAY','table','invoice','id',NEW.id_invoice)::text   -- ERROR LAYERS RULE
+  IF v_amount_inv > unpaid_now
+     THEN RAISE EXCEPTION 'overpay: invoice final_total=%, paid=%, attempted=%', ...
+          USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','OVERPAY','table','invoice','id',v_invoice)::text   -- ERROR LAYERS RULE
 
 
 BEFORE INSERT on reservation_transaction,
