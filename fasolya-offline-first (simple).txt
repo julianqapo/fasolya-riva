@@ -3399,18 +3399,25 @@ Invoice:
                fn_invoice_recompute_total.
                truth = ROUND(SUM(product_finish.quantity × product_finish.cost_base)
                      − SUM(m.quantity × product_finish.cost_base ...returns...)), rounded once.
-               This is the actual value used for accounting. It is computed by
-               summing each batch's cost_base (each already converted and rounded by
-               fn_to_base), so it may differ by ±1 from converting `total` in one step
-               when the invoice has multiple batch rows and the rate is fractional.
-               The SUM over cost_base is authoritative; the multiplication form
-               is an approximation and MUST NOT be used for computation.)
+               The STOCK COST of the invoice's goods in base currency: each batch's
+               cost per unit was converted and rounded (cost_base), and that is what
+               profit uses (reservation_order.price_buy). It is NOT what is owed: per-unit
+               rounding makes it differ from the invoice's own value, and the gap grows
+               with cheap items in large quantities. Example: 100 screws at $0.07, rate
+               1,310: one screw is 91.7 → 92 IQD, so total_base is 9,200, while the
+               invoice ($7.00) is worth 9,170 (final_total_base).
+               (Replaced: this field was called "the actual value used for accounting"
+               and the one-step conversion "MUST NOT be used", while final_total_base,
+               which is the one-step conversion, decides what is owed.))
 -final_total  (derived cache, INVOICE currency. written ONLY by fn_invoice_recompute_final_total.
                truth = discount_applied(total, invoice_discount). App never writes it.)
 -final_total_base (derived cache, BASE currency (smallest units). written ONLY by
                fn_invoice_recompute_final_total.
                truth = fn_to_base(final_total, exchange_rate, invoice_dec, base_dec)
                        (MONEY MATH RULE).
+               What the invoice is worth in base currency at its own rate: the value
+               used for what is owed (total_due_base, amount_paid_base) and reports.
+               Stock cost is total_base, above.
                App never writes it.)
 -amount_paid  (derived cache, INVOICE currency (smallest units). SOURCE OF TRUTH for is_paid.
                written ONLY by fn_invoice_recompute_amount_paid.
