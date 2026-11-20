@@ -618,19 +618,29 @@ WRITE-FLOW RULE:
                               lookup would find nothing and every online order would fail. The
                               same inputs are used in cloud mode, so there is one code path.
                               1. RETRY: if a reservation_order already exists whose
-                                 id_reservation_order_pending is one of p_lines' pending ids,
-                                 return its bill and insert nothing (the order was already
-                                 approved; e.g. the cloud status update failed and staff tapped
-                                 again).
-                              2. THE BILL: p_id_reservation given (an on-site customer who joined
+                                 id_reservation_order_pending is one of p_lines' pending ids
+                                 (the cloud status update failed and staff tapped again), use
+                                 its bill and go on to step 3. It does NOT stop here: each line
+                                 is checked on its own in step 3.
+                                 Why: a line unticked the first time and ticked the second time
+                                 must still be added. Example: fries unticked, burger and cola
+                                 approved, internet drops; on the second approval the fries are
+                                 ticked; stopping at "burger already on the bill" would leave
+                                 the fries off the bill while the cloud marks them approved.
+                                 (Replaced: it returned the bill and inserted nothing.)
+                              2. THE BILL (only when step 1 found no line): p_id_reservation
+                                 given (an on-site customer who joined
                                  a table, or a gift: the GIFTER's bill) → use it. Otherwise create
                                  one Reservation with order_type = p_order_type, and for delivery
                                  / takeaway its customer_order_tracking row (id_customer =
                                  p_id_customer, delivery_phone, delivery_address) plus its first
                                  order_status 'preparing'.
                               3. LINES: place_order_line once per line, on that bill, in
-                                 pending-id order.
-                              4. Returns the bill id.
+                                 pending-id order. A line already on the bill (same
+                                 id_reservation_order_pending) is returned as it is and not
+                                 added again (place_order_line's own first check).
+                              4. Returns the bill id and the pending ids now on the bill; the
+                                 server marks exactly those 'approved' on the cloud.
                               Why one call per order (closed decision): all lines of one checkout
                               must land on ONE bill, on both servers, with no extra field or
                               lock. If two staff tap "Approve order" at the same second, both
@@ -638,8 +648,8 @@ WRITE-FLOW RULE:
                               UNIQUE (id_business, id_reservation_order_pending) on
                               reservation_order lets only one through. The other transaction
                               waits, fails and is undone completely, its bill included. The
-                              server then calls once more: step 1 finds the lines and returns the
-                              bill, and that staff member sees "already approved". An older
+                              server then calls once more: step 1 finds the lines, step 3 adds
+                              nothing new, and that staff member sees "already approved". An older
                               version approved line by line and relied on the local server's
                               business lock, which the cloud does not have, so in cloud mode two
                               taps on the burger and the fries created two bills and two
@@ -1900,8 +1910,8 @@ Approval order (Mode A):
      Why: without the condition, a dish the customer cancelled a second earlier would be
      cooked and billed.
   If step 2 fails (internet drops), the order still shows 'pending' and staff can
-  simply approve it again: step 1 finds the existing lines and adds nothing, then
-  step 2 is tried again.
+  simply approve it again: each line already on the bill is skipped and only lines not
+  there yet are added (approve_online_order, steps 1 and 3), then step 2 is tried again.
   Why this order: the two steps are on different servers and cannot be one
   transaction. Cloud first would be worse: if the local step then failed, the
   customer would see 'approved' but nothing would reach the bill or the kitchen.
