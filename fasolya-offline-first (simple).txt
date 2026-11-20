@@ -267,6 +267,31 @@ WRITE-FLOW RULE:
     active; a second cancel of an already-cancelled cola changed it from "put back" to
     "wasted" while the stock still counted the can as returned.
 
+  RETRY DUPLICATE (OPEN ISSUE, not solved yet; the owner decided on 2026-11-20 to leave it
+  for later): "Try again" after a slow reply can save the same action twice.
+    - What happens: the app gives up waiting after its time limit and shows "Try again"
+      (CLAUDE.md section 9), but the first request may already be saved; only the reply was
+      lost. The retry is a new, valid request, so every check passes and it is saved again.
+    - Example: table 5's bill (reservation.final_total 65,000) is paid in parts. A friend pays
+      20,000 cash (reservation_transaction.amount 20,000); the Wi-Fi drops before the reply;
+      the cashier taps "Try again" and a second 20,000 row is saved. reservation.paid shows
+      40,000 and the drawer (business_summary.balance) 20,000 more than it holds. The same
+      for a dish (a second reservation_order row, printed and cooked), an expense, money in
+      or out, a debt or supplier payment, received stock, damage or a write-off.
+    - Already safe: cancels (the second finds the row already cancelled, REQUEST VALIDATION
+      RULE), open_bill for a place (returns the open bill), online approvals (UNIQUE on
+      reservation_order.id_reservation_order_pending), and a payment that would overpay.
+    - Rejected idea: refuse a row whose fields equal a row saved in the last minutes. Real
+      actions look exactly the same: two friends paying 20,000 each to the same cashier (a
+      payment stores the cashier, not who paid; id_business_customer is only set on debt
+      rows), or a second round of the same 2 beers.
+    - Proposed fix, not decided: the tablet creates one random code per tap and sends the
+      same code on "Try again"; each write function first saves that code in a small table
+      where a code can exist only once, and a code already there means "already saved": it
+      saves nothing and answers success.
+    - Until then: staff fix a duplicate by cancelling it (cancel_transaction,
+      cancel_order_line, cancel_movement).
+
   MINIMUM INPUT RULE (closed decision, STRICT — no exceptions): a function takes only the
   minimum: what the user alone can know. Everything the database already knows is read from
   the database, never taken as an input.

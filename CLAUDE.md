@@ -741,6 +741,8 @@ know without watching the screen.
 - Never lose what the user typed: on failure, the form keeps its values.
 - Buttons that send data are disabled while their request runs, so one tap = one request.
   Why: a double tap must never create two orders or two payments.
+  Not covered yet: "Try again" after a timeout can save the same action twice when the first
+  request was saved but its reply was lost (design notes: RETRY DUPLICATE, an open issue).
 - Offline / server down: show a clear "server offline" state and recover by itself when the
   connection returns. No page reload needed.
 - Database functions raise specific error codes/messages (design notes: ERROR LAYERS RULE); the
