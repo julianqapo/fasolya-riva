@@ -5316,8 +5316,9 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
 
 SWITCH FROM CLOUD TO HYBRID (the other direction):
 1. Request. The owner requests the switch (cloud business_sync.switch_requested_to = 'hybrid') and installs the local server. The owner's POS username must already be set (LOCAL LOGIN RULE).
-2. Freeze the cloud. Set the cloud Business.sync_type = 'hybrid'. From this moment the SYNC LOCK GUARD blocks every cloud write for this business except sync pushes.
-   Why: the local server is about to copy everything. If the cloud kept taking orders during the copy, the rows written meanwhile would exist only on the cloud and never reach the local server. The existing guard is the lock; nothing new is needed.
+2. Freeze the cloud. In one transaction: first take the business lock (pg_advisory_xact_lock(id_business), the lock every write takes first in fn_block_on_lockdown, LOCK BEFORE READ RULE), then set the cloud Business.sync_type = 'hybrid'. From the commit on, the SYNC LOCK GUARD blocks every cloud write for this business except sync pushes.
+   Why: the local server is about to copy everything. If the cloud kept taking orders during the copy, the rows written meanwhile would exist only on the cloud and never reach the local server.
+   Why the business lock: the guard only stops writes that START after the freeze. A payment that started a moment before could still be saving while the copy reads the payments table; it would be left out, the local server would later give its id to a new payment, and that push would stop the business's sync on an id collision. With the lock, the freeze waits for any write in progress to finish, and every later write sees 'hybrid' and is refused, so the copy never meets a half-saved row. (Replaced: "the existing guard is the lock; nothing new is needed".)
 3. Download. The local server runs the LOCAL START RULE: downloads every row (consistent, because the cloud is frozen), moves its id sequences past them, sets its own Business.sync_type = 'hybrid', and starts accepting writes. Sync pushes to the cloud begin. Then cloud switch_requested_to = NULL.
 4. Reconnect. Apps read sync_type = 'hybrid' and connect to the local server.
 If step 3 fails (no internet, broken install), set the cloud Business.sync_type back to 'cloud' and the business continues on the cloud as before.
