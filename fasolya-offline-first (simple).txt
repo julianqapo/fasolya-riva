@@ -240,6 +240,46 @@ WRITE-FLOW RULE:
     cloud database that holds two businesses using the same ids (CLAUDE.md, Build order
     step 1).
 
+  REQUEST VALIDATION RULE (closed decision, STRICT — no exceptions): no request is ever
+  trusted. Every function, for every table, first validates the request against the actual
+  rows in the database, and writes only when every check passes; otherwise it RAISES with a
+  DETAIL code and nothing is saved.
+    - It locks and reads the real rows it acts on (LOCK BEFORE READ RULE) and checks each
+      condition the action needs: the row exists in the caller's business (NOT_FOUND), its
+      current state still allows the action (an order line still active, a bill still open,
+      a status still 'pending'), every referenced row exists and is usable, and every value
+      is in range.
+    - What the screen showed, and what the request says about the row, count for nothing:
+      only the row as it is in the database at that moment decides.
+    - Triggers and constraints stay as the backstop; they never replace these checks.
+    Why: two tablets, a slow reply followed by "Try again", or a changed app can send a
+    request that no longer fits the row. Example: cancel_order_line ran
+    "UPDATE ... WHERE id_business = ? AND id = ?" without checking the line was still
+    active; a second cancel of an already-cancelled cola changed it from "put back" to
+    "wasted" while the stock still counted the can as returned.
+
+  MINIMUM INPUT RULE (closed decision, STRICT — no exceptions): a function takes only the
+  minimum: what the user alone can know. Everything the database already knows is read from
+  the database, never taken as an input.
+    - Inputs are only: which row the user picked (a bill, a product, a line, a payment to
+      cancel), how many, the money handed over and its currency and method, the user's
+      choice (put back or wasted, refund way), and free text (a note, a reason). Example: an
+      order line takes only the bill, the product, the quantity and a note.
+    - Never inputs: prices, costs, totals, exchange rates, batches, the business, the staff
+      member, the customer, the bill's currency or type, dates, flags, counters, or any id of
+      a row the database can find itself. The function reads them from the database (and the
+      business, staff member and customer from the login, RPC ONLY RULE).
+    - Every input that remains is still checked against the database before anything is
+      written (REQUEST VALIDATION RULE).
+    - The one kind of value that is not from the user: what the business's own server reads
+      from the cloud for a step the local database cannot read (approve_online_order gets the
+      pending lines this way, CUSTOMER ID RULE). The tablet sends only the order and the lines
+      it unticked; the server, never the app, supplies those values.
+    Why: every extra input is something a changed app or a wrong tap can fake. Example: if an
+    order took the price, a 15,000 IQD grill could be billed at 1,000; if it took the batch,
+    an expired batch could be sold; if a payment took the staff member, a cashier could put
+    a payment on a colleague's balance.
+
   ATOMICITY — how the guarantee is actually met:
     Every trigger on a money table is a GUARD or a COMPUTE:
       - GUARD triggers RAISE EXCEPTION on any violation (overpay, wrong
@@ -439,7 +479,10 @@ WRITE-FLOW RULE:
                                 trigger cancels its children itself.)
                                 UPDATE reservation_order SET is_deleted = true,
                                 is_wasted = ?, deleted_by_staff = ?
-                                WHERE id_business = ? AND id = ?
+                                WHERE id_business = ? AND id = ? AND is_deleted = false
+                                0 rows changed → RAISE LINE_ALREADY_CANCELLED, nothing saved
+                                (REQUEST VALIDATION RULE: a second cancel must never change
+                                "put back" into "wasted" without moving stock).
                                 (trg_reservation_order_soft_delete reverses the sold
                                 movement, and for a wasted line records the damage;
                                 fn_reservation_recompute_totals recomputes the
@@ -691,7 +734,8 @@ WRITE-FLOW RULE:
                                    is_printed = true (nothing goes to the kitchen). Not
                                    place_order_line: no FEFO, no current price. If
                                    back_to_stock is false, the returned units are then recorded
-                                   'damaged' on the batches they came back to.
+                                   'damaged' on the batches they came back to, linked to
+                                   the returned line (id_reservation_order).
                                 3. The money back is what was paid above the bill's new
                                    final_total: on a closed bill, exactly what the total went
                                    down by (a discount is counted). It goes back the REFUND WAY
@@ -2083,11 +2127,13 @@ Triggers:
            m.id, NEW.id, 'auto-reversal: order line cancelled');
         IF NEW.is_wasted THEN
           -- WASTED LINE RULE: the item was used, so it stays out of stock as damage.
+          -- Linked to the line (id_reservation_order), so only the line decides about it:
+          -- cancel_movement refuses to reverse it on its own.
           INSERT INTO product_finish_movement
-            (id_business, id_product_finish, type, quantity, id_staff, note)
+            (id_business, id_product_finish, type, quantity, id_staff, id_reservation_order, note)
           VALUES
             (NEW.id_business, m.id_product_finish, 'damaged', m.quantity,
-             NEW.deleted_by_staff, 'wasted: order line cancelled');
+             NEW.deleted_by_staff, NEW.id, 'wasted: order line cancelled');
         END IF;
       END LOOP;
 
@@ -2101,12 +2147,20 @@ Triggers:
     RETURN NEW;
 
   trg_reservation_order_block_undelete (BEFORE UPDATE ON reservation_order)
-    Fires on is_deleted true → false:
-    WHEN (OLD.is_deleted = true AND NEW.is_deleted = false)
+    Fires on any change to a line that is already cancelled:
+    WHEN (OLD.is_deleted = true AND (NEW.is_deleted = false
+          OR NEW.is_wasted IS DISTINCT FROM OLD.is_wasted
+          OR NEW.deleted_by_staff IS DISTINCT FROM OLD.deleted_by_staff
+          OR NEW.deleted_at IS DISTINCT FROM OLD.deleted_at))
     RAISE EXCEPTION
-      'un-deleting reservation_order %.% is not supported; add a new order line instead',
+      'order line %.% is already cancelled and cannot change; add a new order line instead',
       NEW.id_business, NEW.id
-      USING ERRCODE = 'check_violation';
+      USING ERRCODE = 'check_violation',
+            DETAIL  = json_build_object('code','LINE_ALREADY_CANCELLED','table','reservation_order','id',NEW.id)::text;
+    -- Why also is_wasted: the stock moves only when a line goes from active to cancelled, so
+    -- changing "put back" into "wasted" afterwards would move no stock, and the item and the
+    -- stock would tell different stories. Backstop for cancel_order_line's own check
+    -- (REQUEST VALIDATION RULE). (Replaced: it blocked only un-cancelling.)
 
   trg_reservation_order_block_delete (BEFORE DELETE ON reservation_order)
     ALWAYS raises:
@@ -2916,11 +2970,15 @@ product_finish_movement  (immutable ledger: rows are never edited or deleted, co
 -quantity (NUMERIC(14,3), never 0, in Product.unit. Normal rows are positive; reversal rows are negative)
 
 -id_reservation_order (nullable. FK → reservation_order(id_business, id).
-                       Set ONLY when type='sold' — links the movement to the
-                       order line that consumed the stock. When the order line
-                       is soft-deleted, trg_reservation_order_soft_delete uses
-                       this to find the sold movement and reverse it.
-                       NULL for damaged / returned_to_supplier / write_off.
+                       Set on 'sold' rows (the order line that consumed the
+                       stock; when the line is cancelled,
+                       trg_reservation_order_soft_delete uses it to find the
+                       sold movement and reverse it) and on 'damaged' rows
+                       written because of a line (a wasted cancel, return_items).
+                       A movement with it set is never reversed on its own:
+                       only cancelling or returning the line moves it.
+                       NULL for every other damaged / returned_to_supplier /
+                       write_off / consumed row.
 -id_staff (nullable. who recorded it. NULL for system-generated 'sold' rows)
 -id_reversed_movement (nullable. if this row cancels a mistake, points to the
                        original. A reversal trigger fills type, id_product_finish
@@ -3005,10 +3063,12 @@ Reversal trigger (BEFORE INSERT on product_finish_movement,
   -- pg_trigger_depth() >= 2 means we are inside another trigger (the
   -- soft-delete cascade's INSERT). Only the latter is allowed for
   -- 'sold' movements.
-  IF original.type = 'sold' AND pg_trigger_depth() = 1 THEN
+  -- The same for a 'damaged' row linked to a line (a wasted cancel): undoing it on its own
+  -- would put a poured can back in stock while the line still says wasted.
+  IF original.id_reservation_order IS NOT NULL AND pg_trigger_depth() = 1 THEN
     RAISE EXCEPTION
-      'cannot reverse sold movement %.% directly; cancel_order_line '
-      'is the only safe path',
+      'cannot reverse movement %.% directly: it belongs to an order line; '
+      'cancel_order_line is the only safe path',
       NEW.id_business, NEW.id_reversed_movement
       USING ERRCODE = 'check_violation',
             HINT    = 'Direct reversal leaves the order line active '
@@ -3016,9 +3076,9 @@ Reversal trigger (BEFORE INSERT on product_finish_movement,
                       'it AND reverses the movement atomically.';
   END IF;
 
-  -- damage, returned_to_supplier, write_off movements CAN be reversed
-  -- directly (by cancel_movement) — they are not tied to an order line
-  -- and reversing them does not double-sell anything.
+  -- damage, returned_to_supplier, write_off and consumed movements that are not
+  -- linked to an order line CAN be reversed directly (by cancel_movement):
+  -- reversing them does not double-sell anything.
   overwrite id_business, id_product_finish, type from the original
   set quantity = original.quantity × -1
 
@@ -4074,7 +4134,8 @@ ERROR LAYERS RULE (closed decision):
   COST_MISSING (a prepared product with no cost row; all three from place_order_line),
   BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
   and PRODUCT_LOCKED (a used currency's code or decimal places, a used product's unit or
-  prepared flag), NOT_FOUND (an
+  prepared flag), LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
+  cancelled, REQUEST VALIDATION RULE), NOT_FOUND (an
   id the caller sent is not in the caller's business, BUSINESS ISOLATION RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)

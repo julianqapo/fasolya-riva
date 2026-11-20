@@ -360,6 +360,21 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
    1), and RLS does not apply inside functions, so one missing `id_business` mixes businesses:
    Adam's bill 412 would add up Riva's bill 412.
    Full rule: design notes, BUSINESS ISOLATION RULE.
+10. **REQUEST VALIDATION — strict, no exceptions.** No request is ever trusted. Every
+    function, for every table, first locks and reads the actual rows it acts on and checks
+    every condition the action needs (the row exists in this business, its current state
+    still allows the action, referenced rows exist, values are in range). Only then does it
+    write; otherwise it raises an error code and saves nothing. Why: two tablets or a
+    "Try again" can send a request that no longer fits the row, e.g. a second cancel of an
+    already-cancelled item. Full rule: design notes, REQUEST VALIDATION RULE.
+11. **MINIMUM INPUT — strict, no exceptions.** A function takes only what the user alone can
+    know: which row they picked, how many, the money handed over (amount, currency, method),
+    their choice, and a note. Everything else (prices, costs, totals, rates, batches, the
+    business, staff, customer, dates, flags) is read from the database or the login, never
+    taken as an input, and every input is still checked (rule 10). Example: an order line
+    takes only the bill, the product, the quantity and a note. Why: every extra input can be
+    faked; an order that took the price could bill a 15,000 IQD grill at 1,000. Full rule:
+    design notes, MINIMUM INPUT RULE.
 
 ### Installation and pairing
 

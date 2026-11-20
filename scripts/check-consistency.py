@@ -113,7 +113,7 @@ def check_sql_files():
     required = {
         "tables": ["EXISTS ON", "PURPOSE", "USED BY", "RELATIONSHIPS", "FIELDS", "TRIGGERS",
                    "FUNCTIONS", "RULES"],
-        "rpc": ["RUNS ON", "PURPOSE", "LOCKS", "ERRORS"],
+        "rpc": ["RUNS ON", "PURPOSE", "LOCKS", "CHECKS", "ERRORS"],   # CHECKS: REQUEST VALIDATION RULE
         "triggers": ["RUNS ON", "PURPOSE", "LOCKS", "ERRORS"],
     }
     for folder in ("tables", "rpc", "triggers", "migrations"):

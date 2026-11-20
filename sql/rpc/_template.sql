@@ -5,7 +5,9 @@
 -- RUNS ON:   both | cloud only | local only. A function on both never touches a cloud-only
 --            or local-only table (design notes: WHERE EACH TABLE EXISTS).
 -- PURPOSE:   what it does and why it is one function (one operation = one transaction).
--- INPUTS:    each argument: what it means, allowed values.
+-- INPUTS:    each argument: what it means, allowed values. Only what the user alone can know;
+--            everything else is read from the database or the login
+--            (design notes: MINIMUM INPUT RULE).
 -- OUTPUT:    what it returns.
 -- TABLES:    every table it reads or writes, and how. Every lock, read and write filters by
 --            id_business: from the login (staff, owner, local server), from p_id_business for
@@ -14,6 +16,10 @@
 -- LOCKS:     every row it locks before reading (FOR UPDATE / unique / compare-and-set), in
 --            lock order. "none" only if it writes nothing that depends on another value.
 --            See LOCK BEFORE READ (CLAUDE.md section 2, rule 8).
+-- CHECKS:    every check it makes on the real rows before writing (exists in this business,
+--            current state still allows it, referenced rows usable, values in range) and the
+--            error code of each. Never trusts the request (design notes: REQUEST VALIDATION
+--            RULE).
 -- CALLED BY: which pages / logic hooks call it.
 -- ACCESS:    granted to logins (and which kind: staff, customer, or the business's own local
 --            server; it refuses the others) or internal (never granted). A granted function is
