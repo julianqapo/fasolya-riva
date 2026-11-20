@@ -694,6 +694,19 @@ WRITE-FLOW RULE:
                                    RAISE with DETAIL code BILL_UNPAID and save nothing.
                                    Otherwise set Reservation.is_discharged = true,
                                    discharged_at = now() (CLOSED BILL BALANCE RULE).
+                                3b. A takeaway or delivery bill (it has a
+                                   customer_order_tracking row, locked after the bill): the
+                                   order is finished in the same step. 'done' → insert
+                                   'picked_up' (takeaway), or 'shipping' then 'delivered'
+                                   (delivery); 'shipping' → insert 'delivered'; already
+                                   'picked_up', 'delivered' or 'cancelled' → nothing. Still
+                                   'preparing' → RAISE ORDER_NOT_READY before anything is saved:
+                                   the food was not handed over yet (taking a payment does not
+                                   need closing). Why: closing the bill means the customer has
+                                   the order; without this, a cashier who closes without
+                                   tapping "Picked up" leaves the app showing "Ready" forever,
+                                   and the customer can never delete their account
+                                   (CUSTOMER ACCOUNT DELETION RULE, step 0).
                                 4. set all reservation_order.is_done = true
                                    WHERE id_business = v_biz AND id_reservation = ?
                                      AND is_deleted = false
@@ -4197,6 +4210,7 @@ ERROR LAYERS RULE (closed decision):
   BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
   and PRODUCT_LOCKED (a used currency's code or decimal places, a used product's unit or
   prepared flag), LINE_LOCKED (a saved order line's bill, product, quantity, prices or batch),
+  ORDER_NOT_READY (close_bill on a takeaway or delivery order still 'preparing'),
   LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
   cancelled, REQUEST VALIDATION RULE), CUSTOMER_INACTIVE (a debt on an inactive or removed
   customer), CUSTOMER_HAS_DEBT (removing a customer who still owes), NOT_FOUND (an
@@ -6027,6 +6041,8 @@ Rules:
      On insert into order_status → trigger updates customer_order_tracking.status.
   5. On-site orders (order_type 'on_site') do NOT use this table (the customer is at the
      business; staff hand it over).
+  6. Closing the bill finishes the order: close_bill moves it to 'picked_up' or 'delivered'
+     (step 3b of close_bill) and refuses while it is still 'preparing' (ORDER_NOT_READY).
 #############################################################################
 
 

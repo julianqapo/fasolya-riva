@@ -54,6 +54,26 @@ and any business that sells products and manages inventory. The type is stored p
    (`git commit --no-verify`); if the check itself is wrong, fix the check, with the owner's OK.
    Why: the rules in this file are text; an agent that skims or forgets them could otherwise
    commit an edited migration or a reference to a rule that does not exist.
+8. **Cover every case — strict, no exceptions.** The owner never has to spell out the obvious
+   consequences of a feature. For every feature, function, rule or change, before calling it
+   done:
+   - Walk through its whole life in the real world: every state it can be in and how each one
+     ends (opened, changed, paid, cancelled, refunded, closed, deleted); every other flow that
+     touches the same rows (cancel, close, corrections, returns, online orders, gifts, debts,
+     printing, sync, mode switch, account deletion, nightly jobs); and what happens around it
+     (two tablets at the same moment, a "Try again" after a slow reply, internet down, sync
+     late, a crash halfway).
+   - Cover every one of those cases in the same change. A case is never left for the owner to
+     discover.
+   - If a case cannot be covered, or needs the owner's decision, warn the owner before
+     finishing: name the case, show a real-world example of how it would fail, and propose a
+     fix.
+   - When reviewing, check each finding against the current design and these rules first:
+     report only real gaps, say plainly whether it is a bug or a missing safeguard, and never
+     invent a feature to make a point.
+   Why: a missed case breaks the logic silently, and nobody notices until money or stock is
+   wrong. Example: close_bill closed takeaway bills without finishing the order status, so the
+   customer's app showed "Preparing" forever and blocked them from deleting their account.
 
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
@@ -804,4 +824,7 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Every failure shows a clear message and a way out; nothing can spin forever or lose input.
 - [ ] Docs README for the page, `docs/INDEX.md` and `sql/INDEX.md` updated.
 - [ ] Comments match what the code does now.
+- [ ] Walked through every state, every connected flow and the real-world situations (two
+      tablets, retry, offline, late sync, crash); every case is covered, or reported to the
+      owner with an example and a proposed fix (section 0, point 8).
 - [ ] Nothing contradicts anything else. Report anything you could not check.
