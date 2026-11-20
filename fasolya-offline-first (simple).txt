@@ -289,7 +289,7 @@ WRITE-FLOW RULE:
         WHERE id = X AND status = 'pending' (0 rows changed = someone was faster).
     Lock order, always the same, so two transactions never wait on each other in a
     circle (a deadlock, which Postgres resolves by cancelling one cashier's action):
-      business lock (local server, fn_block_on_lockdown)
+      business lock (fn_block_on_lockdown, both servers)
       → business_customer → Reservation (the bill) → customer_order_tracking
       → product_finish (batch) → product → product_price (read with FOR SHARE) → Invoice
       → business_supplier_summary → business_summary (the row's own currency first,
@@ -306,9 +306,17 @@ WRITE-FLOW RULE:
         no other lock.
       - customer chat (cloud only): request_chat and block_customer lock the two Customer
         rows, smaller id first, and nothing else.
-    It applies on BOTH servers. On the local server the business lock already makes
-    writes run one at a time, but the same code runs in cloud mode, where there is no
-    business lock, so the row locks are always written.
+    It applies on BOTH servers. The business lock makes the writes of one business run one
+    at a time on both servers, so they can never deadlock. The row locks are still always
+    written: every function must be correct on its own, without counting on the business
+    lock. Why the business lock on the cloud too: the order above is per row, but some
+    actions lock several rows of one kind in an order that depends on the data, so two
+    actions can hold what the other needs. Example: a dollar payment with dinar change locks
+    the dinar drawer row, then the dollar row; a dollar debt payment at the same second locks
+    the dollar row, then the dinar (base) row. Without the business lock Postgres cancels one
+    of the two cashiers' actions. The same happens when a line split over batches 1 and 2 is
+    cancelled (child first: batch 2, then 1) while the same product is sold (batch 1, then 2).
+    (Replaced: the cloud took no business lock.)
     Every function's and trigger's SQL file lists what it locks (LOCKS line in the
     header, sql/rpc/_template.sql and sql/triggers/_template.sql).
     Why: without the lock, two actions at the same second both read the old value and
@@ -2371,8 +2379,9 @@ Triggers:
     -- 'preparing' and both pass: two 'done' rows and two "your order is ready" pushes, or
     -- an order that is both 'done' and 'cancelled'. With the lock the second tap waits a
     -- few milliseconds, reads the new status and is refused (STATUS_ALREADY_CHANGED).
-    -- On the local server the business lock (fn_block_on_lockdown) already serializes
-    -- writes; in cloud mode this lock is the only protection.
+    -- The business lock (fn_block_on_lockdown) already runs the writes of one business one
+    -- at a time; this row lock stays anyway, because every trigger must be correct on its
+    -- own (LOCK BEFORE READ RULE).
 
     IF v_curr IS NULL THEN
       -- first ever status for this tracking row
@@ -3056,8 +3065,9 @@ fn_product_recompute_item_left
   -- wins, so the product shows a dish that is already gone. With the lock the
   -- second sale waits and its total includes the first. Every other cached total
   -- (Reservation, Invoice, business_summary, supplier summary) already locks
-  -- first. On the local server the business lock already prevents this; on the
-  -- cloud this line is the only protection. Only one product row is locked, so
+  -- first. The business lock already prevents this on both servers; this line stays
+  -- anyway, because every trigger must be correct on its own (LOCK BEFORE READ RULE).
+  -- Only one product row is locked, so
   -- only sales of the same product wait for each other.
 
   v_left := SUM(pf.item_left) FROM product_finish pf
@@ -4970,18 +4980,19 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
       both servers. It never reads or writes a CLOUD ONLY or LOCAL ONLY table, so there is
       never a second version of the same function.
     - Such a function must be correct on its own on both servers. It never relies on the
-      business lock (local server only) to be correct; it takes its own row locks or uses a
+      business lock to be correct (the lock only prevents deadlocks); it takes its own row
+      locks or uses a
       UNIQUE rule (LOCK BEFORE READ). Why: the same code then behaves the same everywhere;
       e.g. approving an online order line by line relied on the business lock and created
       two bills in cloud mode; approve_online_order fixed it with an existing UNIQUE rule.
       Why: the owner manages one function, not two copies that can drift apart.
     - A function that uses a CLOUD ONLY table exists only on the cloud (joining a table, gift
       wishes, chat, checkout, close_bill_cloud, ...).
-    - Only two pieces exist only on the local server, both for sync: the enqueue trigger
-      (it writes sync_queue) and the business lock inside fn_block_on_lockdown.
-      fn_block_on_lockdown itself is on both servers, because every write function calls it;
-      on the cloud (app.origin = 'cloud') it takes no lock and skips the lockdown checks; it
-      only refuses a closed business (CLOSED BUSINESS RULE).
+    - Only one piece exists only on the local server, for sync: the enqueue trigger (it
+      writes sync_queue). fn_block_on_lockdown is on both servers, because every write
+      function calls it, and takes the business lock on both; on the cloud
+      (app.origin = 'cloud') it skips the lockdown checks and only refuses a closed business
+      (CLOSED BUSINESS RULE). (Replaced: the business lock was local-only.)
     - Each rpc/ and triggers/ file says where it runs on its RUNS ON line (CLAUDE.md section 4).
 
 
@@ -5012,10 +5023,10 @@ Every table in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this trigger
       this trigger
 
 SYNC BARRIER (state machine for a mode switch from hybrid to cloud, the only time lockdown is used):
-fn_block_on_lockdown (BEFORE INSERT/UPDATE/DELETE on every table in group 1, BOTH, SYNCED of WHERE EACH TABLE EXISTS, and called at the top of every write function; on both servers) raises BUSINESS_CLOSED when Business.closed_at is set (CLOSED BUSINESS RULE), on both servers. On the local server it also raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud' OR business_sync.is_replaced = true; the second condition keeps the local server read-only forever once a switch has finished, the third once a newer server replaced it (code SERVER_REPLACED, ONE ACTIVE SERVER RULE). On the cloud (app.origin = 'cloud') it skips those three checks and takes no lock.
-Its FIRST line, before the checks, takes the business lock:
+fn_block_on_lockdown (BEFORE INSERT/UPDATE/DELETE on every table in group 1, BOTH, SYNCED of WHERE EACH TABLE EXISTS, and called at the top of every write function; on both servers) raises BUSINESS_CLOSED when Business.closed_at is set (CLOSED BUSINESS RULE), on both servers. On the local server it also raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud' OR business_sync.is_replaced = true; the second condition keeps the local server read-only forever once a switch has finished, the third once a newer server replaced it (code SERVER_REPLACED, ONE ACTIVE SERVER RULE). On the cloud (app.origin = 'cloud') it skips those three checks, but still takes the business lock (LOCK BEFORE READ RULE: it stops deadlocks between two writes of one business).
+Its FIRST line, before the checks, takes the business lock, on both servers:
   PERFORM pg_advisory_xact_lock(<id_business>);
-Because fn_block_on_lockdown is the first thing every write runs, every transaction takes the business lock before any row lock. The enqueue trigger asks for the same lock later and already holds it. Without this, one transaction could hold a row (e.g. a Reservation) and wait for the business lock while another holds the business lock and waits for that row: a deadlock, and Postgres cancels one cashier's action. Writes of one business already run one at a time (the enqueue lock is held until commit), so this costs no speed. It also serializes stock recomputes such as fn_product_recompute_item_left, so two sales of one product cannot overwrite each other's total.
+Because fn_block_on_lockdown is the first thing every write runs, every transaction takes the business lock before any row lock. The enqueue trigger asks for the same lock later and already holds it. Without this, one transaction could hold a row (e.g. a Reservation) and wait for the business lock while another holds the business lock and waits for that row: a deadlock, and Postgres cancels one cashier's action. On the local server, writes of one business already run one at a time (the enqueue lock is held until commit), so this costs no speed; on the cloud, an action waits at most a few milliseconds for another action of the same business, and different businesses never wait for each other. It also serializes stock recomputes such as fn_product_recompute_item_left, so two sales of one product cannot overwrite each other's total.
 
 LOCK NAMES (closed decision): every advisory lock has its own name. Two locks with the same name are one lock in Postgres, so a lock reused for a second purpose blocks the first.
   - (id_business)              one number. THE business lock. Taken by fn_block_on_lockdown and the enqueue trigger, held until the transaction ends (milliseconds). Makes the writes of one business run one at a time.
