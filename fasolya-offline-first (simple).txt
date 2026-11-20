@@ -384,10 +384,11 @@ WRITE-FLOW RULE:
                                 keep_change = true: the part of amount above what is left on
                                 the bill) is inserted as a 'tip' row in the payment's
                                 currency and method (TIP RULE).
-    record_debt_payment(id_business_customer, amount, id_currency, payment_method, note)
-                              → insert one 'debt_payment' row for the customer, with no bill
-                                (id_reservation NULL). Refused with DEBT_OVERPAY above what the
-                                customer owes in total (their debts minus their debt payments).
+    record_debt_payment(id_business_customer, id_reservation, amount, id_currency, payment_method, note)
+                              → inserts one 'debt_payment' row for the customer, on the bill of
+                                the debt being paid; the full debt or part of it. Refused with
+                                DEBT_OVERPAY if it is more than the customer still owes
+                                (business_customer.debt, DEBT RULE).
     cancel_transaction        → insert reversal row (the trigger copies currency, rate and staff
                                 from the original, see REVERSAL RULE) + insert a Log row with
                                 id_staff = the staff member who pressed cancel
@@ -715,14 +716,12 @@ WRITE-FLOW RULE:
                                 exactly where it was; the drawer or the debt moves to the right
                                 place. Change rows (is_change) and write-offs have nothing to
                                 correct and are refused.
-    write_off_debt(id_transaction, amount, note)
-                              → forgives all or part of a 'debt' row: a customer who will never
-                                pay. Inserts the debt row's cancellation, then a 'debt' row for
-                                what is still owed (if anything) and a 'write_off' row for the
-                                forgiven amount, both in the base currency and adding up to the
-                                debt row. Refused with DEBT_OVERPAY if the amount is more than
-                                the debt row, or more than the customer still owes (all debts
-                                minus debt payments).
+    write_off_debt(id_business_customer, id_reservation, amount, note)
+                              → forgives all or part of a customer's debt: a customer who will
+                                never pay. Inserts one 'debt_write_off' row for the customer, on
+                                the bill of that debt, in the base currency; no money moves and
+                                the bill does not change. Refused with DEBT_OVERPAY if it is
+                                more than the customer still owes.
     return_items(id_reservation, items, back_to_stock, refund_way, note)
                               → a customer brings items back after paying (above all a
                                 retailer's return the next day). items = each returned parent
@@ -1099,7 +1098,7 @@ Trigger:
                        AND payment_method = 'cash'   (cash only, PAYMENT METHOD RULE)
            d_tips    = amount, if type = 'tip'        (any method, TIP RULE)
            d_customer_debt (BASE, base row) = amount_in_base_currency if type = 'debt',
-                       - amount_in_base_currency if type = 'debt_payment'
+                       - amount_in_base_currency if type IN ('debt_payment','debt_write_off')
         C: d_balance = - amount, if type IN ('payment','refund') AND payment_method = 'cash'
         D: d_balance = amount;  d_tips = amount, if is_tip_payout
         E: d_balance = - amount, if payment_method = 'cash'
@@ -1463,6 +1462,9 @@ business_customer:
   -- Nullable: most people who take debt have no app account; only name / phone are known.
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 -note
+-debt (bigint cache, BASE currency, NOT NULL, default 0, CHECK (debt >= 0). What this customer
+       owes in total. Written ONLY by fn_business_customer_debt (DEBT RULE); the app and the
+       functions never write it. The nightly reconcile_business_summary recounts it.)
 -is_active
 -is_deleted (boolean, NOT NULL, default false. Soft-delete per SOFT-DELETE RULE.
             Kept as soft delete so debt history keeps pointing at the row.)
@@ -1478,29 +1480,44 @@ UNIQUE (id_business, phone_number)  WHERE is_deleted = false
 BEFORE DELETE trigger raises:
   'business_customer %.% cannot be hard-deleted; set is_deleted = true instead'
 
+Trigger — keep business_customer.debt (DEBT RULE):
+
+  fn_business_customer_debt
+    Fires: AFTER INSERT ON reservation_transaction FOR EACH ROW
+           WHEN (NEW.type IN ('debt', 'debt_payment', 'debt_write_off'))
+    -- INSERT only: the ledger is append-only. A cancellation row has the opposite sign of
+    -- its original, so its delta undoes it.
+    -- One statement: the UPDATE locks the customer row itself (LOCK BEFORE READ); the debt
+    -- overpay trigger already locked it for a payment.
+    UPDATE business_customer
+       SET debt = debt + CASE NEW.type WHEN 'debt' THEN NEW.amount_in_base_currency
+                                       ELSE - NEW.amount_in_base_currency END
+     WHERE id_business = NEW.id_business AND id = NEW.id_business_customer;
+    -- CHECK (debt >= 0) refuses anything that would make the customer owe less than 0.
+
 
 -----
 
-reservation_transaction (immutable ledger: rows are never edited or deleted, corrections are new rows):
+reservation_transaction: (immutable ledger: rows are never edited or deleted, corrections are new rows):
 -id
 -id_business
--id_reservation (the bill. NULL only on 'debt_payment' rows: a debt belongs to the customer
-                 (id_business_customer), not to a bill, so paying it back points only to the
-                 customer. CHECK below.)
+-id_reservation (NOT NULL. The bill. A 'debt_payment' row points to the bill whose debt it
+                 pays, so every payment shows what it was for (DEBT RULE).)
 -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL. On a cancellation row the trigger copies it from the original instead, see REVERSAL RULE)
 -exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_reservation_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
--type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment', 'tip')
+-type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment', 'debt_write_off', 'tip')
     payment = customer paid for this bill (cash, card or transfer: payment_method)
     refund = we gave money back
     write_off = we forgave the remainder, nobody owes it
     debt = a business_customer (registered or not) takes the unpaid remainder to pay later (no money moves)
-    debt_payment = that business_customer pays the debt later (money comes in: payment_method); no bill
+    debt_payment = that business_customer pays back all or part of what they owe (money comes in: payment_method)
+    debt_write_off = we forgive all or part of what a business_customer owes (no money moves, DEBT RULE)
     tip = money the customer leaves for the staff; never part of the bill (TIP RULE)
--payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment' and 'tip'; NULL for 'write_off' and 'debt'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
+-payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment' and 'tip'; NULL for 'write_off', 'debt' and 'debt_write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 -is_change (boolean, NOT NULL, default false. true only on a 'refund' row that is change handed back with a payment, always cash (CHANGE GIVEN BACK RULE). Reports count these as change, never as refunds. A cancellation row copies the original's.)
 -amount (bigint, never 0. For normal rows: refund is negative, all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
 -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
--id_business_customer (nullable. who owes the money. REQUIRED when type is debt or debt_payment, null for all other types)
+-id_business_customer (nullable. who owes the money. REQUIRED when type is debt, debt_payment or debt_write_off, null for all other types.)
 -id_staff (nullable. the staff member who received or recorded the money. this is what feeds the staff balance. On a cancellation row it is the ORIGINAL row's staff member, see REVERSAL RULE)
 -id_reversed_transaction (nullable. if this row cancels a mistake, it points to the row it cancels. A cancellation row must have the same type, the same id_reservation, and the amount x -1 of the original. A trigger fills these in automatically, the cashier only says "cancel row X")
 -id_corrected_transaction (nullable. Set only by correct_transaction: this row replaces that cancelled row with the right payment_method or business customer. FOREIGN KEY (id_business, id_corrected_transaction) → reservation_transaction(id_business, id). trg_reservation_transaction_fill_base copies the currency, amount, rate and base amount from that row, so the bill's paid ends exactly where it was (CLOSED BILL BALANCE RULE))
@@ -1511,9 +1528,10 @@ Unpaid on reservation =
   final_total
   - SUM(amount_in_base_currency) WHERE type IN ('payment','refund','write_off','debt')
 
-Customer X owes =
-  SUM(amount_in_base_currency) WHERE type = 'debt'
-  - SUM(amount_in_base_currency) WHERE type = 'debt_payment'
+Customer X owes = business_customer.debt (kept by fn_business_customer_debt, DEBT RULE)
+  = SUM(amount_in_base_currency) WHERE type = 'debt'
+  - SUM(amount_in_base_currency) WHERE type IN ('debt_payment', 'debt_write_off')
+  (all WHERE id_business_customer = that customer)
 
 Cash received =
   SUM(amount_in_base_currency) WHERE type IN ('payment','refund','debt_payment')
@@ -1585,11 +1603,10 @@ Rows on a closed bill (CLOSED BILL BALANCE RULE):
   paid. On a closed bill, a lone row like that leaves the bill unbalanced, so the action fails
   at the end of the transaction with BILL_CLOSED; the correction functions change both sides
   in one call (correct_transaction, write_off_debt, return_items, refund_bill).
-  tip rows are allowed on a closed bill: they are not in the bill's paid
-  (unpaid = final_total - SUM(payment, refund, write_off, debt)), so they never unbalance it;
-  a customer may leave a tip after paying (TIP RULE). debt_payment rows have no bill at all:
-  a customer takes debt at close_bill and pays it back days later against what they owe in
-  total (the debt overpay trigger).
+  debt_payment, debt_write_off and tip rows are allowed on a closed bill: they are not in the bill's paid
+  (unpaid = final_total - SUM(payment, refund, write_off, debt)), so they never unbalance it.
+  A customer takes debt at close_bill and pays it back days later on that bill (DEBT RULE);
+  a customer may leave a tip after paying (TIP RULE).
   (Replaced: trg_reservation_transaction_block_on_discharged refused every one of those rows
   on a closed bill, and corrections were "not yet implemented".)
 
@@ -1633,21 +1650,14 @@ Trigger — fill base-currency amount (BEFORE INSERT):
       -- is left; the drawer still gets the native $50.02. In the base currency the cap never
       -- applies (one unit less never covers less), so only foreign payments are affected.
 
-      -- Rounding cap for the payment that settles a customer debt.
+      -- Rounding cap for the payment that settles a debt.
       IF NEW.type = 'debt_payment' THEN
-        -- LOCK BEFORE READ: lock the customer before adding up what they owe. This trigger
-        -- runs before the debt overpay trigger (which also locks it), so without this two
-        -- debt payments at the same moment would both cap against the old balance.
-        PERFORM 1 FROM business_customer
+        -- LOCK BEFORE READ: lock the customer before reading what they owe. This trigger runs
+        -- before the debt overpay trigger (which also locks it), so without this two debt
+        -- payments at the same moment would both cap against the old value.
+        -- What the customer owes in total (DEBT RULE):
+        SELECT debt INTO v_owed FROM business_customer
          WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
-        v_owed := COALESCE((SELECT SUM(amount_in_base_currency) FROM reservation_transaction
-                            WHERE id_business = NEW.id_business
-                              AND id_business_customer = NEW.id_business_customer
-                              AND type = 'debt'), 0)
-                - COALESCE((SELECT SUM(amount_in_base_currency) FROM reservation_transaction
-                            WHERE id_business = NEW.id_business
-                              AND id_business_customer = NEW.id_business_customer
-                              AND type = 'debt_payment'), 0);
         IF NEW.amount_in_base_currency > v_owed
            AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_owed THEN
           NEW.amount_in_base_currency := v_owed;
@@ -1698,20 +1708,11 @@ CHECK (
   -- rejects the row instead of silently corrupting every balance.
 
 CHECK (
-  type NOT IN ('debt', 'debt_payment')
+  type NOT IN ('debt', 'debt_payment', 'debt_write_off')
   OR id_business_customer IS NOT NULL
 )   -- debt always needs to know who owes it
 
-CHECK ((id_reservation IS NULL) = (type = 'debt_payment'))
-  -- a debt payment belongs to the customer, never to a bill; every other row belongs to a
-  -- bill. Why: a debt payment tied to one bill could be put on the wrong one. Example: Ahmed
-  -- owes 30,000 on bill 12 and 20,000 on bill 15; his 40,000 payment put on bill 15 left
-  -- bill 15 at -20,000 and bill 12 still "owing" 30,000, although he owed 10,000 in all.
-  -- What a customer owes is one number: their debt rows minus their debt payments.
-  -- (Replaced: every debt_payment row pointed to one bill, and the app split a payment
-  -- into one row per bill.)
-
-CHECK ((type IN ('write_off', 'debt')) = (payment_method IS NULL))
+CHECK ((type IN ('write_off', 'debt', 'debt_write_off')) = (payment_method IS NULL))
   -- only rows that move money carry a method (PAYMENT METHOD RULE).
 
 CHECK (is_change = false OR (type = 'refund' AND payment_method = 'cash'))
@@ -4357,8 +4358,11 @@ ERROR LAYERS RULE (closed decision):
        + COALESCE(SUM(add_take_money.amount), 0) WHERE is_tip_payout = true AND id_currency = C
   customer_debt (base-currency row only; 0 on every other row)
                = COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt'
-               - COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt_payment'
+               - COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type IN ('debt_payment','debt_write_off')
                  (all currencies of this business)
+  business_customer.debt (each customer of this business, DEBT RULE)
+               = their 'debt' rows - their 'debt_payment' and 'debt_write_off' rows
+                 (amount_in_base_currency)
   -- must count exactly the rows whose deltas fn_business_summary_recompute adds (same
   -- types, methods and signs). debt_payment is stored positive, so it is SUBTRACTED,
   -- never added.
@@ -5508,7 +5512,6 @@ Trigger 1 — fn_reservation_recompute_paid (keeps Reservation.paid)
   Fires: AFTER INSERT OR UPDATE OR DELETE ON reservation_transaction FOR EACH ROW
   Target reservation = COALESCE(NEW.id_reservation, OLD.id_reservation)
   Target business    = COALESCE(NEW.id_business,    OLD.id_business)
-  IF target reservation IS NULL THEN RETURN; -- a debt payment has no bill
 
   -- LOCK BEFORE READ: lock the bill first, then add up in a new statement. A single UPDATE
   -- with the SUM inside can add up with an old view while another transaction's refund or
@@ -5794,21 +5797,15 @@ if v_type IN ('payment','refund','write_off') AND v_amount_inv < 0:
 
 
 BEFORE INSERT on reservation_transaction,
-if v_type = 'debt_payment' AND v_amount_base > 0:
-  -- (A cancelled debt_payment raises what the customer owes, so it cannot overpay. A
-  --  'debt' row is cancelled only by correct_transaction or write_off_debt, which keep the
-  --  bill balanced; a cancelled debt lowers what is owed, so it cannot overpay either.)
+if v_type IN ('debt_payment', 'debt_write_off') AND v_amount_base > 0:
+  -- (A cancelled debt_payment or debt_write_off raises what is owed, so it cannot overpay. A
+  --  cancelled 'debt' lowers it; business_customer.debt can never go below 0, its CHECK.)
 
-  LOCK the customer FOR UPDATE:
-    WHERE id_business = NEW.id_business AND id = NEW.id_business_customer
+  -- What the customer owes in total (DEBT RULE), with the customer row locked:
+  SELECT debt INTO v_owed FROM business_customer
+   WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
 
-  total_debt =
-    ( SUM(amount_in_base_currency) WHERE id_business = NEW.id_business AND type='debt'
-        AND id_business_customer = NEW.id_business_customer )
-  - ( SUM(amount_in_base_currency) WHERE id_business = NEW.id_business AND type='debt_payment'
-        AND id_business_customer = NEW.id_business_customer )
-
-  IF v_amount_base > total_debt
+  IF v_amount_base > v_owed
      THEN RAISE EXCEPTION 'debt overpay: customer owes %, attempted %', ...
           USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','DEBT_OVERPAY','table','business_customer','id',NEW.id_business_customer)::text   -- ERROR LAYERS RULE
 -----------------------------------------------------------------------------
@@ -6007,12 +6004,24 @@ If the person is a registered Customer taking debt:
   create business_customer with id_customer = Customer.id.
   NEVER leave id_customer = NULL for a registered customer.
 
-Debt payment (debt_payment):
-  A debt belongs to the customer (business_customer), not to a bill. A debt payment points
-  only to the customer (id_reservation NULL), through record_debt_payment, and the debt
-  overpay trigger checks it against what the customer owes in total.
-  (Replaced: every debt_payment row referenced one bill and the app split a payment into one
-  row per bill.)
+DEBT RULE (closed decision): what a customer owes is their debt rows minus their debt payments.
+  - A 'debt' row (close_bill) holds the bill (id_reservation) and who owes it
+    (id_business_customer).
+  - Paying back is a 'debt_payment' row for the same customer, on the bill of the debt being
+    paid: the full amount, or part of it; the rest is paid later the same way.
+  - What the customer still owes = SUM of their 'debt' rows - SUM of their 'debt_payment'
+    and 'debt_write_off' rows (WHERE id_business_customer = that customer). A payment can
+    never be more than that (DEBT_OVERPAY).
+  - business_customer.debt holds that number. Only the trigger fn_business_customer_debt
+    writes it: a 'debt' row adds to it, a 'debt_payment' or 'debt_write_off' row takes from
+    it, a cancellation row undoes its original. Nobody edits it by hand; the nightly recount
+    checks it.
+  - Forgiving a debt (write_off_debt) is a 'debt_write_off' row for the customer: no money
+    moves and the bill does not change.
+  Example: Ahmed's bill 12 ends with a 30,000 debt; he pays 10,000 on Monday and 20,000 on
+  Friday: 30,000 - 10,000 - 20,000 = 0, so he owes nothing.
+  (Replaced: a write-off cancelled the debt row and entered it again lower, with a
+  'write_off' row on the bill.)
 
 Debt only on an active customer:
   A 'debt' row (close_bill, correct_transaction) is refused with CUSTOMER_INACTIVE when the
