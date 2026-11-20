@@ -243,8 +243,8 @@ WRITE-FLOW RULE:
   ATOMICITY — how the guarantee is actually met:
     Every trigger on a money table is a GUARD or a COMPUTE:
       - GUARD triggers RAISE EXCEPTION on any violation (overpay, wrong
-        currency conversion, deleting a ledger row, changing a discharged
-        bill's discount, un-deleting an order line, insufficient balance, etc.).
+        currency conversion, deleting a ledger row, a closed bill that no
+        longer balances, un-deleting an order line, insufficient balance, etc.).
       - COMPUTE triggers (fn_reservation_recompute_totals,
         fn_business_summary_recompute, fn_invoice_recompute_*, etc.) never
         RAISE for business logic — they only recompute derived caches.
@@ -366,7 +366,9 @@ WRITE-FLOW RULE:
     set_discount(id_reservation or id_invoice, type, value) / remove_discount(same)
                               → insert or update the one discount row of that bill / invoice, or
                                 delete it (allowed only while the bill is open, SOFT-DELETE
-                                RULE). The existing guards still block a closed bill.
+                                RULE). Locks the bill first. On a closed bill it fails
+                                (CLOSED BILL BALANCE RULE): money back after closing is
+                                refund_bill.
     set_product_price(id_product, price)
                               → update (or first insert) the product's one product_price row,
                                 locked FOR UPDATE; the history row is written by its trigger.
@@ -617,7 +619,10 @@ WRITE-FLOW RULE:
                                    The overpay trigger from the reservation
                                    section still applies and rejects any row
                                    that would push paid above final_total.
-                                3. set Reservation.is_discharged = true, discharged_at = now()
+                                3. If the bill is still not fully paid (paid < final_total),
+                                   RAISE with DETAIL code BILL_UNPAID and save nothing.
+                                   Otherwise set Reservation.is_discharged = true,
+                                   discharged_at = now() (CLOSED BILL BALANCE RULE).
                                 4. set all reservation_order.is_done = true
                                    WHERE id_business = v_biz AND id_reservation = ?
                                      AND is_deleted = false
@@ -632,6 +637,65 @@ WRITE-FLOW RULE:
                                 6. insert Log row
                               Either the whole bill closes correctly, or nothing changes.
                               App calls close_bill (NOT discharge_reservation) when the customer leaves.
+
+    CORRECTIONS (CLOSED BILL BALANCE RULE): the only functions that change a closed bill;
+    correct_transaction and return_items also work on an open bill. Each: its own staff
+    permission (an access_list entry meant for managers), a required note saying why, locks in
+    the LOCK BEFORE READ order (business_customer → bill → batch → product), a Log row with
+    the staff member, and its rows carry today's date. Money given back is in the base
+    currency, the currency the bill is counted in, so it matches the bill exactly.
+    REFUND WAY (return_items, refund_bill): 'cash', 'card' or 'transfer' → a 'refund' row with
+    that payment_method; 'debt' → a debt row of the bill is cancelled and entered again lower,
+    for the same customer, allowed only when that debt is at least the refund and the customer
+    still owes at least that much (otherwise DEBT_OVERPAY).
+    correct_transaction(id_transaction, payment_method, id_business_customer, note)
+                              → a money row saved with the wrong method (payment, refund,
+                                debt_payment, tip) or a debt on the wrong customer (debt,
+                                debt_payment). Inserts the row's cancellation, then a copy with
+                                the right method or customer and id_corrected_transaction = the
+                                row. The copy keeps the row's currency, amount and rate
+                                (trg_reservation_transaction_fill_base), so the bill's paid ends
+                                exactly where it was; the drawer or the debt moves to the right
+                                place. Change rows (is_change) and write-offs have nothing to
+                                correct and are refused.
+    write_off_debt(id_transaction, amount, note)
+                              → forgives all or part of a 'debt' row: a customer who will never
+                                pay. Inserts the debt row's cancellation, then a 'debt' row for
+                                what is still owed (if anything) and a 'write_off' row for the
+                                forgiven amount, both in the base currency and adding up to the
+                                debt row. Refused with DEBT_OVERPAY if the amount is more than
+                                the debt row, or more than the customer still owes (all debts
+                                minus debt payments).
+    return_items(id_reservation, items, back_to_stock, refund_way, note)
+                              → a customer brings items back after paying (above all a
+                                retailer's return the next day). items = each returned parent
+                                line and how many units come back.
+                                1. A whole line is cancelled with the cancel_order_line logic
+                                   (its split children too): back_to_stock = true puts the units
+                                   back in their batches; false records them 'damaged'
+                                   (WASTED LINE RULE: they came back used or broken).
+                                2. Part of a line (1 of 3): the whole line is cancelled (units
+                                   back to their batches), then the kept units go back on the
+                                   bill as a new line with the same price_sell and price_buy,
+                                   from the same batches in the same order (the returned units
+                                   are those of the last batches), one 'sold' movement per
+                                   batch, the original line's other fields, and
+                                   is_printed = true (nothing goes to the kitchen). Not
+                                   place_order_line: no FEFO, no current price. If
+                                   back_to_stock is false, the returned units are then recorded
+                                   'damaged' on the batches they came back to.
+                                3. The money back is what was paid above the bill's new
+                                   final_total: on a closed bill, exactly what the total went
+                                   down by (a discount is counted). It goes back the REFUND WAY
+                                   chosen.
+                                Prepared products (no batch) only leave the bill.
+    refund_bill(id_reservation, amount, refund_way, note)
+                              → money back on a closed bill with no item coming back, e.g.
+                                after a complaint. Raises the bill's discount by amount (an
+                                'amount' discount; a 'percent' discount is first turned into the
+                                amount it took off), then gives the same amount back the REFUND
+                                WAY chosen. Refused if amount is more than the bill's
+                                final_total.
 
   Note: discharge_reservation is internal — called ONLY by close_bill.
         The app never calls it directly: it is never granted to logins (RPC ONLY RULE),
@@ -1037,8 +1101,7 @@ Trigger:
     Effect: any transaction that would push balance from >= 0 to < 0 fails.
     The transaction rolls back entirely — the payment, the refund, the
     order-line cancellation, everything. The caller gets one clear error.
-    Discharged reservations cannot have unpaid balance (already enforced by
-    fn_reservation_set_is_paid, PAID FLAG RULE). This trigger closes the complementary
+    A closed bill always balances (CLOSED BILL BALANCE RULE). This trigger closes the complementary
     case: the drawer cannot be over-drawn by refunds or supplier payments.
 
 Trigger:
@@ -1329,11 +1392,11 @@ UNIQUE (id_business, id_reservation)          # only one discount per reservatio
 CHECK (type = 'amount' OR (type = 'percent' AND value BETWEEN 1 AND 100))
 CHECK (value > 0)
 
-Note: INSERT / UPDATE / DELETE on this table fires two triggers:
-  - fn_reservation_discount_guard    (BEFORE): rejects if Reservation.is_discharged = true
-  - fn_reservation_recompute_discount (AFTER):  recomputes Reservation.final_total
-                                                and final_profit via trigger B.
-  The app never writes Reservation.final_total when applying a discount.
+Note: INSERT / UPDATE / DELETE on this table fires fn_reservation_recompute_discount (AFTER),
+which recomputes Reservation.final_total and final_profit (trigger B). On a closed bill a
+discount change fails unless the same call gives the money back: refund_bill
+(CLOSED BILL BALANCE RULE). The app never writes Reservation.final_total when applying a
+discount.
 
 
 ------
@@ -1388,6 +1451,7 @@ reservation_transaction (immutable ledger: rows are never edited or deleted, cor
 -id_business_customer (nullable. who owes the money. REQUIRED when type is debt or debt_payment, null for all other types)
 -id_staff (nullable. the staff member who received or recorded the money. this is what feeds the staff balance. On a cancellation row it is the ORIGINAL row's staff member, see REVERSAL RULE)
 -id_reversed_transaction (nullable. if this row cancels a mistake, it points to the row it cancels. A cancellation row must have the same type, the same id_reservation, and the amount x -1 of the original. A trigger fills these in automatically, the cashier only says "cancel row X")
+-id_corrected_transaction (nullable. Set only by correct_transaction: this row replaces that cancelled row with the right payment_method or business customer. FOREIGN KEY (id_business, id_corrected_transaction) → reservation_transaction(id_business, id). trg_reservation_transaction_fill_base copies the currency, amount, rate and base amount from that row, so the bill's paid ends exactly where it was (CLOSED BILL BALANCE RULE))
 -note
 -created_at
 
@@ -1464,80 +1528,33 @@ product, booking, join_table, Log)
 -------
 
 
-Trigger — block bill-changing transactions on discharged reservations (BEFORE INSERT):
-
-  trg_reservation_transaction_block_on_discharged
-    Fires: BEFORE INSERT ON reservation_transaction FOR EACH ROW
-
-    -- Step 1: find the EFFECTIVE type and reservation.
-    -- A reversal row arrives with type / id_reservation not yet filled
-    -- (the reversal-fill trigger may run after this one), so read them
-    -- from the ORIGINAL row. This makes the result independent of
-    -- trigger firing order.
-    IF NEW.id_reversed_transaction IS NOT NULL THEN
-      SELECT t.type, t.id_reservation
-        INTO v_type, v_reservation
-        FROM reservation_transaction t
-       WHERE t.id_business = NEW.id_business
-         AND t.id          = NEW.id_reversed_transaction;
-    ELSE
-      v_type        := NEW.type;
-      v_reservation := NEW.id_reservation;
-    END IF;
-
-    -- Step 2: debt_payment and tip are NOT part of the bill's math
-    -- (unpaid = final_total - SUM(payment, refund, write_off, debt)).
-    -- debt_payment only reduces what a business_customer owes, and a tip is
-    -- the staff's money (TIP RULE), so both are allowed on a closed bill. The
-    -- debt payment's own overpay trigger (customer-level debt check) still applies.
-    IF v_type IN ('debt_payment', 'tip') THEN
-      RETURN NEW;
-    END IF;
-
-    -- Step 3: every other type is blocked on a discharged reservation.
-    -- LOCK BEFORE READ: lock the bill first, so a close_bill running at the same moment
-    -- finishes before this check reads is_discharged. Without it, a refund saved while the
-    -- bill is closing reads "still open" and lands on a closed bill.
-    PERFORM 1 FROM Reservation WHERE id_business = NEW.id_business AND id = v_reservation FOR UPDATE;
-    IF EXISTS (SELECT 1 FROM Reservation
-               WHERE id_business = NEW.id_business
-                 AND id = v_reservation
-                 AND is_discharged = true)
-    THEN
-      RAISE EXCEPTION
-        'cannot insert a % transaction on discharged reservation %.%',
-        v_type, NEW.id_business, v_reservation
-        USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','BILL_CLOSED','table','reservation','id',v_reservation)::text,
-              HINT    = 'A discharged bill is closed. Corrections require a '
-                        'new adjustment workflow (not yet implemented).';
-    END IF;
-
-    Why this blocks payment, refund, write_off, debt and their reversals:
-      Once discharged, the invariant "paid >= final_total" is locked in.
-      Any INSERT of these types that reduces paid breaks it. Any INSERT
-      that increases paid is impossible (overpay trigger already rejects).
-      So for these types the ONLY consistent rule is: no INSERT at all.
-      Refunds on closed bills must go through a separate adjustment
-      ledger, not this one.
-
-    Why debt_payment is the exception:
-      debt_payment is not in the bill's unpaid formula, so it cannot
-      break "paid >= final_total". A customer takes debt at close_bill
-      (type='debt', bill discharged), then pays it days later
-      (type='debt_payment' on the same id_reservation). Blocking it would
-      make every debt permanently unpayable. Safety comes from the
-      debt_payment overpay trigger (customer total_debt check) and from
-      Reservation.paid, which does not count debt_payment, so a debt paid
-      later never changes the closed bill (PAID FLAG RULE).
-      A tip is allowed on a closed bill for the same reason: it is not in the
-      bill's math, and a customer may leave one after paying (TIP RULE).
+Rows on a closed bill (CLOSED BILL BALANCE RULE):
+  A payment, refund, write_off or debt row, or the cancellation of one, changes the bill's
+  paid. On a closed bill, a lone row like that leaves the bill unbalanced, so the action fails
+  at the end of the transaction with BILL_CLOSED; the correction functions change both sides
+  in one call (correct_transaction, write_off_debt, return_items, refund_bill).
+  debt_payment and tip rows are allowed on a closed bill: they are not in the bill's paid
+  (unpaid = final_total - SUM(payment, refund, write_off, debt)), so they never unbalance it.
+  A customer takes debt at close_bill and pays it days later; a customer may leave a tip
+  after paying (TIP RULE). The debt payment's own overpay trigger (what the customer owes in
+  total) still applies.
+  (Replaced: trg_reservation_transaction_block_on_discharged refused every one of those rows
+  on a closed bill, and corrections were "not yet implemented".)
 
 Trigger — fill base-currency amount (BEFORE INSERT):
 
   trg_reservation_transaction_fill_base
     Fires: BEFORE INSERT ON reservation_transaction FOR EACH ROW
     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
-    IF NEW.id_reversed_transaction IS NULL THEN
+    IF NEW.id_corrected_transaction IS NOT NULL THEN
+      -- correct_transaction's copy keeps the currency, amount, rate and base amount of the row
+      -- it replaces, so the bill's paid ends exactly where it was, whatever today's rate is
+      -- (CLOSED BILL BALANCE RULE). No rate lookup and no cap.
+      SELECT id_currency, amount, exchange_rate, amount_in_base_currency
+        INTO NEW.id_currency, NEW.amount, NEW.exchange_rate, NEW.amount_in_base_currency
+        FROM reservation_transaction
+       WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction;
+    ELSIF NEW.id_reversed_transaction IS NULL THEN
       NEW.exchange_rate := fn_current_rate(NEW.id_business, NEW.id_currency);   -- EXCHANGE RATE RULE
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_pay_dec, v_base_dec
@@ -1550,7 +1567,6 @@ Trigger — fill base-currency amount (BEFORE INSERT):
       -- Rounding cap for the payment that settles a bill: the same idea as the debt cap below.
       IF NEW.type = 'payment' THEN
         -- LOCK BEFORE READ: lock the bill before reading what is left on it.
-        -- trg_reservation_transaction_block_on_discharged already locked it in this statement.
         SELECT final_total - paid INTO v_left FROM Reservation
          WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
         IF NEW.amount_in_base_currency > v_left
@@ -1913,11 +1929,13 @@ reservation_order:
            sold by weight or volume, e.g. 0.5 kg; it must match the decimal
            movement quantities it takes from stock.)
 -price_buy  (bigint, NOT NULL, BASE currency, per unit. What one unit cost us. Set ONLY by place_order_line
-            (LINE PRICE RULE): the batch's cost_base, or product_prep.cost for a prepared product.)
+            (LINE PRICE RULE): the batch's cost_base, or product_prep.cost for a prepared product.
+            return_items copies it unchanged onto the kept part of a returned line.)
 -price_sell (bigint, NOT NULL, BASE currency, per unit. What the customer pays for one unit. Set ONLY by
             place_order_line from product_price.price at that moment (LINE PRICE RULE); the app
             never sends it. A product with no price is refused (PRICE_MISSING), never saved
-            with an empty price.)
+            with an empty price. return_items copies it unchanged onto the kept part of a
+            returned line, so the customer keeps the price they paid.)
 -note
 -customer_number (give number to customer, to know which one what they order without asking about their name, this will help to split the bill)
 -id_staff (nullable. the staff member who added this order)
@@ -1935,7 +1953,8 @@ reservation_order:
 -is_printed (boolean, NOT NULL, default false. true only after the printer accepted the ticket;
             set by the local server's print worker, which prints first and marks second
             (CLAUDE.md section 2, Printing). Split children are true from the start
-            (SPLIT-PRINTING RULE).)
+            (SPLIT-PRINTING RULE), and so is the kept part of a returned line (return_items):
+            it is already in the customer's hands.)
 -id_menu (FOREIGN KEY → Menu(id_business, id). The section that prints this line (kitchen,
           shisha, bar, ...): Menu is the table of sections, and menu_printer maps each Menu
           row to its printer. Copied from the product's Product.id_menu when the line is
@@ -2006,20 +2025,13 @@ Triggers:
 
     WHEN (OLD.is_deleted = false AND NEW.is_deleted = true)
 
-    -- Step 1: discharged guard. A closed bill is immutable.
-    -- LOCK BEFORE READ: lock the bill first (a line cancelled while the bill is closing
-    -- would otherwise read "still open").
+    -- Step 1: lock the bill first (LOCK BEFORE READ order: bill → batch → product; the
+    -- reversal movements below lock batches and products).
     PERFORM 1 FROM Reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
-    IF EXISTS (SELECT 1 FROM Reservation
-               WHERE id_business = NEW.id_business
-                 AND id = NEW.id_reservation
-                 AND is_discharged = true)
-    THEN
-      RAISE EXCEPTION
-        'cannot cancel order line %.%: reservation %.% is discharged',
-        NEW.id_business, NEW.id, NEW.id_business, NEW.id_reservation
-        USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','BILL_CLOSED','table','reservation_order','id',NEW.id)::text;
-    END IF;
+    -- No closed-bill check here: cancelling a line lowers the bill's total, so on a closed
+    -- bill the action fails at the end of the transaction (BILL_CLOSED) unless return_items
+    -- gives the money back in the same call (CLOSED BILL BALANCE RULE).
+    -- (Replaced: this step refused every cancel on a closed bill.)
 
     -- Step 2: split-child direct-cancel guard.
     -- The SPLIT-PRINTING RULE requires cancelling the parent, not a child.
@@ -2931,6 +2943,9 @@ Who writes it:
   record_return_to_supplier → type='returned_to_supplier'
   record_write_off          → type='write_off'
   record_consumption        → type='consumed' (one row per batch it takes from)
+  return_items              → type='sold' for the kept part of a returned line, and
+                              type='damaged' for returned units that cannot be sold again
+                              (CLOSED BILL BALANCE RULE)
   cancel_movement           → reversal row (id_reversed_movement set)
 
   The app never writes product_finish.item_left directly. item_left is
@@ -3982,7 +3997,9 @@ ERROR LAYERS RULE (closed decision):
   system_error_log.table_name / record_id. The ids also stay in the message text for people.
   Why: a fixed key is needed to translate, and the row is needed to debug; reading them from
   the English message text would break whenever a message is reworded.
-  Codes in use: OVERPAY, DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED, MAX_IMAGES,
+  Codes in use: OVERPAY, DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
+  closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
+  a bill that is not fully paid), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), RATE_MISSING (no
@@ -4043,8 +4060,9 @@ ERROR LAYERS RULE (closed decision):
       never deleted: CLOSED BUSINESS RULE). (Several also have a BEFORE DELETE trigger that
       raises.)
     - MAY be hard-deleted, only in the case given (this is the complete list):
-        reservation_discount   only while the bill is open (fn_reservation_discount_guard
-                               blocks a closed bill). Why safe: the bill total is
+        reservation_discount   only while the bill is open (on a closed bill, removing it
+                               raises the total, which the CLOSED BILL BALANCE RULE
+                               refuses). Why safe: the bill total is
                                recomputed at once. Example: a cashier removes a 10%
                                discount given by mistake.
         product_img            any time; the file is deleted with it (IMAGE SYNC RULE).
@@ -5300,36 +5318,14 @@ Trigger B — fn_reservation_recompute_discount
      SET final_total = v_final, final_profit = v_final - v_cost
    WHERE id_business = target_biz AND id = target_res
 
-Trigger B-guard — fn_reservation_discount_guard
-  Fires: BEFORE INSERT OR UPDATE OR DELETE ON reservation_discount FOR EACH ROW
-
-  Target = COALESCE(NEW.id_reservation, OLD.id_reservation),
-           COALESCE(NEW.id_business,    OLD.id_business).
-
-  -- LOCK BEFORE READ: lock the bill first; a discount added while the bill is closing
-  -- would otherwise read "still open" and change a closed bill's total.
-  PERFORM 1 FROM Reservation WHERE id_business = target_business AND id = target_reservation FOR UPDATE;
-
-  IF EXISTS (SELECT 1 FROM Reservation
-             WHERE id_business = target_business
-               AND id = target_reservation
-               AND is_discharged = true)
-  THEN
-     RAISE EXCEPTION
-       'cannot change discount on discharged reservation %.%',
-       target_business, target_reservation
-       USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','BILL_CLOSED','table','reservation','id',target_reservation)::text,
-             HINT    = 'Closed bills are historical. Issue a refund transaction instead.';
-  END IF;
-
-  RETURN COALESCE(NEW, OLD);
-
-Why this guard exists:
-  A discharged bill has been settled, printed, and reconciled. A silent
-  final_total change after that point corrupts the historical record and
-  guarantees a reconciliation mismatch. If a refund is genuinely needed,
-  it must be recorded as a 'refund' row on reservation_transaction — an
-  explicit, auditable event — not a retroactive discount edit.
+Discounts on a closed bill (CLOSED BILL BALANCE RULE):
+  A new, changed or removed discount changes a closed bill's final_total, so on its own it
+  fails at the end of the transaction with BILL_CLOSED. Money back after closing is
+  refund_bill, which raises the discount and refunds the same amount in one call: the change
+  is never silent, it has a refund row, a reason and a Log row. set_discount and
+  remove_discount lock the bill first (LOCK BEFORE READ).
+  (Replaced: fn_reservation_discount_guard refused every discount change on a closed bill,
+  and its hint told staff to issue a refund, which was refused too.)
 
 discount_applied(total, discount):
   discount IS NULL          → total
@@ -5379,44 +5375,25 @@ Trigger 1 — fn_reservation_recompute_paid (keeps Reservation.paid)
                             AND type IN ('payment','refund','write_off','debt')), 0)
    WHERE id_business = target_business
      AND id          = target_reservation
-  -- This UPDATE fires Trigger 2, which sets is_paid.
-  -- A closed bill's paid never changes: debt_payment is not in this sum, and every other
-  -- type is blocked on a closed bill (trg_reservation_transaction_block_on_discharged).
+  -- This UPDATE fires Trigger 2, which sets is_paid, and queues Trigger 3, which checks the
+  -- bill at the end of the transaction. debt_payment is not in this sum: a debt paid later
+  -- never changes the closed bill.
 
 Trigger 2 — fn_reservation_set_is_paid (THE one writer of Reservation.is_paid)
   Fires: BEFORE INSERT OR UPDATE ON Reservation FOR EACH ROW
 
   unpaid = COALESCE(NEW.final_total, 0) - COALESCE(NEW.paid, 0)
-
-  -- Block overpayment: paid must never exceed final_total.
-  -- This fires on ANY final_total reduction (soft-delete, discount
-  -- application, quantity reduction, anything). The whole transaction
-  -- rolls back — soft-delete is undone, discount is undone — and the
-  -- caller must explicitly resolve the excess first.
-  IF unpaid < 0 THEN
-     RAISE EXCEPTION
-       'overpayment on reservation %.%: paid = %, new final_total = %, '
-       'excess = %. Reduce paid to <= final_total before this change.',
-       NEW.id_business, NEW.id, NEW.paid, NEW.final_total, -unpaid
-       USING ERRCODE = 'check_violation',
-             HINT    = 'Record a refund row, or reverse the appropriate '
-                       'write_off / debt rows, so paid matches the new '
-                       'final_total. Then retry the change.';
-  END IF;
-
-  IF NEW.is_discharged = true AND unpaid > 0 THEN
-     RAISE EXCEPTION
-       'cannot discharge reservation: unpaid = %, bill = %, paid = %'
-       USING ERRCODE = 'check_violation'
-  END IF
-
   NEW.is_paid := (unpaid <= 0)
   RETURN NEW
+  -- It only sets the flag. Overpayment and a closed bill that does not balance are refused
+  -- at the end of the transaction by Trigger 3 (CLOSED BILL BALANCE RULE).
+  -- (Replaced: it raised on both at once, after every row, which made every correction of a
+  -- closed bill impossible: each one passes through an unbalanced moment.)
 
 Why BEFORE INSERT OR UPDATE, with no WHEN:
   assigning NEW.is_paid writes the column as part of the same statement, so
   Trigger 2 never issues a second UPDATE and cannot recurse. Both numbers are
-  on the row, so the check is two comparisons with no query: running it on
+  on the row, so setting the flag is one comparison with no query: running it on
   every insert and update costs nothing and can never miss a case.
 
 Why the LOCK in Trigger 1:
@@ -5426,9 +5403,63 @@ Why the LOCK in Trigger 1:
   needs no lock of its own: it runs inside the UPDATE of that row, which
   already holds it.
 
-New invariant: a reservation cannot transition to is_discharged = true
-while unpaid > 0. close_bill must insert a payment / debt / write_off
-row first. Discharged-with-balance is now a loud error, not a silent bug.
+CLOSED BILL BALANCE RULE (closed decision): a closed bill always balances: its paid equals
+its final_total. No bill, open or closed, is ever paid more than its final_total. Both are
+checked once, at the end of every transaction that changed the bill (Trigger 3), not after
+every row.
+  - A single change on a closed bill (a refund, a cancelled payment, a cancelled line, a new
+    or removed discount) leaves it unbalanced, so the whole action fails with BILL_CLOSED, as
+    before. New items never go on a closed bill: place_order_line refuses them (BILL_CLOSED).
+  - A correction changes both sides in the same call, so the bill ends balanced and the
+    correction is saved. The correction functions are the only ways to change a closed bill:
+    correct_transaction, write_off_debt, return_items and refund_bill (WRITE-FLOW RULE). A
+    closed bill is never reopened.
+  - Correction rows carry today's date, so a month's snapshot never changes (Locked Periods).
+  - close_bill refuses a bill that is not fully paid with BILL_UNPAID before it closes it;
+    Trigger 3 is the backstop.
+  Why at the end of the transaction: every correction passes through an unbalanced moment
+  (after the refund and before the line is cancelled, or the other way round). A check after
+  every row would refuse every correction.
+  Why corrections at all: without them, a mistake found after closing could only be covered
+  with fake rows. Example: a 65,000 IQD card payment saved as cash leaves the drawer 65,000
+  short at night; a fake "take money out" makes the count match but reports cash taken out
+  and card sales 65,000 too low. A perfume returned the next day stays "sold": the shelf has
+  one more than the system, and the last bottle is refused as insufficient stock.
+  Why not reopen the bill: the table may already have a new open bill (only one is allowed
+  per place), and a reopened bill would show as open on every screen, on the cloud, and to
+  customers who still hold its QR code.
+  (Replaced: trg_reservation_transaction_block_on_discharged, step 1 of
+  trg_reservation_order_soft_delete and fn_reservation_discount_guard refused every
+  bill-changing row, cancelled line and discount on a closed bill, and corrections were "not
+  yet implemented".)
+
+Trigger 3 — fn_reservation_check_balance (CLOSED BILL BALANCE RULE)
+  CREATE CONSTRAINT TRIGGER trg_reservation_check_balance
+    AFTER INSERT OR UPDATE ON Reservation
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION fn_reservation_check_balance();
+  -- Runs at COMMIT. NEW is the row as it was at one change of it, so it reads the bill as it
+  -- is at the end of the transaction (the transaction already holds the row's lock):
+  SELECT final_total, paid, is_discharged INTO v_total, v_paid, v_closed
+    FROM Reservation WHERE id_business = NEW.id_business AND id = NEW.id;
+  IF v_closed AND v_paid <> v_total THEN
+     RAISE EXCEPTION 'closed bill %.% must stay balanced: total %, paid %',
+       NEW.id_business, NEW.id, v_total, v_paid
+       USING ERRCODE = 'check_violation',
+             DETAIL  = json_build_object('code','BILL_CLOSED','table','reservation','id',NEW.id)::text,
+             HINT    = 'A closed bill changes only through correct_transaction, '
+                       'write_off_debt, return_items or refund_bill.';
+  END IF;
+  IF v_paid > v_total THEN
+     RAISE EXCEPTION 'overpayment on bill %.%: paid %, total %',
+       NEW.id_business, NEW.id, v_paid, v_total
+       USING ERRCODE = 'check_violation',
+             DETAIL  = json_build_object('code','OVERPAY','table','reservation','id',NEW.id)::text,
+             HINT    = 'Refund the difference first.';
+  END IF;
+  RETURN NULL;
+  -- Sync pushes and the LOCAL START download run with triggers off, so it never runs for
+  -- them (SYNC PUSH SESSION RULE).
 
 Composition with the totals triggers above:
   Both totals triggers (fn_reservation_recompute_totals,
@@ -5532,8 +5563,7 @@ itself, found WHERE id_business = NEW.id_business AND id = NEW.id_reversed_trans
 v_type = original.type, v_reservation / v_invoice = original.id_reservation /
 original.id_invoice, v_amount_base = original.amount_in_base_currency × -1. For a normal row:
 v_type = NEW.type, v_reservation / v_invoice = NEW.id_reservation / NEW.id_invoice,
-v_amount_base = NEW.amount_in_base_currency. Same pattern as
-trg_reservation_transaction_block_on_discharged, so the result never depends on whether the
+v_amount_base = NEW.amount_in_base_currency. This way the result never depends on whether the
 reversal trigger has already run.
 
 WHAT IS CHECKED (closed decision): every row that RAISES "paid", not only some types. A row
@@ -5584,8 +5614,8 @@ if v_type IN ('payment','refund','write_off') AND v_amount_inv > 0:
 BEFORE INSERT on reservation_transaction,
 if v_type = 'debt_payment' AND v_amount_base > 0:
   -- (A cancelled debt_payment raises what the customer owes, so it cannot overpay. A
-  --  'debt' row can never be cancelled: debts exist only on closed bills, and
-  --  trg_reservation_transaction_block_on_discharged blocks it.)
+  --  'debt' row is cancelled only by correct_transaction or write_off_debt, which keep the
+  --  bill balanced; a cancelled debt lowers what is owed, so it cannot overpay either.)
 
   LOCK the customer FOR UPDATE:
     WHERE id_business = NEW.id_business AND id = NEW.id_business_customer
