@@ -611,6 +611,7 @@ raises.
     section 1). A theme that misses a token fails the build. Why TypeScript and not JSON: the
     build catches a missing or misspelled color before anyone sees a broken screen.
   - A build check also computes the contrast of every theme's text pairs, in light and dark,
+    including text at the strongest point of each gradient (`ui-instructions.txt` section 1),
     and fails if any is below WCAG AA (4.5:1 for text). Why: a new theme can never make text
     unreadable.
   - The chosen theme's colors are written as CSS variables on the page before it is first

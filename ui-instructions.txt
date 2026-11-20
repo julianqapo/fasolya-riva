@@ -22,7 +22,7 @@ Support light and dark mode. Default to the OS preference, and let the user swit
 
 DECIDED (owner chose it from three previewed palettes): this is the FIRST theme and the default, light and dark, for both apps and every business type. Themes are plug-in files in `shared/ui/themes/` (CLAUDE.md section 6, Themes); this one becomes `shared/ui/themes/sapphire-champagne.ts`. The token names in the tables below are the fixed list every theme must fill; the values are this theme's.
 
-Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces, deep ink text, sapphire as the signature color, champagne gold as a rare accent, teal as the secondary. Use sapphire for primary actions only, so it stays special. Use gold sparingly (thin borders, small icons, one highlight per screen).
+Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces, deep ink text, sapphire as the signature color, champagne gold as a rare accent, petrol (a blue-leaning teal) as the secondary. Use sapphire for primary actions only, so it stays special. Use gold sparingly (thin borders, small icons, one highlight per screen).
 
 ### Light mode (porcelain, sapphire and champagne)
 | Token | Hex | Use |
@@ -30,7 +30,8 @@ Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces,
 | `--bg` | #FAF8F4 | App background (warm porcelain) |
 | `--surface` | #FFFFFF | Cards, modals |
 | `--surface-2` | #F1EDE5 | Panels, table stripes, inputs |
-| `--border` | #E0D9CC | Dividers, outlines |
+| `--border` | #E0D9CC | Dividers and decorative outlines. Not for input fields: use `--input-border`. |
+| `--input-border` | #8E887E | Input field outlines. Must reach 3:1 on every surface (see the contrast list below). |
 | `--text` | #14181F | Main text (deep ink) |
 | `--text-muted` | #596070 | Secondary text |
 | `--primary` | #2C3E8F | Main buttons, active states (sapphire) |
@@ -38,9 +39,9 @@ Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces,
 | `--primary-hover` | #223174 | Primary hover or pressed |
 | `--accent-gold` | #B08D4A | Decorative only: borders, icons (not for text) |
 | `--accent-gold-text` | #7C5E1F | Gold when used as text |
-| `--secondary` | #0F6B6B | Deep teal for secondary actions and info |
+| `--secondary` | #0E6978 | Deep petrol (blue-leaning teal) for secondary actions and info |
 | `--success` | #1F7A4D | Success |
-| `--warning` | #8A5A00 | Warning |
+| `--warning` | #964D09 | Warning (burnt orange, never gold-amber: see the status colors note below) |
 | `--danger` | #B3261E | Danger and delete |
 | `--glow` | #8C9BFF | Light-point and modal glow |
 
@@ -50,7 +51,8 @@ Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces,
 | `--bg` | #0B0D12 | App background (ink black) |
 | `--surface` | #14171F | Cards, modals |
 | `--surface-2` | #1C202B | Raised panels, inputs |
-| `--border` | #2B3040 | Dividers, outlines |
+| `--border` | #2B3040 | Dividers and decorative outlines. Not for input fields: use `--input-border`. |
+| `--input-border` | #666A76 | Input field outlines. Must reach 3:1 on every surface (see the contrast list below). |
 | `--text` | #F2EFE8 | Main text (soft warm white) |
 | `--text-muted` | #9BA1B0 | Secondary text |
 | `--primary` | #8FA2FF | Main buttons, active states (soft sapphire glow) |
@@ -58,23 +60,46 @@ Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces,
 | `--primary-hover` | #A9B8FF | Primary hover or pressed |
 | `--accent-gold` | #D9B76E | Decorative gold: borders, icons |
 | `--accent-gold-text` | #D9B76E | Gold when used as text (same value as `--accent-gold`; bright enough on dark) |
-| `--secondary` | #4FD1C5 | Teal for secondary actions and info |
+| `--secondary` | #67CFE3 | Light petrol (blue-leaning teal) for secondary actions and info |
 | `--success` | #5BD596 | Success |
-| `--warning` | #F0B94A | Warning |
+| `--warning` | #FBA355 | Warning (soft orange, never gold-amber: see the status colors note below) |
 | `--danger` | #FF7A72 | Danger and delete |
 | `--glow` | #A9B8FF | Light-point and modal glow |
 
 Contrast must meet WCAG AA. I verified these pairs:
-- Light: text on bg 16.8:1, muted on bg 5.9:1, on-primary on primary 9.6:1, primary on bg 9.0:1, secondary on surface 6.3:1, success 5.3:1, warning 5.9:1, danger 6.5:1, gold-text 6.0:1.
-- Dark: text on bg 16.9:1, muted on bg 7.5:1, on-primary on primary 7.8:1, primary on bg 8.1:1, secondary 9.6:1, success 9.7:1, warning 10.0:1, danger 7.1:1, gold and gold-text 9.3:1.
-- If you change any color, re-check its contrast and tell me.
+- Light: text on bg 16.8:1, muted on bg 5.9:1, on-primary on primary 9.6:1, primary on bg 9.0:1, secondary on surface 6.3:1, success 5.3:1, warning 6.3:1, danger 6.5:1, gold-text 6.0:1.
+- Dark: text on bg 16.9:1, muted on bg 7.5:1, on-primary on primary 7.8:1, primary on bg 8.1:1, secondary 9.9:1, success 9.7:1, warning 8.9:1, danger 7.1:1, gold and gold-text 9.3:1.
+- Input outlines (`--input-border`) are non-text, so they need 3:1 on every surface they touch (WCAG 1.4.11). Light: on bg 3.31:1, on surface 3.52:1, on surface-2 3.01:1. Dark: on bg 3.60:1, on surface 3.32:1, on surface-2 3.01:1.
+  - Why: `--border` measured only 1.2 to 1.5:1 on these surfaces, so a field's edge fades into the card. Example: a text field on a sunlit kitchen tablet looks like a plain label, and staff tap past it.
+  - `--border` is for dividers and decorative outlines, so it has no 3:1 requirement.
+- Status colors: they must also look different from each other at a glance, not only be readable. Measured as color difference (CIEDE2000; bigger is easier to tell apart):
+  - Warning is orange, never gold-amber, so it cannot be mistaken for the champagne accent. Warning vs gold: light 13.1 (gold-text), dark 14.1. The earlier amber warning scored 5.8 and 6.9: almost the same color as the gold.
+  - Secondary is petrol, never green-teal, so it cannot be mistaken for success. Secondary vs success: light 24.2, dark 27.0. The earlier teal scored 16.8 and 14.4.
+  - Why: staff read a status in a split second, often from across the counter on a cheap tablet. Example: with the earlier colors, a gold "VIP" label next to an amber "Waiting 12 min" badge looked like two warnings, so staff learn to ignore amber; and a teal "Preparing" badge looked like a green "Done" one.
+  - Cost: warning is now closer to danger (light 16.6, dark 22.4; they were 25.7 and 34.6). They are still clearly apart.
+- If you change any color, re-check its contrast and the status color differences above, and tell me.
 
 Visual style:
 - Soft, layered, low-opacity shadows in light mode. In dark mode, subtle 1px inner borders and faint sapphire glows instead of heavy shadows.
-- A very subtle gradient or fine noise on the app background (for example a faint sapphire tint in one corner and a faint champagne tint in the other). Never behind text areas.
+- Gradients bring the screens to life, only where they cannot hurt reading or speed. The percentage is how strongly the color is mixed into what is under it.
+  - App background: a sapphire glow from the top start corner and a champagne glow from the bottom end corner (the corners mirror in RTL). Light: sapphire 16%, champagne 20%. Dark: sapphire 18%, champagne 12%. It sits on one fixed layer behind the content, so scrolling never redraws it.
+  - Page headers: a soft wash from sapphire to petrol. Light: 10% to 8%. Dark: 12% to 10%.
+  - The selected item (a table, a room, a menu item): a sapphire wash fading toward its far corner. Light: 16% to 4%. Dark: 20% to 6%.
+  - Summary cards: a thin top bar from `--primary` to `--secondary`. The card itself stays solid.
+  - Primary buttons: light from `--primary` to `--primary-hover`, dark from `--primary-hover` to `--primary`. Both ends keep `--on-primary` above 7:1.
+  - Login, sign-up, the product pages, empty screens and the customer app's business header: the app background glow at double strength (light: sapphire 32%, champagne 40%; dark: sapphire 36%, champagne 24%). Only main text (`--text`) sits directly on it; grey text goes on a solid card. Why: grey text on the double glow measures 3.4:1 (light) and 3.7:1 (dark) and fails.
+  - Charts: the area under a line fades from the line's color at 24% to nothing.
+  - Loading placeholders: the shimmer from section 6, a soft band moved with `transform` only, never by animating the gradient itself.
+- These stay solid, never a gradient:
+  - Tables, order lists, kitchen tickets, forms and receipts. Why: staff read them all shift, and a gradient makes text easier to read at one end than at the other. Example: the same price is harder to read at the dark end of a tinted row.
+  - Status badges, alerts and toasts. Why: their colors are chosen to look different at a glance (the status colors note above). Example: a warning badge fading toward gold looks like the champagne accent again.
+  - Anything that moves across the whole screen. Why: redrawing a full-screen gradient on every frame drops below 60fps on cheap tablets. Example: an animated background makes order entry stutter on a low-end Android tablet.
+- Text on a gradient must pass AA (4.5:1) at the gradient's strongest point, not only at its light end. Why: the strongest point is where text is hardest to read. Example: grey text (`--text-muted`) on a 20% sapphire wash in light mode measures 4.2:1 and fails, and the dark selected item fails at 24% (4.4:1 on a card). The strengths above are the highest that pass with a margin (light grey text on the 16% glow: 4.5:1; dark grey text on the 20% selected item: 4.8:1).
+- Gradients are built only from the theme's color tokens at the strengths above, defined once in `shared/ui/`, and pages use them only through their CSS variables: never a page-made gradient, never a raw color. Why: every theme then gets its gradients automatically, and the theme contrast build check (CLAUDE.md section 6) tests them. Example: a gradient hand-written with the sapphire hex in one page would stay sapphire after the user switches to another theme.
+- The champagne glow in the background is not the screen's one gold highlight.
 - Rounded corners (12-20px), generous spacing, one consistent radius scale.
 - Order status colors always come from the tokens (success, warning, danger, secondary). Never rely on color alone. Add an icon or label too.
-- Keep large areas calm and neutral. Color appears only on actions, status and one gold highlight per screen.
+- Keep data areas calm and solid (the "stay solid" list above). Color appears only on actions, status, the gradients above and one gold highlight per screen.
 
 ## 2. Responsive, platform-specific design
 - Three layout classes: large (desktop), tablet, phone.
@@ -141,7 +166,7 @@ Define all motion in one file (`motion.ts` plus CSS variables). Nothing may use 
 
 **How each part of the app moves:**
 - **Buttons:** on hover, a gentle lift (translateY -1px) and a soft sapphire glow (`--glow`) that fades in. On press, they scale to 0.97 in 90ms. While loading, a small spinner replaces the label without changing the button's size, so the layout doesn't jump.
-- **Inputs:** on focus, the border color blends to `--primary` and a soft ring expands outward. The label floats up smoothly.
+- **Inputs:** the resting border is `--input-border`, so the field edge stays visible (3:1, see section 1). On focus, the border color blends from `--input-border` to `--primary` and a soft ring expands outward. The label floats up smoothly.
 - **Page changes:** the outgoing page fades and moves 12px away, then the new page fades in and moves in from 12px, with a 50ms overlap so there is no blank flash. Direction follows RTL or LTR. The navigation indicator (the active-tab highlight) slides between items instead of jumping.
 - **Lists and tables:** new rows slide in and fade, with a brief highlight pulse in `--glow`. Removed rows fade, collapse in height, and the rows below slide up to fill the gap. When data reorders, rows move to their new positions (a layout animation). When many rows load at once, stagger them by 20ms, capped at 10 items.
 - **Order status changes:** the badge changes color with a smooth cross-fade, and a short pulse draws the eye. New orders arriving through realtime get a subtle entry glow that fades after 2 seconds.
