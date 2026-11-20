@@ -579,7 +579,10 @@ WRITE-FLOW RULE:
                                 wish: the wisher's bill, copied into
                                 reservation_order.id_reservation_gift_receiver; for a gift,
                                 p_id_reservation is the GIFTER's bill and p_id_customer the
-                                gifter, see GIFT WISH RULE step 4).
+                                gifter, see GIFT WISH RULE step 4). For a gift it also locks the
+                                wisher's bill (both bills in id order, LOCK BEFORE READ) and
+                                refuses with BILL_CLOSED if that bill is closed: the wisher has
+                                left, so nobody would receive it (REQUEST VALIDATION RULE).
                               It copies p_id_customer into reservation_order.id_customer
                               (id_staff stays NULL), and sets id_reservation_order_pending on
                               the parent row.
@@ -1970,6 +1973,13 @@ GIFT WISH RULE (closed decision, restaurant business type only):
      wisher's bill). The kitchen ticket prints where to deliver it (SPLIT-PRINTING RULE).
      The wisher sees "<gifter's table> gifted you <item>" in the app.
      Reject → status 'rejected'; it does not count toward the month.
+     If the wisher's bill is already closed, approval is refused (place_order_line,
+     BILL_CLOSED) and the server sets the wish to 'expired' at once.
+     Why: in hybrid mode the bill closes on the local server and the cloud learns it through
+     sync, seconds later or much later when the internet is slow, so the wish can still look
+     open there. Example: Sara (table 5) wishes for a cake, Omar (table 9) gifts it, Sara pays
+     and leaves; a waiter approves a minute later, the cake goes on Omar's bill and is served
+     to an empty table. The local server already knows table 5 is closed, so it refuses.
 
   5. WHEN THE WISHER LEAVES: fn_discharge_join_row (LEAVING RULE) expires the wisher's open
      wish (no gifter yet) as soon as they leave, even if their table stays.
