@@ -4403,6 +4403,13 @@ ERROR LAYERS RULE (closed decision):
 -----------------------------------------------------------------------------
 - Function Name: `reconcile_product_inventory(p_id_business bigint)`
 - Logic:
+    - First recounts each batch that changed that day (created, or with a movement created
+      that day): true item_left = quantity − SUM(product_finish_movement.quantity) of the
+      batch. A different stored product_finish.item_left is overwritten, with a Log row and a
+      system_error_log row. Why first: the product total below adds up the batches' own
+      numbers, so a wrong batch would otherwise pass as true. Example: 24 cans came in and
+      21 were sold, but the batch shows 5 left; the system would sell 2 cans that do not
+      exist, and the product check alone would never notice.
     - Calculates true stock by summing `item_left` across all batches in `product_finish`, expired ones too (EXPIRED STOCK RULE), for each product of this business (every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE).
     - Overwrites `product.item_left` with the calculated true sum.
     - If a discrepancy is detected between `product.item_left` and the ledger sum, writes a `Log` row and a `system_error_log` row detailing the correction.
@@ -4449,10 +4456,35 @@ ERROR LAYERS RULE (closed decision):
         total_due_base = SUM(Invoice.final_total_base - Invoice.amount_paid_base)
                          (INVOICE SETTLEMENT RULE)
     - Updates BOTH business_supplier_summary.total_due AND total_due_base.
-    - RUN ORDER: reconcile_product_inventory, then
+    - RUN ORDER: reconcile_product_inventory, then reconcile_bills_and_invoices, then
       reconcile_supplier_summaries, THEN reconcile_business_summary.
       business_summary.debt reads total_due, so the supplier
-      summaries must be correct before it is rebuilt.
+      summaries must be correct before it is rebuilt; total_due reads the invoices, so the
+      invoices must be correct before that.
+
+-----------------------------------------------------------------------------
+        4. Bill and Invoice Reconciliation (`Reservation` & `Invoice`)
+-----------------------------------------------------------------------------
+- Function Name: `reconcile_bills_and_invoices(p_id_business bigint)`
+- Logic (only bills and invoices that changed that day, so it stays fast after years of data;
+  every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE):
+    - Bills with an order line, payment or discount row created that day, or a line
+      cancelled that day: recounts total, final_total, profit and final_profit from their
+      lines and discount (the formulas of fn_reservation_recompute_totals and
+      fn_reservation_recompute_discount), and paid from their payment rows (the formula of
+      fn_reservation_recompute_paid).
+    - Invoices with a batch, return movement, discount or payment row created that day:
+      recounts total, total_base, final_total, final_total_base, amount_paid and
+      amount_paid_base (the formulas of fn_invoice_recompute_total,
+      fn_invoice_recompute_final_total and fn_invoice_recompute_amount_paid).
+    - Any stored value that differs is overwritten, with a Log row and a system_error_log
+      row, like the other reconciliations. Each bill is checked in its own transaction: if
+      the true numbers would leave a closed bill unbalanced (CLOSED BILL BALANCE RULE),
+      nothing is changed for that bill and a critical alert names it, because a person must
+      look at it.
+    Why: these totals are kept by triggers and were never re-checked, so a trigger bug would
+    leave a wrong number forever. Example: a bill's dishes add up to 55,000 IQD but its total
+    was saved as 50,000; the customer pays 50,000 and the business silently loses 5,000.
 
 
 
