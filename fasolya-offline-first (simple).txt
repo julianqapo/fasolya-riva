@@ -883,8 +883,8 @@ business type comes from the address, never from an input (CLAUDE.md section 1).
      report. Even if you only ever use one currency, you must choose it now. Every sale,
      payment and cost is saved in this currency; if you later accept another currency (for
      example US dollars), the app converts it into your base currency, so all your numbers
-     always add up. You cannot change it after your first sale or purchase, because all your
-     past numbers are saved in it (trg_currency_lock_base). Choose the currency you keep your
+     always add up. You cannot change it after you enter your first price, sale or purchase,
+     because all your numbers are saved in it (trg_currency_lock_base). Choose the currency you keep your
      accounts in."
   (The text goes into the sign-up page's four translation files and its help entry.)
   Why inside sign-up, not a page after it: if the business were created first and the currency
@@ -2650,6 +2650,31 @@ Product:
 
 PRIMARY KEY (id_business, id)
 
+Trigger:
+
+  trg_product_lock_fields (BEFORE UPDATE ON Product)
+    Fires: WHEN (OLD.unit IS DISTINCT FROM NEW.unit OR OLD.is_prepared IS DISTINCT FROM NEW.is_prepared)
+    -- LOCK BEFORE READ: FOR UPDATE on this row waits for any batch, prep cost or order line
+    -- being saved for it right now (their foreign keys hold it FOR KEY SHARE).
+    PERFORM 1 FROM Product WHERE id_business = NEW.id_business AND id = NEW.id FOR UPDATE;
+    IF EXISTS (SELECT 1 FROM product_finish    WHERE id_business = NEW.id_business AND id_product = NEW.id)
+    OR EXISTS (SELECT 1 FROM product_prep      WHERE id_business = NEW.id_business AND id_product = NEW.id)
+    OR EXISTS (SELECT 1 FROM reservation_order WHERE id_business = NEW.id_business AND id_product = NEW.id)
+    THEN
+      RAISE EXCEPTION 'product %.%: unit and prepared/finished cannot change once it has stock, a cost or a sale',
+        NEW.id_business, NEW.id
+        USING ERRCODE = 'check_violation',
+              DETAIL  = json_build_object('code','PRODUCT_LOCKED','table','product','id',NEW.id)::text,
+              HINT    = 'Create a new product and make this one inactive.';
+    END IF;
+    -- Why: every quantity of the product (stock, batches, movements, order lines) is in its
+    -- unit, and is_prepared decides whether a sale takes stock. Nothing recalculates them.
+    -- Example: chicken has 10 kg in stock at 12,000 IQD per kg; its unit is changed to g to
+    -- sell by the gram: the stock now reads 10 g, the price 12,000 per gram, and a 250 g
+    -- portion costs 3,000,000 IQD. A canned drink switched to "prepared" stops leaving
+    -- stock when sold; a dish switched to "finished" has no batch, so every sale is refused.
+    -- The name, menu section, price and is_active stay editable.
+
 --------
 
 product_price: (current price, ONE row per product — fast lookup, no sorting):
@@ -3866,8 +3891,12 @@ Triggers:
     OR EXISTS (SELECT 1 FROM expenditure             WHERE id_business = NEW.id_business)
     OR EXISTS (SELECT 1 FROM add_take_money          WHERE id_business = NEW.id_business)
     OR EXISTS (SELECT 1 FROM product_finish          WHERE id_business = NEW.id_business)
+    OR EXISTS (SELECT 1 FROM product_price           WHERE id_business = NEW.id_business)
+    OR EXISTS (SELECT 1 FROM product_prep            WHERE id_business = NEW.id_business)
+    OR EXISTS (SELECT 1 FROM reservation_order       WHERE id_business = NEW.id_business)
+    OR EXISTS (SELECT 1 FROM reservation_discount    WHERE id_business = NEW.id_business)
     THEN
-      RAISE EXCEPTION 'the base currency of business % cannot change once money has been recorded',
+      RAISE EXCEPTION 'the base currency of business % cannot change once a price, sale or purchase has been recorded',
         NEW.id_business USING ERRCODE = 'check_violation';
     END IF;
     -- BASE CURRENCY LOCK (LOCK BEFORE READ): this trigger locks the Business row FOR UPDATE
@@ -3881,6 +3910,38 @@ Triggers:
     -- the base currency of the moment it was saved. If base changed from IQD to
     -- USD, old rows would still hold IQD numbers but be read as USD, and every
     -- total would be wrong. Before any money row exists it can still be changed.
+    -- Prices, prep costs, order lines and bill discounts are in the base currency too, so
+    -- they also lock it (checked above). Example: the burger's price is 15,000 (IQD) and no
+    -- sale has happened yet; after a switch to USD the same 15000 means 15000 cents, so the
+    -- burger would cost $150. set_product_price, the product_prep write, place_order_line
+    -- and set_discount take the Business row FOR KEY SHARE first, like the money inserts.
+    -- (Replaced: only the four ledgers and batches were checked.)
+
+  trg_currency_lock_fields (BEFORE UPDATE ON currency)
+    Fires: WHEN (OLD.code IS DISTINCT FROM NEW.code OR OLD.decimal_places IS DISTINCT FROM NEW.decimal_places)
+    -- LOCK BEFORE READ: FOR UPDATE on this row waits for any row being saved in this
+    -- currency right now (its foreign key holds the currency FOR KEY SHARE).
+    PERFORM 1 FROM currency WHERE id_business = NEW.id_business AND id = NEW.id FOR UPDATE;
+    IF EXISTS (SELECT 1 FROM reservation_transaction WHERE id_business = NEW.id_business AND id_currency = NEW.id)
+    OR EXISTS (SELECT 1 FROM invoice_transaction     WHERE id_business = NEW.id_business AND id_currency = NEW.id)
+    OR EXISTS (SELECT 1 FROM expenditure             WHERE id_business = NEW.id_business AND id_currency = NEW.id)
+    OR EXISTS (SELECT 1 FROM add_take_money          WHERE id_business = NEW.id_business AND id_currency = NEW.id)
+    OR EXISTS (SELECT 1 FROM Invoice                 WHERE id_business = NEW.id_business AND id_currency = NEW.id)
+    OR EXISTS (SELECT 1 FROM exchange_rate           WHERE id_business = NEW.id_business
+                                                       AND NEW.id IN (id_currency_from, id_currency_to))
+    OR (OLD.is_base AND (the base lock's list above has any row))
+    THEN
+      RAISE EXCEPTION 'currency %.%: code and decimal places cannot change once it is used',
+        NEW.id_business, NEW.code
+        USING ERRCODE = 'check_violation',
+              DETAIL  = json_build_object('code','CURRENCY_LOCKED','table','currency','id',NEW.id)::text,
+              HINT    = 'Add a new currency instead.';
+    END IF;
+    -- Why: every amount in a currency is stored in its smallest unit, and decimal_places
+    -- says how big that unit is. Example: USD is changed from 2 decimal places to 0 because
+    -- "dollars have no cents"; a $50.00 payment stored as 5000 now reads $5,000 and the
+    -- dollar drawer jumps 100 times. The symbol and is_active stay editable; a currency that
+    -- nothing uses yet can still be changed or deleted.
 
   trg_currency_guard_delete (BEFORE DELETE)
     -- Two checks, both must pass:
@@ -4011,7 +4072,9 @@ ERROR LAYERS RULE (closed decision):
   TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE),
   PRODUCT_UNAVAILABLE (a removed or inactive product), PRICE_MISSING (no price set),
   COST_MISSING (a prepared product with no cost row; all three from place_order_line),
-  BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), NOT_FOUND (an
+  BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
+  and PRODUCT_LOCKED (a used currency's code or decimal places, a used product's unit or
+  prepared flag), NOT_FOUND (an
   id the caller sent is not in the caller's business, BUSINESS ISOLATION RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
