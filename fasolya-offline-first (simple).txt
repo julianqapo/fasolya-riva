@@ -420,8 +420,11 @@ WRITE-FLOW RULE:
     set_product_price(id_product, price)
                               → update (or first insert) the product's one product_price row,
                                 locked FOR UPDATE; the history row is written by its trigger.
-    set_exchange_rate(id_currency_from, id_currency_to, rate)
-                              → same pattern on exchange_rate; history by its trigger.
+    set_exchange_rate(id_currency, rate)
+                              → same pattern on exchange_rate; history by its trigger. The pair
+                                is always that currency → the base currency, read from the
+                                database (MINIMUM INPUT RULE): money rows only ever use rates
+                                to the base (EXCHANGE RATE RULE).
     Every function in this list: one transaction, the staff permission check first (the
     permission function next to access_permission), locks in the LOCK BEFORE READ order, a
     Log row with the staff member, and the DETAIL error codes (ERROR LAYERS RULE). Each runs
