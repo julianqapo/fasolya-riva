@@ -3,6 +3,7 @@
 --
 -- table_name:
 -- -id
+-- -id_business          (every table that belongs to a business; design notes: BUSINESS ISOLATION RULE)
 -- -id_parent_table      (foreign key: id_ + the table it points to)
 -- -field_name
 --
@@ -17,10 +18,12 @@
 --   Which pages / logic hooks / RPCs read or write it.
 --
 -- RELATIONSHIPS:
---   parent_table.id → this_table.id_parent_table   (one-to-many)
+--   parent_table(id_business, id) → this_table(id_business, id_parent_table)   (one-to-many)
+--   A link between two business tables always uses both columns (BUSINESS ISOLATION RULE).
 --
 -- FIELDS:
 --   id               (type) what it stores, where the value is used
+--   id_business      (bigint) the business this row belongs to
 --   id_parent_table  (type) ...
 --   field_name       (type) ...
 --
@@ -34,6 +37,7 @@
 --   Each constraint or business rule, with its why and an example of what breaks without it.
 
 CREATE TABLE table_name (
-  id bigint NOT NULL
+  id bigint NOT NULL,
+  id_business bigint NOT NULL
   -- ...
 );

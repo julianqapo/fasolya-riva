@@ -7,7 +7,10 @@
 -- PURPOSE:   what it does and why it is one function (one operation = one transaction).
 -- INPUTS:    each argument: what it means, allowed values.
 -- OUTPUT:    what it returns.
--- TABLES:    every table it reads or writes, and how.
+-- TABLES:    every table it reads or writes, and how. Every lock, read and write filters by
+--            id_business: from the login (staff, owner, local server), from p_id_business for
+--            a customer function or an internal job. An id not in that business raises
+--            NOT_FOUND (design notes: BUSINESS ISOLATION RULE).
 -- LOCKS:     every row it locks before reading (FOR UPDATE / unique / compare-and-set), in
 --            lock order. "none" only if it writes nothing that depends on another value.
 --            See LOCK BEFORE READ (CLAUDE.md section 2, rule 8).

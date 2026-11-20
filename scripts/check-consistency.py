@@ -6,7 +6,8 @@ Run automatically before every commit by .githooks/pre-commit, or by hand:
 Exit code 0 = all good, 1 = problems found (each one printed with what to fix).
 
 It catches mechanical drift only: edited migrations, references to rules that do not exist,
-sql/ files missing their header lines, tables in the wrong place. It cannot tell when two
+sql/ files missing their header lines, tables in the wrong place, tables without id_business.
+It cannot tell when two
 files say different things in meaning; that stays the job of CLAUDE.md section 11.
 """
 import re
@@ -92,10 +93,23 @@ def table_groups():
     return found
 
 
+def tables_without_business():
+    """Read the ONE list of tables that have no id_business: the 'NO ID_BUSINESS:' line of the
+    design notes' BUSINESS ISOLATION RULE, point 1."""
+    m = re.search(r"^\s*NO ID_BUSINESS:(.*)$", NOTES.read_text(encoding="utf-8"), re.M)
+    if not m:
+        problems.append("design notes: the 'NO ID_BUSINESS:' line is missing (BUSINESS ISOLATION "
+                        "RULE, point 1), so table files cannot be checked for id_business.")
+        return set()
+    return {name.strip().lower() for name in m.group(1).split(",") if name.strip()}
+
+
 def check_sql_files():
-    """Headers, the WHERE EACH TABLE EXISTS group, sql/INDEX.md and migration RUNS ON lines."""
+    """Headers, the WHERE EACH TABLE EXISTS group, id_business, sql/INDEX.md and migration
+    RUNS ON lines."""
     index = (ROOT / "sql" / "INDEX.md").read_text(encoding="utf-8")
     groups = table_groups()
+    no_business = tables_without_business()
     required = {
         "tables": ["EXISTS ON", "PURPOSE", "USED BY", "RELATIONSHIPS", "FIELDS", "TRIGGERS",
                    "FUNCTIONS", "RULES"],
@@ -130,6 +144,12 @@ def check_sql_files():
                 if listed and GROUPS.get(exists_on) not in listed:
                     problems.append(f"{rel}: 'EXISTS ON: {exists_on}' does not match its group in "
                                     f"WHERE EACH TABLE EXISTS.")
+                # a real column line in CREATE TABLE; header comment lines start with '--'
+                if name not in no_business and not re.search(r"(?m)^\s*id_business\s", text):
+                    problems.append(f"{rel}: table '{name}' has no id_business column. Every table "
+                                    f"that belongs to a business needs one (design notes, "
+                                    f"BUSINESS ISOLATION RULE); only the tables on its "
+                                    f"'NO ID_BUSINESS:' line may go without.")
 
 
 def main():

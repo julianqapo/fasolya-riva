@@ -162,7 +162,7 @@ WRITE-FLOW RULE:
          so it can write what its caller cannot. It takes id_business, id_staff and
          id_customer from the login (auth.jwt() / auth.uid()), never from its inputs, and
          limits every read and write to that id_business itself, because RLS does not apply
-         inside it.
+         inside it. Triggers and jobs do the same (BUSINESS ISOLATION RULE, below).
       4. These functions are owned by one role that bypasses RLS but does not own the tables:
          it may SELECT, INSERT and UPDATE them, and DELETE only on the SOFT-DELETE RULE's
          "may be hard-deleted" list, so even a function with a bug cannot hard-delete a bill
@@ -181,6 +181,61 @@ WRITE-FLOW RULE:
     0, and no permission check or Log row sees it.
     (Replaced: older lines gave logins INSERT, UPDATE and DELETE policies on every table and
     limited only the DELETE privilege; see the RLS section and the SOFT-DELETE RULE.)
+
+  BUSINESS ISOLATION RULE (closed decision, STRICT — no exceptions): a request made for one
+  business reads and changes only that business's rows. Nothing done for business A ever
+  reads, locks or changes a row of business B.
+    1. Every table that belongs to a business has an id_business column. The ONE list of
+       tables without one (scripts/check-consistency.py reads the next line and refuses any
+       other sql/tables/ file that has no id_business column):
+         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block
+       business_type and access_list are fixed lists shared by every business; Business is
+       the business itself; the four customer tables belong to the customer's own account,
+       not to a business. The migration tracking table (one per server) is added to that line
+       when its sql/tables/ file is written.
+    2. Every link between two business tables is a two-column foreign key:
+       (id_business, id_<table>) REFERENCES <table>(id_business, id). The database itself then
+       refuses a row of business A that points to a row of business B, even when a function
+       has a bug.
+    3. Every lock, read, sum, update and delete inside a function, trigger or job filters by
+       id_business (WHERE id_business = ... AND ..., SELECT ... FOR UPDATE included):
+         - a function called by a business's login (staff, owner, or the business's local
+           server) takes it from the login (auth.jwt()), never from its inputs, as the
+           RPC ONLY RULE says. If it also has an id_business input (e.g.
+           fn_discharge_join_tables, list_deleted_customers), the input must equal the
+           login's business, or it raises NOT_FOUND;
+         - a customer function takes it from its p_id_business input, the business the
+           customer is at (a customer login has no business of its own); point 5 limits
+           what it may change;
+         - a trigger takes it from the row it fires for (NEW.id_business / OLD.id_business);
+         - a job (reconciliation, snapshot, cleanup) takes it from its p_id_business input,
+           runs once per business, and is never granted to logins.
+       Every formula in this document is for ONE business, also where a short form leaves
+       id_business out (e.g. "SUM(amount_in_base_currency) WHERE type = 'debt'").
+    4. Every id a function receives (a bill, an order line, a product, an invoice, a row to
+       cancel) is looked up together with the caller's business. Not found there → RAISE with
+       DETAIL code NOT_FOUND, and nothing is saved (ERROR LAYERS RULE). The answer is the same
+       whether the id does not exist or belongs to another business.
+       Why the same answer: a different one would tell the caller that another business has a
+       bill or an invoice with that number.
+    5. A customer request (the customer app's cloud functions, CUSTOMER FROM LOGIN RULE)
+       changes only that customer's own rows: their joins, pending orders, chats and blocks,
+       at whichever business they are. It never changes a business's own records (bills,
+       order lines, payments, stock, menus, order tracking).
+    Why: on the cloud the same id belongs to many businesses. Every local server numbers its
+    rows from 1, and the rows it pushes keep their ids without moving the cloud's own counter,
+    so a cloud-mode business gets ids that other businesses already use. RLS does not apply
+    inside functions (RPC ONLY RULE), so nothing else catches a missing id_business. The
+    local server holds one business only, so the mistake never shows there.
+    Example: Riva's restaurant (hybrid) has a closed 85,000 IQD bill 412 on the cloud. Adam's
+    café (cloud mode) gets its own bill 412 and adds a 6,000 IQD coffee. A totals trigger that
+    adds up "the lines of bill 412" puts Riva's dinner on Adam's bill (91,000); an overpay
+    check that adds up "the payments on bill 412" sees Riva's 85,000 and refuses Adam's real
+    6,000 payment; a nightly job without id_business rebuilds Adam's drawer from every
+    business's cash.
+    How it is checked: scripts/check-consistency.py (point 1), and the SQL is tested on a
+    cloud database that holds two businesses using the same ids (CLAUDE.md, Build order
+    step 1).
 
   ATOMICITY — how the guarantee is actually met:
     Every trigger on a money table is a GUARD or a COMPUTE:
@@ -317,7 +372,8 @@ WRITE-FLOW RULE:
     permission function next to access_permission), locks in the LOCK BEFORE READ order, a
     Log row with the staff member, and the DETAIL error codes (ERROR LAYERS RULE). Each runs
     as the RPC ONLY RULE says: SECURITY DEFINER, with the business and the staff member taken
-    from the login.
+    from the login, and every id it receives checked against that business
+    (BUSINESS ISOLATION RULE, point 4).
     MISSING FUNCTION RULE: if a screen needs to change any table (money, stock, prices and
     rates, but also menus, products, tables, staff or bookings) and no function in this list
     does it, the function is added to this list first. The app never writes a table directly
@@ -532,12 +588,17 @@ WRITE-FLOW RULE:
                               before this call — close_bill does not assume
                               the bill is unpaid. It only settles whatever is
                               STILL outstanding at the moment it runs.
-                              One transaction that does ALL of:
-                                1. LOCK reservation row FOR UPDATE
+                              One transaction that does ALL of (v_biz = the login's business;
+                              every statement filters by it, BUSINESS ISOLATION RULE):
+                                1. LOCK the bill: SELECT ... FROM Reservation
+                                   WHERE id_business = v_biz AND id = ? FOR UPDATE.
+                                   Not found → NOT_FOUND.
                                 2. Compute remaining unpaid at this moment:
                                      remaining = final_total
                                                - SUM(amount_in_base_currency
-                                                     WHERE type IN ('payment','refund',
+                                                     WHERE id_business = v_biz
+                                                       AND id_reservation = ?
+                                                       AND type IN ('payment','refund',
                                                                     'write_off','debt'))
                                    If remaining <= 0 (bill was already fully
                                    settled by earlier payments), insert NOTHING.
@@ -554,7 +615,8 @@ WRITE-FLOW RULE:
                                    that would push paid above final_total.
                                 3. set Reservation.is_discharged = true, discharged_at = now()
                                 4. set all reservation_order.is_done = true
-                                   WHERE id_reservation = ? AND is_deleted = false
+                                   WHERE id_business = v_biz AND id_reservation = ?
+                                     AND is_deleted = false
                                    (deleted lines are not "done" — they were cancelled)
                                 5. join_table is NOT touched here, in either mode: it is CLOUD ONLY,
                                    and close_bill is the same function on both servers (WHERE EACH
@@ -726,8 +788,8 @@ business type comes from the address, never from an input (CLAUDE.md section 1).
         with Business.email (his Staff row has no email), and can set a POS username and
         password in settings to work offline. Every other staff row has is_admin = false.
      b. trg_business_create_invoice_counter: the invoice counter
-          INSERT INTO business_invoice_counter (id, counter) VALUES (NEW.id, 0)
-          ON CONFLICT (id) DO NOTHING
+          INSERT INTO business_invoice_counter (id, id_business, counter) VALUES (NEW.id, NEW.id, 0)
+          ON CONFLICT (id_business) DO NOTHING
         Why here: the counter exists the moment the business exists, so any code that reads
         it (dashboards, reconciliation, admin tools) never meets a missing row.
      c. trg_business_create_sync_state: the business_sync row (see business_sync below).
@@ -1857,8 +1919,8 @@ reservation_order:
 -id_customer (uuid, nullable. Customer.id of the registered customer who ordered from the app. NO FOREIGN KEY, see CUSTOMER ID RULE.)
   -- Nullable: lines added by staff have no customer (id_staff is set instead); only lines approved from the app have one.
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
--id_product_prep (nullable. FOREIGN KEY → product_prep.id. filled when the product is prepared, is_prepared=true)
--id_product_finish (nullable. FOREIGN KEY → product_finish.id. filled when the product is finished, is_prepared=false)
+-id_product_prep (nullable. FOREIGN KEY (id_business, id_product_prep) → product_prep(id_business, id). filled when the product is prepared, is_prepared=true)
+-id_product_finish (nullable. FOREIGN KEY (id_business, id_product_finish) → product_finish(id_business, id). filled when the product is finished, is_prepared=false)
 -parent_order_id (nullable. references reservation_order(id_business, id)
                   ON DELETE CASCADE. when FEFO/FIFO splits one order line
                   across multiple batches, the first row is the parent, rest
@@ -1893,7 +1955,7 @@ reservation_order:
               with is_deleted, when staff choose "Wasted": the item was opened, cooked or
               served, so its stock is not returned (WASTED LINE RULE). Reports use it to
               show what cancelled orders cost.)
--deleted_by_staff (nullable. FK → Staff. who cancelled the line. NULL if the
+-deleted_by_staff (nullable. FOREIGN KEY (id_business, deleted_by_staff) → Staff(id_business, id). who cancelled the line. NULL if the
                    system cancelled it.)
 -id_reservation_order_pending (nullable. The reservation_order_pending.id this line was
                    approved from. Set only on lines that came from an online order, and
@@ -2107,7 +2169,10 @@ customer from a table.
   fn_discharge_join_row(p_id_business, p_id_join_table) — cloud, the ONE place that ends a join.
   In one transaction it:
     1. sets is_discharged = true, discharged_at = now();
-    2. deletes every chat this customer is in, for both people (CUSTOMER CHAT RULE step 6);
+    2. deletes every chat this customer is in at this business (p_id_business), for both
+       people (CUSTOMER CHAT RULE step 6). Why only here: a customer only has chats where
+       they are seated, and a request for one business never touches another one's rows
+       (BUSINESS ISOLATION RULE);
     3. expires this customer's open gift wish on that bill if nobody has gifted it yet
        (GIFT WISH RULE step 5).
   Why one function: every way of leaving must do exactly the same cleanup; separate copies
@@ -2167,7 +2232,7 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      Why it lasts beyond the visit: blocking is for someone you do not want to hear from;
      if it ended with the bill, the same person could ask again on the next visit.
   6. DELETED WHEN EITHER CUSTOMER LEAVES — when a customer's join is discharged, every chat
-     they are in, with all its messages, is DELETED for good. The chat is deleted for BOTH
+     they are in at that business, with all its messages, is DELETED for good. The chat is deleted for BOTH
      people: it is one shared row, so neither of them can see it again.
      fn_discharge_join_row does this, and every way a join ends goes through it (LEAVING
      RULE, next to join_table):
@@ -2424,28 +2489,33 @@ their personal data erased everywhere; the money history stays correct.
        - On ALL their reservation_order_pending rows: delivery_phone and delivery_address
          replaced with the text '[erased]'.
        - customer_block rows where they are the blocker or the blocked: hard-deleted.
-       - Their finished delivery records in CLOUD-mode businesses: customer_order_tracking
-         delivery_phone and delivery_address replaced with '[erased]' (same as
-         erase_customer_delivery_data below).
        - Their Supabase login (auth user) is deleted, so they cannot log in again and the
          email is free for a new account.
      Why '[erased]' and not NULL: a delivery row must have a phone and an address (its CHECK);
      a fixed text keeps the rule true and shows nobody the real values.
-  2. HYBRID businesses: their customer_order_tracking rows live on the local server (the cloud
-     copy is read-only, SYNC LOCK GUARD), so the cloud cannot erase them. On its regular check
-     of the cloud (at least every hour, and after every reconnect), each local server calls
-     the cloud function list_deleted_customers(p_id_business): the ids of deleted customers who
-     still have a finished delivery record at this business whose phone or address is not
-     '[erased]' (read from the synced cloud copy). For each id it runs
-     erase_customer_delivery_data(p_id_customer) on its own database; the change syncs to the
-     cloud like any other write.
-     Why this way: no new table or field is needed; the list empties itself once every row is
-     erased, so an offline PC catches up when it reconnects, and an order that was still
-     active is erased on a later check, once finished.
-  3. erase_customer_delivery_data(p_id_customer) — on BOTH servers, the same file (WHERE EACH
-     TABLE EXISTS): replaces delivery_phone and delivery_address with '[erased]' on this
-     customer's FINISHED customer_order_tracking rows of this business. LOCKS: each tracking row
-     FOR UPDATE. System change: Log row with id_staff and id_customer NULL.
+  2. Delivery records (customer_order_tracking) are the business's own records, so the
+     customer's own request never changes them (BUSINESS ISOLATION RULE, point 5). Each
+     business erases them itself, at least once an hour, one business at a time:
+       - HYBRID: the rows live on the local server (the cloud copy is read-only, SYNC LOCK
+         GUARD). On its regular check of the cloud (at least every hour, and after every
+         reconnect), the local server calls the cloud function
+         list_deleted_customers(p_id_business), where p_id_business must be the server's own
+         business: the ids of deleted customers who still have a finished delivery record at
+         this business whose phone or address is not '[erased]' (read from the synced cloud
+         copy). For each id it runs erase_customer_delivery_data(p_id_business, p_id_customer)
+         on its own database; the change syncs to the cloud like any other write.
+       - CLOUD: the cloud's hourly job does the same for each cloud-mode business, one run per
+         business: the same list, then erase_customer_delivery_data on the cloud.
+     Why this way: one path for both modes, and no new table or field; the list empties itself
+     once every row is erased, so an offline PC catches up when it reconnects, and an order
+     that was still active is erased on a later check, once finished.
+     (Replaced: delete_customer_account erased cloud-mode businesses' delivery records itself,
+     at once. That was a customer request changing a business's records.)
+  3. erase_customer_delivery_data(p_id_business, p_id_customer) — on BOTH servers, the same
+     file (WHERE EACH TABLE EXISTS), internal (never granted to logins): replaces
+     delivery_phone and delivery_address with '[erased]' on this customer's FINISHED
+     customer_order_tracking rows of p_id_business. LOCKS: each tracking row FOR UPDATE.
+     System change: Log row with id_staff and id_customer NULL.
   4. Kept on purpose: bills, order lines, payments (only the customer's id, no personal data),
      and a business's own business_customer rows (a name and phone the staff typed themselves,
      e.g. for a debt; that is the business's record, not the customer's account).
@@ -3061,10 +3131,24 @@ UNIQUE (id_business, id_supplier, id_currency)
 --------
 One per business. Increased ONLY by fn_invoice_assign_number (INVOICE NUMBER RULE below).
 business_invoice_counter:
--id    = business.id (this table has exactly one row per business. It is named id, not id_business, because the sync needs an id column on every synced table: the enqueue trigger stores each row's id in sync_queue.record_id. This is the one exception to the id_business naming convention.)
+-id          (bigint, NOT NULL. Always equal to id_business (CHECK below). Every synced table
+              has an id column: the enqueue trigger stores it in sync_queue.record_id.)
+-id_business (bigint, NOT NULL. FOREIGN KEY → Business(id). The business whose invoices this
+              row numbers. One row per business.)
 -counter (bigint, the last used invoice number)
 
-PRIMARY KEY (id)
+PRIMARY KEY (id_business, id)
+UNIQUE (id_business)        -- one counter per business; fn_invoice_assign_number's ON CONFLICT uses it
+CHECK (id = id_business)
+  -- Why id equals the business id: the row is created on the cloud at registration and copied
+  -- to the local server. If it ever had to be created again (a manual restore), it gets the
+  -- same key on both servers, so the sync push updates the cloud's row instead of clashing
+  -- with it on UNIQUE (id_business) and stopping the business's sync.
+  -- Why id_business at all: every table that belongs to a business has one
+  -- (BUSINESS ISOLATION RULE). With it, the enqueue trigger, the SYNC LOCK GUARD and the
+  -- business check of apply_sync_batch treat this table like every other one, with no
+  -- special case.
+  -- (Replaced: an older version had only id = business.id, the one table without id_business.)
 
 Note: a row is created automatically by
 trg_business_create_invoice_counter (AFTER INSERT ON Business) with
@@ -3074,8 +3158,9 @@ issued (BUSINESS REGISTRATION RULE).
 
 INVOICE NUMBER RULE (closed decision): ONE writer, the trigger fn_invoice_assign_number.
   trg_invoice_assign_number BEFORE INSERT ON Invoice FOR EACH ROW → fn_invoice_assign_number:
-    INSERT INTO business_invoice_counter (id, counter) VALUES (NEW.id_business, 1)
-    ON CONFLICT (id) DO UPDATE SET counter = business_invoice_counter.counter + 1
+    INSERT INTO business_invoice_counter (id, id_business, counter)
+    VALUES (NEW.id_business, NEW.id_business, 1)
+    ON CONFLICT (id_business) DO UPDATE SET counter = business_invoice_counter.counter + 1
     RETURNING counter INTO NEW.inv_num;
   - One statement: it locks the counter row while adding 1 (LOCK BEFORE READ, one-statement
     form), so two invoices at the same second get 42 and 43, never both 42. If the counter
@@ -3215,10 +3300,11 @@ Triggers (two triggers, one function):
     for the whole batch at purchase, we still owe for what we sold/broke.
 
   Function body:
-    Resolve target from the row that fired (for movement-triggered calls,
-    join product_finish to find id_invoice and id_business).
+    Resolve target from the row that fired: target_biz = its id_business; target_invoice =
+    its id_invoice (for movement-triggered calls, the batch's id_invoice, read from
+    product_finish WHERE id_business = target_biz AND id = the movement's id_product_finish).
 
-    LOCK Invoice row FOR UPDATE.
+    LOCK Invoice row FOR UPDATE (WHERE id_business = target_biz AND id = target_invoice).
     v_total := ROUND((SELECT SUM(pf.quantity * pf.cost) FROM product_finish pf
                 WHERE pf.id_business = target_biz AND pf.id_invoice = target_invoice)
              − (SELECT COALESCE(SUM(m.quantity * pf.cost), 0)
@@ -3358,9 +3444,12 @@ Triggers:
       A — AFTER UPDATE ON Invoice WHEN (NEW.total IS DISTINCT FROM OLD.total)
       B — AFTER INSERT OR UPDATE OR DELETE ON invoice_discount
     Body:
-      LOCK Invoice row FOR UPDATE.
+      Target: target_biz and target_invoice = the id_business and the invoice id of the row
+              that fired (A: the Invoice row; B: the invoice_discount row, NEW or OLD).
+      LOCK Invoice row FOR UPDATE (WHERE id_business = target_biz AND id = target_invoice).
       read Invoice.total
-      read invoice_discount (type, value) for this invoice
+      read invoice_discount (type, value)
+        WHERE id_business = target_biz AND id_invoice = target_invoice
 
       v_final := discount_applied(total, discount)
       SELECT i.exchange_rate, ci.decimal_places, cb.decimal_places
@@ -3382,7 +3471,9 @@ Triggers:
   fn_invoice_recompute_amount_paid
     Fires: AFTER INSERT OR UPDATE OR DELETE ON invoice_transaction
     Body:
-      LOCK Invoice row FOR UPDATE.
+      Target: target_biz = COALESCE(NEW.id_business, OLD.id_business),
+              target_invoice = COALESCE(NEW.id_invoice, OLD.id_invoice).
+      LOCK Invoice row FOR UPDATE (WHERE id_business = target_biz AND id = target_invoice).
       read Invoice.final_total_base, Invoice.exchange_rate, Invoice.id_currency
       SELECT ci.decimal_places, cb.decimal_places
         INTO v_inv_dec, v_base_dec
@@ -3391,8 +3482,9 @@ Triggers:
         JOIN currency cb ON cb.id_business = i.id_business AND cb.is_base = true
         WHERE i.id_business = target_biz AND i.id = target_invoice;
 
-      v_paid_base := SUM(amount_in_base_currency) WHERE id_invoice = target
-                     AND type IN ('payment','refund','write_off')
+      v_paid_base := SUM(amount_in_base_currency) FROM invoice_transaction
+                     WHERE id_business = target_biz AND id_invoice = target_invoice
+                       AND type IN ('payment','refund','write_off')
 
       -- Display value in invoice smallest units. Derived from base using
       -- the invoice's locked rate AND both decimal places.
@@ -3864,7 +3956,8 @@ ERROR LAYERS RULE (closed decision):
   TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE),
   PRODUCT_UNAVAILABLE (a removed or inactive product), PRICE_MISSING (no price set),
   COST_MISSING (a prepared product with no cost row; all three from place_order_line),
-  BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields). A new
+  BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), NOT_FOUND (an
+  id the caller sent is not in the caller's business, BUSINESS ISOLATION RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
   get one when their file is written in sql/; until then the server shows a generic
@@ -4026,7 +4119,7 @@ ERROR LAYERS RULE (closed decision):
     - Tenant Isolation: SELECT policies must strictly enforce that `id_business = (auth.jwt() ->> 'id_business')::bigint`.
     - No write policies: logins get no INSERT, UPDATE or DELETE policy on any table, because they cannot write tables at all (RPC ONLY RULE). Who may change what is decided by the staff permission check inside each function, never by a policy.
       (Replaced: an older version gave logins INSERT, UPDATE and DELETE policies, so any staff login could change any row of its own business directly, with no function, no permission check and no Log row.)
-- Trigger Bypass: Database triggers and background cron jobs must execute with security definer privileges (`SECURITY DEFINER`) when performing cross-tenant reconciliations or automated snapshot calculations. These jobs are never granted to logins (RPC ONLY RULE). Why: a staff login that could call reconcile_business_summary with another business's id would make it write to that business.
+- Trigger Bypass: Database triggers and background cron jobs run with security definer privileges (`SECURITY DEFINER`) for reconciliations and snapshot calculations. The job runner calls each job once per business (p_id_business), and each run reads and writes only that business (BUSINESS ISOLATION RULE). These jobs are never granted to logins (RPC ONLY RULE). Why: a staff login that could call reconcile_business_summary with another business's id would make it write to that business.
 
 
 #############################################################################
@@ -4043,7 +4136,7 @@ ERROR LAYERS RULE (closed decision):
 -----------------------------------------------------------------------------
 - Function Name: `reconcile_product_inventory(p_id_business bigint)`
 - Logic:
-    - Calculates true active stock by summing `item_left` across all non-expired batches in `product_finish` for each product.
+    - Calculates true active stock by summing `item_left` across all non-expired batches in `product_finish` for each product of this business (every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE).
     - Overwrites `product.item_left` with the calculated true sum.
     - If a discrepancy is detected between `product.item_left` and the ledger sum, writes a `Log` row and a `system_error_log` row detailing the correction.
 
@@ -4055,7 +4148,9 @@ ERROR LAYERS RULE (closed decision):
     - Rebuilds financial cache values by querying the four source-of-truth money ledgers (`reservation_transaction`, `invoice_transaction`, `add_take_money`, `expenditure`):
         - Recalculates total balance, outstanding business debt, and customer debt totals from immutable ledgers.
         - Updates one business_summary row per (id_business, id_currency)
-  balance = COALESCE(SUM(reservation_transaction.amount), 0) WHERE type IN ('payment','refund','debt_payment','tip') AND payment_method = 'cash' AND id_currency = C
+  Every SUM below is for this business only: WHERE id_business = p_id_business AND ...
+  (BUSINESS ISOLATION RULE). C is one of this business's currencies.
+  balance =COALESCE(SUM(reservation_transaction.amount), 0) WHERE type IN ('payment','refund','debt_payment','tip') AND payment_method = 'cash' AND id_currency = C
           + COALESCE(SUM(add_take_money.amount), 0) WHERE id_currency = C
           - COALESCE(SUM(expenditure.amount), 0) WHERE payment_method = 'cash' AND id_currency = C
           - COALESCE(SUM(invoice_transaction.amount), 0) WHERE type IN ('payment','refund') AND payment_method = 'cash' AND id_currency = C
@@ -4065,7 +4160,7 @@ ERROR LAYERS RULE (closed decision):
   customer_debt (base-currency row only; 0 on every other row)
                = COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt'
                - COALESCE(SUM(reservation_transaction.amount_in_base_currency), 0) WHERE type = 'debt_payment'
-                 (all currencies)
+                 (all currencies of this business)
   -- must be identical to fn_business_summary_recompute. debt_payment is
   -- stored positive, so it is SUBTRACTED, never added.
   -- Why identical: if the two formulas differ, the nightly job "corrects" the
@@ -4076,7 +4171,8 @@ ERROR LAYERS RULE (closed decision):
 -----------------------------------------------------------------------------
 - Function Name: `reconcile_supplier_summaries(p_id_business bigint)`
 - Logic:
-    - Recalculates BOTH columns per supplier per currency, using exactly
+    - Recalculates BOTH columns per supplier per currency of this business (every SUM
+      WHERE id_business = p_id_business, BUSINESS ISOLATION RULE), using exactly
       the formulas in fn_supplier_summary_recompute:
         total_due_base = SUM(Invoice.final_total_base)
                        - SUM(invoice_transaction.amount_in_base_currency
@@ -4459,7 +4555,7 @@ RULE 2 — ONLY THE SOURCE OF TRUTH IS WRITABLE.
   to defend against. This is why sync has no merge logic, no conflict
   resolution, no last-writer-wins rule.
 
-SYNC CREDENTIAL RULE (closed decision, do not re-open as an issue): the local server pushes to the cloud as the logged-in business account (a dedicated sync account of that business, not a staff login), and NEVER holds the Supabase service role key, the secret key or the database owner password. The account's JWT carries the id_business claim. Like every login, the sync account cannot write a table directly (RPC ONLY RULE). Because a sync push must run with triggers off (see SYNC PUSH SESSION RULE) and a logged-in account cannot change session_replication_role, pushes go through the cloud function apply_sync_batch(), which runs as SECURITY DEFINER and refuses every login that is not a sync account. RLS does not apply inside that function, so it checks isolation itself: every row's business must equal the JWT's id_business claim (for business_invoice_counter: its id), otherwise the whole batch is rejected and nothing is written. (Replaced: an older version also gave sync accounts INSERT and UPDATE policies on every synced table, which let the sync login write tables directly.) A dedicated sync account is used so that changes to staff permissions never break sync. Revoking that account stops sync for that business only. When the cloud rejects the sync account's token (expired or revoked), the local server shows the owner a banner on the local screens: "Cloud sync needs you to log in again". Why: both syncs (sync_queue and system_error_log) use this same login, so an error log about it can never reach the cloud; the only place anyone can see the problem is the local screen. During build, test that the function can set session_replication_role on the hosted database.
+SYNC CREDENTIAL RULE (closed decision, do not re-open as an issue): the local server pushes to the cloud as the logged-in business account (a dedicated sync account of that business, not a staff login), and NEVER holds the Supabase service role key, the secret key or the database owner password. The account's JWT carries the id_business claim. Like every login, the sync account cannot write a table directly (RPC ONLY RULE). Because a sync push must run with triggers off (see SYNC PUSH SESSION RULE) and a logged-in account cannot change session_replication_role, pushes go through the cloud function apply_sync_batch(), which runs as SECURITY DEFINER and refuses every login that is not a sync account. RLS does not apply inside that function, so it checks isolation itself: every row's id_business must equal the JWT's id_business claim, otherwise the whole batch is rejected and nothing is written. (Replaced: an older version also gave sync accounts INSERT and UPDATE policies on every synced table, which let the sync login write tables directly.) A dedicated sync account is used so that changes to staff permissions never break sync. Revoking that account stops sync for that business only. When the cloud rejects the sync account's token (expired or revoked), the local server shows the owner a banner on the local screens: "Cloud sync needs you to log in again". Why: both syncs (sync_queue and system_error_log) use this same login, so an error log about it can never reach the cloud; the only place anyone can see the problem is the local screen. During build, test that the function can set session_replication_role on the hosted database.
 
 SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is queued (LISTEN/NOTIFY) and also on a 30 second timer. It sends up to 200 queued rows per call, ordered by queue id. After a batch succeeds, it sends the next batch straight away, without waiting for the timer, until no row is due (the queue is empty, or the oldest row is waiting for its retry time); only then does it go back to sleep. Why: after an internet outage thousands of rows can be waiting. With one batch per 30 seconds, 100,000 rows would take about 4 hours, and during that time the cloud dashboard and customer app show old data and the stale-queue alert fires although nothing is wrong. Back to back, they take minutes. Batches stay at 200 rows so each cloud transaction stays short.
   ORDER: the worker always starts from the OLDEST unfinished row of the business ('pending' or 'in_progress'). If that row's next_attempt_at is still in the future, the worker waits; it never skips ahead to a later row. The batch is that row plus the rows right after it. Why: every change to a row is queued as a full copy of that row. If a newer copy were applied first and an older one second, the cloud would go back in time, e.g. a closed bill would become open again.
@@ -4870,8 +4966,6 @@ Every table in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this trigger
     - every table outside group 1 (e.g. join_table, reservation_order_pending, the customer
       chat tables, system_error_log): the cloud must write them, and they do not get
       this trigger
-  For business_invoice_counter the business id is the row's id column, not
-  id_business, so its trigger reads id instead.
 
 SYNC BARRIER (state machine for a mode switch from hybrid to cloud, the only time lockdown is used):
 fn_block_on_lockdown (BEFORE INSERT/UPDATE/DELETE on every table in group 1, BOTH, SYNCED of WHERE EACH TABLE EXISTS, and called at the top of every write function; on both servers) raises BUSINESS_CLOSED when Business.closed_at is set (CLOSED BUSINESS RULE), on both servers. On the local server it also raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud' OR business_sync.is_replaced = true; the second condition keeps the local server read-only forever once a switch has finished, the third once a newer server replaced it (code SERVER_REPLACED, ONE ACTIVE SERVER RULE). On the cloud (app.origin = 'cloud') it skips those three checks and takes no lock.
@@ -4971,8 +5065,8 @@ The sync worker keeps a fixed list of append-only tables and picks the policy fr
 
 PRIMARY KEY RULE FOR SYNC (closed decision, do not re-open as an issue):
 1. Every synced table has a column named id, because the enqueue trigger stores it as sync_queue.record_id.
-2. Every synced table has an id_business column, EXCEPT business_invoice_counter, where id = business.id (one row per business). For that table the enqueue trigger and the order lock use id as the business id.
-3. The ON CONFLICT target of every push (and the WHERE of every pushed delete) is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), business_invoice_counter uses (id), monthly_business_summary_snapshot uses (id_business, id_currency, period_month), and Log, the only partitioned table (PARTITIONING RULE), uses (id_business, id, created_at).
+2. Every synced table has an id_business column, with no exception (BUSINESS ISOLATION RULE). (Replaced: business_invoice_counter was the one exception, with id = business.id and no id_business, so the enqueue trigger, the SYNC LOCK GUARD and apply_sync_batch each needed a special case for it. It now has id_business like every other table.)
+3. The ON CONFLICT target of every push (and the WHERE of every pushed delete) is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), monthly_business_summary_snapshot uses (id_business, id_currency, period_month), and Log, the only partitioned table (PARTITIONING RULE), uses (id_business, id, created_at).
 4. Synced tables never use GENERATED columns (GENERATED ALWAYS AS ...) or GENERATED ALWAYS AS IDENTITY. Ids are bigserial; calculated values are filled by triggers.
    Why: the push inserts the full row copy, including every column. Postgres refuses an INSERT that sets a GENERATED column, so the push would fail forever on that table.
 5. Any new synced table must follow these rules.
@@ -5078,12 +5172,12 @@ Every table of group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this AFTER I
     -- was already pushed. The lock is released automatically at commit.
     -- on DELETE there is no NEW, so the payload is the deleted row (OLD)
     v_row := CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;
-  PERFORM pg_advisory_xact_lock(COALESCE((v_row->>'id_business')::bigint, (v_row->>'id')::bigint));
+  PERFORM pg_advisory_xact_lock((v_row->>'id_business')::bigint);
 
     INSERT INTO sync_queue (id_business, table_name, record_id,
                             op, payload, next_attempt_at)
     VALUES (
-      COALESCE((v_row->>'id_business')::bigint, (v_row->>'id')::bigint), TG_TABLE_NAME, (v_row->>'id')::bigint,
+      (v_row->>'id_business')::bigint, TG_TABLE_NAME, (v_row->>'id')::bigint,
       CASE WHEN TG_OP = 'DELETE' THEN 'delete' ELSE 'upsert' END, v_row, now()
     );
     RETURN NULL;
@@ -5135,37 +5229,44 @@ Trigger A — fn_reservation_recompute_totals
   -- WHEN guard prevents wasted recomputes when is_done / is_printed / note
   -- flips — those don't affect money. is_deleted IS included because flipping
   -- it changes which rows count.
-  Target = COALESCE(NEW.id_reservation, OLD.id_reservation),
-           COALESCE(NEW.id_business,    OLD.id_business).
+  Target: target_biz = COALESCE(NEW.id_business, OLD.id_business),
+          target_res = COALESCE(NEW.id_reservation, OLD.id_reservation).
+  Every statement below filters by target_biz too (BUSINESS ISOLATION RULE).
 
-  LOCK Reservation row FOR UPDATE.        -- serializes concurrent order inserts
+  PERFORM 1 FROM Reservation WHERE id_business = target_biz AND id = target_res FOR UPDATE;
+                                          -- serializes concurrent order inserts
   v_total := ROUND(SUM(quantity * price_sell)) FROM reservation_order
-             WHERE id_reservation = target AND is_deleted = false
+             WHERE id_business = target_biz AND id_reservation = target_res
+               AND is_deleted = false
   v_cost  := ROUND(SUM(quantity * price_buy))  FROM reservation_order
-             WHERE id_reservation = target AND is_deleted = false
+             WHERE id_business = target_biz AND id_reservation = target_res
+               AND is_deleted = false
   -- Why ROUND: quantity is a decimal and money is a whole number in the smallest
   -- unit, so a line can produce a fraction (0.333 kg × 12,500 = 4,162.5). The sum
   -- is rounded once, so line fractions do not add up to a different total.
 
-  read reservation_discount (type, value) for target
+  read reservation_discount (type, value)
+    WHERE id_business = target_biz AND id_reservation = target_res
   v_final := discount_applied(v_total, discount)
   UPDATE Reservation
      SET total = v_total, final_total = v_final,
          profit = v_total - v_cost, final_profit = v_final - v_cost
-   WHERE id_reservation = target
+   WHERE id_business = target_biz AND id = target_res
 
 Trigger B — fn_reservation_recompute_discount
   Fires: AFTER INSERT OR UPDATE OR DELETE ON reservation_discount FOR EACH ROW
-  Target = COALESCE(NEW.id_reservation, OLD.id_reservation).
+  Target: target_biz = COALESCE(NEW.id_business, OLD.id_business),
+          target_res = COALESCE(NEW.id_reservation, OLD.id_reservation).
 
-  LOCK Reservation row FOR UPDATE.
-  read Reservation.total, Reservation.profit for target
+  SELECT total, profit FROM Reservation
+   WHERE id_business = target_biz AND id = target_res FOR UPDATE;
   v_cost  := total - profit
-  read reservation_discount (type, value) for target
+  read reservation_discount (type, value)
+    WHERE id_business = target_biz AND id_reservation = target_res
   v_final := discount_applied(total, discount)
   UPDATE Reservation
      SET final_total = v_final, final_profit = v_final - v_cost
-   WHERE id_reservation = target
+   WHERE id_business = target_biz AND id = target_res
 
 Trigger B-guard — fn_reservation_discount_guard
   Fires: BEFORE INSERT OR UPDATE OR DELETE ON reservation_discount FOR EACH ROW
@@ -5394,8 +5495,11 @@ trg_reservation_transaction_fill_base). Otherwise it reads NULL.
 
 EFFECTIVE VALUES: for a cancellation row (id_reversed_transaction set), each overpay
 trigger reads the type, the bill / invoice / customer and the amount from the ORIGINAL row
-itself: v_type = original.type, v_amount_base = original.amount_in_base_currency × -1. For a
-normal row: v_type = NEW.type, v_amount_base = NEW.amount_in_base_currency. Same pattern as
+itself, found WHERE id_business = NEW.id_business AND id = NEW.id_reversed_transaction:
+v_type = original.type, v_reservation / v_invoice = original.id_reservation /
+original.id_invoice, v_amount_base = original.amount_in_base_currency × -1. For a normal row:
+v_type = NEW.type, v_reservation / v_invoice = NEW.id_reservation / NEW.id_invoice,
+v_amount_base = NEW.amount_in_base_currency. Same pattern as
 trg_reservation_transaction_block_on_discharged, so the result never depends on whether the
 reversal trigger has already run.
 
@@ -5412,10 +5516,11 @@ the money back).
 BEFORE INSERT on reservation_transaction,
 if v_type IN ('payment','refund','write_off','debt') AND v_amount_base > 0:
 
-  LOCK reservation row FOR UPDATE
+  LOCK the bill FOR UPDATE: WHERE id_business = NEW.id_business AND id = v_reservation
 
   unpaid_now = final_total - COALESCE(SUM(amount_in_base_currency), 0)
-               WHERE id_reservation = NEW.id_reservation
+               WHERE id_business = NEW.id_business
+               AND id_reservation = v_reservation
                AND type IN ('payment','refund','write_off','debt')
 
   IF v_amount_base > unpaid_now
@@ -5426,12 +5531,13 @@ if v_type IN ('payment','refund','write_off','debt') AND v_amount_base > 0:
 BEFORE INSERT on invoice_transaction,
 if v_type IN ('payment','refund','write_off') AND v_amount_base > 0:
 
-  LOCK invoice row FOR UPDATE
+  LOCK the invoice FOR UPDATE: WHERE id_business = NEW.id_business AND id = v_invoice
 
   -- Compare in BASE currency. final_total_base is base, amount_in_base_currency
   -- is base — exact regardless of which currency the customer hands over.
   unpaid_now = final_total_base - COALESCE(SUM(amount_in_base_currency), 0)
-               WHERE id_invoice = NEW.id_invoice
+               WHERE id_business = NEW.id_business
+               AND id_invoice = v_invoice
                AND type IN ('payment','refund','write_off')
 
   IF v_amount_base > unpaid_now
@@ -5445,12 +5551,13 @@ if v_type = 'debt_payment' AND v_amount_base > 0:
   --  'debt' row can never be cancelled: debts exist only on closed bills, and
   --  trg_reservation_transaction_block_on_discharged blocks it.)
 
-  LOCK business_customer row FOR UPDATE
+  LOCK the customer FOR UPDATE:
+    WHERE id_business = NEW.id_business AND id = NEW.id_business_customer
 
   total_debt =
-    ( SUM(amount_in_base_currency) WHERE type='debt'
+    ( SUM(amount_in_base_currency) WHERE id_business = NEW.id_business AND type='debt'
         AND id_business_customer = NEW.id_business_customer )
-  - ( SUM(amount_in_base_currency) WHERE type='debt_payment'
+  - ( SUM(amount_in_base_currency) WHERE id_business = NEW.id_business AND type='debt_payment'
         AND id_business_customer = NEW.id_business_customer )
 
   IF v_amount_base > total_debt
@@ -5742,7 +5849,7 @@ Bill display:
   - Only ACTIVE lines count — deleted lines are excluded so the customer
     never sees a line they cancelled.
   - Combine by: SELECT SUM(quantity) FROM reservation_order
-                 WHERE id_reservation = ? AND id_product = ?
+                 WHERE id_business = ? AND id_reservation = ? AND id_product = ?
                    AND is_deleted = false
                  GROUP BY id_product.
 

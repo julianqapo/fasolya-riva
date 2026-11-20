@@ -209,8 +209,9 @@ app/
 Every table exists on both servers, on the cloud only, or on the local server only. The one list
 is in the design notes, WHERE EACH TABLE EXISTS. Every table, function, trigger and RLS policy
 that exists on both is the **same** on both: one file, never two versions, and correct on its
-own on both (it never relies on the local server's business lock; rule 8). All business logic
-lives in Postgres (section 4). Choose the least complex approach. If a requirement is unclear, ask.
+own on both (it never relies on the local server's business lock, rule 8, nor on the local
+database holding only one business, rule 9). All business logic lives in Postgres (section 4).
+Choose the least complex approach. If a requirement is unclear, ask.
 
 ### Two modes (per business, `Business.sync_type`)
 
@@ -344,6 +345,21 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
    Why: without it, two actions at the same second both act on the old value: two cashiers
    sell the last can, a refund lands on a closing bill, an order is marked "done" twice.
    Full rule: design notes, LOCK BEFORE READ RULE.
+9. **BUSINESS ISOLATION — strict, no exceptions.** A request made for one business reads and
+   changes only that business's rows: nothing done for business A ever touches business B.
+   - Every table that belongs to a business has `id_business`. The few global tables are
+     listed in the rule; the commit check refuses any other table file without it.
+   - Every link between two business tables is a two-column foreign key `(id_business, id_x)`.
+   - Every lock, read and write in a function, trigger or job filters by `id_business`. A
+     staff, owner or local-server request takes it from its login, never from an input; a
+     trigger from its own row; a job from its `p_id_business`. An id that is not in that
+     business raises `NOT_FOUND`.
+   - A customer request changes only that customer's own rows (joins, pending orders, chats,
+     blocks), never a business's records.
+   Why: on the cloud the same id belongs to many businesses (every local server numbers from
+   1), and RLS does not apply inside functions, so one missing `id_business` mixes businesses:
+   Adam's bill 412 would add up Riva's bill 412.
+   Full rule: design notes, BUSINESS ISOLATION RULE.
 
 ### Installation and pairing
 
@@ -400,7 +416,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 
 ### Build order
 
-1. SQL, tested on native Postgres and on Supabase.
+1. SQL, tested on native Postgres and on Supabase, with two businesses that use the same ids
+   (rule 9: with one business, a missing `id_business` never shows).
 2. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast.
 3. Staff app, with `LocalServerAdapter` and `SupabaseAdapter` (including hybrid view-only mode).
 4. Customer app.
@@ -730,8 +747,9 @@ How, every time:
    files you updated, and anything you could not check.
 5. **The automatic check is a floor, not the rule.** `scripts/check-consistency.py` (section 0)
    refuses a commit with an edited migration, a reference to a rule that does not exist, a `sql/`
-   file without its header lines or `sql/INDEX.md` line, or a table outside WHERE EACH TABLE
-   EXISTS. It cannot see two files that say different things in meaning; steps 1–4 are the
+   file without its header lines or `sql/INDEX.md` line, a table outside WHERE EACH TABLE
+   EXISTS, or a table file without `id_business` that is not on the BUSINESS ISOLATION RULE's
+   list. It cannot see two files that say different things in meaning; steps 1–4 are the
    only guard for that.
 
 One change updates **everything** it affects, in the same commit:
@@ -758,6 +776,9 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       `EXISTS ON` line, its migrations' `RUNS ON` line and `sql/INDEX.md` say the same group.
 - [ ] Every insert/update that depends on another value locks it first (LOCK BEFORE READ), and
       its file's `LOCKS:` line says what it locks.
+- [ ] Every table that belongs to a business has `id_business`, every link is
+      `(id_business, id_x)`, and every lock, read and write filters by `id_business`
+      (BUSINESS ISOLATION, rule 9).
 - [ ] Logic, view and style are still in separate files; views have no data access.
 - [ ] Services used only through interfaces + `useServices()`.
 - [ ] Desktop, tablet and phone views all updated and checked; LTR and RTL both work.
