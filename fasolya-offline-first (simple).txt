@@ -1204,7 +1204,7 @@ Trigger:
 ------
 
 
-monthly_business_summary_snapshot, On the 1st of every month, the past month will be calculated and taken a snapshot that does not change (or it could change by trigger function), or could be calculated as they order by trigger.
+monthly_business_summary_snapshot, On the 1st of every month, the past month is calculated once from the ledger rows created before the month boundary and saved as a snapshot that never changes (Periodic Data Snapshots: "How it is calculated", "Locked Periods"). (Replaced: an older line left open whether it could change by trigger.)
 Never deleted: a business is closed, not deleted, and keeps its snapshots (CLOSED BUSINESS RULE). (Replaced: an older line said they are deleted with the account.)
 monthly_business_summary_snapshot:
 -id
@@ -4510,6 +4510,8 @@ ERROR LAYERS RULE (closed decision):
 - Purpose: keep one pre-calculated summary per month (monthly_business_summary_snapshot) so dashboards load instantly without adding up the whole ledger.
 - Only MONTHLY snapshots exist. (Weekly and yearly snapshots were removed by the owner; a year's figures are the sum of its 12 monthly snapshots.)
 - Execution: generated on the 1st of every month for the month that just ended, in each business's own time zone (Business.timezone), by the same hourly job as the daily reconciliation. Why: otherwise sales just after local midnight land in the wrong month.
+- How it is calculated: from the ledger rows created BEFORE local midnight on the 1st (the month boundary), never by copying the live business_summary when the job happens to run. balance, tips and customer_debt use the formulas of reconcile_business_summary limited to created_at < boundary; debt (supplier) uses the invoices and supplier payments created before the boundary.
+  Why: the job runs some time after midnight, and the live totals already include what happened since. Example: the drawer holds 1,200,000 IQD at 23:59 on 31 October; a table pays 85,000 cash at 00:20; a copy taken at 00:45 would save 1,285,000 as October's closing figure, and the locked month would stay wrong for good.
 - Locked Periods: once a month's snapshot is generated, that month's figures are final. Any late correction is recorded in the current month's ledger, never by changing the old month.
 
 
