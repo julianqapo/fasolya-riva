@@ -294,7 +294,7 @@ WRITE-FLOW RULE:
       - GUARD triggers RAISE EXCEPTION on any violation (overpay, wrong
         currency conversion, deleting a ledger row, a closed bill that no
         longer balances, un-deleting an order line, insufficient balance, etc.).
-      - COMPUTE triggers (fn_reservation_recompute_totals,
+      - COMPUTE triggers (fn_reservation_apply_line,
         fn_business_summary_recompute, fn_invoice_recompute_*, etc.) never
         RAISE for business logic — they only recompute derived caches.
         They CAN raise on a real bug (FK violation, missing row) — that is
@@ -464,7 +464,7 @@ WRITE-FLOW RULE:
                                 the batch staff choose. Only a purchased batch
                                 (source = 'purchase'); otherwise refused.
                                 Why a chosen batch: the money comes back on THAT batch's
-                                supplier invoice (fn_invoice_recompute_total).
+                                supplier invoice (fn_invoice_apply_stock).
     record_write_off(id_product_finish, quantity, note)
                               → insert product_finish_movement (type='write_off') on the batch
                                 staff choose; the screen lists the product's batches with their
@@ -501,8 +501,8 @@ WRITE-FLOW RULE:
                                 "put back" into "wasted" without moving stock).
                                 (trg_reservation_order_soft_delete reverses the sold
                                 movement, and for a wasted line records the damage;
-                                fn_reservation_recompute_totals recomputes the
-                                totals and fn_reservation_set_is_paid the paid flag,
+                                fn_reservation_apply_line subtracts the line from
+                                the totals and fn_reservation_set_is_paid the paid flag,
                                 automatically.
                                 WASTED LINE RULE (closed decision): staff choose when they
                                 cancel. "Put back in stock" (is_wasted = false): the item was
@@ -608,8 +608,9 @@ WRITE-FLOW RULE:
                               status can be set to 'approved'.
                               When called by staff directly: sets id_staff, id_customer stays NULL.
                               HARD FAIL on insufficient stock: if the sum of available item_left
-                              across the product's batches (expired ones included) is less than the requested
-                              quantity, raises 'insufficient stock for product %: requested %,
+                              across the product's batches (expired ones included), counted as
+                              COALESCE(SUM(item_left), 0) so a product with no stock left is 0,
+                              is less than the requested quantity, raises 'insufficient stock for product %: requested %,
                               available %' and the entire order line rolls back. No reservation_order
                               row, no product_finish_movement row, no item_left change. Staff must
                               reduce the quantity or receive a new batch. Full decision in the
@@ -679,13 +680,19 @@ WRITE-FLOW RULE:
                                 1. LOCK the bill: SELECT ... FROM Reservation
                                    WHERE id_business = v_biz AND id = ? FOR UPDATE.
                                    Not found → NOT_FOUND.
-                                2. Compute remaining unpaid at this moment:
-                                     remaining = final_total
-                                               - SUM(amount_in_base_currency
-                                                     WHERE id_business = v_biz
-                                                       AND id_reservation = ?
-                                                       AND type IN ('payment','refund',
-                                                                    'write_off','debt'))
+                                2. Compute remaining unpaid at this moment, from the bill
+                                   row locked in step 1:
+                                     remaining = Reservation.final_total - Reservation.paid
+                                   (paid is SUM of its 'payment', 'refund', 'write_off' and
+                                   'debt' rows, kept by fn_reservation_recompute_paid; both
+                                   are NOT NULL, default 0.)
+                                   Why from the row and not a new SUM: a bill nobody has
+                                   paid yet (the normal case at closing) has no payment
+                                   row, and a SUM of no rows is empty, not 0, so remaining
+                                   would be empty. Example: table 5's bill
+                                   (reservation.final_total 65,000, no reservation_transaction
+                                   row yet) gives remaining 65,000, not empty. (Replaced:
+                                   remaining = final_total - SUM(amount_in_base_currency ...).)
                                    If remaining <= 0 (bill was already fully
                                    settled by earlier payments), insert NOTHING.
                                    Otherwise insert reservation_transaction
@@ -1393,13 +1400,25 @@ Reservation:
 -id_place        (nullable. NULL = the bill has no place: takeaway, delivery, or a business
                              type without tables, e.g. a retailer's checkout. The kind of order is
                              always read from order_type, never guessed from this field.)
--total         (derived cache. written ONLY by fn_reservation_recompute_totals trigger.
-                truth = ROUND(SUM(reservation_order.quantity * price_sell)) for this reservation)
--final_total   (derived cache. written ONLY by fn_reservation_recompute_totals and
+-total         (bigint cache, BASE currency, NOT NULL, default 0. written ONLY by fn_reservation_apply_line:
+                + ROUND(quantity * price_sell) when a reservation_order row is added,
+                − the same amount when that row is cancelled (is_deleted false → true).
+                truth = SUM of ROUND(quantity * price_sell) of the bill's active lines, 0 with none)
+-final_total   (bigint cache, BASE currency, NOT NULL, default 0. written ONLY by fn_reservation_apply_line and
                 fn_reservation_recompute_discount triggers.
                 truth = discount_applied(total, reservation_discount) — see DISCOUNT CALCULATION section)
--profit        (derived cache. truth = total - ROUND(SUM(reservation_order.quantity * price_buy)))
--final_profit  (derived cache. truth = final_total - ROUND(SUM(reservation_order.quantity * price_buy)))
+-profit        (bigint cache, BASE currency, NOT NULL, default 0. written ONLY by fn_reservation_apply_line,
+                the same way as total, with ROUND(quantity * price_sell) − ROUND(quantity * price_buy) per line.
+                truth = total − SUM of ROUND(quantity * price_buy) of the active lines)
+-final_profit  (bigint cache, BASE currency, NOT NULL, default 0. truth = final_total − the same cost)
+  -- Why NOT NULL, default 0, and add / subtract per line: a new bill starts at 0, and a
+  -- money check that compares with an empty value gets no answer and lets the action
+  -- through. Example: table 4's only line, a 25,000 shisha (reservation_order.quantity 1,
+  -- price_sell 25,000), is paid (reservation.paid 25,000), then cancelled. Subtracting it
+  -- leaves reservation.final_total at 0, so the closing check sees paid 25,000 > 0 and
+  -- refuses until the money is refunded. (Replaced: these columns had no default, and the
+  -- trigger added up every active line again on each change; with no active line left the
+  -- sum was empty, not 0, and the overpay and closed-bill checks let everything through.)
 -created_at
 -updated_at (check when was the last order but not as reliable as checking the actual order)
 -discharged_at
@@ -2199,7 +2218,7 @@ Triggers:
 
     -- Each reversal INSERT fires fn_product_finish_apply_movement which
     -- restores product_finish.item_left, cascading to
-    -- fn_product_recompute_item_left to restore product.item_left. For a
+    -- fn_product_apply_item_left to restore product.item_left. For a
     -- wasted line the damaged movement then takes the same quantity out again,
     -- so the batch ends where it was; it can never go below zero.
 
@@ -2779,10 +2798,11 @@ Product:
   -- its unit: "2" chickpeas could be 2 kg one evening and "2000" the next if someone
   -- thinks in grams. A fixed list (not free text) stops "kg", "Kg" and "kilo" from
   -- becoming three different units.
--item_left (NUMERIC(14,3) cache, in unit. NEVER written by the app.
+-item_left (NUMERIC(14,3) cache, in unit, NOT NULL, default 0. NEVER written by the app.
             truth = SUM(product_finish.item_left) WHERE id_product = this (every batch,
-                    expired or not: EXPIRED STOCK RULE).
-            Written ONLY by fn_product_recompute_item_left.
+                    expired or not: EXPIRED STOCK RULE), 0 with no batch.
+            Written ONLY by fn_product_apply_item_left, which adds each batch's change.
+            A prepared product (is_prepared = true) has no batch and stays 0.
             If the trigger fails, the daily reconcile_product_inventory cron repairs it.)
   EXPIRED STOCK RULE (closed decision): an expired batch stays in stock until staff record it
   as written off or damaged (record_write_off, record_damage). Nothing removes it by itself;
@@ -2956,8 +2976,8 @@ product_finish  (one row per batch. batch is either purchased from supplier or p
             source='production' → = cost (already base smallest units)
             Written ONLY by fn_product_finish_set_cost_base (BEFORE INSERT).
             Consumed by reservation_order.price_buy and Invoice.total_base.)
--expiry_date (date, nullable. Can be corrected after saving; the product's stock
-              recalculates through fn_product_recompute_item_left.)
+-expiry_date (date, nullable. Can be corrected after saving; it changes which batch
+              sales take first, never the stock count (product.item_left).)
 
 
 PRIMARY KEY (id_business, id)
@@ -3134,8 +3154,8 @@ Who writes it:
 How it flows:
   movement INSERT/UPDATE/DELETE
     → fn_product_finish_apply_movement   (updates product_finish.item_left)
-      → fn_product_recompute_item_left   (cascade: product.item_left)
-    → fn_invoice_recompute_total         (only WHEN type='returned_to_supplier')
+      → fn_product_apply_item_left   (cascade: product.item_left)
+    → fn_invoice_apply_stock             (only WHEN type='returned_to_supplier')
       → fn_invoice_recompute_final_total (WHEN Invoice.total changed)
         → fn_supplier_summary_recompute  (WHEN Invoice.final_total or amount_paid changed)
           → fn_business_summary_recompute(WHEN total_due changed)
@@ -3220,7 +3240,7 @@ fn_product_finish_apply_movement
 
   UPDATE product_finish SET item_left = v_left
     WHERE id_business = target_biz AND id = target_batch
-  -- fires fn_product_recompute_item_left below.
+  -- fires fn_product_apply_item_left below.
 
   Why LOCK: two concurrent sales from the same batch would each read a
   stale SUM and one would overwrite the other's item_left.
@@ -3233,33 +3253,33 @@ fn_product_finish_apply_movement
 
 ---
 
-fn_product_recompute_item_left
-  Fires: AFTER INSERT OR UPDATE OR DELETE ON product_finish FOR EACH ROW
-  Target product = COALESCE(NEW.id_product, OLD.id_product)
-  Target biz     = COALESCE(NEW.id_business, OLD.id_business)
+fn_product_apply_item_left
+  Fires: AFTER INSERT OR DELETE ON product_finish FOR EACH ROW,
+         and AFTER UPDATE ON product_finish FOR EACH ROW
+             WHEN (OLD.item_left IS DISTINCT FROM NEW.item_left)
+  Adds the change of one batch to its product, the same way as the bill
+  (fn_reservation_apply_line):
+    INSERT (new batch)            → d := NEW.item_left           (stock up)
+    DELETE (batch deleted)        → d := − OLD.item_left         (stock down)
+    UPDATE of item_left (a sale, damage, return, or its reversal,
+      through fn_product_finish_apply_movement)
+                                  → d := NEW.item_left − OLD.item_left
+  A batch's product never changes (trg_product_finish_lock_fields), and editing
+  expiry_date leaves item_left as it is, so it does not fire this.
 
-  PERFORM 1 FROM product WHERE id_business = target_biz AND id = target_product FOR UPDATE;
-  -- Why lock BEFORE adding up: two sales of the same product from different
-  -- batches at the same moment would each add up the batches without seeing the
-  -- other's sale (both count 19 when the real stock is 18) and the last write
-  -- wins, so the product shows a dish that is already gone. With the lock the
-  -- second sale waits and its total includes the first. Every other cached total
-  -- (Reservation, Invoice, business_summary, supplier summary) already locks
-  -- first. The business lock already prevents this on both servers; this line stays
-  -- anyway, because every trigger must be correct on its own (LOCK BEFORE READ RULE).
-  -- Only one product row is locked, so
-  -- only sales of the same product wait for each other.
-
-  v_left := SUM(pf.item_left) FROM product_finish pf
-            WHERE pf.id_business = target_biz
-              AND pf.id_product  = target_product   -- every batch, expired ones too
-  UPDATE product SET item_left = v_left
-    WHERE id_business = target_biz AND id = target_product
-
-  Fires when:
-    - new batch inserted        → stock up
-    - batch deleted             → stock down
-    - fn_product_finish_apply_movement updates item_left → stock reflects sale/return
+  -- One statement: the UPDATE locks the product row itself (LOCK BEFORE READ,
+  -- compare-and-set form), so two sales of the same product from different batches at
+  -- the same moment queue behind each other and neither loses the other's change.
+  UPDATE product SET item_left = item_left + d
+    WHERE id_business = COALESCE(NEW.id_business, OLD.id_business)
+      AND id          = COALESCE(NEW.id_product,  OLD.id_product);
+  -- Why add the change instead of adding up every batch again: a product whose only
+  -- batch is deleted (a typing mistake) stays at 0 instead of an empty value, and it
+  -- costs the same with 3 batches or 3,000. Example: chickpeas (product.item_left 0) get
+  -- a batch of 10 kg (product_finish.item_left 10): 10; the batch was typed on the wrong
+  -- product and is deleted: 0. (Replaced: it added up every batch of the product on each
+  -- change, and with no batch left the SUM was empty, not 0.)
+  -- Only one product row is locked, so only sales of the same product wait for each other.
 
   Expired batches are counted until staff write them off (EXPIRED STOCK RULE).
 
@@ -3396,18 +3416,16 @@ Invoice:
                 the _base fields below.)
 -inv_num (invoice number starting from 1 for each id_business. Set ONLY by fn_invoice_assign_number,
          INVOICE NUMBER RULE; the app never sends it.)
--total        (derived cache, INVOICE currency. written ONLY by fn_invoice_recompute_total.
-               truth = ROUND(SUM(product_finish.quantity * product_finish.cost) WHERE id_invoice = this
-                     − SUM(m.quantity * product_finish.cost
-                           WHERE m.type = 'returned_to_supplier'
-                             AND m.id_product_finish → this invoice's product_finish rows)),
-               rounded once because quantities are decimals.
-               Empty invoice = total 0. App never writes it.)
+-total        (bigint cache, INVOICE currency, NOT NULL, default 0. written ONLY by fn_invoice_apply_stock:
+               + ROUND(product_finish.quantity * product_finish.cost) when a batch of this
+               invoice is saved, − the same when that batch is deleted, and
+               − ROUND(m.quantity * product_finish.cost) for each 'returned_to_supplier'
+               movement on one of its batches (a cancelled return has a negative quantity, so
+               it adds back).
+               truth = SUM of those rounded amounts; an empty invoice is 0. App never writes it.)
 
--total_base   (derived cache, BASE currency (smallest units). written ONLY by
-               fn_invoice_recompute_total.
-               truth = ROUND(SUM(product_finish.quantity × product_finish.cost_base)
-                     − SUM(m.quantity × product_finish.cost_base ...returns...)), rounded once.
+-total_base   (bigint cache, BASE currency (smallest units), NOT NULL, default 0. written ONLY by
+               fn_invoice_apply_stock, the same way as total with product_finish.cost_base.
                The STOCK COST of the invoice's goods in base currency: each batch's
                cost per unit was converted and rounded (cost_base), and that is what
                profit uses (reservation_order.price_buy). It is NOT what is owed: per-unit
@@ -3418,9 +3436,9 @@ Invoice:
                (Replaced: this field was called "the actual value used for accounting"
                and the one-step conversion "MUST NOT be used", while final_total_base,
                which is the one-step conversion, decides what is owed.))
--final_total  (derived cache, INVOICE currency. written ONLY by fn_invoice_recompute_final_total.
+-final_total  (bigint cache, INVOICE currency, NOT NULL, default 0. written ONLY by fn_invoice_recompute_final_total.
                truth = discount_applied(total, invoice_discount). App never writes it.)
--final_total_base (derived cache, BASE currency (smallest units). written ONLY by
+-final_total_base (bigint cache, BASE currency (smallest units), NOT NULL, default 0. written ONLY by
                fn_invoice_recompute_final_total.
                truth = fn_to_base(final_total, exchange_rate, invoice_dec, base_dec)
                        (MONEY MATH RULE).
@@ -3428,16 +3446,23 @@ Invoice:
                used for what is owed (total_due_base, amount_paid_base) and reports.
                Stock cost is total_base, above.
                App never writes it.)
--amount_paid  (derived cache, INVOICE currency (smallest units). SOURCE OF TRUTH for is_paid.
+-amount_paid  (bigint cache, INVOICE currency (smallest units), NOT NULL, default 0. SOURCE OF TRUTH for is_paid.
                written ONLY by fn_invoice_recompute_amount_paid.
                truth = SUM(invoice_transaction.amount_in_invoice_currency)
                        WHERE id_invoice = this AND type IN ('payment','refund','write_off'):
                        what the payments have settled, in the invoice's own currency
                        (INVOICE SETTLEMENT RULE). App never writes it.)
--amount_paid_base (derived cache, BASE currency. written ONLY by fn_invoice_recompute_amount_paid.
+-amount_paid_base (bigint cache, BASE currency, NOT NULL, default 0. written ONLY by fn_invoice_recompute_amount_paid.
                truth = fn_to_base(amount_paid, exchange_rate, invoice_dec, base_dec)
                        (MONEY MATH RULE): what has been settled, valued at the invoice's own
                        rate, like final_total_base. Used for total_due_base. App never writes it.)
+  -- Why NOT NULL, default 0 on these six: a new invoice has no batch yet, and a check that
+  -- compares with an empty value gets no answer and lets the action through. Example:
+  -- invoice #12 is created empty; with invoice.final_total empty, a 500,000 IQD supplier
+  -- payment (invoice_transaction.amount 500,000) skipped the overpay check, and the supplier
+  -- summary (business_supplier_summary.total_due) left that payment out, because
+  -- final_total − amount_paid was empty. (Replaced: no default, and the total added up the
+  -- batches with a SUM that was empty, not 0, for an invoice with no batch.)
 -is_paid      (derived cache. written ONLY by fn_invoice_set_is_paid, the invoice row's
                own trigger (PAID FLAG RULE).
                truth = (amount_paid >= final_total), both in the invoice's currency, so a
@@ -3510,73 +3535,44 @@ Trigger:
 
 Triggers (two triggers, one function):
 
-  fn_invoice_recompute_total
+  fn_invoice_apply_stock
+  Adds or subtracts one row's amount on the invoice, the same way as the bill
+  (fn_reservation_apply_line). Only three events change an invoice's goods:
 
-  Formula:
-    total = SUM(pf.quantity * pf.cost WHERE pf.id_invoice = this)
-          − SUM(m.quantity * pf.cost
-                WHERE m.type = 'returned_to_supplier'
-                  AND pf.id_invoice = this
-                  AND m.id_product_finish = pf.id)
+  Trigger A — AFTER INSERT OR DELETE ON product_finish
+              WHEN (COALESCE(NEW.id_invoice, OLD.id_invoice) IS NOT NULL)
+    A batch of this invoice is saved (+) or deleted (−; only a batch nothing was taken
+    from, trg_product_finish_block_delete). A batch's quantity, cost and invoice can never
+    change after saving (trg_product_finish_lock_fields), so no UPDATE fires it; a sale only
+    changes item_left and never touches the invoice.
+      v_sign := +1 on INSERT, −1 on DELETE; the batch = NEW or OLD.
+      v_qty  := the batch's quantity
 
-  Two triggers fire this function:
-
-  Trigger A — AFTER INSERT OR UPDATE OR DELETE ON product_finish
-              WHEN (
-                COALESCE(NEW.id_invoice, OLD.id_invoice) IS NOT NULL
-                AND (
-                  OLD.quantity   IS DISTINCT FROM NEW.quantity
-                  OR OLD.cost       IS DISTINCT FROM NEW.cost
-                  OR OLD.id_invoice IS DISTINCT FROM NEW.id_invoice
-                )
-              )
-    New batch attached to invoice, or batch removed. (Its quantity, cost and invoice can
-    no longer change after saving: trg_product_finish_lock_fields.)
-    A pure sale only changes item_left → recompute gives the same total →
-    the WHEN guard on fn_invoice_recompute_final_total short-circuits.
-
-  Trigger B — AFTER INSERT OR UPDATE OR DELETE ON product_finish_movement
-              WHEN (COALESCE(NEW.type, OLD.type) = 'returned_to_supplier')
-    Return movement → total down by (returned qty × batch cost).
+  Trigger B — AFTER INSERT ON product_finish_movement
+              WHEN (NEW.type = 'returned_to_supplier')
+    A return takes its value off the invoice of its batch (read FROM product_finish
+    WHERE id_business = NEW.id_business AND id = NEW.id_product_finish; a production batch
+    has no invoice, and record_return_to_supplier refuses it). A cancelled return has a
+    negative quantity, so the same line adds its value back.
     Sales, damage, write-offs do NOT fire this — the supplier was paid
     for the whole batch at purchase, we still owe for what we sold/broke.
+    Movements are append-only (fn_raise_immutable), so INSERT is the only event.
+      v_sign := −1; v_qty := NEW.quantity
 
-  Function body:
-    Resolve target from the row that fired: target_biz = its id_business; target_invoice =
-    its id_invoice (for movement-triggered calls, the batch's id_invoice, read from
-    product_finish WHERE id_business = target_biz AND id = the movement's id_product_finish).
-
-    LOCK Invoice row FOR UPDATE (WHERE id_business = target_biz AND id = target_invoice).
-    v_total := ROUND((SELECT SUM(pf.quantity * pf.cost) FROM product_finish pf
-                WHERE pf.id_business = target_biz AND pf.id_invoice = target_invoice)
-             − (SELECT COALESCE(SUM(m.quantity * pf.cost), 0)
-                FROM product_finish_movement m
-                JOIN product_finish pf
-                  ON pf.id_business = m.id_business
-                 AND pf.id          = m.id_product_finish
-                WHERE m.id_business = target_biz
-                  AND pf.id_invoice = target_invoice
-                  AND m.type        = 'returned_to_supplier'))
-    -- v_total is in INVOICE currency (pf.cost for source='purchase')
-    -- v_total_base is in BASE currency (pf.cost_base — already converted at insert)
-    v_total_base := ROUND((SELECT COALESCE(SUM(pf.quantity * pf.cost_base), 0)
-                     FROM product_finish pf
-                     WHERE pf.id_business = target_biz AND pf.id_invoice = target_invoice)
-                  − (SELECT COALESCE(SUM(m.quantity * pf.cost_base), 0)
-                     FROM product_finish_movement m
-                     JOIN product_finish pf
-                       ON pf.id_business = m.id_business
-                      AND pf.id          = m.id_product_finish
-                     WHERE m.id_business = target_biz
-                       AND pf.id_invoice = target_invoice
-                       AND m.type        = 'returned_to_supplier'));
-    -- Why ROUND: quantities are decimals (12.5 kg × cost), money is a whole number.
-    -- The whole total is rounded once, so batch fractions do not add up differently.
-
+  Function body (both triggers), every statement filtered by id_business (BUSINESS ISOLATION RULE):
+    LOCK Invoice row FOR UPDATE (WHERE id_business = the row's id_business AND id = the batch's id_invoice).
     UPDATE Invoice
-       SET total      = v_total,
-           total_base = v_total_base
-      WHERE id_business = target_biz AND id = target_invoice
+       SET total      = total      + v_sign * ROUND(v_qty * batch.cost),       -- INVOICE currency
+           total_base = total_base + v_sign * ROUND(v_qty * batch.cost_base)   -- BASE currency
+     WHERE id_business = the row's id_business AND id = the batch's id_invoice;
+    -- Why ROUND per row: quantities are decimals (12.5 kg × cost) and money is a whole
+    -- number. Each batch or return is rounded once when it is saved, and exactly that rounded
+    -- amount comes off again (ROUND is half away from zero, so ROUND(−x) = −ROUND(x)).
+    -- Why add and subtract: an invoice with no batch stays at 0 instead of an empty value.
+    -- Example: invoice #12 gets a batch of 10 kg chickpeas at 3,000 (+30,000); the batch was
+    -- typed on the wrong invoice and is deleted before anything was taken (−30,000): total 0.
+    -- (Replaced: the trigger added up every batch and return of the invoice on each change,
+    -- and with no batch left the first SUM was empty, not 0.)
 
     -- fires fn_invoice_recompute_final_total (WHEN total changed)
 
@@ -4420,13 +4416,13 @@ ERROR LAYERS RULE (closed decision):
 - Function Name: `reconcile_product_inventory(p_id_business bigint)`
 - Logic:
     - First recounts each batch that changed that day (created, or with a movement created
-      that day): true item_left = quantity − SUM(product_finish_movement.quantity) of the
-      batch. A different stored product_finish.item_left is overwritten, with a Log row and a
+      that day): true item_left = quantity − COALESCE(SUM(product_finish_movement.quantity), 0)
+      of the batch (a batch with no movement holds its whole quantity). A different stored product_finish.item_left is overwritten, with a Log row and a
       system_error_log row. Why first: the product total below adds up the batches' own
       numbers, so a wrong batch would otherwise pass as true. Example: 24 cans came in and
       21 were sold, but the batch shows 5 left; the system would sell 2 cans that do not
       exist, and the product check alone would never notice.
-    - Calculates true stock by summing `item_left` across all batches in `product_finish`, expired ones too (EXPIRED STOCK RULE), for each product of this business (every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE).
+    - Calculates true stock as COALESCE(SUM(`item_left`), 0) across all batches in `product_finish` (0 for a product with no batch, the same as fn_product_apply_item_left keeps it), expired ones too (EXPIRED STOCK RULE), for each product of this business (every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE).
     - Overwrites `product.item_left` with the calculated true sum.
     - If a discrepancy is detected between `product.item_left` and the ledger sum, writes a `Log` row and a `system_error_log` row detailing the correction.
 
@@ -4486,12 +4482,18 @@ ERROR LAYERS RULE (closed decision):
   every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE):
     - Bills with an order line, payment or discount row created that day, or a line
       cancelled that day: recounts total, final_total, profit and final_profit from their
-      lines and discount (the formulas of fn_reservation_recompute_totals and
-      fn_reservation_recompute_discount), and paid from their payment rows (the formula of
-      fn_reservation_recompute_paid).
+      lines and discount (total = COALESCE(SUM(ROUND(quantity * price_sell)), 0) and
+      cost = COALESCE(SUM(ROUND(quantity * price_buy)), 0) over the active lines, each line
+      rounded on its own exactly as fn_reservation_apply_line adds it; then
+      fn_reservation_recompute_discount's formula), and paid from their payment rows (the
+      formula of fn_reservation_recompute_paid).
+      Why each line rounded on its own and COALESCE: the trigger adds one rounded line at a
+      time and a bill with no active line is 0; a recount that rounded the whole sum once, or
+      gave an empty value, would "correct" right totals every night and raise false alerts.
     - Invoices with a batch, return movement, discount or payment row created that day:
       recounts total, total_base, final_total, final_total_base, amount_paid and
-      amount_paid_base (the formulas of fn_invoice_recompute_total,
+      amount_paid_base (total and total_base as the SUM of each batch and return rounded on its
+      own, 0 with none, exactly as fn_invoice_apply_stock adds them; then the formulas of
       fn_invoice_recompute_final_total and fn_invoice_recompute_amount_paid).
     - Any stored value that differs is overwritten, with a Log row and a system_error_log
       row, like the other reconciliations. Each bill is checked in its own transaction: if
@@ -4564,7 +4566,12 @@ ERROR LAYERS RULE (closed decision):
     INSUFFICIENT STOCK — HARD FAIL (decided):
       If the sum of item_left across all the product's batches (expired ones
       included) is less than the requested quantity, place_order_line raises and the
-      entire order line rolls back:
+      entire order line rolls back. The sum is COALESCE(SUM(item_left), 0): a product
+      with no batch holding stock adds up to 0, so it is refused like any other.
+      Why COALESCE: a SUM of no rows is empty, not 0, and "empty < 2" gives no answer, so
+      the refusal would be skipped. Example: the last cola has been sold (product_finish.item_left
+      0 on every batch, so no batch is counted) and a waiter orders 2 (reservation_order.quantity 2): available is
+      0, and the line is refused with "only 0 left".
 
         RAISE EXCEPTION
           'insufficient stock for product %: requested %, available %',
@@ -5283,7 +5290,7 @@ SYNC BARRIER (state machine for a mode switch from hybrid to cloud, the only tim
 fn_block_on_lockdown (BEFORE INSERT/UPDATE/DELETE on every table in group 1, BOTH, SYNCED of WHERE EACH TABLE EXISTS, and called at the top of every write function; on both servers) raises BUSINESS_CLOSED when Business.closed_at is set (CLOSED BUSINESS RULE), on both servers. On the local server it also raises when business_sync.is_lockdown_mode = true OR the local Business.sync_type = 'cloud' OR business_sync.is_replaced = true; the second condition keeps the local server read-only forever once a switch has finished, the third once a newer server replaced it (code SERVER_REPLACED, ONE ACTIVE SERVER RULE). On the cloud (app.origin = 'cloud') it skips those three checks, but still takes the business lock (LOCK BEFORE READ RULE: it stops deadlocks between two writes of one business).
 Its FIRST line, before the checks, takes the business lock, on both servers:
   PERFORM pg_advisory_xact_lock(<id_business>);
-Because fn_block_on_lockdown is the first thing every write runs, every transaction takes the business lock before any row lock. The enqueue trigger asks for the same lock later and already holds it. Without this, one transaction could hold a row (e.g. a Reservation) and wait for the business lock while another holds the business lock and waits for that row: a deadlock, and Postgres cancels one cashier's action. On the local server, writes of one business already run one at a time (the enqueue lock is held until commit), so this costs no speed; on the cloud, an action waits at most a few milliseconds for another action of the same business, and different businesses never wait for each other. It also serializes stock recomputes such as fn_product_recompute_item_left, so two sales of one product cannot overwrite each other's total.
+Because fn_block_on_lockdown is the first thing every write runs, every transaction takes the business lock before any row lock. The enqueue trigger asks for the same lock later and already holds it. Without this, one transaction could hold a row (e.g. a Reservation) and wait for the business lock while another holds the business lock and waits for that row: a deadlock, and Postgres cancels one cashier's action. On the local server, writes of one business already run one at a time (the enqueue lock is held until commit), so this costs no speed; on the cloud, an action waits at most a few milliseconds for another action of the same business, and different businesses never wait for each other. It also serializes stock recomputes such as fn_product_apply_item_left, so two sales of one product cannot overwrite each other's total.
 
 LOCK NAMES (closed decision): every advisory lock has its own name. Two locks with the same name are one lock in Postgres, so a lock reused for a second purpose blocks the first.
   - (id_business)              one number. THE business lock. Taken by fn_block_on_lockdown and the enqueue trigger, held until the transaction ends (milliseconds). Makes the writes of one business run one at a time.
@@ -5526,45 +5533,49 @@ Reservation totals triggers — derived cache (two triggers)
 
 Rule: Reservation.total, final_total, profit, final_profit are never written
 by application code and never written by any function (place_order_line,
-close_bill, record_payment, cancel_transaction, cancel order line). They are
-recomputed by two triggers from reservation_order + reservation_discount.
+close_bill, record_payment, cancel_transaction, cancel order line). A new bill
+starts with all four at 0 (NOT NULL, default 0). Two triggers change them:
+Trigger A adds or subtracts one line, Trigger B applies the discount.
 
-Trigger A — fn_reservation_recompute_totals
-  Fires: AFTER INSERT OR UPDATE OR DELETE ON reservation_order FOR EACH ROW
-         WHEN (
-           TG_OP = 'INSERT'
-           OR TG_OP = 'DELETE'
-           OR OLD.quantity   IS DISTINCT FROM NEW.quantity
-           OR OLD.price_sell IS DISTINCT FROM NEW.price_sell
-           OR OLD.price_buy  IS DISTINCT FROM NEW.price_buy
-           OR OLD.is_deleted IS DISTINCT FROM NEW.is_deleted
-         )
-  -- WHEN guard prevents wasted recomputes when is_done / is_printed / note
-  -- flips — those don't affect money. is_deleted IS included because flipping
-  -- it changes which rows count.
-  Target: target_biz = COALESCE(NEW.id_business, OLD.id_business),
-          target_res = COALESCE(NEW.id_reservation, OLD.id_reservation).
-  Every statement below filters by target_biz too (BUSINESS ISOLATION RULE).
+Trigger A — fn_reservation_apply_line
+  Fires: AFTER INSERT ON reservation_order FOR EACH ROW
+         and AFTER UPDATE ON reservation_order FOR EACH ROW
+             WHEN (OLD.is_deleted = false AND NEW.is_deleted = true)
+  -- Only two events change money: a line is added, or a line is cancelled. Every other
+  -- update (is_done, is_printed, note) does nothing here, and a saved line's quantity and
+  -- prices can never change (trg_reservation_order_lock_fields). DELETE never happens
+  -- (trg_reservation_order_block_delete).
+  v_sign  := CASE TG_OP WHEN 'INSERT' THEN 1 ELSE -1 END;
+  v_sell  := ROUND(NEW.quantity * NEW.price_sell);   -- this line's amount
+  v_cost  := ROUND(NEW.quantity * NEW.price_buy);    -- this line's cost
+  -- Why ROUND per line: quantity is a decimal and money is a whole number in the smallest
+  -- unit, so a line can produce a fraction (0.333 kg × 12,500 = 4,162.5 → 4,163). The line is
+  -- rounded once when it is added, and exactly that rounded amount is subtracted when it is
+  -- cancelled, so the total always returns to where it was.
+  Every statement below filters by NEW.id_business too (BUSINESS ISOLATION RULE).
 
-  PERFORM 1 FROM Reservation WHERE id_business = target_biz AND id = target_res FOR UPDATE;
-                                          -- serializes concurrent order inserts
-  v_total := ROUND(SUM(quantity * price_sell)) FROM reservation_order
-             WHERE id_business = target_biz AND id_reservation = target_res
-               AND is_deleted = false
-  v_cost  := ROUND(SUM(quantity * price_buy))  FROM reservation_order
-             WHERE id_business = target_biz AND id_reservation = target_res
-               AND is_deleted = false
-  -- Why ROUND: quantity is a decimal and money is a whole number in the smallest
-  -- unit, so a line can produce a fraction (0.333 kg × 12,500 = 4,162.5). The sum
-  -- is rounded once, so line fractions do not add up to a different total.
-
+  PERFORM 1 FROM Reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+                                          -- LOCK BEFORE READ: the bill first, then its discount
   read reservation_discount (type, value)
-    WHERE id_business = target_biz AND id_reservation = target_res
-  v_final := discount_applied(v_total, discount)
+    WHERE id_business = NEW.id_business AND id_reservation = NEW.id_reservation
   UPDATE Reservation
-     SET total = v_total, final_total = v_final,
-         profit = v_total - v_cost, final_profit = v_final - v_cost
-   WHERE id_business = target_biz AND id = target_res
+     SET total        = total  + v_sign * v_sell,
+         profit       = profit + v_sign * (v_sell - v_cost),
+         final_total  = discount_applied(total + v_sign * v_sell, discount),
+         final_profit = discount_applied(total + v_sign * v_sell, discount)
+                        - ((total - profit) + v_sign * v_cost)
+   WHERE id_business = NEW.id_business AND id = NEW.id_reservation;
+  -- (total - profit) is the bill's cost before this line; every right-hand side reads the
+  -- row as it was before this UPDATE.
+  -- A split line (SPLIT-PRINTING RULE) is several reservation_order rows; each adds its own
+  -- amount when inserted and subtracts it when cancelled, so cancelling the parent (which
+  -- cancels its children) takes the whole line off the bill.
+  -- Why add and subtract instead of adding up every line again: it is simpler, it costs the
+  -- same on a bill with 2 lines or 200, and it can never produce an empty total. Example:
+  -- table 4's bill starts at reservation.total 0; a 25,000 shisha makes it 25,000; cancelling
+  -- it makes it 0 again. (Replaced: the trigger added up every active line of the bill on each
+  -- change; with no active line left, SUM gave an empty value instead of 0, and the overpay and
+  -- closed-bill checks, comparing with empty, let a paid bill lose its only line with no refund.)
 
 Trigger B — fn_reservation_recompute_discount
   Fires: AFTER INSERT OR UPDATE OR DELETE ON reservation_discount FOR EACH ROW
@@ -5739,23 +5750,23 @@ Trigger 3 — fn_reservation_check_balance (CLOSED BILL BALANCE RULE)
   -- them (SYNC PUSH SESSION RULE).
 
 Composition with the totals triggers above:
-  Both totals triggers (fn_reservation_recompute_totals,
+  Both totals triggers (fn_reservation_apply_line,
   fn_reservation_recompute_discount) issue UPDATE Reservation SET final_total = …
   which fires fn_reservation_set_is_paid. is_paid recomputes automatically.
 
 
 Why FOR UPDATE in both triggers:
-  Two cashiers inserting order lines into the same reservation in concurrent
-  transactions would each SUM a view that does not include the other's
-  uncommitted row, and the last UPDATE would win — losing one line's money.
-  The row lock serializes them; the second trigger re-reads after the first
-  commits and sees both lines.
+  Two cashiers adding lines to the same bill at the same moment must never lose
+  one line's money. Trigger A's UPDATE adds to the value on the row itself
+  (total = total + …), and the row lock makes the second one wait and add to the
+  first one's result. Trigger B reads total and profit, so it locks the bill
+  before reading them (LOCK BEFORE READ).
 
 Why two triggers and not one:
-  Trigger A covers "order lines changed, discount unchanged".
-  Trigger B covers "discount changed, order lines unchanged".
-  Both recompute from both inputs so they agree regardless of insertion
-  order (discount added before lines, after lines, or removed entirely).
+  Trigger A covers "a line was added or cancelled".
+  Trigger B covers "the discount changed".
+  Both work out final_total from the stored total and the discount, so they agree
+  in any order (discount added before lines, after lines, or removed entirely).
 
 Composition with the is_paid trigger (fn_reservation_set_is_paid):
   Both triggers issue UPDATE Reservation SET final_total = … which fires
@@ -5769,7 +5780,7 @@ Removed from place_order_line:
   It no longer writes total / final_total / profit / final_profit.
   place_order_line's only jobs are: lock batches, split, INSERT rows.
   product.item_left is updated by the stock triggers
-  (fn_product_finish_apply_movement → fn_product_recompute_item_left),
+  (fn_product_finish_apply_movement → fn_product_apply_item_left),
   never by this function. Everything else is trigger-owned.
   Why: a second writer would count every sale twice (the trigger recounts
   18 → 16, then the function subtracts 2 again → 14). Its body shrinks by ~15 lines.
@@ -6048,8 +6059,9 @@ Given `total` in the row's NATIVE currency, smallest unit, and one discount row:
 
 final_profit (reservations only):
     = final_total - cost
-    where cost = ROUND(SUM(reservation_order.quantity × reservation_order.price_buy
-                     WHERE is_deleted = false))
+    where cost = SUM of ROUND(reservation_order.quantity × reservation_order.price_buy)
+                 per line, WHERE is_deleted = false (0 with no active line; kept on the
+                 bill as total − profit by fn_reservation_apply_line)
     — price_buy is always base currency (see place_order_line rule), so
     final_profit is always in base currency. Deleted lines are excluded from
     cost just as they are from total — otherwise profit shows cost for goods
