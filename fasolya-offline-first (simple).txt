@@ -3999,7 +3999,8 @@ ERROR LAYERS RULE (closed decision):
   the English message text would break whenever a message is reworded.
   Codes in use: OVERPAY, DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
-  a bill that is not fully paid), MAX_IMAGES,
+  a bill that is not fully paid), REFUND_TOO_BIG (a bill's or invoice's paid would go below
+  0), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), RATE_MISSING (no
@@ -5404,9 +5405,16 @@ Why the LOCK in Trigger 1:
   already holds it.
 
 CLOSED BILL BALANCE RULE (closed decision): a closed bill always balances: its paid equals
-its final_total. No bill, open or closed, is ever paid more than its final_total. Both are
-checked once, at the end of every transaction that changed the bill (Trigger 3), not after
-every row.
+its final_total. No bill, open or closed, is ever paid more than its final_total, or less
+than 0. All three are checked once, at the end of every transaction that changed the bill
+(Trigger 3), not after every row.
+  - Paid below 0 (REFUND_TOO_BIG): a refund bigger than what was paid, or a payment cancelled
+    after it was already refunded. Why: the drawer is the only other limit. Example: a
+    customer pays 50,000 cash; the cashier records a 50,000 refund and then also cancels the
+    payment. The system thinks 100,000 left the drawer while 50,000 at most did, so the
+    cashier can pocket the difference and the night count still matches. Change given back
+    is not affected: record_payment saves the change row before the payment, and the check
+    runs at the end of the call.
   - A single change on a closed bill (a refund, a cancelled payment, a cancelled line, a new
     or removed discount) leaves it unbalanced, so the whole action fails with BILL_CLOSED, as
     before. New items never go on a closed bill: place_order_line refuses them (BILL_CLOSED).
@@ -5456,6 +5464,13 @@ Trigger 3 — fn_reservation_check_balance (CLOSED BILL BALANCE RULE)
        USING ERRCODE = 'check_violation',
              DETAIL  = json_build_object('code','OVERPAY','table','reservation','id',NEW.id)::text,
              HINT    = 'Refund the difference first.';
+  END IF;
+  IF v_paid < 0 THEN
+     RAISE EXCEPTION 'bill %.%: paid would be %, below zero',
+       NEW.id_business, NEW.id, v_paid
+       USING ERRCODE = 'check_violation',
+             DETAIL  = json_build_object('code','REFUND_TOO_BIG','table','reservation','id',NEW.id)::text,
+             HINT    = 'A refund or a cancelled payment can never take back more than was paid.';
   END IF;
   RETURN NULL;
   -- Sync pushes and the LOCAL START download run with triggers off, so it never runs for
@@ -5575,7 +5590,10 @@ the money back).
   100,000; the cashier refunds 20,000 (paid 80,000) and cancels a 20,000 dish (bill 80,000);
   a manager then cancels the refund by mistake and paid becomes 100,000 on an 80,000 bill.
   The drawer expects 20,000 that is not there and the reports show a sale that never happened.
-  Rows that lower paid (a refund, a cancelled payment) cannot overpay and are not checked here.
+  Rows that lower paid (a refund, a cancelled payment) cannot overpay; they are checked the
+  other way: paid may never go below 0 (REFUND_TOO_BIG). For a bill, at the end of the
+  transaction (CLOSED BILL BALANCE RULE, Trigger 3); for an invoice, by its second trigger
+  below.
 
 BEFORE INSERT on reservation_transaction,
 if v_type IN ('payment','refund','write_off','debt') AND v_amount_base > 0:
@@ -5609,6 +5627,23 @@ if v_type IN ('payment','refund','write_off') AND v_amount_inv > 0:
   IF v_amount_inv > unpaid_now
      THEN RAISE EXCEPTION 'overpay: invoice final_total=%, paid=%, attempted=%', ...
           USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','OVERPAY','table','invoice','id',v_invoice)::text   -- ERROR LAYERS RULE
+
+BEFORE INSERT on invoice_transaction,
+if v_type IN ('payment','refund','write_off') AND v_amount_inv < 0:
+  (a supplier refund, or a cancelled payment or write-off: it lowers amount_paid)
+
+  LOCK the invoice FOR UPDATE: WHERE id_business = NEW.id_business AND id = v_invoice
+
+  paid_now = COALESCE(SUM(amount_in_invoice_currency), 0)
+             WHERE id_business = NEW.id_business AND id_invoice = v_invoice
+             AND type IN ('payment','refund','write_off')
+
+  IF paid_now + v_amount_inv < 0
+     THEN RAISE EXCEPTION 'invoice %: paid would be %, below zero', ...
+          USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','REFUND_TOO_BIG','table','invoice','id',v_invoice)::text   -- ERROR LAYERS RULE
+  -- Checked at once: an invoice has no change row, so it never passes below 0 on the way.
+  -- Why: a supplier refund bigger than what was paid would put cash in the drawer that never
+  -- came, and a cancelled payment that was already refunded would count the money twice.
 
 
 BEFORE INSERT on reservation_transaction,
