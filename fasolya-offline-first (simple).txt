@@ -123,7 +123,7 @@ apart from the bill, from sales and from the business's own cash.
     with is_tip_payout = true.
   - business_summary.balance (the drawer) still counts cash tips and cash payouts, because
     the cash is physically there; a card tip raises tips but not the drawer.
-  - A tip may be added to a closed bill, like a debt payment: it is not part of the bill's
+  - A tip may be added to a closed bill: it is not part of the bill's
     math, and a customer may leave one after paying.
   Why: without it, "keep the change" cannot be recorded (the extra is refused as overpay),
   and tip money would mix with the business's cash. Example: the bill is 65,000 IQD; the
@@ -384,7 +384,10 @@ WRITE-FLOW RULE:
                                 keep_change = true: the part of amount above what is left on
                                 the bill) is inserted as a 'tip' row in the payment's
                                 currency and method (TIP RULE).
-    record_debt_payment       → insert reservation_transaction, validate debt
+    record_debt_payment(id_business_customer, amount, id_currency, payment_method, note)
+                              → insert one 'debt_payment' row for the customer, with no bill
+                                (id_reservation NULL). Refused with DEBT_OVERPAY above what the
+                                customer owes in total (their debts minus their debt payments).
     cancel_transaction        → insert reversal row (the trigger copies currency, rate and staff
                                 from the original, see REVERSAL RULE) + insert a Log row with
                                 id_staff = the staff member who pressed cancel
@@ -1481,7 +1484,9 @@ BEFORE DELETE trigger raises:
 reservation_transaction (immutable ledger: rows are never edited or deleted, corrections are new rows):
 -id
 -id_business
--id_reservation
+-id_reservation (the bill. NULL only on 'debt_payment' rows: a debt belongs to the customer
+                 (id_business_customer), not to a bill, so paying it back points only to the
+                 customer. CHECK below.)
 -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL. On a cancellation row the trigger copies it from the original instead, see REVERSAL RULE)
 -exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_reservation_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment', 'tip')
@@ -1489,7 +1494,7 @@ reservation_transaction (immutable ledger: rows are never edited or deleted, cor
     refund = we gave money back
     write_off = we forgave the remainder, nobody owes it
     debt = a business_customer (registered or not) takes the unpaid remainder to pay later (no money moves)
-    debt_payment = that business_customer pays the debt later (money comes in: payment_method)
+    debt_payment = that business_customer pays the debt later (money comes in: payment_method); no bill
     tip = money the customer leaves for the staff; never part of the bill (TIP RULE)
 -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment' and 'tip'; NULL for 'write_off' and 'debt'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 -is_change (boolean, NOT NULL, default false. true only on a 'refund' row that is change handed back with a payment, always cash (CHANGE GIVEN BACK RULE). Reports count these as change, never as refunds. A cancellation row copies the original's.)
@@ -1580,11 +1585,11 @@ Rows on a closed bill (CLOSED BILL BALANCE RULE):
   paid. On a closed bill, a lone row like that leaves the bill unbalanced, so the action fails
   at the end of the transaction with BILL_CLOSED; the correction functions change both sides
   in one call (correct_transaction, write_off_debt, return_items, refund_bill).
-  debt_payment and tip rows are allowed on a closed bill: they are not in the bill's paid
-  (unpaid = final_total - SUM(payment, refund, write_off, debt)), so they never unbalance it.
-  A customer takes debt at close_bill and pays it days later; a customer may leave a tip
-  after paying (TIP RULE). The debt payment's own overpay trigger (what the customer owes in
-  total) still applies.
+  tip rows are allowed on a closed bill: they are not in the bill's paid
+  (unpaid = final_total - SUM(payment, refund, write_off, debt)), so they never unbalance it;
+  a customer may leave a tip after paying (TIP RULE). debt_payment rows have no bill at all:
+  a customer takes debt at close_bill and pays it back days later against what they owe in
+  total (the debt overpay trigger).
   (Replaced: trg_reservation_transaction_block_on_discharged refused every one of those rows
   on a closed bill, and corrections were "not yet implemented".)
 
@@ -1696,6 +1701,15 @@ CHECK (
   type NOT IN ('debt', 'debt_payment')
   OR id_business_customer IS NOT NULL
 )   -- debt always needs to know who owes it
+
+CHECK ((id_reservation IS NULL) = (type = 'debt_payment'))
+  -- a debt payment belongs to the customer, never to a bill; every other row belongs to a
+  -- bill. Why: a debt payment tied to one bill could be put on the wrong one. Example: Ahmed
+  -- owes 30,000 on bill 12 and 20,000 on bill 15; his 40,000 payment put on bill 15 left
+  -- bill 15 at -20,000 and bill 12 still "owing" 30,000, although he owed 10,000 in all.
+  -- What a customer owes is one number: their debt rows minus their debt payments.
+  -- (Replaced: every debt_payment row pointed to one bill, and the app split a payment
+  -- into one row per bill.)
 
 CHECK ((type IN ('write_off', 'debt')) = (payment_method IS NULL))
   -- only rows that move money carry a method (PAYMENT METHOD RULE).
@@ -4138,7 +4152,8 @@ ERROR LAYERS RULE (closed decision):
   BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
   and PRODUCT_LOCKED (a used currency's code or decimal places, a used product's unit or
   prepared flag), LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
-  cancelled, REQUEST VALIDATION RULE), NOT_FOUND (an
+  cancelled, REQUEST VALIDATION RULE), CUSTOMER_INACTIVE (a debt on an inactive or removed
+  customer), CUSTOMER_HAS_DEBT (removing a customer who still owes), NOT_FOUND (an
   id the caller sent is not in the caller's business, BUSINESS ISOLATION RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)
@@ -5493,6 +5508,7 @@ Trigger 1 — fn_reservation_recompute_paid (keeps Reservation.paid)
   Fires: AFTER INSERT OR UPDATE OR DELETE ON reservation_transaction FOR EACH ROW
   Target reservation = COALESCE(NEW.id_reservation, OLD.id_reservation)
   Target business    = COALESCE(NEW.id_business,    OLD.id_business)
+  IF target reservation IS NULL THEN RETURN; -- a debt payment has no bill
 
   -- LOCK BEFORE READ: lock the bill first, then add up in a new statement. A single UPDATE
   -- with the SUM inside can add up with an old view while another transaction's refund or
@@ -5992,10 +6008,19 @@ If the person is a registered Customer taking debt:
   NEVER leave id_customer = NULL for a registered customer.
 
 Debt payment (debt_payment):
-  Every debt_payment row references ONE id_reservation.
-  If customer pays total debt across multiple bills, the app splits
-  into multiple debt_payment rows (one per bill). The trigger enforces
-  customer-level total is not exceeded.
+  A debt belongs to the customer (business_customer), not to a bill. A debt payment points
+  only to the customer (id_reservation NULL), through record_debt_payment, and the debt
+  overpay trigger checks it against what the customer owes in total.
+  (Replaced: every debt_payment row referenced one bill and the app split a payment into one
+  row per bill.)
+
+Debt only on an active customer:
+  A 'debt' row (close_bill, correct_transaction) is refused with CUSTOMER_INACTIVE when the
+  customer is inactive or removed (is_active = false or is_deleted = true). Those functions
+  lock the customer first (LOCK BEFORE READ order: business_customer → bill).
+  A customer who still owes anything cannot be removed (is_deleted = true): CUSTOMER_HAS_DEBT.
+  Why: a debt on a hidden customer is never collected. Example: the owner removes a duplicate
+  "Ahmed (old)"; a cashier picks him at closing for a 25,000 debt, and nobody ever sees it.
 #############################################################################
 
 
