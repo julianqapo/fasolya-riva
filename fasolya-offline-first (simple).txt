@@ -484,6 +484,60 @@ WRITE-FLOW RULE:
                               → insert one product_finish batch: source 'purchase' (on that
                                 invoice) or 'production' (made in-house, no invoice). Stock and
                                 invoice totals update through the existing triggers.
+    correct_batch(id_product_finish, quantity, cost, note)
+                              → fixes a batch saved with the wrong quantity or cost, even after
+                                sales, and everything that came from it, in one transaction.
+                                BATCH CORRECTION RULE (closed decision):
+                                1. Locks, in the LOCK BEFORE READ order: every bill with a line
+                                   on this batch (reservation_order.id_product_finish = it), by
+                                   id; then the batch FOR UPDATE. If a line on another bill
+                                   appeared in between (a sale at the same second), it raises
+                                   BATCH_BUSY and saves nothing; the screen says "Try again".
+                                2. Checks (REQUEST VALIDATION RULE): the batch is in this
+                                   business (NOT_FOUND); quantity > 0 and cost >= 0; the new
+                                   quantity is not smaller than what already left the batch,
+                                   SUM(product_finish_movement.quantity) (BATCH_TOO_SMALL).
+                                3. Sets the flag app.correct_batch = 'on' for this transaction
+                                   only (set_config(..., true)); the two field-lock triggers
+                                   (trg_product_finish_lock_fields, trg_reservation_order_lock_fields)
+                                   let quantity, cost and price_buy change only while it is on.
+                                4. UPDATE product_finish SET quantity, cost. Its triggers then fix:
+                                   item_left (= new quantity − what left) and cost_base
+                                   (trg_product_finish_init_item_left, fn_product_finish_set_cost_base),
+                                   product.item_left (fn_product_apply_item_left), invoice.total and
+                                   total_base (fn_invoice_apply_stock, Trigger C), and through them
+                                   final_total, the supplier's debt (business_supplier_summary)
+                                   and business_summary.
+                                5. If the invoice is now paid more than its new final_total, it
+                                   raises OVERPAY and saves nothing: staff record the supplier's
+                                   refund first (record_invoice_payment, type 'refund').
+                                6. UPDATE reservation_order SET price_buy = the new cost_base
+                                   WHERE id_business = this business AND id_product_finish = this
+                                   batch. fn_reservation_apply_line then fixes each active line's
+                                   bill profit and final_profit.
+                                7. A Log row with the staff member, the old and the new quantity
+                                   and cost.
+                                What it never changes: what the customer owes or paid
+                                (reservation.total, final_total, paid come from price_sell); a
+                                prepared product's cost (product_prep.cost is typed by hand,
+                                never taken from a batch); a month already saved in
+                                monthly_business_summary_snapshot, which never changes.
+                                Why: a typo is often seen only after the first sale, and a
+                                batch with a movement can be neither edited nor deleted, so
+                                stock, the supplier's debt and the bill profits would stay
+                                wrong for good. Example: cola saved as 100 cans at 7,500 IQD
+                                instead of 10 at 750, 2 cans sold at 1,500 each.
+                                correct_batch(batch, 10, 750) fixes:
+                                  product_finish.quantity, cost       100, 7,500 → 10, 750
+                                  product_finish.item_left            98 → 8
+                                  product.item_left                   98 → 8
+                                  invoice.total, final_total          750,000 → 7,500
+                                  business_supplier_summary.total_due owes 750,000 → owes 7,500
+                                  reservation_order.price_buy         7,500 → 750
+                                  reservation.profit, final_profit    −12,000 → +1,500
+                                A batch nothing was taken from may still be deleted and entered
+                                again instead; its invoice or product is never changed here (a
+                                batch on the wrong invoice or product is fixed only that way).
     set_discount(id_reservation or id_invoice, type, value) / remove_discount(same)
                               → insert or update the one discount row of that bill / invoice, or
                                 delete it (allowed only while the bill is open, SOFT-DELETE
@@ -805,8 +859,10 @@ WRITE-FLOW RULE:
                               Either the whole bill closes correctly, or nothing changes.
                               App calls close_bill (NOT discharge_reservation) when the customer leaves.
 
-    CORRECTIONS (CLOSED BILL BALANCE RULE): the only functions that change a closed bill;
-    correct_transaction and return_items also work on an open bill. Each: its own staff
+    CORRECTIONS (CLOSED BILL BALANCE RULE): the only functions that change a closed bill's
+    money; correct_transaction and return_items also work on an open bill. (correct_batch
+    may also change a closed bill's profit and final_profit, never its money:
+    BATCH CORRECTION RULE.) Each: its own staff
     permission (an access_list entry meant for managers), a required note saying why, locks in
     the LOCK BEFORE READ order (business_customer → bill → batch → product), a Log row with
     the staff member, and its rows carry today's date. Money given back is in the base
@@ -2253,6 +2309,8 @@ reservation_order:
            movement quantities it takes from stock.)
 -price_buy  (bigint, NOT NULL, BASE currency, per unit. What one unit cost us. Set ONLY by place_order_line
             (LINE PRICE RULE): the batch's cost_base, or product_prep.cost for a prepared product.
+            correct_batch changes it to the corrected batch's new cost_base (BATCH CORRECTION RULE);
+            nothing else ever changes it.
             return_items copies each batch's own price_buy unchanged onto the kept part of a
             returned line, one row per batch.)
 -price_sell (bigint, NOT NULL, BASE currency, per unit. What the customer pays for one unit. Set ONLY by
@@ -2453,13 +2511,18 @@ Triggers:
                  OR OLD.id_product_finish IS DISTINCT FROM NEW.id_product_finish
                  OR OLD.id_product_prep   IS DISTINCT FROM NEW.id_product_prep
                  OR OLD.parent_order_id   IS DISTINCT FROM NEW.parent_order_id)
+    -- Exception: price_buy alone may change while correct_batch runs
+    -- (current_setting('app.correct_batch', true) = 'on'), to the corrected batch's
+    -- cost_base; fn_reservation_apply_line then fixes the bill's profit (BATCH CORRECTION
+    -- RULE). price_sell never changes, so what the customer owes never changes.
     RAISE EXCEPTION
       'order line %.%: bill, product, quantity, prices and batch cannot change after it is saved',
       NEW.id_business, NEW.id
       USING ERRCODE = 'check_violation',
             DETAIL  = json_build_object('code','LINE_LOCKED','table','reservation_order','id',NEW.id)::text,
             HINT    = 'Cancel the line (cancel_order_line) or return part of it (return_items).';
-    -- A missing safeguard, not a current bug: no function edits these fields today. Why the
+    -- A missing safeguard, not a current bug: no function edits these fields (only
+    -- correct_batch, price_buy, see above). Why the
     -- database refuses anyway: the stock movements and the bill totals are made when a line
     -- is added or cancelled, never when it is edited, so an edit would leave them wrong.
     -- Example: a line edited from 2 burgers to 3 charges 3 while stock gave out 2; a line
@@ -3164,7 +3227,8 @@ product_finish  (one row per batch. batch is either purchased from supplier or p
   # 'purchase'   → came from a supplier invoice, id_invoice is required
   # 'production' → made internally via product_prep, id_invoice is NULL
 -id_invoice (nullable. required when source='purchase', NULL when source='production')
--quantity      (NUMERIC(14,3), > 0, in Product.unit. batch size as received, immutable after insert (trg_product_finish_lock_fields))
+-quantity      (NUMERIC(14,3), > 0, in Product.unit. batch size as received. Changed only by correct_batch
+                (trg_product_finish_lock_fields, BATCH CORRECTION RULE))
   -- Why decimal: stock such as chickpeas or oil is bought and used in fractions
   -- (12.5 kg, 0.75 l), and end-of-day consumption is an estimate like 2.5 kg.
 -item_left     (NUMERIC(14,3) cache, in Product.unit. NEVER written by the app.
@@ -3172,22 +3236,25 @@ product_finish  (one row per batch. batch is either purchased from supplier or p
                         WHERE id_product_finish = this.
                 Written ONLY by two triggers:
                   - trg_product_finish_init_item_left (BEFORE INSERT) sets
-                    item_left = quantity on new batch creation
+                    item_left = quantity on new batch creation, and (BEFORE UPDATE
+                    when correct_batch changes quantity) item_left = new quantity
+                    − SUM(product_finish_movement.quantity)
                   - fn_product_finish_apply_movement (AFTER INSERT/UPDATE/DELETE
                     on product_finish_movement) recomputes on every movement
                 Also constrained by CHECK (item_left >= 0).)
--cost      (NATIVE currency, smallest unit, for ONE Product.unit. Locked at insert
-            (trg_product_finish_lock_fields).
+-cost      (NATIVE currency, smallest unit, for ONE Product.unit. Changed only by correct_batch
+            (trg_product_finish_lock_fields, BATCH CORRECTION RULE).
             source='purchase'   → INVOICE currency (matches Invoice.total unit)
             source='production' → BASE currency (no invoice exists)
             The app enters it in the currency the supplier billed / the base
             currency for in-house production.)
--cost_base (BASE currency, smallest unit. Locked at insert (trg_product_finish_lock_fields).
+-cost_base (BASE currency, smallest unit. Never written by the app (trg_product_finish_lock_fields).
             source='purchase'   → fn_to_base(cost, invoice.exchange_rate,
                                   invoice_currency.decimal_places, base_decimal_places)
                                   (MONEY MATH RULE: exact decimals, rounded half away from zero)
             source='production' → = cost (already base smallest units)
-            Written ONLY by fn_product_finish_set_cost_base (BEFORE INSERT).
+            Written ONLY by fn_product_finish_set_cost_base (BEFORE INSERT, and BEFORE UPDATE
+            when correct_batch changes cost).
             Consumed by reservation_order.price_buy and Invoice.total_base.)
 -expiry_date (date, nullable. Can be corrected after saving; it changes which batch
               sales take first, never the stock count (product.item_left).)
@@ -3233,33 +3300,50 @@ Trigger:
                  OR OLD.quantity   IS DISTINCT FROM NEW.quantity
                  OR OLD.cost       IS DISTINCT FROM NEW.cost
                  OR OLD.cost_base  IS DISTINCT FROM NEW.cost_base)
+    -- Exception: quantity and cost (and cost_base, from its trigger) may change while
+    -- correct_batch runs: current_setting('app.correct_batch', true) = 'on'. product, source
+    -- and invoice never change.
+    -- Why a transaction-only flag is safe: only correct_batch sets it, and a login that sets
+    -- it itself still cannot UPDATE any table (RPC ONLY RULE).
     RAISE EXCEPTION
-      'batch %.%: product, source, invoice, quantity and cost cannot change after it is saved',
+      'batch %.%: product, source and invoice cannot change after it is saved; quantity and cost only through correct_batch',
       NEW.id_business, NEW.id
       USING ERRCODE = 'check_violation',
             DETAIL  = json_build_object('code','BATCH_LOCKED','table','product_finish','id',NEW.id)::text,
-            HINT    = 'Delete the batch while nothing was taken from it, then enter it again.';
+            HINT    = 'Use correct_batch for a wrong quantity or cost; delete and enter again for a wrong invoice or product.';
     -- item_left (its triggers) and expiry_date stay changeable: correcting a date is normal;
     -- it changes which batches can be sold, not the stock count (EXPIRED STOCK RULE).
     -- Why: item_left is recalculated only when stock moves, and cost_base only when the
     -- batch is saved, so an edit would leave them wrong. Example: 10 kg of chickpeas typed
     -- as 100 kg, 5 kg sold, then edited to 10 kg: the batch would still show 95 kg left
-    -- and the system would sell chickpeas that do not exist. A wrong batch is fixed by
+    -- and the system would sell chickpeas that do not exist. That is why the only way to
+    -- change quantity or cost is correct_batch, whose triggers recompute item_left and
+    -- cost_base (BATCH CORRECTION RULE). A batch on the wrong invoice or product is fixed by
     -- deleting it while it has no movement (trg_product_finish_block_delete) and entering
     -- it again.
 
-Triggers (two, both BEFORE INSERT, no ordering dependency):
+Triggers (two, both BEFORE INSERT and BEFORE UPDATE by correct_batch, no ordering dependency):
 
-  trg_product_finish_init_item_left (BEFORE INSERT ON product_finish)
-    Fires: BEFORE INSERT FOR EACH ROW
-    NEW.item_left := NEW.quantity;
+  trg_product_finish_init_item_left (BEFORE INSERT OR UPDATE OF quantity ON product_finish)
+    Fires: BEFORE INSERT FOR EACH ROW, and BEFORE UPDATE FOR EACH ROW
+           WHEN (OLD.quantity IS DISTINCT FROM NEW.quantity) (only correct_batch)
+    On INSERT: NEW.item_left := NEW.quantity;
+    On UPDATE: NEW.item_left := NEW.quantity − COALESCE(SUM(quantity), 0)
+               FROM product_finish_movement
+               WHERE id_business = NEW.id_business AND id_product_finish = NEW.id;
+               -- the batch row is already locked by correct_batch, so no movement can
+               -- be added meanwhile (LOCK BEFORE READ); a result below 0 fails
+               -- CHECK (item_left >= 0), correct_batch refuses it first (BATCH_TOO_SMALL).
     -- A new batch starts with full stock. Without this, FEFO
     -- (WHERE item_left > 0) sees NULL and skips every batch — every
     -- order would fail with 'insufficient stock' on the first call
     -- after receiving a delivery. This is the same truth defined by
     -- the column comment: item_left = quantity − SUM(movements).
 
-  fn_product_finish_set_cost_base (BEFORE INSERT ON product_finish)
+  fn_product_finish_set_cost_base (BEFORE INSERT ON product_finish, and BEFORE UPDATE
+                                   WHEN (OLD.cost IS DISTINCT FROM NEW.cost): only correct_batch)
+    -- On UPDATE it converts with the same saved invoice.exchange_rate as at insert, so a
+    -- corrected batch costs exactly what it would have cost if typed right the first time.
     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
     IF NEW.source = 'purchase' THEN
       -- Fetch invoice currency, base currency, and invoice's locked rate.
@@ -3364,7 +3448,8 @@ Who writes it:
   derived: quantity − SUM(movements.quantity) for this batch. A trigger
   keeps it current on every movement INSERT / UPDATE / DELETE.
 
-How it flows:
+How it flows (a batch corrected by correct_batch follows the same chain: item_left →
+product.item_left, and fn_invoice_apply_stock Trigger C → final_total → summaries):
   movement INSERT/UPDATE/DELETE
     → fn_product_finish_apply_movement   (updates product_finish.item_left)
       → fn_product_apply_item_left   (cascade: product.item_left)
@@ -3475,7 +3560,8 @@ fn_product_apply_item_left
     INSERT (new batch)            → d := NEW.item_left           (stock up)
     DELETE (batch deleted)        → d := − OLD.item_left         (stock down)
     UPDATE of item_left (a sale, damage, return, or its reversal,
-      through fn_product_finish_apply_movement)
+      through fn_product_finish_apply_movement; or a corrected quantity,
+      through correct_batch)
                                   → d := NEW.item_left − OLD.item_left
   A batch's product never changes (trg_product_finish_lock_fields), and editing
   expiry_date leaves item_left as it is, so it does not fire this.
@@ -3746,17 +3832,17 @@ Trigger:
     -- cancelled) and entered again.
 
 
-Triggers (two triggers, one function):
+Triggers (three triggers, one function):
 
   fn_invoice_apply_stock
   Adds or subtracts one row's amount on the invoice, the same way as the bill
-  (fn_reservation_apply_line). Only three events change an invoice's goods:
+  (fn_reservation_apply_line). Only four events change an invoice's goods:
 
   Trigger A — AFTER INSERT OR DELETE ON product_finish
               WHEN (COALESCE(NEW.id_invoice, OLD.id_invoice) IS NOT NULL)
     A batch of this invoice is saved (+) or deleted (−; only a batch nothing was taken
-    from, trg_product_finish_block_delete). A batch's quantity, cost and invoice can never
-    change after saving (trg_product_finish_lock_fields), so no UPDATE fires it; a sale only
+    from, trg_product_finish_block_delete). A batch's invoice never changes after saving,
+    and its quantity and cost change only through correct_batch (Trigger C); a sale only
     changes item_left and never touches the invoice.
       v_sign := +1 on INSERT, −1 on DELETE; the batch = NEW or OLD.
       v_qty  := the batch's quantity
@@ -3771,6 +3857,22 @@ Triggers (two triggers, one function):
     for the whole batch at purchase, we still owe for what we sold/broke.
     Movements are append-only (fn_raise_immutable), so INSERT is the only event.
       v_sign := −1; v_qty := NEW.quantity
+
+  Trigger C — AFTER UPDATE ON product_finish
+              WHEN (NEW.id_invoice IS NOT NULL
+                    AND (OLD.quantity IS DISTINCT FROM NEW.quantity
+                         OR OLD.cost IS DISTINCT FROM NEW.cost))   (only correct_batch)
+    Redoes the batch and each of its returns at the new values, each rounded on its own
+    exactly as Triggers A and B added them:
+      the batch:        − ROUND(OLD.quantity × OLD.cost) + ROUND(NEW.quantity × NEW.cost)
+      each return m of this batch (type 'returned_to_supplier', reversals included):
+                        + ROUND(m.quantity × OLD.cost)   − ROUND(m.quantity × NEW.cost)
+      (the same for total_base with OLD.cost_base / NEW.cost_base), then the function
+      body's LOCK and UPDATE with that difference.
+    -- Why each part on its own: the invoice holds the sum of those rounded parts, and the
+    -- nightly recount (reconcile_bills_and_invoices) counts them the same way, so it never
+    -- finds a 1-unit difference to "correct". Example: 100 cans at 7,500 saved (+750,000),
+    -- none returned; corrected to 10 at 750: −750,000 + 7,500 = invoice.total 7,500.
 
   Function body (both triggers), every statement filtered by id_business (BUSINESS ISOLATION RULE):
     LOCK Invoice row FOR UPDATE (WHERE id_business = the row's id_business AND id = the batch's id_invoice).
@@ -4443,6 +4545,8 @@ ERROR LAYERS RULE (closed decision):
   TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE),
   PRODUCT_UNAVAILABLE (a removed or inactive product), PRICE_MISSING (no price set),
   COST_MISSING (a prepared product with no cost row; all three from place_order_line),
+  BATCH_TOO_SMALL (correct_batch: the new quantity is smaller than what already left the
+  batch), BATCH_BUSY (correct_batch: a sale used the batch at the same second; try again),
   BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
   and PRODUCT_LOCKED (a used currency's code or decimal places, a used product's unit or
   prepared flag), LINE_LOCKED (a saved order line's bill, product, quantity, prices or batch),
@@ -4695,8 +4799,8 @@ ERROR LAYERS RULE (closed decision):
 - Function Name: `reconcile_bills_and_invoices(p_id_business bigint)`
 - Logic (only bills and invoices that changed that day, so it stays fast after years of data;
   every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE):
-    - Bills with an order line, payment or discount row created that day, or a line
-      cancelled that day: recounts total, final_total, profit and final_profit from their
+    - Bills with an order line, payment or discount row created that day, a line
+      cancelled that day, or a line on a batch corrected that day (correct_batch's Log row): recounts total, final_total, profit and final_profit from their
       lines and discount (total = COALESCE(SUM(ROUND(quantity * price_sell)), 0) and
       cost = COALESCE(SUM(ROUND(quantity * price_buy)), 0) over the active lines, each line
       rounded on its own exactly as fn_reservation_apply_line adds it; then
@@ -4705,7 +4809,8 @@ ERROR LAYERS RULE (closed decision):
       Why each line rounded on its own and COALESCE: the trigger adds one rounded line at a
       time and a bill with no active line is 0; a recount that rounded the whole sum once, or
       gave an empty value, would "correct" right totals every night and raise false alerts.
-    - Invoices with a batch, return movement, discount or payment row created that day:
+    - Invoices with a batch, return movement, discount or payment row created that day, or
+      a batch corrected that day (correct_batch's Log row):
       recounts total, total_base, final_total, final_total_base, amount_paid and
       amount_paid_base (total and total_base as the SUM of each batch and return rounded on its
       own, 0 with none, exactly as fn_invoice_apply_stock adds them; then the formulas of
@@ -5757,10 +5862,24 @@ Trigger A — fn_reservation_apply_line
   Fires: AFTER INSERT ON reservation_order FOR EACH ROW
          and AFTER UPDATE ON reservation_order FOR EACH ROW
              WHEN (OLD.is_deleted = false AND NEW.is_deleted = true)
-  -- Only two events change money: a line is added, or a line is cancelled. Every other
-  -- update (is_done, is_printed, note) does nothing here, and a saved line's quantity and
-  -- prices can never change (trg_reservation_order_lock_fields). DELETE never happens
+         and AFTER UPDATE ON reservation_order FOR EACH ROW
+             WHEN (OLD.price_buy IS DISTINCT FROM NEW.price_buy AND NEW.is_deleted = false)
+  -- Only two events change money: a line is added, or a line is cancelled. A third changes
+  -- profit only: correct_batch fixes an active line's price_buy (a cancelled line is no
+  -- longer on the bill, so it changes nothing). Every other update (is_done, is_printed,
+  -- note) does nothing here, and a saved line's quantity and price_sell can never change
+  -- (trg_reservation_order_lock_fields). DELETE never happens
   -- (trg_reservation_order_block_delete).
+  On a price_buy change, after the same bill lock:
+    v_dcost := ROUND(NEW.quantity * NEW.price_buy) − ROUND(OLD.quantity * OLD.price_buy);
+    UPDATE Reservation
+       SET profit       = profit - v_dcost,
+           final_profit = final_profit - v_dcost
+     WHERE id_business = NEW.id_business AND id = NEW.id_reservation;
+    -- total, final_total and paid are not touched: the customer pays price_sell. So a
+    -- paid bill never becomes overpaid or unpaid. Example: a cola line sold at 1,500 with
+    -- price_buy 7,500 → 750: profit −6,000 → +750, final_total stays 1,500.
+  On INSERT or cancel:
   v_sign  := CASE TG_OP WHEN 'INSERT' THEN 1 ELSE -1 END;
   v_sell  := ROUND(NEW.quantity * NEW.price_sell);   -- this line's amount
   v_cost  := ROUND(NEW.quantity * NEW.price_buy);    -- this line's cost
