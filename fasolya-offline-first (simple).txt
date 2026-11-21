@@ -398,7 +398,7 @@ WRITE-FLOW RULE:
     Lock order, always the same, so two transactions never wait on each other in a
     circle (a deadlock, which Postgres resolves by cancelling one cashier's action):
       business lock (fn_block_on_lockdown, both servers)
-      → business_customer → Reservation (the bill) → customer_order_tracking
+      → business_customer → booking → Reservation (the bill) → customer_order_tracking
       → product_finish (batch) → product → product_price (read with FOR SHARE) → Invoice
       → business_supplier_summary → business_summary (the row's own currency first,
         the base-currency row last).
@@ -443,6 +443,29 @@ WRITE-FLOW RULE:
                                 NOTHING, then it reads the open bill. So two waiters opening
                                 table 5 at the same moment both land on one bill. Online
                                 orders get their bill from approve_online_order instead.
+    open_booking_bill(id_booking)
+                              → opens a booking's deposit bill (BOOKING DEPOSIT RULE): locks the
+                                booking FOR UPDATE, refuses one not in this business (NOT_FOUND)
+                                or not 'pending' (BOOKING_NOT_PENDING), then INSERT Reservation
+                                (id_booking, id_place NULL, order_type 'on_site') ON CONFLICT on
+                                the one-bill-per-booking rule DO NOTHING, and reads that bill. A
+                                "Try again" or a second tablet lands on the same bill. The
+                                deposit is then record_payment on it.
+    mark_booking_arrived(id_booking)
+                              → locks the booking, then its deposit bill if it has one (LOCK
+                                BEFORE READ order). Compare-and-set: UPDATE booking SET status =
+                                'arrived', arrived_at = now() WHERE status = 'pending' (0 rows:
+                                BOOKING_NOT_PENDING). With a deposit bill still open: sets its
+                                id_place = booking.id_place; refused (PLACE_TAKEN) if that place
+                                already has another open bill (the one-open-bill-per-place rule),
+                                so staff close or move the earlier guests first. Returns the bill.
+                                Without a deposit bill: staff open one with open_bill as usual.
+    cancel_booking(id_booking, status, note)
+                              → status 'cancelled' or 'no_show'. Locks the booking, then its
+                                deposit bill. Refused while that bill is open (BOOKING_BILL_OPEN):
+                                staff first give the deposit back or keep it as a fee and close
+                                the bill (BOOKING DEPOSIT RULE). Compare-and-set on status =
+                                'pending' (0 rows: BOOKING_NOT_PENDING); sets cancelled_at.
     record_payment(id_reservation, amount, id_currency, payment_method, change_amount,
                    change_id_currency, tip_amount, keep_change, note)
                               → insert reservation_transaction type 'payment'. Change given
@@ -1620,8 +1643,12 @@ Reservation:
              (Replaced: the value was called 'dine_in', a restaurant-only word that fits no
              counter sale, hotel stay or clinic visit.))
 -id_place        (nullable. NULL = the bill has no place: takeaway, delivery, or a business
-                             type without tables, e.g. a retailer's checkout. The kind of order is
-                             always read from order_type, never guessed from this field.)
+                             type without tables, e.g. a retailer's checkout, or a booking's
+                             deposit bill until the guest arrives (BOOKING DEPOSIT RULE). The kind
+                             of order is always read from order_type, never guessed from this field.)
+-id_booking      (nullable. FOREIGN KEY (id_business, id_booking) → booking(id_business, id).
+                  Set only by open_booking_bill: this bill holds that booking's deposit
+                  (BOOKING DEPOSIT RULE). NULL on every other bill. Never changes.)
 -total         (bigint cache, BASE currency, NOT NULL, default 0. written ONLY by fn_reservation_apply_line:
                 + ROUND(quantity * price_sell) when a reservation_order row is added,
                 − the same amount when that row is cancelled (is_deleted false → true).
@@ -1670,6 +1697,11 @@ UNIQUE (id_business, id_place) WHERE is_discharged = false AND id_place IS NOT N
   -- Why: two waiters opening table 5 at the same moment would create two bills. Dishes go
   -- on both, the cashier closes one, and the other one's food is never paid. Bills with no
   -- place (takeaway, delivery, a retailer's checkout) are not limited.
+
+UNIQUE (id_business, id_booking) WHERE id_booking IS NOT NULL
+  -- one deposit bill per booking; open_booking_bill relies on it.
+  -- Why: two staff taking the same guest's deposit at the same moment would open two bills,
+  -- and at check-in one deposit would be on a bill nobody looks at.
 
 Trigger:
 
@@ -4569,6 +4601,9 @@ ERROR LAYERS RULE (closed decision):
   TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE),
   PRODUCT_UNAVAILABLE (a removed or inactive product), PRICE_MISSING (no price set),
   COST_MISSING (a prepared product with no cost row; all three from place_order_line),
+  BOOKING_NOT_PENDING (the booking already arrived, was cancelled or was a no-show),
+  BOOKING_BILL_OPEN (cancel_booking while its deposit bill is still open), PLACE_TAKEN
+  (mark_booking_arrived: the booked table or room still has another open bill),
   BATCH_TOO_SMALL (correct_batch: the new quantity is smaller than what already left the
   batch), BATCH_BUSY (correct_batch: a sale used the batch at the same second; try again),
   BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
@@ -6420,33 +6455,65 @@ BEFORE INSERT on product_img:
 #############################################################################
         NAMING — Reservation vs booking (READ BEFORE CODING)
 #############################################################################
-- `booking`   = a PLACEHOLDER / calendar entry only. "Table 5 is booked
-                Friday 5pm." It does NOT create a bill, does NOT hold money,
-                does NOT link to anything financial. It exists so the owner
-                can see the schedule and staff know the table is coming.
+- `booking`   = a calendar entry. "Table 5 is booked Friday 5pm." It does
+                not hold money itself and has no bill field. It exists so the
+                owner can see the schedule and staff know the guest is coming.
                 Has status: pending → arrived / cancelled / no_show.
 
-- `Reservation` = the CURRENT bill. Created ONLY when the customer is
-                  physically here (or places an online order). Money is owed.
+- `Reservation` = a bill. Created when the customer is physically here, when
+                  an online order is approved, or when a booking takes a
+                  deposit (BOOKING DEPOSIT RULE). Money is owed or held on it.
                   Order lines, discounts, transactions, profit — all belong
                   to Reservation.
 
-RULE 1: booking is a calendar. Reservation is a bill. They are unrelated.
+RULE 1: booking is a calendar. Reservation is a bill. The only link is
+        Reservation.id_booking, set on a deposit bill (BOOKING DEPOSIT RULE).
 
-RULE 2: booking NEVER has id_reservation. No FK between them. Do not add one.
+RULE 2: booking NEVER has id_reservation. The link goes one way only, from
+        the bill to its booking (Reservation.id_booking), so a booking without
+        a deposit needs nothing and a booking has at most one bill (UNIQUE).
 
-RULE 3: When a booked customer arrives, staff open a normal bill (open_bill).
-        The booking is marked status='arrived' and that's the end of it.
-        No link, no merge, no automation.
+RULE 3: When a booked customer arrives:
+        - no deposit: staff open a normal bill (open_bill) and mark the
+          booking 'arrived' (mark_booking_arrived);
+        - with a deposit: mark_booking_arrived puts the booking's place on the
+          deposit bill; that bill becomes the guest's normal bill.
 
 RULE 4: Child tables (reservation_order, reservation_transaction,
         reservation_discount) NEVER reference booking. Only Reservation.
 
 RULE 5: If you are writing INSERT INTO Reservation for something that has
-        not happened yet → STOP. You want `booking`.
+        not happened yet → STOP. You want `booking`. The one exception is
+        open_booking_bill, which opens a deposit bill with no place.
 
 RULE 6: If you are writing INSERT INTO booking for someone already here →
         STOP. You want `Reservation`.
+
+BOOKING DEPOSIT RULE (closed decision): money paid before the guest arrives (a hotel room,
+a clinic visit, a restaurant event) is a normal payment on the guest's bill, opened early.
+  - open_booking_bill(id_booking) opens the bill: id_booking set, id_place NULL (no table
+    or room looks taken before the guest arrives), order_type 'on_site'. The deposit is
+    then a normal record_payment on it (an open bill may be paid more than its total,
+    OPEN BILL RULE).
+  - Arrival (mark_booking_arrived): the bill gets the booking's place, and the stay,
+    dishes or visit are added to it as usual. Checkout asks only for what is left.
+  - Cancelled or no-show: the booking cannot be marked so while its bill is open
+    (BOOKING_BILL_OPEN). Staff first settle the bill: give the deposit back (close_bill
+    saves the refund of what was paid above the total, CLOSED BILL BALANCE RULE), or keep
+    it by adding the business's fee item (e.g. "No-show fee" or one room night, a normal
+    product with its own price) and then close_bill: anything paid above the fee is given
+    back, and a fee above the deposit is collected or left as debt, as on any bill.
+  Why: a deposit is a payment that arrives early. On the bill, the drawer, currency,
+  cancel, correct, refund, sync and the nightly checks already work; a separate deposit
+  table would be a second payment system that every money check must also read.
+  Example: a guest books room 12 for next week and pays 100,000 IQD. open_booking_bill
+  opens bill 501 (id_booking = the booking, id_place NULL); record_payment 100,000
+  (reservation.paid 100,000). At check-in mark_booking_arrived sets id_place = room 12;
+  the stay is added (final_total 300,000); at checkout the guest pays 200,000 and the bill
+  closes balanced. If the guest cancels instead, close_bill gives the 100,000 back.
+  (Replaced: "booking does NOT create a bill, does NOT hold money", "No FK between them",
+  "no link, no merge": a booking deposit had nowhere to go, so the cash was in the drawer
+  and the system knew nothing about it.)
 #############################################################################
 
 
