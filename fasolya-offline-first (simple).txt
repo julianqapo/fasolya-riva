@@ -815,15 +815,48 @@ WRITE-FLOW RULE:
     that payment_method; 'debt' → a debt row of the bill is cancelled and entered again lower,
     for the same customer, allowed only when that debt is at least the refund and the customer
     still owes at least that much (otherwise DEBT_OVERPAY).
-    correct_transaction(id_transaction, payment_method, id_business_customer, note)
+    correct_transaction(id_transaction, payment_method, id_business_customer, id_currency,
+                        amount, settle_way, note)
                               → a money row saved with the wrong method (payment, refund,
-                                debt_payment, tip) or a debt on the wrong customer (debt,
-                                debt_payment). Inserts the row's cancellation, then a copy with
-                                the right method or customer and id_corrected_transaction = the
-                                row. The copy keeps the row's currency, amount and rate
-                                (trg_reservation_transaction_fill_base), so the bill's paid ends
-                                exactly where it was; the drawer or the debt moves to the right
-                                place. Change rows (is_change) and write-offs have nothing to
+                                debt_payment, tip), a debt on the wrong customer (debt,
+                                debt_payment), or the wrong currency or amount (payment,
+                                refund, debt_payment, tip). Inserts the row's cancellation, then
+                                a copy with the right values and id_corrected_transaction = the
+                                row. id_currency and amount are the money really handed over;
+                                left empty, they stay the row's own.
+                                - Only method or customer changed: the copy keeps the row's
+                                  currency, amount and rate (trg_reservation_transaction_fill_base),
+                                  so the bill's paid ends exactly where it was; the drawer or the
+                                  debt moves to the right place.
+                                - Currency or amount changed: the copy is converted at today's
+                                  rate, like any new money row (EXCHANGE RATE RULE; the rate is
+                                  never an input). On a closed bill, any gap this leaves
+                                  between paid and final_total is settled in the same call, the
+                                  way close_bill settles a bill: paid short → settle_way
+                                  'write_off' (the owner forgives it) or 'debt' (on the
+                                  id_business_customer given, an active one, DEBT RULE); paid
+                                  above → a 'refund' row of the extra with settle_way as its
+                                  method. All in the base currency, so the bill ends balanced
+                                  (CLOSED BILL BALANCE RULE). On an open bill nothing is settled
+                                  here; close_bill does it (OPEN BILL RULE). A debt_payment's
+                                  new amount still may not be more than the customer owes
+                                  (DEBT_OVERPAY).
+                                Why currency and amount too: dinars and dollars are used side by
+                                side, and picking the wrong one is a common slip. Example 1:
+                                table 2's bill (reservation.final_total 65,500 IQD) is paid with
+                                $50, but the cashier saves reservation_transaction.id_currency
+                                IQD, amount 65,500; the bill closes. The correction saves the $50
+                                instead: the IQD drawer (business_summary.balance) drops by
+                                65,500, the USD drawer gains $50, and a few dinars of rate
+                                difference are written off. Example 2: the owner typed the dollar
+                                as 13,100 instead of 1,310 (exchange_rate.rate) for 15 minutes,
+                                and a $5 payment (amount_in_base_currency 65,500) closed a 65,500
+                                bill. Once the rate is fixed, the correction saves the $5 again
+                                (6,550) and the 58,950 gap is written off or put on a customer's
+                                debt, so the loss shows in reports. Without it, only fake
+                                "money in / money out" rows (add_take_money) could make the
+                                drawers match.
+                                Change rows (is_change) and write-offs have nothing to
                                 correct and are refused. A payment that has change rows
                                 (id_payment_transaction points to it): in the same call each
                                 change row is cancelled too and saved again as a copy linked to
@@ -1655,7 +1688,7 @@ reservation_transaction: (immutable ledger: rows are never edited or deleted, co
 -id_business_customer (nullable. who owes the money. REQUIRED when type is debt, debt_payment or debt_write_off, null for all other types.)
 -id_staff (nullable. the staff member who received or recorded the money. this is what feeds the staff balance. On a cancellation row it is the ORIGINAL row's staff member, see REVERSAL RULE)
 -id_reversed_transaction (nullable. if this row cancels a mistake, it points to the row it cancels. A cancellation row must have the same type, the same id_reservation, and the amount x -1 of the original. A trigger fills these in automatically, the cashier only says "cancel row X")
--id_corrected_transaction (nullable. Set only by correct_transaction: this row replaces that cancelled row with the right payment_method or business customer. FOREIGN KEY (id_business, id_corrected_transaction) → reservation_transaction(id_business, id). trg_reservation_transaction_fill_base copies the currency, amount, rate and base amount from that row, so the bill's paid ends exactly where it was (CLOSED BILL BALANCE RULE))
+-id_corrected_transaction (nullable. Set only by correct_transaction: this row replaces that cancelled row with the right payment_method, business customer, currency or amount. FOREIGN KEY (id_business, id_corrected_transaction) → reservation_transaction(id_business, id). When the currency and amount are the same as that row's, trg_reservation_transaction_fill_base copies its rate and base amount, so the bill's paid ends exactly where it was; when they differ, the copy is converted at today's rate and correct_transaction settles any gap on a closed bill (CLOSED BILL BALANCE RULE))
 -note
 -created_at
 
@@ -1750,12 +1783,17 @@ Trigger — fill base-currency amount (BEFORE INSERT):
   trg_reservation_transaction_fill_base
     Fires: BEFORE INSERT ON reservation_transaction FOR EACH ROW
     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
-    IF NEW.id_corrected_transaction IS NOT NULL THEN
-      -- correct_transaction's copy keeps the currency, amount, rate and base amount of the row
-      -- it replaces, so the bill's paid ends exactly where it was, whatever today's rate is
-      -- (CLOSED BILL BALANCE RULE). No rate lookup and no cap.
-      SELECT id_currency, amount, exchange_rate, amount_in_base_currency
-        INTO NEW.id_currency, NEW.amount, NEW.exchange_rate, NEW.amount_in_base_currency
+    IF NEW.id_corrected_transaction IS NOT NULL
+       AND EXISTS (SELECT 1 FROM reservation_transaction o
+                    WHERE o.id_business = NEW.id_business AND o.id = NEW.id_corrected_transaction
+                      AND o.id_currency = NEW.id_currency AND o.amount = NEW.amount) THEN
+      -- correct_transaction's copy with the same currency and amount (only the method or the
+      -- customer changed) keeps the rate and base amount of the row it replaces, so the bill's
+      -- paid ends exactly where it was, whatever today's rate is (CLOSED BILL BALANCE RULE).
+      -- No rate lookup and no cap. A copy with another currency or amount is converted below
+      -- at today's rate, like any new row (correct_transaction settles any gap).
+      SELECT exchange_rate, amount_in_base_currency
+        INTO NEW.exchange_rate, NEW.amount_in_base_currency
         FROM reservation_transaction
        WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction;
     ELSIF NEW.id_reversed_transaction IS NULL THEN
