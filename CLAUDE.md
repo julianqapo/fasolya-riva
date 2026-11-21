@@ -538,8 +538,9 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 Never change the database directly by hand. If the live database and `sql/` disagree, `sql/` is right.
 
 Daily check: a background cron job re-checks each day's calculations and fixes wrong values
-automatically, so by the end of the day everything is correct. Its exact design is in the design
-notes; once it is moved to `sql/`, that file is where it is defined.
+automatically, so by the end of the day everything is correct. A night the server was off is
+made up as soon as it is back, monthly snapshot included (design notes: MISSED NIGHT RULE).
+Its exact design is in the design notes; once it is moved to `sql/`, that file is where it is defined.
 
 **Every table file starts with this header, in this exact format** (see `sql/tables/_template.sql`):
 

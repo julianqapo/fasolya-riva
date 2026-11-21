@@ -1410,7 +1410,7 @@ Trigger:
 ------
 
 
-monthly_business_summary_snapshot, On the 1st of every month, the past month is calculated once from the ledger rows created before the month boundary and saved as a snapshot that never changes (Periodic Data Snapshots: "How it is calculated", "Locked Periods"). (Replaced: an older line left open whether it could change by trigger.)
+monthly_business_summary_snapshot, On the 1st of every month (or the first run after, if the server was off: MISSED NIGHT RULE), the past month is calculated once from the ledger rows created before the month boundary and saved as a snapshot that never changes (Periodic Data Snapshots: "How it is calculated", "Locked Periods"). (Replaced: an older line left open whether it could change by trigger.)
 Never deleted: a business is closed, not deleted, and keeps its snapshots (CLOSED BUSINESS RULE). (Replaced: an older line said they are deleted with the account.)
 monthly_business_summary_snapshot:
 -id
@@ -4724,8 +4724,26 @@ ERROR LAYERS RULE (closed decision):
         Daily Reconciliation Functions & Cron Jobs
 #############################################################################
 - Purpose: Automated background safety net to reconcile cached caches, item counts, and financial balances against the immutable source-of-truth ledgers in case a trigger function fails or race conditions occur.
-- Execution Frequency: Runs once a day per business, after that business's local midnight. The pg_cron job runs every hour and processes only the businesses whose local time (Business.timezone) has just passed midnight.
+- Execution Frequency: Runs once for each local day of each business, after that day's local midnight (Business.timezone, fn_business_today). The pg_cron job runs every hour; for each business it runs every day that is not done yet, in order, from daily_job_run.last_day + 1 up to yesterday (MISSED NIGHT RULE).
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
+- MISSED NIGHT RULE (closed decision): a night the server was off is made up as soon as it is back; no day and no month is ever skipped.
+  - Each hourly run, per business: lock its daily_job_run row FOR UPDATE SKIP LOCKED (another run still busy with this business → skip it this hour), read last_day (LOCK BEFORE READ), and for each day D from last_day + 1 up to yesterday, oldest first, in ONE transaction per day: run the daily checks for D (sections 1–4 below, "that day" = D), then set last_day = D. A day that fails rolls back alone, keeps last_day where it was, is logged (error_source 'cron_job'), and is tried again the next hour.
+  - Then the monthly snapshots: every finished month since the Business was created that has no monthly_business_summary_snapshot row yet is made (Periodic Data Snapshots). A month that already has its rows is never made again (Locked Periods).
+  - No daily_job_run row yet (a new business, a new local server): the row is created with last_day = the day before yesterday, so the first run checks yesterday and never the whole history.
+  - A late run gives the same result as an on-time one: each day's check reads that day's rows, and the snapshot counts only rows created before midnight on the 1st.
+  Why: the job used to run a business only in the hour just after its local midnight. In hybrid mode it runs on the local mini-PC, so a PC that was off in that hour (switched off at closing, a power cut) lost that night for good. Example: Riva's mini-PC is off from 23:30 on 31 October to 08:00 on 1 November. October's snapshot was never made (monthly_business_summary_snapshot had no October row, and the year's figures, the sum of 12 months, missed October), and a wrong reservation.final_total on 31 October was never rechecked, because the bill check only looks at bills changed that day. Now the first run after the PC is back (09:00 on 1 November) checks 31 October and makes October's snapshot.
+  Mode switch: the job runs only on the source of truth (Where it runs, below), with that server's own daily_job_run row. A business that switches back to cloud after months in hybrid finds the cloud's old last_day and re-checks those days once; that is harmless (the data is complete there, so a check finds nothing to fix) and only takes longer that one time.
+
+daily_job_run  (one row per business: the last local day whose daily checks are done):
+-id_business (bigint, PRIMARY KEY, FOREIGN KEY → Business(id). One row per business.)
+-last_day    (date, NOT NULL. The last local day (Business.timezone) whose daily checks
+              finished. Written ONLY by the hourly job (MISSED NIGHT RULE); no login can
+              read or write it.)
+-updated_at  (timestamp. When last_day last moved; for the developer when a business's
+              checks fall behind.)
+  EXISTS ON: both, not synced (WHERE EACH TABLE EXISTS): each server records only the runs
+  it made itself; a copy from the other server would make it skip days it never checked.
+  Never deleted (a closed business keeps it, CLOSED BUSINESS RULE).
 - Where it runs: only on the source of truth of each business. The local server runs it for its own (hybrid) business. The cloud runs it only for businesses with sync_type = 'cloud' and skips hybrid businesses, whose corrections reach the cloud through normal sync. The same applies to every cron job that writes data (snapshots included).
 - Error Handling & Logging: Reconciliation functions must run inside explicit transactions, record every correction in BOTH places (a `Log` row with id_staff and id_customer NULL = the system, as the row's change history; and a `system_error_log` row with error_source 'reconciliation', as the developer's alert, see the alerting section below), return a summary of what they corrected on success, and RAISE on failure (ERROR LAYERS RULE: the { status, message, data } format is added by the server, not by the function).
 
@@ -4831,7 +4849,7 @@ ERROR LAYERS RULE (closed decision):
 #############################################################################
 - Purpose: keep one pre-calculated summary per month (monthly_business_summary_snapshot) so dashboards load instantly without adding up the whole ledger.
 - Only MONTHLY snapshots exist. (Weekly and yearly snapshots were removed by the owner; a year's figures are the sum of its 12 monthly snapshots.)
-- Execution: generated on the 1st of every month for the month that just ended, in each business's own time zone (Business.timezone), by the same hourly job as the daily reconciliation. Why: otherwise sales just after local midnight land in the wrong month.
+- Execution: generated for the month that just ended by the first hourly run after midnight on the 1st, in each business's own time zone (Business.timezone), by the same hourly job as the daily reconciliation; a month missed because the server was off is made by the first run after it is back (MISSED NIGHT RULE). Why the time zone: otherwise sales just after local midnight land in the wrong month.
 - How it is calculated: from the ledger rows created BEFORE local midnight on the 1st (the month boundary), never by copying the live business_summary when the job happens to run. balance, tips and customer_debt use the formulas of reconcile_business_summary limited to created_at < boundary; debt (supplier) uses the invoices and supplier payments created before the boundary.
   Why: the job runs some time after midnight, and the live totals already include what happened since. Example: the drawer holds 1,200,000 IQD at 23:59 on 31 October; a table pays 85,000 cash at 00:20; a copy taken at 00:45 would save 1,285,000 as October's closing figure, and the locked month would stay wrong for good.
 - Locked Periods: once a month's snapshot is generated, that month's figures are final. Any late correction is recorded in the current month's ledger, never by changing the old month.
@@ -5350,7 +5368,7 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
           3. For each row, build to_jsonb(row) and keep only the keys in p_columns (the columns both servers have, minus product_img.local_path).
           4. Join the rows as text and return md5 of the result, plus the row count.
         Why defined exactly: the two servers must turn the same data into the same text, or every day reports a mismatch although nothing differs. Without a fixed time zone the same moment is written differently on each side (TIME RULE); without a fixed row order the same rows give a different result; without the shared-column list a new cloud column makes every table differ. Any false mismatch would also make the switch to cloud (SYNC BARRIER step 4c) refuse forever.
-      When it runs: only when nothing is in flight. (1) Note the newest sync_queue id and check that no row is 'pending' or 'in_progress'. (2) Compute the local and the cloud checksums. (3) Check again: still nothing pending and the newest queue id unchanged. If anything changed in between, throw the result away and try again in an hour; otherwise compare. The check runs after the business's local midnight (hourly job), so it normally succeeds on the first try.
+      When it runs: only when nothing is in flight. (1) Note the newest sync_queue id and check that no row is 'pending' or 'in_progress'. (2) Compute the local and the cloud checksums. (3) Check again: still nothing pending and the newest queue id unchanged. If anything changed in between, throw the result away and try again in an hour; otherwise compare. The check runs after the business's local midnight (hourly job), or in the first hourly run after the server is back if it was off then (MISSED NIGHT RULE), so it normally succeeds on the first try.
       If it cannot run all day because the queue is never empty (e.g. internet down), that is not a mismatch; the stale queue alert above covers it.
       Why: the cloud is normally a few seconds behind, and hours behind after an outage. Comparing then reports a mismatch every day although nothing is wrong; after a week nobody reads the alert, and a REAL mismatch, which this check exists for, is ignored too. Comparing only when both sides are still makes every alert a real one.
     - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's id keeps increasing and is never reused.
@@ -5546,6 +5564,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               their own path, SYSTEM ERROR LOG SYNC RULE)
        - the migration tracking table   (each server records which migrations it ran,
                               CLAUDE.md section 4)
+       - daily_job_run       (each server records which days it checked itself,
+                              MISSED NIGHT RULE)
 
   3. CLOUD ONLY — created only on the cloud. The local server has no such table:
        - Customer, customer_contact, customer_location   (customer accounts, phones and
