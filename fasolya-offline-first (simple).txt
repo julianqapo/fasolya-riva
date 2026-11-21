@@ -100,14 +100,32 @@ CHANGE GIVEN BACK RULE (closed decision): change handed back to a customer is re
 the payment, in the same call (record_payment, or the payment part of close_bill).
   - The payment screen asks for any change given back: amount and currency. Change is always
     cash.
-  - The function inserts the change first, as a reservation_transaction 'refund' row with
-    is_change = true, payment_method 'cash', in the change currency, and then the payment row.
-    Change first, so the per-row overpay check sees the bill's real net amount.
+  - Change in the SAME currency as the payment: no change row. The function saves one payment
+    row with the net amount (handed over − change). Example: the customer hands over 70,000
+    IQD for a 65,000 IQD bill and gets 5,000 IQD back: one reservation_transaction row,
+    type 'payment', amount 65,000. Why: the drawer really gained 65,000; two rows would only
+    add a second row that must be cancelled together with the first.
+  - Change in ANOTHER currency: the function saves the payment row first, then the change as
+    a reservation_transaction 'refund' row with is_change = true, payment_method 'cash', in
+    the change currency, and id_payment_transaction = the payment row. Payment first, so the
+    drawer of the payment currency already holds the money before any change leaves.
+    While the bill is open, paid may be above its total in between (OPEN BILL RULE, at
+    CLOSED BILL BALANCE RULE).
+  - The change belongs to its payment: cancel_transaction on the payment cancels its change
+    in the same call, and a change row is never cancelled on its own (CHANGE_LINKED).
   - Reports count is_change rows as change, never as refunds.
   Why: customers hand over more than the bill and get the difference back, often in another
-  currency. Example: the bill is 65,000 IQD; the customer gives $50 (65,500 IQD at 1,310) and
-  gets 500 IQD back. Recorded as $50 alone, it is refused as overpay. With the change row
-  first, the bill ends at exactly 65,000, the USD drawer gets +$50 and the IQD drawer -500.
+  currency, and each currency has its own drawer (business_summary.balance). Example: the
+  bill is 65,000 IQD (reservation.final_total); the customer gives $50 (65,500 IQD at 1,310)
+  and gets 500 IQD back. Saved: the $50 payment (reservation.paid 65,500), then the 500 IQD
+  change linked to it (reservation.paid 65,000). The USD drawer gets +$50 and the IQD drawer
+  −500. One net row cannot say this: $49.62 would leave the USD drawer 38 cents short and the
+  IQD drawer would never show the 500 that left it.
+  (Replaced: the change row was always saved first, in every currency, so that a per-row
+  overpay check saw the net amount. Then a payment with change could never be cancelled —
+  cancelling the payment left paid below 0, cancelling the change overpaid the bill — and the
+  change row was refused as "insufficient funds" when the drawer held less than the change,
+  although the payment was coming in the same call.)
 
 TIP RULE (closed decision): a tip is the staff's money, not the business's, so it is kept
 apart from the bill, from sales and from the business's own cash.
@@ -125,8 +143,8 @@ apart from the bill, from sales and from the business's own cash.
     the cash is physically there; a card tip raises tips but not the drawer.
   - A tip may be added to a closed bill: it is not part of the bill's
     math, and a customer may leave one after paying.
-  Why: without it, "keep the change" cannot be recorded (the extra is refused as overpay),
-  and tip money would mix with the business's cash. Example: the bill is 65,000 IQD; the
+  Why: without it, the extra of "keep the change" would stay on the bill as paid above its
+  total, and tip money would mix with the business's cash. Example: the bill is 65,000 IQD; the
   customer gives $50 and says keep the change. Saved: a $49.62 payment (exactly 65,000 after
   the cap) and a $0.38 tip. The USD drawer gets +$50, tips shows $0.38 for the staff, and
   when the cashier hands it out, tips is back to 0.
@@ -280,7 +298,10 @@ WRITE-FLOW RULE:
       or out, a debt or supplier payment, received stock, damage or a write-off.
     - Already safe: cancels (the second finds the row already cancelled, REQUEST VALIDATION
       RULE), open_bill for a place (returns the open bill), online approvals (UNIQUE on
-      reservation_order.id_reservation_order_pending), and a payment that would overpay.
+      reservation_order.id_reservation_order_pending), and any payment on a closed bill
+      (it must stay balanced). A duplicate payment that takes an open bill's paid above its
+      total is allowed (OPEN BILL RULE) but shows at the latest when the bill closes: close_bill
+      asks to give the extra back, and staff cancel the duplicate instead.
     - Rejected idea: refuse a row whose fields equal a row saved in the last minutes. Real
       actions look exactly the same: two friends paying 20,000 each to the same cashier (a
       payment stores the cashier, not who paid; id_business_customer is only set on debt
@@ -386,8 +407,8 @@ WRITE-FLOW RULE:
     lock. Why the business lock on the cloud too: the order above is per row, but some
     actions lock several rows of one kind in an order that depends on the data, so two
     actions can hold what the other needs. Example: a dollar payment with dinar change locks
-    the dinar drawer row, then the dollar row; a dollar debt payment at the same second locks
-    the dollar row, then the dinar (base) row. Without the business lock Postgres cancels one
+    the dollar drawer row, then the dinar row; a dinar payment with dollar change at the same
+    second locks the dinar row, then the dollar row. Without the business lock Postgres cancels one
     of the two cashiers' actions. The same happens when a line split over batches 1 and 2 is
     cancelled (child first: batch 2, then 1) while the same product is sold (batch 1, then 2).
     (Replaced: the cloud took no business lock.)
@@ -412,9 +433,12 @@ WRITE-FLOW RULE:
     record_payment(id_reservation, amount, id_currency, payment_method, change_amount,
                    change_id_currency, tip_amount, keep_change, note)
                               → insert reservation_transaction type 'payment'. Change given
-                                back (change_amount > 0) is inserted first, in the same call,
-                                as a cash 'refund' row with is_change = true
-                                (CHANGE GIVEN BACK RULE). A tip (tip_amount > 0, or
+                                back (change_amount > 0), in the same call (CHANGE GIVEN BACK
+                                RULE): in the payment's own currency, the payment row is saved
+                                with the net amount (amount − change_amount) and no change
+                                row; in another currency, the payment row is saved first, then
+                                a cash 'refund' row with is_change = true and
+                                id_payment_transaction = that payment. A tip (tip_amount > 0, or
                                 keep_change = true: the part of amount above what is left on
                                 the bill) is inserted as a 'tip' row in the payment's
                                 currency and method (TIP RULE).
@@ -425,7 +449,18 @@ WRITE-FLOW RULE:
                                 (business_customer.debt, DEBT RULE).
     cancel_transaction        → insert reversal row (the trigger copies currency, rate and staff
                                 from the original, see REVERSAL RULE) + insert a Log row with
-                                id_staff = the staff member who pressed cancel
+                                id_staff = the staff member who pressed cancel.
+                                A payment with change in another currency: in the same call it
+                                cancels the payment first, then every change row whose
+                                id_payment_transaction is that payment. A change row on its
+                                own is refused (CHANGE_LINKED): it goes only with its payment.
+                                Why together: the change belongs to the payment. Example: the
+                                $50 payment with 500 IQD change on table 6's bill
+                                (reservation.final_total 65,000, paid 65,000) was table 5's
+                                money. One call: cancel the $50 (paid −500 for a moment), then
+                                the change (paid 0); the bill ends at 0, the USD drawer −$50,
+                                the IQD drawer +500. Cancelling only one of them would leave
+                                the bill and the drawers wrong.
     record_expenditure        → insert Expenditure (never for a supplier's invoice: that is
                                 record_invoice_payment, see Expenditure)
     record_add_take_money     → insert add_take_money (handing tips to staff sets
@@ -718,9 +753,9 @@ WRITE-FLOW RULE:
                                    (reservation.final_total 65,000, no reservation_transaction
                                    row yet) gives remaining 65,000, not empty. (Replaced:
                                    remaining = final_total - SUM(amount_in_base_currency ...).)
-                                   If remaining <= 0 (bill was already fully
+                                   If remaining = 0 (bill was already exactly
                                    settled by earlier payments), insert NOTHING.
-                                   Otherwise insert reservation_transaction
+                                   If remaining > 0, insert reservation_transaction
                                    rows totalling `remaining` — payment (cash,
                                    card or transfer: PAYMENT METHOD RULE; change
                                    given back is recorded with it,
@@ -728,10 +763,17 @@ WRITE-FLOW RULE:
                                    TIP RULE), debt (registered
                                    or business_customer takes the tab), or
                                    write_off (owner forgives the remainder).
-                                   The overpay trigger from the reservation
-                                   section still applies and rejects any row
-                                   that would push paid above final_total.
-                                3. If the bill is still not fully paid (paid < final_total),
+                                   If remaining < 0 (paid above the total, allowed
+                                   while the bill was open: OPEN BILL RULE), give
+                                   the extra back: one 'refund' row of −remaining,
+                                   in the base currency (the bill's own currency, so
+                                   it matches exactly), with the method chosen on
+                                   the closing screen (cash first).
+                                   Example: table 6 paid 70,000 and then a 5,000
+                                   dish was cancelled (reservation.final_total
+                                   65,000, reservation.paid 70,000): close_bill saves
+                                   a 5,000 cash refund and the bill closes at 65,000.
+                                3. If paid is still not equal to final_total,
                                    RAISE with DETAIL code BILL_UNPAID and save nothing.
                                    Otherwise set Reservation.is_discharged = true,
                                    discharged_at = now() (CLOSED BILL BALANCE RULE).
@@ -782,7 +824,11 @@ WRITE-FLOW RULE:
                                 (trg_reservation_transaction_fill_base), so the bill's paid ends
                                 exactly where it was; the drawer or the debt moves to the right
                                 place. Change rows (is_change) and write-offs have nothing to
-                                correct and are refused.
+                                correct and are refused. A payment that has change rows
+                                (id_payment_transaction points to it): in the same call each
+                                change row is cancelled too and saved again as a copy linked to
+                                the new payment row, so the change still belongs to a payment
+                                that exists (CHANGE GIVEN BACK RULE).
     write_off_debt(id_business_customer, id_reservation, amount, note)
                               → forgives all or part of a customer's debt: a customer who will
                                 never pay. Inserts one 'debt_write_off' row for the customer, on
@@ -1594,6 +1640,16 @@ reservation_transaction: (immutable ledger: rows are never edited or deleted, co
     tip = money the customer leaves for the staff; never part of the bill (TIP RULE)
 -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment' and 'tip'; NULL for 'write_off', 'debt' and 'debt_write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 -is_change (boolean, NOT NULL, default false. true only on a 'refund' row that is change handed back with a payment, always cash (CHANGE GIVEN BACK RULE). Reports count these as change, never as refunds. A cancellation row copies the original's.)
+-id_payment_transaction (nullable. Set only on a change row (is_change = true): the 'payment' row of
+             the same bill this change was handed back with. FOREIGN KEY (id_business,
+             id_payment_transaction) → reservation_transaction(id_business, id). Change exists
+             only in a currency other than the payment's: in the same currency the payment is
+             saved net, with no change row (CHANGE GIVEN BACK RULE). A cancellation row copies
+             the original's.)
+  -- Why: the change belongs to its payment and must go with it. cancel_transaction on the
+  -- payment cancels the change rows that point to it, in the same call. Example: a $50
+  -- payment with 500 IQD change saved on the wrong bill is removed in one call; without the
+  -- link, cancelling the payment alone would leave the 500 IQD change on the bill.
 -amount (bigint, never 0. For normal rows: refund is negative, all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
 -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
 -id_business_customer (nullable. who owes the money. REQUIRED when type is debt, debt_payment or debt_write_off, null for all other types.)
@@ -1723,8 +1779,9 @@ Trigger — fill base-currency amount (BEFORE INSERT):
         END IF;
       END IF;
       -- Why: the bill is in base currency but the customer may pay in another one. If the
-      -- bill is 65,514 IQD at 1,310, $50.01 is 65,513 (1 IQD left, the bill can never close)
-      -- and $50.02 is 65,526 (rejected as overpay). When the payment is the smallest amount
+      -- bill is 65,514 IQD at 1,310, $50.01 is 65,513 (1 IQD left, the bill cannot close)
+      -- and $50.02 is 65,526 (12 IQD above the total, which close_bill would have to give
+      -- back, OPEN BILL RULE). When the payment is the smallest amount
       -- in its currency that covers what is left, its base value is capped to exactly what
       -- is left; the drawer still gets the native $50.02. In the base currency the cap never
       -- applies (one unit less never covers less), so only foreign payments are affected.
@@ -1763,7 +1820,7 @@ Trigger on insert, when id_reversed_transaction is set:
 
 look up the original row
 reject if the original is itself a cancellation row (id_reversed_transaction IS NOT NULL)
-overwrite type, id_reservation, id_business, id_business_customer, id_currency, exchange_rate, payment_method, is_change and id_staff with the original's values (REVERSAL RULE: the currency, method and staff member always come from the original, never from the app)
+overwrite type, id_reservation, id_business, id_business_customer, id_currency, exchange_rate, payment_method, is_change, id_payment_transaction and id_staff with the original's values (REVERSAL RULE: the currency, method and staff member always come from the original, never from the app)
 set amount                 = original.amount × -1
 set amount_in_base_currency = original.amount_in_base_currency × -1
 
@@ -1796,6 +1853,13 @@ CHECK ((type IN ('write_off', 'debt', 'debt_write_off')) = (payment_method IS NU
 
 CHECK (is_change = false OR (type = 'refund' AND payment_method = 'cash'))
   -- change is cash handed back, so it is always a cash refund row (CHANGE GIVEN BACK RULE).
+
+CHECK (is_change = (id_payment_transaction IS NOT NULL))
+  -- every change row points to its payment, and only change rows do (CHANGE GIVEN BACK RULE).
+FOREIGN KEY (id_business, id_payment_transaction) REFERENCES reservation_transaction(id_business, id)
+  -- per business, same reason as id_reversed_transaction below.
+  record_payment and correct_transaction also check that the row it points to is a 'payment'
+  of the same bill (REQUEST VALIDATION RULE).
 
 UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
 FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES reservation_transaction(id_business, id)
@@ -4241,10 +4305,12 @@ ERROR LAYERS RULE (closed decision):
   system_error_log.table_name / record_id. The ids also stay in the message text for people.
   Why: a fixed key is needed to translate, and the row is needed to debug; reading them from
   the English message text would break whenever a message is reworded.
-  Codes in use: OVERPAY, DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
+  Codes in use: OVERPAY (a supplier invoice paid more than its total; a bill may be paid more
+  while it is open, OPEN BILL RULE), DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
   a bill that is not fully paid), REFUND_TOO_BIG (a bill's or invoice's paid would go below
-  0), MAX_IMAGES,
+  0), CHANGE_LINKED (cancel_transaction on a change row alone; it is cancelled only with its
+  payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), RATE_MISSING (no
@@ -5703,16 +5769,29 @@ Why the LOCK in Trigger 1:
   already holds it.
 
 CLOSED BILL BALANCE RULE (closed decision): a closed bill always balances: its paid equals
-its final_total. No bill, open or closed, is ever paid more than its final_total, or less
-than 0. All three are checked once, at the end of every transaction that changed the bill
-(Trigger 3), not after every row.
-  - Paid below 0 (REFUND_TOO_BIG): a refund bigger than what was paid, or a payment cancelled
-    after it was already refunded. Why: the drawer is the only other limit. Example: a
-    customer pays 50,000 cash; the cashier records a 50,000 refund and then also cancels the
-    payment. The system thinks 100,000 left the drawer while 50,000 at most did, so the
-    cashier can pocket the difference and the night count still matches. Change given back
-    is not affected: record_payment saves the change row before the payment, and the check
-    runs at the end of the call.
+its final_total. No bill, open or closed, ever ends an action with paid below 0. Both are
+checked once, at the end of every transaction that changed the bill (Trigger 3), not after
+every row.
+  - OPEN BILL RULE (closed decision): while a bill is open (is_discharged = false), its paid
+    may be ABOVE its final_total. The extra is settled when the bill closes: close_bill gives
+    it back as a refund row in the same call, then closes (close_bill step 2).
+    Why: real life passes through "paid more than the bill" on an open bill: a customer pays,
+    then a dish is cancelled or a discount added; a payment in dollars is saved before its
+    dinar change (CHANGE GIVEN BACK RULE). Example: table 6 pays 70,000 on a 65,000 bill
+    (reservation.paid 70,000, reservation.final_total 65,000); at closing, close_bill gives
+    back 5,000 and the bill closes at paid 65,000.
+    (Replaced: no bill, open or closed, could ever be paid more than its final_total, checked
+    on every payment row and at the end. That made a payment with change impossible to
+    cancel, and refused change when the drawer held less than it, although the payment was
+    coming in the same call.)
+  - Paid below 0 (REFUND_TOO_BIG), on any bill, open or closed: a refund bigger than what was
+    paid, or a payment cancelled after it was already refunded. Why: more money would leave
+    the drawer than ever came in on that bill. Example: a customer pays 50,000 cash; the
+    cashier records a 50,000 refund and then also cancels the payment. The system thinks
+    100,000 left the drawer while 50,000 at most did, so the cashier can pocket the difference
+    and the night count still matches; on a bill nobody closes, nothing else would ever catch
+    it. It is checked at the end of the action, so a bill may pass below 0 in the middle and
+    end at 0 or more: cancelling a payment and then its change (CHANGE GIVEN BACK RULE).
   - A single change on a closed bill (a refund, a cancelled payment, a cancelled line, a new
     or removed discount) leaves it unbalanced, so the whole action fails with BILL_CLOSED, as
     before. New items never go on a closed bill: place_order_line refuses them (BILL_CLOSED).
@@ -5721,8 +5800,9 @@ than 0. All three are checked once, at the end of every transaction that changed
     correct_transaction, write_off_debt, return_items and refund_bill (WRITE-FLOW RULE). A
     closed bill is never reopened.
   - Correction rows carry today's date, so a month's snapshot never changes (Locked Periods).
-  - close_bill refuses a bill that is not fully paid with BILL_UNPAID before it closes it;
-    Trigger 3 is the backstop.
+  - close_bill settles what is left, or gives back what was paid above the total (OPEN BILL
+    RULE), and refuses with BILL_UNPAID if paid still does not equal the total; Trigger 3 is
+    the backstop.
   Why at the end of the transaction: every correction passes through an unbalanced moment
   (after the refund and before the line is cancelled, or the other way round). A check after
   every row would refuse every correction.
@@ -5756,13 +5836,8 @@ Trigger 3 — fn_reservation_check_balance (CLOSED BILL BALANCE RULE)
              HINT    = 'A closed bill changes only through correct_transaction, '
                        'write_off_debt, return_items or refund_bill.';
   END IF;
-  IF v_paid > v_total THEN
-     RAISE EXCEPTION 'overpayment on bill %.%: paid %, total %',
-       NEW.id_business, NEW.id, v_paid, v_total
-       USING ERRCODE = 'check_violation',
-             DETAIL  = json_build_object('code','OVERPAY','table','reservation','id',NEW.id)::text,
-             HINT    = 'Refund the difference first.';
-  END IF;
+  -- No "paid above the total" check here: an open bill may be paid more than its total
+  -- (OPEN BILL RULE), and a closed one is caught by the check above.
   IF v_paid < 0 THEN
      RAISE EXCEPTION 'bill %.%: paid would be %, below zero',
        NEW.id_business, NEW.id, v_paid
@@ -5864,10 +5939,11 @@ rolls back. Corrections remain new reversal rows.
 Overpay trigger
 -----------------------------------------------------------------------------
 
-ORDER: these overpay triggers read NEW.amount_in_base_currency (the invoice one reads
+ORDER: these overpay triggers (the customer-debt one on reservation_transaction, the two on
+invoice_transaction) read NEW.amount_in_base_currency (the invoice ones read
 NEW.amount_in_invoice_currency), which is set by trg_<table>_fill_base. Postgres runs BEFORE triggers in name order, so each
 overpay trigger's name must sort after the fill trigger's name
-(e.g. trg_reservation_transaction_overpay runs after
+(e.g. trg_reservation_transaction_overpay_debt runs after
 trg_reservation_transaction_fill_base). Otherwise it reads NULL.
 
 EFFECTIVE VALUES: for a cancellation row (id_reversed_transaction set), each overpay
@@ -5879,34 +5955,28 @@ v_type = NEW.type, v_reservation / v_invoice = NEW.id_reservation / NEW.id_invoi
 v_amount_base = NEW.amount_in_base_currency. This way the result never depends on whether the
 reversal trigger has already run.
 
-WHAT IS CHECKED (closed decision): every row that RAISES "paid", not only some types. A row
-raises paid when its type is in the paid formula and v_amount_base > 0 (for an invoice:
-v_amount_inv > 0, in the invoice's currency, INVOICE SETTLEMENT RULE). That covers payments,
-debts, write-offs AND cancellations of refunds (a refund is negative, so cancelling it adds
-the money back).
-  Why: an older version checked only 'payment' and 'debt'. Example: bill 100,000, paid
-  100,000; the cashier refunds 20,000 (paid 80,000) and cancels a 20,000 dish (bill 80,000);
-  a manager then cancels the refund by mistake and paid becomes 100,000 on an 80,000 bill.
-  The drawer expects 20,000 that is not there and the reports show a sale that never happened.
+BILLS HAVE NO PER-ROW OVERPAY CHECK (closed decision): an open bill may be paid more than its
+final_total (OPEN BILL RULE); a closed bill must balance and no bill may end an action with
+paid below 0. Both are checked once, at the end of the action (CLOSED BILL BALANCE RULE,
+Trigger 3). Example: bill 100,000, paid 100,000; a 20,000 dish is cancelled (bill 80,000)
+while the bill is open: allowed, and close_bill gives the 20,000 back before closing. On a
+closed bill the same cancel fails (BILL_CLOSED) unless return_items gives the money back in
+the same call.
+  (Replaced: a BEFORE INSERT trigger refused every row that took a bill's paid above its
+  final_total. Together with "paid never below 0" it made a payment with change impossible to
+  cancel in either order, and forced the change row before its payment, so change was refused
+  as "insufficient funds" when the drawer held less than it.)
+
+WHAT IS CHECKED for invoices (closed decision): every row that RAISES "paid", not only some
+types. A row raises paid when its type is in the paid formula and v_amount_inv > 0, in the
+invoice's currency (INVOICE SETTLEMENT RULE). That covers payments, write-offs AND
+cancellations of refunds (a refund is negative, so cancelling it adds the money back).
+  Why: an older version checked only payments. Example: invoice 100,000, paid 100,000; the
+  supplier refunds 20,000 (paid 80,000) after 20,000 of goods were returned (invoice 80,000);
+  a manager then cancels the refund by mistake and paid becomes 100,000 on an 80,000 invoice.
+  The drawer expects 20,000 that is not there.
   Rows that lower paid (a refund, a cancelled payment) cannot overpay; they are checked the
-  other way: paid may never go below 0 (REFUND_TOO_BIG). For a bill, at the end of the
-  transaction (CLOSED BILL BALANCE RULE, Trigger 3); for an invoice, by its second trigger
-  below.
-
-BEFORE INSERT on reservation_transaction,
-if v_type IN ('payment','refund','write_off','debt') AND v_amount_base > 0:
-
-  LOCK the bill FOR UPDATE: WHERE id_business = NEW.id_business AND id = v_reservation
-
-  unpaid_now = final_total - COALESCE(SUM(amount_in_base_currency), 0)
-               WHERE id_business = NEW.id_business
-               AND id_reservation = v_reservation
-               AND type IN ('payment','refund','write_off','debt')
-
-  IF v_amount_base > unpaid_now
-     THEN RAISE EXCEPTION 'overpay: bill=%, paid=%, attempted=%', ...
-          USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','OVERPAY','table','reservation','id',NEW.id_reservation)::text   -- ERROR LAYERS RULE
-
+  other way: paid may never go below 0 (REFUND_TOO_BIG), by the invoice's second trigger below.
 
 BEFORE INSERT on invoice_transaction,
 if v_type IN ('payment','refund','write_off') AND v_amount_inv > 0:
