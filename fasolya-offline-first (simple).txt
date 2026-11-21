@@ -489,7 +489,9 @@ WRITE-FLOW RULE:
                               → insert invoice_transaction: type 'payment' (we pay the supplier),
                                 'refund' (the supplier gives money back) or 'write_off' (the
                                 supplier forgives the rest). Locks the Invoice first; the overpay
-                                trigger (every row that raises "paid") still applies; supplier
+                                trigger (every row that raises "paid") still applies, except
+                                a payment before any goods arrived (PAYING A SUPPLIER IN
+                                ADVANCE); supplier
                                 and business summaries update through their triggers. The rate
                                 is never an input (EXCHANGE RATE RULE). What each row settles
                                 is counted in the invoice's currency (INVOICE SETTLEMENT RULE).
@@ -4552,7 +4554,8 @@ ERROR LAYERS RULE (closed decision):
   system_error_log.table_name / record_id. The ids also stay in the message text for people.
   Why: a fixed key is needed to translate, and the row is needed to debug; reading them from
   the English message text would break whenever a message is reworded.
-  Codes in use: OVERPAY (a supplier invoice paid more than its total; a bill may be paid more
+  Codes in use: OVERPAY (a supplier invoice that already has goods paid more than its total,
+  PAYING A SUPPLIER IN ADVANCE; a bill may be paid more
   while it is open, OPEN BILL RULE), DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
   a bill that is not fully paid), REFUND_TOO_BIG (a bill's or invoice's paid would go below
@@ -6278,6 +6281,24 @@ cancellations of refunds (a refund is negative, so cancelling it adds the money 
   The drawer expects 20,000 that is not there.
   Rows that lower paid (a refund, a cancelled payment) cannot overpay; they are checked the
   other way: paid may never go below 0 (REFUND_TOO_BIG), by the invoice's second trigger below.
+  PAYING A SUPPLIER IN ADVANCE (closed decision): a normal 'payment' row (not a cancellation)
+  on an invoice that has NO batch yet (no product_finish row with this id_invoice) is not
+  checked: the goods have not arrived, so final_total is still 0. From the first batch on,
+  every row that raises paid is checked as above.
+    Why: suppliers are often paid before they deliver. Example: the owner creates invoice #88
+    for Al-Noor and pays 500,000 IQD today (invoice.amount_paid 500,000, final_total 0); the
+    meat arrives tomorrow (receive_stock), final_total becomes 500,000 and the invoice is
+    exactly paid. Without this the payment is refused (OVERPAY), the cash can only leave the
+    drawer as add_take_money, and tomorrow the invoice shows 500,000 still owed although it
+    was paid.
+    If the goods come to less (480,000), the invoice stays paid 20,000 above its total and the
+    supplier owes us that (business_supplier_summary.total_due −20,000, "Negative = supplier
+    owes us"); staff record the supplier's refund (record_invoice_payment, type 'refund') or
+    the next goods on the same invoice. A write-off on an invoice with no goods stays refused:
+    there is nothing to forgive yet.
+    Safe against two tablets: the check reads "has a batch" after locking the invoice, and
+    every new batch locks the same invoice first (fn_invoice_apply_stock), so a batch saved
+    at the same second waits (LOCK BEFORE READ).
 
 BEFORE INSERT on invoice_transaction,
 if v_type IN ('payment','refund','write_off') AND v_amount_inv > 0:
@@ -6285,6 +6306,12 @@ if v_type IN ('payment','refund','write_off') AND v_amount_inv > 0:
    original.amount_in_invoice_currency × -1, EFFECTIVE VALUES above)
 
   LOCK the invoice FOR UPDATE: WHERE id_business = NEW.id_business AND id = v_invoice
+
+  IF v_type = 'payment' AND NEW.id_reversed_transaction IS NULL
+     AND NOT EXISTS (SELECT 1 FROM product_finish
+                     WHERE id_business = NEW.id_business AND id_invoice = v_invoice)
+     THEN RETURN NEW;   -- PAYING A SUPPLIER IN ADVANCE: no goods yet, nothing to compare
+  END IF;
 
   -- Compare in the INVOICE's currency (INVOICE SETTLEMENT RULE): final_total and every
   -- row's amount_in_invoice_currency are in it, so a rate change can never make them differ.
