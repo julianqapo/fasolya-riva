@@ -875,6 +875,8 @@ WRITE-FLOW RULE:
                                    a 5,000 cash refund and the bill closes at 65,000.
                                 3. If paid is still not equal to final_total,
                                    RAISE with DETAIL code BILL_UNPAID and save nothing.
+                                   (The database refuses it anyway: NO CLOSE UNTIL
+                                   SETTLED in fn_reservation_set_is_paid.)
                                    Otherwise set Reservation.is_discharged = true,
                                    discharged_at = now() (CLOSED BILL BALANCE RULE).
                                 3b. A takeaway or delivery bill (it has a
@@ -6088,9 +6090,28 @@ Trigger 2 — fn_reservation_set_is_paid (THE one writer of Reservation.is_paid)
 
   unpaid = COALESCE(NEW.final_total, 0) - COALESCE(NEW.paid, 0)
   NEW.is_paid := (unpaid <= 0)
+  -- NO CLOSE UNTIL SETTLED (strict, no exceptions): the moment a bill is closed
+  -- (is_discharged false → true, or a new row inserted already closed), its paid must
+  -- equal its final_total exactly. paid = its 'payment', 'refund', 'write_off' and 'debt'
+  -- rows (fn_reservation_recompute_paid), so every way of settling counts, and nothing else.
+  IF NEW.is_discharged = true
+     AND (TG_OP = 'INSERT' OR OLD.is_discharged = false)
+     AND unpaid <> 0 THEN
+     RAISE EXCEPTION 'bill %.% cannot close: total %, settled %',
+       NEW.id_business, NEW.id, NEW.final_total, NEW.paid
+       USING ERRCODE = 'check_violation',
+             DETAIL  = json_build_object('code','BILL_UNPAID','table','reservation','id',NEW.id)::text;
+  END IF;
   RETURN NEW
-  -- It only sets the flag. Overpayment and a closed bill that does not balance are refused
-  -- at the end of the transaction by Trigger 3 (CLOSED BILL BALANCE RULE).
+  -- Why here and not only in close_bill: the database itself refuses to close a bill
+  -- that is not settled, whoever tries (a function with a bug, a future function), and
+  -- the bill stays open. Example: table 5's bill (final_total 65,000) has a 40,000 cash
+  -- payment and nothing else (paid 40,000); setting is_discharged = true is refused with
+  -- BILL_UNPAID, and the bill stays open until 25,000 more is paid, put on a debt or
+  -- written off. Overpayment stays allowed while open (OPEN BILL RULE): a bill paid
+  -- 70,000 on 65,000 is refused too, until close_bill gives the 5,000 back first.
+  -- After closing, Trigger 3 keeps a closed bill balanced at the end of every transaction
+  -- (CLOSED BILL BALANCE RULE).
   -- (Replaced: it raised on both at once, after every row, which made every correction of a
   -- closed bill impossible: each one passes through an unbalanced moment.)
 
@@ -6110,7 +6131,10 @@ Why the LOCK in Trigger 1:
 CLOSED BILL BALANCE RULE (closed decision): a closed bill always balances: its paid equals
 its final_total. No bill, open or closed, ever ends an action with paid below 0. Both are
 checked once, at the end of every transaction that changed the bill (Trigger 3), not after
-every row.
+every row. And a bill can never be closed until it is settled: at the moment it closes,
+its payments, debts, write-offs and refunds must equal its final_total exactly, otherwise
+the database refuses and the bill stays open (NO CLOSE UNTIL SETTLED, in Trigger 2,
+fn_reservation_set_is_paid).
   - OPEN BILL RULE (closed decision): while a bill is open (is_discharged = false), its paid
     may be ABOVE its final_total. The extra is settled when the bill closes: close_bill gives
     it back as a refund row in the same call, then closes (close_bill step 2).
