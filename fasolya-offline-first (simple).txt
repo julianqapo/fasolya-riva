@@ -5176,9 +5176,12 @@ business and refuses every other one.
      nothing.
   3. A server that gets SERVER_REPLACED sets its own business_sync.is_replaced = true, and its
      sync worker stops. fn_block_on_lockdown then rejects every write on it for good (code
-     SERVER_REPLACED), and the local screens tell the owner: "This server was replaced by a
-     newer one. N changes on it never reached the cloud." (N = its pending sync_queue rows.)
-     It is never used again; to use that PC again, reinstall it (empty database,
+     SERVER_REPLACED), and the local screens tell the owner: "This server was switched off
+     (a newer server was approved, or the business went back to cloud). N changes on it
+     never reached the cloud." with the UNSENT CHANGES screen
+     listing exactly what they are (SWITCH FROM CLOUD TO HYBRID). Its database is never
+     used again; to use that PC again, start a switch or reinstall it, which empties it
+     first, after the UNSENT CHANGES warning (empty database,
      LOCAL START RULE).
   4. When another server is already active, the approve screen first warns: "This switches
      off the old server. Anything it has not sent yet will be lost. If you can, connect it
@@ -5699,9 +5702,22 @@ SWITCH FROM CLOUD TO HYBRID (the other direction):
 2. Freeze the cloud. In one transaction: first take the business lock (pg_advisory_xact_lock(id_business), the lock every write takes first in fn_block_on_lockdown, LOCK BEFORE READ RULE), then set the cloud Business.sync_type = 'hybrid'. From the commit on, the SYNC LOCK GUARD blocks every cloud write for this business except sync pushes.
    Why: the local server is about to copy everything. If the cloud kept taking orders during the copy, the rows written meanwhile would exist only on the cloud and never reach the local server.
    Why the business lock: the guard only stops writes that START after the freeze. A payment that started a moment before could still be saving while the copy reads the payments table; it would be left out, the local server would later give its id to a new payment, and that push would stop the business's sync on an id collision. With the lock, the freeze waits for any write in progress to finish, and every later write sees 'hybrid' and is refused, so the copy never meets a half-saved row. (Replaced: "the existing guard is the lock; nothing new is needed".)
-3. Download. The local server runs the LOCAL START RULE: downloads every row (consistent, because the cloud is frozen), moves its id sequences past them, sets its own Business.sync_type = 'hybrid', and starts accepting writes. Sync pushes to the cloud begin. Then cloud switch_requested_to = NULL.
+3. Download. The local server runs the LOCAL START RULE: downloads every row (consistent, because the cloud is frozen), moves its id sequences past them, sets its own Business.sync_type = 'hybrid', and starts accepting writes. Sync pushes to the cloud begin. Then cloud switch_requested_to = NULL, through a local server call (so it is refused with SERVER_REPLACED if the owner pressed GO BACK TO CLOUD in the meantime; the local server then switches itself off, below).
 4. Reconnect. Apps read sync_type = 'hybrid' and connect to the local server.
-If step 3 fails (no internet, broken install), set the cloud Business.sync_type back to 'cloud' and the business continues on the cloud as before.
+GO BACK TO CLOUD (closed decision): while the switch is still in progress (cloud business_sync.switch_requested_to = 'hybrid'), for example the download fails (no internet, broken install) or looks stuck, the owner may press "Go back to cloud" on the cloud. The button exists only in that state; once the local server has finished step 3, going back is the normal SYNC BARRIER.
+  1. The screen first warns: "Orders taken on the local server since the switch started will be lost and must be entered again here."
+  2. On the cloud, in one transaction: take the business lock, then UPDATE business_sync SET switch_requested_to = NULL, id_local_server = NULL WHERE id_business = this business AND switch_requested_to = 'hybrid' (0 rows: the switch already finished, refused); then Business.sync_type = 'cloud'. The cloud is the source of truth from that commit; its data wins, and the local server's data is never synced.
+  3. The local server may keep running until its next call to the cloud. That call is refused with SERVER_REPLACED (id_local_server no longer matches), so it stops taking orders for good (ONE ACTIVE SERVER RULE, step 3) and opens the UNSENT CHANGES screen.
+  4. Staff enter those changes by hand on the cloud, using that screen.
+  Why: one line used to say "set the cloud back to 'cloud'", which made the cloud a full writer again without telling the local server, which might already be open. Two servers then took orders at the same time. Example: the local server opens at 07:20 and loses internet before telling the cloud; at 07:40 the owner goes back to cloud. Table 5's bill is saved on the local server as bill 413 and a delivery on the cloud also as bill 413: when the internet returns, sync stops on the id collision and each side has sales the other never sees. Now the cloud alone wins, the local server switches itself off at its first contact, and table 5's bill is shown to staff to enter on the cloud.
+  TRYING HYBRID AGAIN: the owner starts the switch again (step 1). The old local copy cannot be continued: the cloud has taken new orders since, and the cloud may have used the same ids (the delivery's bill 413), so continuing would stop sync on a collision or count table 5 twice. So the local server empties its database (dropped and built again from migration 0001, like a fresh install) and downloads a fresh copy (LOCAL START RULE). Before that, if it still has unsent changes, the switch screen warns: "N changes on this server never reached the cloud. Starting erases them. Have you entered them on the cloud?" with "Show list" (the UNSENT CHANGES screen) and "Start anyway". Nothing is erased without that tap.
+
+UNSENT CHANGES screen (closed decision): on a local server that was switched off (business_sync.is_replaced = true: GO BACK TO CLOUD, or a newer server approved, ONE ACTIVE SERVER RULE), the staff app opens "Changes not sent to the cloud". It shows exactly what staff must enter again on the cloud, so nothing is forgotten or entered twice.
+  - At the top: the count ("5 things to enter on the cloud") and a Print list button.
+  - Then one card per bill or action, oldest first, in plain words with everything needed to enter it again, e.g. "Table 5, bill opened 07:30 by Sara: 2 × Shawarma (5,000), 1 × Cola (1,500); payment 11,500 IQD cash; closed 07:55", "Stock received 07:35: 24 × Yogurt, invoice #88 from Al-Noor", "Expense 07:50: 10,000 IQD, Cleaning". A bill's lines, payments and close are grouped on its one card.
+  - It lists only what a person did (orders, payments, cancels, stock, expenses, cash in or out), read from the Log rows still in sync_queue (status 'pending' or 'failed'): every action writes one, with the staff member and the time. It leaves out what the system works out by itself (totals, drawer, stock counts, summaries): they are recalculated when the actions are entered on the cloud.
+  - Read only: the server accepts no writes (fn_block_on_lockdown, SERVER_REPLACED); staff read it or print it while they enter each item on the cloud. It stays until the database is emptied (TRYING HYBRID AGAIN, or a reinstall).
+  Why: "N changes never reached the cloud" alone tells staff that something is missing but not what. Example: table 5's bill, a yogurt delivery and a cleaning expense were saved on the switched-off server; with only "3 changes", staff would have to guess, and the yogurt delivery (stock and supplier debt) would likely be forgotten.
 Downtime: between steps 2 and 3 nobody can write, for as long as one business's download takes (usually minutes). Do the switch outside opening hours.
 Why this order: freezing first, then copying, then opening the local server means there is never a moment with two writers (RULE 1) and never a row that was written but not copied.
 
