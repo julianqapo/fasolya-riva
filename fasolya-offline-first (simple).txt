@@ -79,6 +79,19 @@ uses the rate the owner set, the same way place_order_line reads the price (LINE
   fully paid, only $5 is in the drawer, and the drawer report expects only $5, so nothing
   looks wrong. Why NOT NULL and > 0 as well: an empty rate makes the base amount empty, so
   the drawer would count the payment while the bill ignores it.
+  RATE PRECISION RULE (closed decision): every rate field (exchange_rate.rate,
+  exchange_rate_history.rate, and exchange_rate on invoice, reservation_transaction,
+  invoice_transaction, expenditure, add_take_money) is NUMERIC(30, 15): 15 decimals.
+  The owner never types a tiny rate: set_exchange_rate takes the rate the way it is read,
+  "1 <stronger currency> = X <weaker currency>", and saves it as base units per 1 unit itself.
+  Why: a rate is "base units for 1 unit of the other currency", so on a strong base it is a
+  small number, and 6 decimals cut it. Example: base USD, 1 USD = 1,310 IQD, so the rate is
+  0.00076335…; cut to 0.000763, a 1,000,000 IQD payment on a $763.36 bill
+  (reservation.final_total 76,336 cents) saves amount_base 76,300: the bill shows 36 cents
+  unpaid and close_bill refuses (BILL_UNPAID), although the customer paid exactly right.
+  Lebanese pounds (1 USD ≈ 89,500) would be 1.5% off, and a currency weaker than
+  1 USD = 2,000,000 would be cut to 0 and every payment in it refused. With 15 decimals the
+  error stays far below 1 fil or 1 cent on any amount. (Replaced: NUMERIC(18, 6).)
 
 PAYMENT METHOD RULE (closed decision): every money row that moves money says how, in
 payment_method (ENUM: 'cash', 'card', 'transfer'; 'transfer' covers bank transfers and mobile
@@ -547,11 +560,19 @@ WRITE-FLOW RULE:
     set_product_price(id_product, price)
                               → update (or first insert) the product's one product_price row,
                                 locked FOR UPDATE; the history row is written by its trigger.
-    set_exchange_rate(id_currency, rate)
+    set_exchange_rate(id_currency, rate, direction)
                               → same pattern on exchange_rate; history by its trigger. The pair
                                 is always that currency → the base currency, read from the
                                 database (MINIMUM INPUT RULE): money rows only ever use rates
                                 to the base (EXCHANGE RATE RULE).
+                                direction is how the owner typed it (RATE PRECISION RULE):
+                                  'base_per_unit'  "1 USD = 1,310 IQD" on base IQD → saves 1,310;
+                                  'units_per_base' "1 USD = 1,310 IQD" on base USD → saves
+                                                   ROUND(1 / 1,310, 15) = 0.000763358778626.
+                                rate > 0, otherwise refused. The screen shows "1 <stronger> =
+                                ___ <weaker>" with a swap button, starting on the side whose
+                                number is 1 or more, and shows saved rates the same way, so
+                                the owner always reads and types 1,310, never 0.000763…
     Every function in this list: one transaction, the staff permission check first (the
     permission function next to access_permission), locks in the LOCK BEFORE READ order, a
     Log row with the staff member, and the DETAIL error codes (ERROR LAYERS RULE). Each runs
@@ -1757,7 +1778,7 @@ reservation_transaction: (immutable ledger: rows are never edited or deleted, co
 -id_reservation (NOT NULL. The bill. A 'debt_payment' row points to the bill whose debt it
                  pays, so every payment shows what it was for (DEBT RULE).)
 -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL. On a cancellation row the trigger copies it from the original instead, see REVERSAL RULE)
--exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_reservation_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
+-exchange_rate (NUMERIC(30, 15), NOT NULL, > 0. Set by trg_reservation_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment', 'debt_write_off', 'tip')
     payment = customer paid for this bill (cash, card or transfer: payment_method)
     refund = we gave money back
@@ -3708,7 +3729,7 @@ Invoice:
 -id_currency (FOREIGN KEY, NOT NULL. references currency(id_business, id).
               The invoice is issued in exactly one currency. Never NULL.
               Native currency for total / final_total / amount_paid.)
--exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Rate at invoice creation.
+-exchange_rate (NUMERIC(30, 15), NOT NULL, > 0. Rate at invoice creation.
                 base major units per 1 invoice major unit. Set by create_invoice
                 from fn_current_rate; the app never sends it (EXCHANGE RATE RULE).
                 Locked at insert time, never changes (trg_invoice_lock_fields). Used only to derive
@@ -3922,7 +3943,7 @@ invoice_transaction: (immutable ledger: rows are never edited or deleted, correc
               amount is in this currency; amount_in_base_currency is the
               base-currency equivalent using this row's exchange_rate.
               Same pattern as reservation_transaction. Never NULL.)
--exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_invoice_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
+-exchange_rate (NUMERIC(30, 15), NOT NULL, > 0. Set by trg_invoice_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -type (ENUM: 'payment', 'refund', 'write_off')   (payment = we paid the supplier, refund = supplier gave money back, write_off = supplier forgave the remainder)
 -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment' and 'refund'; NULL for 'write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 -amount (bigint, never 0. For normal rows: payment and write_off are positive, refund is negative. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this)
@@ -4150,7 +4171,7 @@ Expenditure:
 -id_business
 -id_expenditure_type
 -id_currency (FOREIGN KEY, NOT NULL. always set by the app, never NULL)
--exchange_rate (NUMERIC(18,6), NOT NULL, > 0. Set by trg_expenditure_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
+-exchange_rate (NUMERIC(30, 15), NOT NULL, > 0. Set by trg_expenditure_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -amount (bigint, PAYMENT currency, smallest unit, never 0. Positive for an expense; negative only
          on a cancellation row. CHECK enforces this.)
 -amount_in_base_currency (BASE currency, smallest unit. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
@@ -4235,7 +4256,7 @@ add_take_money: (immutable ledger: rows are never edited or deleted, corrections
 -id
 -id_business
 -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL)
--exchange_rate (NUMERIC(18, 6), NOT NULL, > 0. Set by trg_add_take_money_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
+-exchange_rate (NUMERIC(30, 15), NOT NULL, > 0. Set by trg_add_take_money_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
 -id_staff (who put or took the money)
 -amount (bigint, never 0. positive = money put into the drawer, negative = money taken out. The app sets the sign from the Put / Take button, the user always types a positive number)
 -amount_in_base_currency (bigint, BASE currency, smallest unit. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
@@ -4452,7 +4473,7 @@ exchange_rate (current rate, ONE row per pair — fast lookup, no sorting):
 -id_business
 -id_currency_from
 -id_currency_to
--rate (NUMERIC(18, 6), CHECK (rate > 0). base major units per 1 payment major unit. Money
+-rate (NUMERIC(30, 15), CHECK (rate > 0). base major units per 1 payment major unit. Money
       rows use only the pairs whose id_currency_to is the base currency, through
       fn_current_rate (EXCHANGE RATE RULE).)
 -updated_at
@@ -4472,7 +4493,7 @@ exchange_rate_history (immutable log, append-only, never edited or deleted):
 -id_business
 -id_currency_from
 -id_currency_to
--rate (NUMERIC(18, 6))
+-rate (NUMERIC(30, 15))
 -id_staff (nullable. who changed it; NULL for system-triggered changes)
 -changed_at (timestamp)
 
