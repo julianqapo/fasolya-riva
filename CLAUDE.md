@@ -537,7 +537,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 
 Never change the database directly by hand. If the live database and `sql/` disagree, `sql/` is right.
 
-Daily check: a background cron job re-checks each day's calculations and fixes wrong values
+Daily check: a background cron job recalculates everything every night (every bill, invoice,
+batch, product, debt and drawer, not only what changed that day) and fixes wrong values
 automatically, so by the end of the day everything is correct. A night the server was off is
 made up as soon as it is back, monthly snapshot included (design notes: MISSED NIGHT RULE).
 Its exact design is in the design notes; once it is moved to `sql/`, that file is where it is defined.

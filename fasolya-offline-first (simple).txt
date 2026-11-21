@@ -4806,25 +4806,28 @@ ERROR LAYERS RULE (closed decision):
         Daily Reconciliation Functions & Cron Jobs
 #############################################################################
 - Purpose: Automated background safety net to reconcile cached caches, item counts, and financial balances against the immutable source-of-truth ledgers in case a trigger function fails or race conditions occur.
-- Execution Frequency: Runs once for each local day of each business, after that day's local midnight (Business.timezone, fn_business_today). The pg_cron job runs every hour; for each business it runs every day that is not done yet, in order, from daily_job_run.last_day + 1 up to yesterday (MISSED NIGHT RULE).
+- FULL RECOUNT RULE (closed decision): every night the check recalculates EVERYTHING of the business from its source rows: every batch, every product, every bill, every invoice, every customer debt, every supplier summary and every drawer, of the whole history, never only what changed that day. Not one cache value is left unchecked, however small.
+  Why: a list of "what changed today" can always miss a kind of change. Example: a bill's 10% discount (created yesterday) is removed today, the trigger fails and final_total stays 90,000 instead of 100,000; the discount row was deleted, not created, so a "rows created today" check never looked at that bill, it closed at 90,000 and 10,000 was never collected. Recounting everything cannot miss it. Cost: even after years (about 200,000 bills and 1,000,000 lines for a busy restaurant) each recount is one grouped query per table, a few seconds to minutes after midnight, with each bill, invoice or batch fixed in its own short transaction, so staff working at that hour are never held up.
+  (Replaced: section 4 checked only bills and invoices with a row created that day, and section 1 only batches created or moved that day, "so it stays fast".)
+- Execution Frequency: Runs once a night per business, after its local midnight (Business.timezone, fn_business_today). The pg_cron job runs every hour; it runs a business whose daily_job_run.last_day is before yesterday (MISSED NIGHT RULE).
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
 - MISSED NIGHT RULE (closed decision): a night the server was off is made up as soon as it is back; no day and no month is ever skipped.
-  - Each hourly run, per business: lock its daily_job_run row FOR UPDATE SKIP LOCKED (another run still busy with this business → skip it this hour), read last_day (LOCK BEFORE READ), and for each day D from last_day + 1 up to yesterday, oldest first, in ONE transaction per day: run the daily checks for D (sections 1–4 below, "that day" = D), then set last_day = D. A day that fails rolls back alone, keeps last_day where it was, is logged (error_source 'cron_job'), and is tried again the next hour.
+  - Each hourly run, per business: lock its daily_job_run row FOR UPDATE SKIP LOCKED (another run still busy with this business → skip it this hour), read last_day (LOCK BEFORE READ). If it is before yesterday: run the full check once (sections 1–4 below, FULL RECOUNT RULE), then set last_day = yesterday. One run covers any number of missed nights, because it recounts everything. A run that fails keeps last_day where it was, is logged (error_source 'cron_job'), and is tried again the next hour.
   - Then the monthly snapshots: every finished month since the Business was created that has no monthly_business_summary_snapshot row yet is made (Periodic Data Snapshots). A month that already has its rows is never made again (Locked Periods).
-  - No daily_job_run row yet (a new business, a new local server): the row is created with last_day = the day before yesterday, so the first run checks yesterday and never the whole history.
-  - A late run gives the same result as an on-time one: each day's check reads that day's rows, and the snapshot counts only rows created before midnight on the 1st.
-  Why: the job used to run a business only in the hour just after its local midnight. In hybrid mode it runs on the local mini-PC, so a PC that was off in that hour (switched off at closing, a power cut) lost that night for good. Example: Riva's mini-PC is off from 23:30 on 31 October to 08:00 on 1 November. October's snapshot was never made (monthly_business_summary_snapshot had no October row, and the year's figures, the sum of 12 months, missed October), and a wrong reservation.final_total on 31 October was never rechecked, because the bill check only looks at bills changed that day. Now the first run after the PC is back (09:00 on 1 November) checks 31 October and makes October's snapshot.
-  Mode switch: the job runs only on the source of truth (Where it runs, below), with that server's own daily_job_run row. A business that switches back to cloud after months in hybrid finds the cloud's old last_day and re-checks those days once; that is harmless (the data is complete there, so a check finds nothing to fix) and only takes longer that one time.
+  - No daily_job_run row yet (a new business, a new local server): the row is created with last_day = the day before yesterday, so the first hourly run after midnight runs the check.
+  - A late check is as good as an on-time one: it recounts everything as it is now. The snapshot counts only rows created before midnight on the 1st; it is a close estimate, not an exact figure (owner's decision): a late snapshot's supplier debt can include a later change to an old invoice (goods, returns, a discount or a corrected batch on an invoice of that month).
+  Why: the job used to run a business only in the hour just after its local midnight. In hybrid mode it runs on the local mini-PC, so a PC that was off in that hour (switched off at closing, a power cut) lost that night for good. Example: Riva's mini-PC is off from 23:30 on 31 October to 08:00 on 1 November. October's snapshot was never made (monthly_business_summary_snapshot had no October row, and the year's figures, the sum of 12 months, missed October), and that night's check never ran. Now the first run after the PC is back (09:00 on 1 November) runs the check and makes October's snapshot.
+  Mode switch: the job runs only on the source of truth (Where it runs, below), with that server's own daily_job_run row. A business that switches back to cloud after months in hybrid finds the cloud's old last_day; that only means the next hourly run checks it, which is harmless (the data is complete there, so the check finds nothing to fix).
 
-daily_job_run  (one row per business: the last local day whose daily checks are done):
+daily_job_run  (one row per business: the last local day after which the nightly check ran):
 -id_business (bigint, PRIMARY KEY, FOREIGN KEY → Business(id). One row per business.)
--last_day    (date, NOT NULL. The last local day (Business.timezone) whose daily checks
-              finished. Written ONLY by the hourly job (MISSED NIGHT RULE); no login can
+-last_day    (date, NOT NULL. The last local day (Business.timezone) after which the full
+              nightly check finished. Written ONLY by the hourly job (MISSED NIGHT RULE); no login can
               read or write it.)
 -updated_at  (timestamp. When last_day last moved; for the developer when a business's
               checks fall behind.)
   EXISTS ON: both, not synced (WHERE EACH TABLE EXISTS): each server records only the runs
-  it made itself; a copy from the other server would make it skip days it never checked.
+  it made itself; a copy from the other server would make it skip a night it never checked.
   Never deleted (a closed business keeps it, CLOSED BUSINESS RULE).
 - Where it runs: only on the source of truth of each business. The local server runs it for its own (hybrid) business. The cloud runs it only for businesses with sync_type = 'cloud' and skips hybrid businesses, whose corrections reach the cloud through normal sync. The same applies to every cron job that writes data (snapshots included).
 - Error Handling & Logging: Reconciliation functions must run inside explicit transactions, record every correction in BOTH places (a `Log` row with id_staff and id_customer NULL = the system, as the row's change history; and a `system_error_log` row with error_source 'reconciliation', as the developer's alert, see the alerting section below), return a summary of what they corrected on success, and RAISE on failure (ERROR LAYERS RULE: the { status, message, data } format is added by the server, not by the function).
@@ -4834,8 +4837,7 @@ daily_job_run  (one row per business: the last local day whose daily checks are 
 -----------------------------------------------------------------------------
 - Function Name: `reconcile_product_inventory(p_id_business bigint)`
 - Logic:
-    - First recounts each batch that changed that day (created, or with a movement created
-      that day): true item_left = quantity − COALESCE(SUM(product_finish_movement.quantity), 0)
+    - First recounts EVERY batch of the business (FULL RECOUNT RULE): true item_left = quantity − COALESCE(SUM(product_finish_movement.quantity), 0)
       of the batch (a batch with no movement holds its whole quantity). A different stored product_finish.item_left is overwritten, with a Log row and a
       system_error_log row. Why first: the product total below adds up the batches' own
       numbers, so a wrong batch would otherwise pass as true. Example: 24 cans came in and
@@ -4897,22 +4899,22 @@ daily_job_run  (one row per business: the last local day whose daily checks are 
         4. Bill and Invoice Reconciliation (`Reservation` & `Invoice`)
 -----------------------------------------------------------------------------
 - Function Name: `reconcile_bills_and_invoices(p_id_business bigint)`
-- Logic (only bills and invoices that changed that day, so it stays fast after years of data;
+- Logic (EVERY bill and EVERY invoice of the business, open or closed, FULL RECOUNT RULE;
   every query WHERE id_business = p_id_business, BUSINESS ISOLATION RULE):
-    - Bills with an order line, payment or discount row created that day, a line
-      cancelled that day, or a line on a batch corrected that day (correct_batch's Log row): recounts total, final_total, profit and final_profit from their
+    - Every bill: recounts total, final_total, profit and final_profit from their
       lines and discount (total = COALESCE(SUM(ROUND(quantity * price_sell)), 0) and
       cost = COALESCE(SUM(ROUND(quantity * price_buy)), 0) over the active lines, each line
       rounded on its own exactly as fn_reservation_apply_line adds it; then
       fn_reservation_recompute_discount's formula), and paid from their payment rows (the
-      formula of fn_reservation_recompute_paid).
+      formula of fn_reservation_recompute_paid), and checks is_paid (= final_total − paid
+      <= 0). A wrong is_paid is never written by the check itself: it touches the row
+      (UPDATE ... SET paid = paid), so its only writer, fn_reservation_set_is_paid, sets it.
       Why each line rounded on its own and COALESCE: the trigger adds one rounded line at a
       time and a bill with no active line is 0; a recount that rounded the whole sum once, or
       gave an empty value, would "correct" right totals every night and raise false alerts.
-    - Invoices with a batch, return movement, discount or payment row created that day, or
-      a batch corrected that day (correct_batch's Log row):
-      recounts total, total_base, final_total, final_total_base, amount_paid and
-      amount_paid_base (total and total_base as the SUM of each batch and return rounded on its
+    - Every invoice: recounts total, total_base, final_total, final_total_base, amount_paid
+      and amount_paid_base, and checks is_paid the same way (touching the row, so
+      fn_invoice_set_is_paid sets it) (total and total_base as the SUM of each batch and return rounded on its
       own, 0 with none, exactly as fn_invoice_apply_stock adds them; then the formulas of
       fn_invoice_recompute_final_total and fn_invoice_recompute_amount_paid).
     - Any stored value that differs is overwritten, with a Log row and a system_error_log
