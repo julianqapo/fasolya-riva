@@ -893,15 +893,37 @@ WRITE-FLOW RULE:
                                    (WASTED LINE RULE: they came back used or broken).
                                 2. Part of a line (1 of 3): the whole line is cancelled (units
                                    back to their batches), then the kept units go back on the
-                                   bill as a new line with the same price_sell and price_buy,
-                                   from the same batches in the same order (the returned units
-                                   are those of the last batches), one 'sold' movement per
-                                   batch, the original line's other fields, and
-                                   is_printed = true (nothing goes to the kitchen). Not
-                                   place_order_line: no FEFO, no current price. If
+                                   bill, from the same batches in the same order (the returned
+                                   units are those of the last batches), saved like any line
+                                   split over batches (SPLIT-PRINTING RULE): one reservation_order
+                                   row per batch, the first the parent and the others pointing
+                                   to it (parent_order_id), each with its own id_product_finish
+                                   and the price_buy of the original row of that batch, the
+                                   same price_sell, one 'sold' movement per batch, and
+                                   is_printed = true (nothing goes to the kitchen). The other
+                                   fields (note, customer_number, id_staff, id_customer, id_menu,
+                                   id_reservation_gift_receiver) are copied from the original
+                                   line; id_reservation_order_pending is NOT copied and stays
+                                   empty. Not place_order_line: no FEFO, no current price. If
                                    back_to_stock is false, the returned units are then recorded
                                    'damaged' on the batches they came back to, linked to
                                    the returned line (id_reservation_order).
+                                   Why one row per batch: one row points to one batch and holds
+                                   one cost. Example: 10 bottles of shampoo were sold as 7 from
+                                   delivery 1 (reservation_order.price_buy 4,000) and 3 from
+                                   delivery 2 (4,500); 2 come back, so the kept 8 are saved as
+                                   7 at 4,000 and 1 at 4,500, and reservation.profit stays right.
+                                   Why the app-order link is not copied: each app order may be
+                                   on only one line (UNIQUE (id_business,
+                                   id_reservation_order_pending)), and the cancelled original
+                                   keeps it. Example: Sara's 3 colas ordered in the app
+                                   (reservation_order.id_reservation_order_pending 77), 1
+                                   returned: a kept line with 77 again would be refused, so the
+                                   return could never be saved. The cancelled line still shows
+                                   where the order came from.
+                                   (Replaced: the kept units were "a new line with the same
+                                   price_sell and price_buy" and "the original line's other
+                                   fields".)
                                 3. The money back is what was paid above the bill's new
                                    final_total: on a closed bill, exactly what the total went
                                    down by (a discount is counted). It goes back as MONEY BACK
@@ -2231,7 +2253,8 @@ reservation_order:
            movement quantities it takes from stock.)
 -price_buy  (bigint, NOT NULL, BASE currency, per unit. What one unit cost us. Set ONLY by place_order_line
             (LINE PRICE RULE): the batch's cost_base, or product_prep.cost for a prepared product.
-            return_items copies it unchanged onto the kept part of a returned line.)
+            return_items copies each batch's own price_buy unchanged onto the kept part of a
+            returned line, one row per batch.)
 -price_sell (bigint, NOT NULL, BASE currency, per unit. What the customer pays for one unit. Set ONLY by
             place_order_line from product_price.price at that moment (LINE PRICE RULE); the app
             never sends it. A product with no price is refused (PRICE_MISSING), never saved
@@ -2285,7 +2308,9 @@ reservation_order:
 -id_reservation_order_pending (nullable. The reservation_order_pending.id this line was
                    approved from. Set only on lines that came from an online order, and
                    only on the parent row when the line is split across batches (split
-                   children have parent_order_id instead). NULL for lines staff add.
+                   children have parent_order_id instead). NULL for lines staff add, and
+                   for the kept part of a returned line (return_items: the cancelled
+                   original keeps the link).
                    NO FOREIGN KEY: reservation_order_pending exists only on the cloud
                    (CLOUD ONLY), same reason as CUSTOMER ID RULE.)
   -- Why: approving an online order writes on two servers (the line on the local
