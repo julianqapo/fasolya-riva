@@ -2042,15 +2042,46 @@ Approval order (Mode A):
      is fine: nothing to do.
      Why: without the condition, a dish the customer cancelled a second earlier would be
      cooked and billed.
-  If step 2 fails (internet drops), the order still shows 'pending' and staff can
-  simply approve it again: each line already on the bill is skipped and only lines not
-  there yet are added (approve_online_order, steps 1 and 3), then step 2 is tried again.
+  If step 2 fails (internet drops), the order still shows 'pending' on the cloud. The
+  local server finishes step 2 by itself (step 3 below); staff may also approve it again:
+  each line already on the bill is skipped and only lines not there yet are added
+  (approve_online_order, steps 1 and 3), then step 2 is tried again.
   Why this order: the two steps are on different servers and cannot be one
   transaction. Cloud first would be worse: if the local step then failed, the
   customer would see 'approved' but nothing would reach the bill or the kitchen.
   Local first plus the UNIQUE on reservation_order.id_reservation_order_pending
   makes a repeated approval harmless.
-On reject:  nothing is inserted into reservation_order. Pending row stays as history.
+  3. CHECK AFTER RECONNECT (APPROVAL CHECK): right after every reconnect to the cloud, and
+     every 5 minutes, the local server takes every reservation_order line on an OPEN bill
+     (Reservation.is_discharged = false) that came from the app
+     (id_reservation_order_pending is set; split children have none and go with their
+     parent) and reads that pending row's status on the cloud:
+       - 'approved'  → nothing to do.
+       - 'pending'   → step 2 never reached the cloud: it sets 'approved' now (the same
+                       conditional UPDATE as step 2).
+       - 'cancelled' or 'rejected' → the cloud and the bill disagree. It does NOT cancel the
+                       line by itself (the kitchen may already be cooking it); it shows staff
+                       an alert on the local screens: "<customer's order> was cancelled after
+                       it was approved — it is on bill #<id>". Staff decide: cancel the line
+                       (cancel_order_line, put back or wasted) or call the customer.
+     Why: while step 2 has not reached the cloud, the customer still sees "waiting" and may
+     cancel, and the cloud accepts it. Once cancelled, the order is no longer in the waiting
+     list, so nothing else would ever notice. Example: at 20:01 the waiter approves Sara's
+     pizza for delivery (reservation_order.price_sell 15,000 on a new delivery bill,
+     customer_order_tracking.status 'preparing') and the internet drops; at 20:25 Sara, still
+     seeing "waiting", cancels (reservation_order_pending.status 'cancelled'); at 20:30 the
+     internet is back and the check shows staff the alert, before a driver takes a pizza
+     nobody wants. If the internet had come back before she cancelled, the check would have
+     set 'approved' at once and her Cancel button would be gone.
+     It uses only fields that exist; no new table or field. In Mode B the cloud API runs the
+     same check for cloud-mode businesses whenever its step 2 failed.
+On reject: the local server first checks that none of the order's pending ids is already on
+  a bill (reservation_order.id_reservation_order_pending). If one is, the reject is refused
+  and the waiter sees "already approved, it is on bill #<id>". Otherwise nothing is inserted
+  into reservation_order, and the pending row stays as history with status 'rejected'.
+  Why: a waiter who still sees an order "waiting" after an internet drop may reject it,
+  although it is already on a bill and in the kitchen; the customer would see "rejected"
+  and still receive (and be billed for) the dish.
 
 GIFT WISH RULE (closed decision, restaurant business type only):
   Idea: a customer seated in the restaurant wishes for one menu item. Every customer in the

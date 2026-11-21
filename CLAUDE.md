@@ -314,6 +314,10 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
 - This table exists **only on the cloud**: the local server has no such table, and it is never
   synced. The local server watches it through Realtime and, after a reconnect, re-fetches it to learn
   which orders were accepted or rejected. Why: one writer per table, so it can never conflict.
+  After every reconnect it also checks the app-ordered lines on its open bills against the cloud:
+  it finishes an approval the cloud never received, and shows staff an alert for an order that
+  was cancelled or rejected on the cloud although it is already on a bill (design notes:
+  APPROVAL CHECK). A reject is refused for an order already on a bill.
 - Customer writes never touch money tables directly; they only go through this table.
 - `join_table` is also created only by the cloud (design notes: JOIN TABLE OWNERSHIP RULE).
 - Customer chat (`customer_chat`, `customer_chat_message`, `customer_block`) is cloud only,
