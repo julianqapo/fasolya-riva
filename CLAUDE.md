@@ -395,8 +395,10 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
     know: which row they picked, how many, the money handed over (amount, currency, method),
     their choice, and a note. Everything else (prices, costs, totals, rates, batches, the
     business, staff, customer, dates, flags) is read from the database or the login, never
-    taken as an input, and every input is still checked (rule 10). Example: an order line
-    takes only the bill, the product, the quantity and a note. Why: every extra input can be
+    taken as an input, and every input is still checked (rule 10). A cost or a batch is an
+    input only where the user alone knows it: the supplier's price when stock is received or
+    corrected, and the batch staff found damaged, expired, returned or used; a sale never
+    takes one. Example: an order line takes only the bill, the product, the quantity and a note. Why: every extra input can be
     faked; an order that took the price could bill a 15,000 IQD grill at 1,000. Full rule:
     design notes, MINIMUM INPUT RULE.
 

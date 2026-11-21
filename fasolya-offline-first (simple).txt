@@ -96,9 +96,10 @@ uses the rate the owner set, the same way place_order_line reads the price (LINE
 PAYMENT METHOD RULE (closed decision): every money row that moves money says how, in
 payment_method (ENUM: 'cash', 'card', 'transfer'; 'transfer' covers bank transfers and mobile
 wallets).
-  - Required on reservation_transaction rows of type 'payment', 'refund' and 'debt_payment',
-    on invoice_transaction rows of type 'payment' and 'refund', and on every expenditure row.
-    NULL on 'write_off' and 'debt' rows, where no money moves (a CHECK on each table).
+  - Required on reservation_transaction rows of type 'payment', 'refund', 'debt_payment' and
+    'tip' (TIP RULE), on invoice_transaction rows of type 'payment' and 'refund', and on every
+    expenditure row. NULL on 'write_off', 'debt' and 'debt_write_off' rows, where no money
+    moves (a CHECK on each table).
     add_take_money has none: putting money in or taking it out of the drawer is always cash.
   - The app always sends it: the cashier picks it on the screen, with cash selected first. A
     cancellation row copies the original's method (REVERSAL RULE).
@@ -335,7 +336,12 @@ WRITE-FLOW RULE:
       order line takes only the bill, the product, the quantity and a note.
     - Never inputs: prices, costs, totals, exchange rates, batches, the business, the staff
       member, the customer, the bill's currency or type, dates, flags, counters, or any id of
-      a row the database can find itself. The function reads them from the database (and the
+      a row the database can find itself.
+      A cost or a batch is an input only where the user alone knows it: the supplier's price
+      when stock is received or corrected (receive_stock, correct_batch), and the batch staff
+      physically found damaged, expired, returned or used (record_damage, record_write_off,
+      record_return_to_supplier, record_consumption). A sale never takes a price, cost or
+      batch: place_order_line reads them (LINE PRICE RULE, FEFO/FIFO). The function reads them from the database (and the
       business, staff member and customer from the login, RPC ONLY RULE).
     - Every input that remains is still checked against the database before anything is
       written (REQUEST VALIDATION RULE).
@@ -1221,8 +1227,9 @@ business type comes from the address, never from an input (CLAUDE.md section 1).
      report. Even if you only ever use one currency, you must choose it now. Every sale,
      payment and cost is saved in this currency; if you later accept another currency (for
      example US dollars), the app converts it into your base currency, so all your numbers
-     always add up. You cannot change it after you enter your first price, sale or purchase,
-     because all your numbers are saved in it (trg_currency_lock_base). Choose the currency you keep your
+     always add up. You cannot change it once you have saved anything in your business (a
+     product, a table, a staff member, a price, a sale…), because all your numbers are saved
+     in it (BASE CURRENCY NEVER CHANGES, trg_currency_lock_base). Choose the currency you keep your
      accounts in."
   (The text goes into the sign-up page's four translation files and its help entry.)
   Why inside sign-up, not a page after it: if the business were created first and the currency
@@ -1422,9 +1429,18 @@ Trigger:
 
   trg_business_summary_no_negative_balance
     Fires: BEFORE UPDATE ON business_summary FOR EACH ROW
-           WHEN (NEW.balance < 0 AND OLD.balance >= 0)
-    -- Allow a row that was ALREADY negative to stay or improve;
-    -- block any transition that takes a non-negative balance to negative.
+           WHEN (NEW.balance < 0 AND NEW.balance < OLD.balance)
+    -- Blocks every change that lowers the drawer and leaves it below 0: from 5,000 to
+    -- −2,000, and also from −10,000 to −510,000. A drawer that is already below 0 may
+    -- stay or go up, never down.
+    -- Why: the old WHEN (OLD.balance >= 0) let a drawer that was already negative fall
+    -- further. Example: the IQD drawer (business_summary.balance) is −10,000 after a
+    -- nightly correction; a 500,000 cash supplier payment was accepted and the drawer
+    -- showed −510,000. The comment already said "stay or improve"; now the code does too.
+    -- The one exception is the nightly check (reconcile_business_summary): it writes the
+    -- true balance counted from the ledgers even when that is lower and below 0
+    -- (current_setting('app.reconcile', true) = 'on', set only inside that job for its
+    -- own transaction), because the truth must be saved and shown, never refused.
     -- This trigger is mandatory. Negative balance is not permitted —
     -- it signals that a refund or supplier payment exceeded the cash
     -- physically in the drawer, and that is always an error.
@@ -1436,7 +1452,7 @@ Trigger:
       NEW.id_currency, NEW.id_business, NEW.balance
       USING ERRCODE = 'check_violation';
 
-    Effect: any transaction that would push balance from >= 0 to < 0 fails.
+    Effect: any transaction that would lower a balance below 0 fails.
     The transaction rolls back entirely — the payment, the refund, the
     order-line cancellation, everything. The caller gets one clear error.
     A closed bill always balances (CLOSED BILL BALANCE RULE). This trigger closes the complementary
@@ -4434,37 +4450,43 @@ Triggers:
 
   trg_currency_lock_base (BEFORE UPDATE OF is_base)
     WHEN (OLD.is_base IS DISTINCT FROM NEW.is_base)
+    BASE CURRENCY NEVER CHANGES (closed decision, strict): the base currency can change only
+    while the business holds nothing but what sign-up created (the Business row, the owner's
+    Staff row, the base currency, its business_summary row, business_invoice_counter,
+    business_sync) plus the server's own daily_job_run row. One record of any other kind
+    (a product, a table, a menu, a staff member, a supplier, a second currency, a price, a
+    rate, a booking, a Log row, an invoice, a sale) locks it for good.
     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR UPDATE;      -- BASE CURRENCY LOCK
-    IF EXISTS (SELECT 1 FROM reservation_transaction WHERE id_business = NEW.id_business)
-    OR EXISTS (SELECT 1 FROM invoice_transaction     WHERE id_business = NEW.id_business)
-    OR EXISTS (SELECT 1 FROM expenditure             WHERE id_business = NEW.id_business)
-    OR EXISTS (SELECT 1 FROM add_take_money          WHERE id_business = NEW.id_business)
-    OR EXISTS (SELECT 1 FROM product_finish          WHERE id_business = NEW.id_business)
-    OR EXISTS (SELECT 1 FROM product_price           WHERE id_business = NEW.id_business)
-    OR EXISTS (SELECT 1 FROM product_prep            WHERE id_business = NEW.id_business)
-    OR EXISTS (SELECT 1 FROM reservation_order       WHERE id_business = NEW.id_business)
-    OR EXISTS (SELECT 1 FROM reservation_discount    WHERE id_business = NEW.id_business)
+    IF (SELECT COUNT(*) FROM Staff            WHERE id_business = NEW.id_business) > 1
+    OR (SELECT COUNT(*) FROM currency         WHERE id_business = NEW.id_business) > 1
+    OR (SELECT COUNT(*) FROM business_summary WHERE id_business = NEW.id_business) > 1
+    OR any row of this business exists in ANY other table that has an id_business column
+       (the list is read from the catalog, information_schema.columns, so a table added
+       later is covered without editing this trigger), except business_invoice_counter,
+       business_sync, daily_job_run and system_error_log (the developer's log, which no
+       business action writes)
     THEN
-      RAISE EXCEPTION 'the base currency of business % cannot change once a price, sale or purchase has been recorded',
-        NEW.id_business USING ERRCODE = 'check_violation';
+      RAISE EXCEPTION 'the base currency of business % cannot change once anything has been saved',
+        NEW.id_business
+        USING ERRCODE = 'check_violation',
+              DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
     END IF;
-    -- BASE CURRENCY LOCK (LOCK BEFORE READ): this trigger locks the Business row FOR UPDATE
-    -- before checking for money rows, and every trigger that saves the first kind of money
-    -- row (the fill_base triggers of the four ledgers, fn_product_finish_set_cost_base)
-    -- locks it FOR KEY SHARE first. The two conflict, so a base change and a first payment
-    -- can never pass at the same moment (the change would read "no money yet" while the
-    -- payment is being saved in the old base). FOR KEY SHARE does not block normal edits of
-    -- the Business row (name, time zone), and money inserts do not block each other.
-    -- Why: every _base column (payments, costs, invoice totals, summaries) holds
-    -- the base currency of the moment it was saved. If base changed from IQD to
-    -- USD, old rows would still hold IQD numbers but be read as USD, and every
-    -- total would be wrong. Before any money row exists it can still be changed.
-    -- Prices, prep costs, order lines and bill discounts are in the base currency too, so
-    -- they also lock it (checked above). Example: the burger's price is 15,000 (IQD) and no
-    -- sale has happened yet; after a switch to USD the same 15000 means 15000 cents, so the
-    -- burger would cost $150. set_product_price, the product_prep write, place_order_line
-    -- and set_discount take the Business row FOR KEY SHARE first, like the money inserts.
-    -- (Replaced: only the four ledgers and batches were checked.)
+    -- Safe against a write at the same second: changing the currency is a write, so it
+    -- runs fn_block_on_lockdown first and holds the business lock until commit; every
+    -- other write of this business waits for it (LOCK BEFORE READ). The Business row lock
+    -- FOR UPDATE also conflicts with the FOR KEY SHARE every money insert takes.
+    -- Why every record, not only money: every _base column (payments, costs, invoice
+    -- totals, summaries) holds the base currency of the moment it was saved, and so does
+    -- every stored rate (invoice.exchange_rate, exchange_rate.rate) and price. If base
+    -- changed from IQD to USD, old rows would still hold IQD numbers but be read as USD.
+    -- Examples: the burger's price is 15,000 (IQD); after a switch to USD the same 15000
+    -- means 15000 cents, so the burger would cost $150. An empty USD invoice saved with
+    -- invoice.exchange_rate 1,310 (IQD per USD) would, in a USD base, convert its first
+    -- $100 batch to cost_base $131,000. A list of "money tables" always misses one (it once
+    -- missed invoices), so the rule is simply: nothing but sign-up may exist.
+    -- (Replaced: the check listed only the four ledgers, batches, prices, prep costs, order
+    -- lines and bill discounts, so a base change was still allowed with an invoice or a
+    -- rate saved.)
 
   trg_currency_lock_fields (BEFORE UPDATE ON currency)
     Fires: WHEN (OLD.code IS DISTINCT FROM NEW.code OR OLD.decimal_places IS DISTINCT FROM NEW.decimal_places)
@@ -4618,7 +4640,9 @@ ERROR LAYERS RULE (closed decision):
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), RATE_MISSING (no
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE),
+  BASE_CURRENCY_LOCKED (the base currency cannot change once anything is saved, BASE
+  CURRENCY NEVER CHANGES), RATE_MISSING (no
   exchange rate is set for the payment's currency, EXCHANGE RATE RULE), SERVER_REPLACED
   (a local server that is no longer the business's active one, ONE ACTIVE SERVER RULE),
   TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE),
@@ -4851,6 +4875,9 @@ daily_job_run  (one row per business: the last local day after which the nightly
         2. Business Summary Cache Reconciliation (`business_summary`)
 -----------------------------------------------------------------------------
 - Function Name: `reconcile_business_summary(p_id_business bigint)`
+- It sets app.reconcile = 'on' for its own transaction only (set_config(..., true)), so the
+  drawer guard (trg_business_summary_no_negative_balance) lets it save the true balance even
+  when that is below 0.
 - Logic:
     - Rebuilds financial cache values by querying the four source-of-truth money ledgers (`reservation_transaction`, `invoice_transaction`, `add_take_money`, `expenditure`):
         - Recalculates total balance, outstanding business debt, and customer debt totals from immutable ledgers.
