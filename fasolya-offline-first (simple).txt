@@ -2115,7 +2115,8 @@ reservation_order_pending:
   -- saved address while the order waits, the order still has the address it was placed
   -- with, so approval never fails and the driver goes where the customer asked.
 -status (ENUM: 'pending', 'approved', 'rejected', 'expired', 'cancelled')
-  -- 'expired' is used only by gift wishes: the wisher's bill closed before anyone gifted it
+  -- 'expired' = its bill closed before it was approved: a normal app order still waiting on a
+  -- table's bill, or a gift wish nobody gifted (BILL CLOSED, ORDERS WAITING)
   -- (GIFT WISH RULE).
   -- 'cancelled' = the CUSTOMER cancelled while it was still waiting (cancel_pending_order).
   -- 'rejected' stays for staff.
@@ -2143,7 +2144,7 @@ CHECK (
   status = 'pending'
   OR (status = 'approved' AND id_staff_approved IS NOT NULL AND approved_at IS NOT NULL)
   OR (status = 'rejected' AND id_staff_approved IS NOT NULL AND approved_at IS NOT NULL AND rejected_reason IS NOT NULL)
-  OR (status = 'expired' AND is_gift_wish = true AND id_customer_gifter IS NULL)
+  OR (status = 'expired' AND id_customer_gifter IS NULL)
   OR (status = 'cancelled' AND id_customer_gifter IS NULL)
 )
 
@@ -2328,7 +2329,8 @@ GIFT WISH RULE (closed decision, restaurant business type only):
      The wisher sees "<gifter's table> gifted you <item>" in the app.
      Reject → status 'rejected'; it does not count toward the month.
      If the wisher's bill is already closed, approval is refused (place_order_line,
-     BILL_CLOSED) and the server sets the wish to 'expired' at once.
+     BILL_CLOSED) and the server sets the wish to 'expired' at once. The same for a normal
+     app order on a table's bill that is already closed (BILL CLOSED, ORDERS WAITING).
      Why: in hybrid mode the bill closes on the local server and the cloud learns it through
      sync, seconds later or much later when the internet is slow, so the wish can still look
      open there. Example: Sara (table 5) wishes for a cake, Omar (table 9) gifts it, Sara pays
@@ -2349,6 +2351,25 @@ GIFT WISH RULE (closed decision, restaurant business type only):
          stuck forever.
        - a wish with a gifter whose WISHER's bill closed first → status 'expired' and the
          gifter fields cleared: there is nobody left to serve it to.
+       BILL CLOSED, ORDERS WAITING (closed decision), in the same step, for normal app orders
+       (is_gift_wish = false) with id_reservation = the closed bill and status 'pending':
+       - already on the bill (a reservation_order row of this business has
+         id_reservation_order_pending = it): the local server approved it but step 2 of the
+         approval never reached the cloud → status 'approved', id_staff_approved = that
+         line's id_staff, approved_at = that line's created_at (the same result as the
+         APPROVAL CHECK, which only looks at open bills);
+       - not on the bill → status 'expired'. The customer's app shows "Not served: the
+         table's bill was closed first", and it leaves the staff's waiting list.
+       Each is the conditional UPDATE ... WHERE id = X AND status = 'pending', so a waiter
+       acting at the same second never sees it change twice.
+       Why: nothing else ever moves these rows. Example: at 22:10 Ali at table 5 orders a tea
+       from the app (status 'pending', id_reservation = table 5's bill); at 22:11 the cashier
+       closes the bill. The tea stayed 'pending' for good: approving it fails (BILL_CLOSED),
+       it sat in the staff's list, and Ali's app said "Waiting" after he went home. Why the
+       "already on the bill" case: in hybrid mode the approval's line reaches the cloud
+       through sync before the closed bill does (sync order), so the cloud can tell an order
+       that was served from one that never was; expiring a served one would make the
+       customer's app say "Not served" for a tea they drank.
 
 
 -----
