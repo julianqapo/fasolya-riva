@@ -3018,6 +3018,16 @@ Product:
   removes them, and writing them off is the moment the loss is recorded. (Replaced: the count
   skipped expired batches by itself at midnight, which no trigger updated, so the nightly
   check "corrected" it and raised a false alarm every night.)
+  STAFF DUTY (closed decision): an expired batch is the staff's job. The screen warns
+  about every product with expired units ("20 left (5 expired)"), and staff must destroy
+  the expired goods and record them with record_write_off on that batch as soon as they
+  see the warning. The system never skips, hides or removes an expired batch by itself.
+  Why: sales are booked on the expired batch first, so while staff leave expired goods on
+  the shelf and hand out fresh ones, the batches drift apart from the shelf. Example:
+  yogurt batch A (product_finish.item_left 10, expired) and batch B (24, fresh). Staff sell
+  5 fresh yogurts, but the sales are booked on A: A shows 5, the shelf has 10; B shows 24,
+  the shelf has 19. record_write_off(batch A, 10) is then refused (INSUFFICIENT_STOCK).
+  Writing off the expired goods at the first warning keeps it from happening.
 -is_prepared (whether it was something made or finished product)
 
 PRIMARY KEY (id_business, id)
@@ -4762,7 +4772,8 @@ ERROR LAYERS RULE (closed decision):
 
     1. **FEFO (First-Expired, First-Out):** batches with an expiry_date come
        first, the one that expires soonest first; an already expired batch has
-       the earliest date, so it goes first.
+       the earliest date, so it goes first. Staff must write off expired goods as
+       soon as the screen warns about them (EXPIRED STOCK RULE, STAFF DUTY).
     2. **FIFO (First-In, First-Out):** batches with no expiry_date come after,
        the one bought first first (created_at); batches with the same expiry_date
        also go by created_at.
