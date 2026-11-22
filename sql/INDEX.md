@@ -227,6 +227,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
+- [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days
+- [run_cloud_hourly_jobs](rpc/run_cloud_hourly_jobs.sql) — (cloud) the hourly procedure: cloud-mode businesses erase deleted customers' delivery records
 
 ## Trigger functions (`triggers/`)
 
@@ -332,3 +334,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0026_sync_checksum](migrations/0026_sync_checksum.sql) — both: fn_sync_checksum
 - [0027_mark_lines_printed](migrations/0027_mark_lines_printed.sql) — both: mark lines printed
 - [0028_mark_lines_printed_cloud](migrations/0028_mark_lines_printed_cloud.sql) — cloud: the printer server's way in cloud mode
+- [0029_cleanup_sync_queue](migrations/0029_cleanup_sync_queue.sql) — local: the sync queue cleanup
+- [0030_cloud_hourly_jobs_and_photo_storage](migrations/0030_cloud_hourly_jobs_and_photo_storage.sql) — cloud: hourly erase job, photo bucket policies

@@ -11,7 +11,7 @@
 -- PURPOSE:       Which permissions each staff member holds. One row per staff member and
 --                permission, switched on or off, so the history of who had what stays. The owner
 --                needs no rows: the owner holds every permission.
--- USED BY:       permissions page (set_staff_permission); fn_check_permission on every staff action.
+-- USED BY:       permissions page (set_staff_permission); fn_staff_login on every staff action.
 -- RELATIONSHIPS:
 --   staff(id_business, id) → access_permission(id_business, id_staff)   (one-to-many)
 --   access_list(id) → access_permission(id_access_list)   (one-to-many)
@@ -28,7 +28,7 @@
 --   trg_access_permission_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_access_permission_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
--- FUNCTIONS:     rpc/set_staff_permission.sql (writes, GRANT LIMIT RULE), rpc/fn_check_permission.sql (reads)
+-- FUNCTIONS:     rpc/set_staff_permission.sql (writes, GRANT LIMIT RULE), rpc/fn_staff_login.sql and rpc/fn_has_permission.sql (read)
 -- RULES:
 --   UNIQUE (id_business, id_staff, id_access_list): one row per staff member per permission. Why:
 --     with two rows, taking one away leaves the other still granting it.

@@ -11,7 +11,7 @@
 -- PURPOSE:       Running totals of one business per currency: the cash in the drawer, tip money
 --                not yet handed out, what is owed to suppliers, and (on the base row) what
 --                customers owe. A cache: the truth is the four money ledgers; the nightly
---                reconcile_business_summary rebuilds it.
+--                nightly recount (fn_reconcile_fix) rebuilds it.
 -- USED BY:       dashboard and drawer screens (read); fn_business_summary_recompute (the only
 --                writer besides the nightly check); the drawer guard (no cash below 0).
 -- RELATIONSHIPS:
@@ -33,7 +33,7 @@
 --   trg_business_summary_no_negative_balance  BEFORE UPDATE → triggers/fn_business_summary_no_negative_balance.sql
 --   trg_business_summary_no_negative_tips     BEFORE UPDATE → triggers/fn_business_summary_no_negative_tips.sql
 -- FUNCTIONS:     triggers/fn_business_summary_recompute.sql (adds each new ledger row's delta),
---                triggers/fn_currency_create_summaries.sql (creates the row), rpc/reconcile_business_summary.sql
+--                triggers/fn_currency_create_summaries.sql (creates the row), rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
 --   PRIMARY KEY (id_business, id_currency): one row per currency (sync addresses it by this key,
 --     PRIMARY KEY RULE FOR SYNC point 3).

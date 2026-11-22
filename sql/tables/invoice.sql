@@ -52,7 +52,7 @@
 --   trg_invoice_recompute_final_total AFTER UPDATE WHEN total changes → triggers/fn_invoice_recompute_final_total.sql (A)
 --   trg_invoice_supplier_summary     AFTER UPDATE WHEN final_total or amount_paid change → triggers/fn_supplier_summary_recompute.sql
 -- FUNCTIONS:     rpc/create_invoice.sql, rpc/record_invoice_payment.sql, rpc/receive_stock.sql,
---                rpc/reconcile_bills_and_invoices.sql
+--                rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
 --   UNIQUE (id_business, inv_num): numbers never repeat in a business.
 --   CHECK exchange_rate > 0; all six totals NOT NULL DEFAULT 0. Why: a check against an empty

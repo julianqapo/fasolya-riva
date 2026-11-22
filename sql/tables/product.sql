@@ -41,7 +41,7 @@
 --   trg_product_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_product_lock_fields  BEFORE UPDATE (unit or is_prepared changes) → triggers/fn_product_lock_fields.sql
 -- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/place_order_line.sql (reads),
---                triggers/fn_product_apply_item_left.sql (keeps item_left), rpc/reconcile_product_inventory.sql
+--                triggers/fn_product_apply_item_left.sql (keeps item_left), rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
 --   CHECK item_left >= 0: stock never goes below zero (decided 2026-11-22; the same backstop as
 --     its batches).

@@ -8,7 +8,7 @@
 --                business. The owner (staff.is_admin = true) holds every permission without a row;
 --                every other staff member holds only the ones switched on for them in
 --                access_permission. There is no manager role (owner's decision 2026-11-21).
--- USED BY:       the staff page that sets permissions (set_staff_permission); fn_check_permission
+-- USED BY:       the staff page that sets permissions (set_staff_permission); fn_staff_login and fn_has_permission
 --                in every staff function.
 -- RELATIONSHIPS: access_list.id → access_permission.id_access_list (one-to-many)
 -- FIELDS:
@@ -16,7 +16,7 @@
 --   code  (varchar(50)) the fixed name the permission check uses, e.g. 'write_off_bill'
 --   name  (jsonb) the name shown on screen, in the four app languages {en, ar, syr, ku}
 -- TRIGGERS:      none
--- FUNCTIONS:     fn_check_permission (reads code), set_staff_permission (reads id)
+-- FUNCTIONS:     rpc/fn_staff_login.sql and rpc/fn_has_permission.sql (read code), set_staff_permission (reads id)
 -- RULES:
 --   Seeded by migration with FIXED ids, never by the app. Why fixed: access_permission is synced
 --     and points to these ids; if a server had numbered the list differently, a permission given

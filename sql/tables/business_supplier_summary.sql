@@ -28,7 +28,7 @@
 --   fn_business_summary_recompute (trigger A)  AFTER UPDATE WHEN total_due changes → triggers/fn_business_summary_recompute.sql
 -- FUNCTIONS:     triggers/fn_supplier_summary_recompute.sql (writes), triggers/fn_currency_create_summaries.sql
 --                and triggers/fn_supplier_create_business_supplier_summary.sql (create rows),
---                rpc/reconcile_supplier_summaries.sql
+--                rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
 --   UNIQUE (id_business, id_supplier, id_currency).
 --   Both totals NOT NULL DEFAULT 0 (the creating triggers fill only total_due).

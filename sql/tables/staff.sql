@@ -17,7 +17,7 @@
 --                {username}@{organization_slug}.invalid, found by slug + username).
 -- USED BY:       staff page (add_staff, update_staff: owner only), permissions page
 --                (set_staff_permission), settings (set_my_theme, set_owner_pos_login), the local
---                server's login check, the cloud access token hook, fn_check_permission (every
+--                server's login check, the cloud access token hook, fn_staff_login (every
 --                staff action reads the caller's row, STAFF STILL ACTIVE RULE).
 -- RELATIONSHIPS:
 --   business(id) → staff(id_business)   (one-to-many)
@@ -48,7 +48,7 @@
 --   trg_staff_admin_update  BEFORE UPDATE WHEN owner row → triggers/fn_staff_admin_update.sql
 -- FUNCTIONS:     rpc/add_staff.sql, rpc/update_staff.sql (owner only), rpc/set_my_theme.sql,
 --                rpc/set_owner_pos_login.sql; fn_business_create_owner_staff (the owner row);
---                rpc/fn_check_permission.sql (reads it FOR SHARE on every staff action).
+--                rpc/fn_staff_login.sql (reads it FOR SHARE on every staff action).
 -- RULES:
 --   UNIQUE (id_business, username) WHERE username IS NOT NULL. Why: login is slug + username.
 --   CHECK username IS NOT NULL OR is_admin: only the owner may start without a username.
