@@ -2,8 +2,8 @@
 --
 -- RUNS ON:   both
 -- PURPOSE:   The owner adds a staff member with a POS login (slug + username + password). The password is stored only
---            as a bcrypt hash. In cloud mode the cloud API sets the Supabase login ({username}@{slug}.invalid) in the
---            same request. Never takes is_admin (OWNER ROW RULE).
+--            as a bcrypt hash; the server checks it at login (LOCAL LOGIN RULE: staff have no Supabase account).
+--            Never takes is_admin (OWNER ROW RULE).
 -- INPUTS:    the username (lower-cased), the password (4 characters or more), an optional theme
 -- OUTPUT:    {"id": the row}
 -- TABLES:    staff (insert), log

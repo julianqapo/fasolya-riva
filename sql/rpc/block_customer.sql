@@ -7,11 +7,11 @@
 -- OUTPUT:    {"id": the block}
 -- TABLES:    customer (lock), customer_block (insert), customer_chat, customer_chat_message (delete)
 -- LOCKS:     both customer rows FOR UPDATE, smaller id first (the same as request_chat); the UNIQUE pair rule
--- CHECKS:    exactly one handle (INVALID_VALUE); the person is found (NOT_FOUND)
+-- CHECKS:    a restaurant (CHAT_UNAVAILABLE); exactly one handle (INVALID_VALUE); the person is found (NOT_FOUND)
 -- CALLED BY: the customer app
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
--- ERRORS:    NO_PERMISSION, INVALID_VALUE, NOT_FOUND
+-- ERRORS:    NO_PERMISSION, INVALID_VALUE, NOT_FOUND, CHAT_UNAVAILABLE
 
 CREATE FUNCTION public.block_customer(p_id_business bigint, p_id_join_table bigint, p_id_customer_chat bigint)
 RETURNS jsonb
@@ -22,6 +22,9 @@ AS $$
 DECLARE v_me uuid; v_id bigint; v_prev jsonb; v_join bigint; v_bill bigint; v_other uuid; v_obill bigint;
 BEGIN
   v_me := public.fn_customer_login();
+  -- CUSTOMER CHAT RULE: chat, blocks and the people list exist only at restaurants (a clinic patient must not see the others)
+  PERFORM 1 FROM public.business b JOIN public.business_type t ON t.id = b.id_business_type WHERE b.id = p_id_business AND t.name = 'restaurant';
+  IF NOT FOUND THEN PERFORM public.fn_raise('CHAT_UNAVAILABLE', 'chat is only at restaurants', 'business', p_id_business); END IF;
 
   IF (p_id_join_table IS NULL) = (p_id_customer_chat IS NULL) THEN PERFORM public.fn_raise('INVALID_VALUE', 'pick one person', NULL, NULL); END IF;
   IF p_id_join_table IS NOT NULL THEN

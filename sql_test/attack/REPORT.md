@@ -10,7 +10,7 @@ development Supabase project (`fasolya`, `ujnhhywkyiucczmmgtto`). How to run: `s
 |---|---|---|---|
 | A | Business isolation (four businesses with the same ids) | 86 | 0 |
 | B | A customer reaching another customer's rows | 37 | 0 |
-| C | Privilege escalation (permission matrix, granting, owner, suspended staff, token hook, servers) | 1,489 | 0 |
+| C | Privilege escalation (permission matrix, granting, owner, suspended staff, token hook, servers) | 1,491 | 0 |
 | D | Anonymous access (every function, table, sequence) | 262 | 0 |
 | E | Skipping the functions (direct writes, session flags, hard deletes) | 323 | 1 (#11) |
 | F | Values only the database may decide (prices, rates, business, customer) | 12 | 1 (#1) |
@@ -19,20 +19,20 @@ development Supabase project (`fasolya`, `ujnhhywkyiucczmmgtto`). How to run: `s
 | I | Orders and app checkout (approval once, steps, discounts, closed bills) | 34 | 0 |
 | J | Bookings | 12 | 0 |
 | K | Payments, refunds, debts, request keys, invoice numbers | 34 | 0 |
-| L | Deletion and history (soft delete, account deletion, closing a business) | 34 | 2 (#7, #8) |
+| L | Deletion and history (soft delete, account deletion, closing a business) | 37 | 1 (#7) |
 | M | Consistency (a failure halfway saves nothing; the nightly finder finds no drift) | 7 | 0 |
-| N | Privacy (people lists, logs, error log, reports) | 28 | 7 (#2, #3) |
+| N | Privacy (people lists, logs, error log, reports), Realtime publication | 32 | 4 (#2) |
 | P | Function safety (search_path, owners, EXECUTE grants, CREATE rights) | 418 | 0 |
 | Q | Mode switch, sync push, printing | 26 | 1 (#13) |
 | other | RLS on every table, stock and bill invariants, setup checks | 56 | 0 |
-| **All** | | **3,133** | **23 tests, 12 problems** |
+| **All** | | **3,139** | **19 tests, 10 problems** |
 
 Concurrency (`concurrency.sh`): 11 races, all pass. Two approvals of one order, two bills on one table, two deposit bills,
 two full refunds, two payments of the last debt, the same request key at once, a cost correction during a sale, payments
 with change in two currencies (no deadlock), two gifters, two sign-ups with one link name, a permission given during a
 suspension.
 
-Fixed during this work (migrations 0031–0034, already applied to the dev project):
+Fixed during this work (migrations 0031–0037, all applied to the dev project; 0035–0037 are #4, #3, #6 below):
 - 0031: the read-only guard of a hybrid business's cloud copy did nothing on hosted Supabase (`app.origin` cannot be set
   there). Example: a waiter on `restaurant.fasolya.com` could add a sale that the local server never sees.
 - 0032: Supabase's own `rls_auto_enable` function was in the database but not in `sql/`.
@@ -48,12 +48,12 @@ a login that only our own programs have.
 |---|---|---|---|---|
 | 1 | NaN quantity passes the "> 0" checks | Bug | High | 05 |
 | 2 | `view_reports` is never checked | Missing safeguard, owner decision | Medium | 09 |
-| 3 | People list and chat work at clinics and hotels | Bug (CUSTOMER CHAT RULE) | High | 09 |
-| 4 | Staff login is matched by email `{user}@{slug}.invalid` only | Depends on Auth settings | High if misconfigured | outside |
+| 3 | ~~People list and chat work at clinics and hotels~~ | Fixed (0036) | — | 09 |
+| 4 | ~~Staff login is matched by email `{user}@{slug}.invalid`~~ | Fixed (0035): staff never use Supabase Auth | — | 03 |
 | 5 | Storage: no bucket in the migrations; any staff member can replace photos | Missing safeguard | Medium | dev check |
-| 6 | Realtime publication is empty and not in the migrations | Gap | Medium | dev check |
+| 6 | ~~Realtime publication is empty and not in the migrations~~ | Fixed (0037, REALTIME RULE) | — | 09 |
 | 7 | `save_push_subscription` works for a deleted account | Bug | Low | 08 |
-| 8 | A gifted wish of a deleted account stays waiting | Bug | Low | 08 |
+| 8 | ~~A gifted wish of a deleted account stays waiting~~ | Not a bug: a gift is never cancelled (owner, 2026-11-22) | — | 08 |
 | 9 | No limit on checkout lines, note size or waiting takeaway orders | Missing safeguard, owner decision | Medium | 05 |
 | 10 | A local PC can push order rows with any customer id (customers see them) | Note (same root as pending-issues #1) | Low | — |
 | 11 | `app.reconcile` (drawer guard skip) is a plain session setting | Missing safeguard | Low | 04 |
@@ -70,25 +70,25 @@ from 10. Fix: a CHECK `<> 'NaN'` on every numeric quantity and rate column, plus
 supplier totals through the REST API. Fix: the owner decides which tables need `view_reports`; their SELECT policies
 then check it.
 
-**#3 Restaurant only.** `create_gift_wish` checks the type; `list_people_here`, `request_chat`, `answer_chat`,
-`send_chat_message` and `block_customer` do not. Example: a clinic patient who scanned the room's code sees the nicknames
-and room numbers of the other patients. Fix: the same restaurant check in those five (CHAT_UNAVAILABLE).
+**#3 Restaurant only — fixed (0036).** `list_people_here`, `request_chat`, `answer_chat`, `send_chat_message` and
+`block_customer` now refuse any business that is not a restaurant (CHAT_UNAVAILABLE), like `create_gift_wish`.
 
-**#4 Staff login by email.** If Supabase Auth lets someone sign up with, or change their email to,
-`waiter@riva.invalid`, the token hook gives them the waiter's claims. Fix: a "before user created" auth hook and an
-email-change rule that refuse `.invalid` addresses unless the staff-account function creates them. Test in Auth settings.
+**#4 Staff login — fixed (0035).** Owner's decision: staff always log in through the server, in both modes, and never
+have a Supabase Auth account; only customers and the owner use Supabase Auth. The login hook no longer turns a
+`{username}@{slug}.invalid` email into staff claims, and the rules no longer create such accounts.
 
 **#5 Storage.** On dev: no `products` bucket exists (so no size or type limit), and the write policies allow any active
 staff member of the business (and its server), not only `manage_menu`. Any logged-in user can read every business's
 photos (menu photos, so low). Fix: create the bucket with size and MIME limits in a migration; the write policies check
 `manage_menu`.
 
-**#6 Realtime.** The `supabase_realtime` publication on dev holds no table, though the local server watches
-`reservation_order_pending` and chat messages arrive live. Fix: a migration adds the tables the design relies on.
+**#6 Realtime — fixed (0037).** The live tables are in `supabase_realtime` (REALTIME RULE in `sql/RULES.md`):
+bills, lines, payments, tables, bookings, order steps, online orders and gift wishes, joins, chats, blocks. Each change
+reaches only logins whose RLS lets them read the row.
 
-**#7, #8 Deleted account.** A deleted customer can still save a push subscription (#7). A wish that someone already gifted
-stays `pending` after the wisher deletes the account (#8), so staff can still approve a gift for a person who left.
-Fix: `save_push_subscription` checks `is_deleted`; `delete_customer_account` cancels the wisher's gifted wishes too.
+**#7 Deleted account.** A deleted customer can still save a push subscription. Fix: `save_push_subscription`
+checks `is_deleted`. (#8 is not a bug: a wish nobody gifted expires when the wisher leaves; a gifted one is kept and
+cannot be cancelled, GIFT WISH RULE.)
 
 **#9 Limits.** One checkout of 2,000 lines, or a 1 MB note, is accepted; any customer can send unlimited takeaway orders
 to any business (each one a push to staff). Fix (owner decides the numbers): at most N lines, N characters per note, N
@@ -131,13 +131,13 @@ currency with an exchange rate counts as "in use"; a raw cast error for impossib
 
 ## 4. Must be tested outside the database
 
-- Supabase Auth: confirm email ON, secure email change ON, anonymous sign-ins OFF, the token hook enabled, JWT expiry,
-  `.invalid` addresses refused at sign-up and email change (#4).
-- Edge Functions: the customer write API, staff account create / password / username change in step with `update_staff`,
-  deleting the Auth user on account deletion, device tokens, DNS TXT records only for the device's own name, push sending.
+- Supabase Auth (customers and owners only): confirm email ON, secure email change ON, anonymous sign-ins OFF, the token
+  hook enabled, JWT expiry.
+- Edge Functions: the customer write API, deleting the Auth user on account deletion, device tokens, DNS TXT records only for the device's own name, push sending.
 - The service_role / secret key is in neither app bundle nor the local server.
 - Realtime channel authorization (postgres_changes follow RLS; broadcast and presence need `realtime.messages` policies).
 - The storage bucket's public flag and limits (#5).
+- The server's staff login (LOCAL LOGIN RULE): password check, token signing, and how it reaches the cloud in cloud mode.
 - PostgREST max rows; statement_timeout (on dev: 8 s for `authenticated`, 3 s for `anon`, set by Supabase, not by a
   migration).
 - The local server's JWT shim and its RPC allow-list; the installer's roles and passwords.

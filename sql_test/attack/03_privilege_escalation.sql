@@ -63,19 +63,18 @@ SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.add_contact('0770')$$, 
 SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.apply_sync_batch(''[]'')', 'NO_PERMISSION', 'C08 staff push sync rows');
 SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.apply_sync_batch(''[]'')', 'NO_PERMISSION', 'C08 a customer pushes sync rows');
 
--- C09, C10: the token hook decides the claims; whatever the event already carries is thrown away
+-- C09, C10: the token hook decides the claims; whatever the event already carries is thrown away. Staff never use
+-- Supabase Auth (LOCAL LOGIN RULE): only the owner's email gets staff claims
 SELECT is(public.custom_access_token_hook(jsonb_build_object('claims', jsonb_build_object('email', 'x@atk.test',
   'id_business', 901, 'id_staff', 5003, 'login_kind', 'sync'))) -> 'claims' ?| ARRAY['id_business', 'id_staff', 'login_kind'], false,
   'C09 claims sent in by the caller are removed');
-SELECT is(public.custom_access_token_hook('{"claims":{"email":"all@atk-rest.invalid"}}') #>> '{claims,id_staff}', '5003',
-  'C10 allowed: all@atk-rest.invalid gets staff 5003 of 901');
-SELECT is(public.custom_access_token_hook('{"claims":{"email":"ALL@ATK-REST.INVALID"}}') #>> '{claims,id_business}', '901',
-  'C10 the address is matched without case');
 SELECT ok(public.custom_access_token_hook(jsonb_build_object('claims', jsonb_build_object('email', e))) #> '{claims,id_staff}' IS NULL,
-  'C10 no staff claims for ' || e) FROM unnest(ARRAY['suspended@atk-rest.invalid', 'removed@atk-rest.invalid', 'waiter@atk-nope.invalid',
+  'C10 no staff claims for ' || e) FROM unnest(ARRAY['all@atk-rest.invalid', 'ALL@ATK-REST.INVALID', 'waiter@atk-rest.invalid', 'suspended@atk-rest.invalid', 'removed@atk-rest.invalid', 'waiter@atk-nope.invalid',
   'waiter@atk-rest.invalid.evil.com', 'waiter@atk-rest', 'owner901@atk.test.invalid', '%@%.invalid']) e;
 SELECT is(public.custom_access_token_hook('{"claims":{"email":"owner901@atk.test"}}') #>> '{claims,id_staff}', :'owner901',
   'C10 allowed: the business email gets the owner');
+SELECT is(public.custom_access_token_hook('{"claims":{"email":"OWNER901@ATK.TEST"}}') #>> '{claims,id_business}', '901',
+  'C10 the owner''s email is matched without case');
 UPDATE public.business SET closed_at = now() WHERE id = 903;
 SELECT ok(public.custom_access_token_hook('{"claims":{"email":"waiter@atk-shop.invalid"}}') #> '{claims,id_staff}' IS NULL
       AND public.custom_access_token_hook('{"claims":{"email":"owner903@atk.test"}}') #> '{claims,id_staff}' IS NULL,

@@ -7,11 +7,11 @@
 -- OUTPUT:    [{id_join_table, nickname, table_number}]
 -- TABLES:    join_table, customer, customer_block, reservation, place (read)
 -- LOCKS:     none (a read)
--- CHECKS:    seated here (NOT_SEATED)
+-- CHECKS:    a restaurant (CHAT_UNAVAILABLE); seated here (NOT_SEATED)
 -- CALLED BY: the customer app
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
--- ERRORS:    NO_PERMISSION, NOT_SEATED
+-- ERRORS:    NO_PERMISSION, NOT_SEATED, CHAT_UNAVAILABLE
 
 CREATE FUNCTION public.list_people_here(p_id_business bigint)
 RETURNS jsonb
@@ -22,6 +22,9 @@ AS $$
 DECLARE v_me uuid; v_id bigint; v_prev jsonb; v_join bigint; v_bill bigint;
 BEGIN
   v_me := public.fn_customer_login();
+  -- CUSTOMER CHAT RULE: chat, blocks and the people list exist only at restaurants (a clinic patient must not see the others)
+  PERFORM 1 FROM public.business b JOIN public.business_type t ON t.id = b.id_business_type WHERE b.id = p_id_business AND t.name = 'restaurant';
+  IF NOT FOUND THEN PERFORM public.fn_raise('CHAT_UNAVAILABLE', 'chat is only at restaurants', 'business', p_id_business); END IF;
   SELECT j.id, j.id_reservation INTO v_join, v_bill FROM public.join_table j
     JOIN public.reservation r ON r.id_business = j.id_business AND r.id = j.id_reservation AND NOT r.is_discharged
    WHERE j.id_business = p_id_business AND j.id_customer = v_me AND NOT j.is_discharged;

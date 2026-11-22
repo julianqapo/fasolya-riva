@@ -3,8 +3,8 @@
 -- RUNS ON:   both
 -- PURPOSE:   The owner changes a staff member's username or password (NULL keeps it), suspends or reactivates them, or
 --            removes them for good. Takes effect on their next action (STAFF STILL ACTIVE RULE). The owner's own row
---            may change its username and password but is never suspended or removed (ADMIN_LOCKED). In cloud mode
---            the cloud API changes the Supabase login in the same request.
+--            may change its username and password but is never suspended or removed (ADMIN_LOCKED). Staff have no
+--            Supabase account to change (LOCAL LOGIN RULE).
 -- INPUTS:    the staff member; username; new password or NULL; active; removed
 -- OUTPUT:    {"id": the row}
 -- TABLES:    staff (update), log

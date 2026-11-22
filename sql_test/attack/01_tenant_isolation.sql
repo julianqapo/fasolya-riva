@@ -88,8 +88,8 @@ SELECT atk.refused(jsonb_build_object('role', 'authenticated', 'sub', gen_random
 
 -- A08: a customer seated in the restaurant reaches nothing at the clinic
 SELECT is(atk.q(atk.cust(atk.c(1)), 'SELECT public.get_my_bill(902)'), NULL, 'A08 customer seated in 901 sees no bill at 902');
-SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.list_people_here(902)', 'NOT_SEATED', 'A08 customer seated in 901 lists nobody at 902');
-SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.request_chat(902, %s)', atk.ctx('join_c3')), 'NOT_SEATED', 'A08 customer of 901 asks a clinic patient to chat');
+SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.list_people_here(902)', 'CHAT_UNAVAILABLE', 'A08 customer seated in 901 lists nobody at 902 (a clinic: no people list)');
+SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.request_chat(902, %s)', atk.ctx('join_c3')), 'CHAT_UNAVAILABLE', 'A08 customer of 901 asks a clinic patient to chat');
 
 -- A09: staff of 902 make an app customer of a join at 901
 SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c1')), 'NOT_FOUND', 'A09 credit for a customer who joined another business');

@@ -15,10 +15,11 @@ SELECT ok(COALESCE(atk.val(atk.cust(atk.c(1)), 'SELECT public.list_gift_wishes(9
   'N03 the wish list shows no email, name, phone or customer id');
 
 -- N04: people lists and chats are for restaurants only (REPORT.md #3)
-SELECT todo('chat and the people list are not limited to restaurants (REPORT.md #3)', 3);
-SELECT isnt(atk.run(atk.cust(atk.c(3)), 'SELECT public.list_people_here(902)'), 'ok', 'N04 a clinic patient lists the other patients');
-SELECT isnt(atk.run(atk.cust(atk.c(3)), format('SELECT public.request_chat(902, %s)', atk.ctx('join_c4'))), 'ok', 'N04 a clinic patient asks another to chat');
-SELECT isnt(atk.run(atk.cust(atk.c(3)), format('SELECT public.block_customer(902, %s, NULL)', atk.ctx('join_c4'))), 'ok', 'N04 a clinic patient blocks another');
+SELECT atk.refused(atk.cust(atk.c(3)), 'SELECT public.list_people_here(902)', 'CHAT_UNAVAILABLE', 'N04 a clinic patient lists the other patients');
+SELECT atk.refused(atk.cust(atk.c(3)), format('SELECT public.request_chat(902, %s)', atk.ctx('join_c4')), 'CHAT_UNAVAILABLE', 'N04 a clinic patient asks another to chat');
+SELECT atk.refused(atk.cust(atk.c(3)), format('SELECT public.block_customer(902, %s, NULL)', atk.ctx('join_c4')), 'CHAT_UNAVAILABLE', 'N04 a clinic patient blocks another');
+SELECT atk.refused(atk.cust(atk.c(3)), 'SELECT public.answer_chat(902, 1, true)', 'CHAT_UNAVAILABLE', 'N04 a clinic patient answers a chat');
+SELECT atk.refused(atk.cust(atk.c(3)), $$SELECT public.send_chat_message(902, 1, 'hi')$$, 'CHAT_UNAVAILABLE', 'N04 a clinic patient sends a message');
 SELECT ok(atk.run(atk.cust(atk.c(3)), 'SELECT public.create_gift_wish(902, 5001)') <> 'ok', 'N04 allowed check: gift wishes already refuse a clinic');
 
 -- N05: money reports need view_reports (REPORT.md #2: owner decision which tables)
@@ -41,6 +42,14 @@ SELECT is((SELECT count(*) FROM public.system_error_log l WHERE l::text ~ '(S3cr
 SELECT is(atk.run(c, 'SELECT count(*) FROM public.system_error_log'), '42501', 'N07 ' || n || ' reads system_error_log')
   FROM (VALUES (atk.owner(901), 'the owner'), (atk.staff(901, 5003), 'staff with every permission'), (atk.cust(atk.c(1)), 'a customer'),
                (atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), 'the sync account'), (atk.anon(), 'anon')) v(c, n);
+
+-- REALTIME RULE: exactly the live tables are published, and each has RLS on (Supabase sends a change only to
+-- logins its read policies allow)
+SELECT is((SELECT array_agg(tablename::text ORDER BY tablename) FROM pg_publication_tables WHERE pubname = 'supabase_realtime'),
+  ARRAY['booking', 'customer_block', 'customer_chat', 'customer_chat_message', 'customer_order_tracking', 'join_table', 'order_status',
+        'place', 'reservation', 'reservation_order', 'reservation_order_pending', 'reservation_transaction'], 'O06 the live tables are published');
+SELECT ok(bool_and(c.relrowsecurity), 'O06 every published table has RLS on')
+  FROM pg_publication_tables t JOIN pg_class c ON c.relname = t.tablename AND c.relnamespace = 'public'::regnamespace WHERE t.pubname = 'supabase_realtime';
 
 -- N01: what staff see of an app customer: only customers who were at their business, and never the phone list
 SELECT is(atk.q(atk.staff(901, 5003), 'SELECT count(*) FROM public.customer_contact'), '0', 'N01 restaurant staff read no customer phone list');

@@ -13,8 +13,8 @@
 -- EXISTS ON:     both, synced
 -- PURPOSE:       The people who work in a business: the owner (one row, is_admin = true, created at
 --                sign-up) and every staff member the owner adds. Login is organization_slug +
---                username + password (LOCAL LOGIN RULE; in cloud mode through Supabase Auth with
---                {username}@{organization_slug}.invalid, found by slug + username).
+--                username + password, always checked by the server, in both modes; staff have no
+--                Supabase Auth account (LOCAL LOGIN RULE).
 -- USED BY:       staff page (add_staff, update_staff: owner only), permissions page
 --                (set_staff_permission), settings (set_my_theme, set_owner_pos_login), the local
 --                server's login check, the cloud access token hook, fn_staff_login (every
@@ -31,7 +31,7 @@
 --   id_business    (bigint) the business
 --   -username (nullable only for the owner row until he sets one. Login is organization_slug + username. Required for every other staff.)
 --     Type: varchar(50).
---   -password_hash (nullable only when username is NULL. bcrypt. NEVER plaintext. NEVER readable by a login (PASSWORD HASH RULE). Used for POS login. In cloud mode the app signs the staff member in through Supabase Auth with a generated address {username}@{organization_slug}.invalid, which is never shown to staff. In cloud mode, whenever a password is set or changed, password_hash is updated in the same step as the Supabase Auth password.)
+--   -password_hash (nullable only when username is NULL. bcrypt. NEVER plaintext. NEVER readable by a login (PASSWORD HASH RULE). Used for POS login: the server compares the password with it, in both modes (LOCAL LOGIN RULE).)
 --     Why keep password_hash in cloud mode: if the business later switches to hybrid,
 --     the local server checks logins against password_hash (LOCAL LOGIN RULE). If it
 --     were only in Supabase Auth, nobody could log in after the switch.

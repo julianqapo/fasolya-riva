@@ -153,6 +153,13 @@ MODE A — HYBRID (local server is source of truth)
       Why: RLS reads auth.jwt() ->> 'id_business', so the token must carry
       it. Staff created on the local server only ever exist there, so the
       cloud cannot check them.
+    - Staff ALWAYS log in this way, through the server, in both modes: they
+      never have a Supabase Auth account (owner's decision, 2026-11-22). Only
+      customers and the owner use Supabase Auth.
+      Why: one login that works the same in hybrid and cloud mode, and
+      without internet. A Supabase account per staff member
+      ({username}@{organization_slug}.invalid) was replaced: anyone who could
+      sign up with that address would have got the staff member's claims.
 
 -----------------------------------------------------------------------------
 MODE B — ONLINE (cloud Postgres is source of truth)

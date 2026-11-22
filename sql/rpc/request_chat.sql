@@ -7,7 +7,7 @@
 -- OUTPUT:    {"id": the chat}
 -- TABLES:    customer (lock), join_table, customer_block, customer_chat (read, insert)
 -- LOCKS:     both customer rows FOR UPDATE, smaller id first (the same as block_customer); the one-chat-per-pair UNIQUE rule
--- CHECKS:    seated here (NOT_SEATED); the person is here, open, with a nickname (NOT_FOUND); no block either way (CHAT_UNAVAILABLE);
+-- CHECKS:    a restaurant (CHAT_UNAVAILABLE); seated here (NOT_SEATED); the person is here, open, with a nickname (NOT_FOUND); no block either way (CHAT_UNAVAILABLE);
 --            no chat between them here yet, declined included (CHAT_EXISTS)
 -- CALLED BY: the customer app
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -23,6 +23,9 @@ AS $$
 DECLARE v_me uuid; v_id bigint; v_prev jsonb; v_join bigint; v_bill bigint; v_other uuid; v_obill bigint;
 BEGIN
   v_me := public.fn_customer_login();
+  -- CUSTOMER CHAT RULE: chat, blocks and the people list exist only at restaurants (a clinic patient must not see the others)
+  PERFORM 1 FROM public.business b JOIN public.business_type t ON t.id = b.id_business_type WHERE b.id = p_id_business AND t.name = 'restaurant';
+  IF NOT FOUND THEN PERFORM public.fn_raise('CHAT_UNAVAILABLE', 'chat is only at restaurants', 'business', p_id_business); END IF;
 
   PERFORM public.fn_block_on_lockdown(p_id_business);
   SELECT j.id, j.id_reservation INTO v_join, v_bill FROM public.join_table j

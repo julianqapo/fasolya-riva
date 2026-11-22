@@ -39,7 +39,7 @@ SELECT atk.refused(atk.cust(atk.c(5)), format('SELECT public.answer_chat(901, %s
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_chat(901, %s, true)', :chat), 'NOT_FOUND', 'B05 c1 accepts their own request');
 SELECT atk.allowed(atk.cust(atk.c(2)), format('SELECT public.answer_chat(901, %s, true)', :chat), 'B05 allowed: c2 accepts');
 SELECT atk.refused(atk.cust(atk.c(3)), format($$SELECT public.send_chat_message(901, %s, 'hi')$$, :chat), 'NOT_FOUND', 'B05 c3 writes in c1 and c2''s chat');
-SELECT atk.refused(atk.cust(atk.c(3)), format($$SELECT public.send_chat_message(902, %s, 'hi')$$, :chat), 'NOT_FOUND', 'B05 c3 writes in it under their own business');
+SELECT atk.refused(atk.cust(atk.c(3)), format($$SELECT public.send_chat_message(902, %s, 'hi')$$, :chat), 'CHAT_UNAVAILABLE', 'B05 c3 writes in it under their own business (a clinic: no chat)');
 SELECT atk.allowed(atk.cust(atk.c(1)), format($$SELECT public.send_chat_message(901, %s, 'hi')$$, :chat), 'B05 allowed: c1 writes to c2');
 SELECT is(atk.q(atk.cust(atk.c(5)), 'SELECT count(*) FROM public.customer_chat_message'), '0', 'B05 c5 reads none of the messages');
 

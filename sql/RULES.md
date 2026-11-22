@@ -166,8 +166,7 @@ WRITE-FLOW RULE:
          list of columns that leaves out password_hash (REVOKE SELECT ON staff, then GRANT
          SELECT (id, id_business, username, ...) ON staff), so no login can ever read a hash.
          Only the roles that check or set a password read it: the local server's own login
-         check (LOCAL LOGIN RULE), the cloud function that creates Supabase Auth accounts at
-         the switch to cloud (SYNC BARRIER), and the functions that set or change a password.
+         check (LOCAL LOGIN RULE) and the functions that set or change a password.
          A column added to Staff later is added to that SELECT list in the same migration
          (a column grant does not cover new columns). The apps name the Staff columns they
          read; "select=*" is refused.
@@ -630,14 +629,15 @@ WRITE-FLOW RULE:
     add_staff(username, password, theme_id) / update_staff(id_staff, username, password,
               is_active, is_deleted)
                               → create or change a staff member of the login's business; the
-                                password is stored only as password_hash (bcrypt), and in cloud
-                                mode the Supabase Auth account is set in the same step. Never takes
+                                password is stored only as password_hash (bcrypt). Never takes
                                 is_admin; the owner's row cannot be suspended or removed
-                                (OWNER ROW RULE, ADMIN_LOCKED). When the username changes, the
-                                Supabase login ({username}@{organization_slug}.invalid) is changed
-                                in the same step, like the password, so the login still finds
-                                this staff row by slug + username (owner's decision 2026-11-22:
-                                no separate link field). Log row.
+                                (OWNER ROW RULE, ADMIN_LOCKED). Staff always log in through the
+                                server with slug + username + password, in both modes, never
+                                through Supabase Auth (LOCAL LOGIN RULE), so staff have no
+                                Supabase account to keep in step. Log row.
+                                Why: the same login in both modes, and it works without internet. Example: with Supabase Auth
+                                accounts for staff, anyone who could sign up as waiter@riva.invalid
+                                would get the waiter's claims (replaced 2026-11-22, owner's decision).
                                 OWNER ONLY (closed decision, 2026-11-22): only the owner
                                 (is_admin = true) may call add_staff or update_staff; no
                                 permission allows it, and anyone else gets NO_PERMISSION, nothing
@@ -1755,10 +1755,31 @@ customer from a table.
   Hybrid: join_table is cloud only, so "Leave table" needs internet on the customer's phone,
   like joining does.
 
+REALTIME RULE (closed decision, 2026-11-22): on the cloud, these tables are in Supabase's
+publication supabase_realtime, so their changes are sent live (0037):
+  reservation, reservation_order, reservation_transaction, place, booking (staff screens: floor,
+  kitchen, cashier, bookings; in cloud mode the local server relays them, one subscription per
+  business); customer_order_tracking, order_status (the order's steps, staff and customer);
+  reservation_order_pending (online orders, gift wishes and gifts: staff, the local server in
+  hybrid mode, the customer); join_table (who is seated); customer_chat, customer_chat_message,
+  customer_block (the two customers in a chat).
+  Who receives a change is decided by the table's own RLS read policies: Supabase checks them
+  for each subscriber, so a change reaches only logins that could read the row anyway. A
+  deleted row (a chat message) sends only its key.
+  On the local server, live changes come from LISTEN/NOTIFY instead; it has no publication.
+  A table added to this list is added in a new migration and here, in the same change.
+  Why: without it no change is ever sent. Example: a customer orders from the app and the
+  online-orders screen stays empty until someone reloads it.
+
 CUSTOMER CHAT RULE (closed decision, restaurant business type only):
   Customers in the same restaurant can chat one to one. There is no group chat.
   "In the restaurant" = an open join (join_table.is_discharged = false) on an open bill of
   this business, same as the GIFT WISH RULE.
+  RESTAURANTS ONLY: a customer can chat only while their bill is at a business of type
+  'restaurant'. list_people_here, request_chat, answer_chat, send_chat_message and
+  block_customer each check it first and refuse any other type with CHAT_UNAVAILABLE (0036).
+  Why: at a clinic or a hotel the people list would show strangers' nicknames and room
+  numbers. Example: a patient who scans a clinic room's code would see the other patients.
 
   WHERE IT LIVES: the three tables below exist only on the cloud (CLOUD ONLY, WHERE EACH TABLE
   EXISTS); the local server has no such tables. No business can read them: no RLS policy for staff, owners or sync accounts, and the local
@@ -2945,8 +2966,10 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    could move the sequence BACK below that row, and that business's next save would get an
    id it already used and fail once. With the table locked nobody can save to it during the
    two steps, and the sequence only ever moves forward.
-   Next, a cloud function creates one Supabase Auth account per Staff row of this business with is_active = true and a username: email {username}@{organization_slug}.invalid, with the existing bcrypt password_hash imported as is. An account that already exists is skipped, so repeating this step is harmless.
-   Why: in cloud mode staff sign in through Supabase Auth, but a hybrid business's staff were created on the local server and have no cloud account, so after the switch nobody could log in. Importing the existing hash keeps every password the same, so no one needs a reset. It runs as a cloud function because creating auth accounts needs admin rights the local server must never hold (SYNC CREDENTIAL RULE).
+   No staff account is created on the cloud: staff always log in through the server, in both modes (LOCAL LOGIN
+   RULE), so the switch changes nothing about how they log in.
+   (Replaced 2026-11-22, owner's decision: a cloud function created one Supabase Auth account per staff member,
+   {username}@{organization_slug}.invalid, with the bcrypt hash imported.)
    Then, in this order:
      a. On the cloud: Business.sync_type = 'cloud'. From this moment the cloud is the source of truth, cloud writes are allowed (SYNC LOCK GUARD) and apply_sync_batch() rejects any further push for this business.
      b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local server now rejects every write for good, and apps that read sync_type = 'cloud' reconnect to the cloud.
