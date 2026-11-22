@@ -127,6 +127,25 @@ SELECT is(atk.run(atk.owner(902), 'UPDATE public.invoice SET inv_num = 7 WHERE i
 
 -- I05: after all of the above, every bill's caches still match its rows
 SELECT ok(pg_temp.bills_ok(), 'I05 every bill''s total = its active lines');
+-- WAITING ORDER TIMEOUT RULE: an app order nobody answers for 30 minutes expires; a newer one, a gift wish and an
+-- answered order are left alone; an expired order can no longer be approved
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 902, '[{"id_product":5001,"quantity":1}]', 'takeaway', 5000, NULL)$$, 'T01 setup: an old order');
+UPDATE public.reservation_order_pending SET created_at = now() - interval '31 minutes' WHERE id_business = 902 AND id_customer = atk.c(5);
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 902, '[{"id_product":5000,"quantity":1}]', 'takeaway', 5000, NULL)$$, 'T01 setup: a new order');
+-- (every restaurant bill is closed by now, so the wish row is written directly: a wish made 2 hours ago)
+INSERT INTO public.reservation_order_pending (id_business, id_reservation, order_group, order_type, id_product, quantity, id_customer, is_gift_wish, created_at)
+VALUES (902, 5000, gen_random_uuid(), 'on_site', 5001, 1, atk.c(2), true, now() - interval '2 hours');
+SELECT ok(public.expire_waiting_orders() >= 1, 'T01 the job expires something');
+SELECT is((SELECT string_agg(status::text, ',' ORDER BY id) FROM public.reservation_order_pending WHERE id_business = 902 AND id_customer = atk.c(5)),
+  'expired,pending', 'T01 the 31-minute order expired; the new one still waits');
+SELECT is((SELECT status::text FROM public.reservation_order_pending WHERE id_customer = atk.c(2) AND is_gift_wish), 'pending', 'T01 a gift wish never expires with time');
+SELECT is((SELECT count(*) FROM public.reservation_order_pending WHERE status = 'expired' AND id_business = 901 AND order_group = :'grp'), 0::bigint,
+  'T01 the order approved earlier is untouched');
+SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.approve_online_order_cloud(%L)',
+  (SELECT order_group FROM public.reservation_order_pending WHERE id_business = 902 AND id_customer = atk.c(5) AND status = 'expired')), 'ORDER_NOT_PENDING',
+  'T01 staff approve an expired order');
+SELECT is(has_function_privilege('authenticated', 'public.expire_waiting_orders()', 'EXECUTE'), false, 'T01 no login can run the job');
+
 -- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
 

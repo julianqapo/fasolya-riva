@@ -1509,6 +1509,21 @@ Three rules to write at the top of the schema
     Every formula that crosses currencies uses this exact factor.
     Every trigger that computes a _base field must SELECT both decimal_places.
 
+WAITING ORDER TIMEOUT RULE (closed decision, 2026-11-22): an app order that staff have not
+answered (approved or rejected) 30 minutes after the customer sent it expires: the cloud job
+expire_waiting_orders, every minute, sets status 'expired' (0045). The customer's app shows
+"The place didn't answer", and the order leaves the staff's waiting list.
+  - Only normal app orders (is_gift_wish = false). A gift wish waits until its bill closes or
+    the wisher leaves (GIFT WISH RULE).
+  - It is a compare-and-set (WHERE status = 'pending'): an approval that locked the row first
+    wins and the expiry skips it.
+  - Hybrid: the local server approves on its own database first (approval step 1); if the
+    cloud has meanwhile expired the order, step 2 changes nothing and the server handles it
+    like a cancel (approval step 2, APPROVAL CHECK).
+  Why: nobody else ever ends an order staff do not see. Example: Riva's shop loses its
+  internet at lunch; customers keep ordering from the app and see "Waiting" for two hours, or
+  an order sent at 1:00 at night is approved and cooked the next morning.
+
 CHECKOUT RULE (closed decision): a customer places an order ONLY through the cloud function
 checkout_order(p_id_business, p_lines, p_order_type, p_id_contact, p_id_customer_location),
 called through the cloud API (WHO LOGS A FAILED ACTION). p_lines = each product, quantity and
@@ -1574,7 +1589,8 @@ Approval order (Mode A):
      'rejected' with the reason, each ONLY IF it is still waiting:
        UPDATE ... SET status = 'approved', ... WHERE id = X AND status = 'pending';
      If 0 rows changed for a line because the customer cancelled between step 0 and now
-     (status 'cancelled'), the local server immediately cancels the line it just added
+     (status 'cancelled'), or the order expired (status 'expired', WAITING ORDER TIMEOUT
+     RULE), the local server immediately cancels the line it just added
      (cancel_order_line with is_wasted = false: nothing was cooked yet, so stock returns)
      and tells the waiter "the customer cancelled just
      now". If 0 rows changed because it is already 'approved' (a repeated approval), that
@@ -1600,7 +1616,7 @@ Approval order (Mode A):
                        conditional UPDATE as step 2), with id_staff_approved = the line's
                        id_staff (the approver, fn_place_order_line) and approved_at = the
                        line's created_at.
-       - 'cancelled' or 'rejected' → the cloud and the bill disagree. It does NOT cancel the
+       - 'cancelled', 'rejected' or 'expired' → the cloud and the bill disagree. It does NOT cancel the
                        line by itself (the kitchen may already be cooking it); it shows staff
                        an alert on the local screens: "<customer's order> was cancelled after
                        it was approved — it is on bill #<id>". Staff decide: cancel the line

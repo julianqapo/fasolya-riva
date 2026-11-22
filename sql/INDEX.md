@@ -375,6 +375,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
 - [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days
 - [run_cloud_hourly_jobs](rpc/run_cloud_hourly_jobs.sql) — (cloud) the hourly procedure: cloud-mode businesses erase deleted customers' delivery records
+- [expire_waiting_orders](rpc/expire_waiting_orders.sql) — (cloud) every minute: app orders staff have not answered within 30 minutes become 'expired' (WAITING ORDER TIMEOUT RULE)
 
 ## Trigger functions (`triggers/`)
 
@@ -496,3 +497,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0042_deleted_customer_does_nothing](migrations/0042_deleted_customer_does_nothing.sql) — both: a deleted customer account is refused by every customer function
 - [0043_hybrid_started_after_freeze](migrations/0043_hybrid_started_after_freeze.sql) — cloud: "hybrid started" only after the cloud was frozen
 - [0044_deleted_wisher_gift_expires](migrations/0044_deleted_wisher_gift_expires.sql) — cloud: deleting an account also expires its gifted, not yet approved wishes
+- [0045_waiting_orders_expire](migrations/0045_waiting_orders_expire.sql) — cloud: app orders nobody answers expire after 30 minutes; the cloud jobs are scheduled with pg_cron
