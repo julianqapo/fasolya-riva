@@ -2586,6 +2586,17 @@ GIFT WISH RULE (closed decision, restaurant business type only):
          APPROVAL CHECK, which only looks at open bills);
        - not on the bill → status 'expired'. The customer's app shows "Not served: the
          table's bill was closed first", and it leaves the staff's waiting list.
+       And the other way round, for every app order whose line is on the closed bill
+       (reservation_order of this bill with id_reservation_order_pending set; a delivery or
+       takeaway order's pending row has no id_reservation, because its bill is created at
+       approval): still 'pending' → status 'approved', the same way as "already on the bill"
+       above.
+       Why: otherwise a delivery approved while the internet dropped, then delivered and
+       closed before it came back, was missed by both repairs (the APPROVAL CHECK skips closed
+       bills, and the step above looks only at rows that point to the bill). Example: Sara's
+       pizza is approved at 20:00 as the internet drops, delivered and closed at 20:40
+       offline; at 21:00 her app still said "Waiting" and the order stayed in the staff's
+       waiting list until a waiter tapped Approve again.
        Each is the conditional UPDATE ... WHERE id = X AND status = 'pending', so a waiter
        acting at the same second never sees it change twice.
        Why: nothing else ever moves these rows. Example: at 22:10 Ali at table 5 orders a tea
