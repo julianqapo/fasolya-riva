@@ -1330,9 +1330,16 @@ UNIQUE (email)
 
 
 BUSINESS REGISTRATION RULE (closed decision): a business is created ONLY by the cloud function
-register_business(p_name, p_email, p_organization_slug, p_timezone, p_sync_type,
-p_base_currency), called by the sign-up page on <type>.fasolya.com, in ONE transaction. The
-business type comes from the address, never from an input (CLAUDE.md section 1).
+register_business(p_name, p_organization_slug, p_timezone, p_sync_type, p_base_currency),
+called by the sign-up page on <type>.fasolya.com, in ONE transaction. The business type comes
+from the address, never from an input (CLAUDE.md section 1).
+  0. The owner first creates their Supabase Auth account and confirms its email. Business.email
+     is then taken from that login (auth.jwt() ->> 'email'), never from a typed value; a login
+     whose email is not confirmed yet is refused with EMAIL_NOT_VERIFIED and nothing is saved.
+     Why: the owner later logs in with Business.email and each email owns at most one business
+     (UNIQUE (email)). A typed email lets anyone take someone else's. Example: Omar signs up a
+     fake restaurant with riva.owner@gmail.com; a week later Riva's own sign-up is refused with
+     "this email is already registered". (Replaced: register_business took p_email.)
   1. Insert the Business row. Three AFTER INSERT triggers then create:
      a. trg_business_create_owner_staff: the owner's Staff row
           id_business = NEW.id, username = NULL, password_hash = NULL,
@@ -4644,7 +4651,11 @@ currency:
 -id_business
 -code (VARCHAR(3), e.g., 'IQD', 'USD')
 -symbol (VARCHAR(10))
--decimal_places (INT)
+-decimal_places (INT, NOT NULL. CHECK (decimal_places BETWEEN 0 AND 4): 4 is the most any real
+                 currency uses (IQD 0, USD 2, KWD 3).
+                 Why: amounts are stored in the smallest unit, so a wrong value makes every amount
+                 the wrong size. Example: IQD saved with 9 decimal places shows a 15,000 burger as
+                 0.000015, and once the first sale is saved the base can never change again.)
 -is_base
 -is_active
 -created_at
@@ -4912,7 +4923,9 @@ ERROR LAYERS RULE (closed decision):
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), NO_PERMISSION (the staff
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), EMAIL_NOT_VERIFIED
+  (register_business: the login's email is not confirmed yet, BUSINESS REGISTRATION RULE),
+  NO_PERMISSION (the staff
   member does not hold the permission the action needs, e.g. 'write_off_bill', WRITE-OFF
   PERMISSION RULE), NEGATIVE_VALUE (a price or
   cost below 0: set_product_price, receive_stock), STAFF_INACTIVE (a suspended
