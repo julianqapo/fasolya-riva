@@ -2424,7 +2424,7 @@ Corrections are new rows with id_reversed_transaction set.
 This table will be used to hold pending orders from customers because their orders goes to the cloud database, the restaurant operates offline first, and the source of truth is the local database on the premise, that is why these orders can not go directly to (reservation_order) because that table has trigger functions, and it effects the money movement and product quantity, and in case the restaurant lost internet connection, but the customer still have internet and can place order, their order does not ruin the database because someone from the inside has to approve it. Image if a customer made an order and the resuratn did not have internet connection, and the restaurant checked out that table, and the next day when he had internet connection, he would notice change in his calculation, so this will act as a safe guard, ensure online users can still order, but they need approval from inside to ensure that record reached the source of truth database. 
 
 
-reservation_order_pending:
+reservation_order_pending:   (DEFINED IN sql/tables/reservation_order_pending.sql)
 -id
 -id_business
 -id_reservation (nullable. The bill this line belongs to. Set for an on-site customer who
@@ -3064,7 +3064,7 @@ BILL CLOSED CLEANUP RULE (closed decision): staff close a bill with close_bill, 
   Why: the tables it cleans exist only on the cloud, so close_bill cannot clean them on either server. Before, Mode B had a second function, close_bill_cloud (close_bill plus the cleanup), and plain close_bill skipped the cleanup when the app called it: Sara's gift wish stayed open forever, so she could never make another wish at that restaurant, her waiting tea showed "Waiting", and her chats were never deleted. In Mode A the sync worker called the cleanup after the push, and a crash between the two lost it. With the trigger the closed bill and its cleanup are saved together, or not at all.
   (Replaced: close_bill_cloud in Mode B, and the sync worker's own call of fn_discharge_join_tables in Mode A.)
 why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
-join_table:
+join_table:   (DEFINED IN sql/tables/join_table.sql)
 -id
 -id_business
 -id_customer (uuid, the registered Customer seated at this table. Set by the cloud join function to auth.uid(), never sent by the app, see CUSTOMER FROM LOGIN RULE)
@@ -3220,7 +3220,7 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
   LOGIN RULE). Chat message text is never written to system_error_log: a failed
   send_chat_message logs the error without p_body (WHO LOGS A FAILED ACTION).
 
-customer_chat:
+customer_chat:   (DEFINED IN sql/tables/customer_chat.sql)
 -id
 -id_business
 -id_customer_requester   (uuid. Who asked. = auth.uid() of the caller.)
@@ -3242,7 +3242,7 @@ UNIQUE (id_business, LEAST(id_customer_requester, id_customer_receiver),
   -- visit ends, which is what blocks asking the same person again that evening.
 No foreign keys to Customer (CUSTOMER ID RULE). Hard-deleted by step 6.
 
-customer_chat_message:
+customer_chat_message:   (DEFINED IN sql/tables/customer_chat_message.sql)
 -id
 -id_business
 -id_customer_chat
@@ -3255,7 +3255,7 @@ FOREIGN KEY (id_business, id_customer_chat) REFERENCES customer_chat(id_business
   -- deleting a chat deletes its messages.
 CHECK (char_length(body) BETWEEN 1 AND 1000)
 
-customer_block:
+customer_block:   (DEFINED IN sql/tables/customer_block.sql)
 -id
 -id_customer_blocker (uuid. Who blocked.)
 -id_customer_blocked (uuid. Who is blocked.)
@@ -3424,7 +3424,7 @@ foreign key on them either. The ids
 are always valid because they always come from the cloud (a pending order, a table join, a
 scanned customer QR code); nobody types them by hand.
 
-Customer:
+Customer:   (DEFINED IN sql/tables/customer.sql)
 -id (uuid. The customer's Supabase login id: the same value as auth.uid() for this
      customer. Set by the registration flow from the new auth account; never generated
      separately. NO FOREIGN KEY to auth.users (closed decision): when a customer deletes
@@ -3518,7 +3518,7 @@ their personal data erased everywhere; the money history stays correct.
 
 --------------
 
-customer_location:
+customer_location:   (DEFINED IN sql/tables/customer_location.sql)
 -id
 -id_customer (uuid. Customer.id = the customer's login id.)
 -province
@@ -3531,7 +3531,7 @@ PRIMARY KEY (id)
 RLS: see policies in RLS section. Customer sees own rows only. Staff never see these rows (no staff policy): a delivery's phone and address reach staff only as the text copied onto the order (CHECKOUT RULE, customer_order_tracking).
 ---------
 
-customer_contact:
+customer_contact:   (DEFINED IN sql/tables/customer_contact.sql)
 -id
 -id_customer (uuid. Customer.id = the customer's login id.)
 -phone_number
@@ -6239,7 +6239,7 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
   local server finds no order, so every online order fails to approve).
 
   1. BOTH, SYNCED — created on both servers. In hybrid mode every change on the local server
-     is copied to the cloud through sync_queue. Each gets the enqueue trigger (local server),
+     is copied to the cloud through the sync queue. Each gets the enqueue trigger (local server),
      the SYNC LOCK GUARD and fn_block_on_lockdown. These are the POS's own records; the cloud
      stores them verbatim so dashboards and the PWA can read them:
        reservation, reservation_transaction, reservation_discount,
@@ -6263,7 +6263,7 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        Staff, access_permission
 
   2. BOTH, NOT SYNCED — created on both servers because both use them, but never copied
-     through sync_queue and given none of the three triggers above:
+     through the sync queue and given none of the three triggers above:
        - business_type, access_list   (fixed lists, seeded by migration on both servers)
        - Business            (written by registration; sync_type is changed only by the SYNC
                               BARRIER or SWITCH FROM CLOUD TO HYBRID, which write it on both
@@ -6511,7 +6511,7 @@ PRIMARY KEY RULE FOR SYNC (closed decision, do not re-open as an issue):
 No sync_table_order table. There is one ordered stream of writes, not
 N priority lanes — see sync_queue.id ORDER GUARANTEE and SYNC BATCH RULE, ORDER for why FIFO is already correct.
 
-sync_queue:
+sync_queue:   (DEFINED IN sql/tables/sync_queue.sql)
 
 -id                (bigserial. local sequence, never synced. THE order of the queue:
                     rows are pushed strictly in id order.

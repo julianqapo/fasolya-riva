@@ -1,0 +1,44 @@
+-- customer_push_subscription:
+-- -id
+-- -id_customer
+-- -endpoint
+-- -p256dh
+-- -auth_secret
+-- -language
+-- -created_at
+--
+-- EXISTS ON:     cloud only
+-- PURPOSE:       Where to send Web Push notifications to a customer's device (order done, order
+--                cancelled). No id_business: it belongs to the customer's account (NO ID_BUSINESS line).
+-- USED BY:       the customer app (save_push_subscription, remove_push_subscription); the push sender.
+-- RELATIONSHIPS: customer(id) → customer_push_subscription(id_customer)
+-- FIELDS:
+--   id           (bigint) row number
+--   id_customer  (uuid) the customer
+--   endpoint     (text) the push service address of that device
+--   p256dh       (text) the device's public key
+--   auth_secret  (text) the device's push secret
+--   language     (varchar(3)) en | ar | syr | ku
+--   created_at   (timestamptz)
+-- TRIGGERS:      none
+-- FUNCTIONS:     rpc/save_push_subscription.sql, rpc/remove_push_subscription.sql,
+--                rpc/delete_customer_account.sql (removes them)
+-- RULES:
+--   UNIQUE (endpoint). CHECK language.
+--   May be hard-deleted: push off, address gone, or account deleted.
+--   RLS: the customer reads their own rows.
+
+CREATE TABLE public.customer_push_subscription (
+  id          bigserial   NOT NULL,
+  id_customer uuid        NOT NULL,
+  endpoint    text        NOT NULL,
+  p256dh      text        NOT NULL,
+  auth_secret text        NOT NULL,
+  language    varchar(3)  NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT pg_catalog.now(),
+  CONSTRAINT customer_push_subscription_pkey PRIMARY KEY (id),
+  CONSTRAINT customer_push_subscription_endpoint_key UNIQUE (endpoint),
+  CONSTRAINT customer_push_subscription_customer_fkey FOREIGN KEY (id_customer)
+    REFERENCES public.customer (id) ON DELETE RESTRICT,
+  CONSTRAINT customer_push_subscription_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku'))
+);

@@ -64,11 +64,20 @@ says which ones it uses.
 
 ### Cloud only
 
-_None yet._
+- [customer](tables/customer.sql) — customer app accounts, shared by every business; erased on account deletion
+- [customer_contact](tables/customer_contact.sql) — phones a customer saved (staff never read them)
+- [customer_location](tables/customer_location.sql) — addresses a customer saved (staff never read them)
+- [join_table](tables/join_table.sql) — customers who joined a bill by its QR code; kept forever as debt proof
+- [reservation_order_pending](tables/reservation_order_pending.sql) — app orders and gift wishes waiting for staff
+- [customer_chat](tables/customer_chat.sql) — one-to-one chats between seated customers; deleted when either leaves
+- [customer_chat_message](tables/customer_chat_message.sql) — the messages of a chat
+- [customer_block](tables/customer_block.sql) — who blocked whom from chat, in every restaurant
+- [staff_push_subscription](tables/staff_push_subscription.sql) — where to send push notifications to staff devices
+- [customer_push_subscription](tables/customer_push_subscription.sql) — where to send push notifications to customer devices
 
 ### Local only
 
-_None yet._
+- [sync_queue](tables/sync_queue.sql) — hybrid: every change to a synced table, in order, waiting to be pushed to the cloud
 
 ## RPC / stored functions (`rpc/`)
 
@@ -89,3 +98,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0002_enum_types](migrations/0002_enum_types.sql) — both: every enum type
 - [0003_shared_unsynced_tables](migrations/0003_shared_unsynced_tables.sql) — both: business_type and access_list (seeded), business, business_sync, system_error_log, daily_job_run, request_key
 - [0004_synced_tables](migrations/0004_synced_tables.sql) — both: the 36 synced tables, RLS on, SELECT for logins (staff without password_hash), DELETE only on the may-be-hard-deleted tables
+- [0005_cloud_only_tables](migrations/0005_cloud_only_tables.sql) — cloud: customers, contacts, locations, joins, waiting app orders, chat, blocks, push subscriptions
+- [0006_local_only_tables](migrations/0006_local_only_tables.sql) — local: sync_queue
