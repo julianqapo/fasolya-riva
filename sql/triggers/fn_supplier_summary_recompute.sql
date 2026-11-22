@@ -31,5 +31,5 @@ ALTER FUNCTION public.fn_supplier_summary_recompute() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_supplier_summary_recompute() FROM PUBLIC;
 
 CREATE TRIGGER trg_invoice_supplier_summary AFTER UPDATE ON public.invoice
-  FOR EACH ROW WHEN (OLD.final_total IS DISTINCT FROM NEW.final_total OR OLD.amount_paid IS DISTINCT FROM NEW.amount_paid)
-  EXECUTE FUNCTION public.fn_supplier_summary_recompute();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.final_total IS DISTINCT FROM NEW.final_total OR OLD.amount_paid IS DISTINCT FROM NEW.amount_paid)
+ ) EXECUTE FUNCTION public.fn_supplier_summary_recompute();

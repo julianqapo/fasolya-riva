@@ -58,11 +58,11 @@ ALTER FUNCTION public.fn_invoice_apply_stock() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_invoice_apply_stock() FROM PUBLIC;
 
 CREATE TRIGGER trg_product_finish_invoice_insert AFTER INSERT ON public.product_finish
-  FOR EACH ROW WHEN (NEW.id_invoice IS NOT NULL) EXECUTE FUNCTION public.fn_invoice_apply_stock();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.id_invoice IS NOT NULL)) EXECUTE FUNCTION public.fn_invoice_apply_stock();
 CREATE TRIGGER trg_product_finish_invoice_delete AFTER DELETE ON public.product_finish
-  FOR EACH ROW WHEN (OLD.id_invoice IS NOT NULL) EXECUTE FUNCTION public.fn_invoice_apply_stock();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.id_invoice IS NOT NULL)) EXECUTE FUNCTION public.fn_invoice_apply_stock();
 CREATE TRIGGER trg_product_finish_invoice_update AFTER UPDATE ON public.product_finish
-  FOR EACH ROW WHEN (NEW.id_invoice IS NOT NULL AND (OLD.quantity IS DISTINCT FROM NEW.quantity OR OLD.cost IS DISTINCT FROM NEW.cost))
-  EXECUTE FUNCTION public.fn_invoice_apply_stock();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.id_invoice IS NOT NULL AND (OLD.quantity IS DISTINCT FROM NEW.quantity OR OLD.cost IS DISTINCT FROM NEW.cost))
+ ) EXECUTE FUNCTION public.fn_invoice_apply_stock();
 CREATE TRIGGER trg_product_finish_movement_invoice AFTER INSERT ON public.product_finish_movement
-  FOR EACH ROW WHEN (NEW.type = 'returned_to_supplier') EXECUTE FUNCTION public.fn_invoice_apply_stock();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.type = 'returned_to_supplier')) EXECUTE FUNCTION public.fn_invoice_apply_stock();

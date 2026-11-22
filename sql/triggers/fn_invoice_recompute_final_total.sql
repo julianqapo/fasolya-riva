@@ -40,6 +40,7 @@ ALTER FUNCTION public.fn_invoice_recompute_final_total() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_invoice_recompute_final_total() FROM PUBLIC;
 
 CREATE TRIGGER trg_invoice_recompute_final_total AFTER UPDATE ON public.invoice
-  FOR EACH ROW WHEN (OLD.total IS DISTINCT FROM NEW.total) EXECUTE FUNCTION public.fn_invoice_recompute_final_total();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.total IS DISTINCT FROM NEW.total)) EXECUTE FUNCTION public.fn_invoice_recompute_final_total();
 CREATE TRIGGER trg_invoice_discount_recompute AFTER INSERT OR UPDATE OR DELETE ON public.invoice_discount
-  FOR EACH ROW EXECUTE FUNCTION public.fn_invoice_recompute_final_total();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_invoice_recompute_final_total();

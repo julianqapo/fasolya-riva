@@ -1,0 +1,105 @@
+-- 0034_apply_sync_batch_uses_sync_push_flag
+--
+-- RUNS ON: cloud
+-- WHAT:    apply_sync_batch turns the flag app.sync_push on for its own transaction instead of setting
+--          session_replication_role, and off again after the rows are saved. Its owner stays fasolya_sync_apply.
+-- WHY:     SYNC PUSH SESSION RULE fallback: hosted Supabase refuses GRANT SET ON PARAMETER session_replication_role
+--          (dev project, 2026-11-22), so every push failed. With 0033 the triggers of group 1 skip while the flag is on
+--          and the role is fasolya_sync_apply. Example: Riva's PC pushes a 15,000 IQD sale; the cloud saves the row and the
+--          pushed drawer total exactly as sent, and does not add the 15,000 a second time.
+--          Foreign keys are now checked during a push (they were off with session_replication_role); the queue sends
+--          rows in commit order, so a parent always arrives before its child.
+-- MATCHES: sql/rpc/apply_sync_batch.sql
+
+CREATE OR REPLACE FUNCTION public.apply_sync_batch(p_rows jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_claims jsonb := auth.jwt(); v_biz bigint; v_server uuid; v_type public.sync_type; x jsonb; v_t text; v_cols text; v_pk text;
+  v_set text; v_n integer := 0; v_queue bigint; v_dropped jsonb := '[]'::jsonb; v_ins integer; v_same boolean; v_append boolean;
+BEGIN
+  IF COALESCE(v_claims ->> 'login_kind', '') <> 'sync' THEN PERFORM public.fn_raise('NO_PERMISSION', 'not a sync account', NULL, NULL); END IF;
+  v_biz := NULLIF(v_claims ->> 'id_business', '')::bigint;
+  PERFORM pg_catalog.pg_advisory_xact_lock(v_biz);
+  SELECT s.id_local_server, b.sync_type INTO v_server, v_type FROM public.business_sync s JOIN public.business b ON b.id = s.id_business
+   WHERE s.id_business = v_biz;
+  IF v_server IS NULL OR v_server::text <> COALESCE(v_claims ->> 'id_local_server', '') THEN
+    PERFORM public.fn_raise('SERVER_REPLACED', 'this server is not the business''s active server', 'business_sync', v_biz);
+  END IF;
+  IF v_type <> 'hybrid' THEN PERFORM public.fn_raise('SYNC_NOT_HYBRID', 'the cloud is this business''s source of truth now', 'business', v_biz); END IF;
+  -- SYNC PUSH CHECK, once for the whole batch: the business of every row; rows for tables outside group 1 are dropped
+  FOR x IN SELECT * FROM pg_catalog.jsonb_array_elements(COALESCE(p_rows, '[]')) LOOP
+    IF (x -> 'payload' ->> 'id_business') IS DISTINCT FROM v_biz::text THEN
+      PERFORM public.fn_raise('SYNC_WRONG_BUSINESS', 'a row of another business, or with none', 'sync_queue', (x ->> 'queue_id')::bigint);
+    END IF;
+  END LOOP;
+  -- SYNC PUSH SESSION RULE: the cloud saves exactly what the local server sent. Every trigger of group 1 skips while this
+  -- flag is on and the role is fasolya_sync_apply (their WHEN clause, 0033); hosted Supabase refuses session_replication_role.
+  PERFORM pg_catalog.set_config('app.sync_push', 'on', true);
+  BEGIN
+    FOR x IN SELECT * FROM pg_catalog.jsonb_array_elements(COALESCE(p_rows, '[]')) ORDER BY (value ->> 'queue_id')::bigint LOOP
+      v_queue := (x ->> 'queue_id')::bigint;
+      v_t := x ->> 'table_name';
+      IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger tg JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid
+                      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                     WHERE n.nspname = 'public' AND c.relname = v_t AND tg.tgname = 'trg_' || v_t || '_mirror_guard') THEN
+        v_dropped := v_dropped || pg_catalog.jsonb_build_object('queue_id', v_queue, 'table_name', v_t);
+        CONTINUE;
+      END IF;
+      SELECT pg_catalog.string_agg(pg_catalog.quote_ident(a.attname), ', ' ORDER BY a.attnum) INTO v_pk
+        FROM pg_catalog.pg_index i JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+       WHERE i.indrelid = ('public.' || pg_catalog.quote_ident(v_t))::regclass AND i.indisprimary;
+      IF x ->> 'op' = 'delete' THEN
+        EXECUTE pg_catalog.format('DELETE FROM public.%I t USING pg_catalog.jsonb_populate_record(NULL::public.%I, $1) p WHERE %s',
+          v_t, v_t, (SELECT pg_catalog.string_agg(pg_catalog.format('t.%1$I = p.%1$I', a.attname), ' AND ')
+                       FROM pg_catalog.pg_index i JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+                      WHERE i.indrelid = ('public.' || pg_catalog.quote_ident(v_t))::regclass AND i.indisprimary))
+          USING x -> 'payload';
+      ELSE
+        -- only the payload's columns: an older local server's payload leaves a newer cloud column alone (RULE 4)
+        SELECT pg_catalog.string_agg(pg_catalog.quote_ident(a.attname), ', ' ORDER BY a.attnum),
+               pg_catalog.string_agg(pg_catalog.format('%1$I = EXCLUDED.%1$I', a.attname), ', ' ORDER BY a.attnum)
+          INTO v_cols, v_set
+          FROM pg_catalog.pg_attribute a WHERE a.attrelid = ('public.' || pg_catalog.quote_ident(v_t))::regclass AND a.attnum > 0
+           AND NOT a.attisdropped AND (x -> 'payload') ? a.attname;
+        v_append := EXISTS (SELECT 1 FROM pg_catalog.pg_trigger tg JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid
+                             WHERE c.relname = v_t AND c.relnamespace = 'public'::regnamespace AND tg.tgname = 'trg_' || v_t || '_immutable');
+        IF v_append THEN
+          EXECUTE pg_catalog.format('INSERT INTO public.%I (%s) SELECT %s FROM pg_catalog.jsonb_populate_record(NULL::public.%I, $1) ON CONFLICT (%s) DO NOTHING',
+            v_t, v_cols, v_cols, v_t, v_pk) USING x -> 'payload';
+          GET DIAGNOSTICS v_ins = ROW_COUNT;
+          IF v_ins = 0 THEN   -- a retry, or an id collision: compare the shared columns, both written out by the cloud
+            EXECUTE pg_catalog.format('SELECT (SELECT pg_catalog.jsonb_object_agg(k, v) FROM pg_catalog.jsonb_each(pg_catalog.to_jsonb(t)) e(k, v) WHERE $1 ? k)
+                = (SELECT pg_catalog.jsonb_object_agg(k, v) FROM pg_catalog.jsonb_each(pg_catalog.to_jsonb(p)) e(k, v) WHERE $1 ? k)
+                FROM public.%I t, pg_catalog.jsonb_populate_record(NULL::public.%I, $1) p WHERE (%s) = (SELECT %s FROM pg_catalog.jsonb_populate_record(NULL::public.%I, $1))',
+              v_t, v_t, (SELECT pg_catalog.string_agg('t.' || pg_catalog.quote_ident(a.attname), ', ') FROM pg_catalog.pg_index i
+                           JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+                          WHERE i.indrelid = ('public.' || pg_catalog.quote_ident(v_t))::regclass AND i.indisprimary), v_pk, v_t)
+              INTO v_same USING x -> 'payload';
+            IF NOT COALESCE(v_same, false) THEN
+              RAISE EXCEPTION 'id collision on % %: the cloud already has a different row', v_t, x -> 'payload' ->> 'id';
+            END IF;
+          END IF;
+        ELSE
+          EXECUTE pg_catalog.format('INSERT INTO public.%I (%s) SELECT %s FROM pg_catalog.jsonb_populate_record(NULL::public.%I, $1) ON CONFLICT (%s) DO UPDATE SET %s',
+            v_t, v_cols, v_cols, v_t, v_pk, v_set) USING x -> 'payload';
+        END IF;
+      END IF;
+      v_n := v_n + 1;
+    END LOOP;
+  EXCEPTION WHEN OTHERS THEN
+    -- FAILING ROW: say which queue row failed, so the worker marks only that one
+    RAISE EXCEPTION USING MESSAGE = SQLERRM, ERRCODE = SQLSTATE,
+      DETAIL = pg_catalog.json_build_object('code', 'SYNC_ROW_FAILED', 'table', 'sync_queue', 'id', v_queue)::text;
+  END;
+  PERFORM pg_catalog.set_config('app.sync_push', 'off', true);
+  IF pg_catalog.jsonb_array_length(v_dropped) > 0 THEN
+    PERFORM public.log_system_error(v_biz, 'sync', 'SYNC_TABLE_REFUSED', 'sync push rows for tables that never sync were dropped',
+      pg_catalog.jsonb_build_object('rows', v_dropped), 'critical');
+  END IF;
+  RETURN pg_catalog.jsonb_build_object('applied', v_n, 'dropped', v_dropped);
+END
+$$;

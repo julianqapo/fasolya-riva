@@ -40,4 +40,4 @@ ALTER FUNCTION public.fn_product_finish_movement_reverse() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_product_finish_movement_reverse() FROM PUBLIC;
 
 CREATE TRIGGER trg_product_finish_movement_reverse BEFORE INSERT ON public.product_finish_movement
-  FOR EACH ROW WHEN (NEW.id_reversed_movement IS NOT NULL) EXECUTE FUNCTION public.fn_product_finish_movement_reverse();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.id_reversed_movement IS NOT NULL)) EXECUTE FUNCTION public.fn_product_finish_movement_reverse();

@@ -30,5 +30,5 @@ ALTER FUNCTION public.fn_reservation_transaction_debt_join() OWNER TO fasolya_ap
 REVOKE ALL ON FUNCTION public.fn_reservation_transaction_debt_join() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_transaction_debt_join BEFORE INSERT ON public.reservation_transaction
-  FOR EACH ROW WHEN (NEW.type = 'debt' AND NEW.amount > 0 AND NEW.id_reversed_transaction IS NULL)
-  EXECUTE FUNCTION public.fn_reservation_transaction_debt_join();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.type = 'debt' AND NEW.amount > 0 AND NEW.id_reversed_transaction IS NULL)
+ ) EXECUTE FUNCTION public.fn_reservation_transaction_debt_join();

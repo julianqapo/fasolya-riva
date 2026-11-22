@@ -50,9 +50,10 @@ ALTER FUNCTION public.fn_reservation_apply_line() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_reservation_apply_line() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_order_apply_insert AFTER INSERT ON public.reservation_order
-  FOR EACH ROW EXECUTE FUNCTION public.fn_reservation_apply_line();
-CREATE TRIGGER trg_reservation_order_apply_cancel AFTER UPDATE ON public.reservation_order
-  FOR EACH ROW WHEN (OLD.is_deleted = false AND NEW.is_deleted = true) EXECUTE FUNCTION public.fn_reservation_apply_line();
-CREATE TRIGGER trg_reservation_order_apply_cost AFTER UPDATE ON public.reservation_order
-  FOR EACH ROW WHEN (OLD.price_buy IS DISTINCT FROM NEW.price_buy AND NEW.is_deleted = false)
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
   EXECUTE FUNCTION public.fn_reservation_apply_line();
+CREATE TRIGGER trg_reservation_order_apply_cancel AFTER UPDATE ON public.reservation_order
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.is_deleted = false AND NEW.is_deleted = true)) EXECUTE FUNCTION public.fn_reservation_apply_line();
+CREATE TRIGGER trg_reservation_order_apply_cost AFTER UPDATE ON public.reservation_order
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.price_buy IS DISTINCT FROM NEW.price_buy AND NEW.is_deleted = false)
+ ) EXECUTE FUNCTION public.fn_reservation_apply_line();

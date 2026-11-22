@@ -55,4 +55,4 @@ ALTER FUNCTION public.fn_reservation_order_soft_delete() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_reservation_order_soft_delete() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_order_soft_delete BEFORE UPDATE ON public.reservation_order
-  FOR EACH ROW WHEN (OLD.is_deleted = false AND NEW.is_deleted = true) EXECUTE FUNCTION public.fn_reservation_order_soft_delete();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.is_deleted = false AND NEW.is_deleted = true)) EXECUTE FUNCTION public.fn_reservation_order_soft_delete();

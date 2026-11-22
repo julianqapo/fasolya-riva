@@ -51,12 +51,16 @@ ALTER FUNCTION public.fn_business_summary_recompute() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_business_summary_recompute() FROM PUBLIC;
 
 CREATE TRIGGER trg_business_supplier_summary_summary AFTER UPDATE ON public.business_supplier_summary
-  FOR EACH ROW WHEN (NEW.total_due IS DISTINCT FROM OLD.total_due) EXECUTE FUNCTION public.fn_business_summary_recompute();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.total_due IS DISTINCT FROM OLD.total_due)) EXECUTE FUNCTION public.fn_business_summary_recompute();
 CREATE TRIGGER trg_reservation_transaction_summary AFTER INSERT ON public.reservation_transaction
-  FOR EACH ROW EXECUTE FUNCTION public.fn_business_summary_recompute();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_business_summary_recompute();
 CREATE TRIGGER trg_invoice_transaction_summary AFTER INSERT ON public.invoice_transaction
-  FOR EACH ROW EXECUTE FUNCTION public.fn_business_summary_recompute();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_business_summary_recompute();
 CREATE TRIGGER trg_add_take_money_summary AFTER INSERT ON public.add_take_money
-  FOR EACH ROW EXECUTE FUNCTION public.fn_business_summary_recompute();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_business_summary_recompute();
 CREATE TRIGGER trg_expenditure_summary AFTER INSERT ON public.expenditure
-  FOR EACH ROW EXECUTE FUNCTION public.fn_business_summary_recompute();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_business_summary_recompute();

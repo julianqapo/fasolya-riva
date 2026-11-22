@@ -41,6 +41,7 @@ ALTER FUNCTION public.fn_product_finish_set_cost_base() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_product_finish_set_cost_base() FROM PUBLIC;
 
 CREATE TRIGGER trg_product_finish_set_cost_base_insert BEFORE INSERT ON public.product_finish
-  FOR EACH ROW EXECUTE FUNCTION public.fn_product_finish_set_cost_base();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_product_finish_set_cost_base();
 CREATE TRIGGER trg_product_finish_set_cost_base_update BEFORE UPDATE OF cost ON public.product_finish
-  FOR EACH ROW WHEN (OLD.cost IS DISTINCT FROM NEW.cost) EXECUTE FUNCTION public.fn_product_finish_set_cost_base();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.cost IS DISTINCT FROM NEW.cost)) EXECUTE FUNCTION public.fn_product_finish_set_cost_base();

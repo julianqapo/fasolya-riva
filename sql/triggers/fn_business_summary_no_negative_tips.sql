@@ -26,4 +26,4 @@ ALTER FUNCTION public.fn_business_summary_no_negative_tips() OWNER TO fasolya_ap
 REVOKE ALL ON FUNCTION public.fn_business_summary_no_negative_tips() FROM PUBLIC;
 
 CREATE TRIGGER trg_business_summary_no_negative_tips BEFORE UPDATE ON public.business_summary
-  FOR EACH ROW WHEN (NEW.tips < 0 AND OLD.tips >= 0) EXECUTE FUNCTION public.fn_business_summary_no_negative_tips();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.tips < 0 AND OLD.tips >= 0)) EXECUTE FUNCTION public.fn_business_summary_no_negative_tips();

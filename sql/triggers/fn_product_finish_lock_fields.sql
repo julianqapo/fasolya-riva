@@ -31,7 +31,7 @@ ALTER FUNCTION public.fn_product_finish_lock_fields() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_product_finish_lock_fields() FROM PUBLIC;
 
 CREATE TRIGGER trg_product_finish_lock_fields BEFORE UPDATE ON public.product_finish
-  FOR EACH ROW WHEN (OLD.id_product IS DISTINCT FROM NEW.id_product OR OLD.source IS DISTINCT FROM NEW.source
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.id_product IS DISTINCT FROM NEW.id_product OR OLD.source IS DISTINCT FROM NEW.source
                      OR OLD.id_invoice IS DISTINCT FROM NEW.id_invoice OR OLD.quantity IS DISTINCT FROM NEW.quantity
                      OR OLD.cost IS DISTINCT FROM NEW.cost OR OLD.cost_base IS DISTINCT FROM NEW.cost_base)
-  EXECUTE FUNCTION public.fn_product_finish_lock_fields();
+ ) EXECUTE FUNCTION public.fn_product_finish_lock_fields();

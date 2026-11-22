@@ -29,4 +29,4 @@ ALTER FUNCTION public.fn_add_take_money_fill_base() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_add_take_money_fill_base() FROM PUBLIC;
 
 CREATE TRIGGER trg_add_take_money_fill_base BEFORE INSERT ON public.add_take_money
-  FOR EACH ROW WHEN (NEW.id_reversed_transaction IS NULL) EXECUTE FUNCTION public.fn_add_take_money_fill_base();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.id_reversed_transaction IS NULL)) EXECUTE FUNCTION public.fn_add_take_money_fill_base();

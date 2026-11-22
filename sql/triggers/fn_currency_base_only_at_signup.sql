@@ -28,4 +28,4 @@ ALTER FUNCTION public.fn_currency_base_only_at_signup() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_currency_base_only_at_signup() FROM PUBLIC;
 
 CREATE TRIGGER trg_currency_base_only_at_signup BEFORE INSERT ON public.currency
-  FOR EACH ROW WHEN (NEW.is_base) EXECUTE FUNCTION public.fn_currency_base_only_at_signup();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.is_base)) EXECUTE FUNCTION public.fn_currency_base_only_at_signup();

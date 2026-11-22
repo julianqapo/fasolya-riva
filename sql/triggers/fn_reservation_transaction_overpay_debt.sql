@@ -42,4 +42,5 @@ ALTER FUNCTION public.fn_reservation_transaction_overpay_debt() OWNER TO fasolya
 REVOKE ALL ON FUNCTION public.fn_reservation_transaction_overpay_debt() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_transaction_overpay_debt BEFORE INSERT ON public.reservation_transaction
-  FOR EACH ROW EXECUTE FUNCTION public.fn_reservation_transaction_overpay_debt();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_reservation_transaction_overpay_debt();

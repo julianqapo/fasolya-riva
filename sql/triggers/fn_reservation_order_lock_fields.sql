@@ -32,8 +32,8 @@ ALTER FUNCTION public.fn_reservation_order_lock_fields() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_reservation_order_lock_fields() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_order_lock_fields BEFORE UPDATE ON public.reservation_order
-  FOR EACH ROW WHEN (OLD.id_reservation IS DISTINCT FROM NEW.id_reservation OR OLD.id_product IS DISTINCT FROM NEW.id_product
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.id_reservation IS DISTINCT FROM NEW.id_reservation OR OLD.id_product IS DISTINCT FROM NEW.id_product
                      OR OLD.quantity IS DISTINCT FROM NEW.quantity OR OLD.price_sell IS DISTINCT FROM NEW.price_sell
                      OR OLD.price_buy IS DISTINCT FROM NEW.price_buy OR OLD.id_product_finish IS DISTINCT FROM NEW.id_product_finish
                      OR OLD.id_product_prep IS DISTINCT FROM NEW.id_product_prep OR OLD.parent_order_id IS DISTINCT FROM NEW.parent_order_id)
-  EXECUTE FUNCTION public.fn_reservation_order_lock_fields();
+ ) EXECUTE FUNCTION public.fn_reservation_order_lock_fields();

@@ -33,4 +33,5 @@ ALTER FUNCTION public.fn_reservation_recompute_paid() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_reservation_recompute_paid() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_transaction_paid AFTER INSERT ON public.reservation_transaction
-  FOR EACH ROW EXECUTE FUNCTION public.fn_reservation_recompute_paid();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_reservation_recompute_paid();

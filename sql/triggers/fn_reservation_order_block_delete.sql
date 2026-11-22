@@ -25,4 +25,5 @@ ALTER FUNCTION public.fn_reservation_order_block_delete() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_reservation_order_block_delete() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_order_block_delete BEFORE DELETE ON public.reservation_order
-  FOR EACH ROW EXECUTE FUNCTION public.fn_reservation_order_block_delete();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_reservation_order_block_delete();

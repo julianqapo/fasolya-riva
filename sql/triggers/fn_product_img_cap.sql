@@ -26,4 +26,5 @@ ALTER FUNCTION public.fn_product_img_cap() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_product_img_cap() FROM PUBLIC;
 
 CREATE TRIGGER trg_product_img_cap BEFORE INSERT ON public.product_img
-  FOR EACH ROW EXECUTE FUNCTION public.fn_product_img_cap();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_product_img_cap();

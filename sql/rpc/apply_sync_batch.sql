@@ -4,8 +4,8 @@
 -- PURPOSE:   Hybrid: the ONE gate through which a local server's queued rows reach the cloud (SYNC CREDENTIAL RULE, SYNC PUSH CHECK,
 --            SYNC BATCH RULE). Trusts nothing in the request: the business comes from the sync account's login, the server must
 --            be the active one, the business must still be hybrid, every row must be of this business (else the whole batch is
---            refused) and of a group-1 table (else that row is dropped and logged). Then, with triggers off (SYNC PUSH SESSION
---            RULE; trg_reservation_discharge_joins still runs, ENABLE ALWAYS), applies the rows strictly in queue order: upsert
+--            refused) and of a group-1 table (else that row is dropped and logged). Then, with the triggers skipping (SYNC PUSH SESSION
+--            RULE: app.sync_push = on; trg_reservation_discharge_joins and the append-only guards still run), applies the rows strictly in queue order: upsert
 --            on the table's real primary key with only the payload's columns; append-only tables insert or, when the row exists,
 --            compare it (a retry is skipped, a different row is an id collision); deletes by primary key.
 -- INPUTS:    [{queue_id, table_name, op ('upsert' | 'delete'), payload (the full row)}] in queue order
@@ -17,7 +17,7 @@
 -- CALLED BY: the local server's sync worker
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted to authenticated; refuses every login that is not the business's active sync account. Owned by
---            fasolya_sync_apply, which owns no other function (RPC ONLY RULE point 5) and may set session_replication_role.
+--            fasolya_sync_apply, which owns no other function (RPC ONLY RULE point 5): only it can make the triggers skip.
 -- ERRORS:    NO_PERMISSION, SERVER_REPLACED, SYNC_NOT_HYBRID, SYNC_WRONG_BUSINESS, SYNC_ROW_FAILED (with the failing queue id)
 
 CREATE FUNCTION public.apply_sync_batch(p_rows jsonb)
@@ -45,7 +45,9 @@ BEGIN
       PERFORM public.fn_raise('SYNC_WRONG_BUSINESS', 'a row of another business, or with none', 'sync_queue', (x ->> 'queue_id')::bigint);
     END IF;
   END LOOP;
-  SET LOCAL session_replication_role = replica;   -- SYNC PUSH SESSION RULE: the cloud saves exactly what the local server sent
+  -- SYNC PUSH SESSION RULE: the cloud saves exactly what the local server sent. Every trigger of group 1 skips while this
+  -- flag is on and the role is fasolya_sync_apply (their WHEN clause, 0033); hosted Supabase refuses session_replication_role.
+  PERFORM pg_catalog.set_config('app.sync_push', 'on', true);
   BEGIN
     FOR x IN SELECT * FROM pg_catalog.jsonb_array_elements(COALESCE(p_rows, '[]')) ORDER BY (value ->> 'queue_id')::bigint LOOP
       v_queue := (x ->> 'queue_id')::bigint;
@@ -102,7 +104,7 @@ BEGIN
     RAISE EXCEPTION USING MESSAGE = SQLERRM, ERRCODE = SQLSTATE,
       DETAIL = pg_catalog.json_build_object('code', 'SYNC_ROW_FAILED', 'table', 'sync_queue', 'id', v_queue)::text;
   END;
-  SET LOCAL session_replication_role = origin;
+  PERFORM pg_catalog.set_config('app.sync_push', 'off', true);
   IF pg_catalog.jsonb_array_length(v_dropped) > 0 THEN
     PERFORM public.log_system_error(v_biz, 'sync', 'SYNC_TABLE_REFUSED', 'sync push rows for tables that never sync were dropped',
       pg_catalog.jsonb_build_object('rows', v_dropped), 'critical');

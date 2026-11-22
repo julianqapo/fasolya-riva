@@ -363,7 +363,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [make_monthly_snapshots](rpc/make_monthly_snapshots.sql) — makes every missing finished month's snapshot
 - [cleanup_request_keys](rpc/cleanup_request_keys.sql) — deletes request keys older than 2 days
 - [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business (MISSED NIGHT RULE)
-- [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers off, queue order)
+- [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order)
 - [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows
 - [fn_sync_checksum](rpc/fn_sync_checksum.sql) — the same checksum text on both servers for a business's rows of a synced table
 - [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner pairs the business's one active local server
@@ -482,3 +482,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0029_cleanup_sync_queue](migrations/0029_cleanup_sync_queue.sql) — local: the sync queue cleanup
 - [0030_cloud_hourly_jobs_and_photo_storage](migrations/0030_cloud_hourly_jobs_and_photo_storage.sql) — cloud: hourly erase job, photo bucket policies
 - [0031_mirror_guard_when_origin_unset](migrations/0031_mirror_guard_when_origin_unset.sql) — both: the SYNC LOCK GUARD also fires when app.origin is empty (hosted Supabase)
+- [0032_remove_supabase_rls_auto_enable](migrations/0032_remove_supabase_rls_auto_enable.sql) — cloud: removes Supabase's own ensure_rls event trigger and rls_auto_enable (not part of sql/)
+- [0033_sync_push_skips_triggers](migrations/0033_sync_push_skips_triggers.sql) — both: every group-1 trigger (but the append-only guards and the bill-closed cleanup) skips during a sync push
+- [0034_apply_sync_batch_uses_sync_push_flag](migrations/0034_apply_sync_batch_uses_sync_push_flag.sql) — cloud: apply_sync_batch turns app.sync_push on instead of session_replication_role

@@ -2,7 +2,7 @@
 --
 -- RUNS ON:  both
 -- PURPOSE:  SYNC LOCK GUARD: on the cloud, the copy of a hybrid business is read-only; every write goes to its local
---           server. Sync pushes run with triggers off, so they are not blocked. Every business starts in cloud
+--           server. Sync pushes are not blocked: the trigger skips while apply_sync_batch saves them (SYNC PUSH SESSION RULE). Every business starts in cloud
 --           mode (CLOUD FIRST RULE), so sign-up and set-up are never blocked.
 -- KIND:     GUARD
 -- ATTACHED: trg_<table>_mirror_guard BEFORE INSERT OR UPDATE OR DELETE FOR EACH ROW on every table of group 1
@@ -35,6 +35,6 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['currency', 'staff', 'access_permission', 'exchange_rate', 'exchange_rate_history', 'business_summary', 'monthly_business_summary_snapshot', 'business_invoice_counter', 'place', 'booking', 'menu', 'menu_printer', 'product', 'product_price', 'product_price_history', 'product_img', 'product_prep', 'supplier', 'business_supplier_summary', 'expenditure_type', 'shortcut_order', 'invoice', 'invoice_discount', 'invoice_transaction', 'product_finish', 'reservation', 'reservation_discount', 'business_customer', 'reservation_order', 'product_finish_movement', 'reservation_transaction', 'expenditure', 'add_take_money', 'customer_order_tracking', 'order_status', 'log'] LOOP
     EXECUTE pg_catalog.format('CREATE TRIGGER trg_%1$s_mirror_guard BEFORE INSERT OR UPDATE OR DELETE ON public.%1$I
-      FOR EACH ROW EXECUTE FUNCTION public.fn_mirror_guard()', t);
+      FOR EACH ROW WHEN (pg_catalog.current_setting(''app.sync_push'', true) IS DISTINCT FROM ''on'' OR CURRENT_USER <> ''fasolya_sync_apply''::name) EXECUTE FUNCTION public.fn_mirror_guard()', t);
   END LOOP;
 END $$;

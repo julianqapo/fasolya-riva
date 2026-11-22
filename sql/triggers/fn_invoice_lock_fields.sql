@@ -25,6 +25,6 @@ ALTER FUNCTION public.fn_invoice_lock_fields() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_invoice_lock_fields() FROM PUBLIC;
 
 CREATE TRIGGER trg_invoice_lock_fields BEFORE UPDATE ON public.invoice
-  FOR EACH ROW WHEN (OLD.id_supplier IS DISTINCT FROM NEW.id_supplier OR OLD.id_currency IS DISTINCT FROM NEW.id_currency
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.id_supplier IS DISTINCT FROM NEW.id_supplier OR OLD.id_currency IS DISTINCT FROM NEW.id_currency
                      OR OLD.exchange_rate IS DISTINCT FROM NEW.exchange_rate OR OLD.inv_num IS DISTINCT FROM NEW.inv_num)
-  EXECUTE FUNCTION public.fn_invoice_lock_fields();
+ ) EXECUTE FUNCTION public.fn_invoice_lock_fields();

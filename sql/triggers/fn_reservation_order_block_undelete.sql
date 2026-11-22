@@ -26,6 +26,6 @@ ALTER FUNCTION public.fn_reservation_order_block_undelete() OWNER TO fasolya_api
 REVOKE ALL ON FUNCTION public.fn_reservation_order_block_undelete() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_order_block_undelete BEFORE UPDATE ON public.reservation_order
-  FOR EACH ROW WHEN (OLD.is_deleted AND (NEW.is_deleted = false OR NEW.is_wasted IS DISTINCT FROM OLD.is_wasted
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.is_deleted AND (NEW.is_deleted = false OR NEW.is_wasted IS DISTINCT FROM OLD.is_wasted
                      OR NEW.deleted_by_staff IS DISTINCT FROM OLD.deleted_by_staff OR NEW.deleted_at IS DISTINCT FROM OLD.deleted_at))
-  EXECUTE FUNCTION public.fn_reservation_order_block_undelete();
+ ) EXECUTE FUNCTION public.fn_reservation_order_block_undelete();

@@ -37,4 +37,4 @@ ALTER FUNCTION public.fn_invoice_transaction_reverse() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_invoice_transaction_reverse() FROM PUBLIC;
 
 CREATE TRIGGER trg_invoice_transaction_reverse BEFORE INSERT ON public.invoice_transaction
-  FOR EACH ROW WHEN (NEW.id_reversed_transaction IS NOT NULL) EXECUTE FUNCTION public.fn_invoice_transaction_reverse();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.id_reversed_transaction IS NOT NULL)) EXECUTE FUNCTION public.fn_invoice_transaction_reverse();

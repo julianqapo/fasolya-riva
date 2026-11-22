@@ -27,4 +27,4 @@ ALTER FUNCTION public.fn_business_customer_debt() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_business_customer_debt() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_transaction_customer_debt AFTER INSERT ON public.reservation_transaction
-  FOR EACH ROW WHEN (NEW.type IN ('debt', 'debt_payment', 'debt_write_off')) EXECUTE FUNCTION public.fn_business_customer_debt();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.type IN ('debt', 'debt_payment', 'debt_write_off'))) EXECUTE FUNCTION public.fn_business_customer_debt();

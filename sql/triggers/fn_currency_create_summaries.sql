@@ -27,4 +27,5 @@ ALTER FUNCTION public.fn_currency_create_summaries() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_currency_create_summaries() FROM PUBLIC;
 
 CREATE TRIGGER trg_currency_create_summaries AFTER INSERT ON public.currency
-  FOR EACH ROW EXECUTE FUNCTION public.fn_currency_create_summaries();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_currency_create_summaries();

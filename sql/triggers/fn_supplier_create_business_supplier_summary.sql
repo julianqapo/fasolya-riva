@@ -24,4 +24,5 @@ ALTER FUNCTION public.fn_supplier_create_business_supplier_summary() OWNER TO fa
 REVOKE ALL ON FUNCTION public.fn_supplier_create_business_supplier_summary() FROM PUBLIC;
 
 CREATE TRIGGER trg_supplier_create_business_supplier_summary AFTER INSERT ON public.supplier
-  FOR EACH ROW EXECUTE FUNCTION public.fn_supplier_create_business_supplier_summary();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_supplier_create_business_supplier_summary();

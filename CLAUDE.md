@@ -784,7 +784,7 @@ know without watching the screen.
   (cloud only), defined in `sql/` first (section 4).
 - Sent from the cloud. Why: `reservation_order_pending` exists only on the cloud, and customers
   only talk to the cloud. Careful: in hybrid mode, `order_status` rows reach the cloud through
-  sync, which runs with triggers off (sql/RULES.md: SYNC PUSH SESSION RULE). A normal cloud
+  sync, during which the cloud's triggers skip (sql/RULES.md: SYNC PUSH SESSION RULE). A normal cloud
   trigger will NOT fire for them. How push is triggered for synced rows must be agreed with the
   owner before it is built.
 - Notification text is translated into the receiver's language, and tapping it opens the order.

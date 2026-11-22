@@ -58,4 +58,4 @@ ALTER FUNCTION public.fn_reservation_transaction_fill_base() OWNER TO fasolya_ap
 REVOKE ALL ON FUNCTION public.fn_reservation_transaction_fill_base() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_transaction_fill_base BEFORE INSERT ON public.reservation_transaction
-  FOR EACH ROW WHEN (NEW.id_reversed_transaction IS NULL) EXECUTE FUNCTION public.fn_reservation_transaction_fill_base();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.id_reversed_transaction IS NULL)) EXECUTE FUNCTION public.fn_reservation_transaction_fill_base();

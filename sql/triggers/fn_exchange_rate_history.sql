@@ -24,4 +24,5 @@ ALTER FUNCTION public.fn_exchange_rate_history() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_exchange_rate_history() FROM PUBLIC;
 
 CREATE TRIGGER trg_exchange_rate_history AFTER INSERT OR UPDATE ON public.exchange_rate
-  FOR EACH ROW EXECUTE FUNCTION public.fn_exchange_rate_history();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_exchange_rate_history();

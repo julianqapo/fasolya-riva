@@ -24,4 +24,5 @@ ALTER FUNCTION public.fn_order_status_update_cache() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_order_status_update_cache() FROM PUBLIC;
 
 CREATE TRIGGER trg_order_status_update_cache AFTER INSERT ON public.order_status
-  FOR EACH ROW EXECUTE FUNCTION public.fn_order_status_update_cache();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_order_status_update_cache();

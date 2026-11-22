@@ -28,4 +28,5 @@ ALTER FUNCTION public.fn_reservation_block_orphan_children() OWNER TO fasolya_ap
 REVOKE ALL ON FUNCTION public.fn_reservation_block_orphan_children() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_block_orphan_children BEFORE DELETE ON public.reservation
-  FOR EACH ROW EXECUTE FUNCTION public.fn_reservation_block_orphan_children();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_reservation_block_orphan_children();

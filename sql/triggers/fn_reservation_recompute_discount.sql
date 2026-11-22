@@ -32,4 +32,5 @@ ALTER FUNCTION public.fn_reservation_recompute_discount() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_reservation_recompute_discount() FROM PUBLIC;
 
 CREATE TRIGGER trg_reservation_discount_recompute AFTER INSERT OR UPDATE OR DELETE ON public.reservation_discount
-  FOR EACH ROW EXECUTE FUNCTION public.fn_reservation_recompute_discount();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_reservation_recompute_discount();

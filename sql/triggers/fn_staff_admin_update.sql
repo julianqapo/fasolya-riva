@@ -26,4 +26,4 @@ ALTER FUNCTION public.fn_staff_admin_update() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_staff_admin_update() FROM PUBLIC;
 
 CREATE TRIGGER trg_staff_admin_update BEFORE UPDATE ON public.staff
-  FOR EACH ROW WHEN (OLD.is_admin OR NEW.is_admin) EXECUTE FUNCTION public.fn_staff_admin_update();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.is_admin OR NEW.is_admin)) EXECUTE FUNCTION public.fn_staff_admin_update();

@@ -25,4 +25,4 @@ ALTER FUNCTION public.fn_staff_admin_insert() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_staff_admin_insert() FROM PUBLIC;
 
 CREATE TRIGGER trg_staff_admin_insert BEFORE INSERT ON public.staff
-  FOR EACH ROW WHEN (NEW.is_admin) EXECUTE FUNCTION public.fn_staff_admin_insert();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.is_admin)) EXECUTE FUNCTION public.fn_staff_admin_insert();

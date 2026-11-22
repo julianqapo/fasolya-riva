@@ -31,4 +31,4 @@ ALTER FUNCTION public.fn_business_summary_no_negative_balance() OWNER TO fasolya
 REVOKE ALL ON FUNCTION public.fn_business_summary_no_negative_balance() FROM PUBLIC;
 
 CREATE TRIGGER trg_business_summary_no_negative_balance BEFORE UPDATE ON public.business_summary
-  FOR EACH ROW WHEN (NEW.balance < 0 AND NEW.balance < OLD.balance) EXECUTE FUNCTION public.fn_business_summary_no_negative_balance();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (NEW.balance < 0 AND NEW.balance < OLD.balance)) EXECUTE FUNCTION public.fn_business_summary_no_negative_balance();

@@ -32,8 +32,10 @@ ALTER FUNCTION public.fn_product_apply_item_left() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_product_apply_item_left() FROM PUBLIC;
 
 CREATE TRIGGER trg_product_finish_item_left_insert AFTER INSERT ON public.product_finish
-  FOR EACH ROW EXECUTE FUNCTION public.fn_product_apply_item_left();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_product_apply_item_left();
 CREATE TRIGGER trg_product_finish_item_left_delete AFTER DELETE ON public.product_finish
-  FOR EACH ROW EXECUTE FUNCTION public.fn_product_apply_item_left();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_product_apply_item_left();
 CREATE TRIGGER trg_product_finish_item_left_update AFTER UPDATE ON public.product_finish
-  FOR EACH ROW WHEN (OLD.item_left IS DISTINCT FROM NEW.item_left) EXECUTE FUNCTION public.fn_product_apply_item_left();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.item_left IS DISTINCT FROM NEW.item_left)) EXECUTE FUNCTION public.fn_product_apply_item_left();

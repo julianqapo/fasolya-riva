@@ -36,6 +36,7 @@ ALTER FUNCTION public.fn_product_finish_init_item_left() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.fn_product_finish_init_item_left() FROM PUBLIC;
 
 CREATE TRIGGER trg_product_finish_init_item_left_insert BEFORE INSERT ON public.product_finish
-  FOR EACH ROW EXECUTE FUNCTION public.fn_product_finish_init_item_left();
+  FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+  EXECUTE FUNCTION public.fn_product_finish_init_item_left();
 CREATE TRIGGER trg_product_finish_init_item_left_update BEFORE UPDATE OF quantity ON public.product_finish
-  FOR EACH ROW WHEN (OLD.quantity IS DISTINCT FROM NEW.quantity) EXECUTE FUNCTION public.fn_product_finish_init_item_left();
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.quantity IS DISTINCT FROM NEW.quantity)) EXECUTE FUNCTION public.fn_product_finish_init_item_left();

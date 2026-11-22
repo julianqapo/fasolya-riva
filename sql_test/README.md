@@ -28,4 +28,5 @@ with `run.sh cloud`); `attack/run.sh dev` runs it on the development Supabase pr
 loads `_setup.sql` (helpers + four businesses with the same ids) inside one transaction that ends with ROLLBACK, so no
 database keeps a test row. `00_permission_matrix.sql`: every granted function × every kind of login;
 `01_tenant_isolation.sql`: another business's ids; `17_sync_lock_guard.sql`: a hybrid business's cloud copy is read-only,
-also when `app.origin` is empty (hosted Supabase). Needs pgTAP installed in the local Postgres.
+also when `app.origin` is empty (hosted Supabase); `18_sync_push.sql`: a sync push is saved exactly as sent (no total counted
+twice) and no login can use the skip. Needs pgTAP installed in the local Postgres.
