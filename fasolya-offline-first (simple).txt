@@ -429,7 +429,7 @@ WRITE-FLOW RULE:
     locks the customer, then the bill (paid); a sale locks the bill, then batches, then
     the product, then reads the price; a return to supplier locks the batch, then the invoice; every total ends
     with the summary rows. A new function or trigger must fit into it.
-    Three locks outside that chain, which cannot form a circle with it:
+    Four locks outside that chain, which cannot form a circle with it:
       - the Business row (BASE CURRENCY LOCK): money inserts take it FOR KEY SHARE; only a
         base-currency change takes it FOR UPDATE, and that change takes no other lock.
       - the exchange_rate row (EXCHANGE RATE RULE): money inserts read it FOR SHARE through
@@ -437,6 +437,9 @@ WRITE-FLOW RULE:
         no other lock.
       - customer chat (cloud only): request_chat and block_customer lock the two Customer
         rows, smaller id first, and nothing else.
+      - the caller's own Staff row (STAFF STILL ACTIVE RULE): every staff action reads it FOR
+        SHARE first, right after the business lock; only suspending or removing that staff
+        member takes it FOR UPDATE.
     It applies on BOTH servers. The business lock makes the writes of one business run one
     at a time on both servers, so they can never deadlock. The row locks are still always
     written: every function must be correct on its own, without counting on the business
@@ -1611,8 +1614,9 @@ Staff:
   -- the local server checks logins against password_hash (LOCAL LOGIN RULE). If it
   -- were only in Supabase Auth, nobody could log in after the switch.
 -is_admin (to give the admin previladge permission)
--is_active
--is_deleted
+-is_active   (false = suspended. Takes effect on the staff member's very next action, even on a
+              phone that is still logged in: STAFF STILL ACTIVE RULE.)
+-is_deleted  (true = removed from the business. Same: refused from the next action on.)
 -theme_id   (varchar(60), nullable. The color theme this staff member chose, e.g.
              'sapphire-champagne' (a file id in shared/ui/themes/). NULL or an id that no
              longer exists = the default theme.)
@@ -1668,6 +1672,21 @@ PRIMARY KEY (id)
 --------
 create a function that will check permission if the user staff have the right permission, it will return true, and allow the action, otherwise, raise an error to block that action.
 the function will take one input (section_trying_to_access), and it will search in (access_permission) to find out if the user has that permision or not.
+STAFF STILL ACTIVE RULE (closed decision): on EVERY call, the permission check also reads the
+caller's own Staff row (the business and the staff member from the login, never from an input),
+FOR SHARE (LOCK BEFORE READ: a removal saved at the same second waits for this action, or this
+action waits for it), and refuses with DETAIL code STAFF_INACTIVE, saving nothing, unless:
+  - the Staff row has is_active = true and is_deleted = false, and
+  - the access_permission row for that section has is_active = true.
+The app then logs the staff member out. The same "still active" condition is part of every
+SELECT policy for staff and owner logins (a login with id_staff in its JWT), so a removed staff
+member can no longer read the business's data either.
+  Why every call and not only at login: the login pass stays on the phone after the owner removes
+  someone (in cloud mode Supabase renews it by itself, so it never runs out). Checked only at
+  login, a removed staff member keeps every permission. Example: the owner removes Karim, a
+  cashier, at 18:00; at 23:00, from home, Karim cancels three cash payments and writes off a big
+  bill, and the database accepts it all because his permissions are still in the list. With this
+  rule his next tap is refused, however long his pass lasts, so no session has to be ended.
 
 ---------
 
@@ -1676,7 +1695,7 @@ access_permission:
 -id_business
 -id_staff
 -id_access_list 
--is_active (boolean, default true. set false to revoke without losing audit history)
+-is_active (boolean, default true. set false to revoke without losing audit history. Takes effect on the next action, STAFF STILL ACTIVE RULE)
 -created_at
 -updated_at (timestamp, nullable)
 
@@ -4792,7 +4811,8 @@ ERROR LAYERS RULE (closed decision):
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), NOT_SEATED (checkout_order:
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), STAFF_INACTIVE (a suspended
+  or removed staff member, or a switched-off permission, STAFF STILL ACTIVE RULE), NOT_SEATED (checkout_order:
   an on-site order from a customer with no open join at this business, CHECKOUT RULE),
   BASE_CURRENCY_LOCKED (the base currency cannot change once anything is saved, BASE
   CURRENCY NEVER CHANGES), RATE_MISSING (no
@@ -4977,7 +4997,7 @@ ERROR LAYERS RULE (closed decision):
     -- INSERT only via registration flow (service role), no app-level policy.
 - Authentication & Claims: The application must inject the authenticated user's tenant ID (`id_business`), role and, for staff, `id_staff` into the session/JWT claims upon login (e.g., accessed via `auth.jwt() ->> 'id_business'`). The functions take the business and the staff member from these claims, never from their inputs (RPC ONLY RULE).
 - Policy Rules:
-    - Tenant Isolation: SELECT policies must strictly enforce that `id_business = (auth.jwt() ->> 'id_business')::bigint`. A policy limits rows, not columns: columns no login may read are left out by column rights (PASSWORD HASH RULE).
+    - Tenant Isolation: SELECT policies must strictly enforce that `id_business = (auth.jwt() ->> 'id_business')::bigint`. A policy limits rows, not columns: columns no login may read are left out by column rights (PASSWORD HASH RULE). For staff and owner logins every policy also requires the caller's Staff row to be active and not removed (STAFF STILL ACTIVE RULE).
     - No write policies: logins get no INSERT, UPDATE or DELETE policy on any table, because they cannot write tables at all (RPC ONLY RULE). Who may change what is decided by the staff permission check inside each function, never by a policy.
       (Replaced: an older version gave logins INSERT, UPDATE and DELETE policies, so any staff login could change any row of its own business directly, with no function, no permission check and no Log row.)
 - Trigger Bypass: Database triggers and background cron jobs run with security definer privileges (`SECURITY DEFINER`) for reconciliations and snapshot calculations. The job runner calls each job once per business (p_id_business), and each run reads and writes only that business (BUSINESS ISOLATION RULE). These jobs are never granted to logins (RPC ONLY RULE). Why: a staff login that could call reconcile_business_summary with another business's id would make it write to that business.
