@@ -112,6 +112,8 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('applied', v_n, 'dropped', v_dropped);
 END
 $$;
-ALTER FUNCTION public.apply_sync_batch(jsonb) OWNER TO fasolya_api;
+-- Its own owner, which owns no other function (RPC ONLY RULE point 5): the cloud's triggers skip a sync push only
+-- while the current role is exactly fasolya_sync_apply (0025, 0033).
+ALTER FUNCTION public.apply_sync_batch(jsonb) OWNER TO fasolya_sync_apply;
 REVOKE ALL ON FUNCTION public.apply_sync_batch(jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.apply_sync_batch(jsonb) TO authenticated;
