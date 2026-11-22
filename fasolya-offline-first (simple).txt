@@ -1327,7 +1327,7 @@ WRITE-FLOW RULE:
 
 --------
 
-business_type:
+business_type:   (DEFINED IN sql/tables/business_type.sql)
 -id
 -name (VARCHAR(50), UNIQUE. Machine-readable string: 'restaurant',
        'hotel', 'retailer', 'clinic'. Used in code for branching logic.
@@ -1344,7 +1344,7 @@ never inserts into it at runtime.
 
 --------
 
-Business:
+Business:   (DEFINED IN sql/tables/business.sql)
 -id
 -organization_slug (varchar(40), NOT NULL. The business's link name, e.g. 'riva'. Staff log in
                    with it (no email, like AWS), and it is in the customer link
@@ -1525,7 +1525,7 @@ from the address, never from an input (CLAUDE.md section 1).
 
 ------
 
-business_sync:
+business_sync:   (DEFINED IN sql/tables/business_sync.sql)
 -id_business                      (bigint. One row per business.
                                    Exists on both local and cloud.
                                    Auto-created by
@@ -1855,7 +1855,7 @@ owner and staff with permissions, owner's decision 2026-11-21.)
 
 ------
 
-access_list:
+access_list:   (DEFINED IN sql/tables/access_list.sql, with the full permission list)
 -id
 -code (varchar(50), NOT NULL, UNIQUE. The fixed name the permission check uses, e.g.
        'write_off_bill'. The full list is the seed in sql/tables/access_list.sql.)
@@ -5426,7 +5426,7 @@ ERROR LAYERS RULE (closed decision):
   Why: the job used to run a business only in the hour just after its local midnight. In hybrid mode it runs on the local mini-PC, so a PC that was off in that hour (switched off at closing, a power cut) lost that night for good. Example: Riva's mini-PC is off from 23:30 on 31 October to 08:00 on 1 November. October's snapshot was never made (monthly_business_summary_snapshot had no October row, and the year's figures, the sum of 12 months, missed October), and that night's check never ran. Now the first run after the PC is back (09:00 on 1 November) runs the check and makes October's snapshot.
   Mode switch: the job runs only on the source of truth (Where it runs, below), with that server's own daily_job_run row. A business that switches back to cloud after months in hybrid finds the cloud's old last_day; that only means the next hourly run checks it, which is harmless (the data is complete there, so the check finds nothing to fix).
 
-daily_job_run  (one row per business: the last local day after which the nightly check ran):
+daily_job_run  (DEFINED IN sql/tables/daily_job_run.sql; one row per business: the last local day after which the nightly check ran):
 -id_business (bigint, PRIMARY KEY, FOREIGN KEY → Business(id). One row per business.)
 -last_day    (date, NOT NULL. The last local day (Business.timezone) after which the full
               nightly check finished. Written ONLY by the hourly job (MISSED NIGHT RULE); no login can
@@ -5728,7 +5728,7 @@ daily_job_run  (one row per business: the last local day after which the nightly
         system_error_log Table Definition
 -----------------------------------------------------------------------------
 
-system_error_log:
+system_error_log:   (DEFINED IN sql/tables/system_error_log.sql)
 -id (bigint, auto-increment. Numbered by the server that wrote the row. Pushed rows keep the same id on the cloud. Part of the primary key.)
 -origin (varchar, NOT NULL. 'local' or 'cloud': which server wrote the row. Set by log_system_error from the database setting app.origin.)
 -id_business (bigint, NOT NULL. The business the error belongs to. Part of the primary key.
@@ -6288,8 +6288,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               Realtime and re-fetches it after a reconnect, never through sync)
        - customer_chat, customer_chat_message, customer_block   (CUSTOMER CHAT RULE)
        - staff_push_subscription, customer_push_subscription   (push is sent from the cloud,
-                              CLAUDE.md section 8. Two tables because a customer has no
-                              business: one table would need an empty id_business.)
+                              CLAUDE.md section 8. Two tables: a customer row has no
+                              id_business, and one table would need it empty.)
 
   4. LOCAL ONLY — created only on the local server:
        - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
