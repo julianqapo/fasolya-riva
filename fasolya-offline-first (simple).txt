@@ -148,7 +148,11 @@ apart from the bill, from sales and from the business's own cash.
   - record_payment and close_bill take it: a tip amount, or "keep the change", which splits
     the money handed over: the payment covers exactly what is left on the bill (with the
     rounding cap of trg_reservation_transaction_fill_base), and the rest becomes the tip,
-    in the same currency and method.
+    in the same currency and method. When nothing is left to pay (the bill is already paid,
+    or paid above its total), no payment row is saved and the whole amount is the tip.
+    Why: a payment row must be above 0, so splitting off "what is left" (0) failed the whole
+    action. Example: a family has paid its 65,000 bill, then hands the waiter 5,000 more with
+    "keep it"; the tip was refused with "Something went wrong" and never recorded.
   - business_summary.tips (one per currency) is the tip money not yet handed to staff: +
     every tip row, − every tip payout. It can never go below 0
     (trg_business_summary_no_negative_tips). Handing tips out is an add_take_money take-out
