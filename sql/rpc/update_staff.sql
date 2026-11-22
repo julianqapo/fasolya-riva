@@ -38,7 +38,7 @@ BEGIN
   IF (v_old ->> 'is_deleted')::boolean AND NOT COALESCE(p_is_deleted, true) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a removed staff member is not brought back; add them again', 'staff', p_id_staff);
   END IF;
-  IF v_old ->> 'username' IS NULL AND p_password IS NULL THEN
+  IF (v_old ->> 'password_hash') IS NULL AND v_old ->> 'username' IS NULL AND p_password IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a new login needs a password', 'staff', p_id_staff);
   END IF;
   IF EXISTS (SELECT 1 FROM public.staff WHERE id_business = l.o_id_business AND username = v_user AND id <> p_id_staff) THEN

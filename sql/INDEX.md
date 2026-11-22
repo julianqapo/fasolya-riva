@@ -153,6 +153,23 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_my_theme](rpc/set_my_theme.sql) — the logged-in staff member chooses their own theme and light / dark / system mode; it follows them to any device
 - [add_product_image](rpc/add_product_image.sql) — adds a photo row and builds its storage path itself (PHOTO PATH RULE): {id_business}/products/{id_product}/{id}.webp, and on the local server also local_path
 - [delete_product_image](rpc/delete_product_image.sql) — deletes a photo row (hard delete on the SOFT-DELETE RULE's list) and returns its paths, so the app or the local worker deletes exactly this business's file
+- [record_expenditure](rpc/record_expenditure.sql) — [K] records money the business spent that is not a supplier invoice (rent, a plumber)
+- [cancel_expenditure](rpc/cancel_expenditure.sql) — cancels an expense with a reversal row (REVERSAL RULE: currency, rate and staff come from the original)
+- [record_add_take_money](rpc/record_add_take_money.sql) — [K] cash put into the drawer (positive) or taken out (negative; the app sets the sign from the Put / Take button)
+- [cancel_add_take_money](rpc/cancel_add_take_money.sql) — cancels a cash in / out with a reversal row (REVERSAL RULE: currency, rate and staff come from the original)
+- [create_booking](rpc/create_booking.sql) — [K] staff book a future visit (a calendar entry; it holds no money: a deposit goes on its bill, BOOKING DEPOSIT RULE)
+- [update_booking](rpc/update_booking.sql) — changes a booking that is still pending (place, time, people, booker, departure, note)
+- [open_booking_bill](rpc/open_booking_bill.sql) — opens a booking's deposit bill (BOOKING DEPOSIT RULE): no place yet, so no table looks taken
+- [mark_booking_arrived](rpc/mark_booking_arrived.sql) — the booked guest arrived
+- [cancel_booking](rpc/cancel_booking.sql) — marks a booking cancelled or a no-show
+- [set_order_status](rpc/set_order_status.sql) — staff tap a delivery or takeaway order's next step: done, shipping, delivered, picked_up
+- [cancel_online_order](rpc/cancel_online_order.sql) — staff cancel an approved delivery or takeaway order (the customer phoned, the kitchen ran out), in one step: refused while the customer has paid anything (refund first), every line comes off the bill (stock back, or wasted), the customer sees 'cancelled' with the reason, and the empty bill closes
+- [set_line_done](rpc/set_line_done.sql) — the kitchen marks a line ready (or not yet)
+- [fn_money_back](rpc/fn_money_back.sql) — mONEY BACK (CORRECTIONS): gives back p_amount of a bill in the base currency, in this order, each step taking the smallest of what is still to go back and its own limit: 1
+- [write_off_debt](rpc/write_off_debt.sql) — [K] forgives all or part of a customer's debt on one bill (a customer who will never pay): a 'debt_write_off' row in the base currency
+- [refund_bill](rpc/refund_bill.sql) — [K] money back on a closed bill with no item coming back (a complaint): raises the bill's discount by the amount (a percent discount is first turned into the amount it took off), then gives the same amount back as MONEY BACK says
+- [return_items](rpc/return_items.sql) — [K] a customer brings items back (above all a shop's return the next day)
+- [correct_transaction](rpc/correct_transaction.sql) — [K] fixes a bill money row saved with the wrong method (payment, refund, debt payment, tip), on the wrong customer (debt, debt payment), or with the wrong currency or amount (payment, refund, debt payment, tip): cancels it and saves a corrected copy (id_corrected_transaction)
 
 ## Trigger functions (`triggers/`)
 
@@ -245,3 +262,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0016_stock_and_supplier_functions](migrations/0016_stock_and_supplier_functions.sql) — both: invoices, supplier payments, batches, stock out and its undo
 - [0017_settings_functions](migrations/0017_settings_functions.sql) — both: products, prices, menus, printers, places, suppliers, currencies, rates, customers, staff, permissions, photos
 - [0018_extensions_execute](migrations/0018_extensions_execute.sql) — both: the function owner may use pgcrypto (password hashes)
+- [0019_money_booking_order_correction_functions](migrations/0019_money_booking_order_correction_functions.sql) — both: expenses, cash, bookings, order steps, kitchen, MONEY BACK and the corrections

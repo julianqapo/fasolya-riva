@@ -1,0 +1,42 @@
+-- cancel_expenditure(p_id bigint, p_note text DEFAULT NULL) RETURNS jsonb
+--
+-- RUNS ON:   both
+-- PURPOSE:   Cancels an expense with a reversal row (REVERSAL RULE: currency, rate and staff come from the original).
+-- INPUTS:    the row; a note
+-- OUTPUT:    {"id": the row}
+-- TABLES:    expenditure (read, insert), log
+-- LOCKS:     business lock and staff row; the changed row FOR UPDATE
+-- CHECKS:    permission 'cancel_expense'; row in this business (NOT_FOUND), not a cancellation (ALREADY_A_REVERSAL), not already cancelled
+--            (ALREADY_CANCELLED); cash in the drawer (INSUFFICIENT_FUNDS) and tips (TIPS_EXCEEDED), by trigger
+-- CALLED BY: expenses / drawer page
+-- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
+--            staff / customer from the login, never from inputs (RPC ONLY RULE). 
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, INSUFFICIENT_FUNDS, TIPS_EXCEEDED
+
+CREATE FUNCTION public.cancel_expenditure(p_id bigint, p_note text DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
+BEGIN
+  SELECT * INTO l FROM public.fn_staff_login('cancel_expense');
+
+  SELECT pg_catalog.to_jsonb(o) INTO v_old FROM public.expenditure o WHERE o.id_business = l.o_id_business AND o.id = p_id;
+  IF v_old IS NULL THEN PERFORM public.fn_raise('NOT_FOUND', 'row not found', 'expenditure', p_id); END IF;
+  IF v_old ->> 'id_reversed_transaction' IS NOT NULL THEN PERFORM public.fn_raise('ALREADY_A_REVERSAL', 'this row is itself a cancellation', 'expenditure', p_id); END IF;
+  IF EXISTS (SELECT 1 FROM public.expenditure WHERE id_business = l.o_id_business AND id_reversed_transaction = p_id) THEN
+    PERFORM public.fn_raise('ALREADY_CANCELLED', 'this row is already cancelled', 'expenditure', p_id);
+  END IF;
+  INSERT INTO public.expenditure (id_business, id_expenditure_type, id_currency, exchange_rate, amount, amount_in_base_currency,
+    payment_method, id_staff, recipient_name, id_reversed_transaction, note)
+  VALUES (l.o_id_business, (v_old ->> 'id_expenditure_type')::bigint, (v_old ->> 'id_currency')::bigint, 1, -(v_old ->> 'amount')::bigint, 0,
+    (v_old ->> 'payment_method')::public.payment_method, (v_old ->> 'id_staff')::bigint, 'x', p_id, p_note) RETURNING id INTO v_id;
+  PERFORM public.fn_log(l.o_id_business, 'expenditure', v_id, 'insert', pg_catalog.jsonb_build_object('cancelled', p_id, 'note', p_note), l.o_id_staff, NULL);
+  RETURN pg_catalog.jsonb_build_object('id', v_id);
+END
+$$;
+ALTER FUNCTION public.cancel_expenditure(bigint, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.cancel_expenditure(bigint, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.cancel_expenditure(bigint, text) TO authenticated;

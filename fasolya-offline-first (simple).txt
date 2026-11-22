@@ -731,7 +731,8 @@ WRITE-FLOW RULE:
         add_currency / update_currency / delete_currency, create_expenditure_type /
         update_expenditure_type, add_shortcut_order / remove_shortcut_order,
         find_or_create_business_customer / update_business_customer, delete_unused_batch,
-        set_my_theme, set_owner_pos_login, close_business (cloud, owner only)
+        set_my_theme, set_owner_pos_login, set_line_done (the kitchen marks a line ready),
+        close_business (cloud, owner only)
       customer (cloud): register_customer, update_my_profile, add_contact / remove_contact,
         add_location / remove_location, answer_chat, unblock_customer, list_my_blocks,
         get_business, get_menu, get_my_bill, list_my_orders
