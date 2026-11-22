@@ -5163,7 +5163,8 @@ ERROR LAYERS RULE (closed decision):
   RULE), ORDER_TYPE_NOT_ALLOWED (open_bill: staff open on-site or takeaway bills; delivery bills
   come only from approved app orders), INVALID_VALUE (an input out of range or a choice that does not
   exist, e.g. a percent above 100), NOTE_REQUIRED (a write-off or correction without its reason),
-  ALREADY_CANCELLED (cancel_transaction on a row already cancelled), APPEND_ONLY (an UPDATE or DELETE
+  ALREADY_CANCELLED (cancel_transaction on a row already cancelled), USERNAME_TAKEN (a staff username already used in
+  the business), EMAIL_TAKEN (a supplier email already used), APPEND_ONLY (an UPDATE or DELETE
   on an append-only table, fn_raise_immutable),
   HARD_DELETE_BLOCKED (a DELETE on a bill, an order line or a business customer, SOFT-DELETE RULE),
   BATCH_HAS_MOVEMENTS (deleting a batch stock already moved from), CURRENCY_IN_USE (deleting a

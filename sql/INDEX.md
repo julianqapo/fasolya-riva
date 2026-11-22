@@ -124,6 +124,35 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [record_consumption](rpc/record_consumption.sql) — [K] stock used up while cooking (end-of-day estimate)
 - [record_return_to_supplier](rpc/record_return_to_supplier.sql) — [K] stock given back to the supplier (lowers that invoice)
 - [cancel_movement](rpc/cancel_movement.sql) — undoes a damage, write-off, consumption or return
+- [create_product](rpc/create_product.sql) — [K] adds a product (a dish, a drink, a room night, an item)
+- [update_product](rpc/update_product.sql) — changes a product: its section, name, whether it is sold now, or removes it (soft delete)
+- [set_product_price](rpc/set_product_price.sql) — sets a product's current price in the base currency (0 = free)
+- [set_product_prep_cost](rpc/set_product_prep_cost.sql) — sets the cost of one unit of a product made in the kitchen (base currency), used as the line cost
+- [create_menu](rpc/create_menu.sql) — [K] adds a menu section that prints its own tickets (kitchen, bar)
+- [update_menu](rpc/update_menu.sql) — renames or removes a menu section (soft delete: products and old lines still point to it)
+- [set_menu_printer](rpc/set_menu_printer.sql) — makes a printer print a menu section's tickets
+- [remove_menu_printer](rpc/remove_menu_printer.sql) — stops a printer printing a section (a hard delete on the SOFT-DELETE RULE's list)
+- [add_shortcut_order](rpc/add_shortcut_order.sql) — saves a quick note for order lines ("no onion")
+- [remove_shortcut_order](rpc/remove_shortcut_order.sql) — deletes a saved quick note (hard delete on the SOFT-DELETE RULE's list)
+- [create_place](rpc/create_place.sql) — [K] adds a table, room, counter spot or clinic room
+- [update_place](rpc/update_place.sql) — changes a place's number or label, closes it for repair (not_available) or removes it (soft delete)
+- [create_supplier](rpc/create_supplier.sql) — [K] adds a supplier; its zero summary rows per currency are made by trigger
+- [update_supplier](rpc/update_supplier.sql) — changes or removes a supplier (soft delete: invoice history stays)
+- [create_expenditure_type](rpc/create_expenditure_type.sql) — [K] adds a kind of expense (rent, electricity)
+- [update_expenditure_type](rpc/update_expenditure_type.sql) — renames or removes a kind of expense (soft delete)
+- [add_currency](rpc/add_currency.sql) — the owner adds another currency the business accepts (never a second base)
+- [update_currency](rpc/update_currency.sql) — the owner corrects a currency's code or decimal places (only while no money row uses it, BASE CURRENCY CHANGE RULE and trg_currency_lock_fields), changes its symbol, or stops offering it
+- [delete_currency](rpc/delete_currency.sql) — the owner deletes a currency nothing uses (never the base)
+- [set_exchange_rate](rpc/set_exchange_rate.sql) — the owner sets a currency's rate to the base currency, typed the way it is read: "1 <stronger> = X <weaker>" (RATE PRECISION RULE)
+- [find_or_create_business_customer](rpc/find_or_create_business_customer.sql) — finds the business's customer with this phone, or adds one (BUSINESS_CUSTOMER — FIND OR CREATE)
+- [update_business_customer](rpc/update_business_customer.sql) — changes or removes one of the business's customers
+- [add_staff](rpc/add_staff.sql) — the owner adds a staff member with a POS login (slug + username + password)
+- [update_staff](rpc/update_staff.sql) — the owner changes a staff member's username or password (NULL keeps it), suspends or reactivates them, or removes them for good
+- [set_owner_pos_login](rpc/set_owner_pos_login.sql) — the owner sets their own POS username and password, needed before switching to hybrid (LOCAL LOGIN RULE)
+- [set_staff_permission](rpc/set_staff_permission.sql) — gives (true) or takes away (false) one permission of a staff member, under the GRANT LIMIT RULE: the caller needs 'grant_permissions' and may give or take away only permissions they hold themselves (the owner holds all); never on the owner's row
+- [set_my_theme](rpc/set_my_theme.sql) — the logged-in staff member chooses their own theme and light / dark / system mode; it follows them to any device
+- [add_product_image](rpc/add_product_image.sql) — adds a photo row and builds its storage path itself (PHOTO PATH RULE): {id_business}/products/{id_product}/{id}.webp, and on the local server also local_path
+- [delete_product_image](rpc/delete_product_image.sql) — deletes a photo row (hard delete on the SOFT-DELETE RULE's list) and returns its paths, so the app or the local worker deletes exactly this business's file
 
 ## Trigger functions (`triggers/`)
 
@@ -214,3 +243,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0014_trigger_functions_security_definer](migrations/0014_trigger_functions_security_definer.sql) — both: every trigger function runs with its owner's rights
 - [0015_trigger_functions_security_definer_local](migrations/0015_trigger_functions_security_definer_local.sql) — local: the same for the sync queue trigger
 - [0016_stock_and_supplier_functions](migrations/0016_stock_and_supplier_functions.sql) — both: invoices, supplier payments, batches, stock out and its undo
+- [0017_settings_functions](migrations/0017_settings_functions.sql) — both: products, prices, menus, printers, places, suppliers, currencies, rates, customers, staff, permissions, photos
+- [0018_extensions_execute](migrations/0018_extensions_execute.sql) — both: the function owner may use pgcrypto (password hashes)
