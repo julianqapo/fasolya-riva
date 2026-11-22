@@ -370,7 +370,7 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
    in the same transaction: `SELECT … FOR UPDATE` on the row, or on the one parent row every
    writer of that group locks; a UNIQUE constraint for "only one may exist"; or a one-statement
    compare-and-set (`UPDATE … WHERE status = 'pending'`). Locks are always taken in the same
-   order (business lock → business_customer → booking → bill → order tracking → batch → product →
+   order (business lock → booking → bill → business_customer → order tracking → batch → product →
    product price → invoice → supplier summary → business summary; see the design notes). It applies in both
    modes, and every function and trigger file lists what it locks (`LOCKS:` in its header).
    Why: without it, two actions at the same second both act on the old value: two cashiers

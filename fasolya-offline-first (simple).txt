@@ -420,12 +420,21 @@ WRITE-FLOW RULE:
     Lock order, always the same, so two transactions never wait on each other in a
     circle (a deadlock, which Postgres resolves by cancelling one cashier's action):
       business lock (fn_block_on_lockdown, both servers)
-      → business_customer → booking → Reservation (the bill) → customer_order_tracking
+      → booking → Reservation (the bill) → business_customer → customer_order_tracking
       → product_finish (batch) → product → product_price (read with FOR SHARE) → Invoice
       → business_supplier_summary → business_summary (the row's own currency first,
         the base-currency row last).
-    This order is the order the existing triggers already take them in: a debt payment
-    locks the customer, then the bill (paid); a sale locks the bill, then batches, then
+    The bill comes before the customer (closed decision): whatever is done to a bill locks the
+    bill first, so nothing can be added to it or paid on it meanwhile; a debt on it, or a debt
+    payment, then locks the customer. Every function that saves a money row on a bill
+    (record_payment, record_debt_payment, close_bill, cancel_transaction, the corrections) locks
+    the bill itself first, so the order also holds where a trigger that would lock it is
+    skipped (e.g. a cancellation row). Example: closing Ahmed's bill on his account and a debt
+    payment from Ahmed on the same bill, at the same second, both take the bill first; the
+    second waits for the first, and neither can hold the customer while waiting for the bill.
+    (Replaced: business_customer came before the bill, while close_bill locked the bill first.)
+    This order is the order the existing triggers take them in: a debt payment locks the bill,
+    then the customer; a sale locks the bill, then batches, then
     the product, then reads the price; a return to supplier locks the batch, then the invoice; every total ends
     with the summary rows. A new function or trigger must fit into it.
     Four locks outside that chain, which cannot form a circle with it:
@@ -1022,7 +1031,7 @@ WRITE-FLOW RULE:
     may also change a closed bill's profit and final_profit, never its money:
     BATCH CORRECTION RULE.) Each: its own staff
     permission (an access_list entry meant for managers), a required note saying why, locks in
-    the LOCK BEFORE READ order (business_customer → bill → batch → product), a Log row with
+    the LOCK BEFORE READ order (bill → business_customer → batch → product), a Log row with
     the staff member, and its rows carry today's date. Money given back is in the base
     currency, the currency the bill is counted in, so it matches the bill exactly.
     MONEY BACK (return_items, refund_bill, correct_transaction): money back first undoes what
@@ -2161,15 +2170,15 @@ Trigger — fill base-currency amount (BEFORE INSERT):
 
       -- Rounding cap for the payment that settles a debt.
       IF NEW.type = 'debt_payment' THEN
-        -- LOCK BEFORE READ: lock the customer before reading what they owe. This trigger runs
-        -- before the debt overpay trigger (which also locks it), so without this two debt
-        -- payments at the same moment would both cap against the old value.
-        -- What is still owed on this bill (BILL DEBT RULE): lock the customer, then the bill
-        -- (lock order business_customer → bill), then add up the bill's debt rows.
-        PERFORM 1 FROM business_customer
-         WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
+        -- LOCK BEFORE READ: lock before reading what is owed. This trigger runs before the
+        -- debt overpay trigger (which also locks), so without this two debt payments at the
+        -- same moment would both cap against the old value.
+        -- What is still owed on this bill (BILL DEBT RULE): lock the bill, then the customer
+        -- (lock order bill → business_customer), then add up the bill's debt rows.
         PERFORM 1 FROM Reservation
          WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+        PERFORM 1 FROM business_customer
+         WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
         v_owed := fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer);
         IF NEW.amount_in_base_currency > v_owed
            AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_owed THEN
@@ -6896,12 +6905,12 @@ if v_type IN ('debt_payment', 'debt_write_off') AND v_amount_base > 0:
   --  BACK step 3, raise what is owed, so they cannot overpay. A
   --  cancelled 'debt' lowers it; business_customer.debt can never go below 0, its CHECK.)
 
-  -- What is still owed on THIS bill (BILL DEBT RULE), with the customer row and then the bill
+  -- What is still owed on THIS bill (BILL DEBT RULE), with the bill and then the customer row
   -- locked (v_reservation: the original's bill for a cancellation row, EFFECTIVE VALUES):
-  PERFORM 1 FROM business_customer
-   WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
   PERFORM 1 FROM Reservation
    WHERE id_business = NEW.id_business AND id = v_reservation FOR UPDATE;
+  PERFORM 1 FROM business_customer
+   WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
   v_owed := fn_bill_open_debt(NEW.id_business, v_reservation, NEW.id_business_customer);
 
   IF v_amount_base > v_owed
@@ -7182,7 +7191,7 @@ rows minus its 'debt_payment' and 'debt_write_off' rows, for that business_custo
 Debt only on an active customer:
   A 'debt' row (close_bill, correct_transaction) is refused with CUSTOMER_INACTIVE when the
   customer is inactive or removed (is_active = false or is_deleted = true). Those functions
-  lock the customer first (LOCK BEFORE READ order: business_customer → bill).
+  lock the bill first, then the customer (LOCK BEFORE READ order: bill → business_customer).
   A customer who still owes anything cannot be removed (is_deleted = true): CUSTOMER_HAS_DEBT.
   Why: a debt on a hidden customer is never collected. Example: the owner removes a duplicate
   "Ahmed (old)"; a cashier picks him at closing for a 25,000 debt, and nobody ever sees it.
