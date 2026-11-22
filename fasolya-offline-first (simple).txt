@@ -547,7 +547,9 @@ WRITE-FLOW RULE:
     receive_stock(id_product, quantity, cost, source, id_invoice, expiry_date)
                               → insert one product_finish batch: source 'purchase' (on that
                                 invoice) or 'production' (made in-house, no invoice). Stock and
-                                invoice totals update through the existing triggers.
+                                invoice totals update through the existing triggers. Refused
+                                with NEGATIVE_VALUE, nothing saved, if cost is below 0
+                                (product_finish CHECK (cost >= 0) is the backstop).
     correct_batch(id_product_finish, quantity, cost, note)
                               → fixes a batch saved with the wrong quantity or cost, even after
                                 sales, and everything that came from it, in one transaction.
@@ -611,6 +613,8 @@ WRITE-FLOW RULE:
     set_product_price(id_product, price)
                               → update (or first insert) the product's one product_price row,
                                 locked FOR UPDATE; the history row is written by its trigger.
+                                price >= 0 (0 = a free item), otherwise refused with
+                                NEGATIVE_VALUE and nothing saved (product_price CHECK).
     set_exchange_rate(id_currency, rate, direction)
                               → same pattern on exchange_rate; history by its trigger. The pair
                                 is always that currency → the base currency, read from the
@@ -3391,11 +3395,18 @@ product_price: (current price, ONE row per product — fast lookup, no sorting):
 -id
 -id_business
 -id_product
--price (BASE currency, smallest unit)
+-price (BASE currency, smallest unit. 0 or more, never negative: CHECK below)
 -updated_at
 -updated_by_staff (nullable. who set the current price)
 
 PRIMARY KEY (id_business, id)
+CHECK (price >= 0)
+  -- Why: a negative price makes a dish that takes money off the bill with no discount, no
+  -- discount permission and no discount in the reports. Example: "Special" saved at -20,000
+  -- (a stray minus sign, or on purpose); a waiter adds it to a 65,000 bill, the bill shows
+  -- 45,000, the customer pays 65,000 cash and 20,000 goes missing; alone on an empty bill,
+  -- closing it pays 20,000 "back" from the drawer to nobody. 0 stays allowed for free items
+  -- (water, bread).
 UNIQUE (id_business, id_product)
   -- "one current price per product" is a UNIQUE constraint, not the PK.
   -- The PK uses `id` because the sync pipeline addresses rows by
@@ -3424,11 +3435,12 @@ product_price_history (immutable log, append-only, never edited or deleted):
 -id
 -id_business
 -id_product
--price (BASE currency, smallest unit)
+-price (BASE currency, smallest unit. 0 or more: a copy of product_price.price)
 -id_staff (nullable. who changed it; NULL for system-triggered changes)
 -changed_at (timestamp)
 
 PRIMARY KEY (id_business, id)
+CHECK (price >= 0)   -- same rule as product_price, so the history can never hold what the price cannot
 
 UPDATE and DELETE are blocked by trg_product_price_history_immutable → fn_raise_immutable.
 
@@ -3472,11 +3484,15 @@ product_prep:
 -id_product
 -name JSONB ({en, ar, syr, ku})
 -cost (bigint, BASE currency, smallest unit. The cost of ONE unit of the product
-       (Product.unit).)
+       (Product.unit). 0 or more: CHECK (cost >= 0) below.)
   -- Why defined this way: "cost" alone did not say per what or in which currency.
   -- Base currency matches product_finish.cost for source = 'production'.
 
 PRIMARY KEY (id_business, id)
+CHECK (cost >= 0)
+  -- Why: a negative cost makes every sale of the dish show profit that does not exist.
+  -- Example: hummus costed at -1,500 instead of 1,500; 50 plates at 4,000 show 275,000
+  -- profit instead of 125,000.
 UNIQUE (id_business, id_product)
   -- one cost row per prepared product; place_order_line reads it as the line's price_buy.
   -- Why: with two rows (an old recipe at 1,500 and a new one at 1,800) nothing says which
@@ -3512,7 +3528,7 @@ product_finish  (one row per batch. batch is either purchased from supplier or p
             source='purchase'   → INVOICE currency (matches Invoice.total unit)
             source='production' → BASE currency (no invoice exists)
             The app enters it in the currency the supplier billed / the base
-            currency for in-house production.)
+            currency for in-house production. 0 or more: CHECK (cost >= 0) below.)
 -cost_base (BASE currency, smallest unit. Never written by the app (trg_product_finish_lock_fields).
             source='purchase'   → fn_to_base(cost, invoice.exchange_rate,
                                   invoice_currency.decimal_places, base_decimal_places)
@@ -3532,6 +3548,12 @@ CHECK (
   OR
   (source = 'production' AND id_invoice IS NULL)
 )
+
+CHECK (cost >= 0)
+  -- Why: a negative cost lowers what the supplier's invoice says is owed and makes every
+  -- sale from the batch show fake profit. Example: 24 cans received at -5,000 instead of
+  -- 5,000: the invoice shows 240,000 less owed than it should, and each can sold shows
+  -- 10,000 more profit than it made. receive_stock and correct_batch refuse it first; this is the backstop.
 
 CHECK (item_left >= 0)
   -- Belt-and-suspenders. The actual guard runs inside
@@ -4811,7 +4833,8 @@ ERROR LAYERS RULE (closed decision):
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), STAFF_INACTIVE (a suspended
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), NEGATIVE_VALUE (a price or
+  cost below 0: set_product_price, receive_stock), STAFF_INACTIVE (a suspended
   or removed staff member, or a switched-off permission, STAFF STILL ACTIVE RULE), NOT_SEATED (checkout_order:
   an on-site order from a customer with no open join at this business, CHECKOUT RULE),
   BASE_CURRENCY_LOCKED (the base currency cannot change once anything is saved, BASE
@@ -5010,6 +5033,11 @@ ERROR LAYERS RULE (closed decision):
 - FULL RECOUNT RULE (closed decision): every night the check recalculates EVERYTHING of the business from its source rows: every batch, every product, every bill, every invoice, every customer debt, every supplier summary and every drawer, of the whole history, never only what changed that day. Not one cache value is left unchecked, however small.
   Why: a list of "what changed today" can always miss a kind of change. Example: a bill's 10% discount (created yesterday) is removed today, the trigger fails and final_total stays 90,000 instead of 100,000; the discount row was deleted, not created, so a "rows created today" check never looked at that bill, it closed at 90,000 and 10,000 was never collected. Recounting everything cannot miss it. Cost: even after years (about 200,000 bills and 1,000,000 lines for a busy restaurant) each recount is one grouped query per table, a few seconds to minutes after midnight, with each bill, invoice or batch fixed in its own short transaction, so staff working at that hour are never held up.
   (Replaced: section 4 checked only bills and invoices with a row created that day, and section 1 only batches created or moved that day, "so it stays fast".)
+- RECOUNT UNDER LOCK RULE (closed decision): the grouped queries only FIND the rows that may be wrong; they never decide a fix. Each fix (one batch, product, bill, invoice, customer debt, supplier summary or drawer row) is its own short transaction that:
+    1. takes the business lock (pg_advisory_xact_lock(id_business), as fn_block_on_lockdown does) and then locks that one row FOR UPDATE (LOCK BEFORE READ);
+    2. recounts that one row from its source rows again, inside the lock;
+    3. writes, with its Log and system_error_log rows, only if the stored value still differs from this new count.
+  Why: the grouped count can take seconds to minutes, and with the MISSED NIGHT RULE it can run during service. A sale or payment saved between the count and the fix would be overwritten with the older number and reported as a "correction". Example: the mini-PC comes on at 09:00; the count reads table 3's bill at 50,000; at 09:00:20 a 15,000 breakfast tray is added (bill 65,000, correct); at 09:00:40 the fix wrote 50,000 back, the customer paid 50,000 and 15,000 was lost. Under the lock, the fix recounts 65,000, finds no difference and changes nothing. Cost: only the rows the count found are recounted, normally none or a handful, and each fix holds the business for a few milliseconds.
 - Execution Frequency: Runs once a night per business, after its local midnight (Business.timezone, fn_business_today). The pg_cron job runs every hour; it runs a business whose daily_job_run.last_day is before yesterday (MISSED NIGHT RULE).
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
 - MISSED NIGHT RULE (closed decision): a night the server was off is made up as soon as it is back; no day and no month is ever skipped.
@@ -5122,7 +5150,8 @@ daily_job_run  (one row per business: the last local day after which the nightly
       own, 0 with none, exactly as fn_invoice_apply_stock adds them; then the formulas of
       fn_invoice_recompute_final_total and fn_invoice_recompute_amount_paid).
     - Any stored value that differs is overwritten, with a Log row and a system_error_log
-      row, like the other reconciliations. Each bill is checked in its own transaction: if
+      row, like the other reconciliations. Each bill is checked in its own transaction, recounted
+      again under its lock first (RECOUNT UNDER LOCK RULE): if
       the true numbers would leave a closed bill unbalanced (CLOSED BILL BALANCE RULE),
       nothing is changed for that bill and a critical alert names it, because a person must
       look at it.
