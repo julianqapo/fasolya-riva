@@ -656,9 +656,24 @@ WRITE-FLOW RULE:
                               → gives (is_active = true) or takes away (false) one permission:
                                 switches the one access_permission row of that staff member and
                                 permission on or off, creating it the first time (UNIQUE
-                                (id_business, id_staff, id_access_list)). Refused with
-                                OWN_PERMISSIONS when id_staff is the caller: nobody gives
-                                themselves a permission. Staff permission, Log row.
+                                (id_business, id_staff, id_access_list)). Log row.
+                                GRANT LIMIT RULE (closed decision, 2026-11-22):
+                                  - The caller needs the 'grant_permissions' permission (the owner
+                                    holds every permission).
+                                  - The caller may give or take away ONLY a permission they hold
+                                    themselves. Any other → PERMISSION_NOT_HELD, nothing saved.
+                                  - This applies to the caller's own row too: giving themselves a
+                                    permission they already hold changes nothing, so nobody can
+                                    ever give themselves something new.
+                                  - The owner's row is never changed (ADMIN_LOCKED, OWNER ROW RULE).
+                                Why: the owner can let a trusted staff member hand out access
+                                without handing over the whole business. Example: Karim holds
+                                'take_payment' and 'grant_permissions' but not 'write_off_bill';
+                                he can let a new waiter take payments, but he can never give
+                                'write_off_bill' to anyone, himself included.
+                                (Replaced: OWN_PERMISSIONS refused every change to the caller's
+                                own permissions, and any staff member with the staff permission
+                                could give any permission.)
     set_exchange_rate(id_currency, rate, direction)
                               → same pattern on exchange_rate; history by its trigger. The pair
                                 is always that currency → the base currency, read from the
@@ -1017,19 +1032,20 @@ WRITE-FLOW RULE:
                                    WRITE-OFF PERMISSION RULE (closed decision): a
                                    write_off row needs the caller to hold the
                                    'write_off_bill' permission (an access_list entry
-                                   meant for managers), checked by the permission
+                                   the owner gives), checked by the permission
                                    check on top of closing the bill, and a note saying
                                    why ("complaint", "staff meal"); without it, NO_PERMISSION
                                    and nothing is saved. A cashier closes with a
                                    payment or a debt as before. When a write-off is
-                                   needed, a manager logs in on that tablet for that one
-                                   action (the app sends that close_bill call with the
-                                   manager's login, then returns to the cashier), so the
-                                   Log row names the manager. The same permission is
+                                   needed, the owner or a staff member who holds
+                                   'write_off_bill' logs in on that tablet for that one
+                                   action (the app sends that close_bill call with their
+                                   login, then returns to the cashier), so the Log row
+                                   names them. The same permission is
                                    needed for correct_transaction's settle_way
                                    'write_off'.
                                    Why: a write-off forgives money like a correction does,
-                                   and every correction already needs a manager. Example:
+                                   and every correction already needs its own permission. Example:
                                    table 6 pays 65,000 cash; the cashier closes the bill
                                    as a 65,000 write-off and keeps the cash. The drawer
                                    expects no cash from table 6, so the night count
@@ -1083,7 +1099,7 @@ WRITE-FLOW RULE:
     money; correct_transaction and return_items also work on an open bill. (correct_batch
     may also change a closed bill's profit and final_profit, never its money:
     BATCH CORRECTION RULE.) Each: its own staff
-    permission (an access_list entry meant for managers), a required note saying why, locks in
+    permission (an access_list entry the owner gives), a required note saying why, locks in
     the LOCK BEFORE READ order (bill → business_customer → batch → product), a Log row with
     the staff member, and its rows carry today's date. Money given back is in the base
     currency, the currency the bill is counted in, so it matches the bill exactly.
@@ -1294,7 +1310,7 @@ Business:
                    owner signed up on (restaurant.fasolya.com → 'restaurant',
                    hotel.fasolya.com → 'hotel', ...); the owner never picks it
                    from a list. Immutable after creation — a business cannot
-                   change its type; see trigger below.)
+                   change its type; see trg_business_lock_type below.)
 -sync_type (ENUM: 'cloud', 'hybrid', NOT NULL, default 'hybrid'.
             Set at registration from the sign-up form's mode selector
             (register_business, BUSINESS REGISTRATION RULE).
@@ -1321,6 +1337,22 @@ Business:
 --  or written. See the business_sync section below.)
 
 UNIQUE (organization_slug)   -- globally unique, login depends on it
+
+Trigger:
+
+  trg_business_lock_type (BEFORE UPDATE ON Business)
+    Fires: WHEN (OLD.id_business_type IS DISTINCT FROM NEW.id_business_type)
+    RAISE EXCEPTION 'business %: its business type cannot change', NEW.id
+      USING ERRCODE = 'check_violation',
+            DETAIL  = json_build_object('code','BUSINESS_TYPE_LOCKED','table','business','id',NEW.id)::text;
+    -- Why: the type picks the screens, words, address and app icon (CLAUDE.md, Business types),
+    -- and its records were made for that type. Example: a restaurant switched to "hotel" would
+    -- have its tables shown as rooms and its kitchen orders on a check-in screen, and its staff
+    -- would be sent to hotel.fasolya.com. A business of another type signs up again on that
+    -- type's address. (Added 2026-11-22: the field said "see trigger below", but no trigger
+    -- was written.)
+    -- Sync pushes do not reach it (Business is not synced), and the LOCAL START download runs
+    -- with triggers off.
 
 CLOSED BUSINESS RULE (closed decision): a business is never deleted; it is CLOSED.
   1. Only the owner closes it, from settings, after a warning that the app cannot undo it.
@@ -1459,8 +1491,7 @@ business_sync:
                                    fn_assert_sync_barrier_clear at the
                                    top of money functions. Only the
                                    sync/drain process (privileged role)
-                                   may UPDATE it — app_role has no
-                                   privilege on this column. See SYNC
+                                   may UPDATE it. See SYNC
                                    BARRIER section for the state
                                    machine that writes it.)
 -lockdown_started_at              (timestamp, nullable. When the
@@ -1748,7 +1779,8 @@ CHECK (
   -- is_active = false with is_deleted = false means "suspended but still on record".
 
 OWNER ROW RULE (closed decision): the owner's Staff row is created by registration and no staff
-function can make anyone else the owner or take the owner out.
+function can make anyone else the owner or take the owner out. (No manager role exists: only the
+owner and staff with permissions, owner's decision 2026-11-21.)
   trg_staff_admin_insert (BEFORE INSERT ON Staff, WHEN (NEW.is_admin = true)): refused with
     ADMIN_LOCKED unless the business has no Staff row yet (the owner's own row, created by
     trg_business_create_owner_staff at registration).
@@ -1758,10 +1790,10 @@ function can make anyone else the owner or take the owner out.
   (Two triggers, TRIGGER CONDITION RULE. Sync pushes and the LOCAL START download run with
   triggers off and copy the rows as they are.)
   The staff functions (add_staff, update_staff, set_staff_permission, in the required functions
-  list) never take is_admin, and set_staff_permission never changes the caller's own
-  permissions (OWN_PERMISSIONS).
+  list) never take is_admin, and set_staff_permission gives or takes away only a permission the
+  caller holds themselves (GRANT LIMIT RULE).
   Why: "is_admin is set only at sign-up" was a sentence, not a rule the database kept. Example:
-  the owner lets Karim, a shift manager, edit staff; an edit screen built with every field lets
+  the owner lets Karim, a shift leader, edit staff; an edit screen built with every field lets
   him tick is_admin on his own row and take the owner's powers, or suspend the owner's row so
   the owner is refused on every action (STAFF STILL ACTIVE RULE); or he gives himself
   'write_off_bill'.
@@ -1821,7 +1853,7 @@ UNIQUE (id_business, id_staff, id_access_list)
   -- has switches that row back on (is_active = true) instead of adding a second one;
   -- revoking switches off that one row (is_active = false), so the history stays.
   -- Why: with two rows for the same permission, revoking switches off one and the other
-  -- still grants it. Example: two managers both give Karim "refund"; the owner revokes it
+  -- still grants it. Example: two staff members both give Karim "refund"; the owner revokes it
   -- on Friday, the screen shows it off, and Karim keeps refunding because the permission
   -- check finds the second row. (Replaced: nothing stopped a second row.)
 
@@ -2491,12 +2523,12 @@ of the checkout, in ONE transaction, and returns the order_group.
 Status rules:
   - New row from PWA     → status='pending', id_staff_approved=NULL, approved_at=NULL,
                            only through checkout_order (CHECKOUT RULE)
-  - Manager approves     → status='approved', id_staff_approved=<staff>, approved_at=now().
+  - Staff approve        → status='approved', id_staff_approved=<staff>, approved_at=now().
                            The whole order (same order_group) is approved at once by
                            approve_online_order, which creates the bill once and calls
                            fn_place_order_line per line (FEFO/FIFO). Lines staff untick are
                            rejected in the same action.
-  - Manager rejects      → status='rejected', id_staff_approved=<staff>, approved_at=now(),
+  - Staff reject         → status='rejected', id_staff_approved=<staff>, approved_at=now(),
                            rejected_reason required
   - Customer cancels     → status='cancelled', through the cloud function
                            cancel_pending_order(p_id_business, p_order_group):
@@ -2741,11 +2773,14 @@ reservation_order:
 -id_product_prep (nullable. FOREIGN KEY (id_business, id_product_prep) → product_prep(id_business, id). filled when the product is prepared, is_prepared=true)
 -id_product_finish (nullable. FOREIGN KEY (id_business, id_product_finish) → product_finish(id_business, id). filled when the product is finished, is_prepared=false)
 -parent_order_id (nullable. references reservation_order(id_business, id)
-                  ON DELETE CASCADE. when FEFO/FIFO splits one order line
+                  ON DELETE RESTRICT. when FEFO/FIFO splits one order line
                   across multiple batches, the first row is the parent, rest
-                  point at it. CASCADE is a safety net only — hard deletes are
-                  blocked by trg_reservation_order_block_delete. Kept in case a
-                  future migration needs to clean up an entire reservation.)
+                  point at it. Order lines are never hard-deleted, only
+                  cancelled (is_deleted = true, SOFT-DELETE RULE), and
+                  trg_reservation_order_block_delete refuses a DELETE.)
+  -- Why RESTRICT: a CASCADE would quietly delete the split children if a parent were ever
+  -- deleted, and with them the link to their stock movements. (Replaced: ON DELETE CASCADE,
+  -- "kept in case a future migration needs to clean up an entire reservation".)
 -is_printed (boolean, NOT NULL, default false. true only after the printer accepted the ticket;
             set by the local server's print worker, which prints first and marks second
             (CLAUDE.md section 2, Printing). Split children are true from the start
@@ -4123,7 +4158,11 @@ business_supplier_summary:
   -- (Replaced: an older version converted payments in another currency at the invoice's
   -- own rate, "historic value preserved". A dollar debt is worth dollars, so a dinar payment
   -- settles what it is worth on the day it is paid.)
--total_due_base  (bigint, BASE currency. written ONLY by fn_supplier_summary_recompute.
+-total_due_base  (bigint, BASE currency, NOT NULL, default 0. written ONLY by fn_supplier_summary_recompute.
+                  Why default 0: trg_supplier_create_business_supplier_summary and
+                  trg_currency_create_summaries create the row with total_due only; without a
+                  default the new row would have no value here and a new supplier or currency
+                  could not be saved.
                   truth = SUM(Invoice.final_total_base - Invoice.amount_paid_base): what is
                           still owed, valued at each invoice's own rate. A fully paid invoice
                           adds 0.
@@ -5077,7 +5116,9 @@ ERROR LAYERS RULE (closed decision):
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   ADMIN_LOCKED (is_admin set or changed, or the owner's row suspended or removed, OWNER ROW
-  RULE), OWN_PERMISSIONS (set_staff_permission on the caller's own permissions),
+  RULE), PERMISSION_NOT_HELD (set_staff_permission on a permission the caller does not hold
+  themselves, GRANT LIMIT RULE), BUSINESS_TYPE_LOCKED (a business's type cannot change,
+  trg_business_lock_type),
   STATUS_NOT_ALLOWED (set_order_status asked for 'preparing' or 'cancelled', which only the
   approval and cancel_online_order set),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), DEBT_NEEDS_JOIN (a debt on
@@ -6325,7 +6366,7 @@ GO BACK TO CLOUD (closed decision): while the switch is still in progress (cloud
 UNSENT CHANGES screen (closed decision): on a local server that was switched off (business_sync.is_replaced = true: GO BACK TO CLOUD, or a newer server approved, ONE ACTIVE SERVER RULE), the staff app opens "Changes not sent to the cloud". It shows exactly what staff must enter again on the cloud, so nothing is forgotten or entered twice.
   - At the top: the count ("5 things to enter on the cloud") and a Print list button.
   - Then one card per bill or action, oldest first, in plain words with everything needed to enter it again, e.g. "Table 5, bill opened 07:30 by Sara: 2 × Shawarma (5,000), 1 × Cola (1,500); payment 11,500 IQD cash; closed 07:55", "Stock received 07:35: 24 × Yogurt, invoice #88 from Al-Noor", "Expense 07:50: 10,000 IQD, Cleaning". A bill's lines, payments and close are grouped on its one card.
-  - It lists only what a person did (orders, payments, cancels, stock, expenses, cash in or out), read from the Log rows still in sync_queue (status 'pending' or 'failed'): every action writes one, with the staff member and the time. It leaves out what the system works out by itself (totals, drawer, stock counts, summaries): they are recalculated when the actions are entered on the cloud.
+  - It lists only what a person did (orders, payments, cancels, stock, expenses, cash in or out), read from the Log rows still in sync_queue (status 'pending' or 'in_progress'; there is no 'failed' status, RETRY RULE): every action writes one, with the staff member and the time. It leaves out what the system works out by itself (totals, drawer, stock counts, summaries): they are recalculated when the actions are entered on the cloud.
   - Read only: the server accepts no writes (fn_block_on_lockdown, SERVER_REPLACED); staff read it or print it while they enter each item on the cloud. It stays until the database is emptied (TRYING HYBRID AGAIN, or a reinstall).
   Why: "N changes never reached the cloud" alone tells staff that something is missing but not what. Example: table 5's bill, a yogurt delivery and a cleaning expense were saved on the switched-off server; with only "3 changes", staff would have to guess, and the yogurt delivery (stock and supplier debt) would likely be forgotten.
 Downtime: between steps 2 and 3 nobody can write, for as long as one business's download takes (usually minutes). Do the switch outside opening hours.
@@ -6933,7 +6974,7 @@ invoice's currency (INVOICE SETTLEMENT RULE). That covers payments, write-offs A
 cancellations of refunds (a refund is negative, so cancelling it adds the money back).
   Why: an older version checked only payments. Example: invoice 100,000, paid 100,000; the
   supplier refunds 20,000 (paid 80,000) after 20,000 of goods were returned (invoice 80,000);
-  a manager then cancels the refund by mistake and paid becomes 100,000 on an 80,000 invoice.
+  a staff member then cancels the refund by mistake and paid becomes 100,000 on an 80,000 invoice.
   The drawer expects 20,000 that is not there.
   Rows that lower paid (a refund, a cancelled payment) cannot overpay; they are checked the
   other way: paid may never go below 0 (REFUND_TOO_BIG), by the invoice's second trigger below.
