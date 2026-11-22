@@ -3071,10 +3071,22 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
   the app never shows chats to anyone else.)
 
   1. WHO CAN BE ASKED — list_people_here(p_id_business): for a caller with an open join here,
-     returns the nickname and table number of the other customers here who have a nickname.
-     Never their id, name, phone or email. A customer without a nickname is not listed.
+     returns the nickname, the table number and the join number (join_table.id of their open
+     join) of the other customers here who have a nickname. Never their customer id, name,
+     phone or email. A customer without a nickname is not listed.
      Customers blocked by the caller, or who blocked the caller, are not listed.
-  2. REQUEST — request_chat(p_id_business, <the person picked from the list>): creates a
+     PERSON PICK RULE (closed decision): a customer is picked by their join number, never by
+     their customer id. request_chat and block_customer take it and find the real person from
+     it, only if that join is open, at this business, on an open bill, and the caller also has
+     an open join here; otherwise NOT_FOUND. They apply the list's own filters again (a
+     nickname, no block either way).
+       Why: a nickname is not unique and a table holds several people, so the request needs a
+       handle; the customer id would let every customer collect the account ids of everyone
+       around them, which the list exists to hide. A join number only reaches someone sitting
+       here right now and stops working when they leave. Example: two "Sam"s sit at tables 4
+       and 7; Sara taps the Sam at table 7, and only that Sam is asked.
+  2. REQUEST — request_chat(p_id_business, p_id_join_table): the person picked from the list,
+     by their join number (PERSON PICK RULE). Creates a
      customer_chat row with status 'requested'. Refused when: either one has blocked the
      other (the caller sees only "this person isn't available for chat"); a chat between the
      two already exists here; or the other person already declined the caller during this
@@ -3090,7 +3102,9 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      accepted chat, only while both still have an open join here. Text only, 1–1000
      characters. New messages reach the other person live (Supabase Realtime, protected by
      the same RLS).
-  5. BLOCK — block_customer: the blocker picks someone from the list or from an open chat.
+  5. BLOCK — block_customer(p_id_business, p_id_join_table or p_id_customer_chat): the blocker
+     picks someone from the list (their join number, PERSON PICK RULE) or from an open chat
+     they are in.
      Saved in customer_block, after locking both Customer rows (FOR UPDATE, smaller id
      first, same as request_chat). Any chat between the two is deleted at once, and neither can
      request a chat with the other again, in any restaurant, until the blocker unblocks them.
