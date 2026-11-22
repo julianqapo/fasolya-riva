@@ -2182,12 +2182,14 @@ reservation_order_pending:
 -id
 -id_business
 -id_reservation (nullable. The bill this line belongs to. Set for an on-site customer who
-                 joined a table (that table's open bill). EMPTY for a new delivery or
-                 takeaway order: the bill is created when staff approve it.)
+                 joined a table: checkout_order takes it from the caller's own open join at
+                 this business, never from the app (CHECKOUT RULE). EMPTY for a new delivery
+                 or takeaway order: the bill is created when staff approve it.)
   -- Why nullable: a new online order has no bill yet, and the customer cannot create
   -- one, because the cloud copy of a hybrid business is read-only (SYNC LOCK GUARD).
--order_group (uuid, NOT NULL. Created by the customer app once per checkout and stored on
-              every line of that checkout.)
+-order_group (uuid, NOT NULL. Created by checkout_order (gen_random_uuid()) once per checkout
+              and stored on every line of that checkout; the app gets it back to show and
+              cancel the order, never sends it (CHECKOUT RULE).)
   -- Why: one checkout (burger, fries, drink) arrives as several pending rows, one per
   -- product. Approving them must put all of them on ONE bill, not one bill each. The
   -- approval uses order_group to find the lines of the same checkout (see
@@ -2205,19 +2207,21 @@ reservation_order_pending:
 -id_product
 -quantity (NUMERIC(14,3), > 0, in Product.unit)
 -note
--id_customer (uuid, nullable. the registered customer who ordered from the app. Set by the cloud checkout function to auth.uid(), never sent by the app, see CUSTOMER FROM LOGIN RULE)
+-id_customer (uuid, nullable. the registered customer who ordered from the app. Set by checkout_order to auth.uid(), never sent by the app, see CUSTOMER FROM LOGIN RULE)
 -id_contact            (nullable. customer_contact.id, the phone to call. Required when
-                        order_type = 'delivery'. Chosen by the customer at checkout.)
+                        order_type = 'delivery'. Chosen by the customer at checkout;
+                        checkout_order refuses one that is not the caller's own.)
 -id_customer_location  (nullable. customer_location.id, the delivery address. Required when
-                        order_type = 'delivery'. Chosen by the customer at checkout.)
+                        order_type = 'delivery'. Chosen by the customer at checkout;
+                        checkout_order refuses one that is not the caller's own.)
   -- Why on the pending row: approval creates customer_order_tracking, which needs the
   -- phone and address for a delivery. Only the customer knows them, and the pending
   -- row is the only thing the customer writes.
 -delivery_phone    (varchar, nullable. The phone as text, copied from customer_contact by
-                    the cloud checkout function when the order is placed. Required when
+                    checkout_order when the order is placed. Required when
                     order_type = 'delivery'. The customer app never sends the text itself.)
 -delivery_address  (text, nullable. The address as one text (province, city, street, unit
-                    number), copied from customer_location by the cloud checkout function
+                    number), copied from customer_location by checkout_order
                     when the order is placed. Required when order_type = 'delivery'.)
   -- Why copied at checkout and not looked up at approval: (1) approval then needs ONE
   -- read (the pending rows) instead of three; (2) if the customer edits or deletes that
@@ -2286,10 +2290,45 @@ CHECK (
 -- Decision: pending orders have no timeout. If the restaurant is offline they wait;
 -- staff accept or reject them when it is back online.
 
+CHECKOUT RULE (closed decision): a customer places an order ONLY through the cloud function
+checkout_order(p_id_business, p_lines, p_order_type, p_id_contact, p_id_customer_location),
+called through the cloud API (WHO LOGS A FAILED ACTION). p_lines = each product, quantity and
+note; p_id_contact and p_id_customer_location only for a delivery. ONE call inserts every line
+of the checkout, in ONE transaction, and returns the order_group.
+  The function finds itself, never from the app:
+    - the customer: auth.uid() (CUSTOMER FROM LOGIN RULE);
+    - the bill, for 'on_site': the caller's own open join at this business (join_table,
+      is_discharged = false, on a bill that is still open); none → NOT_SEATED, nothing saved.
+      For 'takeaway' and 'delivery' the bill stays empty (approval creates it);
+    - order_group: gen_random_uuid(), one per call, the same on every line;
+    - delivery_phone and delivery_address: copied from the chosen customer_contact and
+      customer_location.
+  It refuses, and saves nothing:
+    - a closed business (BUSINESS_CLOSED, CLOSED BUSINESS RULE);
+    - a phone or address that is not the caller's own (id_customer = auth.uid()): NOT_FOUND,
+      the same answer as a number that does not exist (BUSINESS ISOLATION RULE, point 4);
+    - a product that is not an active product of this business (is_deleted = false,
+      is_active = true): PRODUCT_UNAVAILABLE;
+    - a delivery without a phone and an address (the table's CHECK is the backstop).
+  Which order types a business type offers is decided in the app (business-types/<type>.ts);
+  the database does not check it.
+  Why: every value the phone sends can be faked, and these decide whose bill pays and whose
+  data is copied. Example 1: Sara's bill yesterday was 1234; tonight she sends an on-site
+  order for bill 1235, table 7's open bill. Taking the bill from the app would put her 3
+  shishas on table 7's bill, which the join_token exists to stop (Reservation.join_token).
+  Example 2: saved addresses are numbered 1, 2, 3...; a delivery order with address 57,
+  which is not Sara's, would copy a stranger's home address into Sara's own order, where she
+  can read it. Why order_group is made here: when the phone made it, a changed app could reuse
+  another order's group, or one checkout's lines could disagree on type and address, while
+  approval puts the whole group on ONE bill with ONE customer and address.
+  (Replaced: the notes only named "the cloud checkout function", without its inputs or checks,
+  and said the customer app creates order_group.)
+
 
 
 Status rules:
-  - New row from PWA     → status='pending', id_staff_approved=NULL, approved_at=NULL
+  - New row from PWA     → status='pending', id_staff_approved=NULL, approved_at=NULL,
+                           only through checkout_order (CHECKOUT RULE)
   - Manager approves     → status='approved', id_staff_approved=<staff>, approved_at=now().
                            The whole order (same order_group) is approved at once by
                            approve_online_order, which creates the bill once and calls
@@ -4738,7 +4777,8 @@ ERROR LAYERS RULE (closed decision):
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE),
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), NOT_SEATED (checkout_order:
+  an on-site order from a customer with no open join at this business, CHECKOUT RULE),
   BASE_CURRENCY_LOCKED (the base currency cannot change once anything is saved, BASE
   CURRENCY NEVER CHANGES), RATE_MISSING (no
   exchange rate is set for the payment's currency, EXCHANGE RATE RULE), SERVER_REPLACED
