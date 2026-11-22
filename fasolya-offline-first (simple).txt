@@ -645,6 +645,20 @@ WRITE-FLOW RULE:
                                 locked FOR UPDATE; the history row is written by its trigger.
                                 price >= 0 (0 = a free item), otherwise refused with
                                 NEGATIVE_VALUE and nothing saved (product_price CHECK).
+    add_staff(username, password, theme_id) / update_staff(id_staff, username, password,
+              is_active, is_deleted)
+                              → create or change a staff member of the login's business; the
+                                password is stored only as password_hash (bcrypt), and in cloud
+                                mode the Supabase Auth account is set in the same step. Never takes
+                                is_admin; the owner's row cannot be suspended or removed
+                                (OWNER ROW RULE, ADMIN_LOCKED). Staff permission, Log row.
+    set_staff_permission(id_staff, id_access_list, is_active)
+                              → gives (is_active = true) or takes away (false) one permission:
+                                switches the one access_permission row of that staff member and
+                                permission on or off, creating it the first time (UNIQUE
+                                (id_business, id_staff, id_access_list)). Refused with
+                                OWN_PERMISSIONS when id_staff is the caller: nobody gives
+                                themselves a permission. Staff permission, Log row.
     set_exchange_rate(id_currency, rate, direction)
                               → same pattern on exchange_rate; history by its trigger. The pair
                                 is always that currency → the base currency, read from the
@@ -1696,7 +1710,7 @@ Staff:
   -- Why keep password_hash in cloud mode: if the business later switches to hybrid,
   -- the local server checks logins against password_hash (LOCAL LOGIN RULE). If it
   -- were only in Supabase Auth, nobody could log in after the switch.
--is_admin (to give the admin previladge permission)
+-is_admin (to give the admin previladge permission. true only on the owner's row, set by the registration trigger; never changes afterwards: OWNER ROW RULE below)
 -is_active   (false = suspended. Takes effect on the staff member's very next action, even on a
               phone that is still logged in: STAFF STILL ACTIVE RULE.)
 -is_deleted  (true = removed from the business. Same: refused from the next action on.)
@@ -1732,6 +1746,25 @@ CHECK (
   -- a staff row cannot be active AND soft-deleted at the same time.
   -- is_deleted = true means "removed from the business": is_active must be false.
   -- is_active = false with is_deleted = false means "suspended but still on record".
+
+OWNER ROW RULE (closed decision): the owner's Staff row is created by registration and no staff
+function can make anyone else the owner or take the owner out.
+  trg_staff_admin_insert (BEFORE INSERT ON Staff, WHEN (NEW.is_admin = true)): refused with
+    ADMIN_LOCKED unless the business has no Staff row yet (the owner's own row, created by
+    trg_business_create_owner_staff at registration).
+  trg_staff_admin_update (BEFORE UPDATE ON Staff, WHEN (OLD.is_admin = true OR NEW.is_admin = true)):
+    refused with ADMIN_LOCKED if is_admin changes, or if the owner's row is suspended or removed
+    (is_active or is_deleted changes on it).
+  (Two triggers, TRIGGER CONDITION RULE. Sync pushes and the LOCAL START download run with
+  triggers off and copy the rows as they are.)
+  The staff functions (add_staff, update_staff, set_staff_permission, in the required functions
+  list) never take is_admin, and set_staff_permission never changes the caller's own
+  permissions (OWN_PERMISSIONS).
+  Why: "is_admin is set only at sign-up" was a sentence, not a rule the database kept. Example:
+  the owner lets Karim, a shift manager, edit staff; an edit screen built with every field lets
+  him tick is_admin on his own row and take the owner's powers, or suspend the owner's row so
+  the owner is refused on every action (STAFF STILL ACTIVE RULE); or he gives himself
+  'write_off_bill'.
 
 -- No cross-business email trigger: Staff has no email (login is organization_slug + username,
 -- unique per business), so a person working at two businesses is two separate Staff rows.
@@ -5029,6 +5062,8 @@ ERROR LAYERS RULE (closed decision):
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
+  ADMIN_LOCKED (is_admin set or changed, or the owner's row suspended or removed, OWNER ROW
+  RULE), OWN_PERMISSIONS (set_staff_permission on the caller's own permissions),
   STATUS_NOT_ALLOWED (set_order_status asked for 'preparing' or 'cancelled', which only the
   approval and cancel_online_order set),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), DEBT_NEEDS_JOIN (a debt on
