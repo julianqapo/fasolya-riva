@@ -77,6 +77,9 @@ and any business that sells products and manages inventory. The type is stored p
 
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
+- `pending-issues.md` — problems found and left for later by the owner, each with an example and
+  a proposed fix. Read it when the task touches its area; remove an entry in the same change
+  that fixes it.
 - `fasolya-offline-first (simple).txt` — the database design notes. Each table is moved from here
   into its own file in `sql/` (section 4). Once a table has a file in `sql/`, that file is where
   it is defined (the notes then point to it).
