@@ -5714,6 +5714,41 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
       (CLOSED BUSINESS RULE). (Replaced: the business lock was local-only.)
     - Each rpc/ and triggers/ file says where it runs on its RUNS ON line (CLAUDE.md section 4).
 
+  ADDING A NEW TABLE (checklist, follow every step in the same change):
+    Why: a table is used by the sync, the guards, the downloads, the nightly checks and the
+    privileges, and each of them reads its group from this list. A step forgotten fails
+    silently. Example: a synced table without its enqueue trigger is saved on the local
+    server but never reaches the cloud, and nobody notices until a report on the cloud is
+    missing rows.
+    1. Choose ONE group above and add the table to it, with a short why next to its name.
+    2. Write sql/tables/<table>.sql from sql/tables/_template.sql. Its EXISTS ON line names
+       the same group. It has id_business, unless it is on the NO ID_BUSINESS line (BUSINESS
+       ISOLATION RULE), and every link to another business table is (id_business, id_x).
+       Add its line to sql/INDEX.md under the same group.
+    3. Add a new numbered migration. Its RUNS ON line follows the group: groups 1 and 2 →
+       both, group 3 → cloud, group 4 → local. One migration never mixes groups.
+       Why: a cloud-only table created on the local server is an empty copy that code could
+       read by mistake (CLAUDE.md, Database rules 3).
+    4. What each group needs:
+       - Group 1, BOTH, SYNCED: a column named id (bigserial, never GENERATED) and
+         id_business (PRIMARY KEY RULE FOR SYNC); the enqueue trigger trg_<table>_sync_enqueue
+         on the local server only; the SYNC LOCK GUARD trigger trg_<table>_mirror_guard and
+         fn_block_on_lockdown on both servers. If it is append-only: its fn_raise_immutable
+         trigger, and the table added to the sync worker's append-only list in the same
+         migration (CONFLICT HANDLING). Every column added later is nullable or has a
+         DEFAULT (SCHEMA DEPLOYMENT RULE). The LOCAL START download, the daily checksum and
+         the SYNC BARRIER comparison cover it by themselves, because they read group 1.
+       - Group 2, BOTH, NOT SYNCED: none of the three triggers of group 1. Each server writes
+         its own copy.
+       - Group 3, CLOUD ONLY: only cloud functions read or write it. A table of groups 1 or 2
+         keeps only its id, with no foreign key to it (CUSTOMER ID RULE).
+       - Group 4, LOCAL ONLY: only the local server reads or writes it.
+    5. Privileges: logins get no INSERT, UPDATE or DELETE on it (RPC ONLY RULE), and a
+       SELECT policy only if a login must read it. It is hard-deleted only if it is added to
+       the "may be hard-deleted" list with its case (SOFT-DELETE RULE).
+    6. Every function that writes it is added to the required functions list first
+       (MISSING FUNCTION RULE), and docs/INDEX.md gets its line.
+
 
 -----------------------------------------------------------------------------
 SYNC LOCK GUARD — the cloud copy of a hybrid business is read-only
