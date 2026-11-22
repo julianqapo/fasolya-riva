@@ -33,8 +33,9 @@
 --                      sign-up, never typed (BUSINESS REGISTRATION RULE step 0)
 --   name               (varchar(200)) the business's own name, in any language
 --   id_business_type   (bigint) its type; set from the sign-up address, never changes
---   sync_type          (sync_type: cloud | hybrid) which server is the source of truth; changed
---                      only by the SYNC BARRIER or SWITCH FROM CLOUD TO HYBRID
+--   sync_type          (sync_type: cloud | hybrid) which server is the source of truth; always
+--                      'cloud' at sign-up (CLOUD FIRST RULE), changed only by SWITCH FROM CLOUD
+--                      TO HYBRID or the SYNC BARRIER
 --   timezone           (varchar(64)) IANA name, e.g. 'Asia/Baghdad'; "today" for this business
 --                      is always fn_business_today, never CURRENT_DATE (TIME RULE)
 --   closed_at          (timestamptz) NULL = open; set once when the owner closes it
@@ -73,7 +74,7 @@ CREATE TABLE public.business (
   email             varchar(320) NOT NULL,
   name              varchar(200) NOT NULL,
   id_business_type  bigint       NOT NULL,
-  sync_type         public.sync_type NOT NULL DEFAULT 'hybrid',
+  sync_type         public.sync_type NOT NULL DEFAULT 'cloud',
   timezone          varchar(64)  NOT NULL,
   closed_at         timestamptz  NULL,
   created_at        timestamptz  NOT NULL DEFAULT pg_catalog.now(),

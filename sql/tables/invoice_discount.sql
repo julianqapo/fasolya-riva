@@ -28,6 +28,8 @@
 -- RULES:
 --   UNIQUE (id_business, id_invoice): no stacking.
 --   CHECK value > 0, and 1–100 for a percent.
+--   May be hard-deleted any time (SOFT-DELETE RULE, decided 2026-11-22): the invoice's final_total
+--     is recomputed at once, and the overpay check still applies.
 
 CREATE TABLE public.invoice_discount (
   id          bigserial   NOT NULL,

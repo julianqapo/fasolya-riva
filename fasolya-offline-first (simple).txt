@@ -653,8 +653,10 @@ WRITE-FLOW RULE:
                                 batch on the wrong invoice or product is fixed only that way).
     set_discount(id_reservation or id_invoice, type, value) / remove_discount(same)
                               → insert or update the one discount row of that bill / invoice, or
-                                delete it (allowed only while the bill is open, SOFT-DELETE
-                                RULE). Locks the bill first. On a closed bill it fails
+                                delete it (a bill's: only while the bill is open; an invoice's: any
+                                time, the invoice's final_total is recomputed at once and the
+                                overpay check still applies; SOFT-DELETE RULE). Locks the bill or
+                                invoice first. On a closed bill it fails
                                 (CLOSED BILL BALANCE RULE): money back after closing is
                                 refund_bill.
     set_product_price(id_product, price)
@@ -1358,9 +1360,10 @@ Business:   (DEFINED IN sql/tables/business.sql)
                    hotel.fasolya.com → 'hotel', ...); the owner never picks it
                    from a list. Immutable after creation — a business cannot
                    change its type; see trg_business_lock_type below.)
--sync_type (ENUM: 'cloud', 'hybrid', NOT NULL, default 'hybrid'.
-            Set at registration from the sign-up form's mode selector
-            (register_business, BUSINESS REGISTRATION RULE).
+-sync_type (ENUM: 'cloud', 'hybrid', NOT NULL, default 'cloud'.
+            Always 'cloud' at registration (CLOUD FIRST RULE, below); sign-up never
+            asks for it. (Replaced: set from a mode selector on the sign-up form, default
+            'hybrid'.)
             'hybrid'  → Mode A. Local server is the source of truth.
             'cloud'   → Mode B. Cloud Postgres is the source of truth.
             CAN be changed later, but only by the two switch procedures:
@@ -1473,7 +1476,7 @@ UNIQUE (email)
 
 
 BUSINESS REGISTRATION RULE (closed decision): a business is created ONLY by the cloud function
-register_business(p_name, p_organization_slug, p_timezone, p_sync_type, p_base_currency),
+register_business(p_name, p_organization_slug, p_timezone, p_base_currency),
 called by the sign-up page on <type>.fasolya.com, in ONE transaction. The business type comes
 from the address, never from an input (CLAUDE.md section 1).
   0. The owner first creates their Supabase Auth account and confirms its email. Business.email
@@ -5287,6 +5290,9 @@ ERROR LAYERS RULE (closed decision):
                                refuses). Why safe: the bill total is
                                recomputed at once. Example: a cashier removes a 10%
                                discount given by mistake.
+        invoice_discount       any time (owner's decision 2026-11-22). Why safe: the invoice's
+                               final_total and what is owed are recomputed at once. Example: a
+                               10% supplier discount entered by mistake is removed.
         product_img            any time; the file is deleted with it (IMAGE SYNC RULE).
                                Why safe: a photo holds no money or history.
         currency               only when it is not the base currency, all its summary totals
@@ -5879,8 +5885,16 @@ business and refuses every other one.
   bill 501. When the old PC reconnects, its bill 501 overwrites the new PC's bill 501 on the
   cloud, and its payments clash with the new PC's, so its sync gets stuck forever.
 
-Every business chooses one of two modes at registration. The mode can be
-changed at any time by the owner (see SWITCH FROM CLOUD TO HYBRID and SYNC
+CLOUD FIRST RULE (closed decision, 2026-11-22): every business starts in cloud mode. The owner
+sets everything up on the cloud first (menu, places, staff, currencies), sets the POS usernames and
+passwords (the owner's own is required, LOCAL LOGIN RULE), and only then switches to hybrid (SWITCH
+FROM CLOUD TO HYBRID) and starts using the local app.
+  Why: in hybrid mode the cloud copy is read-only (SYNC LOCK GUARD), but sign-up runs on the
+  cloud and creates the owner's staff row, the base currency and the drawer row. Example: Riva
+  signs up as hybrid; the cloud refuses to create her owner row and her sign-up fails. Starting in
+  cloud also means a new local server always starts from a full cloud copy (LOCAL START RULE).
+  (Replaced: "every business chooses one of two modes at registration".)
+The mode can be changed at any time by the owner (see SWITCH FROM CLOUD TO HYBRID and SYNC
 BARRIER below). Changing modes is a deliberate
 operation with an explicit lock, drain, and unlock — not a background
 switch.

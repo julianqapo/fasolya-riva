@@ -181,3 +181,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0007_helper_functions](migrations/0007_helper_functions.sql) — both: the internal helpers every function and trigger uses
 - [0008_triggers](migrations/0008_triggers.sql) — both: every trigger function and its triggers (guards and caches)
 - [0009_local_sync_enqueue](migrations/0009_local_sync_enqueue.sql) — local: the sync queue trigger on every synced table
+- [0010_cloud_first_invoice_discount_delete](migrations/0010_cloud_first_invoice_discount_delete.sql) — both: every business starts in cloud mode; an invoice's discount may be removed

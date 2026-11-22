@@ -239,8 +239,14 @@ Choose the least complex approach. If a requirement is unclear, ask.
 
 ### Two modes (per business, `Business.sync_type`)
 
-Chosen at sign-up. It can change later, but only through the switch steps in the design notes:
-hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO HYBRID.
+Every business starts in **cloud** mode; sign-up never asks for the mode (design notes: CLOUD FIRST
+RULE). The owner sets everything up on the cloud, sets the POS usernames and passwords, and only
+then switches to hybrid and starts using the local app. The mode changes only through the switch
+steps in the design notes: cloud → hybrid by SWITCH FROM CLOUD TO HYBRID, hybrid → cloud by the
+SYNC BARRIER.
+Why: in hybrid mode the cloud copy is read-only, so a business that started in hybrid could not
+even be created on the cloud. Example: Riva signs up as hybrid; the cloud refuses to create her
+owner row, and her sign-up fails.
 
 **Hybrid (`hybrid`) — the local database is the source of truth.**
 - The local Postgres is the only writer. The cloud is a read-only mirror (design notes: SYNC LOCK GUARD).
