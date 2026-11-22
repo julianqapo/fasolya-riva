@@ -1,9 +1,0 @@
-(Original notes. The decided rule is the IMAGE SYNC RULE in sql/RULES.md: in cloud mode
-images go straight to the cloud. If this file and sql/RULES.md disagree, ask the owner.)
-
-
-All images will be stored locally, then synced to the cloud on supabase.
-
-When the app is logged in try to find out what is not synced if the database is empty.
-
-

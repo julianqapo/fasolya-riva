@@ -1,4 +1,3 @@
-This database will be built using supabase
 
 Fee 15,000 IQD (base)
 Customer online ordering (5000)
@@ -8,43 +7,10 @@ Each newly added tablet (2500)
 Those will be the main character for this business
 Riva & Adam
 
-This app will be progressive web app, and support sending notification to the user.
-Each table will be an sql file, it will be the source of truth in the actual database. Any change goes to the sql file first, together with a new numbered migration in sql/migrations/; the migration then runs on the cloud first and on each local server when it updates. Never change a database by running queries on it by hand (CLAUDE.md section 4, SQL FIRST RULE). Development and tests use only separate development databases, never a real one (CLAUDE.md section 4, DEVELOPMENT DATABASE RULE).
-Each sql file will specify simply the purpose of the table, then it.s schema similar to my format, and below it write all the rules that applies for this table, and show all the trigger functionality and functions that include this table, and show all the relationship between this table and other tables with they id that connects them. Description enough to make any ai agent understand how this table work and to what it contributes because there might be map connected to the api.
-
-
-
-Supported business:
--restaurant
--retailors
--hotels
--doctors clinic
------
-
-
-Never assume anything if you are not sure about it.
-Each table exists on both servers, on the cloud only, or on the local server only, and is never removed. The one list: WHERE EACH TABLE EXISTS. (Replaced: an older note said every table exists on both.)
-If you must create a new table, follow my structure exactly.
-
-
-
 ------
 instructions:
 -like the senior dev who gets paged when it breaks: it reads the code your change touches, not just the diff, and checks bugs, security, real load, missing tests, speed, and what to cut. Each finding says what the code does, what goes wrong, how to fix it, and what happens if you don't.
 -runs the same checks on the whole repo. It maps the code first: entry points, how data moves, what load the project expects. Then it ranks what it finds and tells you what to fix first. The old audit only listed what to delete.
--always choose the lest complex approach top go with yet most efficient plan, do not over complicate things.
-
--------
-sync_queue
-the sync should be simple process, only one database at a time will be the writer.
--sync_type = cloud: the cloud will be the writer, nothing else is going to write to the database.
--sync_type = hybrid: the local will be the writer, and the cloud will only be a mirror of the local. Everything is queued in the exact same order and pushed to the cloud. A row the local database accepted is accepted by the cloud too, because the cloud has the same tables, constraints and rules.
-Schema: the cloud is always the same as or NEWER than a local server, never older. Every schema change runs on the cloud first; a local server that is offline or not updated yet can be behind for a while, so the cloud can have new fields the local server does not have yet. The sync is written for that case (SCHEMA DEPLOYMENT RULE, RULE 4).
-The queue's id gives the order: rows are pushed strictly in id order, so nothing is skipped and a parent row always arrives before the rows that depend on it. A push only fails for outside reasons (internet down, cloud full); it is then retried until it succeeds (RETRY RULE).
-
-LOCKDOWN APPLIES ONLY DURING A MODE SWITCH (hybrid to cloud), never in normal operation. A short internet outage with a few pending rows never locks the business. See SYNC BARRIER.
-
----
 
 MOVED (2026-11-22): everything about the database is now in sql/, the one source of truth:
   - every table (its fields, triggers and rules): its own file in sql/tables/, in its header;
@@ -53,6 +19,11 @@ MOVED (2026-11-22): everything about the database is now in sql/, the one source
   - WHERE EACH TABLE EXISTS, the one table list: sql/INDEX.md.
 What stays below is what the programs do: database connections, and the two modes (the local
 server's start, clock and login).
+Removed because they repeated other files (one copy only, so nothing drifts): the opening lines on
+Supabase, the PWA and push, the supported business types, how each sql file is written, "never
+assume", "the least complex approach" (all in CLAUDE.md), and the short sync summary (SYNC RULES and
+SYNC BARRIER in sql/RULES.md). Also deleted: customer-chat.txt and images.txt, first notes now
+covered by the CUSTOMER CHAT RULE and the IMAGE SYNC RULE in sql/RULES.md.
 
 ################################################################-------------
         Database Connections (who connects, pooling)
