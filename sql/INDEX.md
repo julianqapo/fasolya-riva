@@ -96,11 +96,74 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_request_key_begin](rpc/fn_request_key_begin.sql) — records a tap's request key, or returns the first try's result
 - [fn_request_key_finish](rpc/fn_request_key_finish.sql) — saves a function's result on its request key
 - [fn_bill_open_debt](rpc/fn_bill_open_debt.sql) — what a customer still owes on one bill
+- [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond what sign-up made (base currency lock)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
 
 ## Trigger functions (`triggers/`)
 
-_None yet._ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which table, when it fires, what it does`
+Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which table, when it fires, what it does`
+
+- [fn_add_take_money_fill_base](triggers/fn_add_take_money_fill_base.sql) — Sets a new add_take_money row's rate (today's, fn_current_rate) and base amount; the app never sends them
+- [fn_add_take_money_reverse](triggers/fn_add_take_money_reverse.sql) — A cancellation row of add_take_money copies currency, rate, staff and the rest from the original and the amounts × −1 (REVERSAL RULE)
+- [fn_block_on_lockdown](triggers/fn_block_on_lockdown.sql) — Backstop of the business lock on every synced table: every row written takes the business lock and is refused on a closed, locked or replaced business, even if a function forgot to call fn_block_on_lockdown(id_business) first
+- [fn_business_create_invoice_counter](triggers/fn_business_create_invoice_counter.sql) — At sign-up, creates the business's invoice counter at 0, so the row always exists before the first invoice (BUSINESS REGISTRATION RULE 1b)
+- [fn_business_create_owner_staff](triggers/fn_business_create_owner_staff.sql) — At sign-up, creates the owner's staff row: is_admin = true, no username yet (BUSINESS REGISTRATION RULE 1a)
+- [fn_business_create_sync_state](triggers/fn_business_create_sync_state.sql) — At sign-up, creates the business's business_sync row (BUSINESS REGISTRATION RULE 1c)
+- [fn_business_customer_block_delete](triggers/fn_business_customer_block_delete.sql) — Refuses every hard DELETE on business_customer (SOFT-DELETE RULE): bills, payments and reports point to these rows
+- [fn_business_customer_debt](triggers/fn_business_customer_debt.sql) — Keeps business_customer.debt (DEBT RULE): + a 'debt' row, − a 'debt_payment' or 'debt_write_off' row; a cancellation row undoes its original by its opposite sign
+- [fn_business_lock_type](triggers/fn_business_lock_type.sql) — A business's type never changes (trg_business_lock_type in the design notes): it picks the screens, words and address
+- [fn_business_summary_no_negative_balance](triggers/fn_business_summary_no_negative_balance.sql) — The drawer can never be lowered below 0: a refund, expense or supplier payment bigger than the cash in that currency's drawer is refused
+- [fn_business_summary_no_negative_tips](triggers/fn_business_summary_no_negative_tips.sql) — Nobody can hand out more tip money than customers left (TIP RULE)
+- [fn_business_summary_recompute](triggers/fn_business_summary_recompute.sql) — Adds one row's own change to the business's running totals (business_summary): drawer cash (cash rows only), tips, supplier debt, and customer debt on the base row
+- [fn_currency_base_only_at_signup](triggers/fn_currency_base_only_at_signup.sql) — Only the first currency of a business, saved by register_business, may be the base
+- [fn_currency_create_summaries](triggers/fn_currency_create_summaries.sql) — A new currency gets its drawer row (business_summary) and one zero row per existing supplier (business_supplier_summary), so no total is ever missing for it
+- [fn_currency_guard_delete](triggers/fn_currency_guard_delete.sql) — A currency may be deleted only when it is not the base and all its totals are 0; then its all-zero summary rows go with it (ON DELETE CASCADE)
+- [fn_currency_lock_base](triggers/fn_currency_lock_base.sql) — BASE CURRENCY NEVER CHANGES: the base row always stays the base (is_base never goes false)
+- [fn_currency_lock_fields](triggers/fn_currency_lock_fields.sql) — A currency's code and decimal places never change once anything uses it: every amount is stored in its smallest unit, so changing decimals would make $50.00 read $5,000
+- [fn_exchange_rate_history](triggers/fn_exchange_rate_history.sql) — Every rate set is appended to exchange_rate_history (the audit trail of rates)
+- [fn_expenditure_fill_base](triggers/fn_expenditure_fill_base.sql) — Sets a new expenditure row's rate (today's, fn_current_rate) and base amount; the app never sends them
+- [fn_expenditure_reverse](triggers/fn_expenditure_reverse.sql) — A cancellation row of expenditure copies currency, rate, staff and the rest from the original and the amounts × −1 (REVERSAL RULE)
+- [fn_invoice_apply_stock](triggers/fn_invoice_apply_stock.sql) — Adds or takes off one row's value on its invoice (fn_invoice_apply_stock in the design notes): A a batch saved (+) or deleted (−); B a return to the supplier (−; a cancelled return adds back); C correct_batch changed a batch's quantity or cost (the batch and each of its returns redone at the new values, each rounded on its own)
+- [fn_invoice_assign_number](triggers/fn_invoice_assign_number.sql) — The one writer of invoice numbers (INVOICE NUMBER RULE): adds 1 to the business's counter in one statement and puts the number on the new invoice, overwriting anything sent
+- [fn_invoice_lock_fields](triggers/fn_invoice_lock_fields.sql) — An invoice's supplier, currency, rate and number never change: the base totals and supplier balances were made with them and nothing recalculates them
+- [fn_invoice_recompute_amount_paid](triggers/fn_invoice_recompute_amount_paid.sql) — An invoice's amount_paid = what its payments, refunds and write-offs settled in the invoice's own currency, and amount_paid_base = that at the invoice's own rate
+- [fn_invoice_recompute_final_total](triggers/fn_invoice_recompute_final_total.sql) — An invoice's final_total = its total after its discount, and final_total_base = that at the invoice's own rate
+- [fn_invoice_set_is_paid](triggers/fn_invoice_set_is_paid.sql) — The one writer of invoice.is_paid (PAID FLAG RULE): amount_paid >= final_total, both in the invoice's currency
+- [fn_invoice_transaction_fill_base](triggers/fn_invoice_transaction_fill_base.sql) — Sets a supplier money row's rate (today's, fn_current_rate), its base amount, and how much of the invoice it settles in the invoice's currency (INVOICE SETTLEMENT RULE), with the rounding cap for the payment that settles the invoice
+- [fn_invoice_transaction_overpay](triggers/fn_invoice_transaction_overpay.sql) — Two guards on supplier money, in the invoice's currency: a row that raises what is paid may not pay more than is left (except a payment before any goods arrived, PAYING A SUPPLIER IN ADVANCE); a row that lowers it may not take paid below 0
+- [fn_invoice_transaction_reverse](triggers/fn_invoice_transaction_reverse.sql) — A cancellation row of a supplier money row copies type, supplier, invoice, currency, rate, method and staff from the original, and every amount × −1 (REVERSAL RULE)
+- [fn_order_status_update_cache](triggers/fn_order_status_update_cache.sql) — customer_order_tracking.status is the latest order_status step; this is its one writer
+- [fn_order_status_validate_transition](triggers/fn_order_status_validate_transition.sql) — Only the next valid step of a delivery or takeaway order is accepted (CUSTOMER ORDER TRACKING STATUS RULES): preparing first, then done, then shipping → delivered (delivery) or picked_up (takeaway); cancelled only from preparing or done
+- [fn_product_apply_item_left](triggers/fn_product_apply_item_left.sql) — Keeps product.item_left = the sum of its batches' item_left by adding each batch's change, so it costs the same with 3 batches or 3,000 and a product with no batch stays 0
+- [fn_product_finish_apply_movement](triggers/fn_product_finish_apply_movement.sql) — Keeps a batch's item_left = quantity − its movements after every movement, and refuses one that would leave the batch below zero, whichever function made it
+- [fn_product_finish_block_delete](triggers/fn_product_finish_block_delete.sql) — A batch may be deleted only while nothing has moved from it (a typing mistake)
+- [fn_product_finish_init_item_left](triggers/fn_product_finish_init_item_left.sql) — A new batch starts with all its units left; when correct_batch changes the quantity, what is left becomes the new quantity minus what already left the batch
+- [fn_product_finish_lock_fields](triggers/fn_product_finish_lock_fields.sql) — A saved batch's product, source and invoice never change; its quantity and cost change only inside correct_batch (app.correct_batch = 'on' for that transaction), whose triggers recompute what is left, the cost in base and the invoice
+- [fn_product_finish_movement_reverse](triggers/fn_product_finish_movement_reverse.sql) — A reversal movement gets its batch, type and quantity (× −1) from the original, never from the app
+- [fn_product_finish_set_cost_base](triggers/fn_product_finish_set_cost_base.sql) — A batch's cost per unit in the base currency: a purchase at its invoice's saved rate, a production batch as typed (already base)
+- [fn_product_img_cap](triggers/fn_product_img_cap.sql) — At most 3 photos per product
+- [fn_product_lock_fields](triggers/fn_product_lock_fields.sql) — A product's unit and prepared / finished flag never change once it has a batch, a prep cost or a sale: every quantity is in its unit, and the flag decides whether a sale takes stock
+- [fn_product_price_history](triggers/fn_product_price_history.sql) — Every price set is appended to product_price_history
+- [fn_raise_immutable](triggers/fn_raise_immutable.sql) — Refuses every UPDATE and DELETE on the nine append-only tables
+- [fn_reservation_apply_line](triggers/fn_reservation_apply_line.sql) — Adds a new line to its bill's total, profit, final_total and final_profit, takes a cancelled line off again by exactly the same rounded amount, and fixes only the profit when correct_batch changes an active line's cost
+- [fn_reservation_block_delete](triggers/fn_reservation_block_delete.sql) — Refuses every hard DELETE on reservation (SOFT-DELETE RULE): bills, payments and reports point to these rows
+- [fn_reservation_block_orphan_children](triggers/fn_reservation_block_orphan_children.sql) — Second guard against deleting a bill (kept separate, so disabling one trigger does not disable both): refuses when any line or money row points to it
+- [fn_reservation_check_balance](triggers/fn_reservation_check_balance.sql) — CLOSED BILL BALANCE RULE, checked once at the end of the transaction (a correction passes through unbalanced moments): a closed bill's paid equals its final_total, and no bill ends an action with paid below 0
+- [fn_reservation_order_block_delete](triggers/fn_reservation_order_block_delete.sql) — Refuses every hard DELETE on reservation_order (SOFT-DELETE RULE): bills, payments and reports point to these rows
+- [fn_reservation_order_block_undelete](triggers/fn_reservation_order_block_undelete.sql) — A cancelled line never changes again: not un-cancelled, and "put back" never turns into "wasted" afterwards (no stock would move)
+- [fn_reservation_order_lock_fields](triggers/fn_reservation_order_lock_fields.sql) — A saved line's bill, product, quantity, prices and batch never change: totals and stock were made when it was added
+- [fn_reservation_order_soft_delete](triggers/fn_reservation_order_soft_delete.sql) — Cancelling a line (is_deleted false → true): locks the bill, refuses a split child cancelled on its own, cancels a parent's children first, reverses the line's sold movements so the stock goes back, and for a wasted line records the same quantity as damaged on the same batch (WASTED LINE RULE)
+- [fn_reservation_recompute_discount](triggers/fn_reservation_recompute_discount.sql) — When a bill's discount is added, changed or removed, recomputes final_total and final_profit from the stored total and cost
+- [fn_reservation_recompute_paid](triggers/fn_reservation_recompute_paid.sql) — Keeps reservation.paid = the bill's 'payment', 'refund', 'write_off' and 'debt' rows (base currency, cancellations included)
+- [fn_reservation_set_is_paid](triggers/fn_reservation_set_is_paid.sql) — The one writer of reservation.is_paid (PAID FLAG RULE): final_total − paid <= 0
+- [fn_reservation_transaction_fill_base](triggers/fn_reservation_transaction_fill_base.sql) — Sets a bill money row's rate (today's, fn_current_rate) and base amount, with the rounding caps for the payment that settles a bill and the debt payment that settles a bill's debt
+- [fn_reservation_transaction_overpay_debt](triggers/fn_reservation_transaction_overpay_debt.sql) — A debt payment or a forgiven debt can never be more than is still owed on its bill (BILL DEBT RULE)
+- [fn_reservation_transaction_reverse](triggers/fn_reservation_transaction_reverse.sql) — A cancellation row of a bill money row copies everything from the original (type, bill, customer, currency, rate, method, change link, staff) and both amounts × −1 (REVERSAL RULE)
+- [fn_staff_admin_insert](triggers/fn_staff_admin_insert.sql) — An owner row (is_admin = true) can only be the first staff row of a business, the one registration creates (OWNER ROW RULE)
+- [fn_staff_admin_update](triggers/fn_staff_admin_update.sql) — is_admin never changes, and the owner's row is never suspended or removed (OWNER ROW RULE)
+- [fn_supplier_create_business_supplier_summary](triggers/fn_supplier_create_business_supplier_summary.sql) — A new supplier gets one zero summary row per currency of the business
+- [fn_supplier_summary_recompute](triggers/fn_supplier_summary_recompute.sql) — Keeps what is owed to a supplier in one currency (business_supplier_summary) equal to the sum of its invoices' final_total − amount_paid, and the same at each invoice's own rate
+- [fn_sync_enqueue](triggers/fn_sync_enqueue.sql) — Hybrid mode: every change to a synced table on the local server adds a new sync_queue row with the full row, in the same transaction, so it reaches the cloud in commit order (SYNC RULES, NO COALESCING RULE)
 
 ## Migrations (`migrations/`)
 
@@ -116,3 +179,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0005_cloud_only_tables](migrations/0005_cloud_only_tables.sql) — cloud: customers, contacts, locations, joins, waiting app orders, chat, blocks, push subscriptions
 - [0006_local_only_tables](migrations/0006_local_only_tables.sql) — local: sync_queue
 - [0007_helper_functions](migrations/0007_helper_functions.sql) — both: the internal helpers every function and trigger uses
+- [0008_triggers](migrations/0008_triggers.sql) — both: every trigger function and its triggers (guards and caches)
+- [0009_local_sync_enqueue](migrations/0009_local_sync_enqueue.sql) — local: the sync queue trigger on every synced table

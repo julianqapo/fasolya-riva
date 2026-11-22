@@ -1,0 +1,31 @@
+-- fn_expenditure_fill_base() RETURNS trigger
+--
+-- RUNS ON:  both
+-- PURPOSE:  Sets a new expenditure row's rate (today's, fn_current_rate) and base amount; the app never sends them.
+-- KIND:     COMPUTE
+-- ATTACHED: trg_expenditure_fill_base BEFORE INSERT ON expenditure FOR EACH ROW WHEN (NEW.id_reversed_transaction IS NULL)
+-- TABLES:   business (lock), currency, exchange_rate (read)
+-- LOCKS:    the business row FOR KEY SHARE; the rate FOR SHARE
+-- ERRORS:   NOT_FOUND, RATE_MISSING.
+
+CREATE FUNCTION public.fn_expenditure_fill_base()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE v_pay_dec integer; v_base_dec integer;
+BEGIN
+  PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
+  NEW.exchange_rate := public.fn_current_rate(NEW.id_business, NEW.id_currency);
+  SELECT ci.decimal_places, cb.decimal_places INTO v_pay_dec, v_base_dec
+    FROM public.currency ci JOIN public.currency cb ON cb.id_business = ci.id_business AND cb.is_base
+   WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
+  NEW.amount_in_base_currency := public.fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);
+  RETURN NEW;
+END
+$$;
+ALTER FUNCTION public.fn_expenditure_fill_base() OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_expenditure_fill_base() FROM PUBLIC;
+
+CREATE TRIGGER trg_expenditure_fill_base BEFORE INSERT ON public.expenditure
+  FOR EACH ROW WHEN (NEW.id_reversed_transaction IS NULL) EXECUTE FUNCTION public.fn_expenditure_fill_base();
