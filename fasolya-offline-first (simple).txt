@@ -662,6 +662,8 @@ WRITE-FLOW RULE:
                                     holds every permission).
                                   - The caller may give or take away ONLY a permission they hold
                                     themselves. Any other → PERMISSION_NOT_HELD, nothing saved.
+                                    'grant_permissions' is a permission like any other: whoever
+                                    holds it may give it on too.
                                   - This applies to the caller's own row too: giving themselves a
                                     permission they already hold changes nothing, so nobody can
                                     ever give themselves something new.
