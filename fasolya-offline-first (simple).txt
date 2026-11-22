@@ -475,7 +475,7 @@ WRITE-FLOW RULE:
                               → opens a bill (Reservation) for a table, room or counter spot,
                                 or with id_place NULL for a bill with no place (takeaway, a
                                 retailer's checkout). Refuses a place that is removed or
-                                'not_available'. If the place already has an open bill, it
+                                'not_available' (PLACE_UNAVAILABLE). If the place already has an open bill, it
                                 returns that bill instead of opening a second one: INSERT ...
                                 ON CONFLICT on Reservation's one-open-bill-per-place rule DO
                                 NOTHING, then it reads the open bill. So two waiters opening
@@ -489,14 +489,24 @@ WRITE-FLOW RULE:
                                 the one-bill-per-booking rule DO NOTHING, and reads that bill. A
                                 "Try again" or a second tablet lands on the same bill. The
                                 deposit is then record_payment on it.
-    mark_booking_arrived(id_booking)
+    mark_booking_arrived(id_booking, id_place)
                               → locks the booking, then its deposit bill if it has one (LOCK
                                 BEFORE READ order). Compare-and-set: UPDATE booking SET status =
                                 'arrived', arrived_at = now() WHERE status = 'pending' (0 rows:
                                 BOOKING_NOT_PENDING). With a deposit bill still open: sets its
-                                id_place = booking.id_place; refused (PLACE_TAKEN) if that place
-                                already has another open bill (the one-open-bill-per-place rule),
-                                so staff close or move the earlier guests first. Returns the bill.
+                                id_place = the place staff picked (the screen starts on
+                                booking.id_place; staff pick another one when it cannot be used).
+                                Refused, nothing saved: a place that is removed or
+                                'not_available' (PLACE_UNAVAILABLE, the same check as open_bill),
+                                or that already has another open bill (PLACE_TAKEN, the
+                                one-open-bill-per-place rule), so staff close or move the earlier
+                                guests first or pick another place. Returns the bill.
+                                Why the place is picked at arrival: a room booked on Monday can
+                                be closed for repairs by Friday. Example: a guest booked room 12
+                                with a 100,000 deposit; room 12 is 'not_available' on Friday; the
+                                deposit bill was put on room 12 anyway, and staff had no way to
+                                seat the guest in another room. (Replaced: it always used
+                                booking.id_place, unchecked.)
                                 Without a deposit bill: staff open one with open_bill as usual.
     cancel_booking(id_booking, status, note)
                               → status 'cancelled' or 'no_show'. Locks the booking, then its
@@ -5024,7 +5034,8 @@ ERROR LAYERS RULE (closed decision):
   COST_MISSING (a prepared product with no cost row; all three from place_order_line),
   BOOKING_NOT_PENDING (the booking already arrived, was cancelled or was a no-show),
   BOOKING_BILL_OPEN (cancel_booking while its deposit bill is still open), PLACE_TAKEN
-  (mark_booking_arrived: the booked table or room still has another open bill),
+  (mark_booking_arrived: the chosen table or room still has another open bill), PLACE_UNAVAILABLE
+  (open_bill or mark_booking_arrived: the table or room is removed or not available),
   BATCH_TOO_SMALL (correct_batch: the new quantity is smaller than what already left the
   batch), BATCH_BUSY (correct_batch: a sale used the batch at the same second; try again),
   BATCH_LOCKED and INVOICE_LOCKED (a saved batch's or invoice's fixed fields), CURRENCY_LOCKED
@@ -7022,7 +7033,7 @@ RULE 2: booking NEVER has id_reservation. The link goes one way only, from
 RULE 3: When a booked customer arrives:
         - no deposit: staff open a normal bill (open_bill) and mark the
           booking 'arrived' (mark_booking_arrived);
-        - with a deposit: mark_booking_arrived puts the booking's place on the
+        - with a deposit: mark_booking_arrived puts the place staff pick (the booked one first) on the
           deposit bill; that bill becomes the guest's normal bill.
 
 RULE 4: Child tables (reservation_order, reservation_transaction,
@@ -7041,7 +7052,7 @@ a clinic visit, a restaurant event) is a normal payment on the guest's bill, ope
     or room looks taken before the guest arrives), order_type 'on_site'. The deposit is
     then a normal record_payment on it (an open bill may be paid more than its total,
     OPEN BILL RULE).
-  - Arrival (mark_booking_arrived): the bill gets the booking's place, and the stay,
+  - Arrival (mark_booking_arrived): the bill gets the place staff pick (the booked one first), and the stay,
     dishes or visit are added to it as usual. Checkout asks only for what is left.
   - Cancelled or no-show: the booking cannot be marked so while its bill is open
     (BOOKING_BILL_OPEN). Staff first settle the bill: give the deposit back (close_bill
