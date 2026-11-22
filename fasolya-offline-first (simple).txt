@@ -2420,10 +2420,20 @@ Status rules:
                              - only the customer who ordered (id_customer = auth.uid());
                              - cancels ALL lines of that checkout (same order_group) together,
                                in one statement: UPDATE ... SET status = 'cancelled'
-                               WHERE order_group = p_order_group AND id_customer = auth.uid()
-                               AND status = 'pending';
+                               WHERE id_business = p_id_business AND order_group = p_order_group
+                               AND id_customer = auth.uid() AND status = 'pending'
+                               AND id_customer_gifter IS NULL;
                              - a gift wish can be cancelled the same way, but only while nobody
-                               has gifted it (id_customer_gifter IS NULL).
+                               has gifted it (id_customer_gifter IS NULL, in the same statement).
+                               0 rows changed: if the wish is still 'pending' with a gifter, the
+                               customer sees "It was already gifted and can't be cancelled";
+                               otherwise "This order can no longer be cancelled" (approved,
+                               rejected or expired already).
+                             Why the gifter condition in the statement: without it the UPDATE
+                             tried to cancel a gifted wish, the table's CHECK refused it, and the
+                             customer saw only "Something went wrong". Example: Omar gifts Sara's
+                             cake, then Sara taps Cancel. Why id_business: every write filters by
+                             it (BUSINESS ISOLATION RULE), even where the group number is unique.
                            Why: an order the customer no longer wants must not be cooked and
                            billed. After approval the customer calls the restaurant instead
                            (cancel_online_order, staff only).
