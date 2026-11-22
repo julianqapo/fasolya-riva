@@ -651,7 +651,19 @@ WRITE-FLOW RULE:
                                 password is stored only as password_hash (bcrypt), and in cloud
                                 mode the Supabase Auth account is set in the same step. Never takes
                                 is_admin; the owner's row cannot be suspended or removed
-                                (OWNER ROW RULE, ADMIN_LOCKED). Staff permission, Log row.
+                                (OWNER ROW RULE, ADMIN_LOCKED). When the username changes, the
+                                Supabase login ({username}@{organization_slug}.invalid) is changed
+                                in the same step, like the password, so the login still finds
+                                this staff row by slug + username (owner's decision 2026-11-22:
+                                no separate link field). Log row.
+                                OWNER ONLY (closed decision, 2026-11-22): only the owner
+                                (is_admin = true) may call add_staff or update_staff; no
+                                permission allows it, and anyone else gets NO_PERMISSION, nothing
+                                saved.
+                                Why: adding, suspending or removing a person decides who can act
+                                in the business at all. Example: a cashier who could add staff
+                                creates a second login for himself; when the owner removes his
+                                own login, he keeps working with the second one.
     set_staff_permission(id_staff, id_access_list, is_active)
                               → gives (is_active = true) or takes away (false) one permission:
                                 switches the one access_permission row of that staff member and
@@ -1794,9 +1806,9 @@ owner and staff with permissions, owner's decision 2026-11-21.)
   The staff functions (add_staff, update_staff, set_staff_permission, in the required functions
   list) never take is_admin, and set_staff_permission gives or takes away only a permission the
   caller holds themselves (GRANT LIMIT RULE).
-  Why: "is_admin is set only at sign-up" was a sentence, not a rule the database kept. Example:
-  the owner lets Karim, a shift leader, edit staff; an edit screen built with every field lets
-  him tick is_admin on his own row and take the owner's powers, or suspend the owner's row so
+  Why: "is_admin is set only at sign-up" was a sentence, not a rule the database kept, and the
+  triggers hold even if a function has a bug. Example: with a buggy staff function or an edit
+  screen built with every field, Karim could tick is_admin on his own row and take the owner's powers, or suspend the owner's row so
   the owner is refused on every action (STAFF STILL ACTIVE RULE); or he gives himself
   'write_off_bill'.
 
