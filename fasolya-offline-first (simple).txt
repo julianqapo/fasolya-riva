@@ -47,7 +47,7 @@ LOCKDOWN APPLIES ONLY DURING A MODE SWITCH (hybrid to cloud), never in normal op
 ---
 
 MOVED (2026-11-22): everything about the database is now in sql/, the one source of truth:
-  - every table (its fields, triggers and rules): its own file in sql/tables/, under DESIGN NOTES;
+  - every table (its fields, triggers and rules): its own file in sql/tables/, in its header;
   - the shared database rules (CURRENCY RULE through SPLIT-PRINTING RULE, the sync and
     mode-switch rules, the nightly jobs, errors, RLS): sql/RULES.md;
   - WHERE EACH TABLE EXISTS, the one table list: sql/INDEX.md.

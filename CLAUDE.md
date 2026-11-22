@@ -83,7 +83,7 @@ Reference notes that already exist (read when the task touches their area):
 - `fasolya-offline-first (simple).txt` — the design notes. Since 2026-11-22 they hold only what the
   programs do (database connections, the local server's start, clock and login in the two modes).
   Everything about the database was moved word for word into `sql/` (section 4): each table's
-  text into its `sql/tables/` file (under DESIGN NOTES), the shared rules into `sql/RULES.md`, and
+  text into its `sql/tables/` file (in its header, word for word), the shared rules into `sql/RULES.md`, and
   WHERE EACH TABLE EXISTS into `sql/INDEX.md`. Why: two copies of a rule drift apart; `sql/` is
   the one place a database rule is written.
 

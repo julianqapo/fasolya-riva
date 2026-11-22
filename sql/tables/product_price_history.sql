@@ -12,13 +12,15 @@
 -- RELATIONSHIPS:
 --   product(id_business, id) → product_price_history(id_business, id_product)   (one-to-many)
 --   staff(id_business, id) → product_price_history(id_business, id_staff)
--- FIELDS:
+-- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id           (bigint) row number
 --   id_business  (bigint) the business
 --   id_product   (bigint) the product
---   price        (bigint) the price that was set, base currency
---   id_staff     (bigint) who set it; NULL for a system change
---   changed_at   (timestamptz)
+--   -price (BASE currency, smallest unit. 0 or more: a copy of product_price.price)
+--     Type: bigint.
+--   -id_staff (nullable. who changed it; NULL for system-triggered changes)
+--     Type: bigint.
+--   -changed_at (timestamp)
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
 --   trg_product_price_history_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
@@ -27,28 +29,14 @@
 --   trg_product_price_history_immutable  BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
 -- FUNCTIONS:     triggers/fn_product_price_history.sql (the only writer)
 -- RULES:
---   Append-only (fn_raise_immutable). CHECK price >= 0, the same as product_price.
-
--- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
--- only place they are written; the header above is the short summary of the same table.
--- Each line below starts with '--|'.
---| product_price_history (immutable log, append-only, never edited or deleted):   (DEFINED IN sql/tables/product_price_history.sql)
---| -id
---| -id_business
---| -id_product
---| -price (BASE currency, smallest unit. 0 or more: a copy of product_price.price)
---| -id_staff (nullable. who changed it; NULL for system-triggered changes)
---| -changed_at (timestamp)
---|
---| PRIMARY KEY (id_business, id)
---| CHECK (price >= 0)   -- same rule as product_price, so the history can never hold what the price cannot
---|
---| UPDATE and DELETE are blocked by trg_product_price_history_immutable → fn_raise_immutable.
---|
---| Trigger on product_price (INSERT or UPDATE):
---|   INSERT INTO product_price_history (id_business, id_product, price, id_staff, changed_at)
---|   VALUES (NEW.id_business, NEW.id_product, NEW.price, NEW.updated_by_staff, now())
---|
+--   PRIMARY KEY (id_business, id)
+--   CHECK (price >= 0)   -- same rule as product_price, so the history can never hold what the price cannot
+--
+--   UPDATE and DELETE are blocked by trg_product_price_history_immutable → fn_raise_immutable.
+--
+--   Trigger on product_price (INSERT or UPDATE):
+--     INSERT INTO product_price_history (id_business, id_product, price, id_staff, changed_at)
+--     VALUES (NEW.id_business, NEW.id_product, NEW.price, NEW.updated_by_staff, now())
 
 CREATE TABLE public.product_price_history (
   id          bigserial   NOT NULL,

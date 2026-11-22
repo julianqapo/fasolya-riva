@@ -11,17 +11,25 @@
 -- USED BY:       the staff page that sets permissions (set_staff_permission); fn_staff_login and fn_has_permission
 --                in every staff function.
 -- RELATIONSHIPS: access_list.id → access_permission.id_access_list (one-to-many)
--- FIELDS:
+-- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id    (bigint) fixed number per permission, the same on every server
---   code  (varchar(50)) the fixed name the permission check uses, e.g. 'write_off_bill'
---   name  (jsonb) the name shown on screen, in the four app languages {en, ar, syr, ku}
+--   -code (varchar(50), NOT NULL, UNIQUE. The fixed name the permission check uses, e.g.
+--          'write_off_bill'. The full list is the seed in sql/tables/access_list.sql.)
+--     Why a code: the check must not depend on a translated name, and an id can differ
+--     between servers.
+--   -name #json type, because it will contain multiple languages {en, ar, syr, ku}
+--     Every multi-language name field (access_list, Menu, Product, product_prep, ...) uses
+--     exactly these four keys, the same codes as the app's translation files (CLAUDE.md:
+--     English en, Arabic ar, Syriac syr, Kurdish Sorani ku). Why: an older version used
+--     {ar, en, kr}, which had no Syriac and a Kurdish code the app does not use, so those
+--     names would show blank in two languages.
+--     Type: jsonb.
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/fn_staff_login.sql and rpc/fn_has_permission.sql (read code), set_staff_permission (reads id)
 -- RULES:
 --   Seeded by migration with FIXED ids, never by the app. Why fixed: access_permission is synced
 --     and points to these ids; if a server had numbered the list differently, a permission given
 --     as "take_payment" on one server would mean another permission on the other.
---   UNIQUE (code): the check finds exactly one row.
 --   CHECK name has the four language keys. Why: a missing key shows a blank name in that language.
 --   Permissions and what each allows (each function's sql/rpc/ file says which one it needs):
 --     take_orders        open a bill, add order lines, bookings
@@ -49,26 +57,11 @@
 --   Owner only, never a permission: add, suspend or remove staff; currencies and exchange rates;
 --     closing the business; approving a local server; switching modes.
 --   The syr and ku names below are first drafts and must be checked by a native speaker.
-
--- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
--- only place they are written; the header above is the short summary of the same table.
--- Each line below starts with '--|'.
---| access_list:   (DEFINED IN sql/tables/access_list.sql, with the full permission list)
---| -id
---| -code (varchar(50), NOT NULL, UNIQUE. The fixed name the permission check uses, e.g.
---|        'write_off_bill'. The full list is the seed in sql/tables/access_list.sql.)
---|   -- Why a code: the check must not depend on a translated name, and an id can differ
---|   -- between servers.
---| -name #json type, because it will contain multiple languages {en, ar, syr, ku}
---|   -- Every multi-language name field (access_list, Menu, Product, product_prep, ...) uses
---|   -- exactly these four keys, the same codes as the app's translation files (CLAUDE.md:
---|   -- English en, Arabic ar, Syriac syr, Kurdish Sorani ku). Why: an older version used
---|   -- {ar, en, kr}, which had no Syriac and a Kurdish code the app does not use, so those
---|   -- names would show blank in two languages.
---| PRIMARY KEY (id)
---|
---| create a function that will check permission if the user staff have the right permission, it will return true, and allow the action, otherwise, raise an error to block that action.
---| the function will take one input (section_trying_to_access), and it will search in (access_permission) to find out if the user has that permision or not. Missing permission → DETAIL code NO_PERMISSION, nothing saved.
+--   access_list:   (DEFINED IN sql/tables/access_list.sql, with the full permission list)
+--   PRIMARY KEY (id)
+--
+--   create a function that will check permission if the user staff have the right permission, it will return true, and allow the action, otherwise, raise an error to block that action.
+--   the function will take one input (section_trying_to_access), and it will search in (access_permission) to find out if the user has that permision or not. Missing permission → DETAIL code NO_PERMISSION, nothing saved.
 
 CREATE TABLE public.access_list (
   id   bigint      NOT NULL,

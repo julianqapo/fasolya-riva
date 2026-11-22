@@ -11,11 +11,12 @@
 --                local server's print worker.
 -- RELATIONSHIPS:
 --   menu(id_business, id) → menu_printer(id_business, id_menu)   (one-to-many)
--- FIELDS:
+-- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id            (bigint) row number
 --   id_business   (bigint) the business
 --   id_menu       (bigint) the section
---   printer_name  (varchar(200)) the name the local server uses for the printer
+--   -printer_name (some value to identify the printer, so it prints everything to that section)
+--     Type: varchar(200).
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
 --   trg_menu_printer_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
@@ -25,18 +26,7 @@
 -- RULES:
 --   UNIQUE (id_business, id_menu, printer_name): the same printer is not mapped twice to a section.
 --   May be hard-deleted any time (SOFT-DELETE RULE). Why safe: nothing points to it.
-
--- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
--- only place they are written; the header above is the short summary of the same table.
--- Each line below starts with '--|'.
---| menu_printer:   (DEFINED IN sql/tables/menu_printer.sql)
---| -id
---| -id_business
---| -id_menu
---| -printer_name (some value to identify the printer, so it prints everything to that section)
---|
---|
---| PRIMARY KEY (id_business, id)
+--   PRIMARY KEY (id_business, id)
 
 CREATE TABLE public.menu_printer (
   id           bigserial    NOT NULL,

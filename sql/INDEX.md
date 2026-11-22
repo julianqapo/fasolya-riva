@@ -6,7 +6,7 @@ Start a new file by copying the `_template.sql` in the same folder.
 
 - [RULES.md](RULES.md) — the database rules shared by many tables, functions and triggers, with their
   why and examples (CURRENCY RULE, LOCK BEFORE READ RULE, the sync and mode-switch rules, the nightly
-  jobs, ...). A table's own rules are in its `tables/` file, under DESIGN NOTES.
+  jobs, ...). A table's own rules are in its `tables/` file's header.
 
 ## Where each table exists
 
@@ -387,7 +387,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_business_create_sync_state](triggers/fn_business_create_sync_state.sql) — At sign-up, creates the business's business_sync row (BUSINESS REGISTRATION RULE 1c)
 - [fn_business_customer_block_delete](triggers/fn_business_customer_block_delete.sql) — Refuses every hard DELETE on business_customer (SOFT-DELETE RULE): bills, payments and reports point to these rows
 - [fn_business_customer_debt](triggers/fn_business_customer_debt.sql) — Keeps business_customer.debt (DEBT RULE): + a 'debt' row, − a 'debt_payment' or 'debt_write_off' row; a cancellation row undoes its original by its opposite sign
-- [fn_business_lock_type](triggers/fn_business_lock_type.sql) — A business's type never changes (tables/business.sql, DESIGN NOTES): it picks the screens, words and address
+- [fn_business_lock_type](triggers/fn_business_lock_type.sql) — A business's type never changes (tables/business.sql, RULES): it picks the screens, words and address
 - [fn_business_summary_no_negative_balance](triggers/fn_business_summary_no_negative_balance.sql) — The drawer can never be lowered below 0: a refund, expense or supplier payment bigger than the cash in that currency's drawer is refused
 - [fn_business_summary_no_negative_tips](triggers/fn_business_summary_no_negative_tips.sql) — Nobody can hand out more tip money than customers left (TIP RULE)
 - [fn_business_summary_recompute](triggers/fn_business_summary_recompute.sql) — Adds one row's own change to the business's running totals (business_summary): drawer cash (cash rows only), tips, supplier debt, and customer debt on the base row
@@ -399,7 +399,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_exchange_rate_history](triggers/fn_exchange_rate_history.sql) — Every rate set is appended to exchange_rate_history (the audit trail of rates)
 - [fn_expenditure_fill_base](triggers/fn_expenditure_fill_base.sql) — Sets a new expenditure row's rate (today's, fn_current_rate) and base amount; the app never sends them
 - [fn_expenditure_reverse](triggers/fn_expenditure_reverse.sql) — A cancellation row of expenditure copies currency, rate, staff and the rest from the original and the amounts × −1 (REVERSAL RULE)
-- [fn_invoice_apply_stock](triggers/fn_invoice_apply_stock.sql) — Adds or takes off one row's value on its invoice (tables/invoice.sql, DESIGN NOTES): A a batch saved (+) or deleted (−); B a return to the supplier (−; a cancelled return adds back); C correct_batch changed a batch's quantity or cost (the batch and each of its returns redone at the new values, each rounded on its own)
+- [fn_invoice_apply_stock](triggers/fn_invoice_apply_stock.sql) — Adds or takes off one row's value on its invoice (tables/invoice.sql, RULES): A a batch saved (+) or deleted (−); B a return to the supplier (−; a cancelled return adds back); C correct_batch changed a batch's quantity or cost (the batch and each of its returns redone at the new values, each rounded on its own)
 - [fn_invoice_assign_number](triggers/fn_invoice_assign_number.sql) — The one writer of invoice numbers (INVOICE NUMBER RULE): adds 1 to the business's counter in one statement and puts the number on the new invoice, overwriting anything sent
 - [fn_invoice_lock_fields](triggers/fn_invoice_lock_fields.sql) — An invoice's supplier, currency, rate and number never change: the base totals and supplier balances were made with them and nothing recalculates them
 - [fn_invoice_recompute_amount_paid](triggers/fn_invoice_recompute_amount_paid.sql) — An invoice's amount_paid = what its payments, refunds and write-offs settled in the invoice's own currency, and amount_paid_base = that at the invoice's own rate

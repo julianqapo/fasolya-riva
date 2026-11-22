@@ -14,12 +14,13 @@
 -- RELATIONSHIPS:
 --   menu(id_business, id) → product(id_business, id_menu), menu_printer(id_business, id_menu),
 --     reservation_order(id_business, id_menu)   (one-to-many)
--- FIELDS:
+-- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id           (bigint) row number
 --   id_business  (bigint) the business
---   name         (jsonb) {en, ar, syr, ku}
---   is_deleted   (boolean) true = removed; products and old lines still point to it
---   deleted_at   (timestamptz)
+--   -name (JSONB {en, ar, syr, ku})   -- e.g. {"en": "Kitchen", "ar": "المطبخ", "syr": "…", "ku": "چێشتخانە"}
+--   -is_deleted (boolean, NOT NULL, default false. SOFT-DELETE RULE: products and old order lines
+--               (reservation_order.id_menu) still point to a removed section.)
+--   -deleted_at (timestamp, nullable. filled when is_deleted → true)
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
 --   trg_menu_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
@@ -29,23 +30,9 @@
 -- RULES:
 --   CHECK name has the four language keys.
 --   CHECK deleted_at set exactly when is_deleted.
---   Never hard-deleted (SOFT-DELETE RULE).
-
--- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
--- only place they are written; the header above is the short summary of the same table.
--- Each line below starts with '--|'.
---| # business menu, for example the restaurant will have (kitchen, bar, ...etc) each one will have its own printer to print the receipts
---| Menu:   (DEFINED IN sql/tables/menu.sql)
---| -id
---| -id_business
---| -name (JSONB {en, ar, syr, ku})   -- e.g. {"en": "Kitchen", "ar": "المطبخ", "syr": "…", "ku": "چێشتخانە"}
---| -is_deleted (boolean, NOT NULL, default false. SOFT-DELETE RULE: products and old order lines
---|             (reservation_order.id_menu) still point to a removed section.)
---| -deleted_at (timestamp, nullable. filled when is_deleted → true)
---|
---| PRIMARY KEY (id_business, id)
---|
---|
+--   # business menu, for example the restaurant will have (kitchen, bar, ...etc) each one will have its own printer to print the receipts
+--
+--   PRIMARY KEY (id_business, id)
 
 CREATE TABLE public.menu (
   id          bigserial   NOT NULL,

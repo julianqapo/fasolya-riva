@@ -19,17 +19,24 @@
 --                'manage_customers'); close_bill (debt), record_debt_payment, write_off_debt.
 -- RELATIONSHIPS:
 --   business_customer(id_business, id) → reservation_transaction(id_business, id_business_customer)
--- FIELDS:
+-- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id            (bigint) row number
 --   id_business   (bigint) the business
 --   name          (varchar(200)) as staff typed it
---   phone_number  (varchar(30)) optional
---   id_customer   (uuid) the app account, if any; NO FOREIGN KEY (CUSTOMER ID RULE)
+--   -phone_number (nullable)
+--     Type: varchar(30).
+--   -id_customer (uuid, nullable. Customer.id, fill it only if this person has a registered account. NO FOREIGN KEY, see CUSTOMER ID RULE. A debt on a row with id_customer set is allowed only on a bill that customer joined (DEBT FROM JOIN RULE).)
+--     Nullable: most people who take debt have no app account; only name / phone are known.
+--     No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 --   note          (text)
---   debt          (bigint) base currency: what this person owes; written only by fn_business_customer_debt
+--   -debt (bigint cache, BASE currency, NOT NULL, default 0, CHECK (debt >= 0). What this customer
+--          owes in total. Written ONLY by fn_business_customer_debt (DEBT RULE); the app and the
+--          functions never write it. The nightly reconcile_business_summary recounts it.)
 --   is_active     (boolean) false = no new debt
---   is_deleted    (boolean) true = removed (only when the debt is 0, CUSTOMER_HAS_DEBT)
---   deleted_at    (timestamptz)
+--   -is_deleted (boolean, NOT NULL, default false. Soft-delete per SOFT-DELETE RULE.
+--               Kept as soft delete so debt history keeps pointing at the row.)
+--     Only when the debt is 0 (CUSTOMER_HAS_DEBT).
+--   -deleted_at (timestamp, nullable. Stamped when is_deleted → true.)
 --   created_at    (timestamptz)
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
@@ -41,60 +48,34 @@
 --                rpc/close_bill.sql, rpc/record_debt_payment.sql, rpc/write_off_debt.sql,
 --                triggers/fn_business_customer_debt.sql
 -- RULES:
---   CHECK debt >= 0: nobody owes less than nothing.
 --   UNIQUE (id_business, id_customer) and (id_business, phone_number) WHERE NOT is_deleted: one
 --     active row per person, so debts are not split over duplicates.
 --   CHECK deleted_at set exactly when is_deleted; a removed person cannot be active.
---   Never hard-deleted (debt history points to it).
-
--- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
--- only place they are written; the header above is the short summary of the same table.
--- Each line below starts with '--|'.
---| # to solve the problem when it's a debt for non-registered customer.
---| business_customer:   (DEFINED IN sql/tables/business_customer.sql)
---|
---| -id
---| -id_business
---| -name
---| -phone_number (nullable)
---| -id_customer (uuid, nullable. Customer.id, fill it only if this person has a registered account. NO FOREIGN KEY, see CUSTOMER ID RULE. A debt on a row with id_customer set is allowed only on a bill that customer joined (DEBT FROM JOIN RULE).)
---|   -- Nullable: most people who take debt have no app account; only name / phone are known.
---|   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
---| -note
---| -debt (bigint cache, BASE currency, NOT NULL, default 0, CHECK (debt >= 0). What this customer
---|        owes in total. Written ONLY by fn_business_customer_debt (DEBT RULE); the app and the
---|        functions never write it. The nightly reconcile_business_summary recounts it.)
---| -is_active
---| -is_deleted (boolean, NOT NULL, default false. Soft-delete per SOFT-DELETE RULE.
---|             Kept as soft delete so debt history keeps pointing at the row.)
---| -deleted_at (timestamp, nullable. Stamped when is_deleted → true.)
---| -created_at
---|
---| PRIMARY KEY (id_business, id)
---| UNIQUE (id_business, id_customer)   WHERE is_deleted = false
---| UNIQUE (id_business, phone_number)  WHERE is_deleted = false
---|   -- Partial on is_deleted = false so a customer who was soft-deleted can be
---|   -- re-created with the same phone / id_customer if they return.
---|
---| BEFORE DELETE trigger raises:
---|   'business_customer %.% cannot be hard-deleted; set is_deleted = true instead'
---|
---| Trigger — keep business_customer.debt (DEBT RULE):
---|
---|   fn_business_customer_debt
---|     Fires: AFTER INSERT ON reservation_transaction FOR EACH ROW
---|            WHEN (NEW.type IN ('debt', 'debt_payment', 'debt_write_off'))
---|     -- INSERT only: the ledger is append-only. A cancellation row has the opposite sign of
---|     -- its original, so its delta undoes it.
---|     -- One statement: the UPDATE locks the customer row itself (LOCK BEFORE READ); the debt
---|     -- overpay trigger already locked it for a payment.
---|     UPDATE business_customer
---|        SET debt = debt + CASE NEW.type WHEN 'debt' THEN NEW.amount_in_base_currency
---|                                        ELSE - NEW.amount_in_base_currency END
---|      WHERE id_business = NEW.id_business AND id = NEW.id_business_customer;
---|     -- CHECK (debt >= 0) refuses anything that would make the customer owe less than 0.
---|
---|
+--   # to solve the problem when it's a debt for non-registered customer.
+--
+--   PRIMARY KEY (id_business, id)
+--   UNIQUE (id_business, id_customer)   WHERE is_deleted = false
+--   UNIQUE (id_business, phone_number)  WHERE is_deleted = false
+--     Partial on is_deleted = false so a customer who was soft-deleted can be
+--     re-created with the same phone / id_customer if they return.
+--
+--   BEFORE DELETE trigger raises:
+--     'business_customer %.% cannot be hard-deleted; set is_deleted = true instead'
+--
+--   Trigger — keep business_customer.debt (DEBT RULE):
+--
+--     fn_business_customer_debt
+--       Fires: AFTER INSERT ON reservation_transaction FOR EACH ROW
+--              WHEN (NEW.type IN ('debt', 'debt_payment', 'debt_write_off'))
+--       INSERT only: the ledger is append-only. A cancellation row has the opposite sign of
+--       its original, so its delta undoes it.
+--       One statement: the UPDATE locks the customer row itself (LOCK BEFORE READ); the debt
+--       overpay trigger already locked it for a payment.
+--       UPDATE business_customer
+--          SET debt = debt + CASE NEW.type WHEN 'debt' THEN NEW.amount_in_base_currency
+--                                          ELSE - NEW.amount_in_base_currency END
+--        WHERE id_business = NEW.id_business AND id = NEW.id_business_customer;
+--       CHECK (debt >= 0) refuses anything that would make the customer owe less than 0.
 
 CREATE TABLE public.business_customer (
   id           bigserial    NOT NULL,

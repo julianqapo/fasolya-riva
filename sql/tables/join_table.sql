@@ -16,12 +16,13 @@
 --                chat, the Customer RLS policy, the local server's debt check (read only).
 -- RELATIONSHIPS:
 --   reservation(id_business, id) → join_table(id_business, id_reservation)   (one-to-many)
--- FIELDS:
+-- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id              (bigint) the join number (also the handle other customers use, PERSON PICK RULE)
 --   id_business     (bigint) the business
---   id_customer     (uuid) = auth.uid() of the customer who joined
+--   -id_customer (uuid, the registered Customer seated at this table. Set by the cloud join function to auth.uid(), never sent by the app, see CUSTOMER FROM LOGIN RULE)
 --   id_reservation  (bigint) the bill
---   is_discharged   (boolean) this customer left this bill
+--   -is_discharged (this CUSTOMER left THIS table. can flip true while Reservation stays open for others. when the bill closes, fn_discharge_join_tables sets all its open join_table rows to true, see JOIN TABLE OWNERSHIP RULE)
+--     Type: boolean.
 --   created_at      (timestamptz)
 --   discharged_at   (timestamptz)
 -- TRIGGERS:      none
@@ -34,71 +35,58 @@
 --   CHECK discharged_at set exactly when is_discharged.
 --   INDEX (id_business, id_reservation, id_customer) for the debt check.
 --   Never hard-deleted.
-
--- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
--- only place they are written; the header above is the short summary of the same table.
--- Each line below starts with '--|'.
---| join_table: one row per customer who joined a bill by scanning its QR code (on-site only; online
---| orders never go here, they use reservation_order_pending). Realtime is on. Rules: JOIN TABLE
---| OWNERSHIP RULE below.
---| (Replaced: older notes here said it was also for online orders and that realtime was undecided.)
---|
---| why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
---| join_table:   (DEFINED IN sql/tables/join_table.sql)
---| -id
---| -id_business
---| -id_customer (uuid, the registered Customer seated at this table. Set by the cloud join function to auth.uid(), never sent by the app, see CUSTOMER FROM LOGIN RULE)
---| -id_reservation
---| -is_discharged (this CUSTOMER left THIS table. can flip true while Reservation stays open for others. when the bill closes, fn_discharge_join_tables sets all its open join_table rows to true, see JOIN TABLE OWNERSHIP RULE)
---| -created_at
---| -discharged_at
---|
---| PRIMARY KEY (id_business, id)
---|
---| HOW A CUSTOMER JOINS A BILL:
---|   1. The first customer asks a waiter. The waiter opens the bill for the table (open_bill).
---|   2. On the waiter's tablet the bill has a QR icon. It shows a QR code for
---|      go.fasolya.com/<organization_slug>/join/<id_reservation>/<join_token>.
---|   3. The customer scans it and logs in. join_reservation creates their join_table row.
---|   4. A friend who arrives later scans the same QR from the first customer's phone (the
---|      customer app shows the QR of the bill they joined). No waiter needed.
---|   5. When the bill is closed, the QR stops working. The next bill on that table has a
---|      new join_token, so a photo of an old QR is useless.
---|   (Correction: an older line here said the QR is this table's own primary key. It cannot
---|   be: a join_table row only exists after the customer has joined. The QR identifies the
---|   bill: id_business, id_reservation and Reservation.join_token.)
---|
---| join_reservation(p_id_business, p_id_reservation, p_join_token)   -- cloud function, called by the customer app
---|   1. Lock the Reservation (SELECT ... FOR UPDATE, LOCK BEFORE READ), then check it has this
---|      join_token AND is_discharged = false.
---|      Why the lock: in cloud mode close_bill closes the bill and its cloud trigger ends every
---|      join of it inside one transaction (BILL CLOSED CLEANUP RULE); a join created at the same moment without the lock would read
---|      "open", be created after the others were ended, and never be ended.
---|      Not found → 'This table is not open yet, or the code is wrong. Ask the waiter,
---|      or try again in a moment.' A closed bill is never found, so nobody can join it.
---|      Why "try again": in hybrid mode the bill reaches the cloud through sync a few
---|      seconds after the waiter opens it.
---|   2. If this customer already has a join_table row for this bill, return it (scanning
---|      twice is harmless).
---|   3. Otherwise, first end every other open join of this customer, in this restaurant or any
---|      other, with fn_discharge_join_row (LEAVING RULE below): a person is in one place at a
---|      time, so scanning a new table means they left the old one. Then insert join_table
---|      (id_business, id_reservation, id_customer = auth.uid()).
---|      The id_customer comes from the login, never from the app (CUSTOMER FROM LOGIN RULE).
---|      The UNIQUE (id_business, id_customer) WHERE is_discharged = false below keeps
---|      "one open table per customer".
---|   Known, harmless gap (hybrid): a bill is closed on the local server and the cloud learns
---|   it through sync, normally seconds later (later if the internet is down). Until then the
---|   cloud still sees the bill as open, so someone holding its QR can still join. They cannot
---|   add anything: an order on a closed bill is refused at approval by place_order_line
---|   ('cannot add order line to discharged reservation'), and their join_table row is
---|   discharged as soon as the closed bill syncs (fn_discharge_join_tables).
---|
---| UNIQUE (id_business, id_customer) WHERE is_discharged = false
---|   -- a customer can only be at ONE active table at a time.
---|   -- when they move tables: discharge the old row (is_discharged=true) first,
---|   -- then insert the new row (join_reservation step 3 does this).
---|
+--   join_table: one row per customer who joined a bill by scanning its QR code (on-site only; online
+--   orders never go here, they use reservation_order_pending). Realtime is on. Rules: JOIN TABLE
+--   OWNERSHIP RULE below.
+--   (Replaced: older notes here said it was also for online orders and that realtime was undecided.)
+--
+--   why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
+--
+--   PRIMARY KEY (id_business, id)
+--
+--   HOW A CUSTOMER JOINS A BILL:
+--     1. The first customer asks a waiter. The waiter opens the bill for the table (open_bill).
+--     2. On the waiter's tablet the bill has a QR icon. It shows a QR code for
+--        go.fasolya.com/<organization_slug>/join/<id_reservation>/<join_token>.
+--     3. The customer scans it and logs in. join_reservation creates their join_table row.
+--     4. A friend who arrives later scans the same QR from the first customer's phone (the
+--        customer app shows the QR of the bill they joined). No waiter needed.
+--     5. When the bill is closed, the QR stops working. The next bill on that table has a
+--        new join_token, so a photo of an old QR is useless.
+--     (Correction: an older line here said the QR is this table's own primary key. It cannot
+--     be: a join_table row only exists after the customer has joined. The QR identifies the
+--     bill: id_business, id_reservation and Reservation.join_token.)
+--
+--   join_reservation(p_id_business, p_id_reservation, p_join_token)   -- cloud function, called by the customer app
+--     1. Lock the Reservation (SELECT ... FOR UPDATE, LOCK BEFORE READ), then check it has this
+--        join_token AND is_discharged = false.
+--        Why the lock: in cloud mode close_bill closes the bill and its cloud trigger ends every
+--        join of it inside one transaction (BILL CLOSED CLEANUP RULE); a join created at the same moment without the lock would read
+--        "open", be created after the others were ended, and never be ended.
+--        Not found → 'This table is not open yet, or the code is wrong. Ask the waiter,
+--        or try again in a moment.' A closed bill is never found, so nobody can join it.
+--        Why "try again": in hybrid mode the bill reaches the cloud through sync a few
+--        seconds after the waiter opens it.
+--     2. If this customer already has a join_table row for this bill, return it (scanning
+--        twice is harmless).
+--     3. Otherwise, first end every other open join of this customer, in this restaurant or any
+--        other, with fn_discharge_join_row (LEAVING RULE below): a person is in one place at a
+--        time, so scanning a new table means they left the old one. Then insert join_table
+--        (id_business, id_reservation, id_customer = auth.uid()).
+--        The id_customer comes from the login, never from the app (CUSTOMER FROM LOGIN RULE).
+--        The UNIQUE (id_business, id_customer) WHERE is_discharged = false below keeps
+--        "one open table per customer".
+--     Known, harmless gap (hybrid): a bill is closed on the local server and the cloud learns
+--     it through sync, normally seconds later (later if the internet is down). Until then the
+--     cloud still sees the bill as open, so someone holding its QR can still join. They cannot
+--     add anything: an order on a closed bill is refused at approval by place_order_line
+--     ('cannot add order line to discharged reservation'), and their join_table row is
+--     discharged as soon as the closed bill syncs (fn_discharge_join_tables).
+--
+--   UNIQUE (id_business, id_customer) WHERE is_discharged = false
+--     a customer can only be at ONE active table at a time.
+--     when they move tables: discharge the old row (is_discharged=true) first,
+--     then insert the new row (join_reservation step 3 does this).
 
 CREATE TABLE public.join_table (
   id             bigserial   NOT NULL,

@@ -1293,7 +1293,7 @@ WRITE-FLOW RULE:
 ## Rules that were written between the tables
 
 Moved word for word from the table part of the design notes on 2026-11-22. Each table's own
-text is in its `sql/tables/` file, under DESIGN NOTES.
+text is in its `sql/tables/` file's header.
 
 ```text
 CLOSED BUSINESS RULE (closed decision): a business is never deleted; it is CLOSED.
@@ -2289,6 +2289,8 @@ ERROR LAYERS RULE (closed decision):
   - A late check is as good as an on-time one: it recounts everything as it is now. The snapshot counts only rows created before midnight on the 1st; it is a close estimate, not an exact figure (owner's decision): a late snapshot's supplier debt can include a later change to an old invoice (goods, returns, a discount or a corrected batch on an invoice of that month).
   Why: the job used to run a business only in the hour just after its local midnight. In hybrid mode it runs on the local mini-PC, so a PC that was off in that hour (switched off at closing, a power cut) lost that night for good. Example: Riva's mini-PC is off from 23:30 on 31 October to 08:00 on 1 November. October's snapshot was never made (monthly_business_summary_snapshot had no October row, and the year's figures, the sum of 12 months, missed October), and that night's check never ran. Now the first run after the PC is back (09:00 on 1 November) runs the check and makes October's snapshot.
   Mode switch: the job runs only on the source of truth (Where it runs, below), with that server's own daily_job_run row. A business that switches back to cloud after months in hybrid finds the cloud's old last_day; that only means the next hourly run checks it, which is harmless (the data is complete there, so the check finds nothing to fix).
+- Where it runs: only on the source of truth of each business. The local server runs it for its own (hybrid) business. The cloud runs it only for businesses with sync_type = 'cloud' and skips hybrid businesses, whose corrections reach the cloud through normal sync. The same applies to every cron job that writes data (snapshots included).
+- Error Handling & Logging: Reconciliation functions must run inside explicit transactions, record every correction in BOTH places (a `Log` row with id_staff and id_customer NULL = the system, as the row's change history; and a `system_error_log` row with error_source 'reconciliation', as the developer's alert, see the alerting section below), return a summary of what they corrected on success, and RAISE on failure (ERROR LAYERS RULE: the { status, message, data } format is added by the server, not by the function).
 
 
 -----------------------------------------------------------------------------

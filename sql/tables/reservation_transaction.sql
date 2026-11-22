@@ -29,24 +29,46 @@
 --   currency, business_customer, staff (id_business, id_x)
 --   reservation_transaction(id_business, id) → itself (id_payment_transaction for change,
 --     id_reversed_transaction one-to-one, id_corrected_transaction)
--- FIELDS:
+-- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id                        (bigint) row number
 --   id_business               (bigint) the business
---   id_reservation            (bigint) the bill (a debt payment points to the bill it pays)
---   id_currency               (bigint) the money's currency; a cancellation copies the original's
---   exchange_rate             (numeric(30,15)) from fn_current_rate, never the app
---   type                      (reservation_transaction_type: payment | refund | write_off | debt |
---                             debt_payment | debt_write_off | tip)
---   payment_method            (payment_method) required where money moves; NULL for write_off,
---                             debt, debt_write_off
---   is_change                 (boolean) a cash refund handed back with a payment in another currency
---   id_payment_transaction    (bigint) the payment a change row belongs to
---   amount                    (bigint) in id_currency, never 0; sign by type (CHECK)
---   amount_in_base_currency   (bigint) set by the fill_base trigger, never by the app
---   id_business_customer      (bigint) who owes: required for debt, debt_payment, debt_write_off only
---   id_staff                  (bigint) who received or recorded the money
---   id_reversed_transaction   (bigint) the row this one cancels
---   id_corrected_transaction  (bigint) the cancelled row this one replaces (correct_transaction)
+--   -id_reservation (NOT NULL. The bill. A 'debt_payment' row points to the bill whose debt it
+--                    pays, so every payment shows what it was for (DEBT RULE).)
+--     Type: bigint.
+--   -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL. On a cancellation row the trigger copies it from the original instead, see REVERSAL RULE)
+--     Type: bigint.
+--   -exchange_rate (NUMERIC(30, 15), NOT NULL, > 0. Set by trg_reservation_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
+--   -type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment', 'debt_write_off', 'tip')
+--       payment = customer paid for this bill (cash, card or transfer: payment_method)
+--       refund = we gave money back
+--       write_off = we forgave the remainder, nobody owes it. Negative only when MONEY BACK takes back what was forgiven
+--       debt = a business_customer (registered or not) takes the unpaid remainder to pay later (no money moves). Negative when a returned item or a refund takes value off that debt (MONEY BACK)
+--       debt_payment = that business_customer pays back all or part of what they owe (money comes in: payment_method)
+--       debt_write_off = we forgive all or part of what a business_customer owes (no money moves, DEBT RULE). Negative only when MONEY BACK takes back what was forgiven of a returned bill's debt
+--       tip = money the customer leaves for the staff; never part of the bill (TIP RULE)
+--   -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment' and 'tip'; NULL for 'write_off', 'debt' and 'debt_write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
+--   -is_change (boolean, NOT NULL, default false. true only on a 'refund' row that is change handed back with a payment, always cash (CHANGE GIVEN BACK RULE). Reports count these as change, never as refunds. A cancellation row copies the original's.)
+--   -id_payment_transaction (nullable. Set only on a change row (is_change = true): the 'payment' row of
+--                the same bill this change was handed back with. FOREIGN KEY (id_business,
+--                id_payment_transaction) → reservation_transaction(id_business, id). Change exists
+--                only in a currency other than the payment's: in the same currency the payment is
+--                saved net, with no change row (CHANGE GIVEN BACK RULE). A cancellation row copies
+--                the original's.)
+--     Why: the change belongs to its payment and must go with it. cancel_transaction on the
+--     payment cancels the change rows that point to it, in the same call. Example: a $50
+--     payment with 500 IQD change saved on the wrong bill is removed in one call; without the
+--     link, cancelling the payment alone would leave the 500 IQD change on the bill.
+--     Type: bigint.
+--   -amount (bigint, never 0. For normal rows: refund is negative; debt, write_off and debt_write_off are positive (or negative when MONEY BACK takes value back off them); all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
+--   -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
+--   -id_business_customer (nullable. who owes the money. REQUIRED when type is debt, debt_payment or debt_write_off, null for all other types.)
+--     Type: bigint.
+--   -id_staff (nullable. the staff member who received or recorded the money. this is what feeds the staff balance. On a cancellation row it is the ORIGINAL row's staff member, see REVERSAL RULE)
+--     Type: bigint.
+--   -id_reversed_transaction (nullable. if this row cancels a mistake, it points to the row it cancels. A cancellation row must have the same type, the same id_reservation, and the amount x -1 of the original. A trigger fills these in automatically, the cashier only says "cancel row X")
+--     Type: bigint.
+--   -id_corrected_transaction (nullable. Set only by correct_transaction: this row replaces that cancelled row with the right payment_method, business customer, currency or amount. FOREIGN KEY (id_business, id_corrected_transaction) → reservation_transaction(id_business, id). When the currency and amount are the same as that row's, trg_reservation_transaction_fill_base copies its rate and base amount, so the bill's paid ends exactly where it was; when they differ, the copy is converted at today's rate and correct_transaction settles any gap on a closed bill (CLOSED BILL BALANCE RULE))
+--     Type: bigint.
 --   note                      (text)
 --   created_at                (timestamptz)
 -- TRIGGERS:
@@ -66,236 +88,184 @@
 --                rpc/cancel_transaction.sql, rpc/correct_transaction.sql, rpc/write_off_debt.sql,
 --                rpc/return_items.sql, rpc/refund_bill.sql
 -- RULES:
---   The 7 CHECKs of the DESIGN NOTES below (amount sign by type, same sign as base, a customer on debt
---     types, a method exactly where money moves, change is a cash refund, change ⇔ its payment link).
---   UNIQUE (id_business, id_reversed_transaction): a row is cancelled once.
---   Append-only. Never hard-deleted.
-
--- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
--- only place they are written; the header above is the short summary of the same table.
--- Each line below starts with '--|'.
---| reservation_transaction: (immutable ledger: rows are never edited or deleted, corrections are new rows):   (DEFINED IN sql/tables/reservation_transaction.sql)
---| -id
---| -id_business
---| -id_reservation (NOT NULL. The bill. A 'debt_payment' row points to the bill whose debt it
---|                  pays, so every payment shows what it was for (DEBT RULE).)
---| -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL. On a cancellation row the trigger copies it from the original instead, see REVERSAL RULE)
---| -exchange_rate (NUMERIC(30, 15), NOT NULL, > 0. Set by trg_reservation_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
---| -type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment', 'debt_write_off', 'tip')
---|     payment = customer paid for this bill (cash, card or transfer: payment_method)
---|     refund = we gave money back
---|     write_off = we forgave the remainder, nobody owes it. Negative only when MONEY BACK takes back what was forgiven
---|     debt = a business_customer (registered or not) takes the unpaid remainder to pay later (no money moves). Negative when a returned item or a refund takes value off that debt (MONEY BACK)
---|     debt_payment = that business_customer pays back all or part of what they owe (money comes in: payment_method)
---|     debt_write_off = we forgive all or part of what a business_customer owes (no money moves, DEBT RULE). Negative only when MONEY BACK takes back what was forgiven of a returned bill's debt
---|     tip = money the customer leaves for the staff; never part of the bill (TIP RULE)
---| -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment' and 'tip'; NULL for 'write_off', 'debt' and 'debt_write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
---| -is_change (boolean, NOT NULL, default false. true only on a 'refund' row that is change handed back with a payment, always cash (CHANGE GIVEN BACK RULE). Reports count these as change, never as refunds. A cancellation row copies the original's.)
---| -id_payment_transaction (nullable. Set only on a change row (is_change = true): the 'payment' row of
---|              the same bill this change was handed back with. FOREIGN KEY (id_business,
---|              id_payment_transaction) → reservation_transaction(id_business, id). Change exists
---|              only in a currency other than the payment's: in the same currency the payment is
---|              saved net, with no change row (CHANGE GIVEN BACK RULE). A cancellation row copies
---|              the original's.)
---|   -- Why: the change belongs to its payment and must go with it. cancel_transaction on the
---|   -- payment cancels the change rows that point to it, in the same call. Example: a $50
---|   -- payment with 500 IQD change saved on the wrong bill is removed in one call; without the
---|   -- link, cancelling the payment alone would leave the 500 IQD change on the bill.
---| -amount (bigint, never 0. For normal rows: refund is negative; debt, write_off and debt_write_off are positive (or negative when MONEY BACK takes value back off them); all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
---| -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
---| -id_business_customer (nullable. who owes the money. REQUIRED when type is debt, debt_payment or debt_write_off, null for all other types.)
---| -id_staff (nullable. the staff member who received or recorded the money. this is what feeds the staff balance. On a cancellation row it is the ORIGINAL row's staff member, see REVERSAL RULE)
---| -id_reversed_transaction (nullable. if this row cancels a mistake, it points to the row it cancels. A cancellation row must have the same type, the same id_reservation, and the amount x -1 of the original. A trigger fills these in automatically, the cashier only says "cancel row X")
---| -id_corrected_transaction (nullable. Set only by correct_transaction: this row replaces that cancelled row with the right payment_method, business customer, currency or amount. FOREIGN KEY (id_business, id_corrected_transaction) → reservation_transaction(id_business, id). When the currency and amount are the same as that row's, trg_reservation_transaction_fill_base copies its rate and base amount, so the bill's paid ends exactly where it was; when they differ, the copy is converted at today's rate and correct_transaction settles any gap on a closed bill (CLOSED BILL BALANCE RULE))
---| -note
---| -created_at
---|
---| Unpaid on reservation =
---|   final_total
---|   - SUM(amount_in_base_currency) WHERE type IN ('payment','refund','write_off','debt')
---|
---| Customer X owes = business_customer.debt (kept by fn_business_customer_debt, DEBT RULE)
---|   = SUM(amount_in_base_currency) WHERE type = 'debt'
---|   - SUM(amount_in_base_currency) WHERE type IN ('debt_payment', 'debt_write_off')
---|   (all WHERE id_business_customer = that customer)
---|
---| Cash received =
---|   SUM(amount_in_base_currency) WHERE type IN ('payment','refund','debt_payment')
---|                                  AND payment_method = 'cash'
---|   (tips are not in it: they are the staff's money, TIP RULE)
---|
---|
---|
---|
---| Examples
---|   (A) base IQD (0 dec), pay $50 USD (2 dec), rate 1310:
---|       amount = 5000 (USD cents), payment_dec = 2, base_dec = 0
---|       → amount_in_base_currency = 5000 × 1310 × 1 / 100 = 65,500 IQD. ✓
---|
---|   (B) base USD (2 dec), pay €1000 EUR (2 dec), rate 1.1 (USD per EUR):
---|       amount = 100000 (EUR cents), payment_dec = 2, base_dec = 2
---|       → amount_in_base_currency = 100000 × 1.1 × 100 / 100 = 110,000 USD cents
---|         (= $1100). ✓
---|
---| PRIMARY KEY (id_business, id) because restaurant might produce the same id locally and push to the cloud, to avoid any conflict. Same for (reservation, reservation_transaction, invoice, invoice_transaction,
---| add_take_money, expenditure, reservation_order, product_finish,
---| product, booking, join_table, Log)
---| -------
---|
---|
---| Rows on a closed bill (CLOSED BILL BALANCE RULE):
---|   A payment, refund, write_off or debt row, or the cancellation of one, changes the bill's
---|   paid. On a closed bill, a lone row like that leaves the bill unbalanced, so the action fails
---|   at the end of the transaction with BILL_CLOSED; the correction functions change both sides
---|   in one call (correct_transaction, write_off_debt, return_items, refund_bill).
---|   debt_payment, debt_write_off and tip rows are allowed on a closed bill: they are not in the bill's paid
---|   (unpaid = final_total - SUM(payment, refund, write_off, debt)), so they never unbalance it.
---|   A customer takes debt at close_bill and pays it back days later on that bill (DEBT RULE);
---|   a customer may leave a tip after paying (TIP RULE).
---|   (Replaced: trg_reservation_transaction_block_on_discharged refused every one of those rows
---|   on a closed bill, and corrections were "not yet implemented".)
---|
---| Trigger — fill base-currency amount (BEFORE INSERT):
---|
---|   trg_reservation_transaction_fill_base
---|     Fires: BEFORE INSERT ON reservation_transaction FOR EACH ROW
---|     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
---|     IF NEW.id_corrected_transaction IS NOT NULL
---|        AND EXISTS (SELECT 1 FROM reservation_transaction o
---|                     WHERE o.id_business = NEW.id_business AND o.id = NEW.id_corrected_transaction
---|                       AND o.id_currency = NEW.id_currency AND o.amount = NEW.amount) THEN
---|       -- correct_transaction's copy with the same currency and amount (only the method or the
---|       -- customer changed) keeps the rate and base amount of the row it replaces, so the bill's
---|       -- paid ends exactly where it was, whatever today's rate is (CLOSED BILL BALANCE RULE).
---|       -- No rate lookup and no cap. A copy with another currency or amount is converted below
---|       -- at today's rate, like any new row (correct_transaction settles any gap).
---|       SELECT exchange_rate, amount_in_base_currency
---|         INTO NEW.exchange_rate, NEW.amount_in_base_currency
---|         FROM reservation_transaction
---|        WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction;
---|     ELSIF NEW.id_reversed_transaction IS NULL THEN
---|       NEW.exchange_rate := fn_current_rate(NEW.id_business, NEW.id_currency);   -- EXCHANGE RATE RULE
---|       SELECT ci.decimal_places, cb.decimal_places
---|         INTO v_pay_dec, v_base_dec
---|         FROM currency ci
---|         JOIN currency cb ON cb.id_business = ci.id_business AND cb.is_base = true
---|         WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
---|       NEW.amount_in_base_currency :=
---|         fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);   -- MONEY MATH RULE
---|
---|       -- Rounding cap for the payment that settles a bill: the same idea as the debt cap below.
---|       IF NEW.type = 'payment' THEN
---|         -- LOCK BEFORE READ: lock the bill before reading what is left on it.
---|         SELECT final_total - paid INTO v_left FROM Reservation
---|          WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
---|         IF NEW.amount_in_base_currency > v_left
---|            AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_left THEN
---|           NEW.amount_in_base_currency := v_left;
---|         END IF;
---|       END IF;
---|       -- Why: the bill is in base currency but the customer may pay in another one. If the
---|       -- bill is 65,514 IQD at 1,310, $50.01 is 65,513 (1 IQD left, the bill cannot close)
---|       -- and $50.02 is 65,526 (12 IQD above the total, which close_bill would have to give
---|       -- back, OPEN BILL RULE). When the payment is the smallest amount
---|       -- in its currency that covers what is left, its base value is capped to exactly what
---|       -- is left; the drawer still gets the native $50.02. In the base currency the cap never
---|       -- applies (one unit less never covers less), so only foreign payments are affected.
---|
---|       -- Rounding cap for the payment that settles a debt.
---|       IF NEW.type = 'debt_payment' THEN
---|         -- LOCK BEFORE READ: lock before reading what is owed. This trigger runs before the
---|         -- debt overpay trigger (which also locks), so without this two debt payments at the
---|         -- same moment would both cap against the old value.
---|         -- What is still owed on this bill (BILL DEBT RULE): lock the bill, then the customer
---|         -- (lock order bill → business_customer), then add up the bill's debt rows.
---|         PERFORM 1 FROM Reservation
---|          WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
---|         PERFORM 1 FROM business_customer
---|          WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
---|         v_owed := fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer);
---|         IF NEW.amount_in_base_currency > v_owed
---|            AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_owed THEN
---|           NEW.amount_in_base_currency := v_owed;
---|         END IF;
---|       END IF;
---|       -- Why: the customer owes in base currency but may pay in another one, and
---|       -- one smallest unit of that currency can be worth many base units
---|       -- (1 US cent = 13.1 IQD at 1310). If the bill's debt is 65,514 IQD, $50.01 is
---|       -- 65,513 (1 IQD left owing forever) and $50.02 is 65,526 (rejected as
---|       -- overpay). When the payment is the smallest amount in its currency that
---|       -- covers the debt (one unit less would not), its base value is capped to
---|       -- exactly what is owed, so the debt reaches 0. The cash in the drawer is
---|       -- still the native amount paid ($50.02). Any larger overpay is still
---|       -- rejected by the debt overpay trigger.
---|     END IF;
---|     -- The app never sends amount_in_base_currency; this trigger always sets it.
---|     -- The exact result often has decimals ($50.01 at 1310 = 65,513.1 IQD) and the
---|     -- column is a whole number, so it must be rounded. Calculating it here means
---|     -- the app and the database can never round differently.
---|     -- Reversal rows are skipped: the reversal trigger sets
---|     -- original.amount_in_base_currency × -1.
---|
---| Trigger on insert, when id_reversed_transaction is set:
---|
---| look up the original row
---| reject if the original is itself a cancellation row (id_reversed_transaction IS NOT NULL)
---| overwrite type, id_reservation, id_business, id_business_customer, id_currency, exchange_rate, payment_method, is_change, id_payment_transaction and id_staff with the original's values (REVERSAL RULE: the currency, method and staff member always come from the original, never from the app)
---| set amount                 = original.amount × -1
---| set amount_in_base_currency = original.amount_in_base_currency × -1
---|
---|
---|
---| CHECK (
---|   id_reversed_transaction IS NOT NULL
---|   OR (type = 'refund' AND amount < 0)
---|   OR (type IN ('debt', 'write_off', 'debt_write_off') AND amount <> 0)
---|   OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off') AND amount > 0)
---| )
---|   -- A 'debt' row is positive when a customer takes a debt (close_bill) and negative when a
---|   -- returned item or a refund takes value off that debt (MONEY BACK, at CORRECTIONS).
---|   -- A 'write_off' or 'debt_write_off' row is positive when something is forgiven and
---|   -- negative only when MONEY BACK takes that forgiveness back (steps 2 and 3), so a
---|   -- forgiven amount is never paid out as money.
---|
---| CHECK (
---|   (amount >= 0 AND amount_in_base_currency >= 0)
---|   OR
---|   (amount <  0 AND amount_in_base_currency <  0)
---| )
---|   -- amount and amount_in_base_currency must carry the same sign.
---|   -- Normal payment/refund flows set both consistently; reversal rows
---|   -- copy both signs from the original × -1. If a future migration sets
---|   -- amount = -X but leaves amount_in_base_currency = +Y, this CHECK
---|   -- rejects the row instead of silently corrupting every balance.
---|
---| CHECK (
---|   type NOT IN ('debt', 'debt_payment', 'debt_write_off')
---|   OR id_business_customer IS NOT NULL
---| )   -- debt always needs to know who owes it
---|
---| CHECK ((type IN ('write_off', 'debt', 'debt_write_off')) = (payment_method IS NULL))
---|   -- only rows that move money carry a method (PAYMENT METHOD RULE).
---|
---| CHECK (is_change = false OR (type = 'refund' AND payment_method = 'cash'))
---|   -- change is cash handed back, so it is always a cash refund row (CHANGE GIVEN BACK RULE).
---|
---| CHECK (is_change = (id_payment_transaction IS NOT NULL))
---|   -- every change row points to its payment, and only change rows do (CHANGE GIVEN BACK RULE).
---| FOREIGN KEY (id_business, id_payment_transaction) REFERENCES reservation_transaction(id_business, id)
---|   -- per business, same reason as id_reversed_transaction below.
---|   record_payment and correct_transaction also check that the row it points to is a 'payment'
---|   of the same bill (REQUEST VALIDATION RULE).
---|
---| UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
---| FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES reservation_transaction(id_business, id)
---|   -- per business: every local server starts ids at 1, so a global UNIQUE would
---|   -- reject business B reversing its row 5 after business A reversed its row 5
---|   -- on the cloud, and B's sync would stop.
---|
---| UPDATE and DELETE are blocked by trg_reservation_transaction_immutable → fn_raise_immutable.
---| Corrections are new rows with id_reversed_transaction set.
---|
---|
+--   Unpaid on reservation =
+--     final_total
+--     - SUM(amount_in_base_currency) WHERE type IN ('payment','refund','write_off','debt')
+--
+--   Customer X owes = business_customer.debt (kept by fn_business_customer_debt, DEBT RULE)
+--     = SUM(amount_in_base_currency) WHERE type = 'debt'
+--     - SUM(amount_in_base_currency) WHERE type IN ('debt_payment', 'debt_write_off')
+--     (all WHERE id_business_customer = that customer)
+--
+--   Cash received =
+--     SUM(amount_in_base_currency) WHERE type IN ('payment','refund','debt_payment')
+--                                    AND payment_method = 'cash'
+--     (tips are not in it: they are the staff's money, TIP RULE)
+--
+--   Examples
+--     (A) base IQD (0 dec), pay $50 USD (2 dec), rate 1310:
+--         amount = 5000 (USD cents), payment_dec = 2, base_dec = 0
+--         → amount_in_base_currency = 5000 × 1310 × 1 / 100 = 65,500 IQD. ✓
+--
+--     (B) base USD (2 dec), pay €1000 EUR (2 dec), rate 1.1 (USD per EUR):
+--         amount = 100000 (EUR cents), payment_dec = 2, base_dec = 2
+--         → amount_in_base_currency = 100000 × 1.1 × 100 / 100 = 110,000 USD cents
+--           (= $1100). ✓
+--
+--   PRIMARY KEY (id_business, id) because restaurant might produce the same id locally and push to the cloud, to avoid any conflict. Same for (reservation, reservation_transaction, invoice, invoice_transaction,
+--   add_take_money, expenditure, reservation_order, product_finish,
+--   product, booking, join_table, Log)
+--   -----
+--
+--   Rows on a closed bill (CLOSED BILL BALANCE RULE):
+--     A payment, refund, write_off or debt row, or the cancellation of one, changes the bill's
+--     paid. On a closed bill, a lone row like that leaves the bill unbalanced, so the action fails
+--     at the end of the transaction with BILL_CLOSED; the correction functions change both sides
+--     in one call (correct_transaction, write_off_debt, return_items, refund_bill).
+--     debt_payment, debt_write_off and tip rows are allowed on a closed bill: they are not in the bill's paid
+--     (unpaid = final_total - SUM(payment, refund, write_off, debt)), so they never unbalance it.
+--     A customer takes debt at close_bill and pays it back days later on that bill (DEBT RULE);
+--     a customer may leave a tip after paying (TIP RULE).
+--     (Replaced: trg_reservation_transaction_block_on_discharged refused every one of those rows
+--     on a closed bill, and corrections were "not yet implemented".)
+--
+--   Trigger — fill base-currency amount (BEFORE INSERT):
+--
+--     trg_reservation_transaction_fill_base
+--       Fires: BEFORE INSERT ON reservation_transaction FOR EACH ROW
+--       PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
+--       IF NEW.id_corrected_transaction IS NOT NULL
+--          AND EXISTS (SELECT 1 FROM reservation_transaction o
+--                       WHERE o.id_business = NEW.id_business AND o.id = NEW.id_corrected_transaction
+--                         AND o.id_currency = NEW.id_currency AND o.amount = NEW.amount) THEN
+--         correct_transaction's copy with the same currency and amount (only the method or the
+--         customer changed) keeps the rate and base amount of the row it replaces, so the bill's
+--         paid ends exactly where it was, whatever today's rate is (CLOSED BILL BALANCE RULE).
+--         No rate lookup and no cap. A copy with another currency or amount is converted below
+--         at today's rate, like any new row (correct_transaction settles any gap).
+--         SELECT exchange_rate, amount_in_base_currency
+--           INTO NEW.exchange_rate, NEW.amount_in_base_currency
+--           FROM reservation_transaction
+--          WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction;
+--       ELSIF NEW.id_reversed_transaction IS NULL THEN
+--         NEW.exchange_rate := fn_current_rate(NEW.id_business, NEW.id_currency);   -- EXCHANGE RATE RULE
+--         SELECT ci.decimal_places, cb.decimal_places
+--           INTO v_pay_dec, v_base_dec
+--           FROM currency ci
+--           JOIN currency cb ON cb.id_business = ci.id_business AND cb.is_base = true
+--           WHERE ci.id_business = NEW.id_business AND ci.id = NEW.id_currency;
+--         NEW.amount_in_base_currency :=
+--           fn_to_base(NEW.amount, NEW.exchange_rate, v_pay_dec, v_base_dec);   -- MONEY MATH RULE
+--
+--         Rounding cap for the payment that settles a bill: the same idea as the debt cap below.
+--         IF NEW.type = 'payment' THEN
+--           LOCK BEFORE READ: lock the bill before reading what is left on it.
+--           SELECT final_total - paid INTO v_left FROM Reservation
+--            WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+--           IF NEW.amount_in_base_currency > v_left
+--              AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_left THEN
+--             NEW.amount_in_base_currency := v_left;
+--           END IF;
+--         END IF;
+--         Why: the bill is in base currency but the customer may pay in another one. If the
+--         bill is 65,514 IQD at 1,310, $50.01 is 65,513 (1 IQD left, the bill cannot close)
+--         and $50.02 is 65,526 (12 IQD above the total, which close_bill would have to give
+--         back, OPEN BILL RULE). When the payment is the smallest amount
+--         in its currency that covers what is left, its base value is capped to exactly what
+--         is left; the drawer still gets the native $50.02. In the base currency the cap never
+--         applies (one unit less never covers less), so only foreign payments are affected.
+--
+--         Rounding cap for the payment that settles a debt.
+--         IF NEW.type = 'debt_payment' THEN
+--           LOCK BEFORE READ: lock before reading what is owed. This trigger runs before the
+--           debt overpay trigger (which also locks), so without this two debt payments at the
+--           same moment would both cap against the old value.
+--           What is still owed on this bill (BILL DEBT RULE): lock the bill, then the customer
+--           (lock order bill → business_customer), then add up the bill's debt rows.
+--           PERFORM 1 FROM Reservation
+--            WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+--           PERFORM 1 FROM business_customer
+--            WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
+--           v_owed := fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer);
+--           IF NEW.amount_in_base_currency > v_owed
+--              AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_owed THEN
+--             NEW.amount_in_base_currency := v_owed;
+--           END IF;
+--         END IF;
+--         Why: the customer owes in base currency but may pay in another one, and
+--         one smallest unit of that currency can be worth many base units
+--         (1 US cent = 13.1 IQD at 1310). If the bill's debt is 65,514 IQD, $50.01 is
+--         65,513 (1 IQD left owing forever) and $50.02 is 65,526 (rejected as
+--         overpay). When the payment is the smallest amount in its currency that
+--         covers the debt (one unit less would not), its base value is capped to
+--         exactly what is owed, so the debt reaches 0. The cash in the drawer is
+--         still the native amount paid ($50.02). Any larger overpay is still
+--         rejected by the debt overpay trigger.
+--       END IF;
+--       The app never sends amount_in_base_currency; this trigger always sets it.
+--       The exact result often has decimals ($50.01 at 1310 = 65,513.1 IQD) and the
+--       column is a whole number, so it must be rounded. Calculating it here means
+--       the app and the database can never round differently.
+--       Reversal rows are skipped: the reversal trigger sets
+--       original.amount_in_base_currency × -1.
+--
+--   Trigger on insert, when id_reversed_transaction is set:
+--
+--   look up the original row
+--   reject if the original is itself a cancellation row (id_reversed_transaction IS NOT NULL)
+--   overwrite type, id_reservation, id_business, id_business_customer, id_currency, exchange_rate, payment_method, is_change, id_payment_transaction and id_staff with the original's values (REVERSAL RULE: the currency, method and staff member always come from the original, never from the app)
+--   set amount                 = original.amount × -1
+--   set amount_in_base_currency = original.amount_in_base_currency × -1
+--
+--   CHECK (
+--     id_reversed_transaction IS NOT NULL
+--     OR (type = 'refund' AND amount < 0)
+--     OR (type IN ('debt', 'write_off', 'debt_write_off') AND amount <> 0)
+--     OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off') AND amount > 0)
+--   )
+--     A 'debt' row is positive when a customer takes a debt (close_bill) and negative when a
+--     returned item or a refund takes value off that debt (MONEY BACK, at CORRECTIONS).
+--     A 'write_off' or 'debt_write_off' row is positive when something is forgiven and
+--     negative only when MONEY BACK takes that forgiveness back (steps 2 and 3), so a
+--     forgiven amount is never paid out as money.
+--
+--   CHECK (
+--     (amount >= 0 AND amount_in_base_currency >= 0)
+--     OR
+--     (amount <  0 AND amount_in_base_currency <  0)
+--   )
+--     amount and amount_in_base_currency must carry the same sign.
+--     Normal payment/refund flows set both consistently; reversal rows
+--     copy both signs from the original × -1. If a future migration sets
+--     amount = -X but leaves amount_in_base_currency = +Y, this CHECK
+--     rejects the row instead of silently corrupting every balance.
+--
+--   CHECK (
+--     type NOT IN ('debt', 'debt_payment', 'debt_write_off')
+--     OR id_business_customer IS NOT NULL
+--   )   -- debt always needs to know who owes it
+--
+--   CHECK ((type IN ('write_off', 'debt', 'debt_write_off')) = (payment_method IS NULL))
+--     only rows that move money carry a method (PAYMENT METHOD RULE).
+--
+--   CHECK (is_change = false OR (type = 'refund' AND payment_method = 'cash'))
+--     change is cash handed back, so it is always a cash refund row (CHANGE GIVEN BACK RULE).
+--
+--   CHECK (is_change = (id_payment_transaction IS NOT NULL))
+--     every change row points to its payment, and only change rows do (CHANGE GIVEN BACK RULE).
+--   FOREIGN KEY (id_business, id_payment_transaction) REFERENCES reservation_transaction(id_business, id)
+--     per business, same reason as id_reversed_transaction below.
+--     record_payment and correct_transaction also check that the row it points to is a 'payment'
+--     of the same bill (REQUEST VALIDATION RULE).
+--
+--   UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
+--   FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES reservation_transaction(id_business, id)
+--     per business: every local server starts ids at 1, so a global UNIQUE would
+--     reject business B reversing its row 5 after business A reversed its row 5
+--     on the cloud, and B's sync would stop.
+--
+--   UPDATE and DELETE are blocked by trg_reservation_transaction_immutable → fn_raise_immutable.
+--   Corrections are new rows with id_reversed_transaction set.
 
 CREATE TABLE public.reservation_transaction (
   id                       bigserial      NOT NULL,

@@ -22,13 +22,18 @@
 --     business_summary, business_supplier_summary, monthly_business_summary_snapshot, invoice,
 --     reservation_transaction, invoice_transaction, expenditure, add_take_money (id_currency)
 --     (one-to-many)
--- FIELDS:
+-- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id              (bigint) row number
 --   id_business     (bigint) the business
---   code            (varchar(3)) ISO code, e.g. 'IQD', 'USD'
---   symbol          (varchar(10)) shown next to amounts, e.g. 'IQD', '$'
---   decimal_places  (integer) 0–4: how many decimals the smallest unit has (IQD 0, USD 2, KWD 3);
---                   every amount in this currency is stored as a whole number of that unit
+--   -code (VARCHAR(3), e.g., 'IQD', 'USD')
+--     The ISO code.
+--   -symbol (VARCHAR(10))
+--     Shown next to amounts, e.g. 'IQD', '$'.
+--   -decimal_places (INT, NOT NULL. CHECK (decimal_places BETWEEN 0 AND 4): 4 is the most any real
+--                    currency uses (IQD 0, USD 2, KWD 3).
+--                    Why: amounts are stored in the smallest unit, so a wrong value makes every amount
+--                    the wrong size. Example: IQD saved with 9 decimal places shows a 15,000 burger as
+--                    0.000015, and once the first sale is saved the base can never change again.)
 --   is_base         (boolean) true only on the base currency
 --   is_active       (boolean) false = no longer offered on payment screens; old rows keep it
 --   created_at      (timestamptz)
@@ -45,182 +50,161 @@
 -- FUNCTIONS:     rpc/register_business.sql, rpc/add_currency.sql, rpc/update_currency.sql,
 --                rpc/delete_currency.sql (owner only); fn_current_rate and every fill_base trigger read it.
 -- RULES:
---   UNIQUE (id_business, code): one IQD per business.
 --   UNIQUE (id_business) WHERE is_base: at most one base. Exactly one, because register_business
 --     saves it and it can never be deleted or stop being the base (the triggers above).
---   CHECK decimal_places 0–4. Why: amounts are stored in the smallest unit; IQD saved with 9
---     decimals would show a 15,000 burger as 0.000015.
 --   CHECK code is 3 capital letters.
 --   May be hard-deleted only when it is not the base, all its summaries are 0 and no money row
 --     uses it (SOFT-DELETE RULE); its business_summary and business_supplier_summary rows go with
 --     it (ON DELETE CASCADE on their side).
 --   FK to business ON DELETE RESTRICT: a business is never deleted.
-
--- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
--- only place they are written; the header above is the short summary of the same table.
--- Each line below starts with '--|'.
---|
---| #######################################
---| 		Currency
---| #######################################
---| currency:   (DEFINED IN sql/tables/currency.sql)
---| -id
---| -id_business
---| -code (VARCHAR(3), e.g., 'IQD', 'USD')
---| -symbol (VARCHAR(10))
---| -decimal_places (INT, NOT NULL. CHECK (decimal_places BETWEEN 0 AND 4): 4 is the most any real
---|                  currency uses (IQD 0, USD 2, KWD 3).
---|                  Why: amounts are stored in the smallest unit, so a wrong value makes every amount
---|                  the wrong size. Example: IQD saved with 9 decimal places shows a 15,000 burger as
---|                  0.000015, and once the first sale is saved the base can never change again.)
---| -is_base
---| -is_active
---| -created_at
---|
---| PRIMARY KEY (id_business, id)
---| UNIQUE (id_business, code)                 -- one IQD per business
---| UNIQUE (id_business) WHERE is_base = true  -- at most one base per business
---|
---| Note: each business owns its own currency rows. Two businesses can both
---| define 'IQD' — they are separate rows. is_base marks this business's
---| base currency (exactly one, enforced by the partial unique index + the
---| register_business inserting the base currency with is_base = true, BUSINESS REGISTRATION RULE;
---| it can never be deleted or stop being the base, and no later currency can be added as the
---| base: trg_currency_guard_delete, trg_currency_lock_base, trg_currency_base_only_at_signup).
---| Every FK that says "id_currency" is composite: (id_business, id_currency)
---| REFERENCES currency(id_business, id).
---| This table replaces business_currency entirely — it no longer exists.
---|
---| Triggers:
---|
---|   trg_currency_create_summaries (AFTER INSERT)
---|     -- 1. business_summary for this currency
---|     INSERT INTO business_summary (id_business, id_currency, balance, debt, customer_debt, tips)
---|     VALUES (NEW.id_business, NEW.id, 0, 0, 0, 0)
---|     ON CONFLICT (id_business, id_currency) DO NOTHING
---|
---|     -- 2. business_supplier_summary for every existing supplier
---|     INSERT INTO business_supplier_summary
---|       (id_business, id_supplier, id_currency, total_due)
---|     SELECT NEW.id_business, s.id, NEW.id, 0
---|     FROM Supplier s
---|     WHERE s.id_business = NEW.id_business
---|     ON CONFLICT (id_business, id_supplier, id_currency) DO NOTHING
---|
---|     Both ON CONFLICT DO NOTHING keep it idempotent. Without block 2,
---|     a currency added AFTER suppliers exist would leave those suppliers
---|     with no summary row for this currency, and any future debt in this
---|     currency would not be visible in business_supplier_summary — the
---|     total_due would silently stay NULL/missing.
---|
---|   trg_currency_lock_base (BEFORE UPDATE OF is_base)
---|     WHEN (OLD.is_base IS DISTINCT FROM NEW.is_base)
---|     The base row always stays the base: is_base never changes on any row (a currency switched to
---|     "not base" leaves the business with no base, and every payment, cost and invoice fails).
---|     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR UPDATE;      -- BASE CURRENCY LOCK
---|     RAISE EXCEPTION 'business % : which currency is the base can never change', NEW.id_business
---|       USING ERRCODE = 'check_violation',
---|             DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
---|     BASE CURRENCY CHANGE RULE (closed decision, owner's decision 2026-11-22): the owner corrects a
---|     wrong base currency by editing the base row's code and decimal places (trg_currency_lock_fields),
---|     and that is allowed exactly like for any other currency: as long as no money row uses it, i.e.
---|     no payment (reservation_transaction), supplier payment (invoice_transaction), expense, cash in /
---|     out (add_take_money), invoice and exchange rate is saved in or to it. From the first one on, it
---|     can never change.
---|       Prices, prep costs and in-house batch costs do NOT block it: they are plain numbers in the base
---|       currency, so after a correction the owner must enter them again. The currency screen says so
---|       before saving: "Your prices and costs stay the same numbers. 15,000 IQD becomes 15,000 cents =
---|       $150.00. Check and correct your prices after this change."
---|       Example: Riva sets up her menu in IQD (burger 15,000), then sees she meant USD. No payment,
---|       invoice or rate exists yet, so she corrects the base to USD (2 decimal places); the burger now
---|       reads $150.00 and she sets it to $11.50 before opening.
---|       Why money rows lock it: each holds amounts and rates counted in the base of the moment it was
---|       saved. Example: a $50 payment saved as 65,500 IQD would read as $655.00 after the change.
---|       (Replaced: BASE CURRENCY NEVER CHANGES, which locked the base as soon as anything at all was
---|       saved: a product, a table, a staff member, a Log row.)
---|
---|   trg_currency_lock_fields (BEFORE UPDATE ON currency)
---|     Fires: WHEN (OLD.code IS DISTINCT FROM NEW.code OR OLD.decimal_places IS DISTINCT FROM NEW.decimal_places)
---|     -- LOCK BEFORE READ: FOR UPDATE on this row waits for any row being saved in this
---|     -- currency right now (its foreign key holds the currency FOR KEY SHARE).
---|     PERFORM 1 FROM currency WHERE id_business = NEW.id_business AND id = NEW.id FOR UPDATE;
---|     IF EXISTS (SELECT 1 FROM reservation_transaction WHERE id_business = NEW.id_business AND id_currency = NEW.id)
---|     OR EXISTS (SELECT 1 FROM invoice_transaction     WHERE id_business = NEW.id_business AND id_currency = NEW.id)
---|     OR EXISTS (SELECT 1 FROM expenditure             WHERE id_business = NEW.id_business AND id_currency = NEW.id)
---|     OR EXISTS (SELECT 1 FROM add_take_money          WHERE id_business = NEW.id_business AND id_currency = NEW.id)
---|     OR EXISTS (SELECT 1 FROM Invoice                 WHERE id_business = NEW.id_business AND id_currency = NEW.id)
---|     OR EXISTS (SELECT 1 FROM exchange_rate           WHERE id_business = NEW.id_business
---|                                                        AND NEW.id IN (id_currency_from, id_currency_to))
---|     THEN
---|       RAISE EXCEPTION 'currency %.%: code and decimal places cannot change once it is used',
---|         NEW.id_business, NEW.code
---|         USING ERRCODE = 'check_violation',
---|               DETAIL  = json_build_object('code','CURRENCY_LOCKED','table','currency','id',NEW.id)::text,
---|               HINT    = 'Add a new currency instead.';
---|     END IF;
---|     -- Why: every amount in a currency is stored in its smallest unit, and decimal_places
---|     -- says how big that unit is. Example: USD is changed from 2 decimal places to 0 because
---|     -- "dollars have no cents"; a $50.00 payment stored as 5000 now reads $5,000 and the
---|     -- dollar drawer jumps 100 times. The symbol and is_active stay editable; a currency that
---|     -- nothing uses yet can still be changed or deleted.
---|
---|   trg_currency_base_only_at_signup (BEFORE INSERT ON currency, WHEN (NEW.is_base = true))
---|     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR UPDATE;      -- BASE CURRENCY LOCK
---|     IF EXISTS (SELECT 1 FROM currency WHERE id_business = NEW.id_business) THEN
---|       RAISE EXCEPTION 'business % already has a base currency', NEW.id_business
---|         USING ERRCODE = 'check_violation',
---|               DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
---|     END IF;
---|     -- Only the first currency of a business, the one register_business saves at sign-up, is
---|     -- the base. Every currency added later is saved with is_base = false.
---|     -- Why: the base lock above watches a currency being changed to base, not one added as
---|     -- base. Example: Riva's menu is saved in IQD (burger 15,000); a USD added as the base
---|     -- would make the same 15000 mean cents, a $150 burger.
---|
---|   trg_currency_guard_delete (BEFORE DELETE)
---|     -- 0. The base currency can never be deleted.
---|     IF OLD.is_base THEN
---|       RAISE EXCEPTION 'currency % (%) is the base currency of business % and cannot be deleted',
---|         OLD.code, OLD.id, OLD.id_business
---|         USING ERRCODE = 'check_violation',
---|               DETAIL  = json_build_object('code','BASE_CURRENCY_DELETE','table','currency','id',OLD.id)::text;
---|     END IF;
---|     -- So every business always has at least one currency, its base. The base can still be
---|     -- edited (code, decimal places) while nothing references it (trg_currency_lock_fields).
---|     -- Why: the money checks only stopped a delete once a payment, invoice or rate used it,
---|     -- but prices are numbers in the base currency with no link to it. Example: Riva enters
---|     -- her whole menu in IQD, then deletes IQD in the currency screen; on opening day the
---|     -- first payment fails, because there is no base currency.
---|     -- Two more checks, both must pass:
---|
---|     -- 1. business_summary for this (business, currency) must be all zero
---|     IF EXISTS (SELECT 1 FROM business_summary
---|                WHERE id_business = OLD.id_business
---|                  AND id_currency = OLD.id
---|                  AND (balance <> 0 OR debt <> 0 OR customer_debt <> 0 OR tips <> 0))
---|     THEN RAISE EXCEPTION
---|       'cannot delete currency % (%): business_summary has non-zero values',
---|       OLD.code, OLD.id USING ERRCODE = 'check_violation'
---|
---|     -- 2. business_supplier_summary for this (business, currency) must be all zero
---|     IF EXISTS (SELECT 1 FROM business_supplier_summary
---|                WHERE id_business = OLD.id_business
---|                  AND id_currency = OLD.id
---|                  AND total_due <> 0)
---|     THEN RAISE EXCEPTION
---|       'cannot delete currency % (%): % supplier summary row(s) still have non-zero total_due',
---|       OLD.code, OLD.id,
---|       (SELECT COUNT(*) FROM business_supplier_summary
---|        WHERE id_business = OLD.id_business
---|          AND id_currency = OLD.id
---|          AND total_due <> 0)
---|       USING ERRCODE = 'check_violation'
---|
---|     -- Both pass → the ON DELETE CASCADE on both summary tables removes
---|     -- the (all-zero) rows automatically, then the currency row deletes.
---|     -- Any real ledger row in reservation_transaction / invoice_transaction /
---|     -- expenditure / add_take_money with this id_currency still blocks the
---|     -- delete via its own NOT NULL FK — that is intentional.
+--   #######################################
+--   		Currency
+--   #######################################
+--
+--   PRIMARY KEY (id_business, id)
+--   UNIQUE (id_business, code)                 -- one IQD per business
+--   UNIQUE (id_business) WHERE is_base = true  -- at most one base per business
+--
+--   Note: each business owns its own currency rows. Two businesses can both
+--   define 'IQD' — they are separate rows. is_base marks this business's
+--   base currency (exactly one, enforced by the partial unique index + the
+--   register_business inserting the base currency with is_base = true, BUSINESS REGISTRATION RULE;
+--   it can never be deleted or stop being the base, and no later currency can be added as the
+--   base: trg_currency_guard_delete, trg_currency_lock_base, trg_currency_base_only_at_signup).
+--   Every FK that says "id_currency" is composite: (id_business, id_currency)
+--   REFERENCES currency(id_business, id).
+--   This table replaces business_currency entirely — it no longer exists.
+--
+--   Triggers:
+--
+--     trg_currency_create_summaries (AFTER INSERT)
+--       1. business_summary for this currency
+--       INSERT INTO business_summary (id_business, id_currency, balance, debt, customer_debt, tips)
+--       VALUES (NEW.id_business, NEW.id, 0, 0, 0, 0)
+--       ON CONFLICT (id_business, id_currency) DO NOTHING
+--
+--       2. business_supplier_summary for every existing supplier
+--       INSERT INTO business_supplier_summary
+--         (id_business, id_supplier, id_currency, total_due)
+--       SELECT NEW.id_business, s.id, NEW.id, 0
+--       FROM Supplier s
+--       WHERE s.id_business = NEW.id_business
+--       ON CONFLICT (id_business, id_supplier, id_currency) DO NOTHING
+--
+--       Both ON CONFLICT DO NOTHING keep it idempotent. Without block 2,
+--       a currency added AFTER suppliers exist would leave those suppliers
+--       with no summary row for this currency, and any future debt in this
+--       currency would not be visible in business_supplier_summary — the
+--       total_due would silently stay NULL/missing.
+--
+--     trg_currency_lock_base (BEFORE UPDATE OF is_base)
+--       WHEN (OLD.is_base IS DISTINCT FROM NEW.is_base)
+--       The base row always stays the base: is_base never changes on any row (a currency switched to
+--       "not base" leaves the business with no base, and every payment, cost and invoice fails).
+--       PERFORM 1 FROM Business WHERE id = NEW.id_business FOR UPDATE;      -- BASE CURRENCY LOCK
+--       RAISE EXCEPTION 'business % : which currency is the base can never change', NEW.id_business
+--         USING ERRCODE = 'check_violation',
+--               DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
+--       BASE CURRENCY CHANGE RULE (closed decision, owner's decision 2026-11-22): the owner corrects a
+--       wrong base currency by editing the base row's code and decimal places (trg_currency_lock_fields),
+--       and that is allowed exactly like for any other currency: as long as no money row uses it, i.e.
+--       no payment (reservation_transaction), supplier payment (invoice_transaction), expense, cash in /
+--       out (add_take_money), invoice and exchange rate is saved in or to it. From the first one on, it
+--       can never change.
+--         Prices, prep costs and in-house batch costs do NOT block it: they are plain numbers in the base
+--         currency, so after a correction the owner must enter them again. The currency screen says so
+--         before saving: "Your prices and costs stay the same numbers. 15,000 IQD becomes 15,000 cents =
+--         $150.00. Check and correct your prices after this change."
+--         Example: Riva sets up her menu in IQD (burger 15,000), then sees she meant USD. No payment,
+--         invoice or rate exists yet, so she corrects the base to USD (2 decimal places); the burger now
+--         reads $150.00 and she sets it to $11.50 before opening.
+--         Why money rows lock it: each holds amounts and rates counted in the base of the moment it was
+--         saved. Example: a $50 payment saved as 65,500 IQD would read as $655.00 after the change.
+--         (Replaced: BASE CURRENCY NEVER CHANGES, which locked the base as soon as anything at all was
+--         saved: a product, a table, a staff member, a Log row.)
+--
+--     trg_currency_lock_fields (BEFORE UPDATE ON currency)
+--       Fires: WHEN (OLD.code IS DISTINCT FROM NEW.code OR OLD.decimal_places IS DISTINCT FROM NEW.decimal_places)
+--       LOCK BEFORE READ: FOR UPDATE on this row waits for any row being saved in this
+--       currency right now (its foreign key holds the currency FOR KEY SHARE).
+--       PERFORM 1 FROM currency WHERE id_business = NEW.id_business AND id = NEW.id FOR UPDATE;
+--       IF EXISTS (SELECT 1 FROM reservation_transaction WHERE id_business = NEW.id_business AND id_currency = NEW.id)
+--       OR EXISTS (SELECT 1 FROM invoice_transaction     WHERE id_business = NEW.id_business AND id_currency = NEW.id)
+--       OR EXISTS (SELECT 1 FROM expenditure             WHERE id_business = NEW.id_business AND id_currency = NEW.id)
+--       OR EXISTS (SELECT 1 FROM add_take_money          WHERE id_business = NEW.id_business AND id_currency = NEW.id)
+--       OR EXISTS (SELECT 1 FROM Invoice                 WHERE id_business = NEW.id_business AND id_currency = NEW.id)
+--       OR EXISTS (SELECT 1 FROM exchange_rate           WHERE id_business = NEW.id_business
+--                                                          AND NEW.id IN (id_currency_from, id_currency_to))
+--       THEN
+--         RAISE EXCEPTION 'currency %.%: code and decimal places cannot change once it is used',
+--           NEW.id_business, NEW.code
+--           USING ERRCODE = 'check_violation',
+--                 DETAIL  = json_build_object('code','CURRENCY_LOCKED','table','currency','id',NEW.id)::text,
+--                 HINT    = 'Add a new currency instead.';
+--       END IF;
+--       Why: every amount in a currency is stored in its smallest unit, and decimal_places
+--       says how big that unit is. Example: USD is changed from 2 decimal places to 0 because
+--       "dollars have no cents"; a $50.00 payment stored as 5000 now reads $5,000 and the
+--       dollar drawer jumps 100 times. The symbol and is_active stay editable; a currency that
+--       nothing uses yet can still be changed or deleted.
+--
+--     trg_currency_base_only_at_signup (BEFORE INSERT ON currency, WHEN (NEW.is_base = true))
+--       PERFORM 1 FROM Business WHERE id = NEW.id_business FOR UPDATE;      -- BASE CURRENCY LOCK
+--       IF EXISTS (SELECT 1 FROM currency WHERE id_business = NEW.id_business) THEN
+--         RAISE EXCEPTION 'business % already has a base currency', NEW.id_business
+--           USING ERRCODE = 'check_violation',
+--                 DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
+--       END IF;
+--       Only the first currency of a business, the one register_business saves at sign-up, is
+--       the base. Every currency added later is saved with is_base = false.
+--       Why: the base lock above watches a currency being changed to base, not one added as
+--       base. Example: Riva's menu is saved in IQD (burger 15,000); a USD added as the base
+--       would make the same 15000 mean cents, a $150 burger.
+--
+--     trg_currency_guard_delete (BEFORE DELETE)
+--       0. The base currency can never be deleted.
+--       IF OLD.is_base THEN
+--         RAISE EXCEPTION 'currency % (%) is the base currency of business % and cannot be deleted',
+--           OLD.code, OLD.id, OLD.id_business
+--           USING ERRCODE = 'check_violation',
+--                 DETAIL  = json_build_object('code','BASE_CURRENCY_DELETE','table','currency','id',OLD.id)::text;
+--       END IF;
+--       So every business always has at least one currency, its base. The base can still be
+--       edited (code, decimal places) while nothing references it (trg_currency_lock_fields).
+--       Why: the money checks only stopped a delete once a payment, invoice or rate used it,
+--       but prices are numbers in the base currency with no link to it. Example: Riva enters
+--       her whole menu in IQD, then deletes IQD in the currency screen; on opening day the
+--       first payment fails, because there is no base currency.
+--       Two more checks, both must pass:
+--
+--       1. business_summary for this (business, currency) must be all zero
+--       IF EXISTS (SELECT 1 FROM business_summary
+--                  WHERE id_business = OLD.id_business
+--                    AND id_currency = OLD.id
+--                    AND (balance <> 0 OR debt <> 0 OR customer_debt <> 0 OR tips <> 0))
+--       THEN RAISE EXCEPTION
+--         'cannot delete currency % (%): business_summary has non-zero values',
+--         OLD.code, OLD.id USING ERRCODE = 'check_violation'
+--
+--       2. business_supplier_summary for this (business, currency) must be all zero
+--       IF EXISTS (SELECT 1 FROM business_supplier_summary
+--                  WHERE id_business = OLD.id_business
+--                    AND id_currency = OLD.id
+--                    AND total_due <> 0)
+--       THEN RAISE EXCEPTION
+--         'cannot delete currency % (%): % supplier summary row(s) still have non-zero total_due',
+--         OLD.code, OLD.id,
+--         (SELECT COUNT(*) FROM business_supplier_summary
+--          WHERE id_business = OLD.id_business
+--            AND id_currency = OLD.id
+--            AND total_due <> 0)
+--         USING ERRCODE = 'check_violation'
+--
+--       Both pass → the ON DELETE CASCADE on both summary tables removes
+--       the (all-zero) rows automatically, then the currency row deletes.
+--       Any real ledger row in reservation_transaction / invoice_transaction /
+--       expenditure / add_take_money with this id_currency still blocks the
+--       delete via its own NOT NULL FK — that is intentional.
 
 CREATE TABLE public.currency (
   id             bigserial   NOT NULL,

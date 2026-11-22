@@ -16,15 +16,18 @@
 --   currency(id_business, id) → exchange_rate(id_business, id_currency_from) and
 --     (id_business, id_currency_to)   (one-to-many each)
 --   staff(id_business, id) → exchange_rate(id_business, updated_by_staff)   (one-to-many)
--- FIELDS:
+-- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id                (bigint) row number
 --   id_business       (bigint) the business
 --   id_currency_from  (bigint) the other currency (e.g. USD)
 --   id_currency_to    (bigint) always the base currency (set by set_exchange_rate)
---   rate              (numeric(30,15)) base major units for 1 major unit of the other currency,
---                     15 decimals (RATE PRECISION RULE)
+--   -rate (NUMERIC(30, 15), CHECK (rate > 0). base major units per 1 payment major unit. Money
+--         rows use only the pairs whose id_currency_to is the base currency, through
+--         fn_current_rate (EXCHANGE RATE RULE).)
+--     15 decimals (RATE PRECISION RULE).
 --   updated_at        (timestamptz) when it was last set
---   updated_by_staff  (bigint) who set it
+--   -updated_by_staff (nullable. who changed the rate)
+--     Type: bigint.
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
 --   trg_exchange_rate_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
@@ -33,33 +36,16 @@
 --   trg_exchange_rate_history  AFTER INSERT OR UPDATE → triggers/fn_exchange_rate_history.sql
 -- FUNCTIONS:     rpc/set_exchange_rate.sql (writes, FOR UPDATE), rpc/fn_current_rate.sql (reads FOR SHARE)
 -- RULES:
---   UNIQUE (id_business, id_currency_from, id_currency_to): one current rate per pair.
 --   CHECK rate > 0. Why: an empty or 0 rate makes the base amount 0, so the drawer would count a
 --     payment the bill ignores.
 --   CHECK from <> to.
 --   Never hard-deleted (its history and money rows depend on it).
-
--- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
--- only place they are written; the header above is the short summary of the same table.
--- Each line below starts with '--|'.
---| exchange_rate (current rate, ONE row per pair — fast lookup, no sorting):   (DEFINED IN sql/tables/exchange_rate.sql)
---| -id
---| -id_business
---| -id_currency_from
---| -id_currency_to
---| -rate (NUMERIC(30, 15), CHECK (rate > 0). base major units per 1 payment major unit. Money
---|       rows use only the pairs whose id_currency_to is the base currency, through
---|       fn_current_rate (EXCHANGE RATE RULE).)
---| -updated_at
---| -updated_by_staff (nullable. who changed the rate)
---|
---| PRIMARY KEY (id_business, id)
---| UNIQUE (id_business, id_currency_from, id_currency_to)
---|   -- "one current rate per pair" is a UNIQUE constraint, not the PK.
---|   -- Same reasoning as product_price: sync_queue and fn_push_to_cloud
---|   -- address rows by (id_business, id), so the PK must be that, and the
---|   -- business uniqueness moves to a UNIQUE index.
---|
+--   PRIMARY KEY (id_business, id)
+--   UNIQUE (id_business, id_currency_from, id_currency_to)
+--     "one current rate per pair" is a UNIQUE constraint, not the PK.
+--     Same reasoning as product_price: sync_queue and fn_push_to_cloud
+--     address rows by (id_business, id), so the PK must be that, and the
+--     business uniqueness moves to a UNIQUE index.
 
 CREATE TABLE public.exchange_rate (
   id               bigserial      NOT NULL,

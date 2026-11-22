@@ -10,12 +10,13 @@
 -- USED BY:       expenses page (create_expenditure_type, update_expenditure_type: 'expenses').
 -- RELATIONSHIPS:
 --   expenditure_type(id_business, id) → expenditure(id_business, id_expenditure_type)
--- FIELDS:
+-- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id           (bigint) row number
 --   id_business  (bigint) the business
 --   name         (varchar(200)) plain text (decided 2026-11-22)
---   is_deleted   (boolean) true = removed; old expenses still point to it
---   deleted_at   (timestamptz)
+--   -is_deleted (boolean, NOT NULL, default false. SOFT-DELETE RULE: old expenditures still point
+--               to a removed type.)
+--   -deleted_at (timestamp, nullable. filled when is_deleted → true)
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
 --   trg_expenditure_type_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
@@ -25,20 +26,7 @@
 -- RULES:
 --   UNIQUE (id_business, name) WHERE NOT is_deleted.
 --   CHECK deleted_at set exactly when is_deleted. Never hard-deleted.
-
--- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
--- only place they are written; the header above is the short summary of the same table.
--- Each line below starts with '--|'.
---| expenditure_type:   (DEFINED IN sql/tables/expenditure_type.sql)
---| -id
---| -id_business
---| -name
---| -is_deleted (boolean, NOT NULL, default false. SOFT-DELETE RULE: old expenditures still point
---|             to a removed type.)
---| -deleted_at (timestamp, nullable. filled when is_deleted → true)
---|
---| PRIMARY KEY (id_business, id)
---|
+--   PRIMARY KEY (id_business, id)
 
 CREATE TABLE public.expenditure_type (
   id          bigserial    NOT NULL,
