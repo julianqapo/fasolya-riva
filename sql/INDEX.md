@@ -451,7 +451,7 @@ changes, why, which `sql/` files it matches, and where it runs (`RUNS ON: both |
 
 Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.sql) — what it changes`
 
-- [0001_roles_privileges_auth](migrations/0001_roles_privileges_auth.sql) — both: roles, no rights for logins by default, pgcrypto, auth.uid()/auth.jwt() on the local server, schema_migration
+- [0001_roles_privileges_auth](migrations/0001_roles_privileges_auth.sql) — both: roles (the migration login is a member of the two function-owner roles), no rights for logins by default, pgcrypto, auth.uid()/auth.jwt() on the local server, schema_migration
 - [0002_enum_types](migrations/0002_enum_types.sql) — both: every enum type
 - [0003_shared_unsynced_tables](migrations/0003_shared_unsynced_tables.sql) — both: business_type and access_list (seeded), business, business_sync, system_error_log, daily_job_run, request_key
 - [0004_synced_tables](migrations/0004_synced_tables.sql) — both: the 36 synced tables, RLS on, SELECT for logins (staff without password_hash), DELETE only on the may-be-hard-deleted tables
@@ -481,3 +481,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0028_mark_lines_printed_cloud](migrations/0028_mark_lines_printed_cloud.sql) — cloud: the printer server's way in cloud mode
 - [0029_cleanup_sync_queue](migrations/0029_cleanup_sync_queue.sql) — local: the sync queue cleanup
 - [0030_cloud_hourly_jobs_and_photo_storage](migrations/0030_cloud_hourly_jobs_and_photo_storage.sql) — cloud: hourly erase job, photo bucket policies
+- [0031_mirror_guard_when_origin_unset](migrations/0031_mirror_guard_when_origin_unset.sql) — both: the SYNC LOCK GUARD also fires when app.origin is empty (hosted Supabase)

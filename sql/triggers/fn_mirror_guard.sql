@@ -18,7 +18,8 @@ SET search_path = ''
 AS $$
 DECLARE v_biz bigint := CASE WHEN TG_OP = 'DELETE' THEN OLD.id_business ELSE NEW.id_business END;
 BEGIN
-  IF pg_catalog.current_setting('app.origin', true) = 'cloud'
+  -- "not local" means cloud: hosted Supabase cannot set app.origin, so it is empty there (0031)
+  IF pg_catalog.current_setting('app.origin', true) IS DISTINCT FROM 'local'
      AND EXISTS (SELECT 1 FROM public.business WHERE id = v_biz AND sync_type = 'hybrid') THEN
     PERFORM public.fn_raise('HYBRID_READ_ONLY',
       pg_catalog.format('business %s is hybrid: its cloud copy is read-only, write to the local server', v_biz), TG_TABLE_NAME, NULL);

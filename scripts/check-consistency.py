@@ -11,6 +11,7 @@ EXISTS), tables without id_business.
 It cannot tell when two
 files say different things in meaning; that stays the job of CLAUDE.md section 11.
 """
+import hashlib
 import re
 import subprocess
 import sys
@@ -29,6 +30,16 @@ def tracked_text_files():
     return [ROOT / f for f in out if f.endswith((".md", ".txt", ".sql")) and (ROOT / f).exists()]
 
 
+# One-time exceptions approved by the owner: the exact content (sha256) an old migration may have.
+# 0001 got two grants on 2026-11-22 (hosted Supabase could not hand functions to fasolya_api without
+# them); no real database had run 0001 yet, only the dev project (rebuilt) and the throwaway test
+# database. Tied to the hash, so any further edit to 0001 is refused again.
+APPROVED_MIGRATION_EDITS = {
+    "sql/migrations/0001_roles_privileges_auth.sql":
+        "10fca3809a11d972ed8f2020e493f40c9db077f4606f179f4df6b155229f98d8",
+}
+
+
 def check_migrations_untouched():
     """A migration that already exists in the last commit may never be changed or deleted.
     Why: a database that already ran it never runs it again, so an edit makes databases differ."""
@@ -40,6 +51,10 @@ def check_migrations_untouched():
             parts = line.split("\t")
             status, path = parts[0], parts[1]
             if path.startswith("sql/migrations/") and not status.startswith("A"):
+                approved = APPROVED_MIGRATION_EDITS.get(path)
+                if approved and (ROOT / path).exists() and \
+                        hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == approved:
+                    continue
                 changed.add(path)
     for path in sorted(changed):
         problems.append(f"{path}: an existing migration was changed or deleted. Never edit a "

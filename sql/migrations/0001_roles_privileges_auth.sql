@@ -35,12 +35,22 @@ BEGIN
     CREATE ROLE fasolya_sync_apply NOLOGIN BYPASSRLS;
   END IF;
 END $$;
+-- The migration login must be a member of the two owner roles, or "ALTER FUNCTION ... OWNER TO
+-- fasolya_api" in later migrations fails. Why: on hosted Supabase the migration login (postgres) is not
+-- a superuser, and since Postgres 16 creating a role does not make its creator a member. Example: the
+-- dev project stopped at 0007 with "must be able to SET ROLE fasolya_api" (2026-11-22). Logins
+-- (authenticated, anon) get nothing from this.
+GRANT fasolya_api, fasolya_sync_apply TO CURRENT_USER;
 
 -- 2. The public schema: logins may use it (to read tables RLS allows, and call granted
 --    functions) but never create anything in it.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO authenticated, fasolya_api, fasolya_sync_apply;
+-- The two owner roles need CREATE on public, or "ALTER FUNCTION ... OWNER TO fasolya_api" is refused
+-- (Postgres requires it of the new owner unless the migration login is a superuser, which it is not on
+-- hosted Supabase). Logins still get no CREATE, and no login can act as these roles.
+GRANT CREATE ON SCHEMA public TO fasolya_api, fasolya_sync_apply;
 DO $$
 BEGIN
   -- anon gets nothing (owner's decision 2026-11-21: everyone logs in first).

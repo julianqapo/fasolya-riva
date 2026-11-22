@@ -1,0 +1,126 @@
+-- sql_test/attack/00_permission_matrix.sql — every granted function × every kind of login (categories C, D).
+-- Each function is called with NULL arguments (valid ones where the function checks inputs before the
+-- login) and ALWAYS undone (atk.try), so only the login gate is tested here: a refused login gets its
+-- refusal code; an allowed login gets past the gate (any other answer, usually a validation error).
+-- The gate of each function is the list below, read from its first line (fn_staff_login(<code>),
+-- fn_staff_login(NULL, true), fn_customer_login(), fn_server_login()). A granted function missing from the
+-- list fails the first test, so a new function cannot be added without its row here.
+BEGIN;
+\ir _setup.sql
+SELECT * FROM no_plan();
+
+CREATE TEMP TABLE gate (fn text PRIMARY KEY, g text NOT NULL, args text) ON COMMIT DROP;
+INSERT INTO gate (fn, g) VALUES
+  ('open_bill','take_orders'), ('place_order_line','take_orders'), ('set_line_done','take_orders'), ('create_booking','take_orders'),
+  ('update_booking','take_orders'), ('open_booking_bill','take_orders'), ('mark_booking_arrived','take_orders'), ('cancel_booking','take_orders'),
+  ('cancel_order_line','cancel_order_line'),
+  ('record_payment','take_payment'), ('close_bill','take_payment'), ('record_debt_payment','take_payment'),
+  ('cancel_transaction','cancel_payment'),
+  ('set_discount','receive_stock'), ('remove_discount','receive_stock'),   -- NULL bill = the invoice discount (bill: give_discount, file 11)
+  ('create_invoice','receive_stock'), ('receive_stock','receive_stock'), ('correct_batch','receive_stock'), ('delete_unused_batch','receive_stock'),
+  ('create_supplier','receive_stock'), ('update_supplier','receive_stock'),
+  ('record_invoice_payment','pay_suppliers'), ('cancel_invoice_transaction','cancel_supplier_payment'),
+  ('record_damage','stock_loss'), ('record_write_off','stock_loss'), ('record_consumption','stock_loss'), ('record_return_to_supplier','stock_loss'),
+  ('cancel_movement','stock_loss'),
+  ('create_product','manage_menu'), ('update_product','manage_menu'), ('set_product_price','manage_menu'), ('set_product_prep_cost','manage_menu'),
+  ('create_menu','manage_menu'), ('update_menu','manage_menu'), ('add_shortcut_order','manage_menu'), ('remove_shortcut_order','manage_menu'),
+  ('add_product_image','manage_menu'), ('delete_product_image','manage_menu'), ('mark_product_image_uploaded','manage_menu'),
+  ('set_menu_printer','manage_printers'), ('remove_menu_printer','manage_printers'),
+  ('create_place','manage_places'), ('update_place','manage_places'),
+  ('create_expenditure_type','expenses'), ('update_expenditure_type','expenses'), ('record_expenditure','expenses'),
+  ('cancel_expenditure','cancel_expense'),
+  ('record_add_take_money','cash_drawer'), ('cancel_add_take_money','cancel_cash_drawer'),
+  ('find_or_create_business_customer','manage_customers'), ('update_business_customer','manage_customers'),
+  ('find_or_create_app_business_customer','manage_customers'),
+  ('set_staff_permission','grant_permissions'),
+  ('set_order_status','online_orders'), ('cancel_online_order','online_orders'), ('approve_online_order_cloud','online_orders'),
+  ('write_off_debt','corrections'), ('refund_bill','corrections'), ('return_items','corrections'), ('correct_transaction','corrections'),
+  ('add_currency','owner'), ('update_currency','owner'), ('delete_currency','owner'), ('set_exchange_rate','owner'), ('add_staff','owner'),
+  ('update_staff','owner'), ('set_owner_pos_login','owner'), ('approve_local_server','owner'), ('request_mode_switch','owner'),
+  ('go_back_to_cloud','owner'), ('close_business','owner'),
+  ('set_my_theme','any_staff'),
+  ('save_push_subscription','staff_or_customer'), ('remove_push_subscription','staff_or_customer'),
+  ('register_customer','customer'), ('update_my_profile','customer'), ('add_contact','customer'), ('remove_contact','customer'),
+  ('add_location','customer'), ('remove_location','customer'), ('join_reservation','customer'), ('leave_table','customer'),
+  ('checkout_order','customer'), ('cancel_pending_order','customer'), ('create_gift_wish','customer'), ('list_gift_wishes','customer'),
+  ('gift_wish','customer'), ('list_people_here','customer'), ('request_chat','customer'), ('answer_chat','customer'),
+  ('send_chat_message','customer'), ('block_customer','customer'), ('unblock_customer','customer'), ('list_my_blocks','customer'),
+  ('delete_customer_account','customer'), ('get_business','customer'), ('get_menu','customer'), ('get_my_bill','customer'),
+  ('list_my_orders','customer'),
+  ('register_business','signup'),
+  ('apply_sync_batch','sync'),
+  ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('list_deleted_customers','server'),
+  ('switch_step','server'), ('mark_lines_printed_cloud','server'),
+  ('fn_rls_staff_business','rls'), ('fn_rls_server_business','rls');
+-- functions that check their inputs before the login: called with valid inputs
+UPDATE gate SET args = $$'https://push.example/1', 'k', 'a', 'en'$$ WHERE fn = 'save_push_subscription';
+UPDATE gate SET args = $$NULL, 5000, 'amount', 1$$ WHERE fn = 'set_discount';
+UPDATE gate SET args = $$NULL, 5000$$ WHERE fn = 'remove_discount';
+-- remove_push_subscription reads the login only for a matching row, so one must exist
+UPDATE gate SET args = $$'https://push.example/2'$$ WHERE fn = 'remove_push_subscription';
+INSERT INTO public.customer_push_subscription (id_customer, endpoint, p256dh, auth_secret, language)
+VALUES (atk.c(1), 'https://push.example/2', 'k', 'a', 'en');
+
+-- every granted function has a gate row, and every gate row is a granted function
+SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+              AND NOT EXISTS (SELECT 1 FROM gate WHERE fn = p.proname)), NULL, 'C00 every function granted to logins has a gate in this matrix');
+SELECT is((SELECT string_agg(fn, ', ') FROM gate WHERE NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.proname = gate.fn)), NULL, 'C00 every gate row is a real function');
+
+-- the logins
+CREATE TEMP TABLE who (w text PRIMARY KEY, claims jsonb, perms text[]) ON COMMIT DROP;
+INSERT INTO who VALUES
+  ('anon',          atk.anon(), NULL),
+  ('customer',      atk.cust(atk.c(5)), NULL),
+  ('no_claims',     '{"role":"authenticated"}', NULL),
+  ('staff_nobody',  atk.staff(901, 5002), '{}'),
+  ('staff_waiter',  atk.staff(901, 5001), '{take_orders,cancel_order_line,take_payment}'),
+  ('staff_all',     atk.staff(901, 5003), (SELECT array_agg(code) FROM public.access_list)),
+  ('owner',         atk.owner(901), NULL),
+  ('suspended',     atk.staff(901, 5004), NULL),
+  ('removed',       atk.staff(901, 5005), NULL),
+  ('sync',          atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), NULL),
+  ('server',        atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), NULL),
+  ('replaced_sync', atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-00000000dead'), NULL),
+  ('forged_kind',   atk.server(901, 'admin', 'bbbbbbbb-0000-4000-8000-000000000901'), NULL);
+
+-- expected answer of each (login, gate): a refusal code, or 'pass' (got past the gate)
+CREATE TEMP TABLE result AS
+SELECT w.w, g.fn, g.g,
+       atk.try(w.claims, format('SELECT public.%I(%s)', g.fn,
+         COALESCE(g.args, (SELECT string_agg('NULL::' || format_type(t, NULL), ', ' ORDER BY o)
+                             FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace,
+                                  unnest(p.proargtypes) WITH ORDINALITY u(t, o)
+                            WHERE n.nspname = 'public' AND p.proname = g.fn), ''))) AS got,
+       CASE
+         WHEN w.w = 'anon' THEN '42501'
+         WHEN g.g = 'rls' THEN 'pass'
+         WHEN w.w IN ('suspended', 'removed') AND g.g NOT IN ('customer', 'signup', 'sync', 'server', 'staff_or_customer') THEN 'STAFF_INACTIVE'
+         WHEN w.w IN ('suspended', 'removed') AND g.g = 'staff_or_customer' THEN 'STAFF_INACTIVE'
+         WHEN g.g = 'customer' THEN CASE WHEN w.w = 'customer' THEN 'pass' ELSE 'NO_PERMISSION' END
+         WHEN g.g = 'staff_or_customer' THEN CASE WHEN w.w IN ('customer', 'staff_nobody', 'staff_waiter', 'staff_all', 'owner') THEN 'pass' ELSE 'NO_PERMISSION' END
+         WHEN g.g = 'signup' THEN CASE WHEN w.w IN ('customer', 'sync', 'server', 'replaced_sync', 'forged_kind') THEN 'pass' ELSE 'NO_PERMISSION' END
+         WHEN g.g = 'sync' THEN CASE w.w WHEN 'sync' THEN 'pass' WHEN 'replaced_sync' THEN 'SERVER_REPLACED' ELSE 'NO_PERMISSION' END
+         WHEN g.g = 'server' THEN CASE WHEN w.w IN ('sync', 'server') THEN 'pass' WHEN w.w = 'replaced_sync' THEN 'SERVER_REPLACED' ELSE 'NO_PERMISSION' END
+         WHEN w.w = 'owner' THEN 'pass'
+         WHEN g.g = 'owner' THEN 'NO_PERMISSION'
+         WHEN w.w IN ('staff_nobody', 'staff_waiter', 'staff_all') THEN
+           CASE WHEN g.g = 'any_staff' OR g.g = ANY (w.perms) THEN 'pass' ELSE 'NO_PERMISSION' END
+         ELSE 'NO_PERMISSION'
+       END AS want
+  FROM who w CROSS JOIN gate g;
+
+-- one test per (function, login): 109 functions × 13 logins
+-- anon cannot even resolve the app's type names (42704) or functions (42501): both are refusals
+SELECT is(CASE WHEN w = 'anon' AND got = '42704' THEN '42501'
+               WHEN want = 'pass' AND got NOT IN ('NO_PERMISSION', '42501', 'STAFF_INACTIVE', 'SERVER_REPLACED') THEN 'pass' ELSE got END,
+          want, format('C01 %s as %s (gate %s)', fn, w, g))
+  FROM result ORDER BY fn, w;
+
+-- the gate does not depend on the data: a staff login without the permission is refused even with real ids
+SELECT atk.refused(atk.staff(901, 5002), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)', 'NO_PERMISSION', 'C01 no permission, real ids: refused, nothing saved');
+SELECT atk.allowed(atk.staff(901, 5001), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)', 'C01 allowed: the waiter adds the same line');
+
+SELECT * FROM finish();
+ROLLBACK;

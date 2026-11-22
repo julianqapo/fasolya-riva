@@ -195,8 +195,9 @@ WRITE-FLOW RULE:
       4. These functions are owned by one role that bypasses RLS but does not own the tables:
          it may SELECT, INSERT and UPDATE them, and DELETE only on the SOFT-DELETE RULE's
          "may be hard-deleted" list, so even a function with a bug cannot hard-delete a bill
-         or a payment. During build, test that this role can be created with BYPASSRLS on
-         the hosted database.
+         or a payment. Tested on the hosted dev database (2026-11-22): the role can be created
+         with BYPASSRLS, and the migration login must be made a member of it (0001), because
+         there it is not a superuser and cannot otherwise hand functions to the role.
       5. apply_sync_batch has an owner role of its own that owns no other function. Why: the
          SYNC PUSH SESSION RULE fallback skips triggers when app.sync_push = on AND
          current_user is apply_sync_batch's owner; if record_payment had the same owner,
@@ -2881,7 +2882,7 @@ SYNC LOCK GUARD — the cloud copy of a hybrid business is read-only
 Every table in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this trigger, on both servers:
 
   trg_<table>_mirror_guard (BEFORE INSERT OR UPDATE OR DELETE, FOR EACH ROW)
-    IF current_setting('app.origin') = 'cloud'
+    IF current_setting('app.origin', true) IS DISTINCT FROM 'local'
        AND EXISTS (SELECT 1 FROM Business
                    WHERE id = COALESCE((to_jsonb(NEW)->>'id_business')::bigint,
                                        (to_jsonb(OLD)->>'id_business')::bigint)
@@ -2897,6 +2898,10 @@ Every table in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this trigger
     - sync pushes: they run with triggers off, so this trigger never fires for them
     - the local server: its app.origin is 'local'
     - cloud-mode businesses: they are not hybrid
+  Why "not local" and not "= 'cloud'": hosted Supabase refuses ALTER DATABASE ... SET app.origin, so
+  there it is empty. With "= 'cloud'" the guard never fired on the real cloud, and a waiter on the
+  cloud address could write to a hybrid business's copy, which the next sync then overwrites. Every
+  other app.origin check already treats empty as cloud (found on the dev project, 2026-11-22; 0031).
     - every table outside group 1 (e.g. join_table, reservation_order_pending, the customer
       chat tables, system_error_log): the cloud must write them, and they do not get
       this trigger

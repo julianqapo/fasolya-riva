@@ -1,0 +1,224 @@
+-- sql_test/attack/_setup.sql — shared setup of the attack suite (pgTAP). Part of: database tests
+-- (CLAUDE.md, Build order step 1). Every attack file starts with BEGIN; \ir _setup.sql and ends with
+-- ROLLBACK, so pgTAP, the atk helpers and the seed below never stay in any database (the dev Supabase
+-- project stays exactly what the migrations built, SQL FIRST RULE).
+--
+-- Helpers (schema atk, run as the database owner; they switch to the login role themselves):
+--   atk.staff(b, s) / atk.owner(b) / atk.cust(uuid) / atk.server(b, kind, server) / atk.anon()
+--                                  the JWT claims of that login
+--   atk.run(claims, sql)           runs sql AS that login (SET LOCAL ROLE authenticated, or anon) and
+--                                  returns 'ok', or the DETAIL code (fn_raise), or the SQLSTATE
+--   atk.val(claims, sql)           runs sql as that login and returns its jsonb result (fails the file
+--                                  on error: used to build a scenario)
+--   atk.q(claims, sql)             runs a one-value SELECT as that login: its value as text, or the code
+--   atk.fp()                       fingerprint of every row of every public table (no partial writes)
+--   atk.refused(claims, sql, code, label)   pgTAP: refused with that code AND no row changed anywhere
+--   atk.allowed(claims, sql, label)         pgTAP: succeeds
+--   atk.ctx(key) / atk.put(key, val)        ids found while seeding
+--
+-- Seed: four businesses that use THE SAME row ids (BUSINESS ISOLATION RULE), one per business type:
+--   901 restaurant 'atk-rest', 902 clinic 'atk-clinic', 903 retailer 'atk-shop', 904 hotel 'atk-hotel'.
+--   In each: base IQD 5000, USD 5001 (1 USD = 1,310 IQD); owner (made at sign-up, id varies);
+--   staff 5001 'waiter' (take_orders, cancel_order_line, take_payment), 5002 'nobody' (no permission),
+--   5003 'all' (every permission; still not the owner), 5004 'suspended', 5005 'removed';
+--   menu 5000; product 5000 cola (finished, 1,500), 5001 dish (prepared, 15,000, cost 5,000);
+--   supplier 5000, invoice 5000 with cola batches 5000 (7 at 750) and 5001 (3 at 800, expires tomorrow);
+--   places 5000 (no. 5) and 5001 (no. 6); business customer 5000 'Ahmed'; booking 5000 (pending, place 5000);
+--   open bills 5000 (place 5000) and 5001 (place 5001), each with one cola.
+--   Customers (cloud only): c1, c2 seated on 901's bills 5000 / 5001; c3, c4 on 902's bills 5000 / 5001;
+--   c5 with a phone and an address, seated nowhere; c6 never registered as a customer row.
+
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path = public, extensions;
+SET LOCAL client_min_messages = warning;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF; END $$;
+
+CREATE SCHEMA atk;
+CREATE TABLE atk.k (key text PRIMARY KEY, val text);
+CREATE FUNCTION atk.put(p_key text, p_val text) RETURNS void LANGUAGE sql AS
+  $$ INSERT INTO atk.k VALUES (p_key, p_val) ON CONFLICT (key) DO UPDATE SET val = EXCLUDED.val $$;
+CREATE FUNCTION atk.ctx(p_key text) RETURNS text LANGUAGE sql STABLE AS $$ SELECT val FROM atk.k WHERE key = p_key $$;
+
+CREATE FUNCTION atk.staff(p_b bigint, p_s bigint) RETURNS jsonb LANGUAGE sql AS
+  $$ SELECT jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated', 'id_business', p_b, 'id_staff', p_s) $$;
+CREATE FUNCTION atk.owner(p_b bigint) RETURNS jsonb LANGUAGE sql AS
+  $$ SELECT atk.staff(p_b, (SELECT id FROM public.staff WHERE id_business = p_b AND is_admin)) $$;
+CREATE FUNCTION atk.cust(p_id uuid) RETURNS jsonb LANGUAGE sql AS
+  $$ SELECT jsonb_build_object('sub', p_id, 'role', 'authenticated', 'email', p_id || '@atk.test') $$;
+CREATE FUNCTION atk.server(p_b bigint, p_kind text, p_server uuid) RETURNS jsonb LANGUAGE sql AS
+  $$ SELECT jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated', 'id_business', p_b,
+                               'login_kind', p_kind, 'id_local_server', p_server) $$;
+CREATE FUNCTION atk.anon() RETURNS jsonb LANGUAGE sql AS $$ SELECT '{"role":"anon"}'::jsonb $$;
+
+-- The one place a statement runs as a login. Errors roll back only this statement (sub-transaction).
+CREATE FUNCTION atk.run(p_claims jsonb, p_sql text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v_detail text; v_state text; v_role text := COALESCE(p_claims ->> 'role', 'authenticated');
+BEGIN
+  PERFORM set_config('request.jwt.claims', COALESCE(p_claims, '{}')::text, true);
+  BEGIN
+    EXECUTE format('SET LOCAL ROLE %I', v_role);
+    EXECUTE p_sql;
+    SET CONSTRAINTS ALL IMMEDIATE;   -- the closed-bill balance check is deferred; force it now
+    SET CONSTRAINTS ALL DEFERRED;
+    RESET ROLE;
+    RETURN 'ok';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL, v_state = RETURNED_SQLSTATE;
+    RETURN CASE WHEN v_detail LIKE '{%code%' THEN COALESCE(v_detail::jsonb ->> 'code', v_state) ELSE v_state END;
+  END;
+END $$;
+
+-- Like atk.run, but ALWAYS undoes the statement, even when it succeeds (the permission matrix calls
+-- functions such as close_business() that must never really run there).
+CREATE FUNCTION atk.try(p_claims jsonb, p_sql text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v_detail text; v_state text; v_role text := COALESCE(p_claims ->> 'role', 'authenticated');
+BEGIN
+  PERFORM set_config('request.jwt.claims', COALESCE(p_claims, '{}')::text, true);
+  BEGIN
+    EXECUTE format('SET LOCAL ROLE %I', v_role);
+    EXECUTE p_sql;
+    RAISE EXCEPTION USING ERRCODE = 'P0999';
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL, v_state = RETURNED_SQLSTATE;
+    IF v_state = 'P0999' THEN RETURN 'ok'; END IF;
+    RETURN CASE WHEN v_detail LIKE '{%code%' THEN COALESCE(v_detail::jsonb ->> 'code', v_state) ELSE v_state END;
+  END;
+END $$;
+
+CREATE FUNCTION atk.val(p_claims jsonb, p_sql text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE v jsonb; v_role text := COALESCE(p_claims ->> 'role', 'authenticated');
+BEGIN
+  PERFORM set_config('request.jwt.claims', COALESCE(p_claims, '{}')::text, true);
+  EXECUTE format('SET LOCAL ROLE %I', v_role);
+  EXECUTE p_sql INTO v;
+  RESET ROLE;
+  RETURN v;
+END $$;
+
+CREATE FUNCTION atk.q(p_claims jsonb, p_sql text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text; v_detail text; v_state text; v_role text := COALESCE(p_claims ->> 'role', 'authenticated');
+BEGIN
+  PERFORM set_config('request.jwt.claims', COALESCE(p_claims, '{}')::text, true);
+  BEGIN
+    EXECUTE format('SET LOCAL ROLE %I', v_role);
+    EXECUTE p_sql INTO v;
+    RESET ROLE;
+    RETURN v;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL, v_state = RETURNED_SQLSTATE;
+    RETURN CASE WHEN v_detail LIKE '{%code%' THEN COALESCE(v_detail::jsonb ->> 'code', v_state) ELSE v_state END;
+  END;
+END $$;
+
+CREATE FUNCTION atk.fp() RETURNS text LANGUAGE plpgsql AS $$
+DECLARE t record; r text := ''; v text;
+BEGIN
+  FOR t IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 1 LOOP
+    EXECUTE format('SELECT md5(COALESCE(string_agg(md5(x::text), '','' ORDER BY md5(x::text)), '''')) FROM public.%I x', t.relname) INTO v;
+    r := r || t.relname || ':' || v || ';';
+  END LOOP;
+  RETURN md5(r);
+END $$;
+
+CREATE FUNCTION atk.refused(p_claims jsonb, p_sql text, p_code text, p_label text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v_before text := atk.fp(); v_got text; v_after text;
+BEGIN
+  v_got := atk.run(p_claims, p_sql);
+  v_after := atk.fp();
+  RETURN is(v_got || CASE WHEN v_before = v_after THEN '' ELSE ' (DATA CHANGED)' END, p_code, p_label);
+END $$;
+
+CREATE FUNCTION atk.allowed(p_claims jsonb, p_sql text, p_label text) RETURNS text LANGUAGE sql AS
+  $$ SELECT is(atk.run(p_claims, p_sql), 'ok', p_label) $$;
+
+-- ---------------------------------------------------------------- seed
+DO $$
+DECLARE b bigint; t bigint;
+BEGIN
+  FOR b, t IN SELECT x.b, bt.id FROM (VALUES (901, 'restaurant', 'atk-rest'), (902, 'clinic', 'atk-clinic'),
+                                             (903, 'retailer', 'atk-shop'), (904, 'hotel', 'atk-hotel')) x(b, n, s)
+                JOIN public.business_type bt ON bt.name = x.n LOOP
+    INSERT INTO public.business (id, organization_slug, email, name, id_business_type, timezone, sync_type)
+    VALUES (b, (ARRAY['atk-rest', 'atk-clinic', 'atk-shop', 'atk-hotel'])[b - 900], 'owner' || b || '@atk.test',
+            'Attack ' || b, t, 'Asia/Baghdad', 'cloud');
+    INSERT INTO public.currency (id, id_business, code, symbol, decimal_places, is_base) VALUES (5000, b, 'IQD', 'IQD', 0, true);
+    INSERT INTO public.currency (id, id_business, code, symbol, decimal_places) VALUES (5001, b, 'USD', '$', 2);
+    INSERT INTO public.exchange_rate (id_business, id_currency_from, id_currency_to, rate) VALUES (b, 5001, 5000, 1310);
+    INSERT INTO public.staff (id, id_business, username, password_hash, is_active, is_deleted) VALUES
+      (5001, b, 'waiter', 'x', true, false), (5002, b, 'nobody', 'x', true, false), (5003, b, 'all', 'x', true, false),
+      (5004, b, 'suspended', 'x', false, false), (5005, b, 'removed', 'x', false, true);
+    INSERT INTO public.access_permission (id_business, id_staff, id_access_list)
+      SELECT b, 5001, id FROM public.access_list WHERE code IN ('take_orders', 'cancel_order_line', 'take_payment')
+      UNION ALL SELECT b, 5003, id FROM public.access_list
+      UNION ALL SELECT b, 5004, id FROM public.access_list
+      UNION ALL SELECT b, 5005, id FROM public.access_list;
+    INSERT INTO public.menu (id, id_business, name) VALUES (5000, b, '{"en":"Kitchen","ar":"-","syr":"-","ku":"-"}');
+    INSERT INTO public.product (id, id_business, id_menu, name, unit, is_prepared) VALUES
+      (5000, b, 5000, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false),
+      (5001, b, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'portion', true);
+    INSERT INTO public.product_price (id_business, id_product, price) VALUES (b, 5000, 1500), (b, 5001, 15000);
+    INSERT INTO public.product_prep (id_business, id_product, cost) VALUES (b, 5001, 5000);
+    INSERT INTO public.supplier (id, id_business, name) VALUES (5000, b, 'Al-Noor');
+    INSERT INTO public.invoice (id, id_business, id_supplier, id_currency, exchange_rate, inv_num) VALUES (5000, b, 5000, 5000, 1, 0);
+    INSERT INTO public.product_finish (id, id_business, id_product, source, id_invoice, quantity, item_left, cost, cost_base, expiry_date) VALUES
+      (5000, b, 5000, 'purchase', 5000, 7, 0, 750, 0, NULL),
+      (5001, b, 5000, 'purchase', 5000, 3, 0, 800, 0, current_date + 1);
+    INSERT INTO public.place (id, id_business, number) VALUES (5000, b, 5), (5001, b, 6);
+    INSERT INTO public.business_customer (id, id_business, name, phone_number) VALUES (5000, b, 'Ahmed', '07700000000');
+    INSERT INTO public.booking (id, id_business, id_place, booked_for, people_count, booker_name)
+    VALUES (5000, b, 5000, now() + interval '2 days', 2, 'Sara');
+    INSERT INTO public.reservation (id, id_business, order_type, id_place) VALUES (5000, b, 'on_site', 5000), (5001, b, 'on_site', 5001);
+  END LOOP;
+END $$;
+
+-- one cola on each open bill, sold through the real sale logic by each business's owner
+DO $$
+DECLARE b bigint; r bigint;
+BEGIN
+  FOR b IN 901..904 LOOP
+    FOREACH r IN ARRAY ARRAY[5000, 5001] LOOP
+      PERFORM atk.val(atk.owner(b), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5000, 1)', r));
+    END LOOP;
+  END LOOP;
+END $$;
+
+-- customers (cloud only)
+DO $$
+DECLARE c text; i int := 0;
+BEGIN
+  IF to_regclass('public.customer') IS NULL THEN RETURN; END IF;
+  FOREACH c IN ARRAY ARRAY['c1', 'c2', 'c3', 'c4', 'c5'] LOOP
+    i := i + 1;
+    INSERT INTO public.customer (id, email, name, nickname)
+    VALUES (('00000000-0000-4000-8000-0000000000' || c)::uuid, c || '@atk.test', 'Customer ' || c, 'nick_' || c);
+  END LOOP;
+  INSERT INTO public.customer_contact (id, id_customer, phone_number) VALUES (5000, '00000000-0000-4000-8000-0000000000c5', '07711111111'),
+                                                                            (5001, '00000000-0000-4000-8000-0000000000c1', '07722222222');
+  INSERT INTO public.customer_location (id, id_customer, city, street) VALUES (5000, '00000000-0000-4000-8000-0000000000c5', 'Erbil', 'Street 5'),
+                                                                             (5001, '00000000-0000-4000-8000-0000000000c1', 'Erbil', 'Street 1');
+  PERFORM atk.val(atk.cust('00000000-0000-4000-8000-0000000000c1'), format('SELECT public.join_reservation(901, 5000, %L)',
+    (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = 5000)));
+  PERFORM atk.val(atk.cust('00000000-0000-4000-8000-0000000000c2'), format('SELECT public.join_reservation(901, 5001, %L)',
+    (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = 5001)));
+  PERFORM atk.val(atk.cust('00000000-0000-4000-8000-0000000000c3'), format('SELECT public.join_reservation(902, 5000, %L)',
+    (SELECT join_token FROM public.reservation WHERE id_business = 902 AND id = 5000)));
+  PERFORM atk.val(atk.cust('00000000-0000-4000-8000-0000000000c4'), format('SELECT public.join_reservation(902, 5001, %L)',
+    (SELECT join_token FROM public.reservation WHERE id_business = 902 AND id = 5001)));
+  PERFORM atk.put('join_c1', (SELECT id::text FROM public.join_table WHERE id_business = 901 AND id_customer = '00000000-0000-4000-8000-0000000000c1'));
+  PERFORM atk.put('join_c2', (SELECT id::text FROM public.join_table WHERE id_business = 901 AND id_customer = '00000000-0000-4000-8000-0000000000c2'));
+  PERFORM atk.put('join_c3', (SELECT id::text FROM public.join_table WHERE id_business = 902 AND id_customer = '00000000-0000-4000-8000-0000000000c3'));
+  PERFORM atk.put('join_c4', (SELECT id::text FROM public.join_table WHERE id_business = 902 AND id_customer = '00000000-0000-4000-8000-0000000000c4'));
+END $$;
+
+-- local servers (cloud): 901's active server; a replaced one is any other id
+DO $$ BEGIN
+  IF to_regclass('public.business_sync') IS NOT NULL THEN
+    UPDATE public.business_sync SET id_local_server = 'bbbbbbbb-0000-4000-8000-000000000901' WHERE id_business = 901;
+  END IF;
+END $$;
+
+-- short names for the customers, used by every file
+CREATE FUNCTION atk.c(p_n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS
+  $$ SELECT ('00000000-0000-4000-8000-0000000000c' || p_n)::uuid $$;
+RESET client_min_messages;

@@ -22,3 +22,10 @@ Other files: `20_stock_flow.sql` (invoices, batches, corrections), `40_correctio
 refunds, correcting a payment, expenses, tips, booking deposits), `50_cloud_customers.sql` (sign-up, QR join,
 checkout, approval, gift wishes, chat and blocks, account deletion), `60_nightly_jobs.sql` (full recount),
 `70_sync.sql` (pushes, retries, id collisions, forged rows, replaced server). `50` and `70` run on the cloud only.
+
+Attack suite (`sql_test/attack/`, pgTAP): `attack/run.sh` runs every file on the throwaway `fasolya_test` (build it first
+with `run.sh cloud`); `attack/run.sh dev` runs it on the development Supabase project only (refuses any other). Each file
+loads `_setup.sql` (helpers + four businesses with the same ids) inside one transaction that ends with ROLLBACK, so no
+database keeps a test row. `00_permission_matrix.sql`: every granted function × every kind of login;
+`01_tenant_isolation.sql`: another business's ids; `17_sync_lock_guard.sql`: a hybrid business's cloud copy is read-only,
+also when `app.origin` is empty (hosted Supabase). Needs pgTAP installed in the local Postgres.
