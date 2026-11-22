@@ -1,0 +1,23 @@
+# Database tests
+
+`sql_test/run.sh local` or `sql_test/run.sh cloud` drops and builds a throwaway database called `fasolya_test`
+from every migration meant for that server (in number order, recorded in `schema_migration` like the real
+runner), then runs every test file in order, then `concurrency.sh`. Never point it at a real database.
+Needs `psql`; connection from the usual `PG*` variables (default 127.0.0.1:54329, user postgres).
+
+Every test runs on data of **two businesses that use the same ids** (`01_two_businesses.sql`), so a missing
+`id_business` anywhere shows up (CLAUDE.md, Build order step 1).
+
+| Attack (original request) | Where it is tested | What must happen |
+|---|---|---|
+| Reading or changing another business's data | `10_bill_flow.sql` (Adam's waiter on Riva's bill), `50_cloud_customers.sql` (staff of another business, customers' own rows), `60_nightly_jobs.sql`, `70_sync.sql` (a pushed row of another business) | `NOT_FOUND`, 0 rows, `SYNC_WRONG_BUSINESS` |
+| Staff doing an owner-only or permission-only action | `10_bill_flow.sql`, `20_stock_flow.sql`, `30_settings.sql` (GRANT LIMIT RULE, owner-only staff and rates, a suspended login) | `NO_PERMISSION`, `PERMISSION_NOT_HELD`, `ADMIN_LOCKED`, `STAFF_INACTIVE` |
+| Sending a fake price or total | `10_bill_flow.sql` (no function takes a price; writing a table directly) | function does not exist (42883), permission denied (42501) |
+| Two orders for the last unit at the same moment | `concurrency.sh` (two real sessions) | one sale; the other waits and gets `INSUFFICIENT_STOCK` |
+| Submitting the same order twice | `10_bill_flow.sql` (same request key returns the first result; same key with other values) | nothing saved twice; `REQUEST_KEY_REUSED` |
+| Calling a function as an anonymous user | `80_anonymous.sql` | permission denied (42501) for every function and table |
+
+Other files: `20_stock_flow.sql` (invoices, batches, corrections), `40_corrections.sql` (MONEY BACK, returns,
+refunds, correcting a payment, expenses, tips, booking deposits), `50_cloud_customers.sql` (sign-up, QR join,
+checkout, approval, gift wishes, chat and blocks, account deletion), `60_nightly_jobs.sql` (full recount),
+`70_sync.sql` (pushes, retries, id collisions, forged rows, replaced server). `50` and `70` run on the cloud only.

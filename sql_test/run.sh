@@ -36,4 +36,6 @@ for t in sql_test/[0-9][0-9]_*.sql; do
   echo "== test $(basename "$t")"
   "${PSQL[@]}" -d "$DB" -f "$t"
 done
+echo "== test concurrency.sh"
+sql_test/concurrency.sh
 echo "All migrations and tests passed on a fresh '$SERVER' database."
