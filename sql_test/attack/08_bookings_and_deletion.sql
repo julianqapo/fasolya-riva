@@ -1,0 +1,90 @@
+-- sql_test/attack/08_bookings_and_deletion.sql — categories J (bookings) and L (deletion, history, closing).
+-- Booking 5000 (pending, table 5000) in each business; table 5000 has open bill 5000, table 5001 has bill 5001.
+-- SOFT-DELETE RULE, CUSTOMER ACCOUNT DELETION RULE, CLOSED BUSINESS RULE.
+BEGIN;
+\ir _setup.sql
+SELECT * FROM no_plan();
+
+-- J04: the deposit bill of a booking is opened once
+SELECT atk.allowed(atk.staff(901, 5001), 'SELECT public.open_booking_bill(5000)', 'J04 allowed: open the deposit bill');
+SELECT atk.allowed(atk.staff(901, 5001), 'SELECT public.open_booking_bill(5000)', 'J04 a second tablet opens it too: same bill back');
+SELECT is((SELECT count(*) FROM public.reservation WHERE id_business = 901 AND id_booking = 5000), 1::bigint, 'J04 one bill for the booking');
+
+-- J03: seat a booking with a deposit bill at a table that is taken or switched off (without a deposit bill, arriving only
+-- marks the booking; the table is checked when its bill is opened, one open bill per table)
+SELECT atk.refused(atk.staff(901, 5001), 'SELECT public.mark_booking_arrived(5000, 5000)', 'PLACE_TAKEN', 'J03 seat booking 5000 at table 5000, which has an open bill');
+SELECT (atk.val(atk.owner(901), $$SELECT public.create_place(gen_random_uuid(), 31)$$) ->> 'id') AS p31,
+       (atk.val(atk.owner(901), $$SELECT public.create_place(gen_random_uuid(), 32)$$) ->> 'id') AS p32 \gset
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_place(%s, 31, NULL, 'not_available', false)$$, :p31), 'J03 setup: table 31 switched off');
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.mark_booking_arrived(5000, %s)', :p31), 'PLACE_UNAVAILABLE', 'J03 seat a booking at a switched-off table');
+
+-- J02: a booking with its deposit bill open is not cancelled; a booking ends once
+SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.cancel_booking(5000, 'cancelled')$$, 'BOOKING_BILL_OPEN', 'J02 cancel a booking whose deposit bill is open');
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.mark_booking_arrived(5000, %s)', :p32), 'J02 allowed: the guests arrive at table 32');
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.mark_booking_arrived(5000, %s)', :p32), 'BOOKING_NOT_PENDING', 'J02 they arrive twice');
+SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.cancel_booking(5000, 'no_show')$$, 'BOOKING_BILL_OPEN', 'J02 no-show after they arrived (its bill is open: refused first)');
+SELECT ok(atk.run(atk.staff(901, 5001), $$SELECT public.cancel_booking(5000, 'arrived')$$) <> 'ok', 'J02 cancel_booking cannot set arrived');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.update_booking(5000, %s, now() + interval '5 days', 2, 'Sara', NULL, NULL, NULL)$$, :p32),
+  'BOOKING_NOT_PENDING', 'J02 move a booking that already arrived');
+
+-- L01: even the functions' owner cannot hard-delete history
+SELECT is(atk.run('{"role":"fasolya_api"}', x), c, 'L01 the function owner: ' || x) FROM (VALUES
+  ('DELETE FROM public.reservation WHERE id_business = 901', '42501'),
+  ('DELETE FROM public.reservation_transaction WHERE id_business = 901', '42501'),
+  ('DELETE FROM public.product WHERE id_business = 901', '42501'),
+  ('DELETE FROM public.customer', '42501'),
+  ('DELETE FROM public.product_finish WHERE id_business = 901 AND id = 5001', 'BATCH_HAS_MOVEMENTS'),
+  ('DELETE FROM public.currency WHERE id_business = 901 AND id = 5000', 'BASE_CURRENCY_DELETE')) v(x, c);
+
+-- L02: removing what bills point to keeps the history
+SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5000, 5000, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false, false, true)$$, 'L02 remove the cola');
+SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_product = 5000), 2::bigint, 'L02 its two bill lines are still there');
+SELECT ok((SELECT is_deleted FROM public.product WHERE id_business = 901 AND id = 5000), 'L02 the product row is kept, marked removed');
+SELECT atk.refused(atk.owner(901), 'SELECT public.delete_currency(5000)', 'CURRENCY_IN_USE', 'L02 delete the base currency (in use; the trigger refuses it even unused: L01)');
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5000, 100, 5001, 'cash')$$, 'L02 setup: a dollar payment');
+SELECT atk.refused(atk.owner(901), 'SELECT public.delete_currency(5001)', 'CURRENCY_IN_USE', 'L02 delete a currency money was paid in');
+SELECT (atk.val(atk.owner(902), $$SELECT public.add_currency('EUR', 'E', 2)$$) ->> 'id') AS eur \gset
+SELECT atk.allowed(atk.owner(902), format('SELECT public.delete_currency(%s)', :eur), 'L02 allowed: delete a currency nothing used');
+
+-- L03: a customer with an order in progress cannot delete the account
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5001,"quantity":1}]', 'takeaway', 5000, NULL)$$, 'L03 setup: c5 orders');
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)',
+  (SELECT order_group FROM public.reservation_order_pending WHERE id_customer = atk.c(5) LIMIT 1)), 'L03 setup: staff approve it');
+SELECT atk.refused(atk.cust(atk.c(5)), 'SELECT public.delete_customer_account()', 'ORDER_ACTIVE', 'L03 c5 deletes the account while the food is being made');
+
+-- L04: after deletion, the person is gone and the money is kept
+SELECT atk.allowed(atk.cust(atk.c(2)), $$SELECT public.save_push_subscription('https://push.example/c2', 'k', 'a', 'en')$$, 'L04 setup: c2 has a push subscription');
+SELECT atk.allowed(atk.cust(atk.c(2)), 'SELECT public.create_gift_wish(901, 5001)', 'L04 setup: c2 wishes for a dish');
+SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.gift_wish(901, %s)', (SELECT max(id) FROM public.reservation_order_pending WHERE id_customer = atk.c(2))),
+  'L04 setup: c1 gifts it (staff have not approved yet)');
+SELECT atk.allowed(atk.cust(atk.c(2)), 'SELECT public.delete_customer_account()', 'L04 allowed: c2 (seated, no app order) deletes the account');
+SELECT todo('a gifted wish of a deleted customer stays waiting (REPORT.md #8)', 1);
+SELECT is((SELECT count(*) FROM public.reservation_order_pending WHERE id_customer = atk.c(2) AND status = 'pending'), 0::bigint,
+  'L04 the deleted customer''s gifted wish no longer waits for approval');
+SELECT is((SELECT ROW(name, email, nickname)::text FROM public.customer WHERE id = atk.c(2)), '(,,)', 'L04 name, email and nickname are erased');
+SELECT is((SELECT count(*) FROM public.customer_contact WHERE id_customer = atk.c(2)) + (SELECT count(*) FROM public.customer_location WHERE id_customer = atk.c(2))
+        + (SELECT count(*) FROM public.customer_push_subscription WHERE id_customer = atk.c(2)), 0::bigint, 'L04 phones, addresses and push rows are gone');
+SELECT is((SELECT count(*) FROM public.join_table WHERE id_customer = atk.c(2) AND NOT is_discharged), 0::bigint, 'L04 c2 left the table');
+SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5001), 1::bigint, 'L04 the bill and its line stay');
+SELECT atk.refused(atk.cust(atk.c(2)), $$SELECT public.add_contact('07700000002')$$, 'NOT_FOUND', 'L04 the deleted login adds a phone');
+SELECT todo('save_push_subscription has no deleted-account check (REPORT.md #7)', 1);
+SELECT atk.refused(atk.cust(atk.c(2)), $$SELECT public.save_push_subscription('https://push.example/c2b', 'k', 'a', 'en')$$, 'CUSTOMER_INACTIVE',
+  'L04 the deleted login saves a push subscription');
+
+-- L06: a closed business keeps its data, refuses every write, and its link name stays taken
+SELECT (SELECT count(*) FROM public.reservation WHERE id_business = 903) AS bills903 \gset
+SELECT atk.allowed(atk.owner(903), 'SELECT public.close_business()', 'L06 allowed: the retailer closes');
+SELECT is((SELECT count(*) FROM public.reservation WHERE id_business = 903), :bills903::bigint, 'L06 its bills are kept');
+SELECT atk.refused(atk.staff(903, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)', 'BUSINESS_CLOSED', 'L06 a sale after closing');
+SELECT atk.refused(atk.owner(903), 'SELECT public.close_business()', 'BUSINESS_CLOSED', 'L06 close it twice');
+SELECT ok(atk.run(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 903, '[{"id_product":5000,"quantity":1}]', 'takeaway', 5000, NULL)$$) <> 'ok',
+  'L06 an app order to a closed business');
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (atk.c(6), 'c6@atk.test', now()) ON CONFLICT DO NOTHING;
+SELECT set_config('request.headers', '{"origin":"https://retailer.fasolya.com"}', true);
+SELECT atk.refused(atk.cust(atk.c(6)), $$SELECT public.register_business('Shop', 'atk-shop', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'SLUG_TAKEN', 'L06 a new business takes the closed one''s link');
+
+-- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
+SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
+
+SELECT * FROM finish();
+ROLLBACK;

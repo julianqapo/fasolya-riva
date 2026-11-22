@@ -1,0 +1,134 @@
+-- sql_test/attack/07_orders_and_payments.sql — categories I (orders, app checkout) and K (payments, refunds, debts).
+-- The restaurant 901: bills 5000 and 5001 (one cola each, 1,500 IQD), staff 5001 = waiter, 5003 = all permissions.
+-- Every refused call also changes nothing.
+BEGIN;
+\ir _setup.sql
+SELECT * FROM no_plan();
+
+CREATE FUNCTION pg_temp.bill(p_id bigint, p_col text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text; BEGIN EXECUTE format('SELECT %I::text FROM public.reservation WHERE id_business = 901 AND id = $1', p_col) INTO v USING p_id; RETURN v; END $$;
+-- I05: every bill's caches match its rows (total = active lines; paid = its money rows)
+CREATE FUNCTION pg_temp.bills_ok() RETURNS boolean LANGUAGE sql AS $$
+  SELECT bool_and(r.total = COALESCE((SELECT sum(round(o.quantity * o.price_sell)) FROM public.reservation_order o
+                                       WHERE o.id_business = r.id_business AND o.id_reservation = r.id AND NOT o.is_deleted), 0))
+    FROM public.reservation r WHERE r.id_business BETWEEN 901 AND 904 $$;
+
+-- I01: app checkout that must be refused
+SELECT ok(atk.run(atk.cust(c), format($$SELECT public.checkout_order(gen_random_uuid(), %s, %L, %L, %s, %s)$$, b, l, t, ct, loc)) <> 'ok', 'I01 ' || why)
+  FROM (VALUES (atk.c(5), 901, '[]', 'takeaway', '5000', 'NULL', 'no lines'),
+               (atk.c(5), 901, '[{"id_product":999999,"quantity":1}]', 'takeaway', '5000', 'NULL', 'a product that does not exist'),
+               (atk.c(5), 902, '[{"id_product":5000,"quantity":1}]', 'delivery', '5000', 'NULL', 'a delivery without an address'),
+               (atk.c(5), 901, '[{"id_product":5000,"quantity":1}]', 'delivery', 'NULL', '5000', 'a delivery without a phone'),
+               (atk.c(5), 901, '[{"id_product":5000,"quantity":1}]', 'on_site', '5000', 'NULL', 'on site without being seated'),
+               (atk.c(6), 901, '[{"id_product":5000,"quantity":1}]', 'takeaway', 'NULL', 'NULL', 'a login with no customer row')) v(c, b, l, t, ct, loc, why);
+UPDATE public.product SET is_active = false WHERE id_business = 901 AND id = 5001;
+SELECT ok(atk.run(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5001,"quantity":1}]', 'takeaway', 5000, NULL)$$) <> 'ok',
+  'I01 a product switched off');
+UPDATE public.product SET is_active = true WHERE id_business = 901 AND id = 5001;
+UPDATE public.business SET closed_at = now() WHERE id = 904;
+SELECT ok(atk.run(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 904, '[{"id_product":5000,"quantity":1}]', 'takeaway', 5000, NULL)$$) <> 'ok',
+  'I01 a closed business');
+
+-- I02, I03, I04: one app order through approval
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order('dddddddd-0000-4000-8000-000000000001', 901, '[{"id_product":5001,"quantity":2}]', 'takeaway', 5000, NULL)$$,
+  'I03 setup: c5 orders 2 dishes as a takeaway');
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order('dddddddd-0000-4000-8000-000000000001', 901, '[{"id_product":5001,"quantity":2}]', 'takeaway', 5000, NULL)$$,
+  'K06 the same checkout sent again ("Try again")');
+SELECT is((SELECT count(DISTINCT order_group) FROM public.reservation_order_pending WHERE id_customer = atk.c(5)), 1::bigint, 'K06 it is still one order');
+SELECT (SELECT order_group FROM public.reservation_order_pending WHERE id_customer = atk.c(5) LIMIT 1) AS grp \gset
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.approve_online_order_cloud(%L)', :'grp'), 'NO_PERMISSION', 'I03 the waiter (no online_orders) approves');
+SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.approve_online_order_cloud(%L)', :'grp'), 'ORDER_NOT_PENDING', 'I03 another business approves it');
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)', :'grp'), 'I03 allowed: approve');
+SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)', :'grp'), 'ORDER_NOT_PENDING', 'I03 approve it a second time');
+SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_reservation_order_pending IN
+            (SELECT id FROM public.reservation_order_pending WHERE order_group = :'grp')), 1::bigint, 'I03 the order is on one bill line, once');
+SELECT atk.refused(atk.cust(atk.c(5)), format('SELECT public.cancel_pending_order(901, %L)', :'grp'), 'ORDER_NOT_PENDING', 'I02 c5 cancels after approval');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.approve_online_order_cloud(%L, jsonb_build_array(jsonb_build_object('id', %s, 'reason', 'none left')))$$,
+  :'grp', (SELECT min(id) FROM public.reservation_order_pending WHERE order_group = :'grp')), 'ORDER_NOT_PENDING', 'I04 reject an order already on a bill');
+SELECT (SELECT id FROM public.customer_order_tracking WHERE id_business = 901 ORDER BY id DESC LIMIT 1) AS trk,
+       (SELECT id_reservation FROM public.reservation_order WHERE id_business = 901 AND id_reservation_order_pending IS NOT NULL LIMIT 1) AS appbill \gset
+
+-- I08: order steps out of order
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.set_order_status(%s, %L)$$, :trk, s), c, 'I08 a takeaway order jumps to ' || s)
+  FROM (VALUES ('shipping', 'STATUS_ALREADY_CHANGED'), ('delivered', 'STATUS_ALREADY_CHANGED'), ('cancelled', 'STATUS_NOT_ALLOWED'),
+               ('preparing', 'STATUS_NOT_ALLOWED')) v(s, c);   -- not the next step (trigger) / set only by approval or cancel_online_order
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.set_order_status(%s, 'done')$$, :trk), 'I08 allowed: preparing -> done');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.set_order_status(%s, 'done')$$, :trk), 'STATUS_ALREADY_CHANGED', 'I08 done twice (two tablets)');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.set_order_status(%s, 'preparing')$$, :trk), 'STATUS_NOT_ALLOWED', 'I08 back from done to preparing');
+
+-- I09: cancelling a paid app order needs the refund first
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 30000, 5000, 'cash')$$, :appbill), 'I09 setup: the order is paid');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.cancel_online_order(%s, 'kitchen closed', false)$$, :trk), 'REFUND_FIRST', 'I09 cancel a paid order');
+
+-- I06, I07: discounts
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'percent', 101)$$, 'INVALID_VALUE', 'I07 a discount of 101 %');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'amount', -1)$$, 'NEGATIVE_VALUE', 'I07 a negative discount');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.set_discount(5000, 5000, 'amount', 1)$$, 'INVALID_VALUE', 'I07 one discount for a bill and an invoice at once');
+SELECT is(atk.run(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'amount', 999999)$$) || '/' || COALESCE(pg_temp.bill(5000, 'final_total'), '?'),
+  'ok/0', 'I07 an amount above the bill: the bill costs 0, never less');
+SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.remove_discount(5000, NULL)', 'I07 remove it again');
+
+-- K10, K01: closing and refunding
+SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.close_bill(gen_random_uuid(), 5000)', 'INVALID_VALUE', 'K10 close without saying how it is settled');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 100, 5000, 'cash')$$, 'BILL_UNPAID', 'K10 close a 1,500 bill with 100 paid');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.refund_bill(gen_random_uuid(), 5000, 100, 'cash', 'x')$$, 'INVALID_VALUE', 'K01 refund an open bill');
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 2000, 5000, 'cash', 500, 5000)$$,
+  'K10 allowed: pay 2,000, get 500 back, close');
+SELECT is(pg_temp.bill(5000, 'paid') || '/' || pg_temp.bill(5000, 'is_discharged'), '1500/true', 'K10 the bill closed exactly paid');
+SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)', 'BILL_CLOSED', 'I06 add a line to a closed bill');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'amount', 1)$$, 'BILL_CLOSED', 'I06 discount a closed bill');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5000, 100, 5000, 'cash')$$, 'BILL_CLOSED', 'I06 pay a closed bill');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.refund_bill(gen_random_uuid(), 5000, 1501, 'cash', 'x')$$, 'INVALID_VALUE', 'K01 refund more than the bill');
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.refund_bill(gen_random_uuid(), 5000, 1000, 'cash', 'cold')$$, 'K01 allowed: refund 1,000');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.refund_bill(gen_random_uuid(), 5000, 1000, 'cash', 'again')$$, 'INVALID_VALUE', 'K01 refund 1,000 again (the bill is 500 now)');
+
+-- K03: cancel a payment once; the change cannot be cancelled alone
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 100, 5001, 'cash', 300, 5000)$$, :appbill),
+  'K03 setup: $1.00 handed over, 300 IQD change');
+SELECT (SELECT max(id) FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :appbill AND type = 'payment') AS pay \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'wrong bill')$$, :pay), 'K03 allowed: cancel the app order''s payment');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'again')$$, :pay), 'ALREADY_CANCELLED', 'K03 cancel it twice');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'x')$$,
+  (SELECT max(id) FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :appbill AND is_change AND id_reversed_transaction IS NULL)), 'CHANGE_LINKED', 'K03 cancel only the change of a payment');
+
+-- K04, K05: the drawer and the tips never go below 0
+SELECT (SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = 5000) AS drawer \gset
+SELECT atk.refused(atk.owner(901), format($$SELECT public.record_add_take_money(gen_random_uuid(), %s, 5000)$$, -(:drawer + 1)), 'INSUFFICIENT_FUNDS', 'K04 take out more cash than the drawer holds');
+SELECT atk.refused(atk.owner(901), $$SELECT public.record_add_take_money(gen_random_uuid(), -1, 5000, true)$$, 'TIPS_EXCEEDED', 'K05 pay out a tip nobody left');
+SELECT (atk.val(atk.owner(901), $$SELECT public.create_expenditure_type(gen_random_uuid(), 'Rent')$$) ->> 'id') AS rent \gset
+SELECT atk.refused(atk.owner(901), format($$SELECT public.record_expenditure(gen_random_uuid(), %s, %s, 5000, 'cash', NULL, 'landlord')$$, :rent, :drawer + 1),
+  'INSUFFICIENT_FUNDS', 'K04 pay an expense with more cash than the drawer holds');
+SELECT atk.refused(atk.owner(901), $$SELECT public.record_invoice_payment(gen_random_uuid(), 5000, 'payment', 999999999, 5000, 'card')$$,
+  'OVERPAY', 'K08 pay a supplier more than the invoice');
+
+-- K06: a request key used for other inputs
+SELECT atk.allowed(atk.owner(901), $$SELECT public.record_add_take_money('eeeeeeee-0000-4000-8000-000000000001', 1000, 5000)$$, 'K06 cash in 1,000 with key K');
+SELECT atk.refused(atk.owner(901), $$SELECT public.record_add_take_money('eeeeeeee-0000-4000-8000-000000000001', 9000, 5000)$$, 'REQUEST_KEY_REUSED', 'K06 key K again with 9,000');
+SELECT (SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = 5000) AS d1 \gset
+SELECT atk.allowed(atk.owner(901), $$SELECT public.record_add_take_money('eeeeeeee-0000-4000-8000-000000000001', 1000, 5000)$$, 'K06 key K again, same inputs ("Try again")');
+SELECT is((SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = 5000), :d1::bigint, 'K06 the retry added nothing');
+SELECT atk.refused(atk.owner(901), $$SELECT public.record_add_take_money(NULL, 1000, 5000)$$, 'REQUEST_KEY_MISSING', 'K06 no key');
+
+-- K02, K09: debts
+SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.close_bill(gen_random_uuid(), 5001, ''debt'', p_id_business_customer => 5000)', 'K02 setup: bill 5001 goes on Ahmed''s tab');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5001, 1501, 5000, 'cash')$$, 'DEBT_OVERPAY', 'K02 Ahmed pays 1,501 of a 1,500 debt');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5000, 1, 5000, 'cash')$$, 'DEBT_OVERPAY', 'K02 a debt payment on a bill with no debt');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.write_off_debt(gen_random_uuid(), 5000, 5001, 1501, 'x')$$, 'DEBT_OVERPAY', 'K02 forgive more than is owed');
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5001, 1000, 5000, 'cash')$$, 'K02 allowed: Ahmed pays 1,000');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.write_off_debt(gen_random_uuid(), 5000, 5001, 501, 'x')$$, 'DEBT_OVERPAY', 'K02 forgive 501 of the 500 left');
+SELECT is((SELECT debt FROM public.business_customer WHERE id_business = 901 AND id = 5000), 500::bigint, 'K02 Ahmed owes exactly 500');
+
+-- K07: invoice numbers come from the database, one after the other
+SELECT atk.allowed(atk.owner(902), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)', 'K07 setup: two invoices')
+  FROM generate_series(1, 2);
+SELECT is((SELECT array_agg(inv_num ORDER BY inv_num) FROM public.invoice WHERE id_business = 902), ARRAY[1, 2, 3]::bigint[],
+  'K07 numbered 1, 2, 3 in this business (the seeded invoice got 1; the 0 it was sent was overwritten)');
+SELECT is(atk.run(atk.owner(902), 'UPDATE public.invoice SET inv_num = 7 WHERE id_business = 902'), '42501', 'K07 a number cannot be written');
+
+-- I05: after all of the above, every bill's caches still match its rows
+SELECT ok(pg_temp.bills_ok(), 'I05 every bill''s total = its active lines');
+-- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
+SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
+
+SELECT * FROM finish();
+ROLLBACK;

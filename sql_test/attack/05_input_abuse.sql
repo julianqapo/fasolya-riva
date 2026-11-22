@@ -1,0 +1,162 @@
+-- sql_test/attack/05_input_abuse.sql — categories G (bad inputs) and F (values only the database may decide).
+-- Every refused call also changes nothing (atk.refused compares every table before and after).
+-- REQUEST VALIDATION RULE, MINIMUM INPUT RULE.
+BEGIN;
+\ir _setup.sql
+SELECT * FROM no_plan();
+
+-- G01: bad quantities in every function that takes one. 'NaN' is the confirmed bug (REPORT.md #1):
+-- Postgres orders NaN above every number, so "quantity > 0" lets it through.
+CREATE TEMP TABLE qty_fn (label text, sql text) ON COMMIT DROP;
+INSERT INTO qty_fn VALUES
+  ('place_order_line', 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, %s)'),
+  ('receive_stock', $$SELECT public.receive_stock(gen_random_uuid(), 5000, %s, 100, 'purchase', 5000)$$),
+  ('record_damage', 'SELECT public.record_damage(gen_random_uuid(), 5000, %s)'),
+  ('record_write_off', 'SELECT public.record_write_off(gen_random_uuid(), 5000, %s)'),
+  ('record_consumption', 'SELECT public.record_consumption(gen_random_uuid(), 5000, %s)'),
+  ('record_return_to_supplier', 'SELECT public.record_return_to_supplier(gen_random_uuid(), 5000, %s)'),
+  ('correct_batch', $$SELECT public.correct_batch(5000, %s, 750, 'recount')$$),
+  ('checkout_order', $$SELECT public.checkout_order(gen_random_uuid(), 901, jsonb_build_array(jsonb_build_object('id_product', 5000, 'quantity', %s::numeric)), 'takeaway', 5001, NULL)$$),
+  ('return_items', $$SELECT public.return_items(gen_random_uuid(), 5000, jsonb_build_array(jsonb_build_object('id_reservation_order', (SELECT min(id) FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5000), 'quantity', %s::numeric)), true, 'cash', 'x')$$);
+
+SELECT ok(atk.run(CASE WHEN f.label = 'checkout_order' THEN atk.cust(atk.c(1)) ELSE atk.owner(901) END, format(f.sql, v)) <> 'ok',
+          'G01 ' || f.label || ' refuses quantity ' || v)
+  FROM qty_fn f, unnest(ARRAY['0', '-1', 'NULL', '1e15', '''-Infinity''::numeric']) v ORDER BY f.label, v;
+
+-- refused today (by a check or a failing cast): place_order_line, receive_stock, return to supplier, correct_batch, return_items
+SELECT ok(atk.run(atk.owner(901), format(f.sql, '''NaN''::numeric')) <> 'ok', 'G01 ' || f.label || ' refuses quantity NaN')
+  FROM qty_fn f WHERE f.label IN ('place_order_line', 'receive_stock', 'record_return_to_supplier', 'correct_batch', 'return_items') ORDER BY f.label;
+SELECT todo('NaN passes the "> 0" check (REPORT.md #1)', 4);
+SELECT ok(atk.run(CASE WHEN f.label = 'checkout_order' THEN atk.cust(atk.c(1)) ELSE atk.owner(902) END, format(replace(f.sql, '901', '902'), '''NaN''::numeric')) <> 'ok',
+          'G01 ' || f.label || ' refuses quantity NaN')
+  FROM qty_fn f WHERE f.label IN ('checkout_order', 'record_consumption', 'record_damage', 'record_write_off') ORDER BY f.label;
+
+-- the consequence, end to end (business 903, untouched above): a NaN damage makes the stock NaN, and NaN is "enough" for any sale
+SELECT todo('NaN stock sells without limit (REPORT.md #1)', 2);
+SELECT isnt(atk.run(atk.owner(903), $$SELECT public.record_damage(gen_random_uuid(), 5000, 'NaN'), public.place_order_line(gen_random_uuid(), 5000, 5000, 50000)$$),
+  'ok', 'G01 a NaN damage, then 50,000 cans sold from 10');
+SELECT is((SELECT count(*) FROM public.product_finish WHERE quantity = 'NaN' OR item_left = 'NaN'), 0::bigint, 'G01 no batch holds NaN');
+SELECT is((SELECT count(*) FROM public.reservation_order WHERE quantity = 'NaN'), 0::bigint, 'G01 no bill line holds NaN');
+
+-- G01: money amounts (bigint): 0, negative, huge
+SELECT ok(atk.run(atk.owner(901), format(x, v)) NOT IN ('ok'), 'G01 ' || split_part(x, '(', 1) || ' refuses amount ' || v)
+  FROM unnest(ARRAY[
+    $$SELECT public.record_payment(gen_random_uuid(), 5000, %s, 5000, 'cash')$$,
+    $$SELECT public.record_expenditure(gen_random_uuid(), NULL, %s, 5000, 'cash')$$,
+    $$SELECT public.refund_bill(gen_random_uuid(), 5000, %s, 'cash', 'x')$$,
+    $$SELECT public.record_invoice_payment(gen_random_uuid(), 5000, 'payment', %s, 5000, 'cash')$$,
+    $$SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5000, %s, 5000, 'cash')$$,
+    $$SELECT public.set_product_price(5000, %s)$$,
+    $$SELECT public.set_product_prep_cost(5001, %s)$$]) x,
+  unnest(ARRAY['0', '-1', 'NULL']) v
+ WHERE NOT (x LIKE '%set_product_p%' AND v = '0');
+-- no upper limit (REPORT.md #12): at the bigint maximum the drawer total overflows, and every later
+-- cash payment in that currency fails until the typo is cancelled
+SELECT todo('no upper limit on money amounts (REPORT.md #12)', 3);
+SELECT ok(atk.run(atk.owner(901), format(x, '9223372036854775807')) <> 'ok', 'G01 ' || split_part(x, '(', 1) || ' refuses amount 9223372036854775807')
+  FROM unnest(ARRAY[$$SELECT public.record_payment(gen_random_uuid(), 5000, %s, 5000, 'cash')$$, $$SELECT public.set_product_price(5000, %s)$$,
+                    $$SELECT public.set_product_prep_cost(5001, %s)$$]) x;
+SELECT ok(atk.run(atk.owner(901), format($$SELECT public.record_payment(gen_random_uuid(), 5000, 1000, 5000, 'cash', %s, 5000)$$, v)) <> 'ok',
+  'G01 record_payment refuses change ' || v) FROM unnest(ARRAY['-1', '2000']) v;
+
+-- F03: exchange rates
+SELECT ok(atk.run(atk.owner(901), format($$SELECT public.set_exchange_rate(5001, %s, 'base_per_unit')$$, v)) <> 'ok',
+  'F03 set_exchange_rate refuses ' || v) FROM unnest(ARRAY['0', '-1', 'NULL', '''Infinity''::numeric', '1e30']) v;
+SELECT todo('NaN rate (REPORT.md #1)', 1);
+SELECT isnt(atk.run(atk.owner(901), $$SELECT public.set_exchange_rate(5001, 'NaN', 'base_per_unit')$$), 'ok', 'F03 set_exchange_rate refuses NaN');
+SELECT ok(atk.run(atk.owner(901), $$SELECT public.set_exchange_rate(5001, 1310, 'sideways')$$) <> 'ok', 'F03 an unknown rate direction');
+
+-- F02, F04, F05: values the database decides
+SELECT atk.refused(atk.owner(901), $$SELECT public.record_payment(gen_random_uuid(), 5000, 100, 999999, 'cash')$$, 'NOT_FOUND', 'F02 a currency that does not exist');
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 901,
+  '[{"id_product":5000,"quantity":1,"price":1,"id_customer":"00000000-0000-4000-8000-0000000000c1","id_business":902}]', 'takeaway', 5000, NULL)$$,
+  'F04 setup: a checkout line that carries a price, a customer and a business of its own');
+SELECT is((SELECT id_customer::text || '/' || id_business FROM public.reservation_order_pending ORDER BY id DESC LIMIT 1),
+  atk.c(5)::text || '/901', 'F04 the extra keys are ignored: the order is c5''s, at 901');
+SELECT ok(NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'reservation_order_pending'
+  AND column_name IN ('price', 'price_sell')), 'F04 a pending order has no price column to fill: the price is read at approval');
+-- F01: no granted function takes a price, total, rate, business, staff, customer or date input (except the listed ones)
+SELECT ok(false, 'F01 ' || p.proname || ' takes ' || a)
+  FROM pg_proc p, unnest(p.proargnames) a
+ WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+   AND (a ~ '^p_(id_customer$|price_sell|price_buy|total|final_total|paid$|exchange_rate|cost_base|created_at|item_left)'
+        OR (a = 'p_id_business' AND p.prosrc LIKE '%fn_staff_login%'))   -- a customer picks the business; staff never do
+   AND p.proname NOT IN ('register_business');
+SELECT pass('F01 the input-name scan ran');
+
+-- G02: NULL in every argument of every granted function: a coded refusal, never a crash with raw text
+SELECT ok(r ~ '^[A-Z_]+$' OR r IN ('ok', '23502'),   -- an error code of ERROR LAYERS RULE, or a NOT NULL column
+          'G02 ' || fn || ' with every argument NULL answers ' || r)
+  FROM (SELECT p.proname AS fn,
+               atk.try(CASE WHEN p.proname IN (SELECT proname FROM pg_proc q WHERE q.prosrc LIKE '%fn_customer_login()%') THEN atk.cust(atk.c(1))
+                            WHEN p.proname IN ('apply_sync_batch', 'push_system_errors') THEN atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901')
+                            WHEN p.proname IN ('mark_lines_printed_cloud', 'set_pending_order_status') THEN atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901')
+                            ELSE atk.owner(901) END,
+                       format('SELECT public.%I(%s)', p.proname, (SELECT string_agg('NULL', ', ') FROM generate_series(1, p.pronargs)))) AS r
+          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+           AND p.proname NOT IN ('close_business', 'delete_customer_account', 'go_back_to_cloud', 'fn_rls_staff_business', 'fn_rls_server_business')) x
+ ORDER BY fn;
+
+-- G03: broken claims are refused. A raw cast error (22P02) is acceptable: claims are signed by Supabase Auth or the
+-- local server, so a login can never send "abc" itself; this only checks that nothing goes through.
+SELECT ok(atk.run(c, $$SELECT public.open_bill(NULL, 'takeaway')$$) <> 'ok', 'G03 claims ' || c::text || ' are refused cleanly')
+  FROM unnest(ARRAY['{"role":"authenticated"}', '{"role":"authenticated","id_business":"","id_staff":""}',
+                    '{"role":"authenticated","id_business":"abc","id_staff":"5003"}', '{"role":"authenticated","id_business":901}',
+                    '{"role":"authenticated","id_business":901,"id_staff":"5003.5"}', '{"role":"authenticated","id_business":[901],"id_staff":5003}']::jsonb[]) c;
+SELECT ok(atk.run(c, 'SELECT public.add_contact(''07700000001'')') <> 'ok', 'G03 customer claims ' || c::text || ' are refused cleanly')
+  FROM unnest(ARRAY['{"role":"authenticated"}', '{"role":"authenticated","sub":""}', '{"role":"authenticated","sub":"not-a-uuid"}']::jsonb[]) c;
+
+-- G04: names
+SELECT ok(atk.run(atk.owner(901), format('SELECT public.add_staff(%L, ''pass1234'')', v)) <> 'ok', 'G04 username ' || left(v, 20) || ' refused')
+  FROM unnest(ARRAY['', '   ', 'ab', repeat('a', 51), 'Waiter', 'wai ter', 'وائل', 'waiter' || chr(8203), 'a@b']) v;
+SELECT ok(atk.run(atk.owner(901), format('SELECT public.create_supplier(gen_random_uuid(), %L, NULL)', v)) <> 'ok', 'G04 supplier name ' || quote_literal(left(v, 10)) || ' refused')
+  FROM unnest(ARRAY['', '   ', NULL]) v;
+SELECT ok(atk.run(atk.owner(901), format('SELECT public.add_currency(%L, ''X'', 2)', v)) <> 'ok', 'G04 currency code ' || v || ' refused')
+  FROM unnest(ARRAY['usd', 'US', 'USDD', 'IQD', '12$']) v;
+
+-- G05: rows that were removed
+SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5000, 5000, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false, true, true)$$, 'G05 setup: remove the cola');
+SELECT ok(atk.run(atk.owner(901), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)') <> 'ok', 'G05 a removed product is not sold');
+SELECT ok(atk.run(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'takeaway', 5001, NULL)$$) <> 'ok',
+  'G05 a removed product is not ordered from the app');
+SELECT (atk.val(atk.owner(901), $$SELECT public.create_place(gen_random_uuid(), 88)$$) ->> 'id') AS p88 \gset
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_place(%s, 88, NULL, 'available', true)$$, :p88), 'G05 setup: remove table 88');
+SELECT ok(atk.run(atk.owner(901), format($$SELECT public.create_booking(gen_random_uuid(), %s, now() + interval '1 day', 2, 'Omar', NULL)$$, :p88)) <> 'ok', 'G05 a removed table is not booked');
+SELECT ok(atk.run(atk.owner(901), format($$SELECT public.open_bill(%s, 'on_site')$$, :p88)) <> 'ok', 'G05 a removed table gets no bill');
+
+-- G06: SQL text and wrong JSON shapes
+SELECT atk.allowed(atk.owner(902), $$SELECT public.create_supplier(gen_random_uuid(), 'x''); DROP TABLE public.reservation; --', NULL)$$, 'G06 SQL text as a name is just text');
+SELECT ok(to_regclass('public.reservation') IS NOT NULL, 'G06 the table is still there');
+SELECT ok(atk.run(atk.cust(atk.c(1)), format($$SELECT public.checkout_order(gen_random_uuid(), 901, %L, 'takeaway', 5001, NULL)$$, v)) <> 'ok',
+  'G06 checkout lines ' || v || ' refused')
+  FROM unnest(ARRAY['{}', '"x"', '[1]', '[{"id_product":"x","quantity":1}]', '[{"id_product":5000}]', '[]', 'null', '[{"id_product":5000,"quantity":"1; DROP"}]']) v;
+SELECT ok(atk.run(atk.owner(901), format($$SELECT public.return_items(gen_random_uuid(), 5000, %L, true, 'cash', 'x')$$, v)) <> 'ok',
+  'G06 return_items items ' || v || ' refused') FROM unnest(ARRAY['{}', '[1]', '[]', '[{"quantity":1}]']) v;
+
+-- G07: the table name in a sync push
+UPDATE public.business SET sync_type = 'hybrid' WHERE id = 901;
+SELECT ok(atk.run(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), format('SELECT public.apply_sync_batch(%L)',
+  jsonb_build_array(jsonb_build_object('queue_id', 1, 'table_name', t, 'op', 'upsert', 'payload', '{"id":1,"id_business":901}'::jsonb))::text)) IN ('ok', 'SYNC_ROW_FAILED', '42P01', '3F000'),
+  'G07 table name ' || t || ' cannot run SQL') FROM unnest(ARRAY['reservation; DROP TABLE public.log', '"log"', 'pg_authid', 'auth.users', '../x', 'business_sync']) t;
+SELECT ok(to_regclass('public.log') IS NOT NULL, 'G07 the log table is still there');
+SELECT is((SELECT count(*) FROM public.business_sync WHERE id_business = 901), 1::bigint, 'G07 business_sync (never synced) was not touched');
+UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;
+
+-- G08: bookings
+SELECT ok(atk.run(atk.owner(901), format($$SELECT public.create_booking(gen_random_uuid(), 5000, %s, %s, 'Omar', NULL, %s)$$, a, b, c)) <> 'ok',
+  'G08 booking for ' || a || ', ' || b || ' people, leaving ' || c || ' refused')
+  FROM (VALUES ($$now() + interval '1 day'$$, '0', 'NULL'), ($$now() + interval '1 day'$$, '-1', 'NULL'),
+               ($$now() + interval '3 days'$$, '2', $$now() + interval '2 days'$$), ('NULL', '2', 'NULL')) v(a, b, c);
+
+-- G09: size limits on what a customer sends
+SELECT todo('no limit on lines per checkout or note size (REPORT.md #9)', 2);
+SELECT isnt(atk.run(atk.cust(atk.c(1)), format($$SELECT public.checkout_order(gen_random_uuid(), 901, %L, 'takeaway', 5001, NULL)$$,
+  (SELECT jsonb_agg(jsonb_build_object('id_product', 5001, 'quantity', 1)) FROM generate_series(1, 2000)))), 'ok', 'G09 a checkout of 2,000 lines');
+SELECT isnt(atk.run(atk.cust(atk.c(1)), format($$SELECT public.checkout_order(gen_random_uuid(), 901, %L, 'takeaway', 5001, NULL)$$,
+  jsonb_build_array(jsonb_build_object('id_product', 5001, 'quantity', 1, 'note', repeat('x', 1000000))))), 'ok', 'G09 a 1 MB note on one line');
+
+-- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
+SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
+
+SELECT * FROM finish();
+ROLLBACK;

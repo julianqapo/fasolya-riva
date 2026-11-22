@@ -15,6 +15,8 @@
 --   atk.refused(claims, sql, code, label)   pgTAP: refused with that code AND no row changed anywhere
 --   atk.allowed(claims, sql, label)         pgTAP: succeeds
 --   atk.ctx(key) / atk.put(key, val)        ids found while seeding
+--   atk.drift()                    M03: every cache of the four businesses that differs from its true count (the nightly
+--                                  check's own finder, fn_reconcile_find); '' when everything adds up
 --
 -- Seed: four businesses that use THE SAME row ids (BUSINESS ISOLATION RULE), one per business type:
 --   901 restaurant 'atk-rest', 902 clinic 'atk-clinic', 903 retailer 'atk-shop', 904 hotel 'atk-hotel'.
@@ -128,6 +130,11 @@ BEGIN
   v_after := atk.fp();
   RETURN is(v_got || CASE WHEN v_before = v_after THEN '' ELSE ' (DATA CHANGED)' END, p_code, p_label);
 END $$;
+
+CREATE FUNCTION atk.drift() RETURNS text LANGUAGE sql AS $$
+  SELECT COALESCE(string_agg(b || ':' || k || ':' || f.id, ' ' ORDER BY b, k, f.id), '')
+    FROM generate_series(901, 904) b, unnest(ARRAY['batch', 'product', 'bill', 'invoice', 'supplier_summary', 'summary', 'customer']) k,
+         LATERAL public.fn_reconcile_find(b, k) f $$;
 
 CREATE FUNCTION atk.allowed(p_claims jsonb, p_sql text, p_label text) RETURNS text LANGUAGE sql AS
   $$ SELECT is(atk.run(p_claims, p_sql), 'ok', p_label) $$;

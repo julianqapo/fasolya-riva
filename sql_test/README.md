@@ -26,7 +26,16 @@ checkout, approval, gift wishes, chat and blocks, account deletion), `60_nightly
 Attack suite (`sql_test/attack/`, pgTAP): `attack/run.sh` runs every file on the throwaway `fasolya_test` (build it first
 with `run.sh cloud`); `attack/run.sh dev` runs it on the development Supabase project only (refuses any other). Each file
 loads `_setup.sql` (helpers + four businesses with the same ids) inside one transaction that ends with ROLLBACK, so no
-database keeps a test row. `00_permission_matrix.sql`: every granted function × every kind of login;
-`01_tenant_isolation.sql`: another business's ids; `17_sync_lock_guard.sql`: a hybrid business's cloud copy is read-only,
-also when `app.origin` is empty (hosted Supabase); `18_sync_push.sql`: a sync push is saved exactly as sent (no total counted
-twice) and no login can use the skip. Needs pgTAP installed in the local Postgres.
+database keeps a test row. A known open bug is a pgTAP TODO test: it is reported, not counted as a failure, and shows as
+"now passing" once it is fixed (then remove its TODO). Files, by attack category (letters as in `attack/REPORT.md`):
+`00_permission_matrix.sql` every granted function × every kind of login (C, D); `01_tenant_isolation.sql` another
+business's ids (A); `02_customer_ownership.sql` another customer's rows (B); `03_privilege_escalation.sql` granting, the
+owner's row, suspended staff, closed businesses, the token hook, replaced servers (C); `04_direct_writes_and_functions.sql`
+direct table writes, anon, session flags, owners, search_path, ON DELETE rules, from the catalog (D, E, P, L05);
+`05_input_abuse.sql` bad quantities (NaN), amounts, NULLs, claims, names, SQL text, sizes (F, G); `06_stock.sql` (H);
+`07_orders_and_payments.sql` (I, K); `08_bookings_and_deletion.sql` (J, L); `09_privacy.sql` (N);
+`10_modes_and_consistency.sql` mode switch, push batches, printing, a failure halfway (M, Q); `17_sync_lock_guard.sql` a
+hybrid business's cloud copy is read-only, also when `app.origin` is empty (hosted Supabase); `18_sync_push.sql` a sync push
+is saved exactly as sent (no total counted twice) and no login can use the skip. Files 05–08 and 10 end with the nightly
+check's own finder (`atk.drift()`): no stored total may differ from its rows. `attack/concurrency.sh`: eleven races between
+two real sessions, on a copy of `fasolya_test` that it makes and drops. Needs pgTAP installed in the local Postgres.

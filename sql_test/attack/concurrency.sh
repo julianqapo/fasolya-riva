@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# sql_test/attack/concurrency.sh — races between two real database sessions (attack plan section 5; LOCK BEFORE READ RULE).
+# Each race: session A acts and keeps its transaction open for 1.5 s; session B tries 0.4 s later and must wait for A.
+# Then one check must hold (only one of the two won, totals still add up, no deadlock).
+# Runs on a copy of fasolya_test (build it first with sql_test/run.sh cloud), made and dropped here, on this computer only.
+set -euo pipefail
+cd "$(dirname "$0")"
+export PGHOST="${PGHOST:-127.0.0.1}" PGPORT="${PGPORT:-54329}" PGUSER="${PGUSER:-postgres}"
+case "$PGHOST" in 127.0.0.1|localhost|::1) ;; *) echo "Refusing: PGHOST=$PGHOST is not this computer." >&2; exit 1 ;; esac
+DB=fasolya_race
+psql -X -q -d postgres -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB TEMPLATE fasolya_test" >/dev/null
+trap 'psql -X -q -d postgres -c "DROP DATABASE IF EXISTS '"$DB"'" >/dev/null' EXIT
+P=(psql -X -q -At -v ON_ERROR_STOP=1 -d "$DB")
+# the attack seed, committed this time (the database is a throwaway copy)
+{ echo "BEGIN;"; echo "\\ir _setup.sql"; echo "COMMIT;"; } | "${P[@]}" -f - >/dev/null
+
+fail=0; n=0
+# race <label> <sql A> <sql B> <check: a query that returns t>
+race() {
+  local label=$1 a=$2 b=$3 check=$4 af; af=$(mktemp)
+  ( "${P[@]}" -c "BEGIN; SET LOCAL search_path = public, extensions; SELECT 'A=' || ($a); SELECT pg_sleep(1.5); COMMIT;" 2>&1 | grep -o 'A=.*' > "$af" || true ) &
+  sleep 0.4
+  local bout; bout=$("${P[@]}" -c "SET search_path = public, extensions; SELECT 'B=' || ($b);" 2>&1 | grep -o 'B=.*\|ERROR.*' || true)
+  wait
+  local aout; aout=$(cat "$af"); rm -f "$af"
+  local ok; ok=$("${P[@]}" -c "$check" 2>&1 || true)
+  n=$((n + 1))
+  if [[ "$ok" == "t" ]]; then echo "ok $n - $label   ($aout, $bout)"; else echo "not ok $n - $label   ($aout, $bout, check=$ok)"; fail=$((fail + 1)); fi
+}
+R="atk.run"
+OWN901="atk.owner(901)"; ALL901="atk.staff(901, 5003)"; ALL902="atk.staff(902, 5003)"
+
+# 1. two tablets approve the same app order
+"${P[@]}" -c "SELECT atk.val(atk.cust(atk.c(5)), \$\$SELECT public.checkout_order('f0000000-0000-4000-8000-000000000001', 901, '[{\"id_product\":5001,\"quantity\":1}]', 'takeaway', 5000, NULL)\$\$)" >/dev/null
+GRP=$("${P[@]}" -c "SELECT order_group FROM public.reservation_order_pending WHERE id_customer = atk.c(5) LIMIT 1")
+race "two approvals of one app order: one bill" \
+  "$R($ALL901, 'SELECT public.approve_online_order_cloud(''$GRP'')')" "$R($ALL901, 'SELECT public.approve_online_order_cloud(''$GRP'')')" \
+  "SELECT count(*) = 1 FROM public.reservation_order WHERE id_business = 901 AND id_reservation_order_pending IN (SELECT id FROM public.reservation_order_pending WHERE order_group = '$GRP')"
+
+# 2. two cashiers open a bill on the same free table
+"${P[@]}" -c "SELECT atk.val($OWN901, \$\$SELECT public.create_place(gen_random_uuid(), 61)\$\$)" >/dev/null
+PL=$("${P[@]}" -c "SELECT id FROM public.place WHERE id_business = 901 AND number = 61")
+race "open_bill on the same table twice: one open bill" \
+  "$R($ALL901, 'SELECT public.open_bill($PL, ''on_site'')')" "$R($ALL901, 'SELECT public.open_bill($PL, ''on_site'')')" \
+  "SELECT count(*) = 1 FROM public.reservation WHERE id_business = 901 AND id_place = $PL AND NOT is_discharged"
+
+# 3. two tablets open the same booking's deposit bill
+race "open_booking_bill twice: one bill" \
+  "$R($ALL902, 'SELECT public.open_booking_bill(5000)')" "$R($ALL902, 'SELECT public.open_booking_bill(5000)')" \
+  "SELECT count(*) = 1 FROM public.reservation WHERE id_business = 902 AND id_booking = 5000"
+
+# 4. two refunds of the whole bill at the same second
+"${P[@]}" -c "SELECT atk.val($ALL902, \$\$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 1500, 5000, 'cash')\$\$)" >/dev/null
+race "two full refunds of one closed bill: one refund" \
+  "$R($ALL902, 'SELECT public.refund_bill(gen_random_uuid(), 5000, 1500, ''cash'', ''a'')')" "$R($ALL902, 'SELECT public.refund_bill(gen_random_uuid(), 5000, 1500, ''cash'', ''b'')')" \
+  "SELECT final_total = 0 AND paid = 0 FROM public.reservation WHERE id_business = 902 AND id = 5000"
+
+# 5. the last debt paid twice
+"${P[@]}" -c "SELECT atk.val($ALL902, 'SELECT public.close_bill(gen_random_uuid(), 5001, ''debt'', p_id_business_customer => 5000)')" >/dev/null
+race "two payments of the same last debt: paid once" \
+  "$R($ALL902, 'SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5001, 1500, 5000, ''cash'')')" \
+  "$R($ALL902, 'SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5001, 1500, 5000, ''cash'')')" \
+  "SELECT debt = 0 FROM public.business_customer WHERE id_business = 902 AND id = 5000"
+
+# 6. the same request key sent twice at once ("Try again" while the first is still running)
+race "same request key at the same second: saved once" \
+  "$R($OWN901, 'SELECT public.record_add_take_money(''f0000000-0000-4000-8000-0000000000aa'', 1000, 5000)')" \
+  "$R($OWN901, 'SELECT public.record_add_take_money(''f0000000-0000-4000-8000-0000000000aa'', 1000, 5000)')" \
+  "SELECT count(*) = 1 FROM public.add_take_money WHERE id_business = 901 AND amount = 1000"
+
+# 7. a cost correction while a sale takes from the same batch
+race "correct_batch while a sale runs: totals still add up" \
+  "$R(atk.owner(903), 'SELECT public.correct_batch(5000, 7, 900, ''supplier price'')')" "$R(atk.staff(903, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 3)')" \
+  "SELECT atk.drift() = ''"
+
+# 8. dollar payments with dinar change on two bills at once (both lock the IQD and USD drawers: no deadlock)
+"${P[@]}" -c "SELECT atk.val(atk.owner(904), 'SELECT public.record_add_take_money(gen_random_uuid(), 10000, 5000)')" >/dev/null
+race "two payments with change in another currency: both saved, no deadlock" \
+  "$R(atk.staff(904, 5003), 'SELECT public.record_payment(gen_random_uuid(), 5000, 200, 5001, ''cash'', 1120, 5000)')" \
+  "$R(atk.staff(904, 5003), 'SELECT public.record_payment(gen_random_uuid(), 5001, 200, 5001, ''cash'', 1120, 5000)')" \
+  "SELECT count(*) = 2 FROM public.reservation_transaction WHERE id_business = 904 AND type = 'payment' AND id_currency = 5001 AND id_reversed_transaction IS NULL"
+
+# 9. two people gift the same wish
+"${P[@]}" -c "SELECT atk.val(atk.cust(atk.c(1)), 'SELECT public.create_gift_wish(901, 5001)')" >/dev/null
+W=$("${P[@]}" -c "SELECT max(id) FROM public.reservation_order_pending WHERE id_customer = atk.c(1)")
+race "two gifters on one wish: one gifter" \
+  "$R(atk.cust(atk.c(2)), 'SELECT public.gift_wish(901, $W)')" "$R(atk.cust(atk.c(2)), 'SELECT public.gift_wish(901, $W)')" \
+  "SELECT count(*) = 1 FROM public.reservation_order_pending WHERE id = $W AND id_customer_gifter IS NOT NULL"
+
+# 10. two sign-ups take the same link name. The loser gets the UNIQUE rule's raw 23505, not SLUG_TAKEN
+# (REPORT.md #14): the business is still made once, which is what this race checks.
+"${P[@]}" -c "INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('00000000-0000-4000-8000-0000000000f1', 'f1@atk.test', now()), ('00000000-0000-4000-8000-0000000000f2', 'f2@atk.test', now())" >/dev/null
+race "two sign-ups with the same link name: one business" \
+  "(SELECT set_config('request.headers', '{\"origin\":\"https://hotel.fasolya.com\"}', true)) || $R(atk.cust('00000000-0000-4000-8000-0000000000f1'), 'SELECT public.register_business(''A'', ''atk-race'', ''Asia/Baghdad'', ''IQD'', ''IQD'', 0)')" \
+  "(SELECT set_config('request.headers', '{\"origin\":\"https://hotel.fasolya.com\"}', true)) || $R(atk.cust('00000000-0000-4000-8000-0000000000f2'), 'SELECT public.register_business(''B'', ''atk-race'', ''Asia/Baghdad'', ''IQD'', ''IQD'', 0)')" \
+  "SELECT count(*) = 1 FROM public.business WHERE organization_slug = 'atk-race'"
+
+# 11. a permission given while the owner suspends the same member
+race "permission granted while the member is suspended: suspension wins, no lost update" \
+  "$R(atk.owner(902), 'SELECT public.update_staff(5001, ''waiter'', NULL, false, NULL)')" \
+  "$R($ALL902, 'SELECT public.set_staff_permission(5001, (SELECT id FROM public.access_list WHERE code = ''give_discount''), true)')" \
+  "SELECT NOT is_active FROM public.staff WHERE id_business = 902 AND id = 5001"
+
+echo "Concurrency: $n races, $fail failed."
+[[ $fail -eq 0 ]]
