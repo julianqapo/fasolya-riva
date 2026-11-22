@@ -758,9 +758,19 @@ WRITE-FLOW RULE:
                                 wisher's bill (both bills in id order, LOCK BEFORE READ) and
                                 refuses with BILL_CLOSED if that bill is closed: the wisher has
                                 left, so nobody would receive it (REQUEST VALIDATION RULE).
-                              It copies p_id_customer into reservation_order.id_customer
-                              (id_staff stays NULL), and sets id_reservation_order_pending on
-                              the parent row.
+                              It copies p_id_customer into reservation_order.id_customer, sets
+                              id_staff = the staff member who approved (from the login, RPC ONLY
+                              RULE), and sets id_reservation_order_pending on the parent row.
+                              Why the approver: the repair steps that mark a waiting app order
+                              'approved' on the cloud take the staff member from the line
+                              (APPROVAL CHECK, BILL CLOSED, ORDERS WAITING), and 'approved'
+                              requires one (reservation_order_pending CHECK). With an empty
+                              id_staff the database refused every repair. Example: Ali's tea is
+                              approved, the internet drops before the cloud hears it, Ali pays
+                              and leaves; on reconnect the cloud's closing step for his bill
+                              failed on every retry, his app said "Waiting" forever, and in
+                              cloud mode close_bill_cloud could not close the bill at all.
+                              (Replaced: id_staff stayed NULL on app lines.)
                               place_order_line NEVER creates a bill. A new online order's bill is
                               created once, by approve_online_order.
                               Before anything else, even before the discharged check: if a
@@ -2268,7 +2278,9 @@ Approval order (Mode A):
      parent) and reads that pending row's status on the cloud:
        - 'approved'  → nothing to do.
        - 'pending'   → step 2 never reached the cloud: it sets 'approved' now (the same
-                       conditional UPDATE as step 2).
+                       conditional UPDATE as step 2), with id_staff_approved = the line's
+                       id_staff (the approver, place_order_line) and approved_at = the
+                       line's created_at.
        - 'cancelled' or 'rejected' → the cloud and the bill disagree. It does NOT cancel the
                        line by itself (the kitchen may already be cooking it); it shows staff
                        an alert on the local screens: "<customer's order> was cancelled after
@@ -2372,7 +2384,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
        - already on the bill (a reservation_order row of this business has
          id_reservation_order_pending = it): the local server approved it but step 2 of the
          approval never reached the cloud → status 'approved', id_staff_approved = that
-         line's id_staff, approved_at = that line's created_at (the same result as the
+         line's id_staff (the staff member who approved it, place_order_line), approved_at = that line's created_at (the same result as the
          APPROVAL CHECK, which only looks at open bills);
        - not on the bill → status 'expired'. The customer's app shows "Not served: the
          table's bill was closed first", and it leaves the staff's waiting list.
@@ -2414,9 +2426,10 @@ reservation_order:
             returned line, so the customer keeps the price they paid.)
 -note
 -customer_number (give number to customer, to know which one what they order without asking about their name, this will help to split the bill)
--id_staff (nullable. the staff member who added this order)
+-id_staff (nullable. the staff member who added this order; for a line from the app, the
+           staff member who approved it (place_order_line).)
 -id_customer (uuid, nullable. Customer.id of the registered customer who ordered from the app. NO FOREIGN KEY, see CUSTOMER ID RULE.)
-  -- Nullable: lines added by staff have no customer (id_staff is set instead); only lines approved from the app have one.
+  -- Nullable: lines added by staff have no customer; only lines approved from the app have one (together with id_staff, the approver).
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 -id_product_prep (nullable. FOREIGN KEY (id_business, id_product_prep) → product_prep(id_business, id). filled when the product is prepared, is_prepared=true)
 -id_product_finish (nullable. FOREIGN KEY (id_business, id_product_finish) → product_finish(id_business, id). filled when the product is finished, is_prepared=false)
