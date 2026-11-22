@@ -1,0 +1,45 @@
+-- fn_discharge_join_tables(p_id_business bigint, p_id_reservation bigint) RETURNS void
+--
+-- RUNS ON:   cloud only
+-- PURPOSE:   Cleans the cloud-only rows of a bill the moment it is saved closed on the cloud, in both modes (BILL CLOSED
+--            CLEANUP RULE): ends every open join of it (fn_discharge_join_row), reopens wishes this bill had gifted
+--            but staff had not approved, expires wishes whose wisher's bill closed, and settles the app orders still
+--            waiting on it (BILL CLOSED, ORDERS WAITING): already on the bill → approved, otherwise → expired.
+--            Repeatable without harm.
+-- INPUTS:    the business and the closed bill
+-- OUTPUT:    nothing
+-- TABLES:    join_table, reservation_order_pending (update), reservation_order (read), chats (delete)
+-- LOCKS:     each pending row by compare-and-set (… AND status = 'pending')
+-- CHECKS:    none
+-- CALLED BY: triggers/fn_reservation_discharge_joins.sql
+-- ACCESS:    internal, never granted. SET search_path = ''. 
+-- ERRORS:    none
+
+CREATE FUNCTION public.fn_discharge_join_tables(p_id_business bigint, p_id_reservation bigint)
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE j record;
+BEGIN
+  FOR j IN SELECT id FROM public.join_table WHERE id_business = p_id_business AND id_reservation = p_id_reservation AND NOT is_discharged LOOP
+    PERFORM public.fn_discharge_join_row(p_id_business, j.id);
+  END LOOP;
+  -- wishes this bill gifted, not approved yet: open again for someone else
+  UPDATE public.reservation_order_pending SET id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
+   WHERE id_business = p_id_business AND id_reservation_gifter = p_id_reservation AND status = 'pending';
+  -- wishes of this bill (the wisher left): expired, gifter cleared
+  UPDATE public.reservation_order_pending SET status = 'expired', id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
+   WHERE id_business = p_id_business AND id_reservation = p_id_reservation AND is_gift_wish AND status = 'pending';
+  -- app orders already on this bill (approved locally, the cloud never heard it): approved
+  UPDATE public.reservation_order_pending p SET status = 'approved', id_staff_approved = ro.id_staff, approved_at = ro.created_at, updated_at = pg_catalog.now()
+    FROM public.reservation_order ro
+   WHERE p.id_business = p_id_business AND p.status = 'pending' AND ro.id_business = p.id_business
+     AND ro.id_reservation_order_pending = p.id AND ro.id_reservation = p_id_reservation AND ro.id_staff IS NOT NULL;
+  -- app orders still waiting on this bill and never put on it: expired ("Not served: the bill was closed first")
+  UPDATE public.reservation_order_pending SET status = 'expired', updated_at = pg_catalog.now()
+   WHERE id_business = p_id_business AND id_reservation = p_id_reservation AND status = 'pending' AND NOT is_gift_wish;
+END
+$$;
+ALTER FUNCTION public.fn_discharge_join_tables(bigint, bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_discharge_join_tables(bigint, bigint) FROM PUBLIC;

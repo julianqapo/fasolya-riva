@@ -36,3 +36,5 @@ BEGIN
 END $$;
 SELECT test.eq((SELECT count(*) FROM public.staff WHERE is_admin), 2::bigint, 'one owner row per business');
 SELECT test.eq((SELECT item_left FROM public.product WHERE id_business = 1 AND id = 1000), 10.000, 'cola stock in business 1');
+-- the two businesses were given fixed ids; move the counter past them, as a real server's counter would be
+SELECT setval(pg_get_serial_sequence('public.business', 'id'), 100);

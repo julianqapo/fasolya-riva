@@ -1,0 +1,36 @@
+-- fn_discharge_join_row(p_id_business bigint, p_id_join_table bigint) RETURNS void
+--
+-- RUNS ON:   cloud only
+-- PURPOSE:   The ONE place a join ends (LEAVING RULE): marks it left, deletes every chat of this customer at this business
+--            for both people (messages first), and expires their open gift wish nobody gifted yet.
+-- INPUTS:    the business and the join
+-- OUTPUT:    nothing
+-- TABLES:    join_table (update), customer_chat, customer_chat_message (delete), reservation_order_pending (update)
+-- LOCKS:     the join row by compare-and-set (… AND NOT is_discharged)
+-- CHECKS:    none: a join already ended changes nothing
+-- CALLED BY: leave_table, join_reservation, fn_discharge_join_tables, delete_customer_account
+-- ACCESS:    internal, never granted. SET search_path = ''. 
+-- ERRORS:    none
+
+CREATE FUNCTION public.fn_discharge_join_row(p_id_business bigint, p_id_join_table bigint)
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE v_me uuid; v_bill bigint;
+BEGIN
+  UPDATE public.join_table SET is_discharged = true, discharged_at = pg_catalog.now()
+   WHERE id_business = p_id_business AND id = p_id_join_table AND NOT is_discharged
+   RETURNING id_customer, id_reservation INTO v_me, v_bill;
+  IF v_me IS NULL THEN RETURN; END IF;
+  DELETE FROM public.customer_chat_message m USING public.customer_chat c
+   WHERE m.id_business = p_id_business AND c.id_business = m.id_business AND c.id = m.id_customer_chat
+     AND v_me IN (c.id_customer_requester, c.id_customer_receiver);
+  DELETE FROM public.customer_chat WHERE id_business = p_id_business AND v_me IN (id_customer_requester, id_customer_receiver);
+  UPDATE public.reservation_order_pending SET status = 'expired', updated_at = pg_catalog.now()
+   WHERE id_business = p_id_business AND id_customer = v_me AND id_reservation = v_bill
+     AND is_gift_wish AND status = 'pending' AND id_customer_gifter IS NULL;
+END
+$$;
+ALTER FUNCTION public.fn_discharge_join_row(bigint, bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_discharge_join_row(bigint, bigint) FROM PUBLIC;

@@ -13,7 +13,7 @@ CREATE FUNCTION test.login(p_id_business bigint, p_id_staff bigint) RETURNS void
          'sub', gen_random_uuid())::text, false);
 $$;
 CREATE FUNCTION test.customer(p_id uuid) RETURNS void LANGUAGE sql AS $$
-  SELECT set_config('request.jwt.claims', json_build_object('sub', p_id, 'email', 'c@test.io')::text, false);
+  SELECT set_config('request.jwt.claims', json_build_object('sub', p_id, 'email', p_id || '@test.io')::text, false);
 $$;
 CREATE FUNCTION test.expect_error(p_sql text, p_code text) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE v_detail text; v_state text; v_msg text;

@@ -171,6 +171,47 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [return_items](rpc/return_items.sql) — [K] a customer brings items back (above all a shop's return the next day)
 - [correct_transaction](rpc/correct_transaction.sql) — [K] fixes a bill money row saved with the wrong method (payment, refund, debt payment, tip), on the wrong customer (debt, debt payment), or with the wrong currency or amount (payment, refund, debt payment, tip): cancels it and saves a corrected copy (id_corrected_transaction)
 - [approve_online_order](rpc/approve_online_order.sql) — puts one whole app order on one bill (internal; cloud function or the local server's program)
+- [fn_discharge_join_row](rpc/fn_discharge_join_row.sql) — (cloud) the ONE place a join ends (LEAVING RULE): marks it left, deletes every chat of this customer at this business for both people (messages first), and expires their open gift wish nobody gifted yet
+- [fn_discharge_join_tables](rpc/fn_discharge_join_tables.sql) — (cloud) cleans the cloud-only rows of a bill the moment it is saved closed on the cloud, in both modes (BILL CLOSED CLEANUP RULE): ends every open join of it (fn_discharge_join_row), reopens wishes this bill had gifted but staff had not approved, expires wishes whose wisher's bill closed, and settles the app orders still waiting on it (BILL CLOSED, ORDERS WAITING): already on the bill → approved, otherwise → expired
+- [register_business](rpc/register_business.sql) — (cloud) sign-up (BUSINESS REGISTRATION RULE, CLOUD FIRST RULE): creates the business in cloud mode and its base currency in one transaction; triggers add the owner's staff row, the invoice counter, the sync row and the drawer row
+- [custom_access_token_hook](rpc/custom_access_token_hook.sql) — (cloud) supabase's access token hook: before a login pass is issued, adds id_business and id_staff for a staff login ({username}@{organization_slug}.invalid → that business's staff row by slug + username) or the owner (business.email)
+- [register_customer](rpc/register_customer.sql) — (cloud) creates the logged-in customer's account row (Customer.id = auth.uid()) after sign-up; calling it again changes nothing
+- [update_my_profile](rpc/update_my_profile.sql) — (cloud) the customer changes their own name, nickname, theme and light / dark mode
+- [add_contact](rpc/add_contact.sql) — (cloud) the customer saves a phone for delivery orders
+- [remove_contact](rpc/remove_contact.sql) — (cloud) the customer removes a saved phone (hard delete on the SOFT-DELETE RULE's list; orders keep their own copy)
+- [add_location](rpc/add_location.sql) — (cloud) the customer saves a delivery address for delivery orders
+- [remove_location](rpc/remove_location.sql) — (cloud) the customer removes a saved address (hard delete on the SOFT-DELETE RULE's list; orders keep their own copy)
+- [join_reservation](rpc/join_reservation.sql) — (cloud) a customer joins a bill by scanning its QR code (HOW A CUSTOMER JOINS A BILL)
+- [leave_table](rpc/leave_table.sql) — (cloud) the customer taps "Leave table": ends their own open join at this business (chats deleted, open wish expired)
+- [checkout_order](rpc/checkout_order.sql) — (cloud) a customer places an order (CHECKOUT RULE): every line of the checkout in one call, sharing one order_group the function makes
+- [cancel_pending_order](rpc/cancel_pending_order.sql) — (cloud) the customer cancels their order while it still waits for staff: every line of that checkout together, in one statement
+- [create_gift_wish](rpc/create_gift_wish.sql) — (cloud) a seated customer wishes for one item others here can gift (GIFT WISH RULE, restaurants only): one open wish at a time, and not when a gift was already received here this month (business time zone)
+- [list_gift_wishes](rpc/list_gift_wishes.sql) — (cloud) the open wishes in the restaurant a seated customer may gift: only the wish, the wisher's nickname, the item and the table number, never anyone's id (customers stay anonymous)
+- [gift_wish](rpc/gift_wish.sql) — (cloud) a seated customer at another table gifts a wish: the item will be billed to their bill once staff approve it
+- [list_people_here](rpc/list_people_here.sql) — (cloud) for chat (CUSTOMER CHAT RULE): the other seated customers here who have a nickname: nickname, table number and join number only, never an id, name, phone or email; nobody blocked either way
+- [request_chat](rpc/request_chat.sql) — (cloud) asks a person picked by their join number for a one-to-one chat (CUSTOMER CHAT RULE)
+- [answer_chat](rpc/answer_chat.sql) — (cloud) the person asked accepts or declines a chat
+- [send_chat_message](rpc/send_chat_message.sql) — (cloud) sends a text message in an accepted chat, only while both people are still seated here
+- [block_customer](rpc/block_customer.sql) — (cloud) blocks someone picked from the list (join number) or from an open chat: any chat between the two is deleted at once, and neither can ask the other again anywhere until the blocker unblocks
+- [unblock_customer](rpc/unblock_customer.sql) — (cloud) the blocker removes a block (hard delete on the SOFT-DELETE RULE's list)
+- [list_my_blocks](rpc/list_my_blocks.sql) — (cloud) the people the caller blocked, by nickname only, so they can unblock
+- [delete_customer_account](rpc/delete_customer_account.sql) — (cloud) the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE): personal data erased everywhere it is theirs, money history kept
+- [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type and whether it is closed
+- [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos
+- [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
+- [list_my_orders](rpc/list_my_orders.sql) — (cloud) the customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway orders with their current step
+- [fn_server_login](rpc/fn_server_login.sql) — (cloud) the first line of every function a business's local server calls on the cloud: the login must be that business's sync account or printer server (login_kind 'sync' or 'server'), and its server id must be the business's one active local server (ONE ACTIVE SERVER RULE)
+- [approve_online_order_cloud](rpc/approve_online_order_cloud.sql) — (cloud) cloud mode: staff approve one whole app order in ONE transaction (WHO MAY CALL IT): lock this business's waiting rows of the order, put the approved ones on one bill (approve_online_order, with the rows' own values), mark them approved and the unticked ones rejected with their reason
+- [set_pending_order_status](rpc/set_pending_order_status.sql) — (cloud) hybrid "Approval order" step 2, the APPROVAL CHECK and rejects: the business's own local server sets waiting app orders approved or rejected on the cloud, each ONLY IF it is still waiting, and learns what each row is now
+- [read_bill_joins](rpc/read_bill_joins.sql) — (cloud) hybrid DEBT FROM JOIN RULE: the local server reads which app customers joined one of its bills, read only, before it puts a debt on an app customer
+- [list_deleted_customers](rpc/list_deleted_customers.sql) — (cloud) cUSTOMER ACCOUNT DELETION RULE step 2: the deleted customers who still have a finished delivery record at this business whose phone or address is not erased yet (read from the cloud's copy)
+- [mark_product_image_uploaded](rpc/mark_product_image_uploaded.sql) — (cloud) cloud mode: after the app uploaded a photo to the path the database built, marks it uploaded, only if the file really is in the storage bucket (PHOTO PATH RULE)
+- [find_or_create_app_business_customer](rpc/find_or_create_app_business_customer.sql) — (cloud) cloud mode: staff pick an app customer from the bill's join list to give them credit (DEBT FROM JOIN RULE)
+- [close_business](rpc/close_business.sql) — (cloud) the owner closes the business for good (CLOSED BUSINESS RULE): every write is refused from then on, nobody logs in, the link shows "closed", all data is kept and the slug stays taken
+- [save_push_subscription](rpc/save_push_subscription.sql) — (cloud) saves where to send Web Push to this device, for the logged-in staff member or customer (CLAUDE.md section 8)
+- [remove_push_subscription](rpc/remove_push_subscription.sql) — (cloud) turns push off on this device for the logged-in person (hard delete on the SOFT-DELETE RULE's list)
+- [fn_rls_server_business](rpc/fn_rls_server_business.sql) — (cloud) for read policies (RLS): the login's business when the login is that business's ACTIVE local server (sync account or printer server, ONE ACTIVE SERVER RULE), otherwise NULL
+- [erase_customer_delivery_data](rpc/erase_customer_delivery_data.sql) — cUSTOMER ACCOUNT DELETION RULE step 3: replaces the phone and address of a deleted customer's FINISHED delivery records of one business with '[erased]' (the delivery CHECK stays true)
 
 ## Trigger functions (`triggers/`)
 
@@ -218,6 +259,8 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_product_img_cap](triggers/fn_product_img_cap.sql) — At most 3 photos per product
 - [fn_product_lock_fields](triggers/fn_product_lock_fields.sql) — A product's unit and prepared / finished flag never change once it has a batch, a prep cost or a sale: every quantity is in its unit, and the flag decides whether a sale takes stock
 - [fn_product_price_history](triggers/fn_product_price_history.sql) — Every price set is appended to product_price_history
+- [fn_reservation_discharge_joins](triggers/fn_reservation_discharge_joins.sql) — (cloud) a bill saved closed cleans its joins, wishes and waiting orders
+- [fn_reservation_transaction_debt_join](triggers/fn_reservation_transaction_debt_join.sql) — (cloud) a debt on an app customer only if they joined the bill
 - [fn_raise_immutable](triggers/fn_raise_immutable.sql) — Refuses every UPDATE and DELETE on the nine append-only tables
 - [fn_reservation_apply_line](triggers/fn_reservation_apply_line.sql) — Adds a new line to its bill's total, profit, final_total and final_profit, takes a cancelled line off again by exactly the same rounded amount, and fixes only the profit when correct_batch changes an active line's cost
 - [fn_reservation_block_delete](triggers/fn_reservation_block_delete.sql) — Refuses every hard DELETE on reservation (SOFT-DELETE RULE): bills, payments and reports point to these rows
@@ -266,3 +309,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0018_extensions_execute](migrations/0018_extensions_execute.sql) — both: the function owner may use pgcrypto (password hashes)
 - [0019_money_booking_order_correction_functions](migrations/0019_money_booking_order_correction_functions.sql) — both: expenses, cash, bookings, order steps, kitchen, MONEY BACK and the corrections
 - [0020_mirror_guard_and_approval](migrations/0020_mirror_guard_and_approval.sql) — both: the SYNC LOCK GUARD on every synced table, approve_online_order, the local server program's role
+- [0021_cloud_functions](migrations/0021_cloud_functions.sql) — cloud: sign-up, token hook, customer account, joins, checkout, gift wishes, chat, account deletion, customer reads, cloud approval, local server steps, push
+- [0022_cloud_read_policies](migrations/0022_cloud_read_policies.sql) — cloud: customers read only their own rows; staff and the local server read what they must
+- [0023_erase_delivery_data](migrations/0023_erase_delivery_data.sql) — both: erase a deleted customer's finished delivery records
