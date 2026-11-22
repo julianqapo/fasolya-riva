@@ -5161,7 +5161,8 @@ ERROR LAYERS RULE (closed decision):
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   ADMIN_LOCKED (is_admin set or changed, or the owner's row suspended or removed, OWNER ROW
-  RULE), SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
+  RULE), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount),
+  SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
   needs a nickname), WISH_EXISTS (one open wish at a time), WISH_MONTH_USED (a gift already received here
   this month), WISH_TAKEN (someone else gifted it first, or it is no longer open), WISH_ALREADY_GIFTED
   (cancelling a wish someone gifted), CHAT_UNAVAILABLE (a block either way), CHAT_EXISTS (already asked this

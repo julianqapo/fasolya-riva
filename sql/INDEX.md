@@ -212,6 +212,12 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [remove_push_subscription](rpc/remove_push_subscription.sql) — (cloud) turns push off on this device for the logged-in person (hard delete on the SOFT-DELETE RULE's list)
 - [fn_rls_server_business](rpc/fn_rls_server_business.sql) — (cloud) for read policies (RLS): the login's business when the login is that business's ACTIVE local server (sync account or printer server, ONE ACTIVE SERVER RULE), otherwise NULL
 - [erase_customer_delivery_data](rpc/erase_customer_delivery_data.sql) — cUSTOMER ACCOUNT DELETION RULE step 3: replaces the phone and address of a deleted customer's FINISHED delivery records of one business with '[erased]' (the delivery CHECK stays true)
+- [fn_reconcile_truth](rpc/fn_reconcile_truth.sql) — the true values of one cached row (each recount formula, once)
+- [fn_reconcile_find](rpc/fn_reconcile_find.sql) — every row of one kind whose cache differs from its true count
+- [fn_reconcile_fix](rpc/fn_reconcile_fix.sql) — fixes one cached row under the business lock, with Log and developer alert
+- [make_monthly_snapshots](rpc/make_monthly_snapshots.sql) — makes every missing finished month's snapshot
+- [cleanup_request_keys](rpc/cleanup_request_keys.sql) — deletes request keys older than 2 days
+- [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business (MISSED NIGHT RULE)
 
 ## Trigger functions (`triggers/`)
 
@@ -312,3 +318,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0021_cloud_functions](migrations/0021_cloud_functions.sql) — cloud: sign-up, token hook, customer account, joins, checkout, gift wishes, chat, account deletion, customer reads, cloud approval, local server steps, push
 - [0022_cloud_read_policies](migrations/0022_cloud_read_policies.sql) — cloud: customers read only their own rows; staff and the local server read what they must
 - [0023_erase_delivery_data](migrations/0023_erase_delivery_data.sql) — both: erase a deleted customer's finished delivery records
+- [0024_nightly_jobs](migrations/0024_nightly_jobs.sql) — both: the full recount, monthly snapshots, cleanup, and the hourly procedure
