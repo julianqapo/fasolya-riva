@@ -3290,7 +3290,7 @@ customer_location:
 
 PRIMARY KEY (id)
 
-RLS: see policies in RLS section. Customer sees own rows only. Staff sees rows only for customers who joined a table or placed an order at their business (join_table / reservation_order_pending).
+RLS: see policies in RLS section. Customer sees own rows only. Staff never see these rows (no staff policy): a delivery's phone and address reach staff only as the text copied onto the order (CHECKOUT RULE, customer_order_tracking).
 ---------
 
 customer_contact:
@@ -3301,7 +3301,7 @@ customer_contact:
 PRIMARY KEY (id)
 
 
-RLS: see policies in RLS section. Customer sees own rows only. Staff sees rows only for customers who joined a table or placed an order at their business (join_table / reservation_order_pending).
+RLS: see policies in RLS section. Customer sees own rows only. Staff never see these rows (no staff policy): a delivery's phone and address reach staff only as the text copied onto the order (CHECKOUT RULE, customer_order_tracking).
 
 
 ------------
@@ -5057,7 +5057,7 @@ ERROR LAYERS RULE (closed decision):
   have id_business. They need their own RLS policies (see below), otherwise
   any staff member can read every customer's PII across all tenants.
 
-  Policy for Customer (and same for customer_contact, customer_location):
+  Policy for Customer (customer_contact and customer_location get only policy 1):
     ENABLE ROW LEVEL SECURITY;
 
     -- 1. customer sees own row (Customer.id IS the login id, so this works directly)
@@ -5074,7 +5074,7 @@ ERROR LAYERS RULE (closed decision):
     --    NOT business_customer: staff create those rows and type any
     --    id_customer they like, so linking through it would let anyone with
     --    a business account type any customer id they have seen and read that
-    --    customer's name, email, phone and address across all businesses.
+    --    customer's name and email across all businesses.
     CREATE POLICY customer_tenant ON Customer
       FOR SELECT USING (
         Customer.is_deleted = false     -- never a deleted customer (CUSTOMER ACCOUNT DELETION RULE)
@@ -5088,8 +5088,15 @@ ERROR LAYERS RULE (closed decision):
                   AND rop.id_customer = Customer.id)
         )
       );
-    -- customer_contact and customer_location get the same policy, comparing
-    -- jt.id_customer / rop.id_customer with their own id_customer column.
+    -- customer_contact and customer_location get NO staff policy: only the customer
+    -- reads their own saved phones and addresses (policy 1).
+    -- Why: staff never need them. A delivery order carries its own copy of the phone and
+    -- address, made at checkout (CHECKOUT RULE), and customer_order_tracking keeps it for
+    -- the driver. With the staff policy, every saved address of anyone who ever scanned a
+    -- table's QR stayed readable to that business's staff forever. Example: Sara eats once at
+    -- Riva's and scans the QR to see her bill; a year later any of Riva's waiters could still
+    -- read her home address, saved for another restaurant's delivery.
+    -- (Replaced: customer_contact and customer_location had the same staff policy as Customer.)
     -- A registered customer who never joined or ordered through the app at
     -- this business is not visible to its staff; staff record that person by
     -- name / phone like any walk-in.
@@ -5622,7 +5629,7 @@ SYNC CREDENTIAL RULE (closed decision, do not re-open as an issue): the local se
 SYNC PUSH CHECK (closed decision): apply_sync_batch trusts nothing written inside the request. The business is read only from the sync account's JWT (its id_business claim). Then, for every row of the batch:
   1. THE TABLE: only a table of group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) is accepted. The function knows one by the SYNC LOCK GUARD trigger: a table is in group 1 exactly when it has trg_<table>_mirror_guard on the cloud (read from pg_trigger), so there is no second list to keep up to date. A row for any other table (Business, business_sync, Customer, customer_contact, customer_location, join_table, reservation_order_pending, the customer chat tables, ...) is dropped: nothing is written for it, and the rest of the batch goes on. Each dropped row is noted in system_error_log (error_source 'sync', error_code 'SYNC_TABLE_REFUSED', severity 'critical', with the table name and the record id), inside the same committing transaction. A real local server never queues such a row (its enqueue trigger is only on group 1), so a dropped row always means a forged request or a bug.
   2. THE BUSINESS: the row's id_business must be PRESENT and EQUAL to the JWT's id_business. Missing or different → the whole batch is rejected with DETAIL code SYNC_WRONG_BUSINESS and nothing is written. Every group-1 table has id_business (PRIMARY KEY RULE FOR SYNC, point 2), so every accepted row has one to compare.
-  Why: pushes run with triggers off, so this function is the only gate between a local PC and the cloud, and the request is text that anyone holding the sync account's login can write. The older check compared only "the row's id_business = the JWT's", which a row with no id_business column passes, and it never asked which table a row was for. Example: Omar copies the sync login from Riva's mini-PC (business 7) and sends {"table_name":"business","payload":{"id":42,"closed_at":"2026-11-21"}} from his laptop: Adam's café (business 42) would be closed. Or he sends a join_table row "customer Sara sat at Riva's table 1": the Customer RLS policy would then let Riva's staff read Sara's name, email, phones and addresses. With this check both rows are dropped and logged, and a row labelled with another business stops the whole batch.
+  Why: pushes run with triggers off, so this function is the only gate between a local PC and the cloud, and the request is text that anyone holding the sync account's login can write. The older check compared only "the row's id_business = the JWT's", which a row with no id_business column passes, and it never asked which table a row was for. Example: Omar copies the sync login from Riva's mini-PC (business 7) and sends {"table_name":"business","payload":{"id":42,"closed_at":"2026-11-21"}} from his laptop: Adam's café (business 42) would be closed. Or he sends a join_table row "customer Sara sat at Riva's table 1": the Customer RLS policy would then let Riva's staff read Sara's name and email. With this check both rows are dropped and logged, and a row labelled with another business stops the whole batch.
   Why reject the batch for a wrong business but only drop a wrong table: a wrong business label on a group-1 row could be a bug in the local server's own data, so the batch stops and the row shows up as stuck (FAILING ROW, SYNC_STUCK_ROWS) instead of being saved under the wrong business; a row for a table that never syncs has no valid place on the cloud at all, so dropping it loses nothing and keeps the business's real sync moving.
 
 SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is queued (LISTEN/NOTIFY) and also on a 30 second timer. It sends up to 200 queued rows per call, ordered by queue id. After a batch succeeds, it sends the next batch straight away, without waiting for the timer, until no row is due (the queue is empty, or the oldest row is waiting for its retry time); only then does it go back to sleep. Why: after an internet outage thousands of rows can be waiting. With one batch per 30 seconds, 100,000 rows would take about 4 hours, and during that time the cloud dashboard and customer app show old data and the stale-queue alert fires although nothing is wrong. Back to back, they take minutes. Batches stay at 200 rows so each cloud transaction stays short.
