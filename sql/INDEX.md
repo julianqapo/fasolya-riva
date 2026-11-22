@@ -14,7 +14,42 @@ says which ones it uses.
 
 ### Both, synced
 
-_None yet._
+- [currency](tables/currency.sql) — a business's currencies; exactly one base, which never changes once anything is saved
+- [staff](tables/staff.sql) — the owner and staff members; login is slug + username (no login reads password_hash)
+- [access_permission](tables/access_permission.sql) — which permissions each staff member holds, switched on or off
+- [exchange_rate](tables/exchange_rate.sql) — the current rate of each currency to the base, set by the owner
+- [exchange_rate_history](tables/exchange_rate_history.sql) — every rate ever set (append-only)
+- [business_summary](tables/business_summary.sql) — drawer cash, tips, supplier debt and customer debt per currency (cache)
+- [monthly_business_summary_snapshot](tables/monthly_business_summary_snapshot.sql) — one frozen summary per month and currency
+- [business_invoice_counter](tables/business_invoice_counter.sql) — the last supplier-invoice number of a business
+- [place](tables/place.sql) — tables, rooms, counters
+- [booking](tables/booking.sql) — future visits (a calendar; a deposit goes on a bill)
+- [menu](tables/menu.sql) — sections that print their own tickets (kitchen, bar)
+- [menu_printer](tables/menu_printer.sql) — which printer prints which section
+- [product](tables/product.sql) — everything sold or kept in stock; stock count cache
+- [product_price](tables/product_price.sql) — the current price of each product
+- [product_price_history](tables/product_price_history.sql) — every price a product had (append-only)
+- [product_img](tables/product_img.sql) — up to 3 photos per product; path built by the database
+- [product_prep](tables/product_prep.sql) — the cost of one unit of a dish made in the kitchen
+- [supplier](tables/supplier.sql) — who the business buys from
+- [business_supplier_summary](tables/business_supplier_summary.sql) — what is owed to each supplier per currency (cache)
+- [expenditure_type](tables/expenditure_type.sql) — the business's kinds of expenses
+- [shortcut_order](tables/shortcut_order.sql) — saved quick notes for order lines
+- [invoice](tables/invoice.sql) — supplier invoices; totals and paid are caches
+- [invoice_discount](tables/invoice_discount.sql) — the one discount on an invoice
+- [invoice_transaction](tables/invoice_transaction.sql) — payments, refunds and write-offs on supplier invoices (append-only)
+- [product_finish](tables/product_finish.sql) — stock batches (bought or made), with what is left
+- [reservation](tables/reservation.sql) — bills; totals, paid and closed are caches
+- [reservation_discount](tables/reservation_discount.sql) — the one discount on a bill
+- [business_customer](tables/business_customer.sql) — people the business gives credit to, and what they owe
+- [reservation_order](tables/reservation_order.sql) — bill lines; prices set by the database; cancelled lines stay
+- [product_finish_movement](tables/product_finish_movement.sql) — every unit that leaves a batch, and why (append-only)
+- [reservation_transaction](tables/reservation_transaction.sql) — every money event on a bill (append-only)
+- [expenditure](tables/expenditure.sql) — expenses that are not supplier invoices (append-only)
+- [add_take_money](tables/add_take_money.sql) — cash put into or taken out of the drawer (append-only)
+- [customer_order_tracking](tables/customer_order_tracking.sql) — approved delivery / takeaway orders and their current step
+- [order_status](tables/order_status.sql) — each step of a delivery / takeaway order (append-only)
+- [log](tables/log.sql) — the change history the owner sees (append-only, the audit log)
 
 ### Both, not synced
 
@@ -53,3 +88,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0001_roles_privileges_auth](migrations/0001_roles_privileges_auth.sql) — both: roles, no rights for logins by default, pgcrypto, auth.uid()/auth.jwt() on the local server, schema_migration
 - [0002_enum_types](migrations/0002_enum_types.sql) — both: every enum type
 - [0003_shared_unsynced_tables](migrations/0003_shared_unsynced_tables.sql) — both: business_type and access_list (seeded), business, business_sync, system_error_log, daily_job_run, request_key
+- [0004_synced_tables](migrations/0004_synced_tables.sql) — both: the 36 synced tables, RLS on, SELECT for logins (staff without password_hash), DELETE only on the may-be-hard-deleted tables
