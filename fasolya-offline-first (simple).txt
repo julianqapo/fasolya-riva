@@ -558,7 +558,14 @@ WRITE-FLOW RULE:
                                 invoice) or 'production' (made in-house, no invoice). Stock and
                                 invoice totals update through the existing triggers. Refused
                                 with NEGATIVE_VALUE, nothing saved, if cost is below 0
-                                (product_finish CHECK (cost >= 0) is the backstop).
+                                (product_finish CHECK (cost >= 0) is the backstop). Refused
+                                with PRODUCT_IS_PREPARED, nothing saved, if the product is made
+                                in the kitchen (Product.is_prepared = true, read FOR SHARE): it
+                                has no stock. The batch insert trigger is the backstop
+                                (trg_product_finish_init_item_left_insert).
+                                Why: a prepared dish never takes from stock, so a batch on it
+                                would show "Hummus: 20 left" forever, while the ingredient the
+                                worker meant (chickpeas) is 20 short.
     correct_batch(id_product_finish, quantity, cost, note)
                               → fixes a batch saved with the wrong quantity or cost, even after
                                 sales, and everything that came from it, in one transaction.
@@ -3725,7 +3732,10 @@ Triggers (two, both BEFORE INSERT and BEFORE UPDATE by correct_batch, no orderin
     trg_product_finish_init_item_left_insert: BEFORE INSERT ON product_finish FOR EACH ROW
     trg_product_finish_init_item_left_update: BEFORE UPDATE OF quantity ON product_finish
       FOR EACH ROW WHEN (OLD.quantity IS DISTINCT FROM NEW.quantity) (only correct_batch)
-    On INSERT: NEW.item_left := NEW.quantity;
+    On INSERT: first, if the batch's product is made in the kitchen (Product.is_prepared =
+               true), RAISE with DETAIL code PRODUCT_IS_PREPARED and save nothing: a prepared
+               dish has no stock (receive_stock refuses it first). Then
+               NEW.item_left := NEW.quantity;
     On UPDATE: NEW.item_left := NEW.quantity − COALESCE(SUM(quantity), 0)
                FROM product_finish_movement
                WHERE id_business = NEW.id_business AND id_product_finish = NEW.id;
@@ -5005,7 +5015,8 @@ ERROR LAYERS RULE (closed decision):
   SYNC_WRONG_BUSINESS (a sync push row whose id_business is missing or is not the sync
   account's business, SYNC PUSH CHECK),
   TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE),
-  PRODUCT_UNAVAILABLE (a removed or inactive product), PRICE_MISSING (no price set),
+  PRODUCT_UNAVAILABLE (a removed or inactive product), PRODUCT_IS_PREPARED (stock received for
+  a product made in the kitchen, which has no stock: receive_stock), PRICE_MISSING (no price set),
   COST_MISSING (a prepared product with no cost row; all three from place_order_line),
   BOOKING_NOT_PENDING (the booking already arrived, was cancelled or was a no-show),
   BOOKING_BILL_OPEN (cancel_booking while its deposit bill is still open), PLACE_TAKEN
