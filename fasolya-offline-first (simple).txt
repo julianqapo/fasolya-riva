@@ -1499,8 +1499,10 @@ business_summary:
                 Set ONLY on the base-currency row (currency.is_base = true);
                 0 on every other row.
                 truth = SUM(amount_in_base_currency WHERE type = 'debt')
-                      - SUM(amount_in_base_currency WHERE type = 'debt_payment')
-                over ALL currencies.)
+                      - SUM(amount_in_base_currency WHERE type IN ('debt_payment', 'debt_write_off'))
+                over ALL currencies: what customers still owe, forgiven debts left out, the same
+                as the sum of every business_customer.debt (DEBT RULE). (Replaced: the line left
+                out 'debt_write_off', so a forgiven debt still counted as owed.))
   -- Why base, on one row: bills are measured in base currency, so a debt is a
   -- base amount. A customer may take a debt in IQD and pay it back in USD. Per
   -- currency, the IQD row would show the debt owed forever and the USD row a
@@ -1548,7 +1550,7 @@ Trigger:
        WHERE id_business = target_biz AND id_currency = target_currency;
 
       -- Customer debt, in BASE, over all currencies, on the base row only, and only for
-      -- 'debt' and 'debt_payment' rows. It is a second UPDATE, after the row's own currency
+      -- 'debt', 'debt_payment' and 'debt_write_off' rows. It is a second UPDATE, after the row's own currency
       -- (lock order: the base-currency row last). A debt_payment in USD changes the USD
       -- row's balance and the base row's customer_debt.
       IF d_customer_debt <> 0 THEN
