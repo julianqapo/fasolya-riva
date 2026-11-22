@@ -504,10 +504,11 @@ WRITE-FLOW RULE:
                                 the bill) is inserted as a 'tip' row in the payment's
                                 currency and method (TIP RULE).
     record_debt_payment(id_business_customer, id_reservation, amount, id_currency, payment_method, note)
-                              → inserts one 'debt_payment' row for the customer, on the bill of
-                                the debt being paid; the full debt or part of it. Refused with
-                                DEBT_OVERPAY if it is more than the customer still owes
-                                (business_customer.debt, DEBT RULE).
+                              → inserts one 'debt_payment' row for the customer, on the bill
+                                staff choose; the full debt of that bill or part of it. Refused
+                                with DEBT_OVERPAY if it is more than is still owed on THAT bill
+                                (its open debt, BILL DEBT RULE at DEBT RULE); a bill with no debt
+                                of this customer has 0 open, so any payment on it is refused.
     cancel_transaction        → insert reversal row (the trigger copies currency, rate and staff
                                 from the original, see REVERSAL RULE) + insert a Log row with
                                 id_staff = the staff member who pressed cancel.
@@ -1097,8 +1098,8 @@ WRITE-FLOW RULE:
                                   All in the base currency, so the bill ends balanced
                                   (CLOSED BILL BALANCE RULE). On an open bill nothing is settled
                                   here; close_bill does it (OPEN BILL RULE). A debt_payment's
-                                  new amount still may not be more than the customer owes
-                                  (DEBT_OVERPAY).
+                                  new amount still may not be more than is still owed on its
+                                  bill (DEBT_OVERPAY, BILL DEBT RULE).
                                 Why currency and amount too: dinars and dollars are used side by
                                 side, and picking the wrong one is a common slip. Example 1:
                                 table 2's bill (reservation.final_total 65,500 IQD) is paid with
@@ -1125,7 +1126,7 @@ WRITE-FLOW RULE:
                                 never pay. Inserts one 'debt_write_off' row for the customer, on
                                 the bill of that debt, in the base currency; no money moves and
                                 the bill does not change. Refused with DEBT_OVERPAY if it is
-                                more than the customer still owes.
+                                more than is still owed on that bill (BILL DEBT RULE).
     return_items(id_reservation, items, back_to_stock, refund_way, note)
                               → a customer brings items back after paying (above all a
                                 retailer's return the next day). items = each returned parent
@@ -2161,9 +2162,13 @@ Trigger — fill base-currency amount (BEFORE INSERT):
         -- LOCK BEFORE READ: lock the customer before reading what they owe. This trigger runs
         -- before the debt overpay trigger (which also locks it), so without this two debt
         -- payments at the same moment would both cap against the old value.
-        -- What the customer owes in total (DEBT RULE):
-        SELECT debt INTO v_owed FROM business_customer
+        -- What is still owed on this bill (BILL DEBT RULE): lock the customer, then the bill
+        -- (lock order business_customer → bill), then add up the bill's debt rows.
+        PERFORM 1 FROM business_customer
          WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
+        PERFORM 1 FROM Reservation
+         WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+        v_owed := fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer);
         IF NEW.amount_in_base_currency > v_owed
            AND fn_to_base(NEW.amount - 1, NEW.exchange_rate, v_pay_dec, v_base_dec) < v_owed THEN
           NEW.amount_in_base_currency := v_owed;
@@ -2171,7 +2176,7 @@ Trigger — fill base-currency amount (BEFORE INSERT):
       END IF;
       -- Why: the customer owes in base currency but may pay in another one, and
       -- one smallest unit of that currency can be worth many base units
-      -- (1 US cent = 13.1 IQD at 1310). If the debt is 65,514 IQD, $50.01 is
+      -- (1 US cent = 13.1 IQD at 1310). If the bill's debt is 65,514 IQD, $50.01 is
       -- 65,513 (1 IQD left owing forever) and $50.02 is 65,526 (rejected as
       -- overpay). When the payment is the smallest amount in its currency that
       -- covers the debt (one unit less would not), its base value is capped to
@@ -4927,7 +4932,8 @@ ERROR LAYERS RULE (closed decision):
   the English message text would break whenever a message is reworded.
   Codes in use: OVERPAY (a supplier invoice that already has goods paid more than its total,
   PAYING A SUPPLIER IN ADVANCE; a bill may be paid more
-  while it is open, OPEN BILL RULE), DEBT_OVERPAY, INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
+  while it is open, OPEN BILL RULE), DEBT_OVERPAY (a debt payment or forgiveness more than is still owed on its bill, BILL
+  DEBT RULE), INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
   a bill that is not fully paid), REFUND_TOO_BIG (a bill's or invoice's paid would go below
   0), CHANGE_LINKED (cancel_transaction on a change row alone; it is cancelled only with its
@@ -6856,12 +6862,16 @@ if v_type IN ('debt_payment', 'debt_write_off') AND v_amount_base > 0:
   --  BACK step 3, raise what is owed, so they cannot overpay. A
   --  cancelled 'debt' lowers it; business_customer.debt can never go below 0, its CHECK.)
 
-  -- What the customer owes in total (DEBT RULE), with the customer row locked:
-  SELECT debt INTO v_owed FROM business_customer
+  -- What is still owed on THIS bill (BILL DEBT RULE), with the customer row and then the bill
+  -- locked (v_reservation: the original's bill for a cancellation row, EFFECTIVE VALUES):
+  PERFORM 1 FROM business_customer
    WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
+  PERFORM 1 FROM Reservation
+   WHERE id_business = NEW.id_business AND id = v_reservation FOR UPDATE;
+  v_owed := fn_bill_open_debt(NEW.id_business, v_reservation, NEW.id_business_customer);
 
   IF v_amount_base > v_owed
-     THEN RAISE EXCEPTION 'debt overpay: customer owes %, attempted %', ...
+     THEN RAISE EXCEPTION 'debt overpay: bill owes %, attempted %', ...
           USING ERRCODE = 'check_violation', DETAIL = json_build_object('code','DEBT_OVERPAY','table','business_customer','id',NEW.id_business_customer)::text   -- ERROR LAYERS RULE
 -----------------------------------------------------------------------------
 
@@ -7101,11 +7111,23 @@ If the person is a registered Customer taking debt:
 DEBT RULE (closed decision): what a customer owes is their debt rows minus their debt payments.
   - A 'debt' row (close_bill) holds the bill (id_reservation) and who owes it
     (id_business_customer).
-  - Paying back is a 'debt_payment' row for the same customer, on the bill of the debt being
-    paid: the full amount, or part of it; the rest is paid later the same way.
+  - Paying back is a 'debt_payment' row for the same customer, on the bill staff choose: the
+    full amount owed on that bill, or part of it; the rest is paid later the same way.
   - What the customer still owes = SUM of their 'debt' rows - SUM of their 'debt_payment'
-    and 'debt_write_off' rows (WHERE id_business_customer = that customer). A payment can
-    never be more than that (DEBT_OVERPAY).
+    and 'debt_write_off' rows (WHERE id_business_customer = that customer).
+  - BILL DEBT RULE (closed decision): each bill is paid back on its own. A 'debt_payment' or
+    'debt_write_off' can never be more than the bill's open debt for that customer: SUM(amount_in_base_currency) of that bill's 'debt'
+rows minus its 'debt_payment' and 'debt_write_off' rows, for that business_customer
+(cancellation rows included);
+    otherwise DEBT_OVERPAY. A bill with no debt of that customer has 0 open, so nothing can be
+    paid on it. That number is fn_bill_open_debt(id_business, id_reservation,
+    id_business_customer), the one place it is written; the bill is locked before it is read.
+    Why: the payment says which bill it pays, and the report "what was paid for" reads it.
+    Example: Ahmed owes 30,000 on bill 12 (a jacket) and 20,000 on bill 20 (shoes). He pays
+    30,000 "for the jacket", and the cashier taps bill 7, a stranger's old bill. His total was
+    right, but bill 12 still showed "not paid back" and bill 7 showed a debt payment it never
+    had. Now the payment on bill 7 is refused, and a payment on bill 12 can be at most 30,000.
+    (Replaced: a payment was checked only against what the customer owed in total.)
   - business_customer.debt holds that number. Only the trigger fn_business_customer_debt
     writes it: a 'debt' row adds to it, a 'debt_payment' or 'debt_write_off' row takes from
     it, a cancellation row undoes its original. Nobody edits it by hand; the nightly recount
