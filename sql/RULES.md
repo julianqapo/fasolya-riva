@@ -2071,7 +2071,7 @@ ERROR LAYERS RULE (closed decision):
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   ADMIN_LOCKED (is_admin set or changed, or the owner's row suspended or removed, OWNER ROW
   RULE), SYNC_NOT_HYBRID (apply_sync_batch for a business that is no longer hybrid), SYNC_ROW_FAILED
-  (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount),
+  (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE),
   SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
   needs a nickname), WISH_EXISTS (one open wish at a time), WISH_MONTH_USED (a gift already received here
   this month), WISH_TAKEN (someone else gifted it first, or it is no longer open), WISH_ALREADY_GIFTED
@@ -2854,8 +2854,25 @@ RULE 4 — THE CLOUD SCHEMA IS ALWAYS THE SAME AS OR NEWER THAN ANY LOCAL SERVER
     - Therefore the cloud schema is always the same as or newer than
       any local schema. A local server can never hold a column or
       table that the cloud does not have, so a sync push can never
-      meet an unknown column. Schema mismatch is not a sync failure
-      mode and needs no handling in the sync code.
+      meet an unknown column.
+    - A new rule on an existing table (CHECK, foreign key, NOT NULL,
+      UNIQUE) follows the SAFE CONSTRAINT RULE (CLAUDE.md section 4):
+      old rows are repaired in the same migration and the rule is added
+      NOT VALID, so no update can fail on old data; on a synced table
+      the functions refuse the bad value one update before the table
+      rule arrives, so the cloud never refuses a row from a shop that
+      is still on the previous version.
+      Why: a newer cloud rule is the one schema difference that CAN
+      stop a push. Example: the cloud gets "a phone has 11 digits"
+      first; Riva's shop, not updated yet, saves a 10-digit phone; the
+      cloud refuses that row, and her whole sync waits behind it.
+    - A migration that fails on a local server is rolled back (each
+      runs in one transaction); the server starts on the version it
+      already had and writes MIGRATION_FAILED to system_error_log
+      (severity 'critical'), and tries again at the next start.
+      Why: a failed update must never stop the business. Example: the
+      update fails on Friday evening; the restaurant keeps working on
+      the old version, and we fix the update.
 
 RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
 
@@ -2878,8 +2895,16 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
         This is the one failure that is not retried: the worker stops for
         good and the owner is told.
 
-  That is the entire list. No FK, no unique, no check, no schema
-  drift. Those cannot fire under Rules 1–4.
+    (d) A RULE THE CLOUD HAS AND THE SHOP DOES NOT HAVE YET. Prevented,
+        not handled: the SAFE CONSTRAINT RULE releases a new table rule
+        on a synced table one update after the functions refuse the bad
+        value, so no shop can still create a row the cloud refuses.
+        Why it must be prevented: the queue holds a copy of the row as
+        it was, so even repairing the row later does not unstick it.
+
+  That is the entire list. Foreign keys cannot fire (a parent row is
+  always queued before its child, ORDER GUARANTEE on sync_queue), unique
+  rules and other schema differences cannot fire under Rules 1–4.
 
   RETRY RULE (closed decision): a failing push is retried automatically,
   forever. There is no 'failed' state, no attempt limit and no manual retry,

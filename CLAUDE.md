@@ -423,7 +423,9 @@ owner row, and her sign-up fails.
 
 - **Hybrid:** one installer bundles PostgreSQL and the Node service, both registered as OS services
   with auto-restart. First run: create the database and roles, run all migrations, open `/setup`.
-  Every app update runs any new migrations before the server starts.
+  Every app update runs any new migrations before the server starts. If one fails, it is rolled
+  back, the server starts on the version it had, and the failure is reported (SCHEMA DEPLOYMENT
+  RULE): a failed update never stops the business.
 - **Cloud with printers:** install only the Node service. First run opens `/setup`.
 - **Pairing:**
   1. The owner logs in on the setup page.
@@ -542,6 +544,21 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 - Never edit or delete a migration once it has run on any database. Fix mistakes with a new one.
   Why: a database that already ran it will never run it again, so an edit would make databases differ.
 - Migrations are additive only (section 2, Database rules).
+- **SAFE CONSTRAINT RULE — strict, no exceptions.** A new rule on a table that already exists
+  (a CHECK, a foreign key, a NOT NULL) must never fail because of rows already saved:
+  - The same migration first repairs every row that breaks it, then adds it as `NOT VALID`
+    (it checks every new or changed row, but not the old ones; a later migration may
+    `VALIDATE` it). A NOT NULL is written as `CHECK (col IS NOT NULL) NOT VALID`. A new UNIQUE
+    first removes the duplicates in the same migration.
+  - On a synced table it comes in two updates: first the functions refuse the bad value (so no
+    shop creates one any more); only a later update adds the table rule. Why: the cloud is
+    updated first, and a shop still on the old version would keep saving rows the cloud now
+    refuses; each such row would stop that shop's whole sync (RETRY RULE).
+  - The commit check refuses a migration from 0045 on that adds a CHECK or foreign key to an
+    existing table without `NOT VALID`, or a `SET NOT NULL`.
+  Why: an update that fails stops the shop. Example: an update adds "a phone has 11 digits";
+  Riva's shop already saved one with 10; on Friday evening the update fails, the server does
+  not start and the restaurant cannot take orders.
 - Each database records which migrations it has run (in a tracking table, defined in `sql/tables/`
   like any other). It runs only the missing ones, in number order, each in one transaction.
 - A new database (fresh install, new local server) is built by running all migrations from `0001`.

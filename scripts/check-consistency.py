@@ -7,7 +7,8 @@ Exit code 0 = all good, 1 = problems found (each one printed with what to fix).
 
 It catches mechanical drift only: edited migrations, references to rules that do not exist,
 sql/ files missing their header lines, tables in the wrong place (sql/INDEX.md, WHERE EACH TABLE
-EXISTS), tables without id_business.
+EXISTS), tables without id_business, new rules on existing tables that could fail on old rows
+(SAFE CONSTRAINT RULE).
 It cannot tell when two
 files say different things in meaning; that stays the job of CLAUDE.md section 11.
 """
@@ -192,11 +193,35 @@ def check_sql_files():
                                     f"'NO ID_BUSINESS:' line may go without.")
 
 
+SAFE_FROM = 45   # SAFE CONSTRAINT RULE applies to migrations from 0045 on (older ones ran before it existed)
+
+
+def check_safe_constraints():
+    """SAFE CONSTRAINT RULE (CLAUDE.md section 4): a migration may not add a CHECK or foreign key to an
+    existing table without NOT VALID, nor SET NOT NULL. Why: on a shop that already saved a row breaking
+    it, the update fails and the server would not start. CREATE TABLE is fine: a new table has no rows."""
+    for f in sorted((ROOT / "sql" / "migrations").glob("[0-9][0-9][0-9][0-9]_*.sql")):
+        if int(f.name[:4]) < SAFE_FROM:
+            continue
+        code = re.sub(r"--[^\n]*", "", f.read_text(encoding="utf-8"))   # comments may mention anything
+        for stmt in code.split(";"):
+            s = " ".join(stmt.split()).upper()
+            if not s.startswith("ALTER TABLE") and " ALTER TABLE " not in f" {s}":
+                continue
+            if re.search(r"\bADD (CONSTRAINT \S+ )?(CHECK|FOREIGN KEY)\b", s) and "NOT VALID" not in s:
+                problems.append(f"{f.relative_to(ROOT)}: adds a CHECK or foreign key to an existing table without "
+                                f"NOT VALID. Repair the rows that break it, then add it NOT VALID (SAFE CONSTRAINT RULE).")
+            if "SET NOT NULL" in s:
+                problems.append(f"{f.relative_to(ROOT)}: SET NOT NULL can fail on old rows. Use "
+                                f"CHECK (col IS NOT NULL) NOT VALID after repairing them (SAFE CONSTRAINT RULE).")
+
+
 def main():
     files = tracked_text_files()
     check_migrations_untouched()
     check_rule_references(files)
     check_sql_files()
+    check_safe_constraints()
     if problems:
         print("Consistency check FAILED. Fix these before committing (CLAUDE.md section 11):\n")
         for p in problems:
