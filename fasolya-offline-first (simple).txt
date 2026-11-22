@@ -951,7 +951,29 @@ WRITE-FLOW RULE:
                                    CHANGE GIVEN BACK RULE, and so is a tip,
                                    TIP RULE), debt (registered
                                    or business_customer takes the tab), or
-                                   write_off (owner forgives the remainder).
+                                   write_off (the business forgives the remainder).
+                                   WRITE-OFF PERMISSION RULE (closed decision): a
+                                   write_off row needs the caller to hold the
+                                   'write_off_bill' permission (an access_list entry
+                                   meant for managers), checked by the permission
+                                   check on top of closing the bill, and a note saying
+                                   why ("complaint", "staff meal"); without it, NO_PERMISSION
+                                   and nothing is saved. A cashier closes with a
+                                   payment or a debt as before. When a write-off is
+                                   needed, a manager logs in on that tablet for that one
+                                   action (the app sends that close_bill call with the
+                                   manager's login, then returns to the cashier), so the
+                                   Log row names the manager. The same permission is
+                                   needed for correct_transaction's settle_way
+                                   'write_off'.
+                                   Why: a write-off forgives money like a correction does,
+                                   and every correction already needs a manager. Example:
+                                   table 6 pays 65,000 cash; the cashier closes the bill
+                                   as a 65,000 write-off and keeps the cash. The drawer
+                                   expects no cash from table 6, so the night count
+                                   matches, and the write-off hides among the comped
+                                   meals. (Replaced: any staff member who could close a
+                                   bill could write off any amount.)
                                    If remaining < 0 (paid above the total, allowed
                                    while the bill was open: OPEN BILL RULE), give
                                    the extra back: one 'refund' row of −remaining,
@@ -1063,7 +1085,8 @@ WRITE-FLOW RULE:
                                   never an input). On a closed bill, any gap this leaves
                                   between paid and final_total is settled in the same call, the
                                   way close_bill settles a bill: paid short → settle_way
-                                  'write_off' (the owner forgives it) or 'debt' (on the
+                                  'write_off' (the business forgives it; needs 'write_off_bill',
+                                  WRITE-OFF PERMISSION RULE) or 'debt' (on the
                                   id_business_customer given, an active one, DEBT RULE); paid
                                   above → the extra goes back as MONEY BACK says (off what the
                                   customer still owes, off write-offs and forgiven debt, and only
@@ -1675,7 +1698,7 @@ PRIMARY KEY (id)
 
 --------
 create a function that will check permission if the user staff have the right permission, it will return true, and allow the action, otherwise, raise an error to block that action.
-the function will take one input (section_trying_to_access), and it will search in (access_permission) to find out if the user has that permision or not.
+the function will take one input (section_trying_to_access), and it will search in (access_permission) to find out if the user has that permision or not. Missing permission → DETAIL code NO_PERMISSION, nothing saved.
 STAFF STILL ACTIVE RULE (closed decision): on EVERY call, the permission check also reads the
 caller's own Staff row (the business and the staff member from the login, never from an input),
 FOR SHARE (LOCK BEFORE READ: a removal saved at the same second waits for this action, or this
@@ -4833,7 +4856,9 @@ ERROR LAYERS RULE (closed decision):
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), NEGATIVE_VALUE (a price or
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), NO_PERMISSION (the staff
+  member does not hold the permission the action needs, e.g. 'write_off_bill', WRITE-OFF
+  PERMISSION RULE), NEGATIVE_VALUE (a price or
   cost below 0: set_product_price, receive_stock), STAFF_INACTIVE (a suspended
   or removed staff member, or a switched-off permission, STAFF STILL ACTIVE RULE), NOT_SEATED (checkout_order:
   an on-site order from a customer with no open join at this business, CHECKOUT RULE),
