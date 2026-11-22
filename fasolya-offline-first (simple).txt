@@ -4645,7 +4645,9 @@ UNIQUE (id_business) WHERE is_base = true  -- at most one base per business
 Note: each business owns its own currency rows. Two businesses can both
 define 'IQD' — they are separate rows. is_base marks this business's
 base currency (exactly one, enforced by the partial unique index + the
-register_business inserting the base currency with is_base = true, BUSINESS REGISTRATION RULE).
+register_business inserting the base currency with is_base = true, BUSINESS REGISTRATION RULE;
+it can never be deleted or stop being the base, and no later currency can be added as the
+base: trg_currency_guard_delete, trg_currency_lock_base, trg_currency_base_only_at_signup).
 Every FK that says "id_currency" is composite: (id_business, id_currency)
 REFERENCES currency(id_business, id).
 This table replaces business_currency entirely — it no longer exists.
@@ -4681,6 +4683,15 @@ Triggers:
     (a product, a table, a menu, a staff member, a supplier, a second currency, a price, a
     rate, a booking, a Log row, an invoice, a sale) locks it for good.
     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR UPDATE;      -- BASE CURRENCY LOCK
+    IF OLD.is_base = true AND NEW.is_base = false THEN
+      RAISE EXCEPTION 'business % must keep its base currency', NEW.id_business
+        USING ERRCODE = 'check_violation',
+              DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
+    END IF;
+    -- The base row is always the base. While nothing is saved yet, the owner changes the
+    -- base by editing that row's code and decimal places (trg_currency_lock_fields), never
+    -- by moving is_base to another row. Why: a currency switched to "not base" leaves the
+    -- business with no base, and every payment, cost and invoice fails.
     IF (SELECT COUNT(*) FROM Staff            WHERE id_business = NEW.id_business) > 1
     OR (SELECT COUNT(*) FROM currency         WHERE id_business = NEW.id_business) > 1
     OR (SELECT COUNT(*) FROM business_summary WHERE id_business = NEW.id_business) > 1
@@ -4738,8 +4749,34 @@ Triggers:
     -- dollar drawer jumps 100 times. The symbol and is_active stay editable; a currency that
     -- nothing uses yet can still be changed or deleted.
 
+  trg_currency_base_only_at_signup (BEFORE INSERT ON currency, WHEN (NEW.is_base = true))
+    PERFORM 1 FROM Business WHERE id = NEW.id_business FOR UPDATE;      -- BASE CURRENCY LOCK
+    IF EXISTS (SELECT 1 FROM currency WHERE id_business = NEW.id_business) THEN
+      RAISE EXCEPTION 'business % already has a base currency', NEW.id_business
+        USING ERRCODE = 'check_violation',
+              DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
+    END IF;
+    -- Only the first currency of a business, the one register_business saves at sign-up, is
+    -- the base. Every currency added later is saved with is_base = false.
+    -- Why: the base lock above watches a currency being changed to base, not one added as
+    -- base. Example: Riva's menu is saved in IQD (burger 15,000); a USD added as the base
+    -- would make the same 15000 mean cents, a $150 burger.
+
   trg_currency_guard_delete (BEFORE DELETE)
-    -- Two checks, both must pass:
+    -- 0. The base currency can never be deleted.
+    IF OLD.is_base THEN
+      RAISE EXCEPTION 'currency % (%) is the base currency of business % and cannot be deleted',
+        OLD.code, OLD.id, OLD.id_business
+        USING ERRCODE = 'check_violation',
+              DETAIL  = json_build_object('code','BASE_CURRENCY_DELETE','table','currency','id',OLD.id)::text;
+    END IF;
+    -- So every business always has at least one currency, its base. The base can still be
+    -- edited (code, decimal places) while nothing references it (trg_currency_lock_fields).
+    -- Why: the money checks only stopped a delete once a payment, invoice or rate used it,
+    -- but prices are numbers in the base currency with no link to it. Example: Riva enters
+    -- her whole menu in IQD, then deletes IQD in the currency screen; on opening day the
+    -- first payment fails, because there is no base currency.
+    -- Two more checks, both must pass:
 
     -- 1. business_summary for this (business, currency) must be all zero
     IF EXISTS (SELECT 1 FROM business_summary
@@ -4870,8 +4907,9 @@ ERROR LAYERS RULE (closed decision):
   cost below 0: set_product_price, receive_stock), STAFF_INACTIVE (a suspended
   or removed staff member, or a switched-off permission, STAFF STILL ACTIVE RULE), NOT_SEATED (checkout_order:
   an on-site order from a customer with no open join at this business, CHECKOUT RULE),
-  BASE_CURRENCY_LOCKED (the base currency cannot change once anything is saved, BASE
-  CURRENCY NEVER CHANGES), RATE_MISSING (no
+  BASE_CURRENCY_LOCKED (the base currency cannot change once anything is saved, and it stays
+  the base row, BASE CURRENCY NEVER CHANGES), BASE_CURRENCY_DELETE (the base currency can
+  never be deleted, trg_currency_guard_delete), RATE_MISSING (no
   exchange rate is set for the payment's currency, EXCHANGE RATE RULE), SERVER_REPLACED
   (a local server that is no longer the business's active one, ONE ACTIVE SERVER RULE),
   SYNC_WRONG_BUSINESS (a sync push row whose id_business is missing or is not the sync
@@ -4951,9 +4989,9 @@ ERROR LAYERS RULE (closed decision):
                                discount given by mistake.
         product_img            any time; the file is deleted with it (IMAGE SYNC RULE).
                                Why safe: a photo holds no money or history.
-        currency               only when all its summary totals are 0 and no money row uses
-                               it (trg_currency_guard_delete, and the ledgers' NOT NULL
-                               foreign keys). Its business_summary and
+        currency               only when it is not the base currency, all its summary totals
+                               are 0 and no money row uses it (trg_currency_guard_delete, and
+                               the ledgers' NOT NULL foreign keys). Its business_summary and
                                business_supplier_summary rows go with it (ON DELETE CASCADE).
                                Why safe: nothing points to it any more.
         product_finish         only a batch with no stock movement
