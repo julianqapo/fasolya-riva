@@ -58,8 +58,8 @@ SELECT atk.allowed(atk.cust(atk.c(2)), 'SELECT public.create_gift_wish(901, 5001
 SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.gift_wish(901, %s)', (SELECT max(id) FROM public.reservation_order_pending WHERE id_customer = atk.c(2))),
   'L04 setup: c1 gifts it (staff have not approved yet)');
 SELECT atk.allowed(atk.cust(atk.c(2)), 'SELECT public.delete_customer_account()', 'L04 allowed: c2 (seated, no app order) deletes the account');
-SELECT is((SELECT count(*) FROM public.reservation_order_pending WHERE id_customer = atk.c(2) AND status = 'pending' AND id_customer_gifter IS NOT NULL), 1::bigint,
-  'L04 a wish someone already gifted is kept when the wisher leaves (GIFT WISH RULE: a gift is never cancelled)');
+SELECT is((SELECT string_agg(status || '/' || (id_customer_gifter IS NULL), ',') FROM public.reservation_order_pending WHERE id_customer = atk.c(2)),
+  'expired/true', 'L04 the deleted customer''s gifted wish expired and no longer names a gifter (nothing is served or charged)');
 SELECT is((SELECT ROW(name, email, nickname)::text FROM public.customer WHERE id = atk.c(2)), '(,,)', 'L04 name, email and nickname are erased');
 SELECT is((SELECT count(*) FROM public.customer_contact WHERE id_customer = atk.c(2)) + (SELECT count(*) FROM public.customer_location WHERE id_customer = atk.c(2))
         + (SELECT count(*) FROM public.customer_push_subscription WHERE id_customer = atk.c(2)), 0::bigint, 'L04 phones, addresses and push rows are gone');

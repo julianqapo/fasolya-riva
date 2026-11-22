@@ -50,7 +50,7 @@ Fixed during this work (migrations 0031–0043, all applied to the dev project; 
 | 5 | Photos: no bucket in the migrations; any staff member could replace photos | Fixed (0041): the bucket is created; only the owner or manage_menu staff write photos |
 | 6 | Realtime publication empty | Fixed (0037, REALTIME RULE) |
 | 7 | A deleted account could still save a push subscription | Fixed (0042): a deleted account is refused by every customer function |
-| 8 | A gifted wish stays after the wisher leaves | Not a bug (owner): a gift is never cancelled |
+| 8 | A gifted wish stays after the wisher deletes the account | Fixed (0044): it expires; when the wisher only leaves, a gift is kept |
 | 9 | No limit on order size or number | Not a bug (owner) |
 | 10 | A local PC can push order rows with any customer id | Note only: same root as pending-issues #1 |
 | 11 | `app.reconcile` can be set by a direct SQL session | Not a bug (owner): no app login can reach it |

@@ -1904,6 +1904,13 @@ their personal data erased everywhere; the money history stays correct.
        - Every open join of the customer: ended with fn_discharge_join_row (LEAVING RULE), so
          their chats are deleted and their open gift wish expires.
        - Their waiting orders (reservation_order_pending, status 'pending'): set 'cancelled'.
+       - Their gift wishes that someone already gifted but staff have not approved yet: set
+         'expired' and the gifter fields cleared, so nothing is served to the deleted account
+         and the gifter is not charged (0044, owner's decision 2026-11-22).
+         Why: a deleted account receives nothing. Example: Sara wishes for a dessert, Omar gifts
+         it, then Sara deletes her account; without this, staff could still approve it, charge
+         Omar, and bring the dessert to Sara's empty seat. (When the wisher only leaves the
+         table, a gifted wish is kept: GIFT WISH RULE step 5.)
        - On ALL their reservation_order_pending rows: delivery_phone and delivery_address
          replaced with the text '[erased]'.
        - customer_block rows where they are the blocker or the blocked: hard-deleted.

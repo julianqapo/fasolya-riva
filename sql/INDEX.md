@@ -495,3 +495,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0041_photos_need_manage_menu](migrations/0041_photos_need_manage_menu.sql) — cloud: the photo bucket is created; only the owner or manage_menu staff write photos
 - [0042_deleted_customer_does_nothing](migrations/0042_deleted_customer_does_nothing.sql) — both: a deleted customer account is refused by every customer function
 - [0043_hybrid_started_after_freeze](migrations/0043_hybrid_started_after_freeze.sql) — cloud: "hybrid started" only after the cloud was frozen
+- [0044_deleted_wisher_gift_expires](migrations/0044_deleted_wisher_gift_expires.sql) — cloud: deleting an account also expires its gifted, not yet approved wishes

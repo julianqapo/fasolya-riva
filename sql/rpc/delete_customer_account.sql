@@ -37,6 +37,10 @@ BEGIN
   END LOOP;
   UPDATE public.reservation_order_pending SET status = 'cancelled', updated_at = pg_catalog.now()
    WHERE id_customer = v_me AND status = 'pending' AND id_customer_gifter IS NULL;
+  -- a wish someone already gifted expires too: a deleted account receives nothing, and the gifter is not charged
+  UPDATE public.reservation_order_pending SET status = 'expired', id_reservation_gifter = NULL, id_customer_gifter = NULL,
+         updated_at = pg_catalog.now()
+   WHERE id_customer = v_me AND status = 'pending' AND id_customer_gifter IS NOT NULL;
   UPDATE public.reservation_order_pending SET id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
    WHERE id_customer_gifter = v_me AND status = 'pending';
   UPDATE public.reservation_order_pending SET delivery_phone = '[erased]', delivery_address = '[erased]'
