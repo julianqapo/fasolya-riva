@@ -2,7 +2,8 @@
 
 `sql_test/run.sh local` or `sql_test/run.sh cloud` drops and builds a throwaway database called `fasolya_test`
 from every migration meant for that server (in number order, recorded in `schema_migration` like the real
-runner), then runs every test file in order, then `concurrency.sh`. Never point it at a real database.
+runner), then runs every test file in order, then `concurrency.sh`. It refuses to run unless `PGHOST` is this
+computer (DEVELOPMENT DATABASE RULE, CLAUDE.md section 4): tests never touch a real database.
 Needs `psql`; connection from the usual `PG*` variables (default 127.0.0.1:54329, user postgres).
 
 Every test runs on data of **two businesses that use the same ids** (`01_two_businesses.sql`), so a missing

@@ -10,6 +10,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SERVER="${1:-local}"
 export PGHOST="${PGHOST:-127.0.0.1}" PGPORT="${PGPORT:-54329}" PGUSER="${PGUSER:-postgres}"
+# DEVELOPMENT DATABASE RULE (CLAUDE.md section 4): this drops and rebuilds a database, so it runs only on this computer.
+case "$PGHOST" in
+  127.0.0.1|localhost|::1) ;;
+  *) echo "Refusing to run: PGHOST=$PGHOST is not this computer. Tests run only on a local development database." >&2; exit 1 ;;
+esac
 DB=fasolya_test
 PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 

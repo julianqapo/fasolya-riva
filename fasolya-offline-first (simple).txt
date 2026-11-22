@@ -9,7 +9,7 @@ Those will be the main character for this business
 Riva & Adam
 
 This app will be progressive web app, and support sending notification to the user.
-Each table will be an sql file, it will be the source of truth in the actual database. Any change goes to the sql file first, together with a new numbered migration in sql/migrations/; the migration then runs on the cloud first and on each local server when it updates. Never change a database by running queries on it by hand (CLAUDE.md section 4).
+Each table will be an sql file, it will be the source of truth in the actual database. Any change goes to the sql file first, together with a new numbered migration in sql/migrations/; the migration then runs on the cloud first and on each local server when it updates. Never change a database by running queries on it by hand (CLAUDE.md section 4, SQL FIRST RULE). Development and tests use only separate development databases, never a real one (CLAUDE.md section 4, DEVELOPMENT DATABASE RULE).
 Each sql file will specify simply the purpose of the table, then it.s schema similar to my format, and below it write all the rules that applies for this table, and show all the trigger functionality and functions that include this table, and show all the relationship between this table and other tables with they id that connects them. Description enough to make any ai agent understand how this table work and to what it contributes because there might be map connected to the api.
 
 
@@ -6026,8 +6026,11 @@ RULE 4 — THE CLOUD SCHEMA IS ALWAYS THE SAME AS OR NEWER THAN ANY LOCAL SERVER
 
   SCHEMA DEPLOYMENT RULE (closed decision, do not re-open as an issue):
     - The per-table SQL files are the single source of truth for the
-      schema.
-    - Every schema change is applied to the CLOUD FIRST.
+      schema (CLAUDE.md section 4, SQL FIRST RULE): nothing reaches any
+      database except by running a migration written in sql/ first.
+    - Every migration first runs on the development database and passes
+      sql_test/ (DEVELOPMENT DATABASE RULE), never on a real one first.
+    - Every schema change is applied to the production CLOUD FIRST.
     - Only after the cloud has the change is the update published.
       Each local server then pulls the update and applies the same
       migrations.

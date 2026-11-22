@@ -548,10 +548,44 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 1. Change the file in `tables/`, `rpc/` or `triggers/`, and add the matching migration.
 2. Then update the app code that uses it.
 3. Then update the docs (`docs/`, `sql/INDEX.md`, `docs/INDEX.md`).
-4. Only then run the migration on the **cloud first**, then publish the update so each local
-   server runs it (section 2: SCHEMA DEPLOYMENT RULE).
+4. Run the migration on the **development database** and pass `sql_test/` there (DEVELOPMENT
+   DATABASE RULE, below).
+5. Only then run the migration on the production **cloud first**, then publish the update so each
+   local server runs it (section 2: SCHEMA DEPLOYMENT RULE).
 
-Never change the database directly by hand. If the live database and `sql/` disagree, `sql/` is right.
+**SQL FIRST RULE — strict, no exceptions.** The files in `sql/` are the source of truth for every
+database: development, the cloud, and every local server. No change of any kind reaches any database
+(a table, column, constraint, index, function, trigger, policy, grant, role or seed row) unless it was
+first written in its `sql/` file together with a new numbered migration, and it reaches the database
+only by running that migration.
+- Never by hand: no query in the Supabase dashboard's SQL editor, no `psql` session on a live
+  database, no "quick fix", no edit to a migration that already ran.
+- Data rows change only through the functions (RPC ONLY RULE); a data repair is itself a function or
+  a migration written in `sql/` first, never a hand-typed `UPDATE`.
+- If a live database and `sql/` disagree, `sql/` is right, and the difference is removed with a new
+  migration.
+Why: a change made on one database only is gone the next time a database is built from the
+migrations, and the other servers never get it. Example: someone changes a CHECK on the cloud by hand
+to let one row in; every local server still has the old CHECK, so the cloud now accepts what the
+local servers refuse, the daily comparison reports a mismatch every night, and the next new local
+server is built without the change at all.
+
+**DEVELOPMENT DATABASE RULE — strict, no exceptions.** Building and testing the app uses completely
+separate databases that hold no real business's data, never the production ones:
+- a separate Supabase project for development, with its own address and keys;
+- a separate local PostgreSQL database for development (e.g. `fasolya_dev`), never a business's
+  local server;
+- `sql_test/run.sh` builds its own throwaway database (`fasolya_test`) and refuses to run against
+  anything but this computer.
+The apps in development (`npm run dev`, preview builds) reach only the development databases: the
+connection is chosen from the environment in `services.container.ts` (section 5), never written in
+code. Production keys, the production database password and real businesses' data never go onto a
+developer's computer, into the repo, or into a development environment; development data is made-up
+test data only. Every migration runs on the development database and passes `sql_test/` before it
+runs on production (order above, step 4).
+Why: code being written has bugs, tests drop and rebuild databases, and a wrong command is easy to
+run. None of that may ever touch a real bill or payment. Example: `sql_test/run.sh` starts with
+DROP DATABASE; pointed at the production cloud by mistake, it would erase every business.
 
 Daily check: a background cron job recalculates everything every night (every bill, invoice,
 batch, product, debt and drawer, not only what changed that day) and fixes wrong values
@@ -592,6 +626,9 @@ raises.
 - Every outside dependency (database, auth, printer, storage, notifications, …) is an
   **interface** in `shared/services/`, with one or more implementations
   (example: `Db` → `SupabaseAdapter`, `LocalServerAdapter`).
+- Development builds connect only to the development databases (section 4, DEVELOPMENT DATABASE
+  RULE): `services.container.ts` reads the address and keys from the environment, and a development
+  environment holds only development values.
 - Each app chooses its implementations in **one place**: its own `services.container.ts`
   (`apps/staff/services.container.ts`, `apps/customer/services.container.ts`).
   Switching a service = changing that one file. Nothing else changes.
@@ -833,6 +870,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 
 - [ ] SQL changed first, and the table header (fields, relationships, triggers, functions) matches the code.
 - [ ] Every database change has a new numbered migration; no old migration was edited.
+- [ ] No database was changed except by running a migration written in `sql/` first (SQL FIRST RULE),
+      and development and tests used only the development databases (DEVELOPMENT DATABASE RULE).
 - [ ] Every table is in exactly one group of WHERE EACH TABLE EXISTS (design notes), and its
       `EXISTS ON` line, its migrations' `RUNS ON` line and `sql/INDEX.md` say the same group.
 - [ ] Every insert/update that depends on another value locks it first (LOCK BEFORE READ), and
