@@ -185,8 +185,7 @@ WRITE-FLOW RULE:
     function that wrote a Log row would be refused, and the customer's whole action with it.
     Example: Sara orders a burger from a hybrid restaurant; the cloud saves her order, then
     its Log row is refused, and her order is undone with "Something went wrong".
-    A local server's writes to the cloud are function calls too (sync pushes,
-    fn_discharge_join_tables, the error-log push, the approval status of online orders,
+    A local server's writes to the cloud are function calls too (sync pushes, the error-log push, the approval status of online orders,
     marking lines printed in cloud mode, the mode-switch steps); those functions refuse
     every login that is not that business's active local server (ONE ACTIVE SERVER RULE).
     The functions are the same files on both servers (WHERE EACH TABLE EXISTS), and so is
@@ -261,7 +260,7 @@ WRITE-FLOW RULE:
          - a function called by a business's login (staff, owner, or the business's local
            server) takes it from the login (auth.jwt()), never from its inputs, as the
            RPC ONLY RULE says. If it also has an id_business input (e.g.
-           fn_discharge_join_tables, list_deleted_customers), the input must equal the
+           list_deleted_customers), the input must equal the
            login's business, or it raises NOT_FOUND;
          - a customer function takes it from its p_id_business input, the business the
            customer is at (a customer login has no business of its own); point 5 limits
@@ -811,7 +810,7 @@ WRITE-FLOW RULE:
                               approved, the internet drops before the cloud hears it, Ali pays
                               and leaves; on reconnect the cloud's closing step for his bill
                               failed on every retry, his app said "Waiting" forever, and in
-                              cloud mode close_bill_cloud could not close the bill at all.
+                              cloud mode the bill could not be closed at all.
                               (Replaced: id_staff stayed NULL on app lines.)
                               place_order_line NEVER creates a bill. A new online order's bill is
                               created once, by approve_online_order.
@@ -1009,11 +1008,10 @@ WRITE-FLOW RULE:
                                    (deleted lines are not "done" — they were cancelled)
                                 5. join_table is NOT touched here, in either mode: it is CLOUD ONLY,
                                    and close_bill is the same function on both servers (WHERE EACH
-                                   TABLE EXISTS). Ending the joins is fn_discharge_join_tables, on the
-                                   cloud: in Mode A the sync worker calls it after pushing the closed
-                                   bill; in Mode B the cloud API calls close_bill_cloud, which runs
-                                   close_bill and then fn_discharge_join_tables in ONE transaction
-                                   (JOIN TABLE OWNERSHIP RULE).
+                                   TABLE EXISTS). Ending the joins is the cloud's own trigger
+                                   trg_reservation_discharge_joins, which runs the moment the closed
+                                   bill is saved on the cloud, in both modes (BILL CLOSED CLEANUP
+                                   RULE, at JOIN TABLE OWNERSHIP RULE).
                                 6. insert Log row
                               Either the whole bill closes correctly, or nothing changes.
                               App calls close_bill (NOT discharge_reservation) when the customer leaves.
@@ -2847,7 +2845,18 @@ join_table: one row per customer who joined a bill by scanning its QR code (on-s
 orders never go here, they use reservation_order_pending). Realtime is on. Rules: JOIN TABLE
 OWNERSHIP RULE below.
 (Replaced: older notes here said it was also for online orders and that realtime was undecided.)
-JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The table exists only on the cloud (CLOUD ONLY, WHERE EACH TABLE EXISTS). The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. In Mode B, the cloud API closes a bill with close_bill_cloud(same inputs as close_bill), a cloud-only function that calls close_bill and then fn_discharge_join_tables(id_business, id_reservation) in one transaction, so the bill and its joins close together. In Mode A, the sync worker does it on the cloud: after it pushes a Reservation row with is_discharged = true, it calls the cloud function fn_discharge_join_tables(id_business, id_reservation), which calls fn_discharge_join_row for each open join_table row of that reservation (LEAVING RULE: ends the join, deletes that customer's chats, expires their open wish), and reopens the wishes this bill had gifted but staff had not approved (GIFT WISH RULE step 5). The call is repeatable without harm, and if the cloud is unreachable it waits and retries like any other sync step. Ids of join_table rows are allocated by the cloud only.
+JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The table exists only on the cloud (CLOUD ONLY, WHERE EACH TABLE EXISTS). The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. Ids of join_table rows are allocated by the cloud only.
+BILL CLOSED CLEANUP RULE (closed decision): staff close a bill with close_bill, the same function on both servers; there is no second close function. The cleanup of the bill's cloud-only rows is the cloud's own trigger:
+  trg_reservation_discharge_joins (AFTER INSERT OR UPDATE ON Reservation, FOR EACH ROW; CLOUD ONLY, because it writes CLOUD ONLY tables)
+    IF NEW.is_discharged = true AND (TG_OP = 'INSERT' OR OLD.is_discharged = false) THEN
+      PERFORM fn_discharge_join_tables(NEW.id_business, NEW.id);
+    END IF;
+  fn_discharge_join_tables(id_business, id_reservation) (cloud only, internal, never granted to any login) calls fn_discharge_join_row for each open join_table row of that bill (LEAVING RULE: ends the join, deletes that customer's chats, expires their open wish), reopens the wishes this bill had gifted but staff had not approved, and settles the app orders still waiting on it (GIFT WISH RULE step 5, BILL CLOSED, ORDERS WAITING). It is repeatable without harm.
+  The trigger fires in both modes, inside the same transaction that saves the closed bill on the cloud:
+    - Mode B: close_bill closes the bill on the cloud, so the trigger runs at once.
+    - Mode A: the closed bill reaches the cloud through apply_sync_batch. Sync pushes run with triggers off, so this one trigger is created ENABLE ALWAYS (it also runs during a push), and under the app.sync_push fallback it is one of the triggers that never skip (SYNC PUSH SESSION RULE). INSERT is covered because a bill opened and closed while the internet was down first reaches the cloud already closed.
+  Why: the tables it cleans exist only on the cloud, so close_bill cannot clean them on either server. Before, Mode B had a second function, close_bill_cloud (close_bill plus the cleanup), and plain close_bill skipped the cleanup when the app called it: Sara's gift wish stayed open forever, so she could never make another wish at that restaurant, her waiting tea showed "Waiting", and her chats were never deleted. In Mode A the sync worker called the cleanup after the push, and a crash between the two lost it. With the trigger the closed bill and its cleanup are saved together, or not at all.
+  (Replaced: close_bill_cloud in Mode B, and the sync worker's own call of fn_discharge_join_tables in Mode A.)
 why this is a cloud write table, becuase customers in order to join a table and start ordering, they need to access it even when they are using internet not only local network inside a restaurant.
 join_table:
 -id
@@ -2876,8 +2885,8 @@ HOW A CUSTOMER JOINS A BILL:
 join_reservation(p_id_business, p_id_reservation, p_join_token)   -- cloud function, called by the customer app
   1. Lock the Reservation (SELECT ... FOR UPDATE, LOCK BEFORE READ), then check it has this
      join_token AND is_discharged = false.
-     Why the lock: in cloud mode close_bill_cloud closes the bill and ends every join of it
-     inside one transaction; a join created at the same moment without the lock would read
+     Why the lock: in cloud mode close_bill closes the bill and its cloud trigger ends every
+     join of it inside one transaction (BILL CLOSED CLEANUP RULE); a join created at the same moment without the lock would read
      "open", be created after the others were ended, and never be ended.
      Not found → 'This table is not open yet, or the code is wrong. Ask the waiter,
      or try again in a moment.' A closed bill is never found, so nobody can join it.
@@ -2910,7 +2919,9 @@ customer from a table.
   In one transaction it:
     1. sets is_discharged = true, discharged_at = now();
     2. deletes every chat this customer is in at this business (p_id_business), for both
-       people (CUSTOMER CHAT RULE step 6). Why only here: a customer only has chats where
+       people (CUSTOMER CHAT RULE step 6): first the chats' messages, then the chats. Why
+       the messages first: during a sync push the foreign key's ON DELETE CASCADE does not
+       run (triggers are off), so deleting only the chat would leave its messages behind. Why only here: a customer only has chats where
        they are seated, and a request for one business never touches another one's rows
        (BUSINESS ISOLATION RULE);
     3. expires this customer's open gift wish on that bill if nobody has gifted it yet
@@ -5625,8 +5636,8 @@ SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is qu
   Why a two-number name and not pg_try_advisory_lock(id_business): Postgres treats locks with the same name as one lock, and every staff write takes pg_advisory_xact_lock(id_business) (fn_block_on_lockdown). A worker holding that same name for as long as it runs would make every sale, payment and order wait until the worker stops, so the business would freeze. A two-number name never clashes with a one-number name. Only the worker holding the lock may reset 'in_progress' rows to 'pending'. This stops two workers from pushing the same rows and the slower one writing old copies over newer ones. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The table and business checks (SYNC PUSH CHECK) are done once for the whole batch before any row is written. In the same check, the batch is rejected if the cloud's Business.sync_type for this business is not 'hybrid': after a switch to cloud, a late push from the old local server must never overwrite rows the cloud has written since. It is also rejected with SERVER_REPLACED when the batch's server id is not the cloud's business_sync.id_local_server (ONE ACTIVE SERVER RULE).
 
 RULE 3 — THE MIRROR MIRRORS IT NEVER DISAGREES. SYNC PUSH SESSION RULE: every sync push runs in its own database session with triggers turned off for that session only (session_replication_role = replica). 
-Triggers stay installed on the cloud and still run for normal cloud writes, such as customer orders or Mode B. The cloud saves exactly the row values the local server sent, including calculated columns, because every row changed by a trigger on the local server also gets its own sync_queue entry. 
-The cloud never recalculates, never adds its own history, log or movement rows, and never assigns its own invoice numbers or timestamps during a sync push. If the hosting role is not allowed to set session_replication_role, use a session setting app.sync_push = on and make every trigger except the immutability guards skip when it is on. A trigger skips only when app.sync_push = on AND current_user is the owner role of apply_sync_batch(). Why: any database session can set app.sync_push itself; without the role check, anyone who sets it would skip every business rule. apply_sync_batch() therefore has an owner role of its own that owns no other function (RPC ONLY RULE, step 5).
+Triggers stay installed on the cloud and still run for normal cloud writes, such as customer orders or Mode B. One cloud trigger also runs during a push: trg_reservation_discharge_joins, created ENABLE ALWAYS, which cleans up the cloud-only rows of a bill that arrives closed (BILL CLOSED CLEANUP RULE). The cloud saves exactly the row values the local server sent, including calculated columns, because every row changed by a trigger on the local server also gets its own sync_queue entry. 
+The cloud never recalculates, never adds its own history, log or movement rows, and never assigns its own invoice numbers or timestamps during a sync push. If the hosting role is not allowed to set session_replication_role, use a session setting app.sync_push = on and make every trigger except the immutability guards and trg_reservation_discharge_joins (BILL CLOSED CLEANUP RULE) skip when it is on. A trigger skips only when app.sync_push = on AND current_user is the owner role of apply_sync_batch(). Why: any database session can set app.sync_push itself; without the role check, anyone who sets it would skip every business rule. apply_sync_batch() therefore has an owner role of its own that owns no other function (RPC ONLY RULE, step 5).
 
   The mirror holds whatever the source-of-truth DB pushed. When a row
   arrives at the mirror, it was already validated by every constraint
@@ -5994,7 +6005,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
       two bills in cloud mode; approve_online_order fixed it with an existing UNIQUE rule.
       Why: the owner manages one function, not two copies that can drift apart.
     - A function that uses a CLOUD ONLY table exists only on the cloud (joining a table, gift
-      wishes, chat, checkout, close_bill_cloud, ...).
+      wishes, chat, checkout, ...). The one cloud-only trigger on a table of group 1 is
+      trg_reservation_discharge_joins (BILL CLOSED CLEANUP RULE).
     - Only one piece exists only on the local server, for sync: the enqueue trigger (it
       writes sync_queue). fn_block_on_lockdown is on both servers, because every write
       function calls it, and takes the business lock on both; on the cloud
