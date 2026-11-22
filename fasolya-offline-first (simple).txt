@@ -5646,7 +5646,8 @@ The cloud never recalculates, never adds its own history, log or movement rows, 
 
   Therefore, in steady-state operation, a sync push CANNOT fail on:
     - FK violations     (the parent was already pushed in a smaller id;
-                         see sync_queue.id ORDER GUARANTEE and SYNC BATCH RULE, ORDER)
+                         see sync_queue.id ORDER GUARANTEE, SYNC BATCH RULE, ORDER, and
+                         ENQUEUE FIRST RULE)
     - UNIQUE violations (same value accepted locally, same value here)
     - CHECK violations  (same value accepted locally, same value here)
     - NOT NULL          (same)
@@ -6031,7 +6032,7 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        read by mistake (CLAUDE.md, Database rules 3).
     4. What each group needs:
        - Group 1, BOTH, SYNCED: a column named id (bigserial, never GENERATED) and
-         id_business (PRIMARY KEY RULE FOR SYNC); the enqueue trigger trg_<table>_sync_enqueue
+         id_business (PRIMARY KEY RULE FOR SYNC); the enqueue trigger a_sync_enqueue (ENQUEUE FIRST RULE)
          on the local server only; the SYNC LOCK GUARD trigger trg_<table>_mirror_guard and
          fn_block_on_lockdown on both servers. The mirror guard is also what lets
          apply_sync_batch accept the table's rows (SYNC PUSH CHECK): without it, every push
@@ -6270,10 +6271,37 @@ No other table gets it.
 
 
   Implementation: create the trigger only on the tables of group 1, and only on the local server.
-    CREATE TRIGGER trg_<table>_sync_enqueue
+    CREATE TRIGGER a_sync_enqueue
       AFTER INSERT OR UPDATE OR DELETE ON <table>
       FOR EACH ROW
       EXECUTE FUNCTION fn_sync_enqueue();
+  ENQUEUE FIRST RULE (closed decision): the enqueue trigger is named a_sync_enqueue on every
+  table (a trigger name only has to be unique per table), and every other trigger name starts
+  with trg_ or fn_. Postgres runs a table's AFTER row triggers in alphabetical order of their
+  names, so a_sync_enqueue always queues the saved row BEFORE any other trigger of that table
+  writes rows that point to it.
+    Why: the queue is sent strictly in id order, so a row that points to another must get the
+    higher id. Two triggers create rows that point to the row just saved: trg_currency_create_summaries
+    (a new currency's business_summary and business_supplier_summary rows) and
+    trg_supplier_create_business_supplier_summary (a new supplier's summary rows). Named
+    trg_<table>_sync_enqueue, the enqueue ran after them ('c' sorts before 's'), so the queue held
+    the USD drawer row as id 5 and the USD currency as id 6. In the app.sync_push fallback the
+    cloud checks foreign keys, refused id 5 on every retry, and every row after it waited: the
+    cloud froze from the moment the owner added dollars. With a_sync_enqueue, USD is id 5 and its
+    drawer row id 6.
+    Deletes keep the right order too: an ON DELETE CASCADE runs through the database's own
+    foreign key triggers (named RI_ConstraintTrigger_..., capital letters sort before a), so a
+    deleted currency's summary rows are queued, and deleted on the cloud, before the currency.
+    Checked: no other trigger creates rows that point to the row it fires for. The others only
+    update rows that already exist (the bill's totals and paid, stock, invoices, summaries,
+    debts, order tracking), or write history rows that point to the product or the currency, not
+    to the saved row (product_price_history, exchange_rate_history), so their order does not
+    matter. Rows a function saves in separate statements (an order line, then its stock
+    movements and split lines) are queued in that statement order.
+    Queue ids may have gaps: a save that is undone does not give back the number it took, so
+    1, 2, 4 can happen when save 3 failed. Nothing is lost: the worker sends by order,
+    it never counts the numbers.
+    (Replaced: the trigger was named trg_<table>_sync_enqueue.)
   Why not a WHEN clause that lists the excluded tables: a trigger's WHEN can
   only read the row (OLD / NEW), not TG_TABLE_NAME, so Postgres rejects it.
 
