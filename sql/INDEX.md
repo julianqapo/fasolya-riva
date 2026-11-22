@@ -81,7 +81,22 @@ says which ones it uses.
 
 ## RPC / stored functions (`rpc/`)
 
-_None yet._ Add one line per function: `- [function_name](rpc/function_name.sql) — what it does`
+Add one line per function: `- [function_name](rpc/function_name.sql) — what it does`
+
+- [fn_raise](rpc/fn_raise.sql) — raises a coded business error (DETAIL {code, table, id})
+- [fn_block_on_lockdown](rpc/fn_block_on_lockdown.sql) — the business lock, then refuses writes on a closed, locked or replaced business
+- [fn_staff_login](rpc/fn_staff_login.sql) — first step of every staff function: login, business lock, still active, permission
+- [fn_customer_login](rpc/fn_customer_login.sql) — first step of every customer function: the customer is auth.uid()
+- [fn_business_today](rpc/fn_business_today.sql) — today in the business's own time zone
+- [fn_to_base](rpc/fn_to_base.sql) — another currency → base, exact decimals, half away from zero
+- [fn_from_base](rpc/fn_from_base.sql) — base → another currency
+- [fn_current_rate](rpc/fn_current_rate.sql) — the one rate lookup (1 for the base currency)
+- [discount_applied](rpc/discount_applied.sql) — a total after its one discount
+- [fn_log](rpc/fn_log.sql) — writes one change-history row
+- [fn_request_key_begin](rpc/fn_request_key_begin.sql) — records a tap's request key, or returns the first try's result
+- [fn_request_key_finish](rpc/fn_request_key_finish.sql) — saves a function's result on its request key
+- [fn_bill_open_debt](rpc/fn_bill_open_debt.sql) — what a customer still owes on one bill
+- [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
 
 ## Trigger functions (`triggers/`)
 
@@ -100,3 +115,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0004_synced_tables](migrations/0004_synced_tables.sql) — both: the 36 synced tables, RLS on, SELECT for logins (staff without password_hash), DELETE only on the may-be-hard-deleted tables
 - [0005_cloud_only_tables](migrations/0005_cloud_only_tables.sql) — cloud: customers, contacts, locations, joins, waiting app orders, chat, blocks, push subscriptions
 - [0006_local_only_tables](migrations/0006_local_only_tables.sql) — local: sync_queue
+- [0007_helper_functions](migrations/0007_helper_functions.sql) — both: the internal helpers every function and trigger uses

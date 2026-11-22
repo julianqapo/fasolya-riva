@@ -5181,7 +5181,10 @@ ERROR LAYERS RULE (closed decision):
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   ADMIN_LOCKED (is_admin set or changed, or the owner's row suspended or removed, OWNER ROW
-  RULE), PERMISSION_NOT_HELD (set_staff_permission on a permission the caller does not hold
+  RULE), SYNC_LOCKDOWN (local server: the business is locked for a switch to cloud, or has
+  switched, fn_block_on_lockdown), REQUEST_KEY_MISSING and REQUEST_KEY_REUSED (a function that adds
+  rows got no request key, or a key already used with other values, REQUEST KEY RULE),
+  PERMISSION_NOT_HELD (set_staff_permission on a permission the caller does not hold
   themselves, GRANT LIMIT RULE), BUSINESS_TYPE_LOCKED (a business's type cannot change,
   trg_business_lock_type),
   STATUS_NOT_ALLOWED (set_order_status asked for 'preparing' or 'cancelled', which only the
@@ -6390,6 +6393,7 @@ Because fn_block_on_lockdown is the first thing every write runs, every transact
 LOCK NAMES (closed decision): every advisory lock has its own name. Two locks with the same name are one lock in Postgres, so a lock reused for a second purpose blocks the first.
   - (id_business)              one number. THE business lock. Taken by fn_block_on_lockdown and the enqueue trigger, held until the transaction ends (milliseconds). Makes the writes of one business run one at a time.
   - (1, id_business::integer)  two numbers. The sync worker lock. Held by the sync worker for as long as it runs. Makes sure only one sync worker runs per business.
+  - (2, id_business::integer)  two numbers. The error log counter lock. Held by log_system_error until its transaction ends, so two errors of one business at the same moment never get the same counter (system_error_log.counter).
   A new advisory lock gets the next free first number (2, 3, ...) and is added to this list in the same change.
   Why: the sync worker once used (id_business) too, which would have made every staff write wait for the worker and frozen the business.
   Limit: the two-number form takes 32-bit numbers, so business ids must stay below 2,147,483,647.
