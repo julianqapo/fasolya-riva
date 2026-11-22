@@ -220,8 +220,13 @@ WRITE-FLOW RULE:
          apps and the local server call. Internal functions are never granted:
          discharge_reservation, the trigger functions, the reconciliation and snapshot jobs,
          log_system_error.
-      3. Every granted function is SECURITY DEFINER with SET search_path = public, pg_temp,
-         so it can write what its caller cannot. It takes id_business, id_staff and
+      3. Every granted function is SECURITY DEFINER with SET search_path = '' (every table,
+         type and function written with its schema: public.reservation), so it can write what
+         its caller cannot. Trigger functions and internal functions set search_path = '' too.
+         Why '' and not public, pg_temp: with a search path, a name like "reservation" is looked
+         up at run time, so an object with the same name placed earlier in the path would be used
+         instead; with full names nothing can be swapped in (owner's decision 2026-11-21, "do
+         what is best for security"). (Replaced: SET search_path = public, pg_temp.) It takes id_business, id_staff and
          id_customer from the login (auth.jwt() / auth.uid()), never from its inputs, and
          limits every read and write to that id_business itself, because RLS does not apply
          inside it. Triggers and jobs do the same (BUSINESS ISOLATION RULE, below).
@@ -250,11 +255,11 @@ WRITE-FLOW RULE:
     1. Every table that belongs to a business has an id_business column. The ONE list of
        tables without one (scripts/check-consistency.py reads the next line and refuses any
        other sql/tables/ file that has no id_business column):
-         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block
+         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription
        business_type and access_list are fixed lists shared by every business; Business is
        the business itself; the four customer tables belong to the customer's own account,
-       not to a business. The migration tracking table (one per server) is added to that line
-       when its sql/tables/ file is written.
+       not to a business; schema_migration is the server's own list of migrations it ran;
+       customer_push_subscription belongs to the customer's account.
     2. Every link between two business tables is a two-column foreign key:
        (id_business, id_<table>) REFERENCES <table>(id_business, id). The database itself then
        refuses a row of business A that points to a row of business B, even when a function
@@ -317,33 +322,43 @@ WRITE-FLOW RULE:
     active; a second cancel of an already-cancelled cola changed it from "put back" to
     "wasted" while the stock still counted the can as returned.
 
-  RETRY DUPLICATE (OPEN ISSUE, not solved yet; the owner decided on 2026-11-20 to leave it
-  for later): "Try again" after a slow reply can save the same action twice.
-    - What happens: the app gives up waiting after its time limit and shows "Try again"
-      (CLAUDE.md section 9), but the first request may already be saved; only the reply was
-      lost. The retry is a new, valid request, so every check passes and it is saved again.
-    - Example: table 5's bill (reservation.final_total 65,000) is paid in parts. A friend pays
-      20,000 cash (reservation_transaction.amount 20,000); the Wi-Fi drops before the reply;
-      the cashier taps "Try again" and a second 20,000 row is saved. reservation.paid shows
-      40,000 and the drawer (business_summary.balance) 20,000 more than it holds. The same
-      for a dish (a second reservation_order row, printed and cooked), an expense, money in
-      or out, a debt or supplier payment, received stock, damage or a write-off.
-    - Already safe: cancels (the second finds the row already cancelled, REQUEST VALIDATION
-      RULE), open_bill for a place (returns the open bill), online approvals (UNIQUE on
-      reservation_order.id_reservation_order_pending), and any payment on a closed bill
-      (it must stay balanced). A duplicate payment that takes an open bill's paid above its
-      total is allowed (OPEN BILL RULE) but shows at the latest when the bill closes: close_bill
-      asks to give the extra back, and staff cancel the duplicate instead.
-    - Rejected idea: refuse a row whose fields equal a row saved in the last minutes. Real
-      actions look exactly the same: two friends paying 20,000 each to the same cashier (a
-      payment stores the cashier, not who paid; id_business_customer is only set on debt
-      rows), or a second round of the same 2 beers.
-    - Proposed fix, not decided: the tablet creates one random code per tap and sends the
-      same code on "Try again"; each write function first saves that code in a small table
-      where a code can exist only once, and a code already there means "already saved": it
-      saves nothing and answers success.
-    - Until then: staff fix a duplicate by cancelling it (cancel_transaction,
-      cancel_order_line, cancel_movement).
+  REQUEST KEY RULE (closed decision, 2026-11-22): "Try again" after a slow reply never saves the
+  same action twice.
+    - What went wrong before: the app gives up waiting after its time limit and shows "Try
+      again" (CLAUDE.md section 9), but the first request may already be saved; only the reply
+      was lost. The retry was a new, valid request, so every check passed and it was saved again.
+      Example: table 5's bill (reservation.final_total 65,000) is paid in parts. A friend pays
+      20,000 cash (reservation_transaction.amount 20,000); the Wi-Fi drops before the reply; the
+      cashier taps "Try again" and a second 20,000 row was saved: reservation.paid 40,000, and
+      the drawer (business_summary.balance) 20,000 more than it holds.
+    - The fix: when staff or a customer tap a button that saves something, the app makes one
+      random key for that tap (crypto.randomUUID()) and keeps it IN MEMORY only, never in the
+      browser's storage. "Try again" sends the same key. Once the reply says "saved", the app
+      forgets it; the next tap gets a new key. If the app is closed before the reply, the key is
+      gone and a new tap is a new action (owner's decision: staff then check the bill and cancel a
+      duplicate, cancel_transaction, cancel_order_line, cancel_movement).
+    - In the database: every function that adds rows takes p_request_key uuid (the list: the
+      functions marked [K] in their sql/rpc/ files). Right after the business lock it inserts the
+      key into request_key (UNIQUE (id_business, request_key)):
+        - new key → the function runs and saves its result on the request_key row;
+        - key already there, same function and same inputs → nothing is saved again, and the
+          first result is returned, so the app shows "saved";
+        - key already there with other inputs → REQUEST_KEY_REUSED, nothing saved. The screen
+          says "The first try may already be saved. Check before trying again." Example: the
+          first 20,000 was saved, the reply was lost, and the cashier changed the amount to 25,000
+          before tapping "Try again".
+      A retry that arrives while the first try is still running waits on the UNIQUE index: if the
+      first commits, the retry finds the key; if it failed, the retry runs normally.
+    - Why a random key and not the row's values: two real actions can look exactly the same (two
+      friends paying 20,000 each to the same cashier, a second round of the same 2 beers), and
+      the database cannot tell them from a retry. Only the tablet knows a tap was retried.
+    - Already safe without a key: cancels (the second finds the row already cancelled, REQUEST
+      VALIDATION RULE), open_bill for a place (returns the open bill), online approvals (UNIQUE on
+      reservation_order.id_reservation_order_pending).
+    - request_key is BOTH, NOT SYNCED (WHERE EACH TABLE EXISTS): a retry always goes to the server
+      that took the first try. Rows older than 2 days are hard-deleted by the nightly job
+      (SOFT-DELETE RULE). Why safe: nobody taps "Try again" two days later.
+    (Replaced: RETRY DUPLICATE, an open issue the owner had left for later on 2026-11-20.)
 
   MINIMUM INPUT RULE (closed decision, STRICT — no exceptions): a function takes only the
   minimum: what the user alone can know. Everything the database already knows is read from
@@ -363,6 +378,8 @@ WRITE-FLOW RULE:
       business, staff member and customer from the login, RPC ONLY RULE).
     - Every input that remains is still checked against the database before anything is
       written (REQUEST VALIDATION RULE).
+    - The request key (REQUEST KEY RULE) is also an input: it is not data about the action,
+      only the label of one tap, which only the tablet knows.
     - The one kind of value that is not from the user: what the business's own server reads
       from the cloud for a step the local database cannot read (approve_online_order gets the
       pending lines this way, CUSTOMER ID RULE). The tablet sends only the order and the lines
@@ -701,6 +718,22 @@ WRITE-FLOW RULE:
                                 ___ <weaker>" with a swap button, starting on the side whose
                                 number is 1 or more, and shows saved rates the same way, so
                                 the owner always reads and types 1,310, never 0.000763…
+    Added 2026-11-22 (MISSING FUNCTION RULE). Each is specified in full in its sql/rpc/ file:
+      cancel_expenditure, cancel_add_take_money, cancel_invoice_transaction (one cancel function
+        per money ledger, each with its own permission: cancel_transaction is only for a bill's
+        money rows)
+      create_product / update_product, set_product_prep_cost, add_product_image /
+        mark_product_image_uploaded / delete_product_image, create_menu / update_menu,
+        set_menu_printer / remove_menu_printer, create_place / update_place,
+        create_booking / update_booking, create_supplier / update_supplier,
+        add_currency / update_currency / delete_currency, create_expenditure_type /
+        update_expenditure_type, add_shortcut_order / remove_shortcut_order,
+        find_or_create_business_customer / update_business_customer, delete_unused_batch,
+        set_my_theme, set_owner_pos_login, close_business (cloud, owner only)
+      customer (cloud): register_customer, update_my_profile, add_contact / remove_contact,
+        add_location / remove_location, answer_chat, unblock_customer, list_my_blocks,
+        get_business, get_menu, get_my_bill, list_my_orders
+      push (cloud): save_push_subscription / remove_push_subscription
     Every function in this list: one transaction, the staff permission check first (the
     permission function next to access_permission), locks in the LOCK BEFORE READ order, a
     Log row with the staff member, and the DETAIL error codes (ERROR LAYERS RULE). Each runs
@@ -1341,6 +1374,7 @@ Business:
             signup from the owner's location.)
 -closed_at (timestamptz, nullable. NULL = open. Set once, when the owner closes the business
             (CLOSED BUSINESS RULE below); never set back to NULL by the app.)
+-created_at (timestamptz, NOT NULL, default now(). When the business signed up.)
   -- Why: "today" must be the business's own day. CURRENT_DATE is the date where
   -- the SERVER is: the local PC in Baghdad is UTC+3 but Supabase runs on UTC.
   -- At 01:00 on the 17th in Baghdad the cloud still thinks it is the 16th, so a
@@ -1823,6 +1857,10 @@ owner and staff with permissions, owner's decision 2026-11-21.)
 
 access_list:
 -id
+-code (varchar(50), NOT NULL, UNIQUE. The fixed name the permission check uses, e.g.
+       'write_off_bill'. The full list is the seed in sql/tables/access_list.sql.)
+  -- Why a code: the check must not depend on a translated name, and an id can differ
+  -- between servers.
 -name #json type, because it will contain multiple languages {en, ar, syr, ku}
   -- Every multi-language name field (access_list, Menu, Product, product_prep, ...) uses
   -- exactly these four keys, the same codes as the app's translation files (CLAUDE.md:
@@ -2422,6 +2460,9 @@ reservation_order_pending:
 -id_customer_location  (nullable. customer_location.id, the delivery address. Required when
                         order_type = 'delivery'. Chosen by the customer at checkout;
                         checkout_order refuses one that is not the caller's own.)
+  -- NO FOREIGN KEY on id_contact and id_customer_location (closed decision, 2026-11-22): the
+  -- order keeps its own text copy (delivery_phone, delivery_address), so the customer may
+  -- remove a saved phone or address while the order waits. A foreign key would refuse that.
   -- Why on the pending row: approval creates customer_order_tracking, which needs the
   -- phone and address for a delivery. Only the customer knows them, and the pending
   -- row is the only thing the customer writes.
@@ -3259,6 +3300,9 @@ customer_order_tracking:
   -- available at that moment.
 
 PRIMARY KEY (id_business, id)
+UNIQUE (id_business, id_reservation)
+  -- one tracking row per bill: close_bill and cancel_online_order read "the" tracking row of a
+  -- bill, so a second one would never be finished and the customer's app would show it forever.
 
 CHECK (
   order_type = 'takeaway'
@@ -3275,11 +3319,14 @@ order_status:
 -cancel_reason (text, nullable. Required when status = 'cancelled'; shown to the customer,
                 e.g. "Sorry, we ran out of dough". Written by cancel_online_order.)
 -created_at
--updated_at
+  -- No updated_at: a step is never edited (append-only, Ledger immutability guards).
+  -- (Replaced: an updated_at column.)
 
 PRIMARY KEY (id_business, id)
 CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))
   -- a cancellation always says why; other steps never carry a reason
+
+UPDATE and DELETE are blocked by trg_order_status_immutable → fn_raise_immutable.
 
 Triggers:
 
@@ -3403,6 +3450,7 @@ Customer:
   -- Why on the account: the choice follows the customer to any phone (same rule as Staff).
 -is_deleted (boolean, default false. soft-delete: preserves order history, business_customer rows)
 -deleted_at (timestamp, nullable. filled when is_deleted → true)
+-created_at (timestamptz, NOT NULL, default now(). When the account was made.)
 
 PRIMARY KEY (id)
 
@@ -3571,7 +3619,9 @@ Product:
                     expired or not: EXPIRED STOCK RULE), 0 with no batch.
             Written ONLY by fn_product_apply_item_left, which adds each batch's change.
             A prepared product (is_prepared = true) has no batch and stays 0.
-            If the trigger fails, the daily reconcile_product_inventory cron repairs it.)
+            If the trigger fails, the daily reconcile_product_inventory cron repairs it.
+            CHECK (item_left >= 0), the same backstop as on its batches: stock never goes below
+            zero.)
   EXPIRED STOCK RULE (closed decision): an expired batch stays in stock until staff record it
   as written off or damaged (record_write_off, record_damage). Nothing removes it by itself;
   if staff do nothing, it stays in the count, and it is sold like any other batch: sales
@@ -3719,7 +3769,6 @@ product_prep:
 -id
 -id_business
 -id_product
--name JSONB ({en, ar, syr, ku})
 -cost (bigint, BASE currency, smallest unit. The cost of ONE unit of the product
        (Product.unit). 0 or more: CHECK (cost >= 0) below.)
   -- Why defined this way: "cost" alone did not say per what or in which currency.
@@ -5061,7 +5110,8 @@ exchange_rate_history (immutable log, append-only, never edited or deleted):
 -id_business
 -id_currency_from
 -id_currency_to
--rate (NUMERIC(30, 15))
+-rate (NUMERIC(30, 15), CHECK (rate > 0): the history can never hold a rate the current rate
+       cannot)
 -id_staff (nullable. who changed it; NULL for system-triggered changes)
 -changed_at (timestamp)
 
@@ -5253,6 +5303,12 @@ ERROR LAYERS RULE (closed decision):
                                keep their own text copy; nothing else needs the saved row.
         sync_queue             only 'completed' rows older than 30 days (SYNC HEALTH RULE,
                                cleanup). Why safe: they already reached the cloud.
+        request_key            rows older than 2 days (REQUEST KEY RULE). Why safe: nobody
+                               taps "Try again" two days later.
+        staff_push_subscription, customer_push_subscription
+                               when the person turns push off, or the push service says the
+                               address no longer exists. Why safe: it only says where to send a
+                               notification.
     - Enforced by privileges, not only by triggers: logins have no DELETE privilege on any
       table (RPC ONLY RULE); every delete happens inside a function. The role that owns the
       functions has the DELETE privilege only on the tables in the MAY list, so a DELETE on
@@ -6216,8 +6272,10 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               by pairing, ONE ACTIVE SERVER RULE)
        - system_error_log    (each server logs its own errors; local rows reach the cloud by
                               their own path, SYSTEM ERROR LOG SYNC RULE)
-       - the migration tracking table   (each server records which migrations it ran,
-                              CLAUDE.md section 4)
+       - schema_migration    (the migration tracking table: each server records which
+                              migrations it ran, CLAUDE.md section 4)
+       - request_key         (each server keeps the keys of the actions it saved itself,
+                              REQUEST KEY RULE)
        - daily_job_run       (each server records which days it checked itself,
                               MISSED NIGHT RULE)
 
@@ -6229,6 +6287,9 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        - reservation_order_pending   (the local server reads it from the cloud through
                               Realtime and re-fetches it after a reconnect, never through sync)
        - customer_chat, customer_chat_message, customer_block   (CUSTOMER CHAT RULE)
+       - staff_push_subscription, customer_push_subscription   (push is sent from the cloud,
+                              CLAUDE.md section 8. Two tables because a customer has no
+                              business: one table would need an empty id_business.)
 
   4. LOCAL ONLY — created only on the local server:
        - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
@@ -6413,7 +6474,7 @@ Two policies, chosen by table type.
 
 Mutable tables (all synced tables except the append-only list below): upsert with INSERT ... ON CONFLICT (primary key) DO UPDATE. Overwriting a row with identical data changes nothing, and overwriting with newer data is the update case.
 
-Append-only tables (reservation_transaction, invoice_transaction, product_finish_movement, add_take_money, expenditure, Log, product_price_history, exchange_rate_history): insert with INSERT ... ON CONFLICT (primary key) DO NOTHING. These tables have BEFORE UPDATE triggers (fn_raise_immutable) that always raise. An ON CONFLICT DO UPDATE on an existing row would fire that trigger, raise an error on every retry and block the business's sync forever, on a retry that should succeed. If nothing was inserted, apply_sync_batch() reads the existing cloud row and compares it with the pushed copy, like this:
+Append-only tables (reservation_transaction, invoice_transaction, product_finish_movement, add_take_money, expenditure, Log, product_price_history, exchange_rate_history, order_status): insert with INSERT ... ON CONFLICT (primary key) DO NOTHING. These tables have BEFORE UPDATE triggers (fn_raise_immutable) that always raise. An ON CONFLICT DO UPDATE on an existing row would fire that trigger, raise an error on every retry and block the business's sync forever, on a retry that should succeed. If nothing was inserted, apply_sync_batch() reads the existing cloud row and compares it with the pushed copy, like this:
     1. Read the pushed copy into a real row of the table: v_pushed := jsonb_populate_record(NULL::<table>, payload).
     2. Write both rows out the same way, on the cloud: to_jsonb(existing_row) and to_jsonb(v_pushed).
     3. Keep only the keys that the payload has (on both sides), then compare the two.
@@ -6908,12 +6969,13 @@ Removed from place_order_line:
 Ledger immutability guards
 -----------------------------------------------------------------------------
 
-Eight append-only tables are documented in this schema:
+Nine append-only tables are documented in this schema:
   - The 5 money ledgers: reservation_transaction, invoice_transaction,
     product_finish_movement, add_take_money, expenditure.
-  - The 3 history/audit logs: Log, product_price_history,
-    exchange_rate_history.
-All eight reject UPDATE and DELETE. The following trigger function
+  - The 4 history/audit logs: Log, product_price_history,
+    exchange_rate_history, order_status (owner's decision 2026-11-22: an order's step
+    is never edited, only a new step added).
+All nine reject UPDATE and DELETE. The following trigger function
 enforces it in the database — a write raises instead of silently
 corrupting or erasing history.
 

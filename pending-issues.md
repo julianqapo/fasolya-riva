@@ -4,8 +4,7 @@ Problems we found and decided to fix later. Each one says what goes wrong, a rea
 proposed fix and what it would change. When an issue is fixed, remove it from this file in the
 same change that writes the fix into the design notes.
 
-Other open issues kept in the design notes themselves: RETRY DUPLICATE ("Try again" after a slow
-reply can save the same action twice).
+Other open issues kept in the design notes themselves: none.
 
 ---
 

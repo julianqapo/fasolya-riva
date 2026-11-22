@@ -181,6 +181,7 @@ shared/                      code used by BOTH apps (or by two or more pages)
 docs/                        documentation. Mirrors apps/ exactly (section 3)
 sql/                         database source of truth (section 4)
   tables/  rpc/  triggers/  migrations/
+sql_test/                    database tests: attacks that must fail, two businesses with the same ids
 scripts/check-consistency.py the automatic repo check run before every commit (section 0)
 .githooks/pre-commit         runs that check (turn on once: git config core.hooksPath .githooks)
 ```
@@ -733,7 +734,8 @@ know without watching the screen.
 | Staff cancel an approved order (new `order_status` row `cancelled`, with the reason) | The customer who ordered | cloud |
 
 - Sending goes through a `PushService` interface (section 5), never called from views.
-- Push subscriptions are stored in a table that is defined in `sql/` first (section 4).
+- Push subscriptions are stored in `staff_push_subscription` and `customer_push_subscription`
+  (cloud only), defined in `sql/` first (section 4).
 - Sent from the cloud. Why: `reservation_order_pending` exists only on the cloud, and customers
   only talk to the cloud. Careful: in hybrid mode, `order_status` rows reach the cloud through
   sync, which runs with triggers off (design notes: SYNC PUSH SESSION RULE). A normal cloud
@@ -756,8 +758,9 @@ know without watching the screen.
 - Never lose what the user typed: on failure, the form keeps its values.
 - Buttons that send data are disabled while their request runs, so one tap = one request.
   Why: a double tap must never create two orders or two payments.
-  Not covered yet: "Try again" after a timeout can save the same action twice when the first
-  request was saved but its reply was lost (design notes: RETRY DUPLICATE, an open issue).
+  "Try again" after a timeout sends the same random request key as the first try (kept in
+  memory only), so an action whose reply was lost is never saved twice (design notes:
+  REQUEST KEY RULE).
 - Offline / server down: show a clear "server offline" state and recover by itself when the
   connection returns. No page reload needed.
 - Database functions raise specific error codes/messages (design notes: ERROR LAYERS RULE); the
