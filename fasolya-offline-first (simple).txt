@@ -3500,7 +3500,7 @@ Log:
 -created_at
 
 
-PRIMARY KEY (id_business, id, created_at)   -- partition-safe composite
+PRIMARY KEY (id_business, id)   -- the same key as every other business table (PARTITIONING RULE)
 
 CHECK (id_staff IS NULL OR id_customer IS NULL)   -- not both. If both are null, the system (trigger or cron job) made the change
 CHECK (details IS NOT NULL)   -- all three actions require details, no need to enumerate
@@ -3509,6 +3509,7 @@ UPDATE and DELETE are blocked by trg_log_immutable → fn_raise_immutable.
 Corrections are new rows.
 
 INDEX (id_business, table_name, record_id)
+INDEX (id_business, created_at)   -- for change-history screens by date (PARTITIONING RULE)
 ----------
 
 # business menu, for example the restaurant will have (kitchen, bar, ...etc) each one will have its own printer to print the receipts 
@@ -5252,19 +5253,22 @@ ERROR LAYERS RULE (closed decision):
     - A table that needs hard deletes is added to the MAY list, with its case and its why, in
       the same change.
 - Row-Level Locking: Order placement and stock deduction functions on product_finish must enforce explicit row-level locking (SELECT ... FOR UPDATE) to eliminate race conditions during concurrent high-speed ordering.
-- PARTITIONING RULE (closed decision): ONLY Log is split into monthly partitions (PostgreSQL
-  declarative range partitioning on created_at). Every other table, the money and stock ledgers
-  included, stays one normal table with an INDEX (id_business, created_at) for date ranges.
-  Why only Log: Postgres requires every primary key and UNIQUE rule of a partitioned table to
-  include the partition column. Log's key (id_business, id, created_at) already does, it has no
-  "only once" rule, and no table points to it. The ledgers do have such rules, e.g.
-  UNIQUE (id_business, id_reversed_transaction) = "a payment can be cancelled only once". With
+- PARTITIONING RULE (closed decision, 2026-11-22): NO table is split into partitions, Log
+  included. Every table, the money and stock ledgers and Log included, stays one normal table
+  with an INDEX (id_business, created_at) for date ranges. Log's key is (id_business, id), like
+  every other business table.
+  Why: Postgres requires every primary key and UNIQUE rule of a partitioned table to include
+  the column it is split by. The ledgers have "only once" rules, e.g.
+  UNIQUE (id_business, id_reversed_transaction) = "a payment can be cancelled only once"; with
   created_at added it would mean "only once per moment": a cashier who taps Cancel twice, one
-  second apart, would save two cancellations, and the drawer would be off by that amount. The
-  ledgers also stay small for Postgres (500 payments a day is about 180,000 rows a year).
-  (Replaced: an older line said reservation_transaction and invoice_transaction are partitioned too.)
-  Log also gets a DEFAULT partition.
-  Why: if the local PC's clock is wrong (a dead clock battery boots it into the year 2000), created_at falls in a month that has no partition and the INSERT fails. close_bill writes a Log row, so no bill could be closed. The DEFAULT partition accepts any date, so a wrong clock never stops work; its rows can be moved to the right partition later.
+  second apart, would save two cancellations, and the drawer would be off by that amount. Log
+  would need the key (id_business, id, created_at), unlike every other table, a DEFAULT
+  partition for a PC with a wrong clock, and a job that creates next month's partition in time.
+  One table with a date index is simpler and stays fast: a busy business writes about 2,000 Log
+  rows a day, about 730,000 a year.
+  (Replaced: ONLY Log was split into monthly partitions, with the key (id_business, id,
+  created_at) and a DEFAULT partition. Earlier still: reservation_transaction and
+  invoice_transaction were partitioned too.)
 
 #############################################################################
         Row-Level Security (RLS) & Multi-Tenant Isolation
@@ -6417,7 +6421,7 @@ The sync worker keeps a fixed list of append-only tables and picks the policy fr
 PRIMARY KEY RULE FOR SYNC (closed decision, do not re-open as an issue):
 1. Every synced table has a column named id, because the enqueue trigger stores it as sync_queue.record_id.
 2. Every synced table has an id_business column, with no exception (BUSINESS ISOLATION RULE). (Replaced: business_invoice_counter was the one exception, with id = business.id and no id_business, so the enqueue trigger, the SYNC LOCK GUARD and apply_sync_batch each needed a special case for it. It now has id_business like every other table.)
-3. The ON CONFLICT target of every push (and the WHERE of every pushed delete) is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), monthly_business_summary_snapshot uses (id_business, id_currency, period_month), and Log, the only partitioned table (PARTITIONING RULE), uses (id_business, id, created_at).
+3. The ON CONFLICT target of every push (and the WHERE of every pushed delete) is the table's REAL primary key columns, read from the database catalog (pg_index), with the values taken from the queued payload. It is not always (id_business, id): business_summary uses (id_business, id_currency), monthly_business_summary_snapshot uses (id_business, id_currency, period_month). Log uses (id_business, id), like the other business tables (PARTITIONING RULE).
 4. Synced tables never use GENERATED columns (GENERATED ALWAYS AS ...) or GENERATED ALWAYS AS IDENTITY. Ids are bigserial; calculated values are filled by triggers.
    Why: the push inserts the full row copy, including every column. Postgres refuses an INSERT that sets a GENERATED column, so the push would fail forever on that table.
 5. Any new synced table must follow these rules.
