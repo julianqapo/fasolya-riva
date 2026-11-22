@@ -310,7 +310,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [cancel_booking](rpc/cancel_booking.sql) — marks a booking cancelled or a no-show
 - [set_order_status](rpc/set_order_status.sql) — staff tap a delivery or takeaway order's next step: done, shipping, delivered, picked_up
 - [cancel_online_order](rpc/cancel_online_order.sql) — staff cancel an approved delivery or takeaway order (the customer phoned, the kitchen ran out), in one step: refused while the customer has paid anything (refund first), every line comes off the bill (stock back, or wasted), the customer sees 'cancelled' with the reason, and the empty bill closes
-- [set_line_done](rpc/set_line_done.sql) — the kitchen marks a line ready (or not yet)
+- [set_line_done](rpc/set_line_done.sql) — the kitchen marks a line ready (or not yet), only on an open bill
 - [fn_money_back](rpc/fn_money_back.sql) — mONEY BACK (CORRECTIONS): gives back p_amount of a bill in the base currency, in this order, each step taking the smallest of what is still to go back and its own limit: 1
 - [write_off_debt](rpc/write_off_debt.sql) — [K] forgives all or part of a customer's debt on one bill (a customer who will never pay): a 'debt_write_off' row in the base currency
 - [refund_bill](rpc/refund_bill.sql) — [K] money back on a closed bill with no item coming back (a complaint): raises the bill's discount by the amount (a percent discount is first turned into the amount it took off), then gives the same amount back as MONEY BACK says
@@ -498,3 +498,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0043_hybrid_started_after_freeze](migrations/0043_hybrid_started_after_freeze.sql) — cloud: "hybrid started" only after the cloud was frozen
 - [0044_deleted_wisher_gift_expires](migrations/0044_deleted_wisher_gift_expires.sql) — cloud: deleting an account also expires its gifted, not yet approved wishes
 - [0045_waiting_orders_expire](migrations/0045_waiting_orders_expire.sql) — cloud: app orders nobody answers expire after 30 minutes; the cloud jobs are scheduled with pg_cron
+- [0046_line_done_needs_open_bill](migrations/0046_line_done_needs_open_bill.sql) — both: set_line_done refuses a closed bill (BILL_CLOSED)

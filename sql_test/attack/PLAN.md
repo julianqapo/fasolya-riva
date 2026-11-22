@@ -188,7 +188,7 @@ test to fail against the current migrations (a real gap; it stays a pgTAP TODO u
 | R2-G1 | G | customer | gift wish received on the last day of the month at 23:50 local time, new wish at 00:10 | refused / allowed by the business's time zone, not UTC (test with Asia/Baghdad and Pacific/Kiritimati) | Low |
 | R2-G2 | G | staff | create_booking with `infinity`, year 9999, departure = arrival, departure before arrival | infinity refused; equal and before refused | Low |
 | R2-G3 | G | owner | add staff 'Ali' and 'ali'; supplier 'A@x.com' and 'a@x.com' | decide (G7): today both are saved | Low |
-| R2-I1 | I | waiter | set_line_done(line, false) on a closed bill | **TODO** (G2): today the line goes back to "not ready" | Low |
+| R2-I1 | I | waiter | set_line_done(line, false) on a closed bill | BILL_CLOSED (fixed, 0046; test I07) | Low |
 | R2-I2 | I | waiter | set_line_done with a split child's id | **TODO** (G2): today only the child changes | Low |
 | R2-I3 | I | customer + staff | expire_waiting_orders and approve_online_order_cloud at the same second (race) | exactly one wins; expired → no line on any bill | High |
 | R2-J1 | J | staff | two hotel bookings of room 12, Mon–Wed and Tue–Thu | decide (G6): today both are saved | Med |
@@ -222,7 +222,8 @@ synced 15,000 sale is refused by the read-only guard or counted twice in the clo
 line (no migration needed: the database is already right). I checked every other function file against the
 migrations: this is the only owner mismatch.
 
-**G2. set_line_done does not check the bill (missing check, REQUEST VALIDATION RULE).**
+**G2. set_line_done does not check the bill (missing check, REQUEST VALIDATION RULE). FIXED 2026-11-22 (0046): a
+closed bill is refused. The split-child point below was not changed (not part of the owner's OK).**
 It updates `id = p OR parent_order_id = p` with no lock and no "bill still open" check. Examples: after table
 5 has paid and left, a tap on an old kitchen screen sets their burger back to "not ready", and it reappears
 in the kitchen's list; a child id marks only part of a split line ready. Fix: lock the bill, refuse a closed

@@ -57,6 +57,7 @@ Fixed during this work (migrations 0031–0043, all applied to the dev project; 
 | 12 | No upper limit on money amounts | Not a bug (owner): no limit, as long as the balance allows it |
 | 13 | "Hybrid started" accepted before the cloud was frozen | Fixed (0043): refused until the freeze step ran |
 | 14 | Two sign-ups with one link name in the same second | Not a bug (owner): one business is made; sign-up also needs a confirmed email |
+| 15 | The kitchen's ready / not ready tap changed lines of a closed bill (round 2, G2) | Fixed (0046): refused with BILL_CLOSED; guard test I08 makes every new function that takes a bill or a line be classified for closed bills |
 
 Every test in the suite now passes; no TODO test is left.
 

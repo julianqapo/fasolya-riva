@@ -68,6 +68,9 @@ SELECT is(atk.run(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL,
   'ok/0', 'I07 an amount above the bill: the bill costs 0, never less');
 SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.remove_discount(5000, NULL)', 'I07 remove it again');
 
+-- I07 (0046): the kitchen's ready / not ready works on an open bill only
+SELECT id AS done_line FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5000 AND parent_order_id IS NULL ORDER BY id LIMIT 1 \gset
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.set_line_done(%s, true)', :done_line), 'I07 allowed: mark a line ready on an open bill');
 -- K10, K01: closing and refunding
 SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.close_bill(gen_random_uuid(), 5000)', 'INVALID_VALUE', 'K10 close without saying how it is settled');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 100, 5000, 'cash')$$, 'BILL_UNPAID', 'K10 close a 1,500 bill with 100 paid');
@@ -76,6 +79,24 @@ SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_u
   'K10 allowed: pay 2,000, get 500 back, close');
 SELECT is(pg_temp.bill(5000, 'paid') || '/' || pg_temp.bill(5000, 'is_discharged'), '1500/true', 'K10 the bill closed exactly paid');
 SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)', 'BILL_CLOSED', 'I06 add a line to a closed bill');
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.set_line_done(%s, false)', :done_line), 'BILL_CLOSED', 'I07 mark a closed bill''s line not ready');
+SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.cancel_order_line(%s, false)', :done_line), 'BILL_CLOSED', 'I07 cancel a closed bill''s line');
+SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.remove_discount(5000, NULL)', 'BILL_CLOSED', 'I07 remove a discount from a closed bill');
+-- I08 GUARD (owner, 2026-11-22): once a bill is closed nobody changes anything on it. Every function a login can call that
+-- takes a bill or an order line must be on one of these two lists, so a NEW function cannot be added without someone
+-- deciding whether it may touch a closed bill and adding its closed-bill test above (I06, I07).
+--   refuses a closed bill: place_order_line, set_line_done, cancel_order_line, set_discount, remove_discount, record_payment, close_bill,
+--     approve_online_order (the local server's; through fn_place_order_line, tested in 10_modes_and_consistency / 50_cloud_customers)
+--   allowed on a closed bill (CLOSED BILL BALANCE RULE corrections, debts, reads): refund_bill, return_items, write_off_debt,
+--     record_debt_payment, join_reservation (refuses with NOT_FOUND), read_bill_joins (read only)
+SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
+            WHERE p.pronamespace = 'public'::regnamespace
+              AND p.proargnames && ARRAY['p_id_reservation', 'p_id_reservation_order']
+              AND (has_function_privilege('authenticated', p.oid, 'EXECUTE') OR has_function_privilege('fasolya_local_server', p.oid, 'EXECUTE'))
+              AND p.proname <> ALL (ARRAY['place_order_line', 'set_line_done', 'cancel_order_line', 'set_discount', 'remove_discount',
+                                          'record_payment', 'close_bill', 'approve_online_order', 'refund_bill', 'return_items', 'write_off_debt',
+                                          'record_debt_payment', 'join_reservation', 'read_bill_joins'])),
+          NULL, 'I08 every login function that takes a bill or a line is classified for closed bills (add it to I08 and test it)');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.set_discount(5000, NULL, 'amount', 1)$$, 'BILL_CLOSED', 'I06 discount a closed bill');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5000, 100, 5000, 'cash')$$, 'BILL_CLOSED', 'I06 pay a closed bill');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.refund_bill(gen_random_uuid(), 5000, 1501, 'cash', 'x')$$, 'INVALID_VALUE', 'K01 refund more than the bill');
