@@ -3087,7 +3087,11 @@ customer_order_tracking:
 -id_business
 -id_reservation 
 -order_type (ENUM: 'delivery', 'takeaway')
--status (ENUM: 'preparing', 'done', 'shipping', 'delivered', 'picked_up', 'cancelled'). the current status, updated by a trigger when a new order_status row is added)
+-status (ENUM: 'preparing', 'done', 'shipping', 'delivered', 'picked_up', 'cancelled'). the current status, updated by a trigger when a new order_status row is added. NULL, with NO default, until the first order_status row ('preparing') is added.)
+  -- Why no default: trg_order_status_validate_transition treats an empty status as "no status
+  -- yet" and allows only 'preparing' first. With a default of 'preparing', adding the first
+  -- 'preparing' would count as preparing → preparing and be refused, so every delivery and
+  -- takeaway approval would fail.
 -id_customer (uuid, Customer.id of the Customer who placed the online order. NO FOREIGN KEY, see CUSTOMER ID RULE.)
   -- Not nullable: online orders are always placed by a registered customer.
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
@@ -3142,6 +3146,13 @@ Triggers:
      WHERE id_business = NEW.id_business
        AND id          = NEW.id_customer_order_tracking
        FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'order tracking %.% not found', NEW.id_business, NEW.id_customer_order_tracking
+        USING ERRCODE = 'check_violation',
+              DETAIL  = json_build_object('code','NOT_FOUND','table','customer_order_tracking','id',NEW.id_customer_order_tracking)::text;
+    END IF;
+    -- Why: a missing tracking row also leaves v_curr empty, which would otherwise read as
+    -- "no status yet" (BUSINESS ISOLATION RULE, point 4).
     -- Why FOR UPDATE: without the lock, two staff tapping at the same second both read
     -- 'preparing' and both pass: two 'done' rows and two "your order is ready" pushes, or
     -- an order that is both 'done' and 'cancelled'. With the lock the second tap waits a
