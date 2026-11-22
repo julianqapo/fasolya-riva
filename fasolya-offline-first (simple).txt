@@ -931,25 +931,47 @@ WRITE-FLOW RULE:
     the LOCK BEFORE READ order (business_customer → bill → batch → product), a Log row with
     the staff member, and its rows carry today's date. Money given back is in the base
     currency, the currency the bill is counted in, so it matches the bill exactly.
-    MONEY BACK (return_items, refund_bill): the money back first settles what the customer
-    still owes, and only the rest is given back:
-      1. If the bill has a debt (its 'debt' rows add up to more than 0) and that customer still
-         owes something (business_customer.debt > 0): one 'debt' row with a NEGATIVE amount,
-         for that customer, in the base currency, takes off the smallest of: the money back,
-         the bill's debt, and what the customer still owes. The triggers lower
-         business_customer.debt (fn_business_customer_debt) and the bill's paid
-         (fn_reservation_recompute_paid) by the same amount.
-      2. The rest, if any, is given back as a 'refund' row with the method chosen on the
+    MONEY BACK (return_items, refund_bill, correct_transaction): money back first undoes what
+    was settled without money, and only the rest is given back as money. Four steps, in this
+    order, all in the base currency; each takes the smallest of what is still to go back and
+    its own limit, and the next step gets what is left:
+      1. WHAT THE CUSTOMER STILL OWES. If the bill has a debt (its 'debt' rows add up to more
+         than 0) and that customer still owes something (business_customer.debt > 0): one
+         'debt' row with a NEGATIVE amount, for that customer. Limit: the bill's debt and what
+         the customer still owes. The triggers lower business_customer.debt
+         (fn_business_customer_debt) and the bill's paid (fn_reservation_recompute_paid) by
+         the same amount.
+      2. WHAT THE OWNER FORGAVE ON THIS BILL. If the bill's 'write_off' rows add up to more
+         than 0: one 'write_off' row with a NEGATIVE amount. Limit: the bill's write-offs. It
+         lowers the bill's paid.
+      3. WHAT WAS FORGIVEN OF THIS BILL'S DEBT. If this bill's 'debt_write_off' rows (for the
+         bill's debt customer) add up to more than 0: one 'debt_write_off' row and one 'debt'
+         row, both NEGATIVE, of the same amount, for that customer. Limit: this bill's debt
+         write-offs, and what is left of the bill's debt after step 1. The 'debt_write_off'
+         row is saved first, so business_customer.debt goes up before the 'debt' row brings it
+         back down and never passes below 0 (its CHECK is checked at once, row by row). The
+         bill's paid goes down; business_customer.debt ends where it was.
+      4. The rest, if any, is given back as a 'refund' row with the method chosen on the
          screen: refund_way 'cash', 'card' or 'transfer' (cash first).
-    Why: someone who returns an item gets back exactly its value, and a debt is never kept
-    alive while the shop owes the customer money. Example: Ahmed's bill of 2 shirts at 25,000
+    Only MONEY BACK writes negative 'write_off' and 'debt_write_off' rows.
+    Why: someone who returns an item gets back exactly what they paid for it, a debt is never
+    kept alive while the shop owes the customer money, and money that never came in is never
+    paid out. Example (steps 1 and 4): Ahmed's bill of 2 shirts at 25,000
     (reservation.final_total 50,000) went fully on his debt (business_customer.debt 50,000);
     he paid back 40,000 (debt 10,000), then returns one shirt (bill 25,000). 10,000 comes off
     his debt (a 'debt' row of −10,000: debt 0) and 15,000 is given back in cash (a 'refund'
     row of −15,000). The bill ends at paid 25,000 = final_total.
-    (Replaced: refund way 'debt' cancelled the bill's debt row and entered it again lower. That
-    made business_customer.debt go below 0 for a moment whenever the customer had already paid
-    part of it, which its CHECK refuses, so the return failed.)
+    Example (step 2): table 4's 65,000 meal was comped (a 'write_off' row of 65,000).
+    refund_bill(65,000) takes the write-off back (−65,000) and no cash leaves the drawer.
+    Before, it paid 65,000 cash to a customer who never paid anything, and the bill still
+    looked balanced.
+    Example (step 3): the owner forgave Ahmed's 50,000 shirt debt (business_customer.debt 0).
+    He returns one shirt: −25,000 'debt_write_off' and −25,000 'debt'; his debt stays 0 and
+    he gets no cash. Before, he got 25,000 cash for a shirt he never paid for.
+    (Replaced: steps 2 and 3 did not exist, so a write-off or a forgiven debt was given back
+    as money. Earlier still: refund way 'debt' cancelled the bill's debt row and entered it
+    again lower. That made business_customer.debt go below 0 for a moment whenever the
+    customer had already paid part of it, which its CHECK refuses, so the return failed.)
     correct_transaction(id_transaction, payment_method, id_business_customer, id_currency,
                         amount, settle_way, note)
                               → a money row saved with the wrong method (payment, refund,
@@ -970,8 +992,15 @@ WRITE-FLOW RULE:
                                   way close_bill settles a bill: paid short → settle_way
                                   'write_off' (the owner forgives it) or 'debt' (on the
                                   id_business_customer given, an active one, DEBT RULE); paid
-                                  above → a 'refund' row of the extra with settle_way as its
-                                  method. All in the base currency, so the bill ends balanced
+                                  above → the extra goes back as MONEY BACK says (off what the
+                                  customer still owes, off write-offs and forgiven debt, and only
+                                  the rest as a 'refund' row with settle_way as its method).
+                                  Why: a correction must never hand out money that is still owed.
+                                  Example: a 65,000 bill was paid 50,000 cash, typed as 5,000, and
+                                  60,000 went on Ahmed's debt; correcting 5,000 → 50,000 takes
+                                  45,000 off his debt (now 15,000). Before, it refunded 45,000
+                                  cash and Ahmed still owed 60,000.
+                                  All in the base currency, so the bill ends balanced
                                   (CLOSED BILL BALANCE RULE). On an open bill nothing is settled
                                   here; close_bill does it (OPEN BILL RULE). A debt_payment's
                                   new amount still may not be more than the customer owes
@@ -1047,16 +1076,16 @@ WRITE-FLOW RULE:
                                 3. The money back is what was paid above the bill's new
                                    final_total: on a closed bill, exactly what the total went
                                    down by (a discount is counted). It goes back as MONEY BACK
-                                   says: first off what the customer still owes, the rest
-                                   by refund_way.
+                                   says: first off what the customer still owes, off
+                                   write-offs and forgiven debt, the rest by refund_way.
                                 Prepared products (no batch) only leave the bill.
     refund_bill(id_reservation, amount, refund_way, note)
                               → money back on a closed bill with no item coming back, e.g.
                                 after a complaint. Raises the bill's discount by amount (an
                                 'amount' discount; a 'percent' discount is first turned into the
                                 amount it took off), then gives the same amount back as MONEY
-                                BACK says (first off what the customer still owes, the rest
-                                by refund_way). Refused if amount is more than the bill's
+                                BACK says (first off what the customer still owes, off
+                                write-offs and forgiven debt, the rest by refund_way). Refused if amount is more than the bill's
                                 final_total.
 
   Note: discharge_reservation is internal — called ONLY by close_bill.
@@ -1844,10 +1873,10 @@ reservation_transaction: (immutable ledger: rows are never edited or deleted, co
 -type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment', 'debt_write_off', 'tip')
     payment = customer paid for this bill (cash, card or transfer: payment_method)
     refund = we gave money back
-    write_off = we forgave the remainder, nobody owes it
+    write_off = we forgave the remainder, nobody owes it. Negative only when MONEY BACK takes back what was forgiven
     debt = a business_customer (registered or not) takes the unpaid remainder to pay later (no money moves). Negative when a returned item or a refund takes value off that debt (MONEY BACK)
     debt_payment = that business_customer pays back all or part of what they owe (money comes in: payment_method)
-    debt_write_off = we forgive all or part of what a business_customer owes (no money moves, DEBT RULE)
+    debt_write_off = we forgive all or part of what a business_customer owes (no money moves, DEBT RULE). Negative only when MONEY BACK takes back what was forgiven of a returned bill's debt
     tip = money the customer leaves for the staff; never part of the bill (TIP RULE)
 -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment' and 'tip'; NULL for 'write_off', 'debt' and 'debt_write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 -is_change (boolean, NOT NULL, default false. true only on a 'refund' row that is change handed back with a payment, always cash (CHANGE GIVEN BACK RULE). Reports count these as change, never as refunds. A cancellation row copies the original's.)
@@ -1861,7 +1890,7 @@ reservation_transaction: (immutable ledger: rows are never edited or deleted, co
   -- payment cancels the change rows that point to it, in the same call. Example: a $50
   -- payment with 500 IQD change saved on the wrong bill is removed in one call; without the
   -- link, cancelling the payment alone would leave the 500 IQD change on the bill.
--amount (bigint, never 0. For normal rows: refund is negative, debt is positive (or negative when MONEY BACK takes value off a debt), all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
+-amount (bigint, never 0. For normal rows: refund is negative; debt, write_off and debt_write_off are positive (or negative when MONEY BACK takes value back off them); all other types are positive. For cancellation rows: the opposite sign of the row it cancels. CHECK enforces this. Never use the sign to mean debt)
 -amount_in_base_currency (bigint, converted amount in the tenant's base currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
 -id_business_customer (nullable. who owes the money. REQUIRED when type is debt, debt_payment or debt_write_off, null for all other types.)
 -id_staff (nullable. the staff member who received or recorded the money. this is what feeds the staff balance. On a cancellation row it is the ORIGINAL row's staff member, see REVERSAL RULE)
@@ -2045,11 +2074,14 @@ set amount_in_base_currency = original.amount_in_base_currency × -1
 CHECK (
   id_reversed_transaction IS NOT NULL
   OR (type = 'refund' AND amount < 0)
-  OR (type = 'debt' AND amount <> 0)
-  OR (type NOT IN ('refund', 'debt') AND amount > 0)
+  OR (type IN ('debt', 'write_off', 'debt_write_off') AND amount <> 0)
+  OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off') AND amount > 0)
 )
   -- A 'debt' row is positive when a customer takes a debt (close_bill) and negative when a
   -- returned item or a refund takes value off that debt (MONEY BACK, at CORRECTIONS).
+  -- A 'write_off' or 'debt_write_off' row is positive when something is forgiven and
+  -- negative only when MONEY BACK takes that forgiveness back (steps 2 and 3), so a
+  -- forgiven amount is never paid out as money.
 
 CHECK (
   (amount >= 0 AND amount_in_base_currency >= 0)
@@ -6514,7 +6546,8 @@ if v_type IN ('payment','refund','write_off') AND v_amount_inv < 0:
 
 BEFORE INSERT on reservation_transaction,
 if v_type IN ('debt_payment', 'debt_write_off') AND v_amount_base > 0:
-  -- (A cancelled debt_payment or debt_write_off raises what is owed, so it cannot overpay. A
+  -- (A cancelled debt_payment or debt_write_off, and a negative debt_write_off from MONEY
+  --  BACK step 3, raise what is owed, so they cannot overpay. A
   --  cancelled 'debt' lowers it; business_customer.debt can never go below 0, its CHECK.)
 
   -- What the customer owes in total (DEBT RULE), with the customer row locked:
@@ -6771,9 +6804,10 @@ DEBT RULE (closed decision): what a customer owes is their debt rows minus their
     moves and the bill does not change.
   - A returned item or a refund on a bill with a debt first takes its value off the debt: a
     'debt' row with a negative amount (its sum still counts as a 'debt' row above, so it
-    lowers both what the customer owes and the bill's paid); only the rest is given back as
-    money (MONEY BACK, at CORRECTIONS). It never takes off more than the customer still owes,
-    so business_customer.debt never goes below 0.
+    lowers both what the customer owes and the bill's paid); what was forgiven of that debt
+    is taken back next (a negative 'debt_write_off' with a negative 'debt' row); only the
+    rest is given back as money (MONEY BACK, at CORRECTIONS). It never takes off more than
+    the customer still owes, so business_customer.debt never goes below 0.
   Example: Ahmed's bill 12 ends with a 30,000 debt; he pays 10,000 on Monday and 20,000 on
   Friday: 30,000 - 10,000 - 20,000 = 0, so he owes nothing.
   (Replaced: a write-off cancelled the debt row and entered it again lower, with a
