@@ -348,7 +348,9 @@ WRITE-FLOW RULE:
     - The one kind of value that is not from the user: what the business's own server reads
       from the cloud for a step the local database cannot read (approve_online_order gets the
       pending lines this way, CUSTOMER ID RULE). The tablet sends only the order and the lines
-      it unticked; the server, never the app, supplies those values.
+      it unticked; the server, never the app, supplies those values. The database enforces it:
+      no login can call approve_online_order or fn_place_order_line with values of its own
+      (approve_online_order, WHO MAY CALL IT).
     Why: every extra input is something a changed app or a wrong tap can fake. Example: if an
     order took the price, a 15,000 IQD grill could be billed at 1,000; if it took the batch,
     a waiter could sell from the newest batch and leave the older one to expire; if a payment took the staff member, a cashier could put
@@ -744,9 +746,27 @@ WRITE-FLOW RULE:
                               plates at 4,000 costing 1,500 each would show 200,000 profit, not
                               125,000).
                               product.item_left is updated by trigger, not by the function.
+                              TWO ENTRY POINTS (closed decision): the sale logic in this entry is
+                              ONE internal function, fn_place_order_line(p_id_reservation,
+                              p_id_product, p_quantity, p_note, p_id_reservation_order_pending,
+                              p_id_customer, p_id_reservation_gift_receiver), never granted to any
+                              login (RPC ONLY RULE).
+                                - place_order_line(p_id_reservation, p_id_product, p_quantity,
+                                  p_note) is the one function staff call to add a dish. It calls
+                                  fn_place_order_line with the last three empty.
+                                - Only approve_online_order calls fn_place_order_line with them.
+                              In this document "place_order_line" means this sale logic, whichever
+                              of the two runs it.
+                              Why: the database cannot tell who called a function, so an input
+                              meant only for the approval could be filled in by any waiter.
+                              Example: Omar adds a coffee with p_id_reservation_order_pending 500
+                              and p_id_customer = Sara; the bill says Sara ordered it from her
+                              phone, and when Sara's real app order 500 is approved it counts as
+                              "already on a bill", is marked approved and is never cooked.
+                              (Replaced: place_order_line itself took the three values.)
                               When called by approve_online_order (a line approved from the
-                              customer app): it receives every value as an input and never reads
-                              a CLOUD ONLY table:
+                              customer app): fn_place_order_line receives every value as an input
+                              and never reads a CLOUD ONLY table:
                                 p_id_reservation (the bill; for online orders always given by
                                 approve_online_order), p_id_product, p_quantity, p_note,
                                 p_id_reservation_order_pending, p_id_customer,
@@ -782,7 +802,9 @@ WRITE-FLOW RULE:
                               the discharged check because the line is already on the bill; a
                               retry after the bill was closed must still succeed so the cloud
                               status can be set to 'approved'.
-                              When called by staff directly: sets id_staff, id_customer stays NULL.
+                              Called through place_order_line (staff adding a dish): sets
+                              id_staff; id_customer, id_reservation_order_pending and
+                              id_reservation_gift_receiver stay NULL.
                               HARD FAIL on insufficient stock: if the sum of available item_left
                               across the product's batches (expired ones included), counted as
                               COALESCE(SUM(item_left), 0) so a product with no stock left is 0,
@@ -806,6 +828,35 @@ WRITE-FLOW RULE:
                               customer_location do not exist (CLOUD ONLY, CUSTOMER ID RULE); a
                               lookup would find nothing and every online order would fail. The
                               same inputs are used in cloud mode, so there is one code path.
+                              WHO MAY CALL IT (closed decision): no login calls it directly; its
+                              inputs come only from the business's real pending rows.
+                                - Hybrid: the local server calls it itself, right after reading
+                                  the order from the cloud ("Approval order", step 0). It is not
+                                  on the local server's RPC allow-list, so a tablet can never
+                                  send it values.
+                                - Cloud: it is not granted to any login (the cloud migration that
+                                  creates approve_online_order_cloud takes EXECUTE on it away
+                                  from the login roles on the cloud). Staff call the cloud-only
+                                  approve_online_order_cloud(p_order_group, p_rejected), where
+                                  p_rejected = the unticked lines, each with its reason. In ONE
+                                  transaction it: locks this business's pending rows of
+                                  p_order_group FOR UPDATE (the business from the login); refuses
+                                  with ORDER_NOT_PENDING and saves nothing if one of them is no
+                                  longer 'pending' (the customer cancelled it, another waiter
+                                  handled it), or is a gift wish with no gifter; calls
+                                  approve_online_order with the rows' own values; then sets the
+                                  approved rows 'approved' (id_staff_approved = the login's staff,
+                                  approved_at = now()) and the unticked rows 'rejected' with
+                                  their reason ("Approval order", step 2). If every line is
+                                  unticked, it only rejects them.
+                                  Why one transaction: in cloud mode both steps are on the same
+                                  database, so the status can never be lost between them, and no
+                                  repair is needed there.
+                              Why: the same reason as fn_place_order_line. A waiter calling it
+                              directly could put any customer, bill, address or app-order number
+                              on a bill. Example: a fake delivery order with Sara as the customer
+                              sends her "your order is ready" for food she never ordered.
+                              (Replaced: in cloud mode staff could call it with their own values.)
                               1. RETRY: if a reservation_order already exists whose
                                  id_reservation_order_pending is one of p_lines' pending ids
                                  (the cloud status update failed and staff tapped again), use
@@ -824,10 +875,10 @@ WRITE-FLOW RULE:
                                  / takeaway its customer_order_tracking row (id_customer =
                                  p_id_customer, delivery_phone, delivery_address) plus its first
                                  order_status 'preparing'.
-                              3. LINES: place_order_line once per line, on that bill, in
+                              3. LINES: fn_place_order_line once per line, on that bill, in
                                  pending-id order. A line already on the bill (same
                                  id_reservation_order_pending) is returned as it is and not
-                                 added again (place_order_line's own first check).
+                                 added again (fn_place_order_line's own first check).
                               4. Returns the bill id and the pending ids now on the bill; the
                                  server marks exactly those 'approved' on the cloud.
                               Why one call per order (closed decision): all lines of one checkout
@@ -2242,7 +2293,7 @@ Status rules:
   - Manager approves     → status='approved', id_staff_approved=<staff>, approved_at=now().
                            The whole order (same order_group) is approved at once by
                            approve_online_order, which creates the bill once and calls
-                           place_order_line per line (FEFO/FIFO). Lines staff untick are
+                           fn_place_order_line per line (FEFO/FIFO). Lines staff untick are
                            rejected in the same action.
   - Manager rejects      → status='rejected', id_staff_approved=<staff>, approved_at=now(),
                            rejected_reason required
@@ -2280,7 +2331,8 @@ Approval order (Mode A):
      wait on the internet while holding the business lock (every other cashier
      would wait too), and it would need the cloud password inside the local
      database (SYNC CREDENTIAL RULE).
-     In Mode B the cloud API does the same step, then calls the same function.
+     In Mode B, approve_online_order_cloud does steps 0, 1 and 2 in one transaction on the
+     cloud (approve_online_order, WHO MAY CALL IT), so step 2 can never be lost there.
   1. LOCAL first: approve_online_order puts the approved lines on one bill, each with
      id_reservation_order_pending = its pending row's id.
   2. CLOUD second: set the approved rows to status='approved' and the unticked rows to
@@ -2311,7 +2363,7 @@ Approval order (Mode A):
        - 'approved'  → nothing to do.
        - 'pending'   → step 2 never reached the cloud: it sets 'approved' now (the same
                        conditional UPDATE as step 2), with id_staff_approved = the line's
-                       id_staff (the approver, place_order_line) and approved_at = the
+                       id_staff (the approver, fn_place_order_line) and approved_at = the
                        line's created_at.
        - 'cancelled' or 'rejected' → the cloud and the bill disagree. It does NOT cancel the
                        line by itself (the kitchen may already be cooking it); it shows staff
@@ -2327,8 +2379,9 @@ Approval order (Mode A):
      internet is back and the check shows staff the alert, before a driver takes a pizza
      nobody wants. If the internet had come back before she cancelled, the check would have
      set 'approved' at once and her Cancel button would be gone.
-     It uses only fields that exist; no new table or field. In Mode B the cloud API runs the
-     same check for cloud-mode businesses whenever its step 2 failed.
+     It uses only fields that exist; no new table or field. Mode B needs no such check:
+     approve_online_order_cloud sets the status in the same transaction as the bill lines.
+     (Replaced: in Mode B the cloud API ran the same check whenever its step 2 failed.)
 On reject: the local server first checks that none of the order's pending ids is already on
   a bill (reservation_order.id_reservation_order_pending). If one is, the reject is refused
   and the waiter sees "already approved, it is on bill #<id>". Otherwise nothing is inserted
@@ -2416,7 +2469,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
        - already on the bill (a reservation_order row of this business has
          id_reservation_order_pending = it): the local server approved it but step 2 of the
          approval never reached the cloud → status 'approved', id_staff_approved = that
-         line's id_staff (the staff member who approved it, place_order_line), approved_at = that line's created_at (the same result as the
+         line's id_staff (the staff member who approved it, fn_place_order_line), approved_at = that line's created_at (the same result as the
          APPROVAL CHECK, which only looks at open bills);
        - not on the bill → status 'expired'. The customer's app shows "Not served: the
          table's bill was closed first", and it leaves the staff's waiting list.
@@ -2459,7 +2512,7 @@ reservation_order:
 -note
 -customer_number (give number to customer, to know which one what they order without asking about their name, this will help to split the bill)
 -id_staff (nullable. the staff member who added this order; for a line from the app, the
-           staff member who approved it (place_order_line).)
+           staff member who approved it (fn_place_order_line).)
 -id_customer (uuid, nullable. Customer.id of the registered customer who ordered from the app. NO FOREIGN KEY, see CUSTOMER ID RULE.)
   -- Nullable: lines added by staff have no customer; only lines approved from the app have one (together with id_staff, the approver).
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
@@ -4706,7 +4759,9 @@ ERROR LAYERS RULE (closed decision):
   ORDER_NOT_READY (close_bill on a takeaway or delivery order still 'preparing'),
   LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
   cancelled, REQUEST VALIDATION RULE), CUSTOMER_INACTIVE (a debt on an inactive or removed
-  customer), CUSTOMER_HAS_DEBT (removing a customer who still owes), NOT_FOUND (an
+  customer), CUSTOMER_HAS_DEBT (removing a customer who still owes), ORDER_NOT_PENDING
+  (approve_online_order_cloud: a line of the order is no longer waiting, or a gift wish has no
+  gifter), NOT_FOUND (an
   id the caller sent is not in the caller's business, BUSINESS ISOLATION RULE). A new
   guard adds its code here in the same change. Other guards in this document that do not
   show a DETAIL code yet (e.g. insufficient funds, batch would go negative, append-only)

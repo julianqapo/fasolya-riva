@@ -310,7 +310,11 @@ hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH FROM CLOUD TO H
 
 - Customers always write to the cloud. Their orders go into `reservation_order_pending`, and staff
   approve them: one tap approves the whole order, through `approve_online_order` (one bill per
-  order, one transaction), which calls `place_order_line` for each line.
+  order, one transaction), which puts each line on the bill with the same sale logic as
+  `place_order_line`. No login calls `approve_online_order` with values of its own: in hybrid the
+  local server calls it after reading the order from the cloud, and in cloud mode staff call
+  `approve_online_order_cloud`, which reads the order itself (design notes: WHO MAY CALL IT).
+  Why: a waiter who could send those values could put a dish on a bill in any customer's name.
 - This table exists **only on the cloud**: the local server has no such table, and it is never
   synced. The local server watches it through Realtime and, after a reconnect, re-fetches it to learn
   which orders were accepted or rejected. Why: one writer per table, so it can never conflict.
