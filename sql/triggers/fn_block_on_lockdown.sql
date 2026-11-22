@@ -14,7 +14,6 @@
 CREATE FUNCTION public.fn_block_on_lockdown()
 RETURNS trigger
 LANGUAGE plpgsql
-SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

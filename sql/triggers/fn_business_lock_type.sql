@@ -12,7 +12,6 @@
 CREATE FUNCTION public.fn_business_lock_type()
 RETURNS trigger
 LANGUAGE plpgsql
-SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

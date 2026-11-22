@@ -12,7 +12,6 @@
 CREATE FUNCTION public.fn_currency_create_summaries()
 RETURNS trigger
 LANGUAGE plpgsql
-SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

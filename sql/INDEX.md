@@ -170,6 +170,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [refund_bill](rpc/refund_bill.sql) — [K] money back on a closed bill with no item coming back (a complaint): raises the bill's discount by the amount (a percent discount is first turned into the amount it took off), then gives the same amount back as MONEY BACK says
 - [return_items](rpc/return_items.sql) — [K] a customer brings items back (above all a shop's return the next day)
 - [correct_transaction](rpc/correct_transaction.sql) — [K] fixes a bill money row saved with the wrong method (payment, refund, debt payment, tip), on the wrong customer (debt, debt payment), or with the wrong currency or amount (payment, refund, debt payment, tip): cancels it and saves a corrected copy (id_corrected_transaction)
+- [approve_online_order](rpc/approve_online_order.sql) — puts one whole app order on one bill (internal; cloud function or the local server's program)
 
 ## Trigger functions (`triggers/`)
 
@@ -204,6 +205,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_invoice_transaction_fill_base](triggers/fn_invoice_transaction_fill_base.sql) — Sets a supplier money row's rate (today's, fn_current_rate), its base amount, and how much of the invoice it settles in the invoice's currency (INVOICE SETTLEMENT RULE), with the rounding cap for the payment that settles the invoice
 - [fn_invoice_transaction_overpay](triggers/fn_invoice_transaction_overpay.sql) — Two guards on supplier money, in the invoice's currency: a row that raises what is paid may not pay more than is left (except a payment before any goods arrived, PAYING A SUPPLIER IN ADVANCE); a row that lowers it may not take paid below 0
 - [fn_invoice_transaction_reverse](triggers/fn_invoice_transaction_reverse.sql) — A cancellation row of a supplier money row copies type, supplier, invoice, currency, rate, method and staff from the original, and every amount × −1 (REVERSAL RULE)
+- [fn_mirror_guard](triggers/fn_mirror_guard.sql) — SYNC LOCK GUARD: the cloud copy of a hybrid business is read-only
 - [fn_order_status_update_cache](triggers/fn_order_status_update_cache.sql) — customer_order_tracking.status is the latest order_status step; this is its one writer
 - [fn_order_status_validate_transition](triggers/fn_order_status_validate_transition.sql) — Only the next valid step of a delivery or takeaway order is accepted (CUSTOMER ORDER TRACKING STATUS RULES): preparing first, then done, then shipping → delivered (delivery) or picked_up (takeaway); cancelled only from preparing or done
 - [fn_product_apply_item_left](triggers/fn_product_apply_item_left.sql) — Keeps product.item_left = the sum of its batches' item_left by adding each batch's change, so it costs the same with 3 batches or 3,000 and a product with no batch stays 0
@@ -263,3 +265,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0017_settings_functions](migrations/0017_settings_functions.sql) — both: products, prices, menus, printers, places, suppliers, currencies, rates, customers, staff, permissions, photos
 - [0018_extensions_execute](migrations/0018_extensions_execute.sql) — both: the function owner may use pgcrypto (password hashes)
 - [0019_money_booking_order_correction_functions](migrations/0019_money_booking_order_correction_functions.sql) — both: expenses, cash, bookings, order steps, kitchen, MONEY BACK and the corrections
+- [0020_mirror_guard_and_approval](migrations/0020_mirror_guard_and_approval.sql) — both: the SYNC LOCK GUARD on every synced table, approve_online_order, the local server program's role

@@ -14,7 +14,6 @@
 CREATE FUNCTION public.fn_raise_immutable()
 RETURNS trigger
 LANGUAGE plpgsql
-SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

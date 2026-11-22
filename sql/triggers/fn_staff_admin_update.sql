@@ -11,7 +11,6 @@
 CREATE FUNCTION public.fn_staff_admin_update()
 RETURNS trigger
 LANGUAGE plpgsql
-SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
