@@ -197,6 +197,21 @@ WRITE-FLOW RULE:
          is named authenticated on both servers (plus anon on the cloud): the local server
          creates it at install and runs every staff request as it, with the staff member's
          claims set by its JWT claims shim, so the same grants work on both.
+         PASSWORD HASH RULE (closed decision): on Staff the login roles get SELECT only on a
+         list of columns that leaves out password_hash (REVOKE SELECT ON staff, then GRANT
+         SELECT (id, id_business, username, ...) ON staff), so no login can ever read a hash.
+         Only the roles that check or set a password read it: the local server's own login
+         check (LOCAL LOGIN RULE), the cloud function that creates Supabase Auth accounts at
+         the switch to cloud (SYNC BARRIER), and the functions that set or change a password.
+         A column added to Staff later is added to that SELECT list in the same migration
+         (a column grant does not cover new columns). The apps name the Staff columns they
+         read; "select=*" is refused.
+         Why: the hash cannot be turned back into the password, but it can be guessed offline
+         as often as one likes, and POS passwords are short PINs. Example: Omar, a waiter,
+         reads the owner's row with GET /rest/v1/staff?select=username,password_hash, tries
+         all 1,000,000 six-digit PINs on his laptop in under an hour, and logs in as the owner
+         with every permission; every refund he makes shows the owner's name. A row-level
+         rule (id_business = the login's business) cannot stop this: it is his own business.
       2. Function rights: EXECUTE is taken from PUBLIC on every function (default privileges
          do the same for new ones) and granted to the login roles only on the functions the
          apps and the local server call. Internal functions are never granted:
@@ -1591,7 +1606,7 @@ Staff:
 -id
 -id_business
 -username (nullable only for the owner row until he sets one. Login is organization_slug + username. Required for every other staff.)
--password_hash (nullable only when username is NULL. bcrypt. NEVER plaintext. Used for POS login. In cloud mode the app signs the staff member in through Supabase Auth with a generated address {username}@{organization_slug}.invalid, which is never shown to staff. In cloud mode, whenever a password is set or changed, password_hash is updated in the same step as the Supabase Auth password.)
+-password_hash (nullable only when username is NULL. bcrypt. NEVER plaintext. NEVER readable by a login (PASSWORD HASH RULE). Used for POS login. In cloud mode the app signs the staff member in through Supabase Auth with a generated address {username}@{organization_slug}.invalid, which is never shown to staff. In cloud mode, whenever a password is set or changed, password_hash is updated in the same step as the Supabase Auth password.)
   -- Why keep password_hash in cloud mode: if the business later switches to hybrid,
   -- the local server checks logins against password_hash (LOCAL LOGIN RULE). If it
   -- were only in Supabase Auth, nobody could log in after the switch.
@@ -4962,7 +4977,7 @@ ERROR LAYERS RULE (closed decision):
     -- INSERT only via registration flow (service role), no app-level policy.
 - Authentication & Claims: The application must inject the authenticated user's tenant ID (`id_business`), role and, for staff, `id_staff` into the session/JWT claims upon login (e.g., accessed via `auth.jwt() ->> 'id_business'`). The functions take the business and the staff member from these claims, never from their inputs (RPC ONLY RULE).
 - Policy Rules:
-    - Tenant Isolation: SELECT policies must strictly enforce that `id_business = (auth.jwt() ->> 'id_business')::bigint`.
+    - Tenant Isolation: SELECT policies must strictly enforce that `id_business = (auth.jwt() ->> 'id_business')::bigint`. A policy limits rows, not columns: columns no login may read are left out by column rights (PASSWORD HASH RULE).
     - No write policies: logins get no INSERT, UPDATE or DELETE policy on any table, because they cannot write tables at all (RPC ONLY RULE). Who may change what is decided by the staff permission check inside each function, never by a policy.
       (Replaced: an older version gave logins INSERT, UPDATE and DELETE policies, so any staff login could change any row of its own business directly, with no function, no permission check and no Log row.)
 - Trigger Bypass: Database triggers and background cron jobs run with security definer privileges (`SECURITY DEFINER`) for reconciliations and snapshot calculations. The job runner calls each job once per business (p_id_business), and each run reads and writes only that business (BUSINESS ISOLATION RULE). These jobs are never granted to logins (RPC ONLY RULE). Why: a staff login that could call reconcile_business_summary with another business's id would make it write to that business.
@@ -5746,6 +5761,8 @@ MODE A — HYBRID (local server is source of truth)
       in this business (is_active = true, is_deleted = false), compare the
       password with password_hash (bcrypt), then issue a token signed with the
       local server's own JWT secret that carries id_business and id_staff.
+      It reads the hash with its own database role, never as a staff login: no
+      login can read password_hash (PASSWORD HASH RULE).
       Why: RLS reads auth.jwt() ->> 'id_business', so the token must carry
       it. Staff created on the local server only ever exist there, so the
       cloud cannot check them.
