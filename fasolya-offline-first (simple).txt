@@ -764,6 +764,24 @@ WRITE-FLOW RULE:
                                 Customers never cancel an approved order themselves: they call
                                 the restaurant. Why: once approved, the kitchen may already be
                                 cooking.
+    set_order_status(id_customer_order_tracking, status)
+                              → staff tap a delivery or takeaway order's next step: 'done',
+                                'shipping', 'delivered' or 'picked_up'. Inserts one order_status
+                                row; trg_order_status_validate_transition locks the tracking row
+                                and refuses a step that is not the next one
+                                (STATUS_ALREADY_CHANGED). Refused with STATUS_NOT_ALLOWED,
+                                nothing saved, for 'preparing' (only approval sets it) and
+                                'cancelled' (only cancel_online_order sets it). Staff permission,
+                                Log row; 'done' sends the customer's push (CLAUDE.md section 8).
+                                close_bill also moves an order to 'picked_up' or 'delivered'
+                                itself (close_bill step 3b).
+                                Why 'cancelled' is refused here: cancel_online_order refuses
+                                while the customer has paid, takes the food off the bill, puts
+                                the stock back and closes the bill. Example: Sara's pizza
+                                (15,000, paid by card in advance) is 'preparing'; a waiter taps
+                                "Cancelled" through a general status function; Sara's app says
+                                cancelled while her 15,000 stays unrefunded, the pizza stays
+                                billed and the stock stays taken.
     place_order_line        → FIRST: lock the parent Reservation (SELECT ... FOR UPDATE,
                               LOCK BEFORE READ: a dish added while the bill is closing must
                               not read "still open"), then check if it has
@@ -5011,6 +5029,8 @@ ERROR LAYERS RULE (closed decision):
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
+  STATUS_NOT_ALLOWED (set_order_status asked for 'preparing' or 'cancelled', which only the
+  approval and cancel_online_order set),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), DEBT_NEEDS_JOIN (a debt on
   an app customer who did not join that bill) and DEBT_NEEDS_INTERNET (hybrid: the bill's joins
   cannot be read from the cloud right now), both DEBT FROM JOIN RULE, EMAIL_NOT_VERIFIED
