@@ -3553,7 +3553,7 @@ product_img:
 -id_business
 -id_product
 -local_path   (varchar, nullable. File path on the local server disk: products/{id_product}/{id}.webp. NULL in cloud mode.)
--cloud_path   (varchar, NOT NULL. Object path in the cloud storage bucket: {id_business}/products/{id_product}/{id}.webp. Built by the app from ids when the row is created, so it is never NULL. It does NOT mean the file has been uploaded; use is_uploaded for that.)
+-cloud_path   (varchar, NOT NULL. Object path in the cloud storage bucket: {id_business}/products/{id_product}/{id}.webp. Built by the database (add_product_image) from the login's business, the product and the new row's own id, never sent by the app, so it is never NULL and always inside this business's folder (PHOTO PATH RULE). It does NOT mean the file has been uploaded; use is_uploaded for that.)
 -is_uploaded  (boolean, NOT NULL, default false. true once the file exists at cloud_path.)
 -is_main
 
@@ -3567,8 +3567,12 @@ IMAGE SYNC RULE (closed decision): image files are not rows and never go through
   - A separate image upload worker on the local server looks for rows where local_path IS NOT NULL AND is_uploaded = false. It uploads the file to cloud_path in the storage bucket, then sets is_uploaded = true. That UPDATE is a normal local write, so the updated row syncs to the cloud through sync_queue.
   - Retries use the same backoff as sync_queue. A failed upload never blocks sync_queue, and sync_queue never blocks uploads.
   - Before saving, the app resizes the image to at most 1280 px on the long side and converts it to WebP (target under 300 KB).
-  - Storage policy: a sync account may write only to paths whose first folder equals the id_business in its JWT.
-  - Cloud mode: the app uploads straight to cloud_path, then saves the row through its function (RPC ONLY RULE) with local_path NULL and is_uploaded = true.
+  - Storage policy: a sync account, and a staff login in cloud mode, may write only to paths whose first folder equals the id_business in its JWT.
+  - PHOTO PATH RULE (closed decision): add_product_image(id_product) saves the row and builds its cloud_path itself; the app never sends a path, and never sends is_uploaded.
+      - Hybrid: the local server stores the file at local_path; the upload worker sets is_uploaded = true after its upload succeeds (above).
+      - Cloud mode: add_product_image saves the row with is_uploaded = false and returns its cloud_path; the app uploads the file there; then mark_product_image_uploaded(id) sets is_uploaded = true only after checking that the file really exists at that path in the storage bucket (otherwise NOT_FOUND, and the placeholder stays).
+      - Deleting a photo in cloud mode deletes the row and the file at its cloud_path, which the database built, so it is always this business's own file.
+    Why: when the app chose the path and the flag, nothing checked them. Example: Omar, a waiter at Adam's café, saves a photo row whose path points into Riva's folder; Adam's menu shows Riva's photo, and deleting that row deletes Riva's burger photo. And an upload that failed but was saved as uploaded shows a broken image instead of the placeholder. (Replaced: the app built cloud_path and sent is_uploaded = true in cloud mode; the app also could not know the row's id before saving it.)
   - Switching modes: hybrid to cloud waits until every image is uploaded (SYNC BARRIER step 2). A new or reinstalled local server downloads the files (LOCAL START RULE step 4).
   - local_path is a local-only detail (the cloud copy may keep an old value or NULL); it is never compared between the two servers.
   - Deleting a product_img row also deletes the file: the local file immediately, and the cloud object at cloud_path (taken from the queued delete payload) by the local worker right after that delete is pushed. The delete of the row itself syncs through sync_queue like any other delete.
