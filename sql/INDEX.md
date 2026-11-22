@@ -218,6 +218,13 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [make_monthly_snapshots](rpc/make_monthly_snapshots.sql) — makes every missing finished month's snapshot
 - [cleanup_request_keys](rpc/cleanup_request_keys.sql) — deletes request keys older than 2 days
 - [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business (MISSED NIGHT RULE)
+- [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers off, queue order)
+- [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows
+- [fn_sync_checksum](rpc/fn_sync_checksum.sql) — the same checksum text on both servers for a business's rows of a synced table
+- [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner pairs the business's one active local server
+- [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
+- [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress
+- [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch
 
 ## Trigger functions (`triggers/`)
 
@@ -319,3 +326,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0022_cloud_read_policies](migrations/0022_cloud_read_policies.sql) — cloud: customers read only their own rows; staff and the local server read what they must
 - [0023_erase_delivery_data](migrations/0023_erase_delivery_data.sql) — both: erase a deleted customer's finished delivery records
 - [0024_nightly_jobs](migrations/0024_nightly_jobs.sql) — both: the full recount, monthly snapshots, cleanup, and the hourly procedure
+- [0025_sync_functions](migrations/0025_sync_functions.sql) — cloud: apply_sync_batch, error-log push, pairing, mode-switch steps
+- [0026_sync_checksum](migrations/0026_sync_checksum.sql) — both: fn_sync_checksum

@@ -1,0 +1,42 @@
+-- switch_step(p_step text) RETURNS jsonb
+--
+-- RUNS ON:   cloud only
+-- PURPOSE:   The cloud side of the mode-switch steps, called by the business's active local server: 'freeze_for_hybrid' (SWITCH FROM
+--            CLOUD TO HYBRID step 2: the cloud stops taking writes, under the business lock), 'hybrid_started' (step 3: the local
+--            server finished its download; the request is cleared), 'finish_to_cloud' (SYNC BARRIER step 4a: the cloud becomes
+--            the source of truth; the request is cleared).
+-- INPUTS:    the step
+-- OUTPUT:    {"sync_type": now}
+-- TABLES:    business, business_sync (update)
+-- LOCKS:     the business lock (fn_server_login)
+-- CHECKS:    the active local server (NO_PERMISSION, SERVER_REPLACED); the matching request in progress (INVALID_VALUE)
+-- CALLED BY: the local server program
+-- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
+--            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted to authenticated; refuses every login that is not the active local server.
+-- ERRORS:    NO_PERMISSION, SERVER_REPLACED, INVALID_VALUE
+
+CREATE FUNCTION public.switch_step(p_step text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE v_biz bigint := public.fn_server_login(); v_req text;
+BEGIN
+  SELECT switch_requested_to INTO v_req FROM public.business_sync WHERE id_business = v_biz;
+  IF p_step = 'freeze_for_hybrid' AND v_req = 'hybrid' THEN
+    UPDATE public.business SET sync_type = 'hybrid' WHERE id = v_biz;
+  ELSIF p_step = 'hybrid_started' AND v_req = 'hybrid' THEN
+    UPDATE public.business_sync SET switch_requested_to = NULL, updated_at = pg_catalog.now() WHERE id_business = v_biz;
+  ELSIF p_step = 'finish_to_cloud' AND v_req = 'cloud' THEN
+    UPDATE public.business SET sync_type = 'cloud' WHERE id = v_biz;
+    UPDATE public.business_sync SET switch_requested_to = NULL, updated_at = pg_catalog.now() WHERE id_business = v_biz;
+  ELSE
+    PERFORM public.fn_raise('INVALID_VALUE', 'this step does not match the switch in progress', 'business_sync', v_biz);
+  END IF;
+  RETURN pg_catalog.jsonb_build_object('sync_type', (SELECT sync_type FROM public.business WHERE id = v_biz));
+END
+$$;
+ALTER FUNCTION public.switch_step(text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.switch_step(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.switch_step(text) TO authenticated;

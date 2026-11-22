@@ -1,0 +1,36 @@
+-- go_back_to_cloud() RETURNS jsonb
+--
+-- RUNS ON:   cloud only
+-- PURPOSE:   GO BACK TO CLOUD: while a switch to hybrid is still in progress, the owner keeps the cloud as the writer: the request and
+--            the server id are cleared (the local server switches itself off at its next call, UNSENT CHANGES screen) and
+--            sync_type is 'cloud' again. The app warns first that orders taken on the local server meanwhile must be entered again.
+-- INPUTS:    see the signature
+-- OUTPUT:    {...}
+-- TABLES:    business_sync, business (update)
+-- LOCKS:     the business lock (fn_staff_login), then the rows
+-- CHECKS:    owner only; a switch to hybrid in progress (INVALID_VALUE)
+-- CALLED BY: settings (owner)
+-- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
+--            staff / customer from the login, never from inputs (RPC ONLY RULE). 
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE
+
+CREATE FUNCTION public.go_back_to_cloud()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
+BEGIN
+  SELECT * INTO l FROM public.fn_staff_login(NULL, true);
+
+  UPDATE public.business_sync SET switch_requested_to = NULL, id_local_server = NULL, updated_at = pg_catalog.now()
+   WHERE id_business = l.o_id_business AND switch_requested_to = 'hybrid';
+  IF NOT FOUND THEN PERFORM public.fn_raise('INVALID_VALUE', 'no switch to hybrid is in progress', 'business_sync', l.o_id_business); END IF;
+  UPDATE public.business SET sync_type = 'cloud' WHERE id = l.o_id_business;
+  RETURN pg_catalog.jsonb_build_object('sync_type', 'cloud');
+END
+$$;
+ALTER FUNCTION public.go_back_to_cloud() OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.go_back_to_cloud() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.go_back_to_cloud() TO authenticated;
