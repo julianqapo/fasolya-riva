@@ -2,12 +2,12 @@
 --
 -- RUNS ON:  both
 -- PURPOSE:  A currency's code and decimal places never change once anything uses it: every amount is stored
---           in its smallest unit, so changing decimals would make $50.00 read $5,000. The base row may
---           be edited only while the business holds nothing but what sign-up made.
+--           in its smallest unit, so changing decimals would make $50.00 read $5,000. The same for the
+--           base row (BASE CURRENCY CHANGE RULE): prices and costs do not block it.
 -- KIND:     GUARD
 -- ATTACHED: trg_currency_lock_fields BEFORE UPDATE ON currency FOR EACH ROW WHEN code or decimal_places change
 -- TABLES:   business, currency (lock), the four money ledgers, invoice, exchange_rate, and through
---           fn_business_has_records every business table (read)
+--           (read)
 -- LOCKS:    the business row FOR UPDATE (BASE CURRENCY LOCK), then this currency row FOR UPDATE
 -- ERRORS:   CURRENCY_LOCKED.
 
@@ -24,8 +24,7 @@ BEGIN
   OR EXISTS (SELECT 1 FROM public.add_take_money WHERE id_business = NEW.id_business AND id_currency = NEW.id)
   OR EXISTS (SELECT 1 FROM public.invoice WHERE id_business = NEW.id_business AND id_currency = NEW.id)
   OR EXISTS (SELECT 1 FROM public.exchange_rate WHERE id_business = NEW.id_business
-               AND NEW.id IN (id_currency_from, id_currency_to))
-  OR (OLD.is_base AND public.fn_business_has_records(NEW.id_business)) THEN
+               AND NEW.id IN (id_currency_from, id_currency_to)) THEN
     PERFORM public.fn_raise('CURRENCY_LOCKED',
       pg_catalog.format('currency %s.%s: code and decimal places cannot change once it is used', NEW.id_business, OLD.code),
       'currency', NEW.id);

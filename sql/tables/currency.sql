@@ -11,8 +11,8 @@
 -- EXISTS ON:     both, synced
 -- PURPOSE:       The currencies one business uses. Each business owns its own rows (two businesses
 --                can both have IQD). Exactly one is the base currency, chosen at sign-up: every
---                price, total, cost and report is counted in it, and it never changes once
---                anything is saved (BASE CURRENCY NEVER CHANGES).
+--                price, total, cost and report is counted in it. Its code and decimals can be
+--                corrected until the first money row uses it (BASE CURRENCY CHANGE RULE).
 -- USED BY:       sign-up (register_business, the base currency); the currency settings page
 --                (add_currency, update_currency, delete_currency); every money row and its
 --                fill_base trigger; fn_current_rate.

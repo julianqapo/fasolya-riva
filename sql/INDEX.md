@@ -96,7 +96,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_request_key_begin](rpc/fn_request_key_begin.sql) — records a tap's request key, or returns the first try's result
 - [fn_request_key_finish](rpc/fn_request_key_finish.sql) — saves a function's result on its request key
 - [fn_bill_open_debt](rpc/fn_bill_open_debt.sql) — what a customer still owes on one bill
-- [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond what sign-up made (base currency lock)
+- [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
 
 ## Trigger functions (`triggers/`)
@@ -118,7 +118,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_currency_base_only_at_signup](triggers/fn_currency_base_only_at_signup.sql) — Only the first currency of a business, saved by register_business, may be the base
 - [fn_currency_create_summaries](triggers/fn_currency_create_summaries.sql) — A new currency gets its drawer row (business_summary) and one zero row per existing supplier (business_supplier_summary), so no total is ever missing for it
 - [fn_currency_guard_delete](triggers/fn_currency_guard_delete.sql) — A currency may be deleted only when it is not the base and all its totals are 0; then its all-zero summary rows go with it (ON DELETE CASCADE)
-- [fn_currency_lock_base](triggers/fn_currency_lock_base.sql) — BASE CURRENCY NEVER CHANGES: the base row always stays the base (is_base never goes false)
+- [fn_currency_lock_base](triggers/fn_currency_lock_base.sql) — BASE CURRENCY CHANGE RULE: the base row always stays the base (is_base never goes false)
 - [fn_currency_lock_fields](triggers/fn_currency_lock_fields.sql) — A currency's code and decimal places never change once anything uses it: every amount is stored in its smallest unit, so changing decimals would make $50.00 read $5,000
 - [fn_exchange_rate_history](triggers/fn_exchange_rate_history.sql) — Every rate set is appended to exchange_rate_history (the audit trail of rates)
 - [fn_expenditure_fill_base](triggers/fn_expenditure_fill_base.sql) — Sets a new expenditure row's rate (today's, fn_current_rate) and base amount; the app never sends them
@@ -182,3 +182,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0008_triggers](migrations/0008_triggers.sql) — both: every trigger function and its triggers (guards and caches)
 - [0009_local_sync_enqueue](migrations/0009_local_sync_enqueue.sql) — local: the sync queue trigger on every synced table
 - [0010_cloud_first_invoice_discount_delete](migrations/0010_cloud_first_invoice_discount_delete.sql) — both: every business starts in cloud mode; an invoice's discount may be removed
+- [0011_base_currency_change_rule](migrations/0011_base_currency_change_rule.sql) — both: the base currency's code and decimals can be corrected until a money row uses it

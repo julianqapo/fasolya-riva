@@ -1,8 +1,8 @@
 -- fn_business_has_records(p_id_business bigint) RETURNS boolean
 --
 -- RUNS ON:   both
--- PURPOSE:   True once a business holds anything beyond what sign-up created (BASE CURRENCY NEVER
---            CHANGES): a second staff row, a second currency or drawer row, or any row of any other
+-- PURPOSE:   True once a business holds anything beyond what sign-up created (the old base
+--            currency lock, replaced by the BASE CURRENCY CHANGE RULE): a second staff row, a second currency or drawer row, or any row of any other
 --            table with an id_business column. The table list is read from the catalog, so a table
 --            added later is covered without editing this function. Left out: what sign-up makes
 --            (business_invoice_counter, business_sync) and the servers' own records
@@ -12,7 +12,8 @@
 -- TABLES:    every public table with an id_business column (read, LIMIT 1 each)
 -- LOCKS:     none itself; its callers hold the business row FOR UPDATE (BASE CURRENCY LOCK).
 -- CHECKS:    none
--- CALLED BY: triggers/fn_currency_lock_fields.sql (editing the base row's code or decimals).
+-- CALLED BY: nothing since 2026-11-22: the BASE CURRENCY CHANGE RULE now locks the base only on
+--            money rows (migration 0011). Kept, because schema changes are additive only.
 -- ACCESS:    internal. SET search_path = ''.
 -- ERRORS:    none.
 

@@ -1513,10 +1513,10 @@ from the address, never from an input (CLAUDE.md section 1).
      report. Even if you only ever use one currency, you must choose it now. Every sale,
      payment and cost is saved in this currency; if you later accept another currency (for
      example US dollars), the app converts it into your base currency, so all your numbers
-     always add up. You cannot change it once you have saved anything in your business (a
-     product, a table, a staff member, a price, a sale…), because all your numbers are saved
-     in it (BASE CURRENCY NEVER CHANGES, trg_currency_lock_base). Choose the currency you keep your
-     accounts in."
+     always add up. You can correct it until your first payment, invoice or exchange rate is
+     saved; after that it can never change, because all your money is counted in it (BASE
+     CURRENCY CHANGE RULE). If you correct it after entering prices, enter your prices again:
+     they are saved as numbers in this currency. Choose the currency you keep your accounts in."
   (The text goes into the sign-up page's four translation files and its help entry.)
   Why inside sign-up, not a page after it: if the business were created first and the currency
   asked for later, an owner who closed the browser in between would have a business with no
@@ -4956,52 +4956,29 @@ Triggers:
 
   trg_currency_lock_base (BEFORE UPDATE OF is_base)
     WHEN (OLD.is_base IS DISTINCT FROM NEW.is_base)
-    BASE CURRENCY NEVER CHANGES (closed decision, strict): the base currency can change only
-    while the business holds nothing but what sign-up created (the Business row, the owner's
-    Staff row, the base currency, its business_summary row, business_invoice_counter,
-    business_sync) plus the server's own daily_job_run row. One record of any other kind
-    (a product, a table, a menu, a staff member, a supplier, a second currency, a price, a
-    rate, a booking, a Log row, an invoice, a sale) locks it for good.
+    The base row always stays the base: is_base never changes on any row (a currency switched to
+    "not base" leaves the business with no base, and every payment, cost and invoice fails).
     PERFORM 1 FROM Business WHERE id = NEW.id_business FOR UPDATE;      -- BASE CURRENCY LOCK
-    IF OLD.is_base = true AND NEW.is_base = false THEN
-      RAISE EXCEPTION 'business % must keep its base currency', NEW.id_business
-        USING ERRCODE = 'check_violation',
-              DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
-    END IF;
-    -- The base row is always the base. While nothing is saved yet, the owner changes the
-    -- base by editing that row's code and decimal places (trg_currency_lock_fields), never
-    -- by moving is_base to another row. Why: a currency switched to "not base" leaves the
-    -- business with no base, and every payment, cost and invoice fails.
-    IF (SELECT COUNT(*) FROM Staff            WHERE id_business = NEW.id_business) > 1
-    OR (SELECT COUNT(*) FROM currency         WHERE id_business = NEW.id_business) > 1
-    OR (SELECT COUNT(*) FROM business_summary WHERE id_business = NEW.id_business) > 1
-    OR any row of this business exists in ANY other table that has an id_business column
-       (the list is read from the catalog, information_schema.columns, so a table added
-       later is covered without editing this trigger), except business_invoice_counter,
-       business_sync, daily_job_run and system_error_log (the developer's log, which no
-       business action writes)
-    THEN
-      RAISE EXCEPTION 'the base currency of business % cannot change once anything has been saved',
-        NEW.id_business
-        USING ERRCODE = 'check_violation',
-              DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
-    END IF;
-    -- Safe against a write at the same second: changing the currency is a write, so it
-    -- runs fn_block_on_lockdown first and holds the business lock until commit; every
-    -- other write of this business waits for it (LOCK BEFORE READ). The Business row lock
-    -- FOR UPDATE also conflicts with the FOR KEY SHARE every money insert takes.
-    -- Why every record, not only money: every _base column (payments, costs, invoice
-    -- totals, summaries) holds the base currency of the moment it was saved, and so does
-    -- every stored rate (invoice.exchange_rate, exchange_rate.rate) and price. If base
-    -- changed from IQD to USD, old rows would still hold IQD numbers but be read as USD.
-    -- Examples: the burger's price is 15,000 (IQD); after a switch to USD the same 15000
-    -- means 15000 cents, so the burger would cost $150. An empty USD invoice saved with
-    -- invoice.exchange_rate 1,310 (IQD per USD) would, in a USD base, convert its first
-    -- $100 batch to cost_base $131,000. A list of "money tables" always misses one (it once
-    -- missed invoices), so the rule is simply: nothing but sign-up may exist.
-    -- (Replaced: the check listed only the four ledgers, batches, prices, prep costs, order
-    -- lines and bill discounts, so a base change was still allowed with an invoice or a
-    -- rate saved.)
+    RAISE EXCEPTION 'business % : which currency is the base can never change', NEW.id_business
+      USING ERRCODE = 'check_violation',
+            DETAIL  = json_build_object('code','BASE_CURRENCY_LOCKED','table','currency','id',NEW.id)::text;
+    BASE CURRENCY CHANGE RULE (closed decision, owner's decision 2026-11-22): the owner corrects a
+    wrong base currency by editing the base row's code and decimal places (trg_currency_lock_fields),
+    and that is allowed exactly like for any other currency: as long as no money row uses it, i.e.
+    no payment (reservation_transaction), supplier payment (invoice_transaction), expense, cash in /
+    out (add_take_money), invoice and exchange rate is saved in or to it. From the first one on, it
+    can never change.
+      Prices, prep costs and in-house batch costs do NOT block it: they are plain numbers in the base
+      currency, so after a correction the owner must enter them again. The currency screen says so
+      before saving: "Your prices and costs stay the same numbers. 15,000 IQD becomes 15,000 cents =
+      $150.00. Check and correct your prices after this change."
+      Example: Riva sets up her menu in IQD (burger 15,000), then sees she meant USD. No payment,
+      invoice or rate exists yet, so she corrects the base to USD (2 decimal places); the burger now
+      reads $150.00 and she sets it to $11.50 before opening.
+      Why money rows lock it: each holds amounts and rates counted in the base of the moment it was
+      saved. Example: a $50 payment saved as 65,500 IQD would read as $655.00 after the change.
+      (Replaced: BASE CURRENCY NEVER CHANGES, which locked the base as soon as anything at all was
+      saved: a product, a table, a staff member, a Log row.)
 
   trg_currency_lock_fields (BEFORE UPDATE ON currency)
     Fires: WHEN (OLD.code IS DISTINCT FROM NEW.code OR OLD.decimal_places IS DISTINCT FROM NEW.decimal_places)
@@ -5015,7 +4992,6 @@ Triggers:
     OR EXISTS (SELECT 1 FROM Invoice                 WHERE id_business = NEW.id_business AND id_currency = NEW.id)
     OR EXISTS (SELECT 1 FROM exchange_rate           WHERE id_business = NEW.id_business
                                                        AND NEW.id IN (id_currency_from, id_currency_to))
-    OR (OLD.is_base AND (the base lock's list above has any row))
     THEN
       RAISE EXCEPTION 'currency %.%: code and decimal places cannot change once it is used',
         NEW.id_business, NEW.code
@@ -5208,8 +5184,8 @@ ERROR LAYERS RULE (closed decision):
   cost below 0: set_product_price, receive_stock), STAFF_INACTIVE (a suspended
   or removed staff member, or a switched-off permission, STAFF STILL ACTIVE RULE), NOT_SEATED (checkout_order:
   an on-site order from a customer with no open join at this business, CHECKOUT RULE),
-  BASE_CURRENCY_LOCKED (the base currency cannot change once anything is saved, and it stays
-  the base row, BASE CURRENCY NEVER CHANGES), BASE_CURRENCY_DELETE (the base currency can
+  BASE_CURRENCY_LOCKED (the base row always stays the base, and only the first currency is the
+  base, BASE CURRENCY CHANGE RULE), BASE_CURRENCY_DELETE (the base currency can
   never be deleted, trg_currency_guard_delete), RATE_MISSING (no
   exchange rate is set for the payment's currency, EXCHANGE RATE RULE), SERVER_REPLACED
   (a local server that is no longer the business's active one, ONE ACTIVE SERVER RULE),
