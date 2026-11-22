@@ -112,6 +112,18 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [cancel_transaction](rpc/cancel_transaction.sql) — cancels a bill's money row (and a payment's change)
 - [record_debt_payment](rpc/record_debt_payment.sql) — [K] a customer pays back the debt of one bill
 - [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
+- [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
+- [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house
+- [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or cost and everything that came from it
+- [delete_unused_batch](rpc/delete_unused_batch.sql) — deletes a batch nothing was taken from
+- [record_invoice_payment](rpc/record_invoice_payment.sql) — [K] pays a supplier, records a supplier refund or write-off
+- [cancel_invoice_transaction](rpc/cancel_invoice_transaction.sql) — cancels a supplier money row
+- [fn_record_movement](rpc/fn_record_movement.sql) — shared body of the four stock-out functions
+- [record_damage](rpc/record_damage.sql) — [K] stock broken or lost, on the batch staff chose
+- [record_write_off](rpc/record_write_off.sql) — [K] stock expired or thrown away
+- [record_consumption](rpc/record_consumption.sql) — [K] stock used up while cooking (end-of-day estimate)
+- [record_return_to_supplier](rpc/record_return_to_supplier.sql) — [K] stock given back to the supplier (lowers that invoice)
+- [cancel_movement](rpc/cancel_movement.sql) — undoes a damage, write-off, consumption or return
 
 ## Trigger functions (`triggers/`)
 
@@ -201,3 +213,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0013_staff_read_policies](migrations/0013_staff_read_policies.sql) — both: staff read only their own business, while active; no write policies
 - [0014_trigger_functions_security_definer](migrations/0014_trigger_functions_security_definer.sql) — both: every trigger function runs with its owner's rights
 - [0015_trigger_functions_security_definer_local](migrations/0015_trigger_functions_security_definer_local.sql) — local: the same for the sync queue trigger
+- [0016_stock_and_supplier_functions](migrations/0016_stock_and_supplier_functions.sql) — both: invoices, supplier payments, batches, stock out and its undo

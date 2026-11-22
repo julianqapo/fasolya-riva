@@ -1,0 +1,37 @@
+-- delete_unused_batch(p_id_product_finish bigint) RETURNS jsonb
+--
+-- RUNS ON:   both
+-- PURPOSE:   Deletes a batch nothing was taken from (a typing mistake: wrong product or invoice). Stock and the
+--            invoice go back by trigger. A batch with any movement is history and is refused.
+-- INPUTS:    the batch
+-- OUTPUT:    {"deleted": true}
+-- TABLES:    product_finish (delete), log
+-- LOCKS:     business lock and staff row; the batch FOR UPDATE
+-- CHECKS:    permission 'receive_stock'; batch in this business (NOT_FOUND); no movement (BATCH_HAS_MOVEMENTS, by trigger)
+-- CALLED BY: stock page
+-- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
+--            staff / customer from the login, never from inputs (RPC ONLY RULE). 
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, BATCH_HAS_MOVEMENTS
+
+CREATE FUNCTION public.delete_unused_batch(p_id_product_finish bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE l record; b public.product_finish%ROWTYPE;
+BEGIN
+  SELECT * INTO l FROM public.fn_staff_login('receive_stock');
+  SELECT * INTO b FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish FOR UPDATE;
+  IF NOT FOUND THEN
+    PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('batch %s not found', p_id_product_finish), 'product_finish', p_id_product_finish);
+  END IF;
+  DELETE FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish;
+  PERFORM public.fn_log(l.o_id_business, 'product_finish', p_id_product_finish, 'delete', pg_catalog.jsonb_build_object(
+    'id_product', b.id_product, 'quantity', b.quantity, 'cost', b.cost, 'id_invoice', b.id_invoice), l.o_id_staff, NULL);
+  RETURN pg_catalog.jsonb_build_object('deleted', true);
+END
+$$;
+ALTER FUNCTION public.delete_unused_batch(bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.delete_unused_batch(bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_unused_batch(bigint) TO authenticated;
