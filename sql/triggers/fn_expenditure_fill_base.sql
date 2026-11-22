@@ -11,6 +11,7 @@
 CREATE FUNCTION public.fn_expenditure_fill_base()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE v_pay_dec integer; v_base_dec integer;

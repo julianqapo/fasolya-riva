@@ -15,6 +15,7 @@
 CREATE FUNCTION public.fn_invoice_transaction_overpay()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE

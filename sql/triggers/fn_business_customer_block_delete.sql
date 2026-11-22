@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_business_customer_block_delete()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

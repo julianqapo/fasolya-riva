@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_invoice_recompute_amount_paid()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE i public.invoice%ROWTYPE; v_paid bigint; v_inv_dec integer; v_base_dec integer;

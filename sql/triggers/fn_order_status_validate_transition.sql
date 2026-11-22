@@ -13,6 +13,7 @@
 CREATE FUNCTION public.fn_order_status_validate_transition()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE v_curr public.order_step; v_type public.order_type;

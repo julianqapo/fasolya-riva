@@ -13,6 +13,7 @@
 CREATE FUNCTION public.fn_currency_guard_delete()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

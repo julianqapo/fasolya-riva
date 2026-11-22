@@ -1,0 +1,67 @@
+-- cancel_transaction(p_id_transaction bigint, p_note text DEFAULT NULL) RETURNS jsonb
+--
+-- RUNS ON:   both
+-- PURPOSE:   Cancels one money row of a bill with a reversal row (REVERSAL RULE: currency, method and staff
+--            come from the original). A payment's change rows are cancelled with it; a change row is never
+--            cancelled on its own. On a closed bill a cancelled payment fails at the end (BILL_CLOSED):
+--            a closed bill changes only through the corrections.
+-- INPUTS:    the money row; a note
+-- OUTPUT:    {"cancelled": [ids of the reversal rows]}
+-- TABLES:    reservation (lock), reservation_transaction (read, insert), log
+-- LOCKS:     business lock and staff row; the bill FOR UPDATE
+-- CHECKS:    permission 'cancel_payment'; the row is in this business (NOT_FOUND), not itself a cancellation
+--            (ALREADY_A_REVERSAL), not already cancelled (ALREADY_CANCELLED), not a change row (CHANGE_LINKED)
+-- CALLED BY: bill screen
+-- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
+--            staff / customer from the login, never from inputs (RPC ONLY RULE). Not keyed: a second cancel finds the row cancelled.
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, ALREADY_A_REVERSAL, ALREADY_CANCELLED, CHANGE_LINKED, BILL_CLOSED,
+--            REFUND_TOO_BIG, INSUFFICIENT_FUNDS
+
+CREATE FUNCTION public.cancel_transaction(p_id_transaction bigint, p_note text DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE l record; o public.reservation_transaction%ROWTYPE; v_ids jsonb := '[]'::jsonb; v_id bigint; ch record;
+BEGIN
+  SELECT * INTO l FROM public.fn_staff_login('cancel_payment');
+  SELECT * INTO o FROM public.reservation_transaction WHERE id_business = l.o_id_business AND id = p_id_transaction;
+  IF NOT FOUND THEN
+    PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('payment %s not found', p_id_transaction), 'reservation_transaction', p_id_transaction);
+  END IF;
+  PERFORM 1 FROM public.reservation WHERE id_business = l.o_id_business AND id = o.id_reservation FOR UPDATE;
+  IF o.id_reversed_transaction IS NOT NULL THEN
+    PERFORM public.fn_raise('ALREADY_A_REVERSAL', 'this row is itself a cancellation', 'reservation_transaction', o.id);
+  END IF;
+  IF o.is_change THEN
+    PERFORM public.fn_raise('CHANGE_LINKED', 'change is cancelled only with its payment', 'reservation_transaction', o.id);
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.reservation_transaction WHERE id_business = l.o_id_business AND id_reversed_transaction = o.id) THEN
+    PERFORM public.fn_raise('ALREADY_CANCELLED', 'this row is already cancelled', 'reservation_transaction', o.id);
+  END IF;
+  INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount,
+    amount_in_base_currency, id_reversed_transaction, note)
+  VALUES (l.o_id_business, o.id_reservation, o.id_currency, 1, o.type, -o.amount, 0, o.id, p_note)
+  RETURNING id INTO v_id;
+  v_ids := v_ids || pg_catalog.to_jsonb(v_id);
+  FOR ch IN SELECT c.* FROM public.reservation_transaction c
+             WHERE c.id_business = l.o_id_business AND c.id_payment_transaction = o.id AND c.is_change
+               AND c.id_reversed_transaction IS NULL
+               AND NOT EXISTS (SELECT 1 FROM public.reservation_transaction x
+                                WHERE x.id_business = c.id_business AND x.id_reversed_transaction = c.id)
+  LOOP
+    INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount,
+      amount_in_base_currency, id_reversed_transaction, note)
+    VALUES (l.o_id_business, ch.id_reservation, ch.id_currency, 1, ch.type, -ch.amount, 0, ch.id, p_note)
+    RETURNING id INTO v_id;
+    v_ids := v_ids || pg_catalog.to_jsonb(v_id);
+  END LOOP;
+  PERFORM public.fn_log(l.o_id_business, 'reservation_transaction', o.id, 'insert',
+    pg_catalog.jsonb_build_object('cancelled', v_ids, 'note', p_note), l.o_id_staff, NULL);
+  RETURN pg_catalog.jsonb_build_object('cancelled', v_ids);
+END
+$$;
+ALTER FUNCTION public.cancel_transaction(bigint, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.cancel_transaction(bigint, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.cancel_transaction(bigint, text) TO authenticated;

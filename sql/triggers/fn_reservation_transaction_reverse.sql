@@ -13,6 +13,7 @@
 CREATE FUNCTION public.fn_reservation_transaction_reverse()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE o public.reservation_transaction%ROWTYPE;

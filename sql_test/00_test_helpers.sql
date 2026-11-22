@@ -1,0 +1,42 @@
+-- sql_test/00_test_helpers.sql — helpers for the test files (test schema only; never in a migration).
+-- Part of: database tests (CLAUDE.md, Build order step 1).
+--   test.login(business, staff)   act as that staff member's login (JWT claims), then SET ROLE authenticated
+--   test.customer(uuid)           act as a customer login
+--   test.expect_error(sql, code)  the SQL must fail with that DETAIL code (or SQLSTATE); deferred checks
+--                                 are forced inside, so a closed-bill imbalance is caught here too
+--   test.eq(actual, expected, label)  fail unless equal
+CREATE SCHEMA test;
+GRANT USAGE ON SCHEMA test TO PUBLIC;
+
+CREATE FUNCTION test.login(p_id_business bigint, p_id_staff bigint) RETURNS void LANGUAGE sql AS $$
+  SELECT set_config('request.jwt.claims', json_build_object('id_business', p_id_business, 'id_staff', p_id_staff,
+         'sub', gen_random_uuid())::text, false);
+$$;
+CREATE FUNCTION test.customer(p_id uuid) RETURNS void LANGUAGE sql AS $$
+  SELECT set_config('request.jwt.claims', json_build_object('sub', p_id, 'email', 'c@test.io')::text, false);
+$$;
+CREATE FUNCTION test.expect_error(p_sql text, p_code text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE v_detail text; v_state text; v_msg text;
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+    SET CONSTRAINTS ALL IMMEDIATE;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL, v_state = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
+    SET CONSTRAINTS ALL DEFERRED;
+    IF v_state = p_code OR (v_detail LIKE '{%' AND v_detail::jsonb ->> 'code' = p_code) THEN
+      RAISE NOTICE 'ok  refused (%): %', p_code, left(regexp_replace(p_sql, '\s+', ' ', 'g'), 90);
+      RETURN;
+    END IF;
+    RAISE EXCEPTION 'FAIL expected % but got % % (%): %', p_code, v_state, v_detail, v_msg, p_sql;
+  END;
+  RAISE EXCEPTION 'FAIL expected % but it succeeded: %', p_code, p_sql;
+END $$;
+CREATE FUNCTION test.eq(p_actual anyelement, p_expected anyelement, p_label text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF p_actual IS DISTINCT FROM p_expected THEN
+    RAISE EXCEPTION 'FAIL %: expected %, got %', p_label, p_expected, p_actual;
+  END IF;
+  RAISE NOTICE 'ok  %: %', p_label, p_actual;
+END $$;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA test TO PUBLIC;

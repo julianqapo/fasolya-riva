@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_staff_admin_insert()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

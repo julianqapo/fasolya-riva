@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_expenditure_reverse()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE o public.expenditure%ROWTYPE;

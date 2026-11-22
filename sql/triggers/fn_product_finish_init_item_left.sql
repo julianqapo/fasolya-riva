@@ -15,6 +15,7 @@
 CREATE FUNCTION public.fn_product_finish_init_item_left()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

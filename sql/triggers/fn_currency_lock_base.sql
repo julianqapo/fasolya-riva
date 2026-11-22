@@ -1,7 +1,7 @@
 -- fn_currency_lock_base() RETURNS trigger
 --
 -- RUNS ON:  both
--- PURPOSE:  BASE CURRENCY CHANGE RULE: the base row always stays the base (is_base never goes false).
+-- PURPOSE:  BASE CURRENCY NEVER CHANGES: the base row always stays the base (is_base never goes false).
 --           Changing which code the base is happens only by editing that row while nothing is saved
 --           (fn_currency_lock_fields).
 -- KIND:     GUARD
@@ -13,6 +13,7 @@
 CREATE FUNCTION public.fn_currency_lock_base()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

@@ -5,6 +5,8 @@
 -- RUNS ON:  both | cloud only | local only. A trigger on both never touches a cloud-only
 --           or local-only table (design notes: WHERE EACH TABLE EXISTS).
 -- PURPOSE:  what it does and why it must be a trigger.
+-- ACCESS:   SECURITY DEFINER, owner fasolya_api, SET search_path = '' (a deferred trigger runs after
+--           the calling function has returned, with the login's rights otherwise). Never granted.
 -- KIND:     GUARD (raises on a rule violation) or COMPUTE (only recomputes cached values).
 -- ATTACHED: trg_name ON table_name — BEFORE/AFTER INSERT/UPDATE/DELETE, FOR EACH ROW/STATEMENT.
 -- TABLES:   every table it reads or writes. Every lock, read and write filters by the row's

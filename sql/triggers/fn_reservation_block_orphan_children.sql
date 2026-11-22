@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_reservation_block_orphan_children()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_business_create_owner_staff()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

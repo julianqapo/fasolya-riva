@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_add_take_money_reverse()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE o public.add_take_money%ROWTYPE;

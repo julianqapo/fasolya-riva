@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_invoice_set_is_paid()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

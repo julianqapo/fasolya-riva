@@ -11,6 +11,7 @@
 CREATE FUNCTION public.fn_exchange_rate_history()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

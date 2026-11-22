@@ -13,6 +13,7 @@
 CREATE FUNCTION public.fn_product_apply_item_left()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE

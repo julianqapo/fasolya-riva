@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_business_summary_no_negative_tips()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

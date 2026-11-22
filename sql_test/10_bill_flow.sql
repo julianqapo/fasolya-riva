@@ -1,0 +1,65 @@
+-- sql_test/10_bill_flow.sql — a table's dinner from opening to closing, as Riva's waiter, and the
+-- attacks on it: a retry, another business's ids, a missing permission, a fake price, too little stock,
+-- changes after closing.
+SELECT test.login(1, 1000);
+SET ROLE authenticated;
+
+-- open table 5; a second waiter opening it lands on the same bill
+SELECT (public.open_bill(1000, 'on_site') ->> 'id_reservation')::bigint AS bill \gset
+SELECT test.eq((public.open_bill(1000, 'on_site') ->> 'id_reservation')::bigint, :bill::bigint, 'same open bill for table 5');
+
+-- 9 colas: the batch expiring first (3 at 800) is sold first, the rest from the other batch (FEFO)
+SELECT public.place_order_line('00000000-0000-0000-0000-000000000001', :bill, 1000, 9) ->> 'id_reservation_order' AS line \gset
+SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :bill), 2::bigint, 'line split over two batches');
+SELECT test.eq((SELECT price_buy FROM public.reservation_order WHERE id_business = 1 AND id = :line), 800::bigint, 'parent line from the batch expiring first');
+-- "Try again" with the same key saves nothing twice; the same key with other values is refused
+SELECT test.eq((public.place_order_line('00000000-0000-0000-0000-000000000001', :bill, 1000, 9) ->> 'id_reservation_order'), :'line', 'retry returns the first result');
+SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :bill), 2::bigint, 'retry added nothing');
+SELECT test.expect_error($$SELECT public.place_order_line('00000000-0000-0000-0000-000000000001', $$ || :bill || $$, 1000, 2)$$, 'REQUEST_KEY_REUSED');
+-- a burger made in the kitchen: its cost comes from product_prep
+SELECT public.place_order_line('00000000-0000-0000-0000-000000000002', :bill, 1001, 1);
+SELECT test.eq((SELECT total FROM public.reservation WHERE id_business = 1 AND id = :bill), 28500::bigint, 'bill total 9 x 1,500 + 15,000');
+SELECT test.eq((SELECT profit FROM public.reservation WHERE id_business = 1 AND id = :bill), 28500::bigint - 2400 - 4500 - 5000, 'profit counts each batch''s cost');
+SELECT test.eq((SELECT item_left FROM public.product WHERE id_business = 1 AND id = 1000), 1.000, 'one cola left');
+
+-- attacks
+SELECT test.expect_error($$SELECT public.place_order_line(gen_random_uuid(), $$ || :bill || $$, 1000, 5)$$, 'INSUFFICIENT_STOCK');
+SELECT test.expect_error($$SELECT public.place_order_line(gen_random_uuid(), $$ || :bill || $$, 1000, 1, 'x', 1, 1)$$, '42883');  -- no price input exists
+SELECT test.expect_error($$SELECT public.place_order_line(NULL, $$ || :bill || $$, 1000, 1)$$, 'REQUEST_KEY_MISSING');
+SELECT test.expect_error($$UPDATE public.reservation_order SET price_sell = 0$$, '42501');                -- no login may write a table
+SELECT test.expect_error($$SELECT public.fn_place_order_line(1, 1000, 1, 1000, 1, NULL, NULL, NULL, NULL, NULL)$$, '42501');  -- internal
+
+-- discount, then pay: $10 (13,100 IQD) now, the rest at closing with "keep the change"
+SELECT public.set_discount(:bill, NULL, 'percent', 10);
+SELECT test.eq((SELECT final_total FROM public.reservation WHERE id_business = 1 AND id = :bill), 25650::bigint, 'final total after 10%');
+SELECT public.record_payment(gen_random_uuid(), :bill, 1000, 1001, 'cash');
+SELECT test.eq((SELECT paid FROM public.reservation WHERE id_business = 1 AND id = :bill), 13100::bigint, '$10 counted as 13,100');
+SELECT public.close_bill(gen_random_uuid(), :bill, 'payment', 15000, 1000, 'cash', p_keep_change => true);
+SELECT test.eq((SELECT is_discharged FROM public.reservation WHERE id_business = 1 AND id = :bill), true, 'bill closed');
+SELECT test.eq((SELECT tips FROM public.business_summary WHERE id_business = 1 AND id_currency = 1000), 2450::bigint, 'the rest of 15,000 is the tip');
+SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = 1000), 15000::bigint, 'IQD drawer holds the 15,000 handed over');
+SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = 1001), 1000::bigint, 'USD drawer holds $10');
+
+-- after closing: nothing may be added, cancelled or paid
+SELECT test.expect_error($$SELECT public.place_order_line(gen_random_uuid(), $$ || :bill || $$, 1001, 1)$$, 'BILL_CLOSED');
+SELECT test.expect_error($$SELECT public.cancel_order_line($$ || :line || $$, false)$$, 'BILL_CLOSED');
+SELECT test.expect_error($$SELECT public.record_payment(gen_random_uuid(), $$ || :bill || $$, 100, 1000, 'cash')$$, 'BILL_CLOSED');
+SELECT test.expect_error($$SELECT public.remove_discount($$ || :bill || $$, NULL)$$, 'BILL_CLOSED');
+
+-- business isolation: Adam's waiter has the same staff id and sees the same bill number, but it is not his
+RESET ROLE;
+SELECT test.login(2, 1000);
+SET ROLE authenticated;
+SELECT test.expect_error($$SELECT public.place_order_line(gen_random_uuid(), $$ || :bill || $$, 1000, 1)$$, 'NOT_FOUND');
+SELECT test.expect_error($$SELECT public.cancel_order_line($$ || :line || $$, false)$$, 'NOT_FOUND');
+-- permission: Adam's waiter may not take payments
+SELECT (public.open_bill(1000, 'on_site') ->> 'id_reservation')::bigint AS bill2 \gset
+SELECT test.expect_error($$SELECT public.record_payment(gen_random_uuid(), $$ || :bill2 || $$, 100, 1000, 'cash')$$, 'NO_PERMISSION');
+-- a login with no staff claims is refused everywhere
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{}', false);
+SET ROLE authenticated;
+SELECT test.expect_error($$SELECT public.open_bill(1000, 'on_site')$$, 'NO_PERMISSION');
+RESET ROLE;
+-- Riva's stock was never touched by Adam's actions
+SELECT test.eq((SELECT item_left FROM public.product WHERE id_business = 2 AND id = 1000), 10.000, 'Adam''s stock untouched');

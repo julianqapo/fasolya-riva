@@ -14,6 +14,7 @@
 CREATE FUNCTION public.fn_reservation_check_balance()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE r public.reservation%ROWTYPE;

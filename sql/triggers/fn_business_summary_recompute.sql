@@ -15,6 +15,7 @@
 CREATE FUNCTION public.fn_business_summary_recompute()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE d_balance bigint := 0; d_tips bigint := 0; d_debt bigint := 0; d_cdebt bigint := 0;

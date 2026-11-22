@@ -13,6 +13,7 @@
 CREATE FUNCTION public.fn_product_finish_apply_movement()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE v_qty numeric; v_left numeric;

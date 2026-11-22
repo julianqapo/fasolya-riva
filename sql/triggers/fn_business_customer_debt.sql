@@ -13,6 +13,7 @@
 CREATE FUNCTION public.fn_business_customer_debt()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

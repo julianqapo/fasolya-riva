@@ -13,6 +13,7 @@
 CREATE FUNCTION public.fn_invoice_recompute_final_total()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE

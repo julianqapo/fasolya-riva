@@ -5160,7 +5160,11 @@ ERROR LAYERS RULE (closed decision):
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
   ADMIN_LOCKED (is_admin set or changed, or the owner's row suspended or removed, OWNER ROW
-  RULE), APPEND_ONLY (an UPDATE or DELETE on an append-only table, fn_raise_immutable),
+  RULE), ORDER_TYPE_NOT_ALLOWED (open_bill: staff open on-site or takeaway bills; delivery bills
+  come only from approved app orders), INVALID_VALUE (an input out of range or a choice that does not
+  exist, e.g. a percent above 100), NOTE_REQUIRED (a write-off or correction without its reason),
+  ALREADY_CANCELLED (cancel_transaction on a row already cancelled), APPEND_ONLY (an UPDATE or DELETE
+  on an append-only table, fn_raise_immutable),
   HARD_DELETE_BLOCKED (a DELETE on a bill, an order line or a business customer, SOFT-DELETE RULE),
   BATCH_HAS_MOVEMENTS (deleting a batch stock already moved from), CURRENCY_IN_USE (deleting a
   currency whose totals are not 0), ALREADY_A_REVERSAL (cancelling a cancellation row),

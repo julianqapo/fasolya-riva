@@ -98,6 +98,20 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_bill_open_debt](rpc/fn_bill_open_debt.sql) — what a customer still owes on one bill
 - [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
+- [fn_has_permission](rpc/fn_has_permission.sql) — true when a staff member is the owner or holds a permission
+- [fn_take_payment](rpc/fn_take_payment.sql) — the one payment logic: payment, change in the same or another currency, tip / keep the change
+- [fn_place_order_line](rpc/fn_place_order_line.sql) — the one sale logic: price and cost from the database, FEFO / FIFO batches, split lines
+- [discharge_reservation](rpc/discharge_reservation.sql) — marks a settled bill closed and its lines done (only close_bill calls it)
+- [open_bill](rpc/open_bill.sql) — opens a bill for a place (or returns its open bill), or a bill with no place
+- [place_order_line](rpc/place_order_line.sql) — [K] staff add a product to a bill
+- [cancel_order_line](rpc/cancel_order_line.sql) — cancels a line: stock put back or recorded as waste
+- [set_discount](rpc/set_discount.sql) — sets the one discount of a bill or an invoice
+- [remove_discount](rpc/remove_discount.sql) — removes a bill's (while open) or an invoice's discount
+- [record_payment](rpc/record_payment.sql) — [K] a payment on an open bill, with change and tip
+- [close_bill](rpc/close_bill.sql) — [K] settles the rest (payment, debt or write-off), gives back any extra, finishes the order, closes
+- [cancel_transaction](rpc/cancel_transaction.sql) — cancels a bill's money row (and a payment's change)
+- [record_debt_payment](rpc/record_debt_payment.sql) — [K] a customer pays back the debt of one bill
+- [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
 
 ## Trigger functions (`triggers/`)
 
@@ -183,3 +197,7 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0009_local_sync_enqueue](migrations/0009_local_sync_enqueue.sql) — local: the sync queue trigger on every synced table
 - [0010_cloud_first_invoice_discount_delete](migrations/0010_cloud_first_invoice_discount_delete.sql) — both: every business starts in cloud mode; an invoice's discount may be removed
 - [0011_base_currency_change_rule](migrations/0011_base_currency_change_rule.sql) — both: the base currency's code and decimals can be corrected until a money row uses it
+- [0012_bill_functions](migrations/0012_bill_functions.sql) — both: open bill, add / cancel a line, discounts, payments, close, cancel a payment, debt payment
+- [0013_staff_read_policies](migrations/0013_staff_read_policies.sql) — both: staff read only their own business, while active; no write policies
+- [0014_trigger_functions_security_definer](migrations/0014_trigger_functions_security_definer.sql) — both: every trigger function runs with its owner's rights
+- [0015_trigger_functions_security_definer_local](migrations/0015_trigger_functions_security_definer_local.sql) — local: the same for the sync queue trigger

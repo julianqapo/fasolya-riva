@@ -13,6 +13,7 @@
 CREATE FUNCTION public.fn_product_finish_lock_fields()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

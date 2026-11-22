@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_currency_base_only_at_signup()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

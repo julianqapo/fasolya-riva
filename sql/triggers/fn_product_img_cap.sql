@@ -11,6 +11,7 @@
 CREATE FUNCTION public.fn_product_img_cap()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

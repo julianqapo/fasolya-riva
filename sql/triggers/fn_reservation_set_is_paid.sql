@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_reservation_set_is_paid()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE v_unpaid bigint := COALESCE(NEW.final_total, 0) - COALESCE(NEW.paid, 0);

@@ -11,6 +11,7 @@
 CREATE FUNCTION public.fn_order_status_update_cache()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

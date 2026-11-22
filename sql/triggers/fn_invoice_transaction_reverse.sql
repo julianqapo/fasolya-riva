@@ -14,6 +14,7 @@
 CREATE FUNCTION public.fn_invoice_transaction_reverse()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE o public.invoice_transaction%ROWTYPE;

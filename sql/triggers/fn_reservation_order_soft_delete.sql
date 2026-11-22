@@ -15,6 +15,7 @@
 CREATE FUNCTION public.fn_reservation_order_soft_delete()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE m record;

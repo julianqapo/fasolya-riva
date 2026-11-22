@@ -14,6 +14,7 @@
 CREATE FUNCTION public.fn_product_finish_set_cost_base()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE

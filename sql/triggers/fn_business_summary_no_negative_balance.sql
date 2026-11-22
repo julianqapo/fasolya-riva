@@ -14,6 +14,7 @@
 CREATE FUNCTION public.fn_business_summary_no_negative_balance()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

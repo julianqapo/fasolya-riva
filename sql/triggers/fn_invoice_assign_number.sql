@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_invoice_assign_number()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

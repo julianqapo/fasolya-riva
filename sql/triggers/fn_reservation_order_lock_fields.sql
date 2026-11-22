@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_reservation_order_lock_fields()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

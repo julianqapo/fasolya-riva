@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_reservation_recompute_discount()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE

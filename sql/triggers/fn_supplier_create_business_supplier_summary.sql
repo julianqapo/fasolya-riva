@@ -11,6 +11,7 @@
 CREATE FUNCTION public.fn_supplier_create_business_supplier_summary()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

@@ -17,6 +17,7 @@
 CREATE FUNCTION public.fn_invoice_apply_stock()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE

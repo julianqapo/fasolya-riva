@@ -16,6 +16,7 @@
 CREATE FUNCTION public.fn_invoice_transaction_fill_base()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE

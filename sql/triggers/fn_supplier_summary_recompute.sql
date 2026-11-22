@@ -12,6 +12,7 @@
 CREATE FUNCTION public.fn_supplier_summary_recompute()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE v_due bigint; v_due_base bigint;

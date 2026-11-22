@@ -14,6 +14,7 @@
 CREATE FUNCTION public.fn_product_finish_movement_reverse()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE o public.product_finish_movement%ROWTYPE;
