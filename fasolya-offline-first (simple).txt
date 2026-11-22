@@ -1948,7 +1948,7 @@ business_customer:
 -id_business
 -name
 -phone_number (nullable)
--id_customer (uuid, nullable. Customer.id, fill it only if this person has a registered account. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+-id_customer (uuid, nullable. Customer.id, fill it only if this person has a registered account. NO FOREIGN KEY, see CUSTOMER ID RULE. A debt on a row with id_customer set is allowed only on a bill that customer joined (DEBT FROM JOIN RULE).)
   -- Nullable: most people who take debt have no app account; only name / phone are known.
   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
 -note
@@ -2863,7 +2863,7 @@ join_table: one row per customer who joined a bill by scanning its QR code (on-s
 orders never go here, they use reservation_order_pending). Realtime is on. Rules: JOIN TABLE
 OWNERSHIP RULE below.
 (Replaced: older notes here said it was also for online orders and that realtime was undecided.)
-JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The table exists only on the cloud (CLOUD ONLY, WHERE EACH TABLE EXISTS). The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. Ids of join_table rows are allocated by the cloud only.
+JOIN TABLE OWNERSHIP RULE (closed decision, do not re-open as an issue): join_table rows are CREATED ONLY BY THE CLOUD (customers join a table through cloud functions). The local server may READ the join_table rows of its own business from the cloud, read only and never copied (its sync account has a SELECT policy on them), to check a debt (DEBT FROM JOIN RULE). The local server NEVER creates, inserts or pushes join_table rows, and join_table NEVER enters sync_queue. The table exists only on the cloud (CLOUD ONLY, WHERE EACH TABLE EXISTS). The only change made on join_table because of the local server is DISCHARGING: when a reservation is closed, its join_table rows are set is_discharged = true. Ids of join_table rows are allocated by the cloud only.
 BILL CLOSED CLEANUP RULE (closed decision): staff close a bill with close_bill, the same function on both servers; there is no second close function. The cleanup of the bill's cloud-only rows is the cloud's own trigger:
   trg_reservation_discharge_joins (AFTER INSERT OR UPDATE ON Reservation, FOR EACH ROW; CLOUD ONLY, because it writes CLOUD ONLY tables)
     IF NEW.is_discharged = true AND (TG_OP = 'INSERT' OR OLD.is_discharged = false) THEN
@@ -4934,7 +4934,9 @@ ERROR LAYERS RULE (closed decision):
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), EMAIL_NOT_VERIFIED
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), DEBT_NEEDS_JOIN (a debt on
+  an app customer who did not join that bill) and DEBT_NEEDS_INTERNET (hybrid: the bill's joins
+  cannot be read from the cloud right now), both DEBT FROM JOIN RULE, EMAIL_NOT_VERIFIED
   (register_business: the login's email is not confirmed yet, BUSINESS REGISTRATION RULE),
   NO_PERMISSION (the staff
   member does not hold the permission the action needs, e.g. 'write_off_bill', WRITE-OFF
@@ -5095,8 +5097,8 @@ ERROR LAYERS RULE (closed decision):
     --    THEMSELVES on the cloud: joined one of its tables, or placed an
     --    order with it. Both rows are created only by the customer through
     --    cloud functions, so staff cannot fake them.
-    --    NOT business_customer: staff create those rows and type any
-    --    id_customer they like, so linking through it would let anyone with
+    --    NOT business_customer: staff create those rows, so linking through it would
+    --    let anyone with
     --    a business account type any customer id they have seen and read that
     --    customer's name and email across all businesses.
     CREATE POLICY customer_tenant ON Customer
@@ -6037,8 +6039,9 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
       two bills in cloud mode; approve_online_order fixed it with an existing UNIQUE rule.
       Why: the owner manages one function, not two copies that can drift apart.
     - A function that uses a CLOUD ONLY table exists only on the cloud (joining a table, gift
-      wishes, chat, checkout, ...). The one cloud-only trigger on a table of group 1 is
-      trg_reservation_discharge_joins (BILL CLOSED CLEANUP RULE).
+      wishes, chat, checkout, ...). The two cloud-only triggers on tables of group 1 are
+      trg_reservation_discharge_joins (BILL CLOSED CLEANUP RULE) and
+      trg_reservation_transaction_debt_join (DEBT FROM JOIN RULE).
     - Only one piece exists only on the local server, for sync: the enqueue trigger (it
       writes sync_queue). fn_block_on_lockdown is on both servers, because every write
       function calls it, and takes the business lock on both; on the cloud
@@ -7088,8 +7091,12 @@ Before creating a new business_customer, ALWAYS search:
 Found → reuse. Not found → INSERT.
 
 If the person is a registered Customer taking debt:
-  create business_customer with id_customer = Customer.id.
+  create business_customer with id_customer = Customer.id, taken from the bill's join list
+  (the customers who joined it by scanning its QR code), never typed by staff.
   NEVER leave id_customer = NULL for a registered customer.
+  The debt itself is allowed only on a bill that customer joined (DEBT FROM JOIN RULE). With no
+  internet (hybrid), the join list cannot be read: staff record the person as a customer without
+  the app (name and phone) instead.
 
 DEBT RULE (closed decision): what a customer owes is their debt rows minus their debt payments.
   - A 'debt' row (close_bill) holds the bill (id_reservation) and who owes it
@@ -7123,6 +7130,30 @@ Debt only on an active customer:
   A customer who still owes anything cannot be removed (is_deleted = true): CUSTOMER_HAS_DEBT.
   Why: a debt on a hidden customer is never collected. Example: the owner removes a duplicate
   "Ahmed (old)"; a cashier picks him at closing for a 25,000 debt, and nobody ever sees it.
+
+DEBT FROM JOIN RULE (closed decision, strict, every business type): a new debt (a positive
+'debt' row: close_bill, or correct_transaction moving a debt to another customer) on a
+business_customer linked to an app account (business_customer.id_customer is set) is allowed
+ONLY if that app customer joined this bill by scanning its QR code (a join_table row of this
+business, this bill and this customer, open or already ended). Otherwise DEBT_NEEDS_JOIN and
+nothing is saved. Staff can never put a debt on an app customer by picking or typing them.
+  - Customers without the app are not affected: their business_customer row has no id_customer
+    and takes debt by name and phone, as before.
+  - Rows that only lower a debt (debt payments, forgiving, MONEY BACK's negative 'debt' rows,
+    cancellations) are not checked.
+  - Where it is checked (join_table exists only on the cloud):
+      - Cloud mode: the cloud-only trigger trg_reservation_transaction_debt_join (BEFORE INSERT
+        ON reservation_transaction; a normal trigger, so it does not run for sync pushes) checks
+        join_table itself.
+      - Hybrid: before the local server runs close_bill or correct_transaction with such a debt,
+        it reads the bill's joins from the cloud, read only (JOIN TABLE OWNERSHIP RULE). Not in
+        the list → DEBT_NEEDS_JOIN. The cloud cannot be reached → DEBT_NEEDS_INTERNET: staff put
+        the debt on a customer without the app (a business_customer by name and phone), or the
+        customer pays.
+  Why: debt is money a person is told they owe. If staff could put it on any app account, a
+  cashier could put a bill on a stranger who never sat there, and that person would see a debt
+  in their app for food they never ate. Example: Ali's 50,000 bill is put on Sara's account by
+  mistake or on purpose; with this rule it is refused, because Sara never joined that bill.
 #############################################################################
 
 
