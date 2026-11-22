@@ -22,6 +22,23 @@
 --   May be hard-deleted on unblock or account deletion.
 --   RLS: the blocker reads their own rows.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| customer_block:   (DEFINED IN sql/tables/customer_block.sql)
+--| -id
+--| -id_customer_blocker (uuid. Who blocked.)
+--| -id_customer_blocked (uuid. Who is blocked.)
+--| -created_at
+--|
+--| PRIMARY KEY (id)
+--| UNIQUE (id_customer_blocker, id_customer_blocked)
+--| CHECK (id_customer_blocker <> id_customer_blocked)
+--|   -- No id_business: a block applies in every restaurant. Not deleted when a bill closes;
+--|   -- removed only when the blocker unblocks, or when either person deletes their account
+--|   -- (CUSTOMER ACCOUNT DELETION RULE).
+--|
+
 CREATE TABLE public.customer_block (
   id                  bigserial   NOT NULL,
   id_customer_blocker uuid        NOT NULL,

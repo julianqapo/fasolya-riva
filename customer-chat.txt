@@ -1,4 +1,4 @@
-(Original notes. The decided rule is the CUSTOMER CHAT RULE in the design notes.)
+(Original notes. The decided rule is the CUSTOMER CHAT RULE in sql/RULES.md.)
 
 customers within a restaurant will be able to chat with each other, but if someone wants to chat, the other one has to accept the chat to start.
 so first it is a request for chat, then after the other person agrees, they will be able to send their first message.

@@ -1,7 +1,7 @@
 -- fn_business_lock_type() RETURNS trigger
 --
 -- RUNS ON:  both
--- PURPOSE:  A business's type never changes (trg_business_lock_type in the design notes): it picks the
+-- PURPOSE:  A business's type never changes (sql/tables/business.sql, DESIGN NOTES): it picks the
 --           screens, words and address.
 -- KIND:     GUARD
 -- ATTACHED: trg_business_lock_type BEFORE UPDATE ON business FOR EACH ROW WHEN the type changes

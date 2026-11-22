@@ -68,6 +68,71 @@
 --   RLS: staff and owner read their own business; the local server's logins read their own;
 --     customers read only through get_business (it hides the owner's email).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| Business:   (DEFINED IN sql/tables/business.sql)
+--| -id
+--| -organization_slug (varchar(40), NOT NULL. The business's link name, e.g. 'riva'. Staff log in
+--|                    with it (no email, like AWS), and it is in the customer link
+--|                    go.fasolya.com/<organization_slug> and the local server address
+--|                    <organization_slug>.local.fasolya.com. See SLUG RULE below.)
+--| -email
+--| -name
+--| -id_business_type (FOREIGN KEY, NOT NULL. references business_type(id).
+--|                    Required at insert. Set at sign-up from the address the
+--|                    owner signed up on (restaurant.fasolya.com → 'restaurant',
+--|                    hotel.fasolya.com → 'hotel', ...); the owner never picks it
+--|                    from a list. Immutable after creation — a business cannot
+--|                    change its type; see trg_business_lock_type below.)
+--| -sync_type (ENUM: 'cloud', 'hybrid', NOT NULL, default 'cloud'.
+--|             Always 'cloud' at registration (CLOUD FIRST RULE, below); sign-up never
+--|             asks for it. (Replaced: set from a mode selector on the sign-up form, default
+--|             'hybrid'.)
+--|             'hybrid'  → Mode A. Local server is the source of truth.
+--|             'cloud'   → Mode B. Cloud Postgres is the source of truth.
+--|             CAN be changed later, but only by the two switch procedures:
+--|             hybrid → cloud by the SYNC BARRIER, cloud → hybrid by SWITCH
+--|             FROM CLOUD TO HYBRID. Each writes it on the cloud and on the
+--|             local server itself. Business is not synced, so each server has
+--|             its own copy. Apps read it to know which server to connect to.
+--|             On the local server, sync_type = 'cloud' means the switch is
+--|             finished and the local server rejects every write for good.)
+--| -timezone  (varchar, NOT NULL. IANA time zone name, e.g. 'Asia/Baghdad'. Set at
+--|             signup from the owner's location.)
+--| -closed_at (timestamptz, nullable. NULL = open. Set once, when the owner closes the business
+--|             (CLOSED BUSINESS RULE below); never set back to NULL by the app.)
+--| -created_at (timestamptz, NOT NULL, default now(). When the business signed up.)
+--|   -- Why: "today" must be the business's own day. CURRENT_DATE is the date where
+--|   -- the SERVER is: the local PC in Baghdad is UTC+3 but Supabase runs on UTC.
+--|   -- At 01:00 on the 17th in Baghdad the cloud still thinks it is the 16th, so a
+--|   -- batch that expired on the 16th would not show as expired for 3 hours, and sales
+--|   -- just after midnight on the 1st would land in the previous month's report.
+--| -- (is_lockdown_mode lives on `business_sync`, not here. The barrier
+--| --  is local-enforced; only the local copy of business_sync is read
+--| --  or written. See the business_sync section below.)
+--|
+--| UNIQUE (organization_slug)   -- globally unique, login depends on it
+--|
+--| Trigger:
+--|
+--|   trg_business_lock_type (BEFORE UPDATE ON Business)
+--|     Fires: WHEN (OLD.id_business_type IS DISTINCT FROM NEW.id_business_type)
+--|     RAISE EXCEPTION 'business %: its business type cannot change', NEW.id
+--|       USING ERRCODE = 'check_violation',
+--|             DETAIL  = json_build_object('code','BUSINESS_TYPE_LOCKED','table','business','id',NEW.id)::text;
+--|     -- Why: the type picks the screens, words, address and app icon (CLAUDE.md, Business types),
+--|     -- and its records were made for that type. Example: a restaurant switched to "hotel" would
+--|     -- have its tables shown as rooms and its kitchen orders on a check-in screen, and its staff
+--|     -- would be sent to hotel.fasolya.com. A business of another type signs up again on that
+--|     -- type's address. (Added 2026-11-22: the field said "see trigger below", but no trigger
+--|     -- was written.)
+--|     -- Sync pushes do not reach it (Business is not synced), and the LOCAL START download runs
+--|     -- with triggers off.
+--|
+--|
+--| UNIQUE (email)
+
 CREATE TABLE public.business (
   id                bigserial    NOT NULL,
   organization_slug varchar(40)  NOT NULL,

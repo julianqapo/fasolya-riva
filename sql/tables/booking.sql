@@ -57,6 +57,51 @@
 --   A booking never points to its bill; only the bill points to it (NAMING rule 2).
 --   Never hard-deleted: cancelled instead.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| For future reservation (status)
+--| booking:   (DEFINED IN sql/tables/booking.sql)
+--| -id
+--| -id_business
+--| -id_place
+--| -id_customer       (uuid, nullable. Customer.id when booker is a registered app user. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+--|   -- Nullable: walk-in and phone bookings have no app account; booker_name / booker_phone are used instead.
+--|   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
+--| -booker_name       (nullable. name for walk-in / phone bookings)
+--| -booker_phone      (nullable. phone for walk-in / phone bookings)
+--| -booked_for        (timestamp. the date and time the customers will arrive)
+--| -people_count
+--| -status            (ENUM: 'pending', 'arrived', 'cancelled', 'no_show')
+--| -arrived_at        (timestamp, nullable. filled when status → 'arrived')
+--| -departure_at      (timestamp, nullable. Planned checkout / departure time.
+--|                     For HOTEL bookings: set at insert time, together with
+--|                     booked_for (check-in), so the price of the stay can be
+--|                     calculated in advance as (departure_at − booked_for).
+--|                     For RESTAURANT / RETAILER / CLINIC bookings: NULL (no
+--|                     defined stay length). The actual departure time, if it
+--|                     ever matters, is recorded on the Reservation when the
+--|                     customer physically leaves — not on this placeholder.)
+--| -cancelled_at      (timestamp, nullable. filled when status → 'cancelled' or 'no_show')
+--| -id_staff          (nullable. who marked the status change or took the booking. NULL if system did it)
+--| -note
+--| -created_at
+--| -updated_at        (timestamp, nullable. bumped on any status change)
+--|
+--| PRIMARY KEY (id_business, id)
+--|
+--| CHECK (
+--|   id_customer IS NOT NULL
+--|   OR (booker_name IS NOT NULL OR booker_phone IS NOT NULL)
+--| )
+--|   -- booker must be identified: either a registered Customer, or name/phone given
+--|
+--| CHECK (
+--|   id_customer IS NULL
+--|   OR (booker_name IS NULL AND booker_phone IS NULL)
+--| )
+--|   -- if linked to a Customer, don't also store duplicate name/phone
+
 CREATE TABLE public.booking (
   id           bigserial    NOT NULL,
   id_business  bigint       NOT NULL,

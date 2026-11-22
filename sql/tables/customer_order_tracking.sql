@@ -42,6 +42,51 @@
 --     preparing and be refused.
 --   Never hard-deleted (the business's own record).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| #who ordered the food
+--| customer_order_tracking:   (DEFINED IN sql/tables/customer_order_tracking.sql)
+--| -id
+--| -id_business
+--| -id_reservation
+--| -order_type (ENUM: 'delivery', 'takeaway')
+--| -status (ENUM: 'preparing', 'done', 'shipping', 'delivered', 'picked_up', 'cancelled'). the current status, updated by a trigger when a new order_status row is added. NULL, with NO default, until the first order_status row ('preparing') is added.)
+--|   -- Why no default: trg_order_status_validate_transition treats an empty status as "no status
+--|   -- yet" and allows only 'preparing' first. With a default of 'preparing', adding the first
+--|   -- 'preparing' would count as preparing → preparing and be refused, so every delivery and
+--|   -- takeaway approval would fail.
+--| -id_customer (uuid, Customer.id of the Customer who placed the online order. NO FOREIGN KEY, see CUSTOMER ID RULE.)
+--|   -- Not nullable: online orders are always placed by a registered customer.
+--|   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
+--| -delivery_phone    (varchar, nullable. The phone to call. Copied at approval from the pending
+--|                     row's delivery_phone (itself copied from customer_contact at checkout),
+--|                     passed in by the server as p_delivery_phone. Required for delivery.)
+--| -delivery_address  (text, nullable. The delivery address. Copied at approval from the pending
+--|                     row's delivery_address (itself copied from customer_location at checkout),
+--|                     passed in by the server as p_delivery_address. Required for delivery.)
+--|   -- Nullable: only delivery orders need them; takeaway does not (see CHECK below).
+--|   -- Why text and not ids (customer_contact.id / customer_location.id): those rows live
+--|   -- only on the cloud, so the local server could never read them and the ticket printed
+--|   -- by the local printer would have no address or phone, above all when the internet is
+--|   -- down. A copy also keeps history right: if the customer later edits or deletes a
+--|   -- saved address, this order still shows where it was actually delivered (until the
+--|   -- customer deletes their account: then it becomes '[erased]', CUSTOMER ACCOUNT DELETION
+--|   -- RULE). Approval
+--|   -- already needs internet (the pending order is on the cloud), so the text is always
+--|   -- available at that moment.
+--|
+--| PRIMARY KEY (id_business, id)
+--| UNIQUE (id_business, id_reservation)
+--|   -- one tracking row per bill: close_bill and cancel_online_order read "the" tracking row of a
+--|   -- bill, so a second one would never be finished and the customer's app would show it forever.
+--|
+--| CHECK (
+--|   order_type = 'takeaway'
+--|   OR (order_type = 'delivery' AND delivery_phone IS NOT NULL AND delivery_address IS NOT NULL)
+--| )
+--|
+
 CREATE TABLE public.customer_order_tracking (
   id               bigserial   NOT NULL,
   id_business      bigint      NOT NULL,

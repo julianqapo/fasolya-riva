@@ -3,27 +3,27 @@
 -- function_name(arg_one type, arg_two type) RETURNS type
 --
 -- RUNS ON:   both | cloud only | local only. A function on both never touches a cloud-only
---            or local-only table (design notes: WHERE EACH TABLE EXISTS).
+--            or local-only table (sql/INDEX.md: WHERE EACH TABLE EXISTS).
 -- PURPOSE:   what it does and why it is one function (one operation = one transaction).
 -- INPUTS:    each argument: what it means, allowed values. Only what the user alone can know;
 --            everything else is read from the database or the login
---            (design notes: MINIMUM INPUT RULE).
+--            (sql/RULES.md: MINIMUM INPUT RULE).
 -- OUTPUT:    what it returns.
 -- TABLES:    every table it reads or writes, and how. Every lock, read and write filters by
 --            id_business: from the login (staff, owner, local server), from p_id_business for
 --            a customer function or an internal job. An id not in that business raises
---            NOT_FOUND (design notes: BUSINESS ISOLATION RULE).
+--            NOT_FOUND (sql/RULES.md: BUSINESS ISOLATION RULE).
 -- LOCKS:     every row it locks before reading (FOR UPDATE / unique / compare-and-set), in
 --            lock order. "none" only if it writes nothing that depends on another value.
 --            See LOCK BEFORE READ (CLAUDE.md section 2, rule 8).
 -- CHECKS:    every check it makes on the real rows before writing (exists in this business,
 --            current state still allows it, referenced rows usable, values in range) and the
---            error code of each. Never trusts the request (design notes: REQUEST VALIDATION
+--            error code of each. Never trusts the request (sql/RULES.md: REQUEST VALIDATION
 --            RULE).
 -- CALLED BY: which pages / logic hooks call it.
 -- ACCESS:    granted to logins (and which kind: staff, customer, or the business's own local
 --            server; it refuses the others) or internal (never granted). A granted function is
 --            SECURITY DEFINER with SET search_path = '' (full names: public.x), and takes id_business,
---            id_staff and id_customer from the login, never from its inputs (design notes:
+--            id_staff and id_customer from the login, never from its inputs (sql/RULES.md:
 --            RPC ONLY RULE).
 -- ERRORS:    every error it raises, and when.

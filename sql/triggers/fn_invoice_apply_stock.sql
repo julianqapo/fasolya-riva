@@ -1,7 +1,7 @@
 -- fn_invoice_apply_stock() RETURNS trigger
 --
 -- RUNS ON:  both
--- PURPOSE:  Adds or takes off one row's value on its invoice (fn_invoice_apply_stock in the design notes):
+-- PURPOSE:  Adds or takes off one row's value on its invoice (sql/tables/invoice.sql, DESIGN NOTES):
 --           A a batch saved (+) or deleted (−); B a return to the supplier (−; a cancelled return adds
 --           back); C correct_batch changed a batch's quantity or cost (the batch and each of its returns
 --           redone at the new values, each rounded on its own).

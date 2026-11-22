@@ -31,6 +31,22 @@
 --   CHECK deleted_at set exactly when is_deleted.
 --   Never hard-deleted (SOFT-DELETE RULE).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| # business menu, for example the restaurant will have (kitchen, bar, ...etc) each one will have its own printer to print the receipts
+--| Menu:   (DEFINED IN sql/tables/menu.sql)
+--| -id
+--| -id_business
+--| -name (JSONB {en, ar, syr, ku})   -- e.g. {"en": "Kitchen", "ar": "المطبخ", "syr": "…", "ku": "چێشتخانە"}
+--| -is_deleted (boolean, NOT NULL, default false. SOFT-DELETE RULE: products and old order lines
+--|             (reservation_order.id_menu) still point to a removed section.)
+--| -deleted_at (timestamp, nullable. filled when is_deleted → true)
+--|
+--| PRIMARY KEY (id_business, id)
+--|
+--|
+
 CREATE TABLE public.menu (
   id          bigserial   NOT NULL,
   id_business bigint      NOT NULL,

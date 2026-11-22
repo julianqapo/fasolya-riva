@@ -26,6 +26,37 @@
 --   CHECK counter >= 0.
 --   Never hard-deleted.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| One per business. Increased ONLY by fn_invoice_assign_number (INVOICE NUMBER RULE below).
+--| business_invoice_counter:   (DEFINED IN sql/tables/business_invoice_counter.sql)
+--| -id          (bigint, NOT NULL. Always equal to id_business (CHECK below). Every synced table
+--|               has an id column: the enqueue trigger stores it in sync_queue.record_id.)
+--| -id_business (bigint, NOT NULL. FOREIGN KEY → Business(id). The business whose invoices this
+--|               row numbers. One row per business.)
+--| -counter (bigint, the last used invoice number)
+--|
+--| PRIMARY KEY (id_business, id)
+--| UNIQUE (id_business)        -- one counter per business; fn_invoice_assign_number's ON CONFLICT uses it
+--| CHECK (id = id_business)
+--|   -- Why id equals the business id: the row is created on the cloud at registration and copied
+--|   -- to the local server. If it ever had to be created again (a manual restore), it gets the
+--|   -- same key on both servers, so the sync push updates the cloud's row instead of clashing
+--|   -- with it on UNIQUE (id_business) and stopping the business's sync.
+--|   -- Why id_business at all: every table that belongs to a business has one
+--|   -- (BUSINESS ISOLATION RULE). With it, the enqueue trigger, the SYNC LOCK GUARD and the
+--|   -- business check of apply_sync_batch treat this table like every other one, with no
+--|   -- special case.
+--|   -- (Replaced: an older version had only id = business.id, the one table without id_business.)
+--|
+--| Note: a row is created automatically by
+--| trg_business_create_invoice_counter (AFTER INSERT ON Business) with
+--| counter = 0, so the row always exists before the first invoice is
+--| issued (BUSINESS REGISTRATION RULE).
+--|
+--|
+
 CREATE TABLE public.business_invoice_counter (
   id          bigint NOT NULL,
   id_business bigint NOT NULL,

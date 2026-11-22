@@ -26,6 +26,18 @@
 --   UNIQUE (id_business, id_menu, printer_name): the same printer is not mapped twice to a section.
 --   May be hard-deleted any time (SOFT-DELETE RULE). Why safe: nothing points to it.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| menu_printer:   (DEFINED IN sql/tables/menu_printer.sql)
+--| -id
+--| -id_business
+--| -id_menu
+--| -printer_name (some value to identify the printer, so it prints everything to that section)
+--|
+--|
+--| PRIMARY KEY (id_business, id)
+
 CREATE TABLE public.menu_printer (
   id           bigserial    NOT NULL,
   id_business  bigint       NOT NULL,

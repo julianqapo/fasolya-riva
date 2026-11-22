@@ -22,6 +22,20 @@
 --   UNIQUE (id_business, shortcut).
 --   May be hard-deleted any time (SOFT-DELETE RULE): nothing points to it.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| shortcut_order:   (DEFINED IN sql/tables/shortcut_order.sql)
+--| -id
+--| -id_business
+--| -shortcut (this field will be used to write fast notes on the orders, for example (extra salt, no onion, to go, ..etc). Will save time to type this long and most used words on a daily basis.)
+--|
+--|
+--|
+--| PRIMARY KEY (id_business, id)
+--| UNIQUE (id_business, shortcut)
+--|
+
 CREATE TABLE public.shortcut_order (
   id          bigserial    NOT NULL,
   id_business bigint       NOT NULL,

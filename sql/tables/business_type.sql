@@ -25,6 +25,24 @@
 --   A new type is a new row added by a new migration (CLAUDE.md, "Adding a new business type").
 --   Logins may read it (no secret in it); nobody writes it at runtime (RPC ONLY RULE).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| business_type:   (DEFINED IN sql/tables/business_type.sql)
+--| -id
+--| -name (VARCHAR(50), UNIQUE. Machine-readable string: 'restaurant',
+--|        'hotel', 'retailer', 'clinic'. Used in code for branching logic.
+--|        If multi-language UI ever needs a translation, add a separate
+--|        display_name JSONB column next to this one; `name` stays the code.)
+--|
+--| PRIMARY KEY (id)
+--| UNIQUE (name)
+--|
+--| Note: business_type is a GLOBAL reference table — one row per type,
+--| shared by all tenants. Not per-business. Seeded via migration; the app
+--| never inserts into it at runtime.
+--|
+
 CREATE TABLE public.business_type (
   id   bigint      NOT NULL,
   name varchar(50) NOT NULL,

@@ -35,6 +35,31 @@
 --   May be hard-deleted only while the bill is open (SOFT-DELETE RULE); on a closed bill the
 --     change fails the balance check.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| reservation_discount:   (DEFINED IN sql/tables/reservation_discount.sql)
+--| -id
+--| -id_business
+--| -id_reservation
+--| -id_staff
+--| -type (ENUM: 'amount', 'percent')
+--|     amount = take this many BASE-currency units off
+--|     percent = take this % off
+--| -value (bigint, never 0. If type is percent, it must be between 1 and 100)
+--| -created_at
+--|
+--| PRIMARY KEY (id_business, id)
+--| UNIQUE (id_business, id_reservation)          # only one discount per reservation
+--| CHECK (type = 'amount' OR (type = 'percent' AND value BETWEEN 1 AND 100))
+--| CHECK (value > 0)
+--|
+--| Note: INSERT / UPDATE / DELETE on this table fires fn_reservation_recompute_discount (AFTER),
+--| which recomputes Reservation.final_total and final_profit (trigger B). On a closed bill a
+--| discount change fails unless the same call gives the money back: refund_bill
+--| (CLOSED BILL BALANCE RULE). The app never writes Reservation.final_total when applying a
+--| discount.
+
 CREATE TABLE public.reservation_discount (
   id             bigserial   NOT NULL,
   id_business    bigint      NOT NULL,

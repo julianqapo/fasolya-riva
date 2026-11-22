@@ -37,11 +37,163 @@
 -- RULES:
 --   PRIMARY KEY (id_business, id_currency): one row per currency (sync addresses it by this key,
 --     PRIMARY KEY RULE FOR SYNC point 3).
---   FK to currency ON DELETE CASCADE (design notes): deleting an unused currency removes its
+--   FK to currency ON DELETE CASCADE (DESIGN NOTES below): deleting an unused currency removes its
 --     all-zero row; trg_currency_guard_delete refuses the delete while any total is not 0.
 --   Never written by the app or a function directly; only its triggers and the nightly check.
 --   The drawer cannot go below 0, except when the nightly check writes the true value.
 --   Tips never go below 0 (TIPS_EXCEEDED).
+
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| business_summary:   (DEFINED IN sql/tables/business_summary.sql)
+--| -id
+--| -id_business
+--| -id_currency (FOREIGN KEY, references currency(id_business, id) ON DELETE CASCADE)
+--| -balance       (bigint cache, THIS ROW'S currency (id_currency), smallest unit.
+--|                 NEVER written by the app. written ONLY by fn_business_summary_recompute.
+--|                 The cash of this currency physically in the drawer: SUM of the
+--|                 native `amount` (not amount_in_base_currency) of payments, refunds,
+--|                 debt payments and tips received, plus money put in / taken out, minus
+--|                 expenditures, minus supplier payments, all in this currency, cash rows
+--|                 only (payment_method = 'cash', PAYMENT METHOD RULE).)
+--|   -- Why native: the USD row must show the dollars actually in the drawer. A
+--|   -- customer who pays $50 adds $50 to the USD row, not 65,500 to the IQD row.
+--| -tips          (bigint cache, THIS ROW'S currency, smallest unit. NEVER written by the app.
+--|                 written ONLY by fn_business_summary_recompute. Tip money not yet handed
+--|                 to staff (TIP RULE): SUM of the native amount of 'tip' rows (any payment
+--|                 method) plus add_take_money rows with is_tip_payout = true (negative), in
+--|                 this currency. Never below 0 (trg_business_summary_no_negative_tips).)
+--|   -- Why apart from balance: tips are the staff's money. balance still counts cash tips,
+--|   -- because the cash is in the drawer; tips says how much of it belongs to the staff.
+--| -debt          (bigint cache, THIS ROW'S currency. NEVER written by the app.
+--|                 written ONLY by fn_business_summary_recompute.
+--|                 truth = SUM(business_supplier_summary.total_due
+--|                             WHERE id_currency = this row's id_currency).)
+--|   -- Why native: supplier invoices are owed in their own currency, and
+--|   -- business_supplier_summary.total_due already counts payments made in other
+--|   -- currencies in the invoice currency, at the rate of the day each was paid
+--|   -- (INVOICE SETTLEMENT RULE).
+--| -customer_debt (bigint cache, BASE currency. NEVER written by the app.
+--|                 written ONLY by fn_business_summary_recompute.
+--|                 Set ONLY on the base-currency row (currency.is_base = true);
+--|                 0 on every other row.
+--|                 truth = SUM(amount_in_base_currency WHERE type = 'debt')
+--|                       - SUM(amount_in_base_currency WHERE type IN ('debt_payment', 'debt_write_off'))
+--|                 over ALL currencies: what customers still owe, forgiven debts left out, the same
+--|                 as the sum of every business_customer.debt (DEBT RULE). (Replaced: the line left
+--|                 out 'debt_write_off', so a forgiven debt still counted as owed.))
+--|   -- Why base, on one row: bills are measured in base currency, so a debt is a
+--|   -- base amount. A customer may take a debt in IQD and pay it back in USD. Per
+--|   -- currency, the IQD row would show the debt owed forever and the USD row a
+--|   -- negative debt, and neither is true. In base, the debt goes down by what the
+--|   -- payment is worth, and the cash itself still lands in the USD row's balance.
+--|   -- This matches the debt overpay trigger, which also compares in base.
+--|
+--| PRIMARY KEY (id_business, id_currency)
+--|
+--| Note: this table is a cache, not the source of truth. The real numbers are in the four money ledgers: reservation_transaction, invoice_transaction, add_take_money and expenditure. If a number looks wrong, rebuild it by summing the ledgers.
+--|
+--| Trigger:
+--|
+--|   fn_business_summary_recompute
+--|     Fires from these triggers:
+--|       A — AFTER UPDATE ON business_supplier_summary
+--|           WHEN (NEW.total_due IS DISTINCT FROM OLD.total_due)
+--|           -- Why total_due: debt is summed from total_due (native). Firing on
+--|           -- total_due_base could miss a change, or fire when nothing used changed.
+--|       B — AFTER INSERT ON reservation_transaction
+--|       C — AFTER INSERT ON invoice_transaction
+--|       D — AFTER INSERT ON add_take_money
+--|       E — AFTER INSERT ON expenditure
+--|       -- INSERT only: the four ledgers are append-only (fn_raise_immutable refuses UPDATE
+--|       -- and DELETE), so a new row is the only change they can have.
+--|       Body — adds the one row's own amount (a delta); it never adds up the history again.
+--|       target_biz = NEW.id_business; target_currency = NEW.id_currency (for trigger A, the
+--|       business_supplier_summary row's id_currency).
+--|       Deltas, in the row's own (native) currency, 0 when the row does not count:
+--|         A: d_debt    = NEW.total_due - OLD.total_due   (supplier debt, invoice currency)
+--|         B: d_balance = amount, if type IN ('payment','refund','debt_payment','tip')
+--|                        AND payment_method = 'cash'   (cash only, PAYMENT METHOD RULE)
+--|            d_tips    = amount, if type = 'tip'        (any method, TIP RULE)
+--|            d_customer_debt (BASE, base row) = amount_in_base_currency if type = 'debt',
+--|                        - amount_in_base_currency if type IN ('debt_payment','debt_write_off')
+--|         C: d_balance = - amount, if type IN ('payment','refund') AND payment_method = 'cash'
+--|         D: d_balance = amount;  d_tips = amount, if is_tip_payout
+--|         E: d_balance = - amount, if payment_method = 'cash'
+--|       A cancellation row has the opposite sign of the row it cancels, so its delta undoes
+--|       that row exactly. Nothing is updated when every delta is 0 (e.g. a card payment).
+--|
+--|       -- One statement: the UPDATE locks the row itself (LOCK BEFORE READ, compare-and-set form).
+--|       UPDATE business_summary
+--|          SET balance = balance + d_balance, debt = debt + d_debt, tips = tips + d_tips
+--|        WHERE id_business = target_biz AND id_currency = target_currency;
+--|
+--|       -- Customer debt, in BASE, over all currencies, on the base row only, and only for
+--|       -- 'debt', 'debt_payment' and 'debt_write_off' rows. It is a second UPDATE, after the row's own currency
+--|       -- (lock order: the base-currency row last). A debt_payment in USD changes the USD
+--|       -- row's balance and the base row's customer_debt.
+--|       IF d_customer_debt <> 0 THEN
+--|         UPDATE business_summary bs SET customer_debt = customer_debt + d_customer_debt
+--|           FROM currency c
+--|          WHERE bs.id_business = target_biz
+--|            AND c.id_business = bs.id_business AND c.id = bs.id_currency AND c.is_base = true;
+--|       END IF
+--|       -- Why deltas: an older version added up every cash row of four ledgers, every tip and
+--|       -- every debt of the business, about nine sums over the whole history, for every row
+--|       -- saved, while holding the drawer row (and, on the local server, the business lock).
+--|       -- Example: a restaurant saving 800 money rows a day has about 290,000 a year; after a
+--|       -- year or two a payment with change and a tip could take a second or more on a mini-PC,
+--|       -- and every other tablet waited. A delta costs the same on day 1 and in year 5.
+--|       -- The nightly reconcile_business_summary still rebuilds every value from the ledgers and
+--|       -- logs any difference, so a delta that ever went wrong is found and fixed.
+--|
+--| Trigger:
+--|
+--|   trg_business_summary_no_negative_balance
+--|     Fires: BEFORE UPDATE ON business_summary FOR EACH ROW
+--|            WHEN (NEW.balance < 0 AND NEW.balance < OLD.balance)
+--|     -- Blocks every change that lowers the drawer and leaves it below 0: from 5,000 to
+--|     -- −2,000, and also from −10,000 to −510,000. A drawer that is already below 0 may
+--|     -- stay or go up, never down.
+--|     -- Why: the old WHEN (OLD.balance >= 0) let a drawer that was already negative fall
+--|     -- further. Example: the IQD drawer (business_summary.balance) is −10,000 after a
+--|     -- nightly correction; a 500,000 cash supplier payment was accepted and the drawer
+--|     -- showed −510,000. The comment already said "stay or improve"; now the code does too.
+--|     -- The one exception is the nightly check (reconcile_business_summary): it writes the
+--|     -- true balance counted from the ledgers even when that is lower and below 0
+--|     -- (current_setting('app.reconcile', true) = 'on', set only inside that job for its
+--|     -- own transaction), because the truth must be saved and shown, never refused.
+--|     -- This trigger is mandatory. Negative balance is not permitted —
+--|     -- it signals that a refund or supplier payment exceeded the cash
+--|     -- physically in the drawer, and that is always an error.
+--|
+--|     RAISE EXCEPTION
+--|       'insufficient funds in currency % (business %): '
+--|       'balance would become % but cannot go negative. '
+--|       'Deposit cash via record_add_take_money, or reduce the refund/expense.',
+--|       NEW.id_currency, NEW.id_business, NEW.balance
+--|       USING ERRCODE = 'check_violation';
+--|
+--|     Effect: any transaction that would lower a balance below 0 fails.
+--|     The transaction rolls back entirely — the payment, the refund, the
+--|     order-line cancellation, everything. The caller gets one clear error.
+--|     A closed bill always balances (CLOSED BILL BALANCE RULE). This trigger closes the complementary
+--|     case: the drawer cannot be over-drawn by refunds or supplier payments.
+--|
+--| Trigger:
+--|
+--|   trg_business_summary_no_negative_tips
+--|     Fires: BEFORE UPDATE ON business_summary FOR EACH ROW
+--|            WHEN (NEW.tips < 0 AND OLD.tips >= 0)
+--|     RAISE EXCEPTION
+--|       'tips handed out in currency % (business %) would be more than the tips collected: %',
+--|       NEW.id_currency, NEW.id_business, NEW.tips
+--|       USING ERRCODE = 'check_violation',
+--|             DETAIL  = json_build_object('code','TIPS_EXCEEDED','table','business_summary','id',NEW.id_currency)::text;   -- ERROR LAYERS RULE
+--|     -- Why: nobody can hand out more tip money than customers left (TIP RULE). Example:
+--|     -- 25,000 IQD of tips were collected; a payout of 30,000 is refused.
+--|
 
 CREATE TABLE public.business_summary (
   id            bigserial NOT NULL,

@@ -20,6 +20,21 @@
 --   May be hard-deleted: the customer removes it, or deletes the account (SOFT-DELETE RULE).
 --   RLS: only the customer reads their own rows.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| customer_contact:   (DEFINED IN sql/tables/customer_contact.sql)
+--| -id
+--| -id_customer (uuid. Customer.id = the customer's login id.)
+--| -phone_number
+--|
+--| PRIMARY KEY (id)
+--|
+--|
+--| RLS: see policies in RLS section. Customer sees own rows only. Staff never see these rows (no staff policy): a delivery's phone and address reach staff only as the text copied onto the order (CHECKOUT RULE, customer_order_tracking).
+--|
+--|
+
 CREATE TABLE public.customer_contact (
   id           bigserial   NOT NULL,
   id_customer  uuid        NOT NULL,

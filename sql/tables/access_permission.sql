@@ -36,6 +36,28 @@
 --     permissions they hold themselves; never on the owner's row.
 --   Never hard-deleted: switched off instead (SOFT-DELETE RULE).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| access_permission:   (DEFINED IN sql/tables/access_permission.sql)
+--| -id
+--| -id_business
+--| -id_staff
+--| -id_access_list
+--| -is_active (boolean, default true. set false to revoke without losing audit history. Takes effect on the next action, STAFF STILL ACTIVE RULE)
+--| -created_at
+--| -updated_at (timestamp, nullable)
+--|
+--| PRIMARY KEY (id_business, id)
+--| UNIQUE (id_business, id_staff, id_access_list)
+--|   -- One row per staff member per permission. Giving a permission the staff member already
+--|   -- has switches that row back on (is_active = true) instead of adding a second one;
+--|   -- revoking switches off that one row (is_active = false), so the history stays.
+--|   -- Why: with two rows for the same permission, revoking switches off one and the other
+--|   -- still grants it. Example: two staff members both give Karim "refund"; the owner revokes it
+--|   -- on Friday, the screen shows it off, and Karim keeps refunding because the permission
+--|   -- check finds the second row. (Replaced: nothing stopped a second row.)
+
 CREATE TABLE public.access_permission (
   id             bigserial   NOT NULL,
   id_business    bigint      NOT NULL,

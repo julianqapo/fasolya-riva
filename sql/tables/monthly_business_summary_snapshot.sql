@@ -41,6 +41,30 @@
 --     be deleted anyway; the snapshot must never disappear with it.
 --   Never hard-deleted (CLOSED BUSINESS RULE).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| monthly_business_summary_snapshot, On the 1st of every month (or the first run after, if the server was off: MISSED NIGHT RULE), the past month is calculated once from the ledger rows created before the month boundary and saved as a snapshot that never changes (Periodic Data Snapshots: "How it is calculated", "Locked Periods"). (Replaced: an older line left open whether it could change by trigger.)
+--| Never deleted: a business is closed, not deleted, and keeps its snapshots (CLOSED BUSINESS RULE). (Replaced: an older line said they are deleted with the account.)
+--| monthly_business_summary_snapshot:   (DEFINED IN sql/tables/monthly_business_summary_snapshot.sql)
+--| -id
+--| -id_business
+--| -id_currency
+--| -balance
+--| -debt
+--| -customer_debt
+--| -tips
+--| -period_month (date, NOT NULL. The 1st day of the month this snapshot covers, in the
+--|                business's time zone.)
+--| -created_at
+--| -updated_at
+--|
+--| PRIMARY KEY (id_business, id_currency, period_month)
+--|   -- Why period_month, not created_at: if the job runs twice for the same month (a
+--|   -- retry or a manual re-run), created_at differs and a second snapshot would be
+--|   -- added. With period_month the re-run updates the same row.
+--|
+
 CREATE TABLE public.monthly_business_summary_snapshot (
   id            bigserial   NOT NULL,
   id_business   bigint      NOT NULL,

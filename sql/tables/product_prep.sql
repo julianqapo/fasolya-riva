@@ -29,6 +29,30 @@
 --   No name: the product has it (decided 2026-11-22).
 --   Never hard-deleted: order lines point to it.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| # prepared product from raw materials
+--| product_prep:   (DEFINED IN sql/tables/product_prep.sql)
+--| -id
+--| -id_business
+--| -id_product
+--| -cost (bigint, BASE currency, smallest unit. The cost of ONE unit of the product
+--|        (Product.unit). 0 or more: CHECK (cost >= 0) below.)
+--|   -- Why defined this way: "cost" alone did not say per what or in which currency.
+--|   -- Base currency matches product_finish.cost for source = 'production'.
+--|
+--| PRIMARY KEY (id_business, id)
+--| CHECK (cost >= 0)
+--|   -- Why: a negative cost makes every sale of the dish show profit that does not exist.
+--|   -- Example: hummus costed at -1,500 instead of 1,500; 50 plates at 4,000 show 275,000
+--|   -- profit instead of 125,000.
+--| UNIQUE (id_business, id_product)
+--|   -- one cost row per prepared product; place_order_line reads it as the line's price_buy.
+--|   -- Why: with two rows (an old recipe at 1,500 and a new one at 1,800) nothing says which
+--|   -- cost a sale uses, so the same dish shows a different profit depending on the row read.
+--|
+
 CREATE TABLE public.product_prep (
   id          bigserial NOT NULL,
   id_business bigint    NOT NULL,

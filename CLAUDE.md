@@ -80,9 +80,12 @@ Reference notes that already exist (read when the task touches their area):
 - `pending-issues.md` — problems found and left for later by the owner, each with an example and
   a proposed fix. Read it when the task touches its area; remove an entry in the same change
   that fixes it.
-- `fasolya-offline-first (simple).txt` — the database design notes. Each table is moved from here
-  into its own file in `sql/` (section 4). Once a table has a file in `sql/`, that file is where
-  it is defined (the notes then point to it).
+- `fasolya-offline-first (simple).txt` — the design notes. Since 2026-11-22 they hold only what the
+  programs do (database connections, the local server's start, clock and login in the two modes).
+  Everything about the database was moved word for word into `sql/` (section 4): each table's
+  text into its `sql/tables/` file (under DESIGN NOTES), the shared rules into `sql/RULES.md`, and
+  WHERE EACH TABLE EXISTS into `sql/INDEX.md`. Why: two copies of a rule drift apart; `sql/` is
+  the one place a database rule is written.
 
 **When two files disagree, always stop and ask the owner.** No file automatically wins: not
 this one, not the notes, not `sql/`. Show the owner both places, ask which is correct, build
@@ -129,7 +132,7 @@ changed and deployed without risking the other.
     your type" step. Why: the owner already chose by coming to that address, and the type can
     never change afterwards, so asking again could only lead to a wrong choice.
   - Sign-up cannot finish without choosing the business's **base currency**, even for a business
-    that uses only one currency; the step explains why (design notes: BUSINESS REGISTRATION RULE).
+    that uses only one currency; the step explains why (sql/RULES.md: BUSINESS REGISTRATION RULE).
   - Wrong address: a user whose business is another type is sent to their own type's address after
     logging in. A business's type never changes, so nobody ever has to move.
   - Logins are separate per address. Fine: a business has exactly one type. An owner with a
@@ -144,8 +147,8 @@ changed and deployed without risking the other.
 - Link names: a business's `organization_slug` is 3–40 lowercase English letters, digits and
   hyphens, and must never equal a top-level page name of the customer app (`login`, `account`,
   `orders`, `settings`, `help`, …). The database rejects anything else at sign-up. The rule and
-  the one reserved list live with the Business table (design notes: SLUG RULE, until its `sql/`
-  file exists). Adding a new top-level customer page means first checking no business uses that
+  the one reserved list live with the Business table (sql/RULES.md: SLUG RULE; the CHECKs are in
+  `sql/tables/business.sql`). Adding a new top-level customer page means first checking no business uses that
   word, then adding it to that list in the same change.
   Why the format: the slug is part of a web address and of the local server's domain name;
   spaces or Arabic letters break the link and block its security certificate.
@@ -231,7 +234,7 @@ app/
 | Local HTTPS | A real Let's Encrypt certificate for `<organization_slug>.local.fasolya.com`, with the name answered by the local server itself (see Local address and HTTPS) |
 
 Every table exists on both servers, on the cloud only, or on the local server only. The one list
-is in the design notes, WHERE EACH TABLE EXISTS. Every table, function, trigger and RLS policy
+is in sql/INDEX.md, WHERE EACH TABLE EXISTS. Every table, function, trigger and RLS policy
 that exists on both is the **same** on both: one file, never two versions, and correct on its
 own on both (it never relies on the local server's business lock, rule 8, nor on the local
 database holding only one business, rule 9). All business logic lives in Postgres (section 4).
@@ -239,19 +242,19 @@ Choose the least complex approach. If a requirement is unclear, ask.
 
 ### Two modes (per business, `Business.sync_type`)
 
-Every business starts in **cloud** mode; sign-up never asks for the mode (design notes: CLOUD FIRST
+Every business starts in **cloud** mode; sign-up never asks for the mode (sql/RULES.md: CLOUD FIRST
 RULE). The owner sets everything up on the cloud, sets the POS usernames and passwords, and only
 then switches to hybrid and starts using the local app. The mode changes only through the switch
-steps in the design notes: cloud → hybrid by SWITCH FROM CLOUD TO HYBRID, hybrid → cloud by the
+steps in sql/RULES.md: cloud → hybrid by SWITCH FROM CLOUD TO HYBRID, hybrid → cloud by the
 SYNC BARRIER.
 Why: in hybrid mode the cloud copy is read-only, so a business that started in hybrid could not
 even be created on the cloud. Example: Riva signs up as hybrid; the cloud refuses to create her
 owner row, and her sign-up fails.
 
 **Hybrid (`hybrid`) — the local database is the source of truth.**
-- The local Postgres is the only writer. The cloud is a read-only mirror (design notes: SYNC LOCK GUARD).
+- The local Postgres is the only writer. The cloud is a read-only mirror (sql/RULES.md: SYNC LOCK GUARD).
 - Every write to a synced table adds a `sync_queue` row in the same transaction. A worker pushes
-  them to the cloud in order (design notes: sync rules).
+  them to the cloud in order (sql/RULES.md: SYNC RULES).
 - If the internet drops, the business keeps working and the queue grows.
 - A local server is **required**.
 
@@ -279,7 +282,7 @@ owner row, and her sign-up fails.
   reads (menu, own orders) go straight to Supabase, but every customer **write** (checkout,
   joining a bill, adding a phone or address) goes through the cloud API (a Supabase Edge
   Function). Why: the API catches and logs failures in `system_error_log`; a direct call from
-  the phone would fail without any log (design notes: WHO LOGS A FAILED ACTION).
+  the phone would fail without any log (sql/RULES.md: WHO LOGS A FAILED ACTION).
 - Staff devices on the local server never connect to Supabase directly; the server relays.
 - If the local server is down: staff see "server offline". In cloud mode the screen also offers to
   continue at its `<type>.fasolya.com` (without printing). In hybrid mode there is no other way to
@@ -297,12 +300,12 @@ owner row, and her sign-up fails.
 | RPC endpoint `POST /rpc/:fn`, only for functions on an allow-list | against local Postgres | forwards to Supabase |
 | JWT claims shim, so RLS works the same as on Supabase | yes | no |
 | Sync worker and SYNC BARRIER | yes | no |
-| Erase deleted customers' delivery data (design notes: CUSTOMER ACCOUNT DELETION RULE) | yes | no (the cloud erases its own) |
+| Erase deleted customers' delivery data (sql/RULES.md: CUSTOMER ACCOUNT DELETION RULE) | yes | no (the cloud erases its own) |
 
 - **Printing:** print first, then set `is_printed = true` only after the printer accepts the
   ticket. Why: marking it first loses the ticket when the print fails (paper out, printer
   off), so the dish is billed but never cooked.
-  - One local server per business means one print worker (design notes:
+  - One local server per business means one print worker (sql/RULES.md:
     ONE ACTIVE SERVER RULE). It remembers the lines it is printing right now, so a line that
     arrives twice (the live update and the re-fetch after a reconnect) is printed once.
   - The only possible duplicate: a crash between "printer accepted" and "marked printed".
@@ -310,7 +313,7 @@ owner row, and her sign-up fails.
   - A line still not printed one minute after it was added shows "Printer problem: table 5's
     order didn't print" on staff screens (from `is_printed` and `created_at`).
   - In cloud mode, marking it printed runs inside a cloud function, because the local server
-    is a login there (design notes: RPC ONLY RULE).
+    is a login there (sql/RULES.md: RPC ONLY RULE).
   (Replaced: an older line marked the line printed first and printed only if that one row
   changed.)
 - **Resync:** on every reconnect, clients re-fetch rows changed since the last seen `updated_at` or `id`.
@@ -323,32 +326,32 @@ owner row, and her sign-up fails.
   order, one transaction), which puts each line on the bill with the same sale logic as
   `place_order_line`. No login calls `approve_online_order` with values of its own: in hybrid the
   local server calls it after reading the order from the cloud, and in cloud mode staff call
-  `approve_online_order_cloud`, which reads the order itself (design notes: WHO MAY CALL IT).
+  `approve_online_order_cloud`, which reads the order itself (sql/RULES.md: WHO MAY CALL IT).
   Why: a waiter who could send those values could put a dish on a bill in any customer's name.
 - This table exists **only on the cloud**: the local server has no such table, and it is never
   synced. The local server watches it through Realtime and, after a reconnect, re-fetches it to learn
   which orders were accepted or rejected. Why: one writer per table, so it can never conflict.
   After every reconnect it also checks the app-ordered lines on its open bills against the cloud:
   it finishes an approval the cloud never received, and shows staff an alert for an order that
-  was cancelled or rejected on the cloud although it is already on a bill (design notes:
+  was cancelled or rejected on the cloud although it is already on a bill (sql/RULES.md:
   APPROVAL CHECK). A reject is refused for an order already on a bill.
 - Customer writes never touch money tables directly; they only go through this table.
-- `join_table` is also created only by the cloud (design notes: JOIN TABLE OWNERSHIP RULE).
+- `join_table` is also created only by the cloud (sql/RULES.md: JOIN TABLE OWNERSHIP RULE).
 - Customer chat (`customer_chat`, `customer_chat_message`, `customer_block`) is cloud only,
   never synced, and no business can read it: only the two customers in a chat. One to one,
   starts with a request the other person accepts, restaurant only, deleted for both people as
   soon as either one leaves (their join ends: the bill closes, or they leave early); blocks
-  last until the blocker removes them (design notes: CUSTOMER CHAT RULE).
+  last until the blocker removes them (sql/RULES.md: CUSTOMER CHAT RULE).
 
 ### Database rules
 
 1. Schema changes are additive only (add, never remove or rename).
 2. Every schema change is applied to the **cloud first**, then each local server pulls and applies
-   it (design notes: SCHEMA DEPLOYMENT RULE). Why: a local server can then never push a column the
+   it (sql/RULES.md: SCHEMA DEPLOYMENT RULE). Why: a local server can then never push a column the
    cloud does not have.
    Changes reach live databases as numbered migrations in `sql/migrations/` (section 4).
 3. Each table exists where it is used: on both servers, on the cloud only, or on the local server
-   only. The ONE list is in the design notes, WHERE EACH TABLE EXISTS, and each table's `sql/`
+   only. The ONE list is in sql/INDEX.md, WHERE EACH TABLE EXISTS, and each table's `sql/`
    file says the same on its `EXISTS ON` line. Never remove a table.
    Why: a table that can never hold a row on a server is clutter there, and an empty copy invites
    code that reads it on the wrong server and silently finds nothing (an approval that looks for
@@ -356,7 +359,7 @@ owner row, and her sign-up fails.
 4. Each money or state operation is one stored function in one transaction. No login (staff,
    owner, customer, or a local server on the cloud) ever writes a table directly, on either
    server: logins only read and call the functions granted to them, and only the functions
-   write (design notes: WRITE-FLOW RULE, RPC ONLY RULE). Why: the permission check lives inside
+   write (sql/RULES.md: WRITE-FLOW RULE, RPC ONLY RULE). Why: the permission check lives inside
    each function; with write rights on a table, anyone could skip it, e.g. set a saved order
    line's price to 0 without any check.
 5. Cache columns are written only by their triggers.
@@ -364,10 +367,10 @@ owner row, and her sign-up fails.
    status. Only the tables on the "may be hard-deleted" list may be deleted, each only in
    its stated case, e.g. removing a discount from an open bill, a product photo, old
    finished `sync_queue` rows, customer chats when either person leaves. Logins have no DELETE
-   privilege at all; the role that owns the functions has it only on those tables. Full list: design notes,
+   privilege at all; the role that owns the functions has it only on those tables. Full list: sql/RULES.md,
    SOFT-DELETE RULE. Why: bills, payments, stock and reports point to these rows; deleting
    the product "Burger" would leave last month's bills pointing to nothing.
-   A business itself is never deleted; it is closed and keeps its data (design notes: CLOSED
+   A business itself is never deleted; it is closed and keeps its data (sql/RULES.md: CLOSED
    BUSINESS RULE).
 7. Only the source of truth accepts writes. The mirror accepts writes only from sync. Exceptions:
    the cloud-only tables above.
@@ -378,11 +381,11 @@ owner row, and her sign-up fails.
    writer of that group locks; a UNIQUE constraint for "only one may exist"; or a one-statement
    compare-and-set (`UPDATE … WHERE status = 'pending'`). Locks are always taken in the same
    order (business lock → booking → bill → business_customer → order tracking → batch → product →
-   product price → invoice → supplier summary → business summary; see the design notes). It applies in both
+   product price → invoice → supplier summary → business summary; see sql/RULES.md). It applies in both
    modes, and every function and trigger file lists what it locks (`LOCKS:` in its header).
    Why: without it, two actions at the same second both act on the old value: two cashiers
    sell the last can, a refund lands on a closing bill, an order is marked "done" twice.
-   Full rule: design notes, LOCK BEFORE READ RULE.
+   Full rule: sql/RULES.md, LOCK BEFORE READ RULE.
 9. **BUSINESS ISOLATION — strict, no exceptions.** A request made for one business reads and
    changes only that business's rows: nothing done for business A ever touches business B.
    - Every table that belongs to a business has `id_business`. The few global tables are
@@ -397,14 +400,14 @@ owner row, and her sign-up fails.
    Why: on the cloud the same id belongs to many businesses (every local server numbers from
    1), and RLS does not apply inside functions, so one missing `id_business` mixes businesses:
    Adam's bill 412 would add up Riva's bill 412.
-   Full rule: design notes, BUSINESS ISOLATION RULE.
+   Full rule: sql/RULES.md, BUSINESS ISOLATION RULE.
 10. **REQUEST VALIDATION — strict, no exceptions.** No request is ever trusted. Every
     function, for every table, first locks and reads the actual rows it acts on and checks
     every condition the action needs (the row exists in this business, its current state
     still allows the action, referenced rows exist, values are in range). Only then does it
     write; otherwise it raises an error code and saves nothing. Why: two tablets or a
     "Try again" can send a request that no longer fits the row, e.g. a second cancel of an
-    already-cancelled item. Full rule: design notes, REQUEST VALIDATION RULE.
+    already-cancelled item. Full rule: sql/RULES.md, REQUEST VALIDATION RULE.
 11. **MINIMUM INPUT — strict, no exceptions.** A function takes only what the user alone can
     know: which row they picked, how many, the money handed over (amount, currency, method),
     their choice, and a note. Everything else (prices, costs, totals, rates, batches, the
@@ -414,7 +417,7 @@ owner row, and her sign-up fails.
     corrected, and the batch staff found damaged, expired, returned or used; a sale never
     takes one. Example: an order line takes only the bill, the product, the quantity and a note. Why: every extra input can be
     faked; an order that took the price could bill a 15,000 IQD grill at 1,000. Full rule:
-    design notes, MINIMUM INPUT RULE.
+    sql/RULES.md, MINIMUM INPUT RULE.
 
 ### Installation and pairing
 
@@ -427,7 +430,7 @@ owner row, and her sign-up fails.
   2. The owner approves the device from their own account, from anywhere. Approving a server
      makes it the business's one active server and switches an older one off for good; the
      approve screen first warns that anything the old one has not sent is lost
-     (design notes: ONE ACTIVE SERVER RULE).
+     (sql/RULES.md: ONE ACTIVE SERVER RULE).
   3. The cloud issues a device token; the server stores it and connects.
   4. The server lists detected printers; staff assign each one to a section (`menu_printer`).
 - Tablets and phones open `https://<organization_slug>.local.fasolya.com` and install the staff
@@ -533,7 +536,7 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
   new migration with the next number, in the same change as the `tables/` / `rpc/` / `triggers/` edit.
 - Each migration starts with a comment: what it changes, why, which `sql/` files it matches, and
   where it runs: `RUNS ON: both`, `RUNS ON: cloud` or `RUNS ON: local` (it follows the group of
-  the tables it touches, design notes: WHERE EACH TABLE EXISTS). One migration never mixes groups.
+  the tables it touches, sql/INDEX.md: WHERE EACH TABLE EXISTS). One migration never mixes groups.
   Each server runs only the migrations meant for it and records the others as not for it.
   Why: a cloud-only table created on the local server is exactly the empty copy rule 3 forbids.
 - Never edit or delete a migration once it has run on any database. Fix mistakes with a new one.
@@ -590,8 +593,8 @@ DROP DATABASE; pointed at the production cloud by mistake, it would erase every 
 Daily check: a background cron job recalculates everything every night (every bill, invoice,
 batch, product, debt and drawer, not only what changed that day) and fixes wrong values
 automatically, so by the end of the day everything is correct. A night the server was off is
-made up as soon as it is back, monthly snapshot included (design notes: MISSED NIGHT RULE).
-Its exact design is in the design notes; once it is moved to `sql/`, that file is where it is defined.
+made up as soon as it is back, monthly snapshot included (sql/RULES.md: MISSED NIGHT RULE).
+Its exact design is in `sql/RULES.md` (Daily Reconciliation, MISSED NIGHT RULE) and `sql/rpc/run_daily_jobs.sql`.
 
 **Every table file starts with this header, in this exact format** (see `sql/tables/_template.sql`):
 
@@ -602,7 +605,7 @@ Its exact design is in the design notes; once it is moved to `sql/`, that file i
 -- -field_name
 --
 -- EXISTS ON:     both, synced | both, not synced | cloud only | local only
---                (must match design notes: WHERE EACH TABLE EXISTS)
+--                (must match sql/INDEX.md: WHERE EACH TABLE EXISTS)
 -- PURPOSE:       what this table stores and why it exists
 -- USED BY:       which pages / logic hooks / RPCs read or write it
 -- RELATIONSHIPS: every connected table, the exact field names that connect them
@@ -745,8 +748,8 @@ raises.
   Every file has the same keys; a key missing in any language is a bug.
 - Multi-currency: the app supports several currencies. Every money amount on screen shows its
   currency, formatted by the user's locale. Every money write passes its currency explicitly —
-  never "empty means base currency" (design notes: CURRENCY RULE). It never passes an exchange
-  rate: the database uses the rate the owner set (design notes: EXCHANGE RATE RULE).
+  never "empty means base currency" (sql/RULES.md: CURRENCY RULE). It never passes an exchange
+  rate: the database uses the rate the owner set (sql/RULES.md: EXCHANGE RATE RULE).
   Languages: English (en), Arabic (ar, default), Syriac (syr), Kurdish Sorani (ku, Arabic script).
   ar, syr, ku are RTL; en is LTR.
   Use CSS logical properties (`margin-inline-start`, never `margin-left`).
@@ -781,7 +784,7 @@ know without watching the screen.
   (cloud only), defined in `sql/` first (section 4).
 - Sent from the cloud. Why: `reservation_order_pending` exists only on the cloud, and customers
   only talk to the cloud. Careful: in hybrid mode, `order_status` rows reach the cloud through
-  sync, which runs with triggers off (design notes: SYNC PUSH SESSION RULE). A normal cloud
+  sync, which runs with triggers off (sql/RULES.md: SYNC PUSH SESSION RULE). A normal cloud
   trigger will NOT fire for them. How push is triggered for synced rows must be agreed with the
   owner before it is built.
 - Notification text is translated into the receiver's language, and tapping it opens the order.
@@ -802,11 +805,11 @@ know without watching the screen.
 - Buttons that send data are disabled while their request runs, so one tap = one request.
   Why: a double tap must never create two orders or two payments.
   "Try again" after a timeout sends the same random request key as the first try (kept in
-  memory only), so an action whose reply was lost is never saved twice (design notes:
+  memory only), so an action whose reply was lost is never saved twice (sql/RULES.md:
   REQUEST KEY RULE).
 - Offline / server down: show a clear "server offline" state and recover by itself when the
   connection returns. No page reload needed.
-- Database functions raise specific error codes/messages (design notes: ERROR LAYERS RULE); the
+- Database functions raise specific error codes/messages (sql/RULES.md: ERROR LAYERS RULE); the
   app maps each one to a translated message. Server-side errors are logged to `system_error_log`.
 - `system_error_log` is for the developer only. Neither app has a screen for it, and no app
   role can read it. Owners and staff see only the change history (`Log`). Anything the owner
@@ -834,8 +837,8 @@ How, every time:
 1. **Search before you finish.** Search the whole repo (all files and folders, not only the
    ones you edited) for every name you touched, the old wording, and the rule names involved
    (e.g. `grep -rn "id_reservation_gifter"`, `grep -rn "business.fasolya.com"`).
-2. **Update every hit:** `CLAUDE.md`, `AGENTS.md`, the design notes, `ui-instructions.txt`,
-   `sql/` (table, rpc, trigger and migration files, the templates, `sql/INDEX.md`), `docs/`
+2. **Update every hit:** `CLAUDE.md`, `AGENTS.md`, the sql/RULES.md, `ui-instructions.txt`,
+   `sql/` (table, rpc, trigger and migration files, the templates, `sql/RULES.md`, `sql/INDEX.md`), `docs/`
    (page READMEs and `docs/INDEX.md`), the code, code comments, help entries, all four
    translation files, and any other notes file. `parked/` designs are updated too when the
    change affects what they describe, so they stay usable.
@@ -872,7 +875,7 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Every database change has a new numbered migration; no old migration was edited.
 - [ ] No database was changed except by running a migration written in `sql/` first (SQL FIRST RULE),
       and development and tests used only the development databases (DEVELOPMENT DATABASE RULE).
-- [ ] Every table is in exactly one group of WHERE EACH TABLE EXISTS (design notes), and its
+- [ ] Every table is in exactly one group of WHERE EACH TABLE EXISTS (sql/INDEX.md), and its
       `EXISTS ON` line, its migrations' `RUNS ON` line and `sql/INDEX.md` say the same group.
 - [ ] Every insert/update that depends on another value locks it first (LOCK BEFORE READ), and
       its file's `LOCKS:` line says what it locks.

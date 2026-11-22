@@ -43,6 +43,36 @@
 --   Append-only (fn_raise_immutable) and no DELETE privilege.
 --   INDEX (id_business, table_name, record_id) for a row's history; (id_business, created_at) by date.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| Log:   (DEFINED IN sql/tables/log.sql)
+--| -id
+--| -id_business
+--| -table_name
+--| -record_id     (bigint. the primary key of the affected row)
+--| -action        (ENUM: 'insert', 'update', 'delete')
+--| -details       (jsonb. {field_name: {old_value, new_value}} on update;
+--|                 {field_name: new_value} on insert;
+--|                 {field_name: old_value} on delete)
+--| -id_staff (nullable. the staff member who made this change)
+--| -id_customer (uuid, nullable. Customer.id of the registered customer who made this change. NO FOREIGN KEY, see CUSTOMER ID RULE. Today no function sets it: customer functions write no Log row (RPC ONLY RULE, exception); it stays for a future customer action that changes a business table.)
+--|   -- Nullable: most changes are made by staff or by the system, not by a customer.
+--|   -- No foreign key on purpose: Customer exists only on the cloud, so a foreign key would make every local insert that fills it fail (CUSTOMER ID RULE).
+--| -created_at
+--|
+--|
+--| PRIMARY KEY (id_business, id)   -- the same key as every other business table (PARTITIONING RULE)
+--|
+--| CHECK (id_staff IS NULL OR id_customer IS NULL)   -- not both. If both are null, the system (trigger or cron job) made the change
+--| CHECK (details IS NOT NULL)   -- all three actions require details, no need to enumerate
+--|
+--| UPDATE and DELETE are blocked by trg_log_immutable → fn_raise_immutable.
+--| Corrections are new rows.
+--|
+--| INDEX (id_business, table_name, record_id)
+--| INDEX (id_business, created_at)   -- for change-history screens by date (PARTITIONING RULE)
+
 CREATE TABLE public.log (
   id          bigserial   NOT NULL,
   id_business bigint      NOT NULL,

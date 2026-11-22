@@ -4,10 +4,155 @@
 
 Start a new file by copying the `_template.sql` in the same folder.
 
+- [RULES.md](RULES.md) — the database rules shared by many tables, functions and triggers, with their
+  why and examples (CURRENCY RULE, LOCK BEFORE READ RULE, the sync and mode-switch rules, the nightly
+  jobs, ...). A table's own rules are in its `tables/` file, under DESIGN NOTES.
+
+## Where each table exists
+
+Moved word for word from the design notes on 2026-11-22. This is THE one list; the commit check
+(scripts/check-consistency.py) reads it and refuses a table file whose `EXISTS ON` line, or
+whose group heading under Tables below, says another group.
+
+```text
+WHERE EACH TABLE EXISTS — the ONE list (closed decision)
+-----------------------------------------------------------------------------
+
+  Every table is in exactly ONE of the four groups below. This is the only place that says
+  where a table exists and whether it syncs. Every other section (migrations, the enqueue
+  trigger, the SYNC LOCK GUARD, fn_block_on_lockdown, the LOCAL START RULE, the daily
+  checksum) points here instead of keeping its own copy. A new table is added to exactly one
+  group in the same change that creates it, and its sql/tables/ file says the same group on
+  its EXISTS ON line (CLAUDE.md section 4).
+  Why one list: two copies once disagreed. One left the customer chat tables out of the "not
+  synced" side, so a builder would have put the SYNC LOCK GUARD on them, and in every hybrid
+  restaurant the cloud would have refused every chat message.
+  Why a table can exist on one server only: a table that can never hold a row on a server is
+  clutter there, and an empty copy invites code that reads it on the wrong server and
+  silently finds nothing (e.g. an approval that looks for reservation_order_pending on the
+  local server finds no order, so every online order fails to approve).
+
+  1. BOTH, SYNCED — created on both servers. In hybrid mode every change on the local server
+     is copied to the cloud through the sync queue. Each gets the enqueue trigger (local server),
+     the SYNC LOCK GUARD and fn_block_on_lockdown. These are the POS's own records; the cloud
+     stores them verbatim so dashboards and the PWA can read them:
+       reservation, reservation_transaction, reservation_discount,
+       reservation_order, booking, place,
+         -- Why place is synced: staff create tables / rooms on the local
+         -- server, and Reservation and booking point to them. Without it the cloud
+         -- dashboard and customer QR codes find no table, and with the app.sync_push
+         -- fallback (foreign keys checked) the first bill with a table would block the
+         -- whole sync.
+       invoice, invoice_transaction, invoice_discount,
+       add_take_money, expenditure,
+       product_finish, product_finish_movement,
+       business_customer, Log,
+       supplier, menu, menu_printer,
+       currency, exchange_rate, exchange_rate_history,
+       product, product_prep, product_price, product_price_history,
+       product_img, expenditure_type, shortcut_order,
+       business_summary, business_supplier_summary, business_invoice_counter,
+       monthly_business_summary_snapshot,
+       customer_order_tracking, order_status,
+       Staff, access_permission
+
+  2. BOTH, NOT SYNCED — created on both servers because both use them, but never copied
+     through the sync queue and given none of the three triggers above:
+       - business_type, access_list   (fixed lists, seeded by migration on both servers)
+       - Business            (written by registration; sync_type is changed only by the SYNC
+                              BARRIER or SWITCH FROM CLOUD TO HYBRID, which write it on both
+                              servers themselves)
+       - business_sync       (each server keeps its own copy; written by the switch steps and
+                              by pairing, ONE ACTIVE SERVER RULE)
+       - system_error_log    (each server logs its own errors; local rows reach the cloud by
+                              their own path (SYSTEM ERROR LOG SYNC RULE))
+       - schema_migration    (the migration tracking table: each server records which
+                              migrations it ran, CLAUDE.md section 4)
+       - request_key         (each server keeps the keys of the actions it saved itself,
+                              REQUEST KEY RULE)
+       - daily_job_run       (each server records which days it checked itself,
+                              MISSED NIGHT RULE)
+
+  3. CLOUD ONLY — created only on the cloud. The local server has no such table:
+       - Customer, customer_contact, customer_location   (customer accounts, phones and
+                              addresses. Tables on both servers keep only the customer's uuid,
+                              without a foreign key, CUSTOMER ID RULE.)
+       - join_table          (JOIN TABLE OWNERSHIP RULE)
+       - reservation_order_pending   (the local server reads it from the cloud through
+                              Realtime and re-fetches it after a reconnect, never through sync)
+       - customer_chat, customer_chat_message, customer_block   (CUSTOMER CHAT RULE)
+       - staff_push_subscription, customer_push_subscription   (push is sent from the cloud,
+                              CLAUDE.md section 8. Two tables: a customer row has no
+                              id_business, and one table would need it empty.)
+
+  4. LOCAL ONLY — created only on the local server:
+       - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
+                              local database and the cloud never pushes anywhere.)
+
+  FUNCTIONS AND TRIGGERS follow the same groups (closed decision):
+    - A function or trigger that touches only tables of groups 1 and 2 is the SAME file on
+      both servers. It never reads or writes a CLOUD ONLY or LOCAL ONLY table, so there is
+      never a second version of the same function.
+    - Such a function must be correct on its own on both servers. It never relies on the
+      business lock to be correct (the lock only prevents deadlocks); it takes its own row
+      locks or uses a
+      UNIQUE rule (LOCK BEFORE READ). Why: the same code then behaves the same everywhere;
+      e.g. approving an online order line by line relied on the business lock and created
+      two bills in cloud mode; approve_online_order fixed it with an existing UNIQUE rule.
+      Why: the owner manages one function, not two copies that can drift apart.
+    - A function that uses a CLOUD ONLY table exists only on the cloud (joining a table, gift
+      wishes, chat, checkout, ...). The two cloud-only triggers on tables of group 1 are
+      trg_reservation_discharge_joins (BILL CLOSED CLEANUP RULE) and
+      trg_reservation_transaction_debt_join (DEBT FROM JOIN RULE).
+    - Only one piece exists only on the local server, for sync: the enqueue trigger (it
+      writes sync_queue). fn_block_on_lockdown is on both servers, because every write
+      function calls it, and takes the business lock on both; on the cloud
+      (app.origin = 'cloud') it skips the lockdown checks and only refuses a closed business
+      (CLOSED BUSINESS RULE). (Replaced: the business lock was local-only.)
+    - Each rpc/ and triggers/ file says where it runs on its RUNS ON line (CLAUDE.md section 4).
+
+  ADDING A NEW TABLE (checklist, follow every step in the same change):
+    Why: a table is used by the sync, the guards, the downloads, the nightly checks and the
+    privileges, and each of them reads its group from this list. A step forgotten fails
+    silently. Example: a synced table without its enqueue trigger is saved on the local
+    server but never reaches the cloud, and nobody notices until a report on the cloud is
+    missing rows.
+    1. Choose ONE group above and add the table to it, with a short why next to its name.
+    2. Write sql/tables/<table>.sql from sql/tables/_template.sql. Its EXISTS ON line names
+       the same group. It has id_business, unless it is on the NO ID_BUSINESS line (BUSINESS
+       ISOLATION RULE), and every link to another business table is (id_business, id_x).
+       Add its line to sql/INDEX.md under the same group.
+    3. Add a new numbered migration. Its RUNS ON line follows the group: groups 1 and 2 →
+       both, group 3 → cloud, group 4 → local. One migration never mixes groups.
+       Why: a cloud-only table created on the local server is an empty copy that code could
+       read by mistake (CLAUDE.md, Database rules 3).
+    4. What each group needs:
+       - Group 1, BOTH, SYNCED: a column named id (bigserial, never GENERATED) and
+         id_business (PRIMARY KEY RULE FOR SYNC); the enqueue trigger a_sync_enqueue (ENQUEUE FIRST RULE)
+         on the local server only; the SYNC LOCK GUARD trigger trg_<table>_mirror_guard and
+         fn_block_on_lockdown on both servers. The mirror guard is also what lets
+         apply_sync_batch accept the table's rows (SYNC PUSH CHECK): without it, every push
+         for the table is dropped. If it is append-only: its fn_raise_immutable
+         trigger, and the table added to the sync worker's append-only list in the same
+         migration (CONFLICT HANDLING). Every column added later is nullable or has a
+         DEFAULT (SCHEMA DEPLOYMENT RULE). The LOCAL START download, the daily checksum and
+         the SYNC BARRIER comparison cover it by themselves, because they read group 1.
+       - Group 2, BOTH, NOT SYNCED: none of the three triggers of group 1. Each server writes
+         its own copy.
+       - Group 3, CLOUD ONLY: only cloud functions read or write it. A table of groups 1 or 2
+         keeps only its id, with no foreign key to it (CUSTOMER ID RULE).
+       - Group 4, LOCAL ONLY: only the local server reads or writes it.
+    5. Privileges: logins get no INSERT, UPDATE or DELETE on it (RPC ONLY RULE), and a
+       SELECT policy only if a login must read it. It is hard-deleted only if it is added to
+       the "may be hard-deleted" list with its case (SOFT-DELETE RULE).
+    6. Every function that writes it is added to the required functions list first
+       (MISSING FUNCTION RULE), and docs/INDEX.md gets its line.
+```
+
 ## Tables (`tables/`)
 
-Add one line per table under its group (the groups of the design notes list WHERE EACH TABLE
-EXISTS), the same group as its `EXISTS ON` line: `- [table_name](tables/table_name.sql) — what it stores`
+Add one line per table under its group (the groups of WHERE EACH TABLE
+EXISTS above), the same group as its `EXISTS ON` line: `- [table_name](tables/table_name.sql) — what it stores`
 
 Enum types are created in [0002_enum_types](migrations/0002_enum_types.sql); each table file's FIELDS
 says which ones it uses.
@@ -242,7 +387,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_business_create_sync_state](triggers/fn_business_create_sync_state.sql) — At sign-up, creates the business's business_sync row (BUSINESS REGISTRATION RULE 1c)
 - [fn_business_customer_block_delete](triggers/fn_business_customer_block_delete.sql) — Refuses every hard DELETE on business_customer (SOFT-DELETE RULE): bills, payments and reports point to these rows
 - [fn_business_customer_debt](triggers/fn_business_customer_debt.sql) — Keeps business_customer.debt (DEBT RULE): + a 'debt' row, − a 'debt_payment' or 'debt_write_off' row; a cancellation row undoes its original by its opposite sign
-- [fn_business_lock_type](triggers/fn_business_lock_type.sql) — A business's type never changes (trg_business_lock_type in the design notes): it picks the screens, words and address
+- [fn_business_lock_type](triggers/fn_business_lock_type.sql) — A business's type never changes (tables/business.sql, DESIGN NOTES): it picks the screens, words and address
 - [fn_business_summary_no_negative_balance](triggers/fn_business_summary_no_negative_balance.sql) — The drawer can never be lowered below 0: a refund, expense or supplier payment bigger than the cash in that currency's drawer is refused
 - [fn_business_summary_no_negative_tips](triggers/fn_business_summary_no_negative_tips.sql) — Nobody can hand out more tip money than customers left (TIP RULE)
 - [fn_business_summary_recompute](triggers/fn_business_summary_recompute.sql) — Adds one row's own change to the business's running totals (business_summary): drawer cash (cash rows only), tips, supplier debt, and customer debt on the base row
@@ -254,7 +399,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_exchange_rate_history](triggers/fn_exchange_rate_history.sql) — Every rate set is appended to exchange_rate_history (the audit trail of rates)
 - [fn_expenditure_fill_base](triggers/fn_expenditure_fill_base.sql) — Sets a new expenditure row's rate (today's, fn_current_rate) and base amount; the app never sends them
 - [fn_expenditure_reverse](triggers/fn_expenditure_reverse.sql) — A cancellation row of expenditure copies currency, rate, staff and the rest from the original and the amounts × −1 (REVERSAL RULE)
-- [fn_invoice_apply_stock](triggers/fn_invoice_apply_stock.sql) — Adds or takes off one row's value on its invoice (fn_invoice_apply_stock in the design notes): A a batch saved (+) or deleted (−); B a return to the supplier (−; a cancelled return adds back); C correct_batch changed a batch's quantity or cost (the batch and each of its returns redone at the new values, each rounded on its own)
+- [fn_invoice_apply_stock](triggers/fn_invoice_apply_stock.sql) — Adds or takes off one row's value on its invoice (tables/invoice.sql, DESIGN NOTES): A a batch saved (+) or deleted (−); B a return to the supplier (−; a cancelled return adds back); C correct_batch changed a batch's quantity or cost (the batch and each of its returns redone at the new values, each rounded on its own)
 - [fn_invoice_assign_number](triggers/fn_invoice_assign_number.sql) — The one writer of invoice numbers (INVOICE NUMBER RULE): adds 1 to the business's counter in one statement and puts the number on the new invoice, overwriting anything sent
 - [fn_invoice_lock_fields](triggers/fn_invoice_lock_fields.sql) — An invoice's supplier, currency, rate and number never change: the base totals and supplier balances were made with them and nothing recalculates them
 - [fn_invoice_recompute_amount_paid](triggers/fn_invoice_recompute_amount_paid.sql) — An invoice's amount_paid = what its payments, refunds and write-offs settled in the invoice's own currency, and amount_paid_base = that at the invoice's own rate

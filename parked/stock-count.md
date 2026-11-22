@@ -65,7 +65,7 @@ Expired batches are not part of a count (it compares with sellable stock); write
 first. A count never touches the cash drawer, supplier invoices or prepared products.
 Reports show stock missing by counts as its own line (−quantity × batch cost_base).
 
-### Changes needed elsewhere in the design notes when it is used
+### Changes needed elsewhere in `sql/` when it is used
 
 - Required functions list (WRITE-FLOW RULE): add `record_stock_count`.
 - `product_finish.source`: add `'stock_count'`; add `id_stock_count` (nullable);

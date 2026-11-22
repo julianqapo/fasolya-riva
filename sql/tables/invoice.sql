@@ -60,6 +60,170 @@
 --   Supplier, currency, rate and number never change (INVOICE_LOCKED).
 --   Never hard-deleted (SOFT-DELETE RULE).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| Invoice:   (DEFINED IN sql/tables/invoice.sql)
+--| -id
+--| -id_business
+--| -id_supplier
+--| -id_currency (FOREIGN KEY, NOT NULL. references currency(id_business, id).
+--|               The invoice is issued in exactly one currency. Never NULL.
+--|               Native currency for total / final_total / amount_paid.)
+--| -exchange_rate (NUMERIC(30, 15), NOT NULL, > 0. Rate at invoice creation.
+--|                 base major units per 1 invoice major unit. Set by create_invoice
+--|                 from fn_current_rate; the app never sends it (EXCHANGE RATE RULE).
+--|                 Locked at insert time, never changes (trg_invoice_lock_fields). Used only to derive
+--|                 the _base fields below.)
+--| -inv_num (invoice number starting from 1 for each id_business. Set ONLY by fn_invoice_assign_number,
+--|          INVOICE NUMBER RULE; the app never sends it.)
+--| -total        (bigint cache, INVOICE currency, NOT NULL, default 0. written ONLY by fn_invoice_apply_stock:
+--|                + ROUND(product_finish.quantity * product_finish.cost) when a batch of this
+--|                invoice is saved, − the same when that batch is deleted, and
+--|                − ROUND(m.quantity * product_finish.cost) for each 'returned_to_supplier'
+--|                movement on one of its batches (a cancelled return has a negative quantity, so
+--|                it adds back).
+--|                truth = SUM of those rounded amounts; an empty invoice is 0. App never writes it.)
+--|
+--| -total_base   (bigint cache, BASE currency (smallest units), NOT NULL, default 0. written ONLY by
+--|                fn_invoice_apply_stock, the same way as total with product_finish.cost_base.
+--|                The STOCK COST of the invoice's goods in base currency: each batch's
+--|                cost per unit was converted and rounded (cost_base), and that is what
+--|                profit uses (reservation_order.price_buy). It is NOT what is owed: per-unit
+--|                rounding makes it differ from the invoice's own value, and the gap grows
+--|                with cheap items in large quantities. Example: 100 screws at $0.07, rate
+--|                1,310: one screw is 91.7 → 92 IQD, so total_base is 9,200, while the
+--|                invoice ($7.00) is worth 9,170 (final_total_base).
+--|                (Replaced: this field was called "the actual value used for accounting"
+--|                and the one-step conversion "MUST NOT be used", while final_total_base,
+--|                which is the one-step conversion, decides what is owed.))
+--| -final_total  (bigint cache, INVOICE currency, NOT NULL, default 0. written ONLY by fn_invoice_recompute_final_total.
+--|                truth = discount_applied(total, invoice_discount). App never writes it.)
+--| -final_total_base (bigint cache, BASE currency (smallest units), NOT NULL, default 0. written ONLY by
+--|                fn_invoice_recompute_final_total.
+--|                truth = fn_to_base(final_total, exchange_rate, invoice_dec, base_dec)
+--|                        (MONEY MATH RULE).
+--|                What the invoice is worth in base currency at its own rate: the value
+--|                used for what is owed (total_due_base, amount_paid_base) and reports.
+--|                Stock cost is total_base, above.
+--|                App never writes it.)
+--| -amount_paid  (bigint cache, INVOICE currency (smallest units), NOT NULL, default 0. SOURCE OF TRUTH for is_paid.
+--|                written ONLY by fn_invoice_recompute_amount_paid.
+--|                truth = SUM(invoice_transaction.amount_in_invoice_currency)
+--|                        WHERE id_invoice = this AND type IN ('payment','refund','write_off'):
+--|                        what the payments have settled, in the invoice's own currency
+--|                        (INVOICE SETTLEMENT RULE). App never writes it.)
+--| -amount_paid_base (bigint cache, BASE currency, NOT NULL, default 0. written ONLY by fn_invoice_recompute_amount_paid.
+--|                truth = fn_to_base(amount_paid, exchange_rate, invoice_dec, base_dec)
+--|                        (MONEY MATH RULE): what has been settled, valued at the invoice's own
+--|                        rate, like final_total_base. Used for total_due_base. App never writes it.)
+--|   -- Why NOT NULL, default 0 on these six: a new invoice has no batch yet, and a check that
+--|   -- compares with an empty value gets no answer and lets the action through. Example:
+--|   -- invoice #12 is created empty; with invoice.final_total empty, a 500,000 IQD supplier
+--|   -- payment (invoice_transaction.amount 500,000) skipped the overpay check, and the supplier
+--|   -- summary (business_supplier_summary.total_due) left that payment out, because
+--|   -- final_total − amount_paid was empty. (Replaced: no default, and the total added up the
+--|   -- batches with a SUM that was empty, not 0, for an invoice with no batch.)
+--| -is_paid      (derived cache. written ONLY by fn_invoice_set_is_paid, the invoice row's
+--|                own trigger (PAID FLAG RULE).
+--|                truth = (amount_paid >= final_total), both in the invoice's currency, so a
+--|                rate change can never change it (INVOICE SETTLEMENT RULE). App never writes it.)
+--|   -- (Replaced: an older version compared amount_paid_base with final_total_base, two base
+--|   -- values made at different rates; once the rate moved, a dollar invoice could never be
+--|   -- marked paid.)
+--| -created_at
+--|
+--| No currency-match constraint on invoice_transaction.
+--|   The invoice currency and the payment currency are independent.
+--|   A USD invoice can be paid with IQD cash; a base-IQD invoice can be paid
+--|   with USD cash. How much of the invoice a payment settles: INVOICE SETTLEMENT RULE, next.
+--|
+--|
+--|
+--| PRIMARY KEY (id_business, id)
+--| UNIQUE (id_business, inv_num)   -- belt-and-suspenders: DB rejects duplicates even if the app forgets
+--|
+--| Trigger:
+--|
+--|   trg_invoice_lock_fields (BEFORE UPDATE ON Invoice)
+--|     Fires: WHEN (OLD.id_supplier   IS DISTINCT FROM NEW.id_supplier
+--|                  OR OLD.id_currency   IS DISTINCT FROM NEW.id_currency
+--|                  OR OLD.exchange_rate IS DISTINCT FROM NEW.exchange_rate
+--|                  OR OLD.inv_num       IS DISTINCT FROM NEW.inv_num)
+--|     RAISE EXCEPTION
+--|       'invoice %.%: supplier, currency, rate and number cannot change after it is saved',
+--|       NEW.id_business, NEW.id
+--|       USING ERRCODE = 'check_violation',
+--|             DETAIL  = json_build_object('code','INVOICE_LOCKED','table','invoice','id',NEW.id)::text;
+--|     -- Why: the base totals are converted with the saved rate and the supplier balances
+--|     -- are kept per supplier and currency, and nothing recalculates them for these
+--|     -- changes. Example: moving a 500,000 IQD invoice to another supplier would leave the
+--|     -- first supplier still owed 500,000 and the second owed nothing. A wrong invoice is
+--|     -- left empty (its batches deleted while nothing was taken from them, its payments
+--|     -- cancelled) and entered again.
+--|
+--|
+--| Triggers (three triggers, one function):
+--|
+--|   fn_invoice_apply_stock
+--|   Adds or subtracts one row's amount on the invoice, the same way as the bill
+--|   (fn_reservation_apply_line). Only four events change an invoice's goods:
+--|
+--|   Trigger A — two triggers, the same function (TRIGGER CONDITION RULE):
+--|               AFTER INSERT ON product_finish WHEN (NEW.id_invoice IS NOT NULL), and
+--|               AFTER DELETE ON product_finish WHEN (OLD.id_invoice IS NOT NULL)
+--|     A batch of this invoice is saved (+) or deleted (−; only a batch nothing was taken
+--|     from, trg_product_finish_block_delete). A batch's invoice never changes after saving,
+--|     and its quantity and cost change only through correct_batch (Trigger C); a sale only
+--|     changes item_left and never touches the invoice.
+--|       v_sign := +1 on INSERT, −1 on DELETE; the batch = NEW or OLD.
+--|       v_qty  := the batch's quantity
+--|
+--|   Trigger B — AFTER INSERT ON product_finish_movement
+--|               WHEN (NEW.type = 'returned_to_supplier')
+--|     A return takes its value off the invoice of its batch (read FROM product_finish
+--|     WHERE id_business = NEW.id_business AND id = NEW.id_product_finish; a production batch
+--|     has no invoice, and record_return_to_supplier refuses it). A cancelled return has a
+--|     negative quantity, so the same line adds its value back.
+--|     Sales, damage, write-offs do NOT fire this — the supplier was paid
+--|     for the whole batch at purchase, we still owe for what we sold/broke.
+--|     Movements are append-only (fn_raise_immutable), so INSERT is the only event.
+--|       v_sign := −1; v_qty := NEW.quantity
+--|
+--|   Trigger C — AFTER UPDATE ON product_finish
+--|               WHEN (NEW.id_invoice IS NOT NULL
+--|                     AND (OLD.quantity IS DISTINCT FROM NEW.quantity
+--|                          OR OLD.cost IS DISTINCT FROM NEW.cost))   (only correct_batch)
+--|     Redoes the batch and each of its returns at the new values, each rounded on its own
+--|     exactly as Triggers A and B added them:
+--|       the batch:        − ROUND(OLD.quantity × OLD.cost) + ROUND(NEW.quantity × NEW.cost)
+--|       each return m of this batch (type 'returned_to_supplier', reversals included):
+--|                         + ROUND(m.quantity × OLD.cost)   − ROUND(m.quantity × NEW.cost)
+--|       (the same for total_base with OLD.cost_base / NEW.cost_base), then the function
+--|       body's LOCK and UPDATE with that difference.
+--|     -- Why each part on its own: the invoice holds the sum of those rounded parts, and the
+--|     -- nightly recount (reconcile_bills_and_invoices) counts them the same way, so it never
+--|     -- finds a 1-unit difference to "correct". Example: 100 cans at 7,500 saved (+750,000),
+--|     -- none returned; corrected to 10 at 750: −750,000 + 7,500 = invoice.total 7,500.
+--|
+--|   Function body (both triggers), every statement filtered by id_business (BUSINESS ISOLATION RULE):
+--|     LOCK Invoice row FOR UPDATE (WHERE id_business = the row's id_business AND id = the batch's id_invoice).
+--|     UPDATE Invoice
+--|        SET total      = total      + v_sign * ROUND(v_qty * batch.cost),       -- INVOICE currency
+--|            total_base = total_base + v_sign * ROUND(v_qty * batch.cost_base)   -- BASE currency
+--|      WHERE id_business = the row's id_business AND id = the batch's id_invoice;
+--|     -- Why ROUND per row: quantities are decimals (12.5 kg × cost) and money is a whole
+--|     -- number. Each batch or return is rounded once when it is saved, and exactly that rounded
+--|     -- amount comes off again (ROUND is half away from zero, so ROUND(−x) = −ROUND(x)).
+--|     -- Why add and subtract: an invoice with no batch stays at 0 instead of an empty value.
+--|     -- Example: invoice #12 gets a batch of 10 kg chickpeas at 3,000 (+30,000); the batch was
+--|     -- typed on the wrong invoice and is deleted before anything was taken (−30,000): total 0.
+--|     -- (Replaced: the trigger added up every batch and return of the invoice on each change,
+--|     -- and with no batch left the first SUM was empty, not 0.)
+--|
+--|     -- fires fn_invoice_recompute_final_total (WHEN total changed)
+--|
+
 CREATE TABLE public.invoice (
   id               bigserial      NOT NULL,
   id_business      bigint         NOT NULL,

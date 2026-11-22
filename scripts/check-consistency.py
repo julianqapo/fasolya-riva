@@ -6,7 +6,8 @@ Run automatically before every commit by .githooks/pre-commit, or by hand:
 Exit code 0 = all good, 1 = problems found (each one printed with what to fix).
 
 It catches mechanical drift only: edited migrations, references to rules that do not exist,
-sql/ files missing their header lines, tables in the wrong place, tables without id_business.
+sql/ files missing their header lines, tables in the wrong place (sql/INDEX.md, WHERE EACH TABLE
+EXISTS), tables without id_business.
 It cannot tell when two
 files say different things in meaning; that stays the job of CLAUDE.md section 11.
 """
@@ -16,7 +17,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NOTES = ROOT / "fasolya-offline-first (simple).txt"
+RULES = ROOT / "sql" / "RULES.md"   # the shared database rules (moved from the design notes, 2026-11-22)
+INDEX = ROOT / "sql" / "INDEX.md"   # holds WHERE EACH TABLE EXISTS, the one table list
 problems = []
 
 
@@ -77,8 +79,8 @@ GROUPS = {"both, synced": "1", "both, not synced": "2", "cloud only": "3", "loca
 
 
 def table_groups():
-    """Read the ONE list (design notes, WHERE EACH TABLE EXISTS): table name -> group number."""
-    text = NOTES.read_text(encoding="utf-8")
+    """Read the ONE list (sql/INDEX.md, WHERE EACH TABLE EXISTS): table name -> group number."""
+    text = INDEX.read_text(encoding="utf-8")
     start = text.index("WHERE EACH TABLE EXISTS — the ONE list")
     end = text.index("FUNCTIONS AND TRIGGERS follow", start)
     found, group = {}, None
@@ -93,12 +95,31 @@ def table_groups():
     return found
 
 
+HEADINGS = {"### both, synced": "1", "### both, not synced": "2", "### cloud only": "3",
+            "### local only": "4"}
+
+
+def index_heading_groups(index):
+    """Group of each '- [table](tables/table.sql)' line under the '### ...' headings of
+    sql/INDEX.md's Tables part: table name -> group number."""
+    found, group = {}, None
+    for line in index.splitlines():
+        if line.startswith("## "):
+            group = None
+        if line.lower().strip() in HEADINGS:
+            group = HEADINGS[line.lower().strip()]
+        m = re.match(r"- \[([a-z_]+)\]\(tables/", line)
+        if m and group:
+            found[m.group(1)] = group
+    return found
+
+
 def tables_without_business():
     """Read the ONE list of tables that have no id_business: the 'NO ID_BUSINESS:' line of the
-    design notes' BUSINESS ISOLATION RULE, point 1."""
-    m = re.search(r"^\s*NO ID_BUSINESS:(.*)$", NOTES.read_text(encoding="utf-8"), re.M)
+    BUSINESS ISOLATION RULE, point 1, in sql/RULES.md."""
+    m = re.search(r"^\s*NO ID_BUSINESS:(.*)$", RULES.read_text(encoding="utf-8"), re.M)
     if not m:
-        problems.append("design notes: the 'NO ID_BUSINESS:' line is missing (BUSINESS ISOLATION "
+        problems.append("sql/RULES.md: the 'NO ID_BUSINESS:' line is missing (BUSINESS ISOLATION "
                         "RULE, point 1), so table files cannot be checked for id_business.")
         return set()
     return {name.strip().lower() for name in m.group(1).split(",") if name.strip()}
@@ -107,8 +128,9 @@ def tables_without_business():
 def check_sql_files():
     """Headers, the WHERE EACH TABLE EXISTS group, id_business, sql/INDEX.md and migration
     RUNS ON lines."""
-    index = (ROOT / "sql" / "INDEX.md").read_text(encoding="utf-8")
+    index = INDEX.read_text(encoding="utf-8")
     groups = table_groups()
+    headings = index_heading_groups(index)
     no_business = tables_without_business()
     required = {
         "tables": ["EXISTS ON", "PURPOSE", "USED BY", "RELATIONSHIPS", "FIELDS", "TRIGGERS",
@@ -139,15 +161,18 @@ def check_sql_files():
                 listed = groups.get(name, set())
                 if len(listed) != 1:
                     problems.append(f"{rel}: table '{name}' must be in exactly one group of WHERE "
-                                    f"EACH TABLE EXISTS (design notes); found in {len(listed)}.")
+                                    f"EACH TABLE EXISTS (sql/INDEX.md); found in {len(listed)}.")
                 exists_on = (header_value(text, "EXISTS ON") or "").lower()
                 if listed and GROUPS.get(exists_on) not in listed:
                     problems.append(f"{rel}: 'EXISTS ON: {exists_on}' does not match its group in "
                                     f"WHERE EACH TABLE EXISTS.")
+                if listed and headings.get(name) not in listed:
+                    problems.append(f"{rel}: its line in sql/INDEX.md is not under the heading of "
+                                    f"its group in WHERE EACH TABLE EXISTS.")
                 # a real column line in CREATE TABLE; header comment lines start with '--'
                 if name not in no_business and not re.search(r"(?m)^\s*id_business\s", text):
                     problems.append(f"{rel}: table '{name}' has no id_business column. Every table "
-                                    f"that belongs to a business needs one (design notes, "
+                                    f"that belongs to a business needs one (sql/RULES.md, "
                                     f"BUSINESS ISOLATION RULE); only the tables on its "
                                     f"'NO ID_BUSINESS:' line may go without.")
 

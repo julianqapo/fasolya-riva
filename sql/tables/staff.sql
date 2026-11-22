@@ -60,6 +60,64 @@
 --     A column added later is added to that grant in the same migration.
 --   Never hard-deleted (SOFT-DELETE RULE): old bills point to the staff member who took them.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| Staff:   (DEFINED IN sql/tables/staff.sql)
+--| -id
+--| -id_business
+--| -username (nullable only for the owner row until he sets one. Login is organization_slug + username. Required for every other staff.)
+--| -password_hash (nullable only when username is NULL. bcrypt. NEVER plaintext. NEVER readable by a login (PASSWORD HASH RULE). Used for POS login. In cloud mode the app signs the staff member in through Supabase Auth with a generated address {username}@{organization_slug}.invalid, which is never shown to staff. In cloud mode, whenever a password is set or changed, password_hash is updated in the same step as the Supabase Auth password.)
+--|   -- Why keep password_hash in cloud mode: if the business later switches to hybrid,
+--|   -- the local server checks logins against password_hash (LOCAL LOGIN RULE). If it
+--|   -- were only in Supabase Auth, nobody could log in after the switch.
+--| -is_admin (to give the admin previladge permission. true only on the owner's row, set by the registration trigger; never changes afterwards: OWNER ROW RULE below)
+--| -is_active   (false = suspended. Takes effect on the staff member's very next action, even on a
+--|               phone that is still logged in: STAFF STILL ACTIVE RULE.)
+--| -is_deleted  (true = removed from the business. Same: refused from the next action on.)
+--| -theme_id   (varchar(60), nullable. The color theme this staff member chose, e.g.
+--|              'sapphire-champagne' (a file id in shared/ui/themes/). NULL or an id that no
+--|              longer exists = the default theme.)
+--| -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'. 'system' follows
+--|              the device's own light/dark setting.)
+--|   -- Why on the Staff row: staff share tablets; when someone logs in, the tablet switches to
+--|   -- their theme, and the choice follows them to any device. It syncs like the rest of Staff.
+--| -created_at
+--|
+--| PRIMARY KEY (id_business, id)
+--| UNIQUE (id_business, username) WHERE username IS NOT NULL
+--| -
+--| CHECK (
+--|   username IS NOT NULL
+--|   OR is_admin = true
+--| )
+--|   -- every staff member has a username; only the owner row may start without one
+--|
+--|
+--| CHECK (
+--|   (username IS NULL AND password_hash IS NULL)
+--|   OR
+--|   (username IS NOT NULL AND password_hash IS NOT NULL)
+--| )
+--|   -- username login requires local password hash
+--|
+--| CHECK (
+--|   NOT (is_active = true AND is_deleted = true)
+--| )
+--|   -- a staff row cannot be active AND soft-deleted at the same time.
+--|   -- is_deleted = true means "removed from the business": is_active must be false.
+--|   -- is_active = false with is_deleted = false means "suspended but still on record".
+--|
+--|
+--|
+--| -- No cross-business email trigger: Staff has no email (login is organization_slug + username,
+--| -- unique per business), so a person working at two businesses is two separate Staff rows.
+--| -- Why written here: an older version had a trigger comparing Staff.email; that column was
+--| -- removed, and leaving the trigger would make Postgres reject it ("column email does not
+--| -- exist") and block every Staff insert, including the owner row created at registration.
+--|
+--|
+
 CREATE TABLE public.staff (
   id            bigserial   NOT NULL,
   id_business   bigint      NOT NULL,

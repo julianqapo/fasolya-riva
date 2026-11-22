@@ -39,6 +39,28 @@
 --   CHECK from <> to.
 --   Never hard-deleted (its history and money rows depend on it).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| exchange_rate (current rate, ONE row per pair — fast lookup, no sorting):   (DEFINED IN sql/tables/exchange_rate.sql)
+--| -id
+--| -id_business
+--| -id_currency_from
+--| -id_currency_to
+--| -rate (NUMERIC(30, 15), CHECK (rate > 0). base major units per 1 payment major unit. Money
+--|       rows use only the pairs whose id_currency_to is the base currency, through
+--|       fn_current_rate (EXCHANGE RATE RULE).)
+--| -updated_at
+--| -updated_by_staff (nullable. who changed the rate)
+--|
+--| PRIMARY KEY (id_business, id)
+--| UNIQUE (id_business, id_currency_from, id_currency_to)
+--|   -- "one current rate per pair" is a UNIQUE constraint, not the PK.
+--|   -- Same reasoning as product_price: sync_queue and fn_push_to_cloud
+--|   -- address rows by (id_business, id), so the PK must be that, and the
+--|   -- business uniqueness moves to a UNIQUE index.
+--|
+
 CREATE TABLE public.exchange_rate (
   id               bigserial      NOT NULL,
   id_business      bigint         NOT NULL,

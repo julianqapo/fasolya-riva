@@ -3,13 +3,13 @@
 --
 -- table_name:
 -- -id
--- -id_business          (every table that belongs to a business; design notes: BUSINESS ISOLATION RULE)
+-- -id_business          (every table that belongs to a business; sql/RULES.md: BUSINESS ISOLATION RULE)
 -- -id_parent_table      (foreign key: id_ + the table it points to)
 -- -field_name
 --
 -- EXISTS ON:
 --   both, synced | both, not synced | cloud only | local only.
---   Must match the design notes list WHERE EACH TABLE EXISTS (one group only).
+--   Must match sql/INDEX.md, WHERE EACH TABLE EXISTS (one group only).
 --
 -- PURPOSE:
 --   What this table stores and why it exists.

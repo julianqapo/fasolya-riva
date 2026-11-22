@@ -3,14 +3,14 @@
 -- fn_name() RETURNS trigger
 --
 -- RUNS ON:  both | cloud only | local only. A trigger on both never touches a cloud-only
---           or local-only table (design notes: WHERE EACH TABLE EXISTS).
+--           or local-only table (sql/INDEX.md: WHERE EACH TABLE EXISTS).
 -- PURPOSE:  what it does and why it must be a trigger.
 -- ACCESS:   SECURITY DEFINER, owner fasolya_api, SET search_path = '' (a deferred trigger runs after
 --           the calling function has returned, with the login's rights otherwise). Never granted.
 -- KIND:     GUARD (raises on a rule violation) or COMPUTE (only recomputes cached values).
 -- ATTACHED: trg_name ON table_name — BEFORE/AFTER INSERT/UPDATE/DELETE, FOR EACH ROW/STATEMENT.
 -- TABLES:   every table it reads or writes. Every lock, read and write filters by the row's
---           own id_business (NEW / OLD; design notes: BUSINESS ISOLATION RULE).
+--           own id_business (NEW / OLD; sql/RULES.md: BUSINESS ISOLATION RULE).
 -- LOCKS:    every row it locks before reading, in lock order. "none" only if it writes
 --           nothing that depends on another value. See LOCK BEFORE READ (CLAUDE.md
 --           section 2, rule 8).

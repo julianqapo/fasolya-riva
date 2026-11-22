@@ -38,6 +38,27 @@
 --     business's folder would show (and on delete, remove) that business's photo (PHOTO PATH RULE).
 --   May be hard-deleted any time; the file goes with it (SOFT-DELETE RULE).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| #max 3 images per product
+--| product_img:   (DEFINED IN sql/tables/product_img.sql)
+--| -id
+--| -id_business
+--| -id_product
+--| -local_path   (varchar, nullable. File path on the local server disk: products/{id_product}/{id}.webp. NULL in cloud mode.)
+--| -cloud_path   (varchar, NOT NULL. Object path in the cloud storage bucket: {id_business}/products/{id_product}/{id}.webp. Built by the database (add_product_image) from the login's business, the product and the new row's own id, never sent by the app, so it is never NULL and always inside this business's folder (PHOTO PATH RULE). It does NOT mean the file has been uploaded; use is_uploaded for that.)
+--| -is_uploaded  (boolean, NOT NULL, default false. true once the file exists at cloud_path.)
+--| -is_main
+--|
+--| PRIMARY KEY (id_business, id)
+--|
+--| CREATE UNIQUE INDEX uq_product_img_main ON product_img (id_business, id_product) WHERE is_main = true;
+--|   -- at most ONE main image per product (a plain UNIQUE constraint cannot have a WHERE clause)
+--|
+--|
+--|
+
 CREATE TABLE public.product_img (
   id          bigserial    NOT NULL,
   id_business bigint       NOT NULL,

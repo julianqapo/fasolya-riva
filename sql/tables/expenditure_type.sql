@@ -26,6 +26,20 @@
 --   UNIQUE (id_business, name) WHERE NOT is_deleted.
 --   CHECK deleted_at set exactly when is_deleted. Never hard-deleted.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| expenditure_type:   (DEFINED IN sql/tables/expenditure_type.sql)
+--| -id
+--| -id_business
+--| -name
+--| -is_deleted (boolean, NOT NULL, default false. SOFT-DELETE RULE: old expenditures still point
+--|             to a removed type.)
+--| -deleted_at (timestamp, nullable. filled when is_deleted → true)
+--|
+--| PRIMARY KEY (id_business, id)
+--|
+
 CREATE TABLE public.expenditure_type (
   id          bigserial    NOT NULL,
   id_business bigint       NOT NULL,

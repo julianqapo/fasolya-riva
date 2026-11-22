@@ -31,6 +31,28 @@
 --   May be hard-deleted any time (SOFT-DELETE RULE, decided 2026-11-22): the invoice's final_total
 --     is recomputed at once, and the overpay check still applies.
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| invoice_discount:   (DEFINED IN sql/tables/invoice_discount.sql)
+--| -id
+--| -id_business
+--| -id_invoice
+--| -type (ENUM: 'amount', 'percent')
+--|     amount = take this many INVOICE-currency units off
+--|     percent = take this % off
+--| -value (bigint, never 0. INVOICE currency — same unit as Invoice.total.
+--|         If type is percent, it must be between 1 and 100)
+--| -created_at
+--|
+--| PRIMARY KEY (id_business, id)
+--| UNIQUE (id_business, id_invoice)         # only one discount per invoice
+--| CHECK (type = 'amount' OR (type = 'percent' AND value BETWEEN 1 AND 100))
+--| CHECK (value > 0)
+--|
+--|
+--|
+
 CREATE TABLE public.invoice_discount (
   id          bigserial   NOT NULL,
   id_business bigint      NOT NULL,

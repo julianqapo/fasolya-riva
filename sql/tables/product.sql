@@ -50,6 +50,86 @@
 --   unit and is_prepared never change once it has stock, a cost or a sale (PRODUCT_LOCKED).
 --   Never hard-deleted (SOFT-DELETE RULE).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| Product:   (DEFINED IN sql/tables/product.sql)
+--| -id
+--| -id_business
+--| -id_menu
+--| -name (JSONB {en, ar, syr, ku})
+--| -is_active (boolean. false = not sold right now, e.g. sold out or off the menu for today;
+--|             place_order_line refuses it with PRODUCT_UNAVAILABLE)
+--| -is_deleted (boolean, default false. soft-delete: preserves order history and references;
+--|             place_order_line refuses a removed product with PRODUCT_UNAVAILABLE)
+--| -deleted_at (timestamp, nullable. filled when is_deleted → true)
+--| -unit (ENUM: 'kg', 'g', 'l', 'ml', 'piece', 'portion', 'tray', NOT NULL. What ONE unit of
+--|        this product is. Every quantity of this product (stock, batches, movements,
+--|        order lines) is in this unit. The app translates the label; the database stores
+--|        only the code.)
+--|   -- Why: quantities are decimals (2.5, 0.75), so a number alone means nothing without
+--|   -- its unit: "2" chickpeas could be 2 kg one evening and "2000" the next if someone
+--|   -- thinks in grams. A fixed list (not free text) stops "kg", "Kg" and "kilo" from
+--|   -- becoming three different units.
+--| -item_left (NUMERIC(14,3) cache, in unit, NOT NULL, default 0. NEVER written by the app.
+--|             truth = SUM(product_finish.item_left) WHERE id_product = this (every batch,
+--|                     expired or not: EXPIRED STOCK RULE), 0 with no batch.
+--|             Written ONLY by fn_product_apply_item_left, which adds each batch's change.
+--|             A prepared product (is_prepared = true) has no batch and stays 0.
+--|             If the trigger fails, the daily reconcile_product_inventory cron repairs it.
+--|             CHECK (item_left >= 0), the same backstop as on its batches: stock never goes below
+--|             zero.)
+--|   EXPIRED STOCK RULE (closed decision): an expired batch stays in stock until staff record it
+--|   as written off or damaged (record_write_off, record_damage). Nothing removes it by itself;
+--|   if staff do nothing, it stays in the count, and it is sold like any other batch: sales
+--|   take the soonest expiry date first (an expired batch goes first), then batches with no
+--|   date, oldest purchase first (FEFO/FIFO). A sale is never refused as out of stock while
+--|   there are units left. The screen shows how many of the units
+--|   left are expired ("20 left (5 expired)").
+--|   Why: the count must match the shelf; the expired cartons are physically there until someone
+--|   removes them, and writing them off is the moment the loss is recorded. (Replaced: the count
+--|   skipped expired batches by itself at midnight, which no trigger updated, so the nightly
+--|   check "corrected" it and raised a false alarm every night.)
+--|   STAFF DUTY (closed decision): an expired batch is the staff's job. The screen warns
+--|   about every product with expired units ("20 left (5 expired)"), and staff must destroy
+--|   the expired goods and record them with record_write_off on that batch as soon as they
+--|   see the warning. The system never skips, hides or removes an expired batch by itself.
+--|   Why: sales are booked on the expired batch first, so while staff leave expired goods on
+--|   the shelf and hand out fresh ones, the batches drift apart from the shelf. Example:
+--|   yogurt batch A (product_finish.item_left 10, expired) and batch B (24, fresh). Staff sell
+--|   5 fresh yogurts, but the sales are booked on A: A shows 5, the shelf has 10; B shows 24,
+--|   the shelf has 19. record_write_off(batch A, 10) is then refused (INSUFFICIENT_STOCK).
+--|   Writing off the expired goods at the first warning keeps it from happening.
+--| -is_prepared (whether it was something made or finished product)
+--|
+--| PRIMARY KEY (id_business, id)
+--|
+--| Trigger:
+--|
+--|   trg_product_lock_fields (BEFORE UPDATE ON Product)
+--|     Fires: WHEN (OLD.unit IS DISTINCT FROM NEW.unit OR OLD.is_prepared IS DISTINCT FROM NEW.is_prepared)
+--|     -- LOCK BEFORE READ: FOR UPDATE on this row waits for any batch, prep cost or order line
+--|     -- being saved for it right now (their foreign keys hold it FOR KEY SHARE).
+--|     PERFORM 1 FROM Product WHERE id_business = NEW.id_business AND id = NEW.id FOR UPDATE;
+--|     IF EXISTS (SELECT 1 FROM product_finish    WHERE id_business = NEW.id_business AND id_product = NEW.id)
+--|     OR EXISTS (SELECT 1 FROM product_prep      WHERE id_business = NEW.id_business AND id_product = NEW.id)
+--|     OR EXISTS (SELECT 1 FROM reservation_order WHERE id_business = NEW.id_business AND id_product = NEW.id)
+--|     THEN
+--|       RAISE EXCEPTION 'product %.%: unit and prepared/finished cannot change once it has stock, a cost or a sale',
+--|         NEW.id_business, NEW.id
+--|         USING ERRCODE = 'check_violation',
+--|               DETAIL  = json_build_object('code','PRODUCT_LOCKED','table','product','id',NEW.id)::text,
+--|               HINT    = 'Create a new product and make this one inactive.';
+--|     END IF;
+--|     -- Why: every quantity of the product (stock, batches, movements, order lines) is in its
+--|     -- unit, and is_prepared decides whether a sale takes stock. Nothing recalculates them.
+--|     -- Example: chicken has 10 kg in stock at 12,000 IQD per kg; its unit is changed to g to
+--|     -- sell by the gram: the stock now reads 10 g, the price 12,000 per gram, and a 250 g
+--|     -- portion costs 3,000,000 IQD. A canned drink switched to "prepared" stops leaving
+--|     -- stock when sold; a dish switched to "finished" has no batch, so every sale is refused.
+--|     -- The name, menu section, price and is_active stay editable.
+--|
+
 CREATE TABLE public.product (
   id          bigserial     NOT NULL,
   id_business bigint        NOT NULL,

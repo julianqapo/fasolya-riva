@@ -34,6 +34,41 @@
 --   CHECK deleted_at set exactly when is_deleted.
 --   Never hard-deleted (SOFT-DELETE RULE).
 
+-- DESIGN NOTES: moved word for word from the design notes on 2026-11-22. This is now the
+-- only place they are written; the header above is the short summary of the same table.
+-- Each line below starts with '--|'.
+--| Supplier:   (DEFINED IN sql/tables/supplier.sql)
+--| -id
+--| -id_business (even if they are retailers, they will create an account as business)
+--| -name
+--| -email
+--| -is_active
+--| -is_deleted (boolean, default false. soft-delete: preserves invoice history)
+--| -deleted_at (timestamp, nullable. filled when is_deleted → true)
+--|
+--| PRIMARY KEY (id_business, id)
+--| UNIQUE (id_business, email) WHERE is_deleted = false   -- no duplicate active suppliers with same email
+--|
+--| Trigger:
+--|
+--|   trg_supplier_create_business_supplier_summary (AFTER INSERT)
+--|     INSERT INTO business_supplier_summary
+--|       (id_business, id_supplier, id_currency, total_due)
+--|     SELECT NEW.id_business, NEW.id, c.id, 0
+--|     FROM currency c
+--|     WHERE c.id_business = NEW.id_business
+--|     ON CONFLICT (id_business, id_supplier, id_currency) DO NOTHING
+--|
+--|     For every currency the business already defines, create a zero
+--|     summary row for the new supplier. If the business has no currencies
+--|     yet (impossible after registration, but possible if deleted), zero
+--|     rows are created — no error.
+--|
+--|     ON CONFLICT makes it idempotent. Soft-deleting a supplier does NOT
+--|     remove its summary rows: historical invoices still reference them,
+--|     and total_due will show whatever remains unpaid.
+--|
+
 CREATE TABLE public.supplier (
   id          bigserial    NOT NULL,
   id_business bigint       NOT NULL,
