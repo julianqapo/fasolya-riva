@@ -155,7 +155,9 @@ MODE A — HYBRID (local server is source of truth)
       cloud cannot check them.
     - Staff ALWAYS log in this way, through the server, in both modes: they
       never have a Supabase Auth account (owner's decision, 2026-11-22). Only
-      customers and the owner use Supabase Auth.
+      customers and the owner use Supabase Auth. The server is the staff app's
+      own Next.js server (not built yet); it checks the login whether or not
+      the business has a local server.
       Why: one login that works the same in hybrid and cloud mode, and
       without internet. A Supabase account per staff member
       ({username}@{organization_slug}.invalid) was replaced: anyone who could
