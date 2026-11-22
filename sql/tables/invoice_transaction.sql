@@ -64,6 +64,8 @@
 --   trg_invoice_transaction_immutable       BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
 -- FUNCTIONS:     rpc/record_invoice_payment.sql, rpc/cancel_invoice_transaction.sql
 -- RULES:
+--   CHECK exchange_rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   Trigger on insert, when id_reversed_transaction is set:
 --
 --   look up the original row
@@ -291,7 +293,9 @@ CREATE TABLE public.invoice_transaction (
     (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency < 0)),
   CONSTRAINT invoice_transaction_settles_sign_check CHECK (
     amount_in_invoice_currency = 0 OR sign(amount_in_invoice_currency) = sign(amount)),
-  CONSTRAINT invoice_transaction_method_check CHECK ((type = 'write_off') = (payment_method IS NULL))
+  CONSTRAINT invoice_transaction_method_check CHECK ((type = 'write_off') = (payment_method IS NULL)),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT invoice_transaction_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)
 );
 
 CREATE INDEX invoice_transaction_invoice_idx ON public.invoice_transaction (id_business, id_invoice);

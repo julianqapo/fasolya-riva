@@ -5,7 +5,7 @@ BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
 
--- G01: bad quantities in every function that takes one. 'NaN' is the confirmed bug (REPORT.md #1):
+-- G01: bad quantities in every function that takes one. 'NaN' was a bug, fixed by 0039 and 0040:
 -- Postgres orders NaN above every number, so "quantity > 0" lets it through.
 CREATE TEMP TABLE qty_fn (label text, sql text) ON COMMIT DROP;
 INSERT INTO qty_fn VALUES
@@ -23,16 +23,14 @@ SELECT ok(atk.run(CASE WHEN f.label = 'checkout_order' THEN atk.cust(atk.c(1)) E
           'G01 ' || f.label || ' refuses quantity ' || v)
   FROM qty_fn f, unnest(ARRAY['0', '-1', 'NULL', '1e15', '''-Infinity''::numeric']) v ORDER BY f.label, v;
 
--- refused today (by a check or a failing cast): place_order_line, receive_stock, return to supplier, correct_batch, return_items
+-- every function refuses NaN (0039, 0040)
 SELECT ok(atk.run(atk.owner(901), format(f.sql, '''NaN''::numeric')) <> 'ok', 'G01 ' || f.label || ' refuses quantity NaN')
   FROM qty_fn f WHERE f.label IN ('place_order_line', 'receive_stock', 'record_return_to_supplier', 'correct_batch', 'return_items') ORDER BY f.label;
-SELECT todo('NaN passes the "> 0" check (REPORT.md #1)', 4);
 SELECT ok(atk.run(CASE WHEN f.label = 'checkout_order' THEN atk.cust(atk.c(1)) ELSE atk.owner(902) END, format(replace(f.sql, '901', '902'), '''NaN''::numeric')) <> 'ok',
           'G01 ' || f.label || ' refuses quantity NaN')
   FROM qty_fn f WHERE f.label IN ('checkout_order', 'record_consumption', 'record_damage', 'record_write_off') ORDER BY f.label;
 
 -- the consequence, end to end (business 903, untouched above): a NaN damage makes the stock NaN, and NaN is "enough" for any sale
-SELECT todo('NaN stock sells without limit (REPORT.md #1)', 2);
 SELECT isnt(atk.run(atk.owner(903), $$SELECT public.record_damage(gen_random_uuid(), 5000, 'NaN'), public.place_order_line(gen_random_uuid(), 5000, 5000, 50000)$$),
   'ok', 'G01 a NaN damage, then 50,000 cans sold from 10');
 SELECT is((SELECT count(*) FROM public.product_finish WHERE quantity = 'NaN' OR item_left = 'NaN'), 0::bigint, 'G01 no batch holds NaN');
@@ -50,19 +48,12 @@ SELECT ok(atk.run(atk.owner(901), format(x, v)) NOT IN ('ok'), 'G01 ' || split_p
     $$SELECT public.set_product_prep_cost(5001, %s)$$]) x,
   unnest(ARRAY['0', '-1', 'NULL']) v
  WHERE NOT (x LIKE '%set_product_p%' AND v = '0');
--- no upper limit (REPORT.md #12): at the bigint maximum the drawer total overflows, and every later
--- cash payment in that currency fails until the typo is cancelled
-SELECT todo('no upper limit on money amounts (REPORT.md #12)', 3);
-SELECT ok(atk.run(atk.owner(901), format(x, '9223372036854775807')) <> 'ok', 'G01 ' || split_part(x, '(', 1) || ' refuses amount 9223372036854775807')
-  FROM unnest(ARRAY[$$SELECT public.record_payment(gen_random_uuid(), 5000, %s, 5000, 'cash')$$, $$SELECT public.set_product_price(5000, %s)$$,
-                    $$SELECT public.set_product_prep_cost(5001, %s)$$]) x;
 SELECT ok(atk.run(atk.owner(901), format($$SELECT public.record_payment(gen_random_uuid(), 5000, 1000, 5000, 'cash', %s, 5000)$$, v)) <> 'ok',
   'G01 record_payment refuses change ' || v) FROM unnest(ARRAY['-1', '2000']) v;
 
 -- F03: exchange rates
 SELECT ok(atk.run(atk.owner(901), format($$SELECT public.set_exchange_rate(5001, %s, 'base_per_unit')$$, v)) <> 'ok',
   'F03 set_exchange_rate refuses ' || v) FROM unnest(ARRAY['0', '-1', 'NULL', '''Infinity''::numeric', '1e30']) v;
-SELECT todo('NaN rate (REPORT.md #1)', 1);
 SELECT isnt(atk.run(atk.owner(901), $$SELECT public.set_exchange_rate(5001, 'NaN', 'base_per_unit')$$), 'ok', 'F03 set_exchange_rate refuses NaN');
 SELECT ok(atk.run(atk.owner(901), $$SELECT public.set_exchange_rate(5001, 1310, 'sideways')$$) <> 'ok', 'F03 an unknown rate direction');
 
@@ -148,12 +139,6 @@ SELECT ok(atk.run(atk.owner(901), format($$SELECT public.create_booking(gen_rand
   FROM (VALUES ($$now() + interval '1 day'$$, '0', 'NULL'), ($$now() + interval '1 day'$$, '-1', 'NULL'),
                ($$now() + interval '3 days'$$, '2', $$now() + interval '2 days'$$), ('NULL', '2', 'NULL')) v(a, b, c);
 
--- G09: size limits on what a customer sends
-SELECT todo('no limit on lines per checkout or note size (REPORT.md #9)', 2);
-SELECT isnt(atk.run(atk.cust(atk.c(1)), format($$SELECT public.checkout_order(gen_random_uuid(), 901, %L, 'takeaway', 5001, NULL)$$,
-  (SELECT jsonb_agg(jsonb_build_object('id_product', 5001, 'quantity', 1)) FROM generate_series(1, 2000)))), 'ok', 'G09 a checkout of 2,000 lines');
-SELECT isnt(atk.run(atk.cust(atk.c(1)), format($$SELECT public.checkout_order(gen_random_uuid(), 901, %L, 'takeaway', 5001, NULL)$$,
-  jsonb_build_array(jsonb_build_object('id_product', 5001, 'quantity', 1, 'note', repeat('x', 1000000))))), 'ok', 'G09 a 1 MB note on one line');
 
 -- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');

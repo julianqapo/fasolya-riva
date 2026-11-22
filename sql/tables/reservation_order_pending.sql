@@ -121,6 +121,8 @@
 --                rpc/set_pending_order_status.sql, rpc/fn_discharge_join_tables.sql,
 --                rpc/delete_customer_account.sql
 -- RULES:
+--   CHECK quantity a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   Never hard-deleted: it is the history of the order.
 --   This table will be used to hold pending orders from customers because their orders goes to the cloud database, the restaurant operates offline first, and the source of truth is the local database on the premise, that is why these orders can not go directly to (reservation_order) because that table has trigger functions, and it effects the money movement and product quantity, and in case the restaurant lost internet connection, but the customer still have internet and can place order, their order does not ruin the database because someone from the inside has to approve it. Image if a customer made an order and the resuratn did not have internet connection, and the restaurant checked out that table, and the next day when he had internet connection, he would notice change in his calculation, so this will act as a safe guard, ensure online users can still order, but they need approval from inside to ensure that record reached the source of truth database.
 --
@@ -244,7 +246,9 @@ CREATE TABLE public.reservation_order_pending (
   CONSTRAINT reservation_order_pending_delivery_check CHECK (
     order_type <> 'delivery'
     OR (id_contact IS NOT NULL AND id_customer_location IS NOT NULL
-        AND delivery_phone IS NOT NULL AND delivery_address IS NOT NULL))
+        AND delivery_phone IS NOT NULL AND delivery_address IS NOT NULL)),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT reservation_order_pending_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric)
 );
 
 CREATE UNIQUE INDEX reservation_order_pending_one_wish_idx ON public.reservation_order_pending (id_business, id_customer)

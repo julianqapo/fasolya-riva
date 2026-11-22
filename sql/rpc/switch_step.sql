@@ -9,7 +9,8 @@
 -- OUTPUT:    {"sync_type": now}
 -- TABLES:    business, business_sync (update)
 -- LOCKS:     the business lock (fn_server_login)
--- CHECKS:    the active local server (NO_PERMISSION, SERVER_REPLACED); the matching request in progress (INVALID_VALUE)
+-- CHECKS:    the active local server (NO_PERMISSION, SERVER_REPLACED); the matching request in progress, and for
+--            'hybrid_started' the cloud already frozen by 'freeze_for_hybrid' (INVALID_VALUE)
 -- CALLED BY: the local server program
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted to authenticated; refuses every login that is not the active local server.
@@ -26,7 +27,8 @@ BEGIN
   SELECT switch_requested_to INTO v_req FROM public.business_sync WHERE id_business = v_biz;
   IF p_step = 'freeze_for_hybrid' AND v_req = 'hybrid' THEN
     UPDATE public.business SET sync_type = 'hybrid' WHERE id = v_biz;
-  ELSIF p_step = 'hybrid_started' AND v_req = 'hybrid' THEN
+  -- step 3 only after step 2 froze the cloud (sync_type is already 'hybrid'): never two places taking writes at once
+  ELSIF p_step = 'hybrid_started' AND v_req = 'hybrid' AND (SELECT sync_type FROM public.business WHERE id = v_biz) = 'hybrid' THEN
     UPDATE public.business_sync SET switch_requested_to = NULL, updated_at = pg_catalog.now() WHERE id_business = v_biz;
   ELSIF p_step = 'finish_to_cloud' AND v_req = 'cloud' THEN
     UPDATE public.business SET sync_type = 'cloud' WHERE id = v_biz;

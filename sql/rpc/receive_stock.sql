@@ -37,7 +37,8 @@ BEGIN
   IF p.is_prepared THEN
     PERFORM public.fn_raise('PRODUCT_IS_PREPARED', 'a product made in the kitchen has no stock', 'product', p_id_product);
   END IF;
-  IF p_quantity IS NULL OR p_quantity <= 0 OR p_cost IS NULL OR p_cost < 0 THEN
+  -- REQUEST VALIDATION RULE: a real number above 0 (NaN passes "<= 0")
+  IF p_quantity IS NULL OR NOT (p_quantity > 0 AND p_quantity < 'Infinity') OR p_cost IS NULL OR p_cost < 0 THEN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'quantity must be more than 0 and cost 0 or more', 'product', p_id_product);
   END IF;
   IF p_source IS NULL OR (p_source = 'purchase') <> (p_id_invoice IS NOT NULL) THEN

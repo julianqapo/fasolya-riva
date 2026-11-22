@@ -4,15 +4,16 @@
 --            so the file is installed on both and only the cloud's customer functions call it.
 -- PURPOSE:   The first line of every customer function: the customer is auth.uid(), never an
 --            input (CUSTOMER FROM LOGIN RULE). A staff or server login is refused, so a staff
---            token can never act as a customer.
+--            token can never act as a customer. A deleted account is refused too, so it can no longer
+--            order, chat, gift, join, or save a push subscription (owner's decision, 2026-11-22).
 -- INPUTS:    none
 -- OUTPUT:    the customer's id (= auth.uid()).
--- TABLES:    none
+-- TABLES:    customer (read, on the cloud only: the check is skipped where the table does not exist, the local server)
 -- LOCKS:     none
--- CHECKS:    a login with a uid and without staff or server claims (NO_PERMISSION).
+-- CHECKS:    a login with a uid and without staff or server claims (NO_PERMISSION); not a deleted account (CUSTOMER_INACTIVE).
 -- CALLED BY: every customer function (checkout_order, join_reservation, chat, …).
 -- ACCESS:    internal. SET search_path = ''.
--- ERRORS:    NO_PERMISSION.
+-- ERRORS:    NO_PERMISSION, CUSTOMER_INACTIVE.
 
 CREATE FUNCTION public.fn_customer_login()
 RETURNS uuid
@@ -23,9 +24,15 @@ AS $$
 DECLARE
   v_claims jsonb := auth.jwt();
   v_uid uuid := auth.uid();
+  v_deleted boolean;
 BEGIN
   IF v_uid IS NULL OR v_claims ? 'id_staff' OR v_claims ? 'login_kind' THEN
     PERFORM public.fn_raise('NO_PERMISSION', 'not a customer login', NULL, NULL);
+  END IF;
+  -- a deleted account does nothing any more (the table exists only on the cloud, WHERE EACH TABLE EXISTS)
+  IF pg_catalog.to_regclass('public.customer') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.customer WHERE id = $1 AND is_deleted)' INTO v_deleted USING v_uid;
+    IF v_deleted THEN PERFORM public.fn_raise('CUSTOMER_INACTIVE', 'this account was deleted', 'customer', NULL); END IF;
   END IF;
   RETURN v_uid;
 END

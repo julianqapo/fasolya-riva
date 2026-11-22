@@ -30,7 +30,8 @@ BEGIN
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('batch %s not found', p_id_product_finish), 'product_finish', p_id_product_finish);
   END IF;
-  IF p_quantity IS NULL OR p_quantity <= 0 THEN
+  -- REQUEST VALIDATION RULE: a real number above 0 (NaN orders above every number, so "<= 0" alone lets it through)
+  IF p_quantity IS NULL OR NOT (p_quantity > 0 AND p_quantity < 'Infinity') THEN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'quantity must be more than 0', 'product_finish', p_id_product_finish);
   END IF;
   IF p_type = 'returned_to_supplier' AND b.source <> 'purchase' THEN

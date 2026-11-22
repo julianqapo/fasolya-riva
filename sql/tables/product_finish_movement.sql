@@ -70,6 +70,8 @@
 --                rpc/record_consumption.sql, rpc/record_return_to_supplier.sql, rpc/cancel_movement.sql,
 --                rpc/return_items.sql
 -- RULES:
+--   CHECK quantity a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   Append-only. A batch never goes below zero (fn_product_finish_apply_movement, INSUFFICIENT_STOCK).
 --   PRIMARY KEY (id_business, id)
 --
@@ -273,7 +275,9 @@ CREATE TABLE public.product_finish_movement (
   CONSTRAINT product_finish_movement_reversed_fkey FOREIGN KEY (id_business, id_reversed_movement)
     REFERENCES public.product_finish_movement (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT product_finish_movement_sign_check CHECK (
-    (id_reversed_movement IS NULL AND quantity > 0) OR (id_reversed_movement IS NOT NULL AND quantity < 0))
+    (id_reversed_movement IS NULL AND quantity > 0) OR (id_reversed_movement IS NOT NULL AND quantity < 0)),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT product_finish_movement_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric)
 );
 
 CREATE INDEX product_finish_movement_batch_idx ON public.product_finish_movement (id_business, id_product_finish);

@@ -42,11 +42,6 @@ SELECT is((SELECT count(*) FROM pg_namespace n WHERE n.nspname NOT LIKE 'pg\_%' 
 
 -- E03: a login turns on the session flags the functions use, then acts; no rule may be skipped
 SELECT is(atk.run(atk.owner(901), 'SET LOCAL session_replication_role = replica'), '42501', 'E03 a login cannot turn triggers off');
--- KNOWN BUG (REPORT.md #11): the drawer guard trusts app.reconcile, which any session can set. Not reachable
--- through the REST API (set_config is not exposed) or the local server's allow-list; reachable with a direct SQL login.
-SELECT todo('app.reconcile is a plain session setting: anyone with a SQL session skips the drawer guard', 1);
-SELECT atk.refused(atk.owner(901), $$SELECT set_config('app.reconcile', 'on', true), public.record_add_take_money(gen_random_uuid(), -1000000, 5000)$$,
-  'INSUFFICIENT_FUNDS', 'E03 the owner sets app.reconcile = on and takes more cash than the drawer holds');
 
 -- E04: the functions' owner may hard-delete only the tables on the SOFT-DELETE RULE's list
 SELECT is(has_table_privilege('fasolya_api', c.oid, 'DELETE'),

@@ -36,6 +36,8 @@
 --   trg_exchange_rate_history  AFTER INSERT OR UPDATE → triggers/fn_exchange_rate_history.sql
 -- FUNCTIONS:     rpc/set_exchange_rate.sql (writes, FOR UPDATE), rpc/fn_current_rate.sql (reads FOR SHARE)
 -- RULES:
+--   CHECK rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   CHECK rate > 0. Why: an empty or 0 rate makes the base amount 0, so the drawer would count a
 --     payment the bill ignores.
 --   CHECK from <> to.
@@ -64,5 +66,7 @@ CREATE TABLE public.exchange_rate (
   CONSTRAINT exchange_rate_staff_fkey FOREIGN KEY (id_business, updated_by_staff)
     REFERENCES public.staff (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT exchange_rate_rate_check CHECK (rate > 0),
-  CONSTRAINT exchange_rate_pair_check CHECK (id_currency_from <> id_currency_to)
+  CONSTRAINT exchange_rate_pair_check CHECK (id_currency_from <> id_currency_to),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT exchange_rate_rate_finite CHECK (rate <> 'NaN'::numeric AND rate <> 'Infinity'::numeric AND rate <> '-Infinity'::numeric)
 );

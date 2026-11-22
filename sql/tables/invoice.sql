@@ -110,6 +110,8 @@
 -- FUNCTIONS:     rpc/create_invoice.sql, rpc/record_invoice_payment.sql, rpc/receive_stock.sql,
 --                rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
+--   CHECK exchange_rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   Supplier, currency, rate and number never change (INVOICE_LOCKED).
 --   Never hard-deleted (SOFT-DELETE RULE).
 --   No currency-match constraint on invoice_transaction.
@@ -220,7 +222,9 @@ CREATE TABLE public.invoice (
     REFERENCES public.supplier (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT invoice_currency_fkey FOREIGN KEY (id_business, id_currency)
     REFERENCES public.currency (id_business, id) ON DELETE RESTRICT,
-  CONSTRAINT invoice_rate_check CHECK (exchange_rate > 0)
+  CONSTRAINT invoice_rate_check CHECK (exchange_rate > 0),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT invoice_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)
 );
 
 CREATE INDEX invoice_supplier_idx ON public.invoice (id_business, id_supplier, id_currency);

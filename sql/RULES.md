@@ -1433,6 +1433,23 @@ owner and staff with permissions, owner's decision 2026-11-21.)
   the owner is refused on every action (STAFF STILL ACTIVE RULE); or he gives himself
   'write_off_bill'.
 
+FINANCE READ RULE (closed decision, 2026-11-22): staff read the money tables only with a money
+permission; the owner always can (0038). Each table opens with view_reports or the permission of
+the screen that works on it:
+  business_summary, add_take_money          view_reports, cash_drawer, cancel_cash_drawer
+  monthly_business_summary_snapshot         view_reports
+  expenditure                               view_reports, expenses, cancel_expense
+  invoice, invoice_discount,
+  business_supplier_summary                 view_reports, receive_stock, pay_suppliers, cancel_supplier_payment
+  invoice_transaction                       view_reports, pay_suppliers, cancel_supplier_payment
+The policies call fn_rls_staff_business_with(codes). Bill payments (reservation_transaction),
+supplier and expense-type names stay readable by every active staff member: the cashier needs a
+bill's payments to close it.
+Why: owner's decision: only staff with a finance permission see money. Example: Ali, a waiter
+with only take_orders, could open the drawer total, the expenses and the supplier bills. The
+screen permissions are in each list because those screens show the rows they work on: the
+person receiving stock must see the invoice the stock goes onto.
+
 STAFF STILL ACTIVE RULE (closed decision): on EVERY call, the permission check also reads the
 caller's own Staff row (the business and the staff member from the login, never from an input),
 FOR SHARE (LOCK BEFORE READ: a removal saved at the same second waits for this action, or this
@@ -1933,6 +1950,9 @@ IMAGE SYNC RULE (closed decision): image files are not rows and never go through
   - Retries use the same backoff as sync_queue. A failed upload never blocks sync_queue, and sync_queue never blocks uploads.
   - Before saving, the app resizes the image to at most 1280 px on the long side and converts it to WebP (target under 300 KB).
   - Storage policy: a sync account, and a staff login in cloud mode, may write only to paths whose first folder equals the id_business in its JWT.
+    A staff login must also hold manage_menu (or be the owner): the same staff who may add products may add, replace and delete their photos (0041).
+    Why: owner's decision, 2026-11-22. Example: before, Ali, a waiter with no menu rights, could replace the burger photo.
+    The bucket 'products' itself is created by a migration (0041), not by hand (SQL FIRST RULE). Any logged-in person may read photos (the menu shows them).
   - PHOTO PATH RULE (closed decision): add_product_image(id_product) saves the row and builds its cloud_path itself; the app never sends a path, and never sends is_uploaded.
       - Hybrid: the local server stores the file at local_path; the upload worker sets is_uploaded = true after its upload succeeds (above).
       - Cloud mode: add_product_image saves the row with is_uploaded = false and returns its cloud_path; the app uploads the file there; then mark_product_image_uploaded(id) sets is_uploaded = true only after checking that the file really exists at that path in the storage bucket (otherwise NOT_FOUND, and the placeholder stays).

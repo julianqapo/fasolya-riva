@@ -257,6 +257,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [cancel_transaction](rpc/cancel_transaction.sql) — cancels a bill's money row (and a payment's change)
 - [record_debt_payment](rpc/record_debt_payment.sql) — [K] a customer pays back the debt of one bill
 - [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
+- [fn_rls_staff_business_with](rpc/fn_rls_staff_business_with.sql) — for the money tables' read policies: the login's business while the staff member is active and is the owner or holds one of the given permissions (FINANCE READ RULE)
 - [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
 - [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or cost and everything that came from it
@@ -488,3 +489,9 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0035_staff_never_use_supabase_auth](migrations/0035_staff_never_use_supabase_auth.sql) — cloud: the login hook gives staff claims to the owner's email only; staff log in through the server
 - [0036_chat_only_at_restaurants](migrations/0036_chat_only_at_restaurants.sql) — cloud: the people list, chat and blocks refuse a business that is not a restaurant
 - [0037_realtime_publication](migrations/0037_realtime_publication.sql) — cloud: the live tables join the supabase_realtime publication (REALTIME RULE)
+- [0038_finance_read_needs_permission](migrations/0038_finance_read_needs_permission.sql) — both: the money tables need a money permission to read (FINANCE READ RULE)
+- [0039_numbers_must_be_real](migrations/0039_numbers_must_be_real.sql) — both: no NaN or ±Infinity in any number column, refused first by every function that takes one
+- [0040_cloud_numbers_must_be_real](migrations/0040_cloud_numbers_must_be_real.sql) — cloud: the same for app orders (reservation_order_pending, checkout_order)
+- [0041_photos_need_manage_menu](migrations/0041_photos_need_manage_menu.sql) — cloud: the photo bucket is created; only the owner or manage_menu staff write photos
+- [0042_deleted_customer_does_nothing](migrations/0042_deleted_customer_does_nothing.sql) — both: a deleted customer account is refused by every customer function
+- [0043_hybrid_started_after_freeze](migrations/0043_hybrid_started_after_freeze.sql) — cloud: "hybrid started" only after the cloud was frozen

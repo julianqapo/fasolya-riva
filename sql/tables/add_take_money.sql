@@ -45,6 +45,8 @@
 --   trg_add_take_money_immutable  BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
 -- FUNCTIONS:     rpc/record_add_take_money.sql, rpc/cancel_add_take_money.sql
 -- RULES:
+--   CHECK exchange_rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   CHECK amount <> 0; amount and base the same sign.
 --   CHECK (amount <> 0)
 --   CHECK (is_tip_payout = false OR amount < 0 OR id_reversed_transaction IS NOT NULL)
@@ -115,7 +117,9 @@ CREATE TABLE public.add_take_money (
   CONSTRAINT add_take_money_amount_check CHECK (amount <> 0),
   CONSTRAINT add_take_money_base_sign_check CHECK (
     (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency < 0)),
-  CONSTRAINT add_take_money_tip_check CHECK (NOT is_tip_payout OR amount < 0 OR id_reversed_transaction IS NOT NULL)
+  CONSTRAINT add_take_money_tip_check CHECK (NOT is_tip_payout OR amount < 0 OR id_reversed_transaction IS NOT NULL),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT add_take_money_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)
 );
 
 CREATE INDEX add_take_money_created_idx ON public.add_take_money (id_business, created_at);

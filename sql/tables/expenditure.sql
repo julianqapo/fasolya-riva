@@ -66,6 +66,8 @@
 --   trg_expenditure_immutable  BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
 -- FUNCTIONS:     rpc/record_expenditure.sql, rpc/cancel_expenditure.sql
 -- RULES:
+--   CHECK exchange_rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   PRIMARY KEY (id_business, id)
 --
 --   UNIQUE (id_business, id_reversed_transaction)
@@ -153,7 +155,9 @@ CREATE TABLE public.expenditure (
     (id_reversed_transaction IS NULL AND amount > 0) OR (id_reversed_transaction IS NOT NULL AND amount < 0)),
   CONSTRAINT expenditure_base_sign_check CHECK (
     (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency < 0)),
-  CONSTRAINT expenditure_recipient_check CHECK (id_staff_receiver IS NOT NULL OR recipient_name IS NOT NULL)
+  CONSTRAINT expenditure_recipient_check CHECK (id_staff_receiver IS NOT NULL OR recipient_name IS NOT NULL),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT expenditure_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)
 );
 
 CREATE INDEX expenditure_created_idx ON public.expenditure (id_business, created_at);

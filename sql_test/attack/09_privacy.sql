@@ -14,7 +14,7 @@ SELECT atk.allowed(atk.cust(atk.c(2)), 'SELECT public.create_gift_wish(901, 5001
 SELECT ok(COALESCE(atk.val(atk.cust(atk.c(1)), 'SELECT public.list_gift_wishes(901)')::text, '') !~ '(c2@atk|Customer c2|07722|0000000000c2)',
   'N03 the wish list shows no email, name, phone or customer id');
 
--- N04: people lists and chats are for restaurants only (REPORT.md #3)
+-- N04: people lists and chats are for restaurants only (CUSTOMER CHAT RULE, 0036)
 SELECT atk.refused(atk.cust(atk.c(3)), 'SELECT public.list_people_here(902)', 'CHAT_UNAVAILABLE', 'N04 a clinic patient lists the other patients');
 SELECT atk.refused(atk.cust(atk.c(3)), format('SELECT public.request_chat(902, %s)', atk.ctx('join_c4')), 'CHAT_UNAVAILABLE', 'N04 a clinic patient asks another to chat');
 SELECT atk.refused(atk.cust(atk.c(3)), format('SELECT public.block_customer(902, %s, NULL)', atk.ctx('join_c4')), 'CHAT_UNAVAILABLE', 'N04 a clinic patient blocks another');
@@ -22,14 +22,21 @@ SELECT atk.refused(atk.cust(atk.c(3)), 'SELECT public.answer_chat(902, 1, true)'
 SELECT atk.refused(atk.cust(atk.c(3)), $$SELECT public.send_chat_message(902, 1, 'hi')$$, 'CHAT_UNAVAILABLE', 'N04 a clinic patient sends a message');
 SELECT ok(atk.run(atk.cust(atk.c(3)), 'SELECT public.create_gift_wish(902, 5001)') <> 'ok', 'N04 allowed check: gift wishes already refuse a clinic');
 
--- N05: money reports need view_reports (REPORT.md #2: owner decision which tables)
+-- N05: money tables need a money permission (FINANCE READ RULE, 0038)
 SELECT (atk.val(atk.owner(901), $$SELECT public.create_expenditure_type(gen_random_uuid(), 'Rent')$$) ->> 'id') AS rent \gset
 SELECT atk.allowed(atk.owner(901), format($$SELECT public.record_add_take_money(gen_random_uuid(), 5000, 5000), public.record_expenditure(gen_random_uuid(), %s, 1000, 5000, 'cash', NULL, 'landlord')$$, :rent),
   'N05 setup: one expense');
-SELECT todo('view_reports is never checked (REPORT.md #2)', 4);
 SELECT is(atk.q(atk.staff(901, 5001), format('SELECT count(*) FROM public.%I', t)), '0', 'N05 the waiter (take_orders only) reads ' || t)
   FROM unnest(ARRAY['business_summary', 'expenditure', 'invoice', 'business_supplier_summary']) t;
 SELECT ok(atk.q(atk.staff(901, 5003), 'SELECT count(*) FROM public.business_summary')::int > 0, 'N05 allowed: staff with view_reports read the drawer');
+SELECT ok(atk.q(atk.owner(901), 'SELECT count(*) FROM public.expenditure')::int > 0, 'N05 allowed: the owner reads the expenses');
+SELECT atk.allowed(atk.owner(901), format('SELECT public.set_staff_permission(5002, %s, true)', (SELECT id FROM public.access_list WHERE code = 'expenses')),
+  'N05 setup: staff 5002 may record expenses (and nothing else)');
+SELECT ok(atk.q(atk.staff(901, 5002), 'SELECT count(*) FROM public.expenditure')::int > 0, 'N05 allowed: with expenses, the expense list');
+SELECT is(atk.q(atk.staff(901, 5002), 'SELECT count(*) FROM public.business_summary'), '0', 'N05 with expenses only: still no drawer total');
+SELECT atk.allowed(atk.staff(901, 5001), $$SELECT public.record_payment(gen_random_uuid(), 5000, 500, 5000, 'cash')$$, 'N05 setup: the waiter takes a payment');
+SELECT is(atk.q(atk.staff(901, 5001), 'SELECT count(*) FROM public.reservation_transaction'), atk.q(atk.owner(901), 'SELECT count(*) FROM public.reservation_transaction'),
+  'N05 the waiter still reads every bill payment (needed to close a bill)');
 
 -- N06: no password or hash is written to the change history
 SELECT atk.allowed(atk.owner(901), $$SELECT public.add_staff('cook', 'S3cret-pass')$$, 'N06 setup: a new member with a password');

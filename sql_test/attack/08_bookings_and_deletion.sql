@@ -65,8 +65,7 @@ SELECT is((SELECT count(*) FROM public.customer_contact WHERE id_customer = atk.
         + (SELECT count(*) FROM public.customer_push_subscription WHERE id_customer = atk.c(2)), 0::bigint, 'L04 phones, addresses and push rows are gone');
 SELECT is((SELECT count(*) FROM public.join_table WHERE id_customer = atk.c(2) AND NOT is_discharged), 0::bigint, 'L04 c2 left the table');
 SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5001), 1::bigint, 'L04 the bill and its line stay');
-SELECT atk.refused(atk.cust(atk.c(2)), $$SELECT public.add_contact('07700000002')$$, 'NOT_FOUND', 'L04 the deleted login adds a phone');
-SELECT todo('save_push_subscription has no deleted-account check (REPORT.md #7)', 1);
+SELECT atk.refused(atk.cust(atk.c(2)), $$SELECT public.add_contact('07700000002')$$, 'CUSTOMER_INACTIVE', 'L04 the deleted login adds a phone');
 SELECT atk.refused(atk.cust(atk.c(2)), $$SELECT public.save_push_subscription('https://push.example/c2b', 'k', 'a', 'en')$$, 'CUSTOMER_INACTIVE',
   'L04 the deleted login saves a push subscription');
 

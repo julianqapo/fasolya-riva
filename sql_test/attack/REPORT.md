@@ -6,109 +6,59 @@ development Supabase project (`fasolya`, `ujnhhywkyiucczmmgtto`). How to run: `s
 
 ## 1. Summary
 
-| Category | What is attacked | Tests | Open bugs |
+| Category | What is attacked | Tests | Open problems |
 |---|---|---|---|
 | A | Business isolation (four businesses with the same ids) | 86 | 0 |
 | B | A customer reaching another customer's rows | 37 | 0 |
 | C | Privilege escalation (permission matrix, granting, owner, suspended staff, token hook, servers) | 1,491 | 0 |
 | D | Anonymous access (every function, table, sequence) | 262 | 0 |
-| E | Skipping the functions (direct writes, session flags, hard deletes) | 323 | 1 (#11) |
-| F | Values only the database may decide (prices, rates, business, customer) | 12 | 1 (#1) |
-| G | Bad inputs (NaN, huge, NULL, broken claims, names, SQL text, JSON, sizes) | 244 | 11 (#1, #9, #12) |
+| E | Skipping the functions (direct writes, session flags, hard deletes) | 323 | 0 |
+| F | Values only the database may decide (prices, rates, business, customer) | 12 | 0 |
+| G | Bad inputs (NaN, huge, NULL, broken claims, names, SQL text, JSON, sizes) | 244 | 0 |
 | H | Stock (never below 0, earliest expiry first, undo once) | 31 | 0 |
 | I | Orders and app checkout (approval once, steps, discounts, closed bills) | 34 | 0 |
 | J | Bookings | 12 | 0 |
 | K | Payments, refunds, debts, request keys, invoice numbers | 34 | 0 |
-| L | Deletion and history (soft delete, account deletion, closing a business) | 37 | 1 (#7) |
+| L | Deletion and history (soft delete, account deletion, closing a business) | 37 | 0 |
 | M | Consistency (a failure halfway saves nothing; the nightly finder finds no drift) | 7 | 0 |
-| N | Privacy (people lists, logs, error log, reports), Realtime publication | 32 | 4 (#2) |
+| N | Privacy (people lists, logs, error log, reports), Realtime publication | 32 | 0 |
 | P | Function safety (search_path, owners, EXECUTE grants, CREATE rights) | 418 | 0 |
-| Q | Mode switch, sync push, printing | 26 | 1 (#13) |
+| Q | Mode switch, sync push, printing | 26 | 0 |
 | other | RLS on every table, stock and bill invariants, setup checks | 56 | 0 |
-| **All** | | **3,139** | **19 tests, 10 problems** |
+| **All** | | **3,156** | **0** |
 
 Concurrency (`concurrency.sh`): 11 races, all pass. Two approvals of one order, two bills on one table, two deposit bills,
 two full refunds, two payments of the last debt, the same request key at once, a cost correction during a sale, payments
 with change in two currencies (no deadlock), two gifters, two sign-ups with one link name, a permission given during a
 suspension.
 
-Fixed during this work (migrations 0031–0037, all applied to the dev project; 0035–0037 are #4, #3, #6 below):
+Fixed during this work (migrations 0031–0043, all applied to the dev project; 0035–0043 are listed in section 2):
 - 0031: the read-only guard of a hybrid business's cloud copy did nothing on hosted Supabase (`app.origin` cannot be set
   there). Example: a waiter on `restaurant.fasolya.com` could add a sale that the local server never sees.
 - 0032: Supabase's own `rls_auto_enable` function was in the database but not in `sql/`.
 - 0033, 0034: a sync push could not run on hosted Supabase (it is not allowed to turn triggers off). Example: Riva's PC
   pushes a 15,000 sale; the cloud refused it, and with triggers on it would have counted the sale twice.
 
-## 2. Open problems (expected failures)
+## 2. Problems found, and what happened to each
 
-Each is a pgTAP TODO test in the file named. None changes another business's data; all are inside one business or need
-a login that only our own programs have.
+| # | Problem | Now |
+|---|---|---|
+| 1 | NaN quantity passed the "> 0" checks | Fixed (0039, 0040): every number column refuses NaN and ±Infinity, and every function refuses them first |
+| 2 | Any staff member read the money tables | Fixed (0038, FINANCE READ RULE): view_reports, or the permission of the screen that works on the table |
+| 3 | People list and chat worked at clinics and hotels | Fixed (0036): restaurants only |
+| 4 | Staff login matched by a `.invalid` Supabase email | Fixed (0035): staff never use Supabase Auth |
+| 5 | Photos: no bucket in the migrations; any staff member could replace photos | Fixed (0041): the bucket is created; only the owner or manage_menu staff write photos |
+| 6 | Realtime publication empty | Fixed (0037, REALTIME RULE) |
+| 7 | A deleted account could still save a push subscription | Fixed (0042): a deleted account is refused by every customer function |
+| 8 | A gifted wish stays after the wisher leaves | Not a bug (owner): a gift is never cancelled |
+| 9 | No limit on order size or number | Not a bug (owner) |
+| 10 | A local PC can push order rows with any customer id | Note only: same root as pending-issues #1 |
+| 11 | `app.reconcile` can be set by a direct SQL session | Not a bug (owner): no app login can reach it |
+| 12 | No upper limit on money amounts | Not a bug (owner): no limit, as long as the balance allows it |
+| 13 | "Hybrid started" accepted before the cloud was frozen | Fixed (0043): refused until the freeze step ran |
+| 14 | Two sign-ups with one link name in the same second | Not a bug (owner): one business is made; sign-up also needs a confirmed email |
 
-| # | Problem | Kind | Severity | Test |
-|---|---|---|---|---|
-| 1 | NaN quantity passes the "> 0" checks | Bug | High | 05 |
-| 2 | `view_reports` is never checked | Missing safeguard, owner decision | Medium | 09 |
-| 3 | ~~People list and chat work at clinics and hotels~~ | Fixed (0036) | — | 09 |
-| 4 | ~~Staff login is matched by email `{user}@{slug}.invalid`~~ | Fixed (0035): staff never use Supabase Auth | — | 03 |
-| 5 | Storage: no bucket in the migrations; any staff member can replace photos | Missing safeguard | Medium | dev check |
-| 6 | ~~Realtime publication is empty and not in the migrations~~ | Fixed (0037, REALTIME RULE) | — | 09 |
-| 7 | `save_push_subscription` works for a deleted account | Bug | Low | 08 |
-| 8 | ~~A gifted wish of a deleted account stays waiting~~ | Not a bug: a gift is never cancelled (owner, 2026-11-22) | — | 08 |
-| 9 | No limit on checkout lines, note size or waiting takeaway orders | Missing safeguard, owner decision | Medium | 05 |
-| 10 | A local PC can push order rows with any customer id (customers see them) | Note (same root as pending-issues #1) | Low | — |
-| 11 | `app.reconcile` (drawer guard skip) is a plain session setting | Missing safeguard | Low | 04 |
-| 12 | No upper limit on money amounts | Missing safeguard | Low | 05 |
-| 13 | `switch_step('hybrid_started')` is accepted before the cloud was frozen | Missing safeguard | Medium | 10 |
-| 14 | Two sign-ups with one link name: the loser gets raw error 23505, not SLUG_TAKEN | Bug (ERROR LAYERS RULE) | Low | concurrency |
-
-**#1 NaN.** Postgres orders NaN above every number, so `quantity <= 0` is false for it. Accepted today by `record_damage`,
-`record_write_off`, `record_consumption` and `checkout_order` (and `set_exchange_rate` for the rate). Example: a staff
-member records damage of NaN cans; the batch's stock becomes NaN; NaN counts as "enough", so 50,000 cans are then sold
-from 10. Fix: a CHECK `<> 'NaN'` on every numeric quantity and rate column, plus INVALID_VALUE in the input checks.
-
-**#2 view_reports.** A waiter with only `take_orders` reads the drawer (`business_summary`), expenses, invoices and
-supplier totals through the REST API. Fix: the owner decides which tables need `view_reports`; their SELECT policies
-then check it.
-
-**#3 Restaurant only — fixed (0036).** `list_people_here`, `request_chat`, `answer_chat`, `send_chat_message` and
-`block_customer` now refuse any business that is not a restaurant (CHAT_UNAVAILABLE), like `create_gift_wish`.
-
-**#4 Staff login — fixed (0035).** Owner's decision: staff always log in through the server, in both modes, and never
-have a Supabase Auth account; only customers and the owner use Supabase Auth. The login hook no longer turns a
-`{username}@{slug}.invalid` email into staff claims, and the rules no longer create such accounts.
-
-**#5 Storage.** On dev: no `products` bucket exists (so no size or type limit), and the write policies allow any active
-staff member of the business (and its server), not only `manage_menu`. Any logged-in user can read every business's
-photos (menu photos, so low). Fix: create the bucket with size and MIME limits in a migration; the write policies check
-`manage_menu`.
-
-**#6 Realtime — fixed (0037).** The live tables are in `supabase_realtime` (REALTIME RULE in `sql/RULES.md`):
-bills, lines, payments, tables, bookings, order steps, online orders and gift wishes, joins, chats, blocks. Each change
-reaches only logins whose RLS lets them read the row.
-
-**#7 Deleted account.** A deleted customer can still save a push subscription. Fix: `save_push_subscription`
-checks `is_deleted`. (#8 is not a bug: a wish nobody gifted expires when the wisher leaves; a gifted one is kept and
-cannot be cancelled, GIFT WISH RULE.)
-
-**#9 Limits.** One checkout of 2,000 lines, or a 1 MB note, is accepted; any customer can send unlimited takeaway orders
-to any business (each one a push to staff). Fix (owner decides the numbers): at most N lines, N characters per note, N
-waiting orders per customer per business.
-
-**#11 app.reconcile.** The drawer guard lets a lower drawer through when `app.reconcile = 'on'`, and any SQL session can
-set that. Not reachable through the REST API or the local server's allow-list, only with a direct SQL login. Fix: the
-nightly fix marks its own transaction in a way a login cannot (e.g. a row in a table only the function role writes).
-
-**#12 Amounts.** A 9,223,372,036,854,775,807 IQD payment on a 1,500 bill is saved (overpaying an open bill is allowed by
-the OPEN BILL RULE). The drawer is then at the bigint maximum, and every later cash payment in that currency fails with an
-overflow until the typo is cancelled. Fix: a CHECK of at most 10^15 on money amounts and prices.
-
-**#13 Mode switch.** `hybrid_started` clears the switch request even when `freeze_for_hybrid` never ran, so the local
-server works as hybrid while the cloud still takes writes: two places take orders for one business. Only our own server
-program can call it, so only a bug in that program triggers it. Fix: `hybrid_started` requires `sync_type = 'hybrid'`.
-
-**#14 Sign-up race.** Two owners pick the same link name in the same second: one business is made (correct), and the
-other gets the UNIQUE rule's raw error instead of SLUG_TAKEN, so the app shows a generic message. Fix: catch
-`unique_violation` in `register_business` and raise SLUG_TAKEN / EMAIL_TAKEN.
+Every test in the suite now passes; no TODO test is left.
 
 ## 3. Coverage
 

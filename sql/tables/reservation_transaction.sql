@@ -88,6 +88,8 @@
 --                rpc/cancel_transaction.sql, rpc/correct_transaction.sql, rpc/write_off_debt.sql,
 --                rpc/return_items.sql, rpc/refund_bill.sql
 -- RULES:
+--   CHECK exchange_rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   Unpaid on reservation =
 --     final_total
 --     - SUM(amount_in_base_currency) WHERE type IN ('payment','refund','write_off','debt')
@@ -315,7 +317,9 @@ CREATE TABLE public.reservation_transaction (
     (type IN ('write_off', 'debt', 'debt_write_off')) = (payment_method IS NULL)),
   CONSTRAINT reservation_transaction_change_cash_check CHECK (
     NOT is_change OR (type = 'refund' AND payment_method = 'cash')),
-  CONSTRAINT reservation_transaction_change_link_check CHECK (is_change = (id_payment_transaction IS NOT NULL))
+  CONSTRAINT reservation_transaction_change_link_check CHECK (is_change = (id_payment_transaction IS NOT NULL)),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT reservation_transaction_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)
 );
 
 CREATE INDEX reservation_transaction_bill_idx ON public.reservation_transaction (id_business, id_reservation);

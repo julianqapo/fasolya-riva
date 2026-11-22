@@ -83,6 +83,8 @@
 -- FUNCTIONS:     rpc/receive_stock.sql, rpc/correct_batch.sql, rpc/delete_unused_batch.sql,
 --                rpc/place_order_line.sql, rpc/record_damage.sql (and the other stock functions)
 -- RULES:
+--   CHECK quantity, item_left a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   May be hard-deleted only while it has no movement (a typing mistake; SOFT-DELETE RULE).
 --   INDEX for FEFO: (id_business, id_product, expiry_date, created_at, id).
 --   No need to have a discount table for this because it already have a cost field which we can use to specify the price after the discount. And if we want to compare the prices between different supplier, we don't need the discount amount, because one could offer huge discount but the price still more expensive than other supplier
@@ -228,7 +230,10 @@ CREATE TABLE public.product_finish (
   CONSTRAINT product_finish_source_check CHECK ((source = 'purchase') = (id_invoice IS NOT NULL)),
   CONSTRAINT product_finish_quantity_check CHECK (quantity > 0),
   CONSTRAINT product_finish_item_left_check CHECK (item_left >= 0),
-  CONSTRAINT product_finish_cost_check CHECK (cost >= 0)
+  CONSTRAINT product_finish_cost_check CHECK (cost >= 0),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT product_finish_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric),
+  CONSTRAINT product_finish_item_left_finite CHECK (item_left <> 'NaN'::numeric AND item_left <> 'Infinity'::numeric AND item_left <> '-Infinity'::numeric)
 );
 
 CREATE INDEX product_finish_fefo_idx

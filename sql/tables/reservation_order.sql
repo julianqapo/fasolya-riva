@@ -152,6 +152,8 @@
 --                rpc/approve_online_order.sql, rpc/return_items.sql, rpc/correct_batch.sql,
 --                rpc/mark_lines_printed.sql, rpc/set_line_done.sql, rpc/close_bill.sql
 -- RULES:
+--   CHECK quantity a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   CHECK quantity > 0; prices >= 0.
 --   CHECK wasted only when cancelled; deleted_at set exactly when is_deleted.
 --   Bill, product, quantity, prices and batch never change after saving (LINE_LOCKED).
@@ -362,7 +364,9 @@ CREATE TABLE public.reservation_order (
   CONSTRAINT reservation_order_quantity_check CHECK (quantity > 0),
   CONSTRAINT reservation_order_price_check CHECK (price_buy >= 0 AND price_sell >= 0),
   CONSTRAINT reservation_order_wasted_check CHECK (NOT is_wasted OR is_deleted),
-  CONSTRAINT reservation_order_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL))
+  CONSTRAINT reservation_order_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL)),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT reservation_order_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric)
 );
 
 CREATE INDEX reservation_order_bill_idx ON public.reservation_order (id_business, id_reservation);

@@ -13,7 +13,6 @@ SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-0000000009
 SELECT atk.refused(atk.server(901, 'server', 'cccccccc-0000-4000-8000-000000000901'), $$SELECT public.switch_step('freeze_for_hybrid')$$, 'SERVER_REPLACED',
   'Q02 a replaced server freezes the cloud');
 SELECT atk.refused(atk.owner(901), $$SELECT public.switch_step('freeze_for_hybrid')$$, 'NO_PERMISSION', 'Q02 the owner''s own login runs a server step');
-SELECT todo('hybrid_started is accepted before the cloud was frozen (REPORT.md #13)', 1);
 SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), $$SELECT public.switch_step('hybrid_started')$$, 'INVALID_VALUE',
   'Q02 "hybrid started" before step 2 froze the cloud (both sides would take writes)');
 

@@ -79,6 +79,8 @@
 -- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/place_order_line.sql (reads),
 --                triggers/fn_product_apply_item_left.sql (keeps item_left), rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
+--   CHECK item_left a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   CHECK a prepared product has no stock (item_left = 0).
 --   CHECK name has the four language keys; deleted_at set exactly when is_deleted.
 --   unit and is_prepared never change once it has stock, a cost or a sale (PRODUCT_LOCKED).
@@ -126,5 +128,7 @@ CREATE TABLE public.product (
   CONSTRAINT product_name_languages_check CHECK (name ?& ARRAY['en', 'ar', 'syr', 'ku']),
   CONSTRAINT product_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL)),
   CONSTRAINT product_item_left_check CHECK (item_left >= 0),
-  CONSTRAINT product_prepared_no_stock_check CHECK (NOT is_prepared OR item_left = 0)
+  CONSTRAINT product_prepared_no_stock_check CHECK (NOT is_prepared OR item_left = 0),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT product_item_left_finite CHECK (item_left <> 'NaN'::numeric AND item_left <> 'Infinity'::numeric AND item_left <> '-Infinity'::numeric)
 );

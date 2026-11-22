@@ -27,7 +27,8 @@ BEGIN
 
   PERFORM 1 FROM public.currency WHERE id_business = l.o_id_business AND id = p_id_currency AND NOT is_base;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'a currency other than the base is needed', 'currency', p_id_currency); END IF;
-  IF p_rate IS NULL OR p_rate <= 0 OR p_direction NOT IN ('base_per_unit', 'units_per_base') THEN
+  -- REQUEST VALIDATION RULE: a real number above 0 (NaN passes "<= 0")
+  IF p_rate IS NULL OR NOT (p_rate > 0 AND p_rate < 'Infinity') OR p_direction NOT IN ('base_per_unit', 'units_per_base') THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a rate above 0, typed as base_per_unit or units_per_base', 'currency', p_id_currency);
   END IF;
   SELECT id INTO v_base FROM public.currency WHERE id_business = l.o_id_business AND is_base;

@@ -31,6 +31,8 @@
 --   trg_exchange_rate_history_immutable  BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
 -- FUNCTIONS:     triggers/fn_exchange_rate_history.sql (the only writer)
 -- RULES:
+--   CHECK rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
+--     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   PRIMARY KEY (id_business, id)
 --
 --   UPDATE and DELETE are blocked by trg_exchange_rate_history_immutable → fn_raise_immutable.
@@ -67,7 +69,9 @@ CREATE TABLE public.exchange_rate_history (
     REFERENCES public.currency (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT exchange_rate_history_staff_fkey FOREIGN KEY (id_business, id_staff)
     REFERENCES public.staff (id_business, id) ON DELETE RESTRICT,
-  CONSTRAINT exchange_rate_history_rate_check CHECK (rate > 0)
+  CONSTRAINT exchange_rate_history_rate_check CHECK (rate > 0),
+  -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
+  CONSTRAINT exchange_rate_history_rate_finite CHECK (rate <> 'NaN'::numeric AND rate <> 'Infinity'::numeric AND rate <> '-Infinity'::numeric)
 );
 
 CREATE INDEX exchange_rate_history_lookup_idx

@@ -36,9 +36,11 @@ SELECT public.record_payment(gen_random_uuid(), :bill, 1000, 1001, 'cash');
 SELECT test.eq((SELECT paid FROM public.reservation WHERE id_business = 1 AND id = :bill), 13100::bigint, '$10 counted as 13,100');
 SELECT public.close_bill(gen_random_uuid(), :bill, 'payment', 15000, 1000, 'cash', p_keep_change => true);
 SELECT test.eq((SELECT is_discharged FROM public.reservation WHERE id_business = 1 AND id = :bill), true, 'bill closed');
+RESET ROLE;   -- the waiter may not read the drawer (FINANCE READ RULE); the test reads it directly
 SELECT test.eq((SELECT tips FROM public.business_summary WHERE id_business = 1 AND id_currency = 1000), 2450::bigint, 'the rest of 15,000 is the tip');
 SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = 1000), 15000::bigint, 'IQD drawer holds the 15,000 handed over');
 SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = 1001), 1000::bigint, 'USD drawer holds $10');
+SELECT test.login(1, 1000);
 
 -- after closing: nothing may be added, cancelled or paid
 SELECT test.expect_error($$SELECT public.place_order_line(gen_random_uuid(), $$ || :bill || $$, 1001, 1)$$, 'BILL_CLOSED');
