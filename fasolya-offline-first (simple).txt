@@ -3684,11 +3684,21 @@ Trigger:
     -- deleting it while it has no movement (trg_product_finish_block_delete) and entering
     -- it again.
 
+  TRIGGER CONDITION RULE (closed decision): a trigger's WHEN condition may mention OLD only
+  on a trigger that fires for UPDATE or DELETE alone, and NEW only on one that fires for
+  INSERT or UPDATE alone; Postgres refuses anything else ("INSERT trigger's WHEN condition
+  cannot reference OLD values"). A trigger that needs a condition on more than one event is
+  written as one trigger per event, calling the same function.
+  Why: an insert has no old row and a delete has no new row, so the migration that creates
+  such a trigger fails and nothing can be built. (Replaced: trg_product_finish_init_item_left
+  and fn_invoice_apply_stock Trigger A were each one trigger with such a condition.)
+
 Triggers (two, both BEFORE INSERT and BEFORE UPDATE by correct_batch, no ordering dependency):
 
-  trg_product_finish_init_item_left (BEFORE INSERT OR UPDATE OF quantity ON product_finish)
-    Fires: BEFORE INSERT FOR EACH ROW, and BEFORE UPDATE FOR EACH ROW
-           WHEN (OLD.quantity IS DISTINCT FROM NEW.quantity) (only correct_batch)
+  trg_product_finish_init_item_left — two triggers, one function (TRIGGER CONDITION RULE):
+    trg_product_finish_init_item_left_insert: BEFORE INSERT ON product_finish FOR EACH ROW
+    trg_product_finish_init_item_left_update: BEFORE UPDATE OF quantity ON product_finish
+      FOR EACH ROW WHEN (OLD.quantity IS DISTINCT FROM NEW.quantity) (only correct_batch)
     On INSERT: NEW.item_left := NEW.quantity;
     On UPDATE: NEW.item_left := NEW.quantity − COALESCE(SUM(quantity), 0)
                FROM product_finish_movement
@@ -4200,8 +4210,9 @@ Triggers (three triggers, one function):
   Adds or subtracts one row's amount on the invoice, the same way as the bill
   (fn_reservation_apply_line). Only four events change an invoice's goods:
 
-  Trigger A — AFTER INSERT OR DELETE ON product_finish
-              WHEN (COALESCE(NEW.id_invoice, OLD.id_invoice) IS NOT NULL)
+  Trigger A — two triggers, the same function (TRIGGER CONDITION RULE):
+              AFTER INSERT ON product_finish WHEN (NEW.id_invoice IS NOT NULL), and
+              AFTER DELETE ON product_finish WHEN (OLD.id_invoice IS NOT NULL)
     A batch of this invoice is saved (+) or deleted (−; only a batch nothing was taken
     from, trg_product_finish_block_delete). A batch's invoice never changes after saving,
     and its quantity and cost change only through correct_batch (Trigger C); a sale only
