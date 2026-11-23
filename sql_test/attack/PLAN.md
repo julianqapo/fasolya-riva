@@ -271,7 +271,8 @@ second is refused only on arrival (PLACE_TAKEN). A proposal, if you want it: an 
 (business, place, booked_for–departure_at) for pending and arrived bookings that have a departure time, so
 restaurant bookings without one are not affected.
 
-**G7. Case-only duplicates are allowed** for staff usernames ('Ali' / 'ali') and supplier emails. Low risk;
+**G7. Case-only duplicates are allowed** FIXED 2026-11-22 for supplier emails (0057, LOOK-ALIKE NAME RULE; tests G20;
+the table index is step 2, pending-issues.md #3). The staff half was wrong: usernames are already saved in lowercase. for staff usernames ('Ali' / 'ali') and supplier emails. Low risk;
 whether the login matches case-insensitively is decided by the server program. Your decision.
 
 **G8. A table's join token never changes while the bill is open.** Anyone who has a photo of the QR code can

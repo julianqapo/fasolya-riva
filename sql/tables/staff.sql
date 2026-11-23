@@ -61,6 +61,8 @@
 --                rpc/set_owner_pos_login.sql; fn_business_create_owner_staff (the owner row);
 --                rpc/fn_staff_login.sql (reads it FOR SHARE on every staff action).
 -- RULES:
+--   Usernames are saved in lowercase by add_staff and update_staff, so the unique index already ignores capitals;
+--     both also compare ignoring capitals (LOOK-ALIKE NAME RULE, 0057).
 --   OWNER ROW RULE: is_admin is set only by registration and never changes; the owner's row is
 --     never suspended or removed (the two triggers, ADMIN_LOCKED).
 --   Logins get SELECT on every column except password_hash (column grant, PASSWORD HASH RULE).

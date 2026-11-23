@@ -10,7 +10,7 @@
 -- TABLES:    staff (update), log
 -- LOCKS:     business lock and staff row; the changed row FOR UPDATE
 -- CHECKS:    owner only; staff in this business (NOT_FOUND); valid username and password (INVALID_VALUE), username free
---            (USERNAME_TAKEN); a removed person is never brought back (INVALID_VALUE); ADMIN_LOCKED (by trigger)
+--            (USERNAME_TAKEN, capitals ignored, LOOK-ALIKE NAME RULE); a removed person is never brought back (INVALID_VALUE); ADMIN_LOCKED (by trigger)
 -- CALLED BY: staff page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -41,7 +41,7 @@ BEGIN
   IF (v_old ->> 'password_hash') IS NULL AND v_old ->> 'username' IS NULL AND p_password IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a new login needs a password', 'staff', p_id_staff);
   END IF;
-  IF EXISTS (SELECT 1 FROM public.staff WHERE id_business = l.o_id_business AND username = v_user AND id <> p_id_staff) THEN
+  IF EXISTS (SELECT 1 FROM public.staff WHERE id_business = l.o_id_business AND pg_catalog.lower(username) = pg_catalog.lower(v_user) AND id <> p_id_staff) THEN
     PERFORM public.fn_raise('USERNAME_TAKEN', 'this username is already used in this business', 'staff', p_id_staff);
   END IF;
   UPDATE public.staff SET username = v_user,

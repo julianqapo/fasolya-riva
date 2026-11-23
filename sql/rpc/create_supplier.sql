@@ -6,7 +6,8 @@
 -- OUTPUT:    {"id": the row}
 -- TABLES:    supplier (insert), log
 -- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
--- CHECKS:    permission 'receive_stock'; a name of 1–200 characters (INVALID_VALUE); no active supplier with that email (EMAIL_TAKEN)
+-- CHECKS:    permission 'receive_stock'; a name of 1–200 characters (INVALID_VALUE); no active supplier with that email, capitals ignored
+--            (EMAIL_TAKEN, LOOK-ALIKE NAME RULE)
 -- CALLED BY: suppliers page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -27,7 +28,7 @@ BEGIN
   IF pg_catalog.char_length(pg_catalog.btrim(COALESCE(p_name, ''))) NOT BETWEEN 1 AND 200 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a name is 1 to 200 characters', NULL, NULL);
   END IF;
-  IF p_email IS NOT NULL AND EXISTS (SELECT 1 FROM public.supplier WHERE id_business = l.o_id_business AND email = p_email AND NOT is_deleted) THEN
+  IF p_email IS NOT NULL AND EXISTS (SELECT 1 FROM public.supplier WHERE id_business = l.o_id_business AND pg_catalog.lower(email) = pg_catalog.lower(p_email) AND NOT is_deleted) THEN
     PERFORM public.fn_raise('EMAIL_TAKEN', 'another supplier has this email', 'supplier', NULL);
   END IF;
   INSERT INTO public.supplier (id_business, name, email) VALUES (l.o_id_business, pg_catalog.btrim(p_name), NULLIF(p_email, '')) RETURNING id INTO v_id;

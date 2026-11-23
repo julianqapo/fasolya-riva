@@ -31,6 +31,8 @@
 --   trg_supplier_create_business_supplier_summary  AFTER INSERT → triggers/fn_supplier_create_business_supplier_summary.sql
 -- FUNCTIONS:     rpc/create_supplier.sql, rpc/update_supplier.sql
 -- RULES:
+--   Active suppliers' emails are unique per business ignoring capitals (LOOK-ALIKE NAME RULE, 0057: the functions
+--     refuse it; the lower-case unique index follows in a later update).
 --   CHECK deleted_at set exactly when is_deleted.
 --   PRIMARY KEY (id_business, id)
 --   UNIQUE (id_business, email) WHERE is_deleted = false   -- no duplicate active suppliers with same email

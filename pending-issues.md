@@ -73,3 +73,24 @@ the owner) is the owner's decision when this is built.
 
 **What it changes.** Nothing for users: the functions already refuse the same bookings.
 
+---
+
+## 3. Supplier emails: add the table's own lower-case unique index (step 2 of the SAFE CONSTRAINT RULE)
+
+Added 2026-11-22. Status: planned for a later update, after every shop runs migration 0057.
+
+**Problem.** Since 0057 the functions refuse an active supplier's email that differs from another of the business only
+by capital letters (LOOK-ALIKE NAME RULE). The table still has only an exact-match unique index.
+
+**Why not now.** supplier is synced; a shop still on an older version could save "Sales@Noor.com" next to
+"sales@noor.com", and a cloud index would refuse that row and stop the shop's sync (RETRY RULE). Look-alike pairs saved
+before 0057 would also make the index fail to build.
+
+**Example.** A shop saved Al-Noor twice last year with both spellings; an index added today fails and the update stops.
+
+**Proposed fix.** A new migration that first lists the look-alike pairs already saved and shows them to the owner to
+merge (moving one supplier's invoices to the other is a money change, so it cannot be done silently), then adds
+`CREATE UNIQUE INDEX ... ON supplier (id_business, lower(email)) WHERE NOT is_deleted`. How to merge old pairs is the
+owner's decision when this is built. Staff usernames need no index: they are always saved in lowercase.
+
+**What it changes.** Nothing for users: the functions already refuse the same emails.

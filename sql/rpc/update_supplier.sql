@@ -7,7 +7,7 @@
 -- TABLES:    supplier (update), log
 -- LOCKS:     business lock and staff row; the changed row FOR UPDATE
 -- CHECKS:    permission 'receive_stock'; supplier in this business (NOT_FOUND); a valid name (INVALID_VALUE); email not used by
---            another active supplier (EMAIL_TAKEN); a removed supplier is never brought back (INVALID_VALUE)
+--            another active supplier, capitals ignored (EMAIL_TAKEN, LOOK-ALIKE NAME RULE); a removed supplier is never brought back (INVALID_VALUE)
 -- CALLED BY: suppliers page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -29,7 +29,7 @@ BEGIN
      OR ((v_old ->> 'is_deleted')::boolean AND NOT COALESCE(p_is_deleted, true)) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a name is 1 to 200 characters; a removed supplier is not brought back', 'supplier', p_id_supplier);
   END IF;
-  IF p_email IS NOT NULL AND EXISTS (SELECT 1 FROM public.supplier WHERE id_business = l.o_id_business AND email = p_email
+  IF p_email IS NOT NULL AND EXISTS (SELECT 1 FROM public.supplier WHERE id_business = l.o_id_business AND pg_catalog.lower(email) = pg_catalog.lower(p_email)
        AND NOT is_deleted AND id <> p_id_supplier) THEN
     PERFORM public.fn_raise('EMAIL_TAKEN', 'another supplier has this email', 'supplier', p_id_supplier);
   END IF;

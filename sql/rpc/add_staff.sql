@@ -8,7 +8,8 @@
 -- OUTPUT:    {"id": the row}
 -- TABLES:    staff (insert), log
 -- LOCKS:     business lock and staff row; the UNIQUE username rule
--- CHECKS:    owner only; a valid username (INVALID_VALUE) not used in this business (USERNAME_TAKEN); a password (INVALID_VALUE)
+-- CHECKS:    owner only; a valid username (INVALID_VALUE) not used in this business, capitals ignored (USERNAME_TAKEN,
+--            LOOK-ALIKE NAME RULE); a password (INVALID_VALUE)
 -- CALLED BY: staff page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -31,7 +32,7 @@ BEGIN
     PERFORM public.fn_raise('INVALID_VALUE', 'a password has at least 4 characters', 'staff', NULL);
   END IF;
   IF p_password IS NULL THEN PERFORM public.fn_raise('INVALID_VALUE', 'a password is needed', 'staff', NULL); END IF;
-  IF EXISTS (SELECT 1 FROM public.staff WHERE id_business = l.o_id_business AND username = v_user) THEN
+  IF EXISTS (SELECT 1 FROM public.staff WHERE id_business = l.o_id_business AND pg_catalog.lower(username) = pg_catalog.lower(v_user)) THEN
     PERFORM public.fn_raise('USERNAME_TAKEN', 'this username is already used in this business', 'staff', NULL);
   END IF;
   INSERT INTO public.staff (id_business, username, password_hash, theme_id)

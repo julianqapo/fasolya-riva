@@ -143,5 +143,25 @@ SELECT ok(atk.run(atk.owner(901), format($$SELECT public.create_booking(gen_rand
 -- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
 
+-- G20 (0057, LOOK-ALIKE NAME RULE): usernames and supplier emails differing only by capitals are refused. 901 has 'waiter'.
+SELECT atk.refused(atk.owner(901), $$SELECT public.add_staff('Waiter', 'pass1234')$$, 'USERNAME_TAKEN', 'G20 add "Waiter" next to "waiter"');
+SELECT atk.refused(atk.owner(901), $$SELECT public.add_staff('WAITER', 'pass1234')$$, 'USERNAME_TAKEN', 'G20 add "WAITER" next to "waiter"');
+SELECT atk.refused(atk.owner(901), $$SELECT public.update_staff(5002, 'WaItEr', NULL, true, false)$$, 'USERNAME_TAKEN', 'G20 rename "nobody" to "WaItEr"');
+SELECT atk.refused(atk.owner(901), $$SELECT public.set_owner_pos_login('Waiter', 'pass1234')$$, 'USERNAME_TAKEN', 'G20 the owner''s POS login as "Waiter"');
+SELECT atk.allowed(atk.owner(901), $$SELECT public.update_staff(5001, 'Waiter', NULL, true, false)$$, 'G20 allowed: the waiter''s own name with capitals');
+SELECT is((SELECT username FROM public.staff WHERE id_business = 901 AND id = 5001), 'waiter', 'G20 usernames are saved in lowercase');
+SELECT atk.allowed(atk.owner(902), $$SELECT public.add_staff('Ali', 'pass1234')$$, 'G20 setup: the clinic has "Ali"');
+SELECT atk.allowed(atk.owner(903), $$SELECT public.add_staff('ali', 'pass1234')$$, 'G20 allowed: another business''s "ali"');
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.create_supplier(gen_random_uuid(), 'Noor', 'sales@noor.com')$$, 'G20 setup: a supplier with sales@noor.com');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.create_supplier(gen_random_uuid(), 'Noor again', 'Sales@Noor.COM')$$, 'EMAIL_TAKEN',
+  'G20 the same supplier email with capitals');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.update_supplier(5000, 'Al-Noor', 'SALES@noor.com', true, false)$$, 'EMAIL_TAKEN',
+  'G20 another supplier changed to that email with capitals');
+SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.create_supplier(gen_random_uuid(), 'Noor', 'Sales@Noor.com')$$, 'G20 allowed: another business''s supplier');
+SELECT is((SELECT email FROM public.supplier WHERE id_business = 902 AND name = 'Noor'), 'Sales@Noor.com', 'G20 a supplier email is saved as typed');
+SELECT ok((SELECT bool_and(prosrc ~ 'lower\((username|email)\)') FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+            AND proname IN ('add_staff', 'update_staff', 'create_supplier', 'update_supplier')),
+  'G20 GUARD the four functions still compare ignoring capitals');
+
 SELECT * FROM finish();
 ROLLBACK;

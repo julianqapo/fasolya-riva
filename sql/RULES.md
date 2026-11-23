@@ -1491,6 +1491,16 @@ corrections (forgiving a debt, correcting a payment); the owner always can (0055
 Why: it lists who owes the business money and how to call them. Example: a stock helper with a login only for
 deliveries read "Ahmed Karim, 0770 987 6543, owes 350,000".
 
+LOOK-ALIKE NAME RULE (closed decision, 2026-11-22): within one business, an active supplier's email is unique ignoring
+capital letters: create_supplier and update_supplier refuse "Sales@Noor.com" when "sales@noor.com" exists (EMAIL_TAKEN);
+the email is saved as typed (0057). Staff usernames were already safe: add_staff and update_staff save them in lowercase,
+and since 0057 they also compare ignoring capitals, so a row with capitals (from an old copy) can never get a twin. Two
+businesses may use the same values. While only the functions check supplier emails, the business lock keeps two tablets
+from saving look-alikes at the same second; the table's own lower-case unique index follows in a later update (SAFE
+CONSTRAINT RULE, pending-issues.md).
+Why: Example: Al-Noor is entered once as sales@noor.com and again as Sales@Noor.com; its invoices and debt are split over
+two suppliers, so what the business owes it looks smaller than it is.
+
 STAFF STILL ACTIVE RULE (closed decision): on EVERY call, the permission check also reads the
 caller's own Staff row (the business and the staff member from the login, never from an input),
 FOR SHARE (LOCK BEFORE READ: a removal saved at the same second waits for this action, or this
