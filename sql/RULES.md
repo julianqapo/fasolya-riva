@@ -1474,6 +1474,11 @@ with only take_orders, could open the drawer total, the expenses and the supplie
 screen permissions are in each list because those screens show the rows they work on: the
 person receiving stock must see the invoice the stock goes onto.
 
+BOOKING READ RULE (closed decision, 2026-11-22): staff read bookings only with the take_orders permission (the one
+every booking button needs); the owner always can (0051). Others read no booking.
+Why: a booking holds a person's name, phone and note, and at a clinic the note is the reason for the visit. Example: a
+dental clinic's cleaner, with a login and no permission, read "Layla Hassan, 0770 123 4567, note: pregnancy, 3 months".
+
 STAFF STILL ACTIVE RULE (closed decision): on EVERY call, the permission check also reads the
 caller's own Staff row (the business and the staff member from the login, never from an input),
 FOR SHARE (LOCK BEFORE READ: a removal saved at the same second waits for this action, or this

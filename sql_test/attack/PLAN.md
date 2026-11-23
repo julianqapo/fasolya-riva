@@ -255,7 +255,9 @@ rights. Proposal: save the owner's user id at sign-up and match on it. Needs you
   The CUSTOMER ACCOUNT DELETION RULE keeps business_customer rows because they hold "a name and phone the
   staff typed themselves", which is not true for this copy, so a deleted customer's real name stays at the
   business forever. Two tablets at the same second also get a raw unique error instead of the same row.
-- Every active staff member, with any permission, reads every booking's name, phone and note, every
+- FIXED 2026-11-22 (0051, BOOKING READ RULE) for bookings: they need take_orders; tests N09 and a guard on the tables
+  every staff member reads. Still open in that list: business customers' phones and delivery addresses.
+  - Every active staff member, with any permission, reads every booking's name, phone and note, every
   business customer's phone and every delivery address. At a clinic the booking note is health data
   (an appointment reason) and the kitchen or cleaning login can read it.
 - Staff read the name and email of every app customer who ever joined or ordered there, with no time limit.

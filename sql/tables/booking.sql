@@ -68,6 +68,8 @@
 --   CHECK departure after arrival time when given; people_count > 0 when given.
 --   A booking never points to its bill; only the bill points to it (NAMING rule 2).
 --   Never hard-deleted: cancelled instead.
+--   RLS: staff read bookings only with take_orders, the owner always (BOOKING READ RULE, 0051). Why: name, phone and
+--     note are personal; at a clinic the note is health information.
 --   For future reservation (status)
 --
 --   PRIMARY KEY (id_business, id)

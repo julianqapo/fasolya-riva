@@ -70,5 +70,26 @@ SELECT is(atk.run(atk.staff(902, 5003), 'SELECT public.cancel_booking(999999, ''
             (SELECT max(id) FROM public.booking WHERE id_business = 901 AND id NOT IN (SELECT id FROM public.booking WHERE id_business = 902)))),
   'N02 another business''s booking answers like a missing one');
 
+-- N09 (0051, BOOKING READ RULE): bookings need take_orders. Every business has booking 5000; 902 is the clinic.
+SELECT is(atk.q(atk.staff(902, 5002), 'SELECT count(*) FROM public.booking'), '0', 'N09 the clinic''s login with no permission reads no booking');
+SELECT is(atk.q(atk.staff(902, 5002), 'SELECT count(*) FROM public.booking WHERE note IS NOT NULL OR booker_phone IS NOT NULL'), '0',
+  'N09 ... not even names, phones or notes');
+SELECT is(atk.q(atk.staff(902, 5001), 'SELECT count(*) FROM public.booking'), '1', 'N09 allowed: the clinic''s take_orders login reads its booking');
+SELECT is(atk.q(atk.staff(902, 5001), 'SELECT count(*) FROM public.booking WHERE id_business <> 902'), '0', 'N09 ... and only its own business''s');
+SELECT is(atk.q(atk.owner(902), 'SELECT count(*) FROM public.booking'), '1', 'N09 allowed: the owner reads the bookings');
+SELECT is(atk.q(atk.staff(902, 5004), 'SELECT count(*) FROM public.booking'), '0', 'N09 a suspended login reads no booking');
+-- GUARD: the tables EVERY active staff member may read, whatever their permissions. A table added to this list, or a
+-- policy opened to everyone (booking, the money tables), fails here, so it is always the owner's decision.
+SELECT is((SELECT string_agg(tablename, ', ' ORDER BY tablename) FROM pg_policies
+            WHERE schemaname = 'public' AND roles @> '{authenticated}' AND qual ~ 'fn_rls_staff_business\(\)'),
+  'access_permission, business, business_customer, business_invoice_counter, currency, customer, customer_order_tracking, '
+  'exchange_rate, exchange_rate_history, expenditure_type, join_table, log, menu, menu_printer, order_status, place, product, '
+  'product_finish, product_finish_movement, product_img, product_prep, product_price, product_price_history, reservation, '
+  'reservation_discount, reservation_order, reservation_order_pending, reservation_transaction, shortcut_order, staff, '
+  'staff_push_subscription, supplier',
+  'N09 GUARD the tables every staff member reads are exactly this list (booking is not on it)');
+SELECT ok((SELECT qual ~ 'take_orders' FROM pg_policies WHERE schemaname = 'public' AND tablename = 'booking' AND policyname = 'booking_staff_read'),
+  'N09 GUARD the booking policy still needs take_orders');
+
 SELECT * FROM finish();
 ROLLBACK;
