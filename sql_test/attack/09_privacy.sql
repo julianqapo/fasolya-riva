@@ -112,5 +112,21 @@ SELECT ok((SELECT bool_and(qual ~ 'online_orders') FROM pg_policies WHERE schema
             AND policyname IN ('customer_order_tracking_staff_read', 'reservation_order_pending_staff_read')),
   'N10 GUARD both delivery policies still need online_orders');
 
+-- N11 (0054, CUSTOMER NAME READ RULE): no login reads a customer's name or email; staff see the nickname. c1 sits at 901.
+SELECT is(atk.run(atk.staff(901, 5003), 'SELECT name FROM public.customer'), '42501', 'N11 staff read customers'' names');
+SELECT is(atk.run(atk.staff(901, 5003), 'SELECT email FROM public.customer'), '42501', 'N11 staff read customers'' emails');
+SELECT is(atk.run(atk.owner(901), 'SELECT email FROM public.customer'), '42501', 'N11 the owner reads customers'' emails');
+SELECT is(atk.run(atk.staff(901, 5003), 'SELECT * FROM public.customer'), '42501', 'N11 select=* on customer includes name and email: refused');
+SELECT is(atk.q(atk.staff(901, 5003), format('SELECT nickname FROM public.customer WHERE id = %L', atk.c(1))), 'nick_c1', 'N11 allowed: staff read the nickname');
+SELECT is(atk.run(atk.cust(atk.c(1)), 'SELECT email FROM public.customer'), '42501', 'N11 even the customer reads it only through the function');
+SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.get_my_profile()') ->> 'email', 'c1@atk.test', 'N11 allowed: the customer reads their own email');
+SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.get_my_profile()') ->> 'id', atk.c(1)::text, 'N11 ... their own row, never another''s');
+SELECT is(atk.run(atk.staff(901, 5003), 'SELECT public.get_my_profile()'), 'NO_PERMISSION', 'N11 staff call the customer''s profile function');
+-- GUARD: logins read exactly these customer columns; a new column, or name/email granted again, fails here
+SELECT is((SELECT string_agg(attname, ', ' ORDER BY attname) FROM pg_attribute
+            WHERE attrelid = 'public.customer'::regclass AND attnum > 0 AND NOT attisdropped
+              AND has_column_privilege('authenticated', 'public.customer', attname, 'SELECT')),
+  'color_mode, created_at, deleted_at, id, is_deleted, nickname, theme_id', 'N11 GUARD logins read only these customer columns');
+
 SELECT * FROM finish();
 ROLLBACK;

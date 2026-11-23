@@ -349,6 +349,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [delete_customer_account](rpc/delete_customer_account.sql) — (cloud) the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE): personal data erased everywhere it is theirs, money history kept
 - [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type and whether it is closed
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos
+- [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and theme (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
 - [list_my_orders](rpc/list_my_orders.sql) — (cloud) the customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway orders with their current step
 - [fn_server_login](rpc/fn_server_login.sql) — (cloud) the first line of every function a business's local server calls on the cloud: the login must be that business's sync account or printer server (login_kind 'sync' or 'server'), and its server id must be the business's one active local server (ONE ACTIVE SERVER RULE)
@@ -511,3 +512,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0051_booking_read_needs_permission](migrations/0051_booking_read_needs_permission.sql) — both: staff read bookings only with take_orders (BOOKING READ RULE)
 - [0052_delivery_read_needs_permission](migrations/0052_delivery_read_needs_permission.sql) — both: staff read delivery orders only with online_orders (DELIVERY READ RULE)
 - [0053_waiting_order_read_needs_permission](migrations/0053_waiting_order_read_needs_permission.sql) — cloud: staff read waiting app orders only with online_orders (DELIVERY READ RULE)
+- [0054_customer_name_hidden_from_staff](migrations/0054_customer_name_hidden_from_staff.sql) — cloud: no login reads customers' names or emails from the table; get_my_profile for the customer's own

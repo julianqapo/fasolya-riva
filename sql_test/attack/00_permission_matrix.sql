@@ -46,7 +46,7 @@ INSERT INTO gate (fn, g) VALUES
   ('checkout_order','customer'), ('cancel_pending_order','customer'), ('create_gift_wish','customer'), ('list_gift_wishes','customer'),
   ('gift_wish','customer'), ('list_people_here','customer'), ('request_chat','customer'), ('answer_chat','customer'),
   ('send_chat_message','customer'), ('block_customer','customer'), ('unblock_customer','customer'), ('list_my_blocks','customer'),
-  ('delete_customer_account','customer'), ('get_business','customer'), ('get_menu','customer'), ('get_my_bill','customer'),
+  ('delete_customer_account','customer'), ('get_business','customer'), ('get_menu','customer'), ('get_my_bill','customer'), ('get_my_profile','customer'),
   ('list_my_orders','customer'),
   ('register_business','signup'),
   ('apply_sync_batch','sync'),

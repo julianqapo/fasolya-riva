@@ -1926,6 +1926,15 @@ Customer below):
 Every other id_customer in this document is uuid too (join_table, reservation_order_pending,
 customer_contact, customer_location).
 
+CUSTOMER NAME READ RULE (closed decision, 2026-11-22): no login reads a customer's name or email from the customer
+table: logins get SELECT only on id, nickname, theme_id, color_mode, is_deleted, deleted_at and created_at (0054). Staff
+see app customers by nickname only. The customer reads their own name and email through get_my_profile(). Functions
+still read them where the rules need them (a debt customer linked from a join keeps the account's name at the business,
+CUSTOMER ACCOUNT DELETION RULE point 4). A column added to customer later is added to that SELECT list in the same
+migration, like the PASSWORD HASH RULE.
+Why: customers show each other only a nickname, and staff do not need more. Example: Sara used the app once at Riva's,
+as "SunnyS", two years ago; a new waiter read "Sara Ahmed, sara.ahmed@gmail.com" and could write to her privately.
+
 CUSTOMER FROM LOGIN RULE (closed decision): every cloud function a customer calls (placing an
 order into reservation_order_pending, joining a table in join_table, adding a phone or an
 address) sets id_customer = auth.uid() itself. It never takes a customer id from the app; if
@@ -2329,6 +2338,7 @@ ERROR LAYERS RULE (closed decision):
     --   function call (RPC ONLY RULE).
 
     -- 2. staff sees only customers who did something with their business
+    --    (rows only: no login reads the name or email columns, CUSTOMER NAME READ RULE)
     --    THEMSELVES on the cloud: joined one of its tables, or placed an
     --    order with it. Both rows are created only by the customer through
     --    cloud functions, so staff cannot fake them.
