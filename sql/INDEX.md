@@ -243,6 +243,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_log](rpc/fn_log.sql) — writes one change-history row
 - [fn_request_key_begin](rpc/fn_request_key_begin.sql) — records a tap's request key, or returns the first try's result
 - [fn_request_key_finish](rpc/fn_request_key_finish.sql) — saves a function's result on its request key
+- [fn_booking_overlap_check](rpc/fn_booking_overlap_check.sql) — refuses a booking that overlaps another of the same place (BOOKING OVERLAP RULE)
 - [fn_bill_open_debt](rpc/fn_bill_open_debt.sql) — what a customer still owes on one bill
 - [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
@@ -514,3 +515,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0053_waiting_order_read_needs_permission](migrations/0053_waiting_order_read_needs_permission.sql) — cloud: staff read waiting app orders only with online_orders (DELIVERY READ RULE)
 - [0054_customer_name_hidden_from_staff](migrations/0054_customer_name_hidden_from_staff.sql) — cloud: no login reads customers' names or emails from the table; get_my_profile for the customer's own
 - [0055_debt_customer_read_needs_permission](migrations/0055_debt_customer_read_needs_permission.sql) — both: staff read the customer list only with take_payment, manage_customers or corrections (DEBT CUSTOMER READ RULE)
+- [0056_booking_overlap_refused](migrations/0056_booking_overlap_refused.sql) — both: a booking overlapping another of the same place is refused (BOOKING OVERLAP RULE)

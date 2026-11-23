@@ -403,7 +403,7 @@ WRITE-FLOW RULE:
     Lock order, always the same, so two transactions never wait on each other in a
     circle (a deadlock, which Postgres resolves by cancelling one cashier's action):
       business lock (fn_block_on_lockdown, both servers)
-      → booking → Reservation (the bill) → business_customer → customer_order_tracking
+      → place (a booking's place, BOOKING OVERLAP RULE) → booking → Reservation (the bill) → business_customer → customer_order_tracking
       → product_finish (batch) → product → product_price (read with FOR SHARE) → Invoice
       → business_supplier_summary → business_summary (the row's own currency first,
         the base-currency row last).
@@ -2192,7 +2192,8 @@ ERROR LAYERS RULE (closed decision):
   a product made in the kitchen, which has no stock: receive_stock), PRICE_MISSING (no price set),
   COST_MISSING (a prepared product with no cost row; all three from place_order_line),
   BOOKING_NOT_PENDING (the booking already arrived, was cancelled or was a no-show),
-  BOOKING_BILL_OPEN (cancel_booking while its deposit bill is still open), PLACE_TAKEN
+  BOOKING_BILL_OPEN (cancel_booking while its deposit bill is still open), BOOKING_OVERLAP (create_booking or update_booking:
+  the place is already booked for an overlapping time, BOOKING OVERLAP RULE), PLACE_TAKEN
   (mark_booking_arrived: the chosen table or room still has another open bill), PLACE_UNAVAILABLE
   (open_bill or mark_booking_arrived: the table or room is removed or not available),
   BATCH_TOO_SMALL (correct_batch: the new quantity is smaller than what already left the
@@ -3806,6 +3807,18 @@ RULE 5: If you are writing INSERT INTO Reservation for something that has
 
 RULE 6: If you are writing INSERT INTO booking for someone already here →
         STOP. You want `Reservation`.
+
+BOOKING OVERLAP RULE (closed decision, 2026-11-22): a place cannot be booked twice for overlapping times.
+create_booking and update_booking refuse (BOOKING_OVERLAP, nothing saved) a booking whose [booked_for, departure_at)
+overlaps another pending or arrived booking of the same place. Only bookings with an end time count: a restaurant
+booking without one ("table 5 at 19:00") is never refused, so a table can be booked at 17:00 and at 21:00. Cancelled
+and no-show bookings free their time. Touching ends are allowed (one stay ends at 12:00, the next starts at 12:00).
+The check is fn_booking_overlap_check, which locks the place first (LOCK BEFORE READ), so two receptionists booking the
+same room at the same second get one booking.
+  SAFE CONSTRAINT RULE: booking is synced, so this comes in two updates. Now: the functions refuse it (0056). Later, once
+  every shop runs 0056: the table's own exclusion constraint, as the backstop (pending-issues.md).
+  Why: Example: a hotel booked room 12 for Mr Ali Monday to Wednesday and for Mrs Huda Tuesday to Thursday, both with
+  deposits; Mrs Huda arrived Tuesday evening to a full hotel and a refund.
 
 BOOKING DEPOSIT RULE (closed decision): money paid before the guest arrives (a hotel room,
 a clinic visit, a restaurant event) is a normal payment on the guest's bill, opened early.

@@ -395,7 +395,7 @@ owner row, and her sign-up fails.
    in the same transaction: `SELECT … FOR UPDATE` on the row, or on the one parent row every
    writer of that group locks; a UNIQUE constraint for "only one may exist"; or a one-statement
    compare-and-set (`UPDATE … WHERE status = 'pending'`). Locks are always taken in the same
-   order (business lock → booking → bill → business_customer → order tracking → batch → product →
+   order (business lock → a booking's place → booking → bill → business_customer → order tracking → batch → product →
    product price → invoice → supplier summary → business summary; see sql/RULES.md). It applies in both
    modes, and every function and trigger file lists what it locks (`LOCKS:` in its header).
    Why: without it, two actions at the same second both act on the old value: two cashiers

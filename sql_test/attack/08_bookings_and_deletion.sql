@@ -5,6 +5,36 @@ BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
 
+-- J05 (0056, BOOKING OVERLAP RULE): the hotel (904) books place 5001 (room) Monday 14:00 to Wednesday 12:00
+SELECT (now()::date + 7 + time '14:00')::timestamptz AS mon, (now()::date + 9 + time '12:00')::timestamptz AS wed,
+       (now()::date + 8 + time '14:00')::timestamptz AS tue, (now()::date + 10 + time '12:00')::timestamptz AS thu \gset
+SELECT (atk.val(atk.staff(904, 5001), format($$SELECT public.create_booking(gen_random_uuid(), 5001, %L, 2, 'Mr Ali', NULL, %L)$$, :'mon', :'wed')) ->> 'id') AS bk_ali \gset
+SELECT atk.refused(atk.staff(904, 5001), format($$SELECT public.create_booking(gen_random_uuid(), 5001, %L, 1, 'Mrs Huda', NULL, %L)$$, :'tue', :'thu'),
+  'BOOKING_OVERLAP', 'J05 room 12 booked Tuesday-Thursday over Monday-Wednesday: refused, nothing saved');
+SELECT atk.refused(atk.staff(904, 5001), format($$SELECT public.create_booking(gen_random_uuid(), 5001, %L, 1, 'Inside', NULL, %L)$$,
+  (:'tue'::timestamptz), (:'tue'::timestamptz + interval '1 hour')), 'BOOKING_OVERLAP', 'J05 a stay inside the other one');
+SELECT atk.allowed(atk.staff(904, 5001), format($$SELECT public.create_booking(gen_random_uuid(), 5001, %L, 1, 'Next guest', NULL, %L)$$, :'wed', :'thu'),
+  'J05 allowed: the next stay starts exactly when the first ends');
+SELECT atk.allowed(atk.staff(904, 5001), format($$SELECT public.create_booking(gen_random_uuid(), 5000, %L, 1, 'Other room', NULL, %L)$$, :'tue', :'thu'),
+  'J05 allowed: the same time in another room');
+SELECT atk.allowed(atk.staff(904, 5001), format($$SELECT public.create_booking(gen_random_uuid(), 5001, %L, 4, 'No end time', NULL)$$, :'tue'),
+  'J05 allowed: a booking without an end time (a restaurant table) is never refused');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.create_booking(gen_random_uuid(), 5001, %L, 1, 'Other business', NULL, %L)$$, :'tue', :'thu'),
+  'J05 allowed: another business''s place 5001 at the same time');
+SELECT (atk.val(atk.staff(904, 5001), format($$SELECT public.create_booking(gen_random_uuid(), 5000, %L, 1, 'Later', NULL, %L)$$,
+  (:'thu'::timestamptz + interval '1 day'), (:'thu'::timestamptz + interval '2 days'))) ->> 'id') AS bk_later \gset
+SELECT atk.refused(atk.staff(904, 5001), format($$SELECT public.update_booking(%s, 5001, %L, 1, 'Later', NULL, %L, NULL)$$, :bk_later, :'tue', :'thu'),
+  'BOOKING_OVERLAP', 'J05 moving a booking onto a taken room and time');
+SELECT atk.allowed(atk.staff(904, 5001), format($$SELECT public.update_booking(%s, 5001, %L, 3, 'Mr Ali', NULL, %L, 'late arrival')$$, :bk_ali, :'mon', :'wed'),
+  'J05 allowed: changing a booking does not clash with itself');
+SELECT atk.allowed(atk.staff(904, 5001), format($$SELECT public.cancel_booking(%s, 'cancelled', 'changed plans')$$, :bk_ali), 'J05 setup: Mr Ali cancels');
+SELECT atk.allowed(atk.staff(904, 5001), format($$SELECT public.create_booking(gen_random_uuid(), 5001, %L, 1, 'Mrs Huda', NULL, %L)$$, :'mon', :'wed'),
+  'J05 allowed: a cancelled booking frees its nights (Mrs Huda takes Mr Ali''s Monday-Wednesday)');
+SELECT ok((SELECT bool_and(prosrc ~ 'fn_booking_overlap_check\(') FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+            AND proname IN ('create_booking', 'update_booking')), 'J05 GUARD both booking functions still check overlaps');
+SELECT is(has_function_privilege('authenticated', 'public.fn_booking_overlap_check(bigint, bigint, timestamptz, timestamptz, bigint)', 'EXECUTE'),
+  false, 'J05 GUARD the check is internal: no login calls it');
+
 -- J04: the deposit bill of a booking is opened once
 SELECT atk.allowed(atk.staff(901, 5001), 'SELECT public.open_booking_bill(5000)', 'J04 allowed: open the deposit bill');
 SELECT atk.allowed(atk.staff(901, 5001), 'SELECT public.open_booking_bill(5000)', 'J04 a second tablet opens it too: same bill back');

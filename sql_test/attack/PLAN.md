@@ -264,7 +264,8 @@ rights. Proposal: save the owner's user id at sign-up and match on it. Needs you
 - The prompt names Ontario PHIPA / PIPEDA; the app is built for Iraqi businesses (IQD, ar/syr/ku). Which law
   applies is yours to decide; I will not assume one.
 
-**G6. Bookings have no overlap, capacity or hours rule.** Not against any rule (round 1 noted bookings in the
+**G6. Bookings have no overlap, capacity or hours rule.** OVERLAP FIXED 2026-11-22 (0056, BOOKING OVERLAP RULE; tests J05,
+race 12); the table constraint is step 2, pending-issues.md #2. Capacity and opening hours: not asked for. Not against any rule (round 1 noted bookings in the
 past are allowed). Example: a hotel books room 12 Mon–Wed and Tue–Thu; both guests pay deposits, and the
 second is refused only on arrival (PLACE_TAKEN). A proposal, if you want it: an exclusion constraint on
 (business, place, booked_for–departure_at) for pending and arrived bookings that have a departure time, so

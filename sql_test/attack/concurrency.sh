@@ -100,5 +100,11 @@ race "permission granted while the member is suspended: suspension wins, no lost
   "$R($ALL902, 'SELECT public.set_staff_permission(5001, (SELECT id FROM public.access_list WHERE code = ''give_discount''), true)')" \
   "SELECT NOT is_active FROM public.staff WHERE id_business = 902 AND id = 5001"
 
+# 12. two receptionists book the same hotel room for overlapping nights (BOOKING OVERLAP RULE): one booking
+race "two overlapping bookings of one room at the same second: one booking" \
+  "$R(atk.staff(904, 5001), 'SELECT public.create_booking(gen_random_uuid(), 5001, now() + interval ''30 days'', 1, ''RaceA'', NULL, now() + interval ''32 days'')')" \
+  "$R(atk.staff(904, 5001), 'SELECT public.create_booking(gen_random_uuid(), 5001, now() + interval ''31 days'', 1, ''RaceB'', NULL, now() + interval ''33 days'')')" \
+  "SELECT count(*) = 1 FROM public.booking WHERE id_business = 904 AND booker_name IN ('RaceA', 'RaceB')"
+
 echo "Concurrency: $n races, $fail failed."
 [[ $fail -eq 0 ]]

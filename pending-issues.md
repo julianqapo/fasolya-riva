@@ -48,3 +48,28 @@ restaurant 50,000 for a bill she never sat at.
 
 **Why it matters.** Customers will see their debts in the app, so a forged debt would reach a
 real person.
+
+---
+
+## 2. Bookings: add the table's own overlap rule (step 2 of the SAFE CONSTRAINT RULE)
+
+Added 2026-11-22. Status: planned for a later update, after every shop runs migration 0056.
+
+**Problem.** Since 0056, create_booking and update_booking refuse overlapping bookings of one place (BOOKING OVERLAP
+RULE). The table itself has no rule yet, so a function with a future bug could still save an overlap.
+
+**Why not now.** booking is synced. The cloud is updated first; a shop still on an older version would keep saving
+overlapping bookings that a cloud table rule refuses, and each refused row stops that shop's whole sync (RETRY RULE).
+
+**Example.** Riva's hotel PC is offline during the update and saves two overlapping bookings of room 12 the old way; if
+the cloud already had the constraint, its next push would fail and nothing else from the hotel would reach the cloud.
+
+**Proposed fix.** A new migration that adds
+`EXCLUDE USING gist (id_business WITH =, id_place WITH =, tstzrange(booked_for, departure_at) WITH &&)
+WHERE (status IN ('pending', 'arrived') AND departure_at IS NOT NULL AND id_place IS NOT NULL)` (needs the btree_gist
+extension). An exclusion constraint cannot be added NOT VALID, so any overlap already saved must be resolved first,
+or the migration fails and the shop stops. How to resolve them (for example, cancel the newer of the two and tell
+the owner) is the owner's decision when this is built.
+
+**What it changes.** Nothing for users: the functions already refuse the same bookings.
+

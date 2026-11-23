@@ -6,12 +6,13 @@
 -- INPUTS:    p_request_key; the place or NULL; when; how many; the booker's name and / or phone; departure (hotels); a note
 -- OUTPUT:    {"id": the row}
 -- TABLES:    place (read), booking (insert), log
--- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
--- CHECKS:    permission 'take_orders'; valid time, people and booker (INVALID_VALUE); a place of this business (NOT_FOUND)
+-- LOCKS:     business lock and staff row, request_key; the place FOR UPDATE (fn_booking_overlap_check); the changed row FOR UPDATE
+-- CHECKS:    permission 'take_orders'; valid time, people and booker (INVALID_VALUE); a place of this business (NOT_FOUND); no overlap with another active booking of the place
+--            that has an end time (BOOKING_OVERLAP, BOOKING OVERLAP RULE)
 -- CALLED BY: bookings page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, REQUEST_KEY_*
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, REQUEST_KEY_*, BOOKING_OVERLAP
 
 CREATE FUNCTION public.create_booking(p_request_key uuid, p_id_place bigint, p_booked_for timestamptz, p_people_count integer,
   p_booker_name text, p_booker_phone text, p_departure_at timestamptz DEFAULT NULL, p_note text DEFAULT NULL)
@@ -34,6 +35,7 @@ BEGIN
     PERFORM 1 FROM public.place WHERE id_business = l.o_id_business AND id = p_id_place AND NOT is_deleted;
     IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'place not found', 'place', p_id_place); END IF;
   END IF;
+  PERFORM public.fn_booking_overlap_check(l.o_id_business, p_id_place, p_booked_for, p_departure_at, NULL);   -- BOOKING OVERLAP RULE
   INSERT INTO public.booking (id_business, id_place, booker_name, booker_phone, booked_for, people_count, departure_at, id_staff, note)
   VALUES (l.o_id_business, p_id_place, NULLIF(pg_catalog.btrim(p_booker_name), ''), NULLIF(pg_catalog.btrim(p_booker_phone), ''), p_booked_for,
     p_people_count, p_departure_at, l.o_id_staff, p_note) RETURNING id INTO v_id;
