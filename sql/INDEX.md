@@ -513,3 +513,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0052_delivery_read_needs_permission](migrations/0052_delivery_read_needs_permission.sql) — both: staff read delivery orders only with online_orders (DELIVERY READ RULE)
 - [0053_waiting_order_read_needs_permission](migrations/0053_waiting_order_read_needs_permission.sql) — cloud: staff read waiting app orders only with online_orders (DELIVERY READ RULE)
 - [0054_customer_name_hidden_from_staff](migrations/0054_customer_name_hidden_from_staff.sql) — cloud: no login reads customers' names or emails from the table; get_my_profile for the customer's own
+- [0055_debt_customer_read_needs_permission](migrations/0055_debt_customer_read_needs_permission.sql) — both: staff read the customer list only with take_payment, manage_customers or corrections (DEBT CUSTOMER READ RULE)

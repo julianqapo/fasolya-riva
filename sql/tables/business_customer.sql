@@ -50,6 +50,8 @@
 --                rpc/close_bill.sql, rpc/record_debt_payment.sql, rpc/write_off_debt.sql,
 --                triggers/fn_business_customer_debt.sql
 -- RULES:
+--   RLS: staff read it only with take_payment, manage_customers or corrections, the owner always (DEBT CUSTOMER
+--     READ RULE, 0055). Why: names, phones and debts are personal.
 --   UNIQUE (id_business, id_customer) and (id_business, phone_number) WHERE NOT is_deleted: one
 --     active row per person, so debts are not split over duplicates.
 --   CHECK deleted_at set exactly when is_deleted; a removed person cannot be active.

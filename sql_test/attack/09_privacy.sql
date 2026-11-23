@@ -82,7 +82,7 @@ SELECT is(atk.q(atk.staff(902, 5004), 'SELECT count(*) FROM public.booking'), '0
 -- policy opened to everyone (booking, the money tables), fails here, so it is always the owner's decision.
 SELECT is((SELECT string_agg(tablename, ', ' ORDER BY tablename) FROM pg_policies
             WHERE schemaname = 'public' AND roles @> '{authenticated}' AND qual ~ 'fn_rls_staff_business\(\)'),
-  'access_permission, business, business_customer, business_invoice_counter, currency, customer, '
+  'access_permission, business, business_invoice_counter, currency, customer, '
   'exchange_rate, exchange_rate_history, expenditure_type, join_table, log, menu, menu_printer, order_status, place, product, '
   'product_finish, product_finish_movement, product_img, product_prep, product_price, product_price_history, reservation, '
   'reservation_discount, reservation_order, reservation_transaction, shortcut_order, staff, '
@@ -127,6 +127,23 @@ SELECT is((SELECT string_agg(attname, ', ' ORDER BY attname) FROM pg_attribute
             WHERE attrelid = 'public.customer'::regclass AND attnum > 0 AND NOT attisdropped
               AND has_column_privilege('authenticated', 'public.customer', attname, 'SELECT')),
   'color_mode, created_at, deleted_at, id, is_deleted, nickname, theme_id', 'N11 GUARD logins read only these customer columns');
+
+-- N12 (0055, DEBT CUSTOMER READ RULE): the customer list needs take_payment, manage_customers or corrections.
+-- Every business has customer 5000 'Ahmed'. 5002 has no permission; 5001 holds take_payment.
+SELECT is(atk.q(atk.staff(903, 5002), 'SELECT count(*) FROM public.business_customer'), '0', 'N12 a login with no permission reads no customer');
+SELECT is(atk.q(atk.staff(903, 5002), 'SELECT count(*) FROM public.business_customer WHERE phone_number IS NOT NULL OR debt > 0'), '0',
+  'N12 ... no phone, no debt');
+SELECT is(atk.q(atk.staff(903, 5001), 'SELECT count(*) FROM public.business_customer WHERE id = 5000'), '1', 'N12 allowed: the cashier (take_payment) reads it');
+SELECT is(atk.q(atk.staff(903, 5001), 'SELECT count(*) FROM public.business_customer WHERE id_business <> 903'), '0', 'N12 ... only its own business''s');
+SELECT atk.allowed(atk.owner(903), $$SELECT public.set_staff_permission(5002, (SELECT id FROM public.access_list WHERE code = 'manage_customers'), true)$$,
+  'N12 setup: give 5002 manage_customers');
+SELECT is(atk.q(atk.staff(903, 5002), 'SELECT count(*) FROM public.business_customer WHERE id = 5000'), '1', 'N12 allowed: manage_customers reads it');
+SELECT atk.allowed(atk.owner(903), $$SELECT public.set_staff_permission(5002, (SELECT id FROM public.access_list WHERE code = 'manage_customers'), false),
+  public.set_staff_permission(5002, (SELECT id FROM public.access_list WHERE code = 'corrections'), true)$$, 'N12 setup: swap it for corrections');
+SELECT is(atk.q(atk.staff(903, 5002), 'SELECT count(*) FROM public.business_customer WHERE id = 5000'), '1', 'N12 allowed: corrections reads it');
+SELECT is(atk.q(atk.owner(903), 'SELECT count(*) FROM public.business_customer WHERE id = 5000'), '1', 'N12 allowed: the owner reads it');
+SELECT ok((SELECT qual ~ 'take_payment' AND qual ~ 'manage_customers' AND qual ~ 'corrections' FROM pg_policies
+            WHERE schemaname = 'public' AND policyname = 'business_customer_staff_read'), 'N12 GUARD the customer list still needs one of the three permissions');
 
 SELECT * FROM finish();
 ROLLBACK;

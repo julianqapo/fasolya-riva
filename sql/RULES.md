@@ -1485,6 +1485,12 @@ button needs); the owner always can (0052, 0053). Others read none of them.
 Why: they hold customers' phones and home addresses, for every delivery ever made. Example: a dishwasher with a login and
 no permission read "Noor, 0750 555 1234, Ankawa, street 20, house 14".
 
+DEBT CUSTOMER READ RULE (closed decision, 2026-11-22): staff read the business's customer list (business_customer:
+names, phones, debts) only with take_payment (closing a bill on a debt, taking debt payments), manage_customers or
+corrections (forgiving a debt, correcting a payment); the owner always can (0055). Others read none of it.
+Why: it lists who owes the business money and how to call them. Example: a stock helper with a login only for
+deliveries read "Ahmed Karim, 0770 987 6543, owes 350,000".
+
 STAFF STILL ACTIVE RULE (closed decision): on EVERY call, the permission check also reads the
 caller's own Staff row (the business and the staff member from the login, never from an input),
 FOR SHARE (LOCK BEFORE READ: a removal saved at the same second waits for this action, or this
