@@ -58,6 +58,7 @@ Fixed during this work (migrations 0031–0043, all applied to the dev project; 
 | 13 | "Hybrid started" accepted before the cloud was frozen | Fixed (0043): refused until the freeze step ran |
 | 14 | Two sign-ups with one link name in the same second | Not a bug (owner): one business is made; sign-up also needs a confirmed email |
 | 15 | The kitchen's ready / not ready tap changed lines of a closed bill (round 2, G2) | Fixed (0046): refused with BILL_CLOSED; guard test I08 makes every new function that takes a bill or a line be classified for closed bills |
+| 16 | Pairing a server, mode-switch requests, going back to cloud and closing the business left no record (round 2, G3) | Fixed (0047, 0048): Log row in cloud mode, timestamps on business_sync in every mode; guard test P10: every function that writes leaves a Log row or is listed with its reason |
 
 Every test in the suite now passes; no TODO test is left.
 

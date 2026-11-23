@@ -5,9 +5,10 @@
 --            LOGIN RULE) or to 'cloud' (SYNC BARRIER step 1, the local server drains then locks). Nothing is locked yet.
 -- INPUTS:    see the signature
 -- OUTPUT:    {...}
--- TABLES:    business_sync, business (update)
+-- TABLES:    business_sync (update), business, staff (read), log (insert, cloud mode)
 -- LOCKS:     the business lock (fn_staff_login), then the rows
 -- CHECKS:    owner only; another mode, and the owner's POS login for hybrid (INVALID_VALUE)
+-- RECORD:    a Log row in cloud mode; business_sync.switch_requested_at always (0048)
 -- CALLED BY: settings (owner)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -28,7 +29,13 @@ BEGIN
   IF p_to = 'hybrid' AND NOT EXISTS (SELECT 1 FROM public.staff WHERE id_business = l.o_id_business AND is_admin AND username IS NOT NULL) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'set your POS username and password first', 'staff', l.o_id_staff);
   END IF;
-  UPDATE public.business_sync SET switch_requested_to = p_to::text, updated_at = pg_catalog.now() WHERE id_business = l.o_id_business;
+  UPDATE public.business_sync SET switch_requested_to = p_to::text, switch_requested_at = pg_catalog.now(), updated_at = pg_catalog.now()
+   WHERE id_business = l.o_id_business;
+  -- the record (0048): a Log row in cloud mode (a request to hybrid); switch_requested_at always
+  IF v_mode = 'cloud' THEN
+    PERFORM public.fn_log(l.o_id_business, 'business_sync', l.o_id_business, 'update',
+      pg_catalog.jsonb_build_object('switch_requested_to', p_to), l.o_id_staff, NULL);
+  END IF;
   RETURN pg_catalog.jsonb_build_object('switch_requested_to', p_to);
 END
 $$;

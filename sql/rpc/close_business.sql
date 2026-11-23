@@ -5,9 +5,10 @@
 --            the link shows "closed", all data is kept and the slug stays taken. A hybrid business switches to cloud first.
 -- INPUTS:    none
 -- OUTPUT:    {"closed": true}
--- TABLES:    business (update)
+-- TABLES:    business (update), log (insert)
 -- LOCKS:     the business lock (fn_staff_login), then the business row (one UPDATE)
 -- CHECKS:    owner only; the business is in cloud mode (INVALID_VALUE)
+-- RECORD:    a Log row (0048)
 -- CALLED BY: settings, after a warning
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -23,6 +24,10 @@ DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
 
+  -- the record (0048), before closing: once closed_at is set every write of the business is refused
+  IF EXISTS (SELECT 1 FROM public.business WHERE id = l.o_id_business AND closed_at IS NULL AND sync_type = 'cloud') THEN
+    PERFORM public.fn_log(l.o_id_business, 'business', l.o_id_business, 'update', pg_catalog.jsonb_build_object('closed', true), l.o_id_staff, NULL);
+  END IF;
   UPDATE public.business SET closed_at = pg_catalog.now() WHERE id = l.o_id_business AND closed_at IS NULL AND sync_type = 'cloud';
   IF NOT FOUND THEN PERFORM public.fn_raise('INVALID_VALUE', 'switch the business to cloud mode first', 'business', l.o_id_business); END IF;
   RETURN pg_catalog.jsonb_build_object('closed', true);

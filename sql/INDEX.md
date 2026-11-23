@@ -499,3 +499,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0044_deleted_wisher_gift_expires](migrations/0044_deleted_wisher_gift_expires.sql) — cloud: deleting an account also expires its gifted, not yet approved wishes
 - [0045_waiting_orders_expire](migrations/0045_waiting_orders_expire.sql) — cloud: app orders nobody answers expire after 30 minutes; the cloud jobs are scheduled with pg_cron
 - [0046_line_done_needs_open_bill](migrations/0046_line_done_needs_open_bill.sql) — both: set_line_done refuses a closed bill (BILL_CLOSED)
+- [0047_owner_actions_recorded_fields](migrations/0047_owner_actions_recorded_fields.sql) — both: business_sync.server_approved_at and switch_requested_at
+- [0048_owner_actions_recorded](migrations/0048_owner_actions_recorded.sql) — cloud: pairing a server, mode-switch requests, going back to cloud and closing the business leave a record

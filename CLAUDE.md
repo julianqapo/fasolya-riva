@@ -74,6 +74,21 @@ and any business that sells products and manages inventory. The type is stored p
    Why: a missed case breaks the logic silently, and nobody notices until money or stock is
    wrong. Example: close_bill closed takeaway bills without finishing the order status, so the
    customer's app showed "Preparing" forever and blocked them from deleting their account.
+9. **Test every change — strict, no exceptions.** Every database change, update, fix and new feature comes
+   with tests in the same change, that prove it does exactly what it was designed to do and nothing else:
+   - the allowed case works (the right login, the right state);
+   - every case it must refuse is refused, with its error code, and saves nothing (the attack suite's
+     `atk.refused` checks every row of every table);
+   - a fix gets a test that fails on the old code and passes on the new;
+   - when the same mistake could come back in another or a future function, a guard test checks the whole
+     database catalog, so a new function cannot skip the rule. Examples: I08 (every function that takes a
+     bill or an order line must be listed for closed bills) and P10 (every function that writes leaves a
+     Log row, or is listed with its reason).
+   Database tests live in `sql_test/` (attack tests in `sql_test/attack/`); app code gets its tests in the
+   app's own test suite. A change is done only when `sql_test/run.sh` and `sql_test/attack/run.sh` pass.
+   Why: a rule that no test tries is broken silently by the next change. Example: set_line_done was written
+   without the "bill still open" check every other function has, and no test tried it, so a cook could set a
+   paid table's burger back to "not ready".
 
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
@@ -912,4 +927,6 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Walked through every state, every connected flow and the real-world situations (two
       tablets, retry, offline, late sync, crash); every case is covered, or reported to the
       owner with an example and a proposed fix (section 0, point 8).
+- [ ] Every change has its tests: allowed case, every refusal, a failing-before test for a fix, and a
+      guard test when the mistake could come back elsewhere (section 0, point 9). All tests pass.
 - [ ] Nothing contradicts anything else. Report anything you could not check.

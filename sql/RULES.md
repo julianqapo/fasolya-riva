@@ -2701,6 +2701,10 @@ business and refuses every other one.
      off the old server. Anything it has not sent yet will be lost. If you can, connect it
      to the internet first and let it finish."
   In cloud mode (a local server only for printers) the same rule keeps one printer server.
+  Every approval leaves a record (0048): business_sync.server_approved_at, and in cloud mode a Log row with the old and
+  the new server id (a hybrid business's Log on the cloud is read-only, SYNC LOCK GUARD). Mode-switch requests, going
+  back to cloud and closing the business are recorded the same way. Why: pairing switches the shop's PC off; if someone
+  with the owner's phone pairs their own laptop at 02:00, the morning must show when it happened.
   Why: two servers number new rows from the same point, so they create different rows with
   the same ids. Example: the internet is down and the old PC has bill 501, which the cloud
   does not have; a new PC downloads the cloud (bills up to 500) and also numbers its next

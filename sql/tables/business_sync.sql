@@ -12,6 +12,8 @@
 -- -is_log_download_done
 -- -id_local_server
 -- -is_replaced
+-- -server_approved_at
+-- -switch_requested_at
 -- -created_at
 -- -updated_at
 --
@@ -97,6 +99,14 @@
 --                                      then on fn_block_on_lockdown rejects every write on it.)
 --     Why: a replaced server's writes can never reach the cloud, so it must not keep taking
 --     orders and payments that would be lost.
+--   -server_approved_at               (timestamp, nullable. Cloud copy: when the owner last approved a
+--                                      local server (approve_local_server). NULL on the local copy.)
+--   -switch_requested_at              (timestamp, nullable. Cloud copy: when the owner last asked for a
+--                                      mode switch (request_mode_switch). NULL on the local copy.)
+--     Why both (0047): these owner actions must leave a record. In cloud mode they also write a Log
+--     row; a hybrid business's Log on the cloud is read-only (SYNC LOCK GUARD), so these two fields
+--     are the record there. Example: someone with the owner's phone pairs their own laptop at 02:00;
+--     the shop PC is switched off and the morning's question "what happened?" has an answer.
 --   -created_at                       (timestamp)
 --   -updated_at                       (timestamp)
 -- TRIGGERS:      none
@@ -127,6 +137,8 @@ CREATE TABLE public.business_sync (
   is_log_download_done          boolean     NOT NULL DEFAULT true,
   id_local_server               uuid        NULL,
   is_replaced                   boolean     NOT NULL DEFAULT false,
+  server_approved_at            timestamptz NULL,
+  switch_requested_at           timestamptz NULL,
   created_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT business_sync_pkey PRIMARY KEY (id_business),

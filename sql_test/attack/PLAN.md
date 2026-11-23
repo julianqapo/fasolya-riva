@@ -229,7 +229,9 @@ It updates `id = p OR parent_order_id = p` with no lock and no "bill still open"
 in the kitchen's list; a child id marks only part of a split line ready. Fix: lock the bill, refuse a closed
 bill (BILL_CLOSED) and a child line (SPLIT_CHILD), new migration.
 
-**G3. Owner security actions leave no record (missing safeguard).**
+**G3. Owner security actions leave no record (missing safeguard). FIXED 2026-11-22 (0047, 0048): Log rows in cloud
+mode, business_sync.server_approved_at / switch_requested_at always; set_owner_pos_login already logged through
+update_staff. Tests Q05, guard P10.**
 approve_local_server, request_mode_switch, go_back_to_cloud, close_business and set_owner_pos_login write no
 Log row (every other staff function does). Example: someone using the owner's phone pairs their own PC as
 the server at 02:00; the real PC is switched off, its unsent sales are lost, and nothing says who or when.

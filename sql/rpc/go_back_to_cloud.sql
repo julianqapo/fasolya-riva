@@ -6,9 +6,10 @@
 --            sync_type is 'cloud' again. The app warns first that orders taken on the local server meanwhile must be entered again.
 -- INPUTS:    see the signature
 -- OUTPUT:    {...}
--- TABLES:    business_sync, business (update)
+-- TABLES:    business_sync, business (update), log (insert)
 -- LOCKS:     the business lock (fn_staff_login), then the rows
 -- CHECKS:    owner only; a switch to hybrid in progress (INVALID_VALUE)
+-- RECORD:    a Log row (0048)
 -- CALLED BY: settings (owner)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -28,6 +29,9 @@ BEGIN
    WHERE id_business = l.o_id_business AND switch_requested_to = 'hybrid';
   IF NOT FOUND THEN PERFORM public.fn_raise('INVALID_VALUE', 'no switch to hybrid is in progress', 'business_sync', l.o_id_business); END IF;
   UPDATE public.business SET sync_type = 'cloud' WHERE id = l.o_id_business;
+  -- the record (0048): written after sync_type is 'cloud' again, so the cloud's Log takes it
+  PERFORM public.fn_log(l.o_id_business, 'business_sync', l.o_id_business, 'update',
+    pg_catalog.jsonb_build_object('sync_type', 'cloud', 'switch_cancelled', true), l.o_id_staff, NULL);
   RETURN pg_catalog.jsonb_build_object('sync_type', 'cloud');
 END
 $$;

@@ -62,6 +62,33 @@ SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.return_items(gen
   jsonb_build_array(jsonb_build_object('id_reservation_order', (SELECT min(id) FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5000), 'quantity', 1),
                     jsonb_build_object('id_reservation_order', 999999, 'quantity', 1))::text), 'NOT_FOUND',
   'M01 return_items with one good and one unknown line (on an open bill): nothing saved');
+-- Q05 (0047, 0048): owner security actions leave a record. A Log row where the cloud's Log takes writes (cloud mode); for
+-- pairing and mode-switch requests also business_sync.server_approved_at / switch_requested_at, the record in hybrid mode.
+-- Example: someone with the owner's phone pairs their own laptop at 02:00; the morning must show when.
+CREATE FUNCTION pg_temp.owner_logs(b bigint, t text, k text) RETURNS bigint LANGUAGE sql AS
+  $f$ SELECT count(*) FROM public.log WHERE id_business = b AND table_name = t AND details ? k
+        AND id_staff = (SELECT id FROM public.staff WHERE id_business = b AND is_admin) $f$;
+-- 901 made hybrid (a test setup step, as Q01 does): pairing a new PC still works (a dead PC is replaced), and is recorded on business_sync
+UPDATE public.business SET sync_type = 'hybrid' WHERE id = 901;
+SELECT pg_temp.owner_logs(901, 'business_sync', 'id_local_server') AS logs_901 \gset
+SELECT atk.allowed(atk.owner(901), $$SELECT public.approve_local_server('dddddddd-0000-4000-8000-000000000901')$$, 'Q05 allowed: pair a new server on a hybrid business');
+SELECT ok((SELECT server_approved_at IS NOT NULL FROM public.business_sync WHERE id_business = 901), 'Q05 hybrid: the pairing time is recorded');
+SELECT is(pg_temp.owner_logs(901, 'business_sync', 'id_local_server'), :logs_901::bigint, 'Q05 hybrid: no Log row on the read-only cloud copy');
+-- 902 is in cloud mode: every owner action writes a Log row
+SELECT atk.allowed(atk.owner(902), $$SELECT public.approve_local_server('dddddddd-0000-4000-8000-000000000902')$$, 'Q05 allowed: pair a server (cloud mode)');
+SELECT is((SELECT details #>> '{id_local_server,new_value}' FROM public.log WHERE id_business = 902 AND table_name = 'business_sync' AND details ? 'id_local_server'),
+  'dddddddd-0000-4000-8000-000000000902', 'Q05 pairing writes a Log row with the new server');
+SELECT atk.allowed(atk.owner(902), $$SELECT public.set_owner_pos_login('boss2', 'pass1234')$$, 'Q05 allowed: the owner sets the POS login');
+SELECT ok((SELECT count(*) FROM public.log WHERE id_business = 902 AND table_name = 'staff' AND id_staff = (SELECT id FROM public.staff WHERE id_business = 902 AND is_admin)) >= 1,
+  'Q05 the POS login change writes a Log row');
+SELECT atk.allowed(atk.owner(902), $$SELECT public.request_mode_switch('hybrid')$$, 'Q05 allowed: ask for hybrid');
+SELECT is(pg_temp.owner_logs(902, 'business_sync', 'switch_requested_to'), 1::bigint, 'Q05 the mode-switch request writes a Log row');
+SELECT ok((SELECT switch_requested_at IS NOT NULL FROM public.business_sync WHERE id_business = 902), 'Q05 the request time is recorded');
+SELECT atk.allowed(atk.owner(902), 'SELECT public.go_back_to_cloud()', 'Q05 allowed: go back to cloud');
+SELECT is(pg_temp.owner_logs(902, 'business_sync', 'switch_cancelled'), 1::bigint, 'Q05 going back to cloud writes a Log row');
+SELECT atk.allowed(atk.owner(904), 'SELECT public.close_business()', 'Q05 allowed: close the hotel');
+SELECT is(pg_temp.owner_logs(904, 'business', 'closed'), 1::bigint, 'Q05 closing the business writes a Log row');
+
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows');
 
 SELECT * FROM finish();
