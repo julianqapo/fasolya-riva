@@ -6,6 +6,11 @@ development Supabase project (`fasolya`, `ujnhhywkyiucczmmgtto`). How to run: `s
 
 ## 1. Summary
 
+Round 2 (same day, [PLAN.md](PLAN.md)): migrations 0046–0059 fixed 11 more findings (rows 15–17 below and the read
+rules for bookings, deliveries, customers' names and emails, the customer list, closed businesses, double bookings and
+look-alike supplier emails); four were decided as features (JOIN CODE RULE, the debt customer's name, the gift wish
+row, owner recognised by email). Suite now: 3,364 tests and 12 races, all passing. The table below is round 1.
+
 | Category | What is attacked | Tests | Open problems |
 |---|---|---|---|
 | A | Business isolation (four businesses with the same ids) | 86 | 0 |

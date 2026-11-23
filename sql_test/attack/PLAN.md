@@ -328,3 +328,8 @@ Round 1's list (REPORT.md section 4) still holds. Added this round:
    to `concurrency.sh`, so there is one suite and one report.
 3. **G1–G9:** for each, "bug: fix it" (I explain the fix and wait for your OK, CLAUDE.md section 0) or "by
    design" (the test documents today's behaviour and passes).
+
+### 6.4 Found in round 2 while fixing
+
+- **Gift wish row shows both account ids to the wisher and the gifter.** DECIDED 2026-11-22: not a bug (PERSON PICK
+  RULE's one exception, do not re-open; test B09).

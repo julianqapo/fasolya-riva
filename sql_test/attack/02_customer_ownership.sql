@@ -47,6 +47,14 @@ SELECT is(atk.q(atk.cust(atk.c(5)), 'SELECT count(*) FROM public.customer_chat_m
 SELECT atk.allowed(atk.cust(atk.c(1)), 'SELECT public.create_gift_wish(901, 5001)', 'B06 allowed: c1 wishes for a dish');
 SELECT (SELECT id FROM public.reservation_order_pending ORDER BY id DESC LIMIT 1) AS wish \gset
 SELECT ok(atk.run(atk.cust(atk.c(1)), format('SELECT public.gift_wish(901, %s)', :wish)) <> 'ok', 'B06 c1 cannot gift their own wish');
+-- B09 (owner's decision 2026-11-22, PERSON PICK RULE's one exception): the wisher and the gifter both read the shared wish row
+SELECT atk.allowed(atk.cust(atk.c(2)), format('SELECT public.gift_wish(901, %s)', :wish), 'B09 allowed: c2 gifts c1''s wish');
+SELECT is(atk.q(atk.cust(atk.c(2)), format('SELECT id_customer::text FROM public.reservation_order_pending WHERE id = %s', :wish)), atk.c(1)::text,
+  'B09 the gifter reads the shared wish row (accepted)');
+SELECT is(atk.q(atk.cust(atk.c(1)), format('SELECT id_customer_gifter::text FROM public.reservation_order_pending WHERE id = %s', :wish)), atk.c(2)::text,
+  'B09 the wisher reads it too (accepted)');
+SELECT is(atk.q(atk.cust(atk.c(5)), format('SELECT count(*) FROM public.reservation_order_pending WHERE id = %s', :wish)), '0',
+  'B09 nobody else reads it');
 
 -- B07, B08: staff read no chats, and only customers who were at their business
 SELECT ok(atk.q(atk.staff(901, 5003), format('SELECT count(*) FROM public.%I', t)) IN ('0', '42501'), 'B07 staff read nothing in ' || t)

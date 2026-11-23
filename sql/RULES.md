@@ -1899,6 +1899,10 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
        around them, which the list exists to hide. A join number only reaches someone sitting
        here right now and stops working when they leave. Example: two "Sam"s sit at tables 4
        and 7; Sara taps the Sam at table 7, and only that Sam is asked.
+     The one accepted exception (owner's decision 2026-11-22, not a bug, do not re-open as an
+     issue): a gift wish's wisher and gifter both read that one shared row of
+     reservation_order_pending, which holds both account ids and both bills. They chose to
+     exchange a gift, and the row stays readable to them, live, like their own orders.
   2. REQUEST — request_chat(p_id_business, p_id_join_table): the person picked from the list,
      by their join number (PERSON PICK RULE). Creates a
      customer_chat row with status 'requested'. Refused when: either one has blocked the
