@@ -6,7 +6,7 @@
 # Usage: sql_test/attack/run.sh          the local throwaway database fasolya_test, built by
 #                                        `sql_test/run.sh cloud` (refuses any host but this computer)
 #        sql_test/attack/run.sh dev      the development Supabase project only: reads FASOLYA_DEV_DB_URL
-#                                        from ~/.fasolya-dev.env and refuses any URL that is not the dev
+#                                        from the repo's .env (git-ignored) and refuses any URL that is not the dev
 #                                        project (DEVELOPMENT DATABASE RULE, CLAUDE.md section 4)
 #        ... [file ...]                  only these files (e.g. 07_input_abuse.sql)
 # Result: every "not ok" fails the run, except tests marked TODO (known bugs, README.md "Expected to fail");
@@ -18,9 +18,9 @@ TARGET=local
 if [[ "${1:-}" == dev ]]; then TARGET=dev; shift; fi
 
 if [[ $TARGET == dev ]]; then
-  [[ -f ~/.fasolya-dev.env ]] || { echo "Missing ~/.fasolya-dev.env with FASOLYA_DEV_DB_URL=..." >&2; exit 1; }
-  # shellcheck disable=SC1090
-  source ~/.fasolya-dev.env
+  # only this one line is read from .env, so its other values are never run as shell code
+  FASOLYA_DEV_DB_URL=$(sed -nE 's/^FASOLYA_DEV_DB_URL=["'\'']?([^"'\'']*)["'\'']?[[:space:]]*$/\1/p' ../../.env 2>/dev/null | tail -1)
+  [[ -n "$FASOLYA_DEV_DB_URL" ]] || { echo "Missing FASOLYA_DEV_DB_URL=... in the repo's .env" >&2; exit 1; }
   [[ "${FASOLYA_DEV_DB_URL:-}" == *"$DEV_REF"* ]] || { echo "Refusing: FASOLYA_DEV_DB_URL is not the dev project $DEV_REF." >&2; exit 1; }
   CONN=("$FASOLYA_DEV_DB_URL")
 else
