@@ -22,7 +22,9 @@
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id            (bigint) row number
 --   id_business   (bigint) the business
---   name          (varchar(200)) as staff typed it
+--   name          (varchar(200)) as staff typed it, or for an app customer the account's name, copied
+--                 when linked from a join; kept when the account is deleted (CUSTOMER ACCOUNT DELETION
+--                 RULE point 4: the business must know who owes it)
 --   -phone_number (nullable)
 --     Type: varchar(30).
 --   -id_customer (uuid, nullable. Customer.id, fill it only if this person has a registered account. NO FOREIGN KEY, see CUSTOMER ID RULE. A debt on a row with id_customer set is allowed only on a bill that customer joined (DEBT FROM JOIN RULE).)

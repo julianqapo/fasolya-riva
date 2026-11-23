@@ -82,6 +82,15 @@ SELECT set_config('request.headers', '{"origin":"https://retailer.fasolya.com"}'
 SELECT atk.refused(atk.cust(atk.c(6)), $$SELECT public.register_business('Shop', 'atk-shop', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'SLUG_TAKEN', 'L06 a new business takes the closed one''s link');
 
 -- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
+-- L07 (owner, 2026-11-22, CUSTOMER ACCOUNT DELETION RULE point 4): a debt customer linked from the app keeps the
+-- account's name at the business after the account is deleted, so the business always knows who owes it money.
+SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c1'))) ->> 'id') AS bc_c1 \gset
+SELECT is((SELECT name FROM public.business_customer WHERE id_business = 901 AND id = :bc_c1), 'Customer c1', 'L07 linking from the join copies the account''s name');
+SELECT atk.allowed(atk.cust(atk.c(1)), 'SELECT public.delete_customer_account()', 'L07 allowed: the customer deletes the account');
+SELECT is((SELECT name || '/' || id_customer::text || '/' || is_deleted FROM public.business_customer WHERE id_business = 901 AND id = :bc_c1),
+  'Customer c1/' || atk.c(1)::text || '/false', 'L07 the business still knows who it was (name, link, row kept)');
+SELECT is((SELECT name FROM public.customer WHERE id = atk.c(1)), NULL, 'L07 the account itself is erased');
+
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
 
 SELECT * FROM finish();

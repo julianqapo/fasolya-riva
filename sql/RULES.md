@@ -1982,8 +1982,13 @@ their personal data erased everywhere; the money history stays correct.
      customer_order_tracking rows of p_id_business. LOCKS: each tracking row FOR UPDATE.
      System change: Log row with id_staff and id_customer NULL.
   4. Kept on purpose: bills, order lines, payments (only the customer's id, no personal data),
-     and a business's own business_customer rows (a name and phone the staff typed themselves,
-     e.g. for a debt; that is the business's record, not the customer's account).
+     and a business's own business_customer rows: a name and phone the staff typed themselves, or,
+     for an app customer, the name copied from the account when staff linked them from a table's
+     join list (find_or_create_app_business_customer). That is the business's record of who owes
+     it money, not the customer's account, so deleting the account never erases it (owner's
+     decision 2026-11-22). Why: a customer may delete the account before paying a debt. Example:
+     Sara Ahmed leaves 20,000 on her tab at Riva's and deletes her account the next day; the
+     customer list still says "Sara Ahmed owes 20,000", so Riva knows who to ask.
   5. Never copied anywhere that cannot be erased: a customer's phone or address is never written
      into Log details or into system_error_log error_details (Log cannot be edited, so it could
      never be erased there).

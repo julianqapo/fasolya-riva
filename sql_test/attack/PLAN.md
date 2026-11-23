@@ -249,7 +249,9 @@ the old address (an expired company domain bought by someone else) signs up with
 rights. Proposal: save the owner's user id at sign-up and match on it. Needs your decision (schema change).
 
 **G5. Privacy (needs your decision, nothing is against a written rule except the first point).**
-- find_or_create_app_business_customer copies the app account's **real name** into `business_customer.name`.
+- DECIDED 2026-11-22, not a bug (owner): the name is kept on purpose so the business always knows who owes it,
+  even if the account is deleted before paying (CUSTOMER ACCOUNT DELETION RULE point 4, test L07).
+  - find_or_create_app_business_customer copies the app account's **real name** into `business_customer.name`.
   The CUSTOMER ACCOUNT DELETION RULE keeps business_customer rows because they hold "a name and phone the
   staff typed themselves", which is not true for this copy, so a deleted customer's real name stays at the
   business forever. Two tablets at the same second also get a raw unique error instead of the same row.
