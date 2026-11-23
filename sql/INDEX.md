@@ -517,3 +517,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0055_debt_customer_read_needs_permission](migrations/0055_debt_customer_read_needs_permission.sql) — both: staff read the customer list only with take_payment, manage_customers or corrections (DEBT CUSTOMER READ RULE)
 - [0056_booking_overlap_refused](migrations/0056_booking_overlap_refused.sql) — both: a booking overlapping another of the same place is refused (BOOKING OVERLAP RULE)
 - [0057_look_alike_names_refused](migrations/0057_look_alike_names_refused.sql) — both: usernames and supplier emails that differ only by capitals are refused (LOOK-ALIKE NAME RULE)
+- [0058_closed_business_read_by_nobody](migrations/0058_closed_business_read_by_nobody.sql) — both: staff and owner logins read nothing of a closed business
+- [0059_closed_business_server_read_by_nobody](migrations/0059_closed_business_server_read_by_nobody.sql) — cloud: a closed business's local server reads nothing

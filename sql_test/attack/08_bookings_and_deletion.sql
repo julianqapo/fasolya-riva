@@ -105,6 +105,16 @@ SELECT atk.allowed(atk.owner(903), 'SELECT public.close_business()', 'L06 allowe
 SELECT is((SELECT count(*) FROM public.reservation WHERE id_business = 903), :bills903::bigint, 'L06 its bills are kept');
 SELECT atk.refused(atk.staff(903, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)', 'BUSINESS_CLOSED', 'L06 a sale after closing');
 SELECT atk.refused(atk.owner(903), 'SELECT public.close_business()', 'BUSINESS_CLOSED', 'L06 close it twice');
+-- L08 (0058, CLOSED BUSINESS RULE): a closed business is read by nobody, also with a login issued before it closed
+SELECT is(atk.q(atk.staff(903, 5003), 'SELECT count(*) FROM public.reservation'), '0', 'L08 a staff login of the closed shop reads no bill');
+SELECT is(atk.q(atk.staff(903, 5003), 'SELECT count(*) FROM public.business_customer'), '0', 'L08 ... no customer');
+SELECT is(atk.q(atk.staff(903, 5003), 'SELECT count(*) FROM public.invoice'), '0', 'L08 ... no supplier invoice');
+SELECT is(atk.q(atk.owner(903), 'SELECT count(*) FROM public.reservation'), '0', 'L08 the owner''s old login reads no bill either');
+SELECT is(atk.q(atk.owner(903), 'SELECT count(*) FROM public.staff'), '0', 'L08 ... and no staff row');
+SELECT ok(atk.q(atk.staff(901, 5003), 'SELECT count(*) FROM public.reservation')::int > 0, 'L08 allowed: another business still reads its bills');
+SELECT ok((SELECT bool_and(prosrc ~ 'closed_at IS NULL') FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+            AND proname IN ('fn_rls_staff_business', 'fn_rls_staff_business_with', 'fn_rls_server_business')),
+  'L08 GUARD the read checks still hide a closed business');
 SELECT ok(atk.run(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 903, '[{"id_product":5000,"quantity":1}]', 'takeaway', 5000, NULL)$$) <> 'ok',
   'L06 an app order to a closed business');
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (atk.c(6), 'c6@atk.test', now()) ON CONFLICT DO NOTHING;

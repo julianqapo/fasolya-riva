@@ -1309,6 +1309,9 @@ CLOSED BUSINESS RULE (closed decision): a business is never deleted; it is CLOSE
        wishes, chat) checks it too;
      - nobody can log in to the staff app; the customer link go.fasolya.com/<slug> shows
        "This business is closed";
+     - nobody reads its rows any more, also with a login issued before it closed: the RLS helpers
+       (fn_rls_staff_business, fn_rls_staff_business_with, fn_rls_server_business) return nothing for it
+       (0058, 0059). Why: a cashier let go and still logged in could otherwise download the customer list;
      - the slug stays taken (the row is kept), so a new business can never take over the old
        link and receive its customers.
   3. All data is kept: bills, payments and invoices are accounting records the business may

@@ -280,7 +280,7 @@ RULE, do not re-open; test B06). Anyone who has a photo of the QR code can
 join until the bill closes, see the bill, appear in the people list and send on-site orders (staff still
 approve them). By design today; mentioned so you can decide.
 
-**G9. A closed business's old tokens can still read.** Writes are refused, but the RLS read policies do not
+**G9. A closed business's old tokens can still read.** FIXED 2026-11-22 (0058, 0059; test L08). Writes are refused, but the RLS read policies do not
 check `closed_at`, so a token issued before closing reads until it expires (Supabase default: 1 hour; staff
 tokens: set by the server program). Low.
 

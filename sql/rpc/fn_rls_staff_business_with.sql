@@ -9,6 +9,7 @@
 -- TABLES:    staff, access_permission, access_list (read)
 -- LOCKS:     none (a read that decides nothing it writes)
 -- CHECKS:    the staff row of the claims exists, is active and not removed; the owner, or an active permission in p_codes
+--            ; the business is not closed (CLOSED BUSINESS RULE, 0058)
 --            ; on the cloud, an owner login whose email is no longer business.email reads nothing (OWNER EMAIL CHANGE RULE)
 -- CALLED BY: the SELECT policies of business_summary, monthly_business_summary_snapshot, add_take_money, expenditure,
 --            invoice, invoice_transaction, invoice_discount, business_supplier_summary
@@ -28,6 +29,8 @@ AS $$
    WHERE s.id_business = NULLIF(auth.jwt() ->> 'id_business', '')::bigint
      AND s.id = NULLIF(auth.jwt() ->> 'id_staff', '')::bigint
      AND s.is_active AND NOT s.is_deleted
+     -- CLOSED BUSINESS RULE: a closed business is read by nobody, also with a login issued before it closed (0058)
+     AND EXISTS (SELECT 1 FROM public.business b WHERE b.id = s.id_business AND b.closed_at IS NULL)
      -- OWNER EMAIL CHANGE RULE: an owner's login with an old email reads nothing (cloud; a POS login has no email)
      AND NOT (s.is_admin AND auth.jwt() ? 'email' AND pg_catalog.to_regclass('public.business_email_change') IS NOT NULL
               AND pg_catalog.lower(auth.jwt() ->> 'email') IS DISTINCT FROM (SELECT b.email FROM public.business b WHERE b.id = s.id_business))
