@@ -358,6 +358,43 @@ WRITE-FLOW RULE:
     order took the price, a 15,000 IQD grill could be billed at 1,000; if it took the batch,
     a waiter could sell from the newest batch and leave the older one to expire; if a payment took the staff member, a cashier could put
     a payment on a colleague's balance.
+    How it is checked (ATTACK TEST RULE, 2026-11-22): sql_test/attack/11_input_list.sql holds the ONE list
+    of every input of every function a login can call, each with its kind: the row picked, how many, the
+    money handed over / given back / refunded / written off, its currency, its method, the user's choice
+    (a status, a flag such as "active", a type, a booking's time), free text, a list (with the only keys the
+    function may read from it), the request key, what the device itself knows (its push address and keys),
+    or a value the business's own server supplies. Two kinds are allowed only where this rule names them:
+    a price, cost or rate only in the functions whose whole job is to set it (set_product_price,
+    set_product_prep_cost, set_exchange_rate), and the supplier's price only in receive_stock and
+    correct_batch. The test reads the real database: a new function, a new input or a renamed one fails
+    until it is on the list, and an input whose name speaks of a price, cost, rate, total, balance or saved
+    stock fails unless it is one of those two kinds.
+    Why a list and not only a scan of names: the scan (F01) looks for the names it expects. Example: a new
+    "sell by weight" function taking p_unit_price would pass the scan, and a waiter could bill a 15,000 IQD
+    grill at 1,000; on the list it must be written down with its kind, where it fails.
+
+  ATTACK TEST RULE (closed decision, STRICT — no exceptions, owner 2026-11-22): every change to a table or
+  function, and every new one, comes with attack tests in sql_test/attack/ that try to get around it, in the
+  same change. They try, as a real attacker would: a login without the permission, another business's ids
+  (BUSINESS ISOLATION RULE), another customer's rows, a row in a state that no longer allows the action (a
+  closed bill, an already-cancelled line), bad values (NULL, 0, negative, NaN, huge, wrong JSON), extra
+  inputs or keys the function must ignore (a price in a checkout line), writing the table directly, and a
+  "Try again" with the same request key. Each refusal must return its error code and save nothing
+  (atk.refused compares every table before and after).
+    - The database must not trust anything from a request: the function validates first (REQUEST
+      VALIDATION RULE) and takes only the minimum (MINIMUM INPUT RULE); these tests prove it does.
+    - Enforced, not only written:
+        - the input list (MINIMUM INPUT RULE, How it is checked) fails on any function or input that is
+          not on it;
+        - the catalog guards fail on a new function or table that skips a rule: every function has its
+          login gate (00_permission_matrix.sql), no login writes a table directly and every writer leaves a
+          Log row (04_direct_writes_and_functions.sql);
+        - scripts/check-consistency.py refuses a commit that adds a migration without adding or changing
+          a file in sql_test/attack/.
+    - The commit check cannot judge whether the tests are good; the review of each change still must.
+    Why: a rule that no test tries is broken silently by the next change. Example: set_line_done was written
+    without the "bill still open" check every other function has, and no test tried it, so a cook could set a
+    paid table's burger back to "not ready".
 
   ATOMICITY — how the guarantee is actually met:
     Every trigger on a money table is a GUARD or a COMPUTE:

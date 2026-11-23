@@ -1,0 +1,197 @@
+-- sql_test/attack/11_input_list.sql — F06 GUARD (ATTACK TEST RULE, MINIMUM INPUT RULE, category F).
+-- The ONE list of every input of every function a login can call, each with its kind. The test reads the real
+-- database catalog, so a new function, a new input or a renamed input fails here until it is written below
+-- with a kind; a name scan alone (F01, 05_input_abuse.sql) misses a price sent under a name it does not expect.
+-- Kinds (sql/RULES.md, MINIMUM INPUT RULE):
+--   row       which row the user picked (an id, a slug, an order group)
+--   count     how many
+--   money     the money handed over, given back, refunded or written off (checked against the bill / debt)
+--   currency  the currency of that money
+--   method    the payment or refund method
+--   choice    the user's choice (a status, a flag, a type, a booking time, a theme, a seat number)
+--   text      free text the user types (a note, a name, a phone, a password)
+--   json      a list from the user; only the keys listed next to it may be read from it
+--   key       the request key of one tap (REQUEST KEY RULE)
+--   device    what the device itself knows (its push address and keys)
+--   server    supplied by the business's own server, never by the app (only fn_server_login / sync functions)
+--   price_setting  a price, cost or rate: only in the three functions whose whole job is to set it
+--   supplier_cost  the supplier's price: only receive_stock and correct_batch (the rule's two named cases)
+-- An input whose name speaks of a price, cost, rate, total, balance or saved stock is refused unless it is one
+-- of the last two kinds, so it cannot slip in as a "choice".
+BEGIN;
+\ir _setup.sql
+SELECT * FROM no_plan();
+
+CREATE TEMP TABLE input_list (fn text PRIMARY KEY, inputs text NOT NULL, json_keys text[]) ON COMMIT DROP;
+INSERT INTO input_list (fn, inputs, json_keys) VALUES
+  ('add_contact', 'p_phone_number:text', NULL),
+  ('add_currency', 'p_code:text p_symbol:text p_decimal_places:choice', NULL),
+  ('add_location', 'p_province:text p_city:text p_street:text p_unit_number:text', NULL),
+  ('add_product_image', 'p_id_product:row p_is_main:choice', NULL),
+  ('add_shortcut_order', 'p_shortcut:text', NULL),
+  ('add_staff', 'p_username:text p_password:text p_theme_id:choice', NULL),
+  ('answer_chat', 'p_id_business:row p_id_customer_chat:row p_accept:choice', NULL),
+  ('apply_sync_batch', 'p_rows:server', NULL),
+  ('approve_local_server', 'p_id_local_server:row', NULL),
+  ('approve_online_order_cloud', 'p_order_group:row p_rejected:json', '{id,reason}'),
+  ('block_customer', 'p_id_business:row p_id_join_table:row p_id_customer_chat:row', NULL),
+  ('cancel_add_take_money', 'p_id:row p_note:text', NULL),
+  ('cancel_booking', 'p_id_booking:row p_status:choice p_note:text', NULL),
+  ('cancel_expenditure', 'p_id:row p_note:text', NULL),
+  ('cancel_invoice_transaction', 'p_id_invoice_transaction:row p_note:text', NULL),
+  ('cancel_movement', 'p_id_product_finish_movement:row p_note:text', NULL),
+  ('cancel_online_order', 'p_id_customer_order_tracking:row p_reason:text p_is_wasted:choice', NULL),
+  ('cancel_order_line', 'p_id_reservation_order:row p_is_wasted:choice', NULL),
+  ('cancel_pending_order', 'p_id_business:row p_order_group:row', NULL),
+  ('cancel_transaction', 'p_id_transaction:row p_note:text', NULL),
+  ('checkout_order', 'p_request_key:key p_id_business:row p_lines:json p_order_type:choice p_id_contact:row p_id_customer_location:row', '{id_product,quantity,note}'),
+  ('close_bill', 'p_request_key:key p_id_reservation:row p_settle_way:choice p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_id_business_customer:row p_refund_method:method p_note:text', NULL),
+  ('close_business', '', NULL),
+  ('confirm_email_change', 'p_id_request:row', NULL),
+  ('correct_batch', 'p_id_product_finish:row p_quantity:count p_cost:supplier_cost p_note:text', NULL),
+  ('correct_transaction', 'p_request_key:key p_id_transaction:row p_payment_method:method p_id_business_customer:row p_id_currency:currency p_amount:money p_settle_way:choice p_note:text', NULL),
+  ('create_booking', 'p_request_key:key p_id_place:row p_booked_for:choice p_people_count:count p_booker_name:text p_booker_phone:text p_departure_at:choice p_note:text', NULL),
+  ('create_expenditure_type', 'p_request_key:key p_name:text', NULL),
+  ('create_gift_wish', 'p_id_business:row p_id_product:row', NULL),
+  ('create_invoice', 'p_request_key:key p_id_supplier:row p_id_currency:currency', NULL),
+  ('create_menu', 'p_request_key:key p_name:text', NULL),
+  ('create_place', 'p_request_key:key p_number:choice p_characters:text', NULL),
+  ('create_product', 'p_request_key:key p_id_menu:row p_name:text p_unit:choice p_is_prepared:choice', NULL),
+  ('create_supplier', 'p_request_key:key p_name:text p_email:text', NULL),
+  ('delete_currency', 'p_id_currency:row', NULL),
+  ('delete_customer_account', '', NULL),
+  ('delete_product_image', 'p_id_product_img:row', NULL),
+  ('delete_unused_batch', 'p_id_product_finish:row', NULL),
+  ('find_or_create_app_business_customer', 'p_id_join_table:row', NULL),
+  ('find_or_create_business_customer', 'p_name:text p_phone_number:text', NULL),
+  ('fn_rls_server_business', '', NULL),
+  ('fn_rls_staff_business', '', NULL),
+  ('fn_rls_staff_business_with', 'p_codes:choice', NULL),   -- the permissions a read policy asks for; it answers only for the login's own
+  ('get_business', 'p_organization_slug:row', NULL),
+  ('get_menu', 'p_id_business:row', NULL),
+  ('get_my_bill', 'p_id_business:row', NULL),
+  ('get_my_profile', '', NULL),
+  ('gift_wish', 'p_id_business:row p_id_wish:row', NULL),
+  ('go_back_to_cloud', '', NULL),
+  ('join_reservation', 'p_id_business:row p_id_reservation:row p_join_token:text', NULL),
+  ('leave_table', 'p_id_business:row', NULL),
+  ('list_deleted_customers', 'p_id_business:row', NULL),   -- refused unless it is the server's own business
+  ('list_gift_wishes', 'p_id_business:row', NULL),
+  ('list_my_blocks', '', NULL),
+  ('list_my_orders', '', NULL),
+  ('list_people_here', 'p_id_business:row', NULL),
+  ('mark_booking_arrived', 'p_id_booking:row p_id_place:row', NULL),
+  ('mark_lines_printed_cloud', 'p_ids:server', NULL),
+  ('mark_product_image_uploaded', 'p_id_product_img:row', NULL),
+  ('open_bill', 'p_id_place:row p_order_type:choice', NULL),
+  ('open_booking_bill', 'p_id_booking:row', NULL),
+  ('place_order_line', 'p_request_key:key p_id_reservation:row p_id_product:row p_quantity:count p_note:text p_customer_number:choice', NULL),
+  ('push_system_errors', 'p_rows:server', NULL),
+  ('read_bill_joins', 'p_id_reservation:row', NULL),
+  ('receive_stock', 'p_request_key:key p_id_product:row p_quantity:count p_cost:supplier_cost p_source:choice p_id_invoice:row p_expiry_date:choice', NULL),
+  ('record_add_take_money', 'p_request_key:key p_amount:money p_id_currency:currency p_is_tip_payout:choice p_note:text', NULL),
+  ('record_consumption', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
+  ('record_damage', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
+  ('record_debt_payment', 'p_request_key:key p_id_business_customer:row p_id_reservation:row p_amount:money p_id_currency:currency p_payment_method:method p_note:text', NULL),
+  ('record_expenditure', 'p_request_key:key p_id_expenditure_type:row p_amount:money p_id_currency:currency p_payment_method:method p_id_staff_receiver:row p_recipient_name:text p_note:text', NULL),
+  ('record_invoice_payment', 'p_request_key:key p_id_invoice:row p_type:choice p_amount:money p_id_currency:currency p_payment_method:method p_note:text', NULL),
+  ('record_payment', 'p_request_key:key p_id_reservation:row p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_note:text', NULL),
+  ('record_return_to_supplier', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
+  ('record_write_off', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
+  ('refund_bill', 'p_request_key:key p_id_reservation:row p_amount:money p_refund_way:choice p_note:text', NULL),
+  ('register_business', 'p_name:text p_organization_slug:text p_timezone:choice p_base_code:text p_base_symbol:text p_base_decimal_places:choice', NULL),
+  ('register_customer', 'p_name:text p_nickname:text', NULL),
+  ('remove_contact', 'p_id:row', NULL),
+  ('remove_discount', 'p_id_reservation:row p_id_invoice:row', NULL),
+  ('remove_location', 'p_id:row', NULL),
+  ('remove_menu_printer', 'p_id_menu_printer:row', NULL),
+  ('remove_push_subscription', 'p_endpoint:device', NULL),
+  ('remove_shortcut_order', 'p_id_shortcut_order:row', NULL),
+  ('request_chat', 'p_id_business:row p_id_join_table:row', NULL),
+  ('request_email_change', 'p_request_key:key p_new_email:text', NULL),
+  ('request_mode_switch', 'p_to:choice', NULL),
+  ('return_items', 'p_request_key:key p_id_reservation:row p_items:json p_back_to_stock:choice p_refund_way:choice p_note:text', '{id_reservation_order,quantity}'),
+  ('save_push_subscription', 'p_endpoint:device p_p256dh:device p_auth_secret:device p_language:choice', NULL),
+  ('send_chat_message', 'p_id_business:row p_id_customer_chat:row p_body:text', NULL),
+  ('set_discount', 'p_id_reservation:row p_id_invoice:row p_type:choice p_value:choice', NULL),
+  ('set_exchange_rate', 'p_id_currency:row p_rate:price_setting p_direction:choice', NULL),
+  ('set_line_done', 'p_id_reservation_order:row p_is_done:choice', NULL),
+  ('set_menu_printer', 'p_id_menu:row p_printer_name:text', NULL),
+  ('set_my_theme', 'p_theme_id:choice p_color_mode:choice', NULL),
+  ('set_order_status', 'p_id_customer_order_tracking:row p_status:choice', NULL),
+  ('set_owner_pos_login', 'p_username:text p_password:text', NULL),
+  ('set_pending_order_status', 'p_items:server', NULL),
+  ('set_product_prep_cost', 'p_id_product:row p_cost:price_setting', NULL),
+  ('set_product_price', 'p_id_product:row p_price:price_setting', NULL),
+  ('set_staff_permission', 'p_id_staff:row p_id_access_list:row p_is_active:choice', NULL),
+  ('switch_step', 'p_step:server', NULL),
+  ('unblock_customer', 'p_id_customer_block:row', NULL),
+  ('update_booking', 'p_id_booking:row p_id_place:row p_booked_for:choice p_people_count:count p_booker_name:text p_booker_phone:text p_departure_at:choice p_note:text', NULL),
+  ('update_business_customer', 'p_id_business_customer:row p_name:text p_phone_number:text p_note:text p_is_active:choice p_is_deleted:choice', NULL),
+  ('update_currency', 'p_id_currency:row p_code:text p_symbol:text p_decimal_places:choice p_is_active:choice', NULL),
+  ('update_expenditure_type', 'p_id_expenditure_type:row p_name:text p_is_deleted:choice', NULL),
+  ('update_menu', 'p_id_menu:row p_name:text p_is_deleted:choice', NULL),
+  ('update_my_profile', 'p_name:text p_nickname:text p_theme_id:choice p_color_mode:choice', NULL),
+  ('update_place', 'p_id_place:row p_number:choice p_characters:text p_status:choice p_is_deleted:choice', NULL),
+  ('update_product', 'p_id_product:row p_id_menu:row p_name:text p_unit:choice p_is_prepared:choice p_is_active:choice p_is_deleted:choice', NULL),
+  ('update_staff', 'p_id_staff:row p_username:text p_password:text p_is_active:choice p_is_deleted:choice', NULL),
+  ('update_supplier', 'p_id_supplier:row p_name:text p_email:text p_is_active:choice p_is_deleted:choice', NULL),
+  ('write_off_debt', 'p_request_key:key p_id_business_customer:row p_id_reservation:row p_amount:money p_note:text', NULL);
+
+-- one row per listed input
+CREATE TEMP VIEW listed AS
+  SELECT l.fn, split_part(x, ':', 1) AS arg, split_part(x, ':', 2) AS kind, l.json_keys
+    FROM input_list l, regexp_split_to_table(l.inputs, ' ') x WHERE x <> '';
+-- one row per real input of every function a login can call
+CREATE TEMP VIEW granted AS
+  SELECT p.proname::text AS fn, p.prosrc, a AS arg
+    FROM pg_proc p LEFT JOIN LATERAL unnest(p.proargnames[1:p.pronargs]) a ON true
+   WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
+
+-- F06a: every function a login can call is on the list (a new function fails until its inputs are written down)
+SELECT ok(false, 'F06a ' || fn || ' is callable by a login but missing from input_list')
+  FROM (SELECT DISTINCT fn FROM granted) g WHERE fn NOT IN (SELECT fn FROM input_list);
+-- F06b: each function takes exactly the listed inputs: no new input, none renamed
+SELECT ok(false, 'F06b ' || g.fn || ' takes ' || g.arg || ', which is not on its input_list row')
+  FROM granted g JOIN input_list l USING (fn)
+ WHERE g.arg IS NOT NULL AND NOT EXISTS (SELECT 1 FROM listed s WHERE s.fn = g.fn AND s.arg = g.arg);
+SELECT ok(false, 'F06b ' || s.fn || ' is listed with ' || s.arg || ', which it does not take')
+  FROM listed s WHERE s.fn IN (SELECT fn FROM granted)
+   AND NOT EXISTS (SELECT 1 FROM granted g WHERE g.fn = s.fn AND g.arg = s.arg);
+-- F06c: every kind is one of the rule's kinds
+SELECT ok(false, 'F06c ' || fn || '.' || arg || ' has unknown kind "' || kind || '"')
+  FROM listed WHERE kind NOT IN ('row', 'count', 'money', 'currency', 'method', 'choice', 'text', 'json', 'key', 'device',
+                                 'server', 'price_setting', 'supplier_cost');
+-- F06d: the two exception kinds only where the rule names them
+SELECT ok(false, 'F06d ' || fn || '.' || arg || ' is ' || kind || ', allowed only in the functions the MINIMUM INPUT RULE names')
+  FROM listed WHERE (kind = 'price_setting' AND fn NOT IN ('set_product_price', 'set_product_prep_cost', 'set_exchange_rate'))
+                 OR (kind = 'supplier_cost' AND fn NOT IN ('receive_stock', 'correct_batch'));
+-- F06e: a name that speaks of a price, cost, rate, total, balance or saved stock cannot hide under another kind
+SELECT ok(false, 'F06e ' || fn || '.' || arg || ' looks like a value the database decides but is listed as ' || kind)
+  FROM listed WHERE arg ~ '(^p_|_)(price|cost|rate|total|totals|paid|balance|exchange|item_left|created_at|updated_at)(_|$)'
+   AND kind NOT IN ('price_setting', 'supplier_cost');
+-- F06f: "server" inputs only in functions that only the business's own server can call
+SELECT ok(false, 'F06f ' || s.fn || '.' || s.arg || ' is a server input, but the function is not a server or sync function')
+  FROM listed s JOIN (SELECT DISTINCT fn, prosrc FROM granted) g USING (fn)
+ WHERE s.kind = 'server' AND g.prosrc NOT LIKE '%fn_server_login()%' AND s.fn <> 'apply_sync_batch';   -- apply_sync_batch: fasolya_sync_apply only (P04)
+-- F06g: from a user's list (json), the function reads only the listed keys, so an extra "price" key is never used
+SELECT ok(false, 'F06g ' || g.fn || ' reads key "' || k[1] || '", not listed for its json input')
+  FROM (SELECT DISTINCT fn, prosrc FROM granted) g JOIN input_list l USING (fn),
+       regexp_matches(g.prosrc, '->>?\s*''([a-z_]+)''', 'g') k
+ WHERE l.inputs LIKE '%:json%' AND NOT k[1] = ANY (l.json_keys);
+SELECT ok(false, 'F06g ' || fn || ' has a json input but no json_keys') FROM listed WHERE kind = 'json' AND json_keys IS NULL;
+SELECT pass('F06 the input list was checked against the database');
+
+-- F06 self-test: the guard catches what it is for. A new function a login can call, taking a price under an
+-- unexpected name, is missing from the list (F06a) and its name gives it away (F06e).
+CREATE FUNCTION public.zz_sell_by_weight(p_id_reservation bigint, p_unit_price bigint) RETURNS void LANGUAGE sql AS $$ SELECT $$;
+GRANT EXECUTE ON FUNCTION public.zz_sell_by_weight(bigint, bigint) TO authenticated;
+SELECT ok(EXISTS (SELECT 1 FROM granted WHERE fn = 'zz_sell_by_weight') AND 'zz_sell_by_weight' NOT IN (SELECT fn FROM input_list),
+          'F06 self-test: an unlisted function a login can call is found');
+INSERT INTO input_list VALUES ('zz_sell_by_weight', 'p_id_reservation:row p_unit_price:choice', NULL);
+SELECT ok(EXISTS (SELECT 1 FROM listed WHERE fn = 'zz_sell_by_weight' AND arg ~ '(^p_|_)(price|cost|rate|total|totals|paid|balance|exchange|item_left|created_at|updated_at)(_|$)'
+                     AND kind NOT IN ('price_setting', 'supplier_cost')),
+          'F06 self-test: a price listed as a "choice" is caught');
+
+SELECT * FROM finish();
+ROLLBACK;

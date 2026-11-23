@@ -84,6 +84,10 @@ and any business that sells products and manages inventory. The type is stored p
      database catalog, so a new function cannot skip the rule. Examples: I08 (every function that takes a
      bill or an order line must be listed for closed bills) and P10 (every function that writes leaves a
      Log row, or is listed with its reason).
+   - every change to a table or function, and every new one, gets attack tests that try to get around it
+     (no permission, another business, the wrong state, bad values, extra inputs, direct writes, a retry);
+     every new or changed function input is written on the input list with its kind. The commit check
+     refuses a new migration without a new or changed attack test (sql/RULES.md: ATTACK TEST RULE).
    Database tests live in `sql_test/` (attack tests in `sql_test/attack/`); app code gets its tests in the
    app's own test suite. A change is done only when `sql_test/run.sh` and `sql_test/attack/run.sh` pass.
    Why: a rule that no test tries is broken silently by the next change. Example: set_line_done was written
@@ -432,7 +436,8 @@ owner row, and her sign-up fails.
     corrected, and the batch staff found damaged, expired, returned or used; a sale never
     takes one. Example: an order line takes only the bill, the product, the quantity and a note. Why: every extra input can be
     faked; an order that took the price could bill a 15,000 IQD grill at 1,000. Full rule:
-    sql/RULES.md, MINIMUM INPUT RULE.
+    sql/RULES.md, MINIMUM INPUT RULE. Enforced by the input list test: a function or input not on it
+    fails, and a price, cost or rate is allowed only where that rule names it (ATTACK TEST RULE).
 
 ### Installation and pairing
 
@@ -929,4 +934,6 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       owner with an example and a proposed fix (section 0, point 8).
 - [ ] Every change has its tests: allowed case, every refusal, a failing-before test for a fix, and a
       guard test when the mistake could come back elsewhere (section 0, point 9). All tests pass.
+- [ ] Every new or changed table and function has attack tests, and every function input is on the
+      input list with its kind (sql/RULES.md: ATTACK TEST RULE).
 - [ ] Nothing contradicts anything else. Report anything you could not check.

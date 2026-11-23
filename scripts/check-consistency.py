@@ -8,7 +8,7 @@ Exit code 0 = all good, 1 = problems found (each one printed with what to fix).
 It catches mechanical drift only: edited migrations, references to rules that do not exist,
 sql/ files missing their header lines, tables in the wrong place (sql/INDEX.md, WHERE EACH TABLE
 EXISTS), tables without id_business, new rules on existing tables that could fail on old rows
-(SAFE CONSTRAINT RULE).
+(SAFE CONSTRAINT RULE), a new migration without a new or changed attack test (ATTACK TEST RULE).
 It cannot tell when two
 files say different things in meaning; that stays the job of CLAUDE.md section 11.
 """
@@ -216,12 +216,30 @@ def check_safe_constraints():
                                 f"CHECK (col IS NOT NULL) NOT VALID after repairing them (SAFE CONSTRAINT RULE).")
 
 
+def check_migration_has_attack_test():
+    """ATTACK TEST RULE (sql/RULES.md): a change that adds a migration must also add or change an attack test in
+    sql_test/attack/. Why: every database change is a new way in; without this a new table or function can ship
+    with no test that tries to get around it, and every test would still pass."""
+    paths = set()
+    for args in (["git", "diff", "--cached", "--name-only", "HEAD"], ["git", "diff", "--name-only", "HEAD"],
+                 ["git", "ls-files", "--others", "--exclude-standard"]):
+        paths |= set(subprocess.run(args, cwd=ROOT, capture_output=True, text=True).stdout.splitlines())
+    in_last_commit = set(subprocess.run(["git", "ls-tree", "--name-only", "HEAD", "sql/migrations/"], cwd=ROOT,
+                                        capture_output=True, text=True).stdout.splitlines())
+    new_migrations = sorted(x for x in paths
+                            if x.startswith("sql/migrations/") and x not in in_last_commit and (ROOT / x).exists())
+    if new_migrations and not any(x.startswith("sql_test/attack/") for x in paths):
+        problems.append(f"{', '.join(new_migrations)}: a new migration with no new or changed attack test in "
+                        f"sql_test/attack/. Add the tests that try to get around this change (ATTACK TEST RULE).")
+
+
 def main():
     files = tracked_text_files()
     check_migrations_untouched()
     check_rule_references(files)
     check_sql_files()
     check_safe_constraints()
+    check_migration_has_attack_test()
     if problems:
         print("Consistency check FAILED. Fix these before committing (CLAUDE.md section 11):\n")
         for p in problems:

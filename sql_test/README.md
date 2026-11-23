@@ -34,7 +34,7 @@ owner's row, suspended staff, closed businesses, the token hook, replaced server
 direct table writes, anon, session flags, owners, search_path, ON DELETE rules, from the catalog (D, E, P, L05);
 `05_input_abuse.sql` bad quantities (NaN), amounts, NULLs, claims, names, SQL text, sizes (F, G); `06_stock.sql` (H);
 `07_orders_and_payments.sql` (I, K); `08_bookings_and_deletion.sql` (J, L); `09_privacy.sql` (N);
-`10_modes_and_consistency.sql` mode switch, push batches, printing, a failure halfway (M, Q); `17_sync_lock_guard.sql` a
+`10_modes_and_consistency.sql` mode switch, push batches, printing, a failure halfway (M, Q); `11_input_list.sql` the one list of every input of every function a login can call, with its kind; a new or renamed input fails until it is listed (F06, ATTACK TEST RULE); `17_sync_lock_guard.sql` a
 hybrid business's cloud copy is read-only, also when `app.origin` is empty (hosted Supabase); `18_sync_push.sql` a sync push
 is saved exactly as sent (no total counted twice) and no login can use the skip. Files 05–08 and 10 end with the nightly
 check's own finder (`atk.drift()`): no stored total may differ from its rows. `attack/concurrency.sh`: eleven races between

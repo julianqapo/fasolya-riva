@@ -67,6 +67,7 @@ SELECT is((SELECT id_customer::text || '/' || id_business FROM public.reservatio
 SELECT ok(NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'reservation_order_pending'
   AND column_name IN ('price', 'price_sell')), 'F04 a pending order has no price column to fill: the price is read at approval');
 -- F01: no granted function takes a price, total, rate, business, staff, customer or date input (except the listed ones)
+-- (a scan of names only; the full check is the input list, F06 in 11_input_list.sql)
 SELECT ok(false, 'F01 ' || p.proname || ' takes ' || a)
   FROM pg_proc p, unnest(p.proargnames) a
  WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
