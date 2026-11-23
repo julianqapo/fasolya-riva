@@ -112,5 +112,14 @@ SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE 
             AND proname IN ('approve_online_order', 'update_staff', 'fn_record_movement') AND prosrc !~ 'fn_log\('),
           NULL, 'P10 the functions the list relies on still write their Log row');
 
+-- P11 GUARD (0060): the roles that own the functions can read the login on this server. On Supabase only membership of
+-- authenticated gives them the auth schema; without it every staff, customer and sync function fails ("permission denied
+-- for schema auth"), on the dev project too.
+SELECT ok(has_schema_privilege(r, 'auth', 'USAGE') AND has_function_privilege(r, 'auth.jwt()', 'EXECUTE')
+          AND has_function_privilege(r, 'auth.uid()', 'EXECUTE'), 'P11 GUARD ' || r || ' can read the login (auth.jwt, auth.uid)')
+  FROM unnest(ARRAY['fasolya_api', 'fasolya_sync_apply']) r;
+SELECT is((SELECT count(*) FROM pg_roles r WHERE r.rolname IN ('fasolya_api', 'fasolya_sync_apply') AND r.rolcanlogin), 0::bigint,
+  'P11 GUARD the function-owner roles still cannot log in');
+
 SELECT * FROM finish();
 ROLLBACK;

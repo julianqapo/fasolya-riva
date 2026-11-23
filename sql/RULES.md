@@ -197,6 +197,12 @@ WRITE-FLOW RULE:
          or a payment. Tested on the hosted dev database (2026-11-22): the role can be created
          with BYPASSRLS, and the migration login must be made a member of it (0001), because
          there it is not a superuser and cannot otherwise hand functions to the role.
+         On the cloud the function-owner roles (fasolya_api, fasolya_sync_apply) are members of
+         Supabase's authenticated role (0060): that is how they may use the auth schema, so
+         auth.jwt() and auth.uid() work inside every function. Supabase lets only its own admin
+         grant USAGE on auth directly. Why: without it every function that reads the login failed
+         on Supabase ("permission denied for schema auth"), and nobody could open a bill. On the
+         local server 0001 creates auth.jwt() and grants it itself.
       5. apply_sync_batch has an owner role of its own that owns no other function. Why: the
          SYNC PUSH SESSION RULE fallback skips triggers when app.sync_push = on AND
          current_user is apply_sync_batch's owner; if record_payment had the same owner,

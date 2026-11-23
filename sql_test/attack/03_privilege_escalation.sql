@@ -129,9 +129,16 @@ CREATE FUNCTION pg_temp.fresh(p_b bigint, p_email text, p_age interval DEFAULT '
         'amr', jsonb_build_array(jsonb_build_object('method', 'password', 'timestamp', extract(epoch FROM now() - p_age)))) $f$;
 -- a login Supabase made after checking the code from that inbox (confirmed or not)
 CREATE FUNCTION pg_temp.inbox(p_email text, p_confirmed boolean DEFAULT true) RETURNS jsonb LANGUAGE plpgsql AS $f$
-DECLARE u uuid := gen_random_uuid();
+DECLARE u uuid;
 BEGIN
-  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (u, p_email, CASE WHEN p_confirmed THEN now() END);
+  -- Supabase allows each email once among its logins (the local test copy does not check it): reuse that login
+  SELECT id INTO u FROM auth.users WHERE email = p_email;
+  IF u IS NULL THEN
+    u := gen_random_uuid();
+    INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (u, p_email, CASE WHEN p_confirmed THEN now() END);
+  ELSE
+    UPDATE auth.users SET email_confirmed_at = CASE WHEN p_confirmed THEN now() END WHERE id = u;
+  END IF;
   RETURN jsonb_build_object('sub', u, 'role', 'authenticated', 'email', p_email);
 END $f$;
 SELECT atk.refused(atk.owner(901), $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$, 'REAUTH_NEEDED',

@@ -519,3 +519,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0057_look_alike_names_refused](migrations/0057_look_alike_names_refused.sql) — both: usernames and supplier emails that differ only by capitals are refused (LOOK-ALIKE NAME RULE)
 - [0058_closed_business_read_by_nobody](migrations/0058_closed_business_read_by_nobody.sql) — both: staff and owner logins read nothing of a closed business
 - [0059_closed_business_server_read_by_nobody](migrations/0059_closed_business_server_read_by_nobody.sql) — cloud: a closed business's local server reads nothing
+- [0060_function_owners_read_the_login](migrations/0060_function_owners_read_the_login.sql) — cloud: the function-owner roles may read the login (auth.jwt, auth.uid) on Supabase
