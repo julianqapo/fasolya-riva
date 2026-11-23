@@ -7,7 +7,8 @@
 --            own local server, after list_deleted_customers.) Orders still in progress are erased by a later run.
 -- INPUTS:    none
 -- OUTPUT:    none
--- TABLES:    business, customer, customer_order_tracking (read), and those of erase_customer_delivery_data
+-- TABLES:    business_email_change (update: expires old requests), business, customer, customer_order_tracking (read),
+--            and those of erase_customer_delivery_data
 -- LOCKS:     those of erase_customer_delivery_data, each in its own transaction
 -- CHECKS:    only cloud-mode, open businesses; only finished orders
 -- CALLED BY: pg_cron every hour, as the database owner (next to run_daily_jobs).
@@ -19,6 +20,11 @@ LANGUAGE plpgsql
 AS $$
 DECLARE b record; c record;
 BEGIN
+  -- OWNER EMAIL CHANGE RULE: a request not confirmed within its hour shows 'expired' (confirm_email_change already
+  -- refuses it after expires_at; this keeps the status true)
+  UPDATE public.business_email_change SET status = 'expired', updated_at = pg_catalog.now()
+   WHERE status = 'pending' AND expires_at <= pg_catalog.now();
+  COMMIT;
   -- CUSTOMER ACCOUNT DELETION RULE step 2, cloud mode: each cloud-mode business erases its own delivery records of
   -- deleted customers, one business at a time, each erase in its own transaction
   FOR b IN SELECT id FROM public.business WHERE sync_type = 'cloud' AND closed_at IS NULL ORDER BY id LOOP

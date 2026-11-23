@@ -1413,6 +1413,30 @@ from the address, never from an input (CLAUDE.md section 1).
   business_sync and never said who creates the base currency, so a sign-up built from it
   could not make a single sale.
 
+OWNER EMAIL CHANGE RULE (closed decision, 2026-11-22): the owner is recognised by business.email (the Supabase login
+only proves that the person can read that inbox; nothing points to the Supabase account). So when the owner changes
+their email, business.email changes, and only after the new inbox is proven:
+  1. The owner types the new email and their password again (a fresh Supabase password login: the token's amr time
+     must be under 10 minutes old). request_email_change saves a business_email_change row 'pending', valid 1 hour,
+     and expires any older open request: only the newest can be confirmed.
+  2. The app asks Supabase to send a code to the new email (its email-code login, used only as an inbox check). The
+     code is made, stored and checked by Supabase, expires and limits wrong tries there; it never reaches the screen
+     and is never in our tables.
+  3. The owner types the code on the screen still logged in with the old email. Supabase checks it and gives that
+     screen a login for the new email, which calls confirm_email_change(request): the login's confirmed email must be
+     exactly the request's new email, the request still pending and in its hour, the email not another business's.
+     Then business.email = the new email and the request is 'verified'.
+  4. From that moment every owner login with the old email is refused on its next tap (LOGIN_AGAIN, fn_staff_login)
+     and reads nothing (the RLS helpers), so the owner logs in again with the new email. A POS login carries no email
+     and is not affected.
+  Only confirm_email_change changes business.email (and register_business sets it at sign-up); a guard test checks
+  every function for it. The rows are never deleted: they are the record of who changed it and when.
+  Why: business.email is the key to the business. Example: Riva moves from riva@rivacafe.com to riva@gmail.com.
+  Without this, nothing changed business.email: she was locked out, and whoever later got the old address became the
+  owner. Why the password again: someone holding Riva's unlocked phone could otherwise move the business to their own
+  inbox. Why the code is Supabase's: the database cannot send email, and a code that passed through the app would
+  prove nothing.
+
 OWNER ROW RULE (closed decision): the owner's Staff row is created by registration and no staff
 function can make anyone else the owner or take the owner out. (No manager role exists: only the
 owner and staff with permissions, owner's decision 2026-11-21.)
@@ -2116,6 +2140,9 @@ ERROR LAYERS RULE (closed decision):
   an app customer who did not join that bill) and DEBT_NEEDS_INTERNET (hybrid: the bill's joins
   cannot be read from the cloud right now), both DEBT FROM JOIN RULE, EMAIL_NOT_VERIFIED
   (register_business: the login's email is not confirmed yet, BUSINESS REGISTRATION RULE),
+  LOGIN_AGAIN (an owner's login whose email is no longer business.email), REAUTH_NEEDED (request_email_change
+  without the password typed again in the last 10 minutes), CHANGE_NOT_PENDING (confirm_email_change on a request that
+  expired or was replaced), all three OWNER EMAIL CHANGE RULE,
   NO_PERMISSION (the staff
   member does not hold the permission the action needs, e.g. 'write_off_bill', WRITE-OFF
   PERMISSION RULE), NEGATIVE_VALUE (a price or

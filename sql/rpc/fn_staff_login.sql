@@ -19,7 +19,8 @@
 --            (NO_PERMISSION).
 -- CALLED BY: every staff function.
 -- ACCESS:    internal. SET search_path = ''.
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, and those of fn_block_on_lockdown.
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN (cloud: an owner's Supabase login whose email is no longer
+--            business.email, OWNER EMAIL CHANGE RULE), and those of fn_block_on_lockdown.
 
 CREATE FUNCTION public.fn_staff_login(p_permission text, p_owner_only boolean DEFAULT false,
   OUT o_id_business bigint, OUT o_id_staff bigint, OUT o_is_admin boolean)
@@ -41,6 +42,13 @@ BEGIN
     FROM public.staff WHERE id_business = o_id_business AND id = o_id_staff FOR SHARE;
   IF NOT FOUND OR NOT v_active OR v_deleted THEN
     PERFORM public.fn_raise('STAFF_INACTIVE', pg_catalog.format('staff %s.%s is not active', o_id_business, o_id_staff), 'staff', o_id_staff);
+  END IF;
+  -- OWNER EMAIL CHANGE RULE: on the cloud, an owner's Supabase login whose email is no longer business.email (the
+  -- email was changed) is refused at once, so every device must log in again with the new email. A POS login carries
+  -- no email and is not affected. The local copy of business is not synced, so this is checked only on the cloud.
+  IF o_is_admin AND v_claims ? 'email' AND pg_catalog.to_regclass('public.business_email_change') IS NOT NULL
+     AND pg_catalog.lower(v_claims ->> 'email') IS DISTINCT FROM (SELECT b.email FROM public.business b WHERE b.id = o_id_business) THEN
+    PERFORM public.fn_raise('LOGIN_AGAIN', 'your email was changed: log in again with the new one', 'staff', o_id_staff);
   END IF;
   IF o_is_admin THEN
     RETURN;   -- the owner holds every permission

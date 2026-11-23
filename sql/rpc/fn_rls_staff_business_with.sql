@@ -9,6 +9,7 @@
 -- TABLES:    staff, access_permission, access_list (read)
 -- LOCKS:     none (a read that decides nothing it writes)
 -- CHECKS:    the staff row of the claims exists, is active and not removed; the owner, or an active permission in p_codes
+--            ; on the cloud, an owner login whose email is no longer business.email reads nothing (OWNER EMAIL CHANGE RULE)
 -- CALLED BY: the SELECT policies of business_summary, monthly_business_summary_snapshot, add_take_money, expenditure,
 --            invoice, invoice_transaction, invoice_discount, business_supplier_summary
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -27,6 +28,9 @@ AS $$
    WHERE s.id_business = NULLIF(auth.jwt() ->> 'id_business', '')::bigint
      AND s.id = NULLIF(auth.jwt() ->> 'id_staff', '')::bigint
      AND s.is_active AND NOT s.is_deleted
+     -- OWNER EMAIL CHANGE RULE: an owner's login with an old email reads nothing (cloud; a POS login has no email)
+     AND NOT (s.is_admin AND auth.jwt() ? 'email' AND pg_catalog.to_regclass('public.business_email_change') IS NOT NULL
+              AND pg_catalog.lower(auth.jwt() ->> 'email') IS DISTINCT FROM (SELECT b.email FROM public.business b WHERE b.id = s.id_business))
      AND (s.is_admin OR EXISTS (SELECT 1 FROM public.access_permission ap JOIN public.access_list al ON al.id = ap.id_access_list
                                  WHERE ap.id_business = s.id_business AND ap.id_staff = s.id AND ap.is_active AND al.code = ANY (p_codes)))
 $$;

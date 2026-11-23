@@ -37,7 +37,8 @@ INSERT INTO gate (fn, g) VALUES
   ('write_off_debt','corrections'), ('refund_bill','corrections'), ('return_items','corrections'), ('correct_transaction','corrections'),
   ('add_currency','owner'), ('update_currency','owner'), ('delete_currency','owner'), ('set_exchange_rate','owner'), ('add_staff','owner'),
   ('update_staff','owner'), ('set_owner_pos_login','owner'), ('approve_local_server','owner'), ('request_mode_switch','owner'),
-  ('go_back_to_cloud','owner'), ('close_business','owner'),
+  ('go_back_to_cloud','owner'), ('close_business','owner'), ('request_email_change','owner'),
+  ('confirm_email_change','email_proof'),   -- any login; only one proven for the request's new email gets past NOT_FOUND
   ('set_my_theme','any_staff'),
   ('save_push_subscription','staff_or_customer'), ('remove_push_subscription','staff_or_customer'),
   ('register_customer','customer'), ('update_my_profile','customer'), ('add_contact','customer'), ('remove_contact','customer'),
@@ -96,6 +97,7 @@ SELECT w.w, g.fn, g.g,
        CASE
          WHEN w.w = 'anon' THEN '42501'
          WHEN g.g = 'rls' THEN 'pass'
+         WHEN g.g = 'email_proof' THEN 'NOT_FOUND'   -- none of these logins read the new inbox (OWNER EMAIL CHANGE RULE)
          WHEN w.w IN ('suspended', 'removed') AND g.g NOT IN ('customer', 'signup', 'sync', 'server', 'staff_or_customer') THEN 'STAFF_INACTIVE'
          WHEN w.w IN ('suspended', 'removed') AND g.g = 'staff_or_customer' THEN 'STAFF_INACTIVE'
          WHEN g.g = 'customer' THEN CASE WHEN w.w = 'customer' THEN 'pass' ELSE 'NO_PERMISSION' END

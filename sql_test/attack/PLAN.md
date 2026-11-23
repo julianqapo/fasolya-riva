@@ -239,7 +239,10 @@ In hybrid mode the cloud's Log is read-only (SYNC LOCK GUARD), so a Log row ther
 Proposal: write the Log row in cloud mode, and for hybrid keep who/when on `business_sync` (cloud only
 record). Needs your decision.
 
-**G4. Owner claims are matched by email, not by the Supabase user id (missing safeguard).**
+**G4. Owner claims are matched by email, not by the Supabase user id (missing safeguard). REPLACED 2026-11-22 by the
+owner's decision: the owner stays recognised by email; the real gap was that nothing changed business.email. FIXED
+(0049, 0050, OWNER EMAIL CHANGE RULE): business_email_change, request_email_change, confirm_email_change; old-email
+logins refused at once. Tests C18 and its three guards.**
 `custom_access_token_hook` gives owner claims to whichever Supabase user has `business.email`. Example: the
 owner changes the email on their Supabase account (which also cuts the owner off); later anyone who controls
 the old address (an expired company domain bought by someone else) signs up with it and gets full owner

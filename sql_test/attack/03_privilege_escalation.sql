@@ -121,5 +121,79 @@ SELECT is(has_function_privilege('authenticated', p.oid, 'EXECUTE'), false, 'C16
 SELECT is(atk.run(atk.staff(901, 5003), 'SELECT password_hash FROM public.staff'), '42501', 'C17 staff read password_hash');
 SELECT is(atk.run(atk.owner(901), 'SELECT * FROM public.staff'), '42501', 'C17 select=* on staff includes password_hash: refused');
 
+-- C18 (0049, 0050): OWNER EMAIL CHANGE RULE. Business 901's owner email is owner901@atk.test. A request needs the owner's
+-- own Supabase login with the password typed again in the last 10 minutes; Supabase checks the code from the new inbox
+-- and gives the screen a login for the new email, which confirms. Then business.email changes and old-email logins stop.
+CREATE FUNCTION pg_temp.fresh(p_b bigint, p_email text, p_age interval DEFAULT '0') RETURNS jsonb LANGUAGE sql AS
+  $f$ SELECT atk.owner(p_b) || jsonb_build_object('email', p_email,
+        'amr', jsonb_build_array(jsonb_build_object('method', 'password', 'timestamp', extract(epoch FROM now() - p_age)))) $f$;
+-- a login Supabase made after checking the code from that inbox (confirmed or not)
+CREATE FUNCTION pg_temp.inbox(p_email text, p_confirmed boolean DEFAULT true) RETURNS jsonb LANGUAGE plpgsql AS $f$
+DECLARE u uuid := gen_random_uuid();
+BEGIN
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (u, p_email, CASE WHEN p_confirmed THEN now() END);
+  RETURN jsonb_build_object('sub', u, 'role', 'authenticated', 'email', p_email);
+END $f$;
+SELECT atk.refused(atk.owner(901), $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$, 'REAUTH_NEEDED',
+  'C18 a POS login (no password just typed) asks for an email change');
+SELECT atk.refused(pg_temp.fresh(901, 'owner901@atk.test', '20 minutes'), $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$,
+  'REAUTH_NEEDED', 'C18 the password was typed 20 minutes ago');
+SELECT atk.refused(atk.staff(901, 5003) || '{"email":"owner901@atk.test","amr":[{"method":"password","timestamp":9999999999}]}',
+  $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$, 'NO_PERMISSION', 'C18 a staff member with every permission (not the owner)');
+SELECT atk.refused(pg_temp.fresh(901, 'owner901@atk.test'), $$SELECT public.request_email_change(gen_random_uuid(), 'not an email')$$, 'INVALID_VALUE', 'C18 not an email');
+SELECT atk.refused(pg_temp.fresh(901, 'owner901@atk.test'), $$SELECT public.request_email_change(gen_random_uuid(), ' Owner901@ATK.test ')$$, 'INVALID_VALUE',
+  'C18 the current email (case and spaces ignored)');
+SELECT atk.refused(pg_temp.fresh(901, 'owner901@atk.test'), $$SELECT public.request_email_change(gen_random_uuid(), 'owner902@atk.test')$$, 'EMAIL_TAKEN',
+  'C18 another business''s email');
+SELECT (atk.val(pg_temp.fresh(901, 'owner901@atk.test'), $$SELECT public.request_email_change(gen_random_uuid(), 'Riva.New@atk.test')$$) ->> 'id') AS req1 \gset
+SELECT is((SELECT new_email || '/' || status || '/' || (expires_at BETWEEN now() + interval '59 minutes' AND now() + interval '61 minutes')::text
+             FROM public.business_email_change WHERE id = :req1), 'riva.new@atk.test/pending/true', 'C18 allowed: a pending request, lowercased, valid 1 hour');
+SELECT (atk.val(pg_temp.fresh(901, 'owner901@atk.test'), $$SELECT public.request_email_change(gen_random_uuid(), 'riva.second@atk.test')$$) ->> 'id') AS req2 \gset
+SELECT is((SELECT status::text FROM public.business_email_change WHERE id = :req1), 'expired', 'C18 a newer request expires the older one');
+SELECT atk.refused(pg_temp.inbox('riva.new@atk.test'), format('SELECT public.confirm_email_change(%s)', :req1), 'CHANGE_NOT_PENDING', 'C18 confirm the replaced request');
+SELECT atk.refused(pg_temp.inbox('someone.else@atk.test'), format('SELECT public.confirm_email_change(%s)', :req2), 'NOT_FOUND',
+  'C18 confirm with a login proven for another email');
+SELECT atk.refused(pg_temp.inbox('riva.second@atk.test', false), format('SELECT public.confirm_email_change(%s)', :req2), 'NOT_FOUND',
+  'C18 confirm with a login whose email is not confirmed');
+SELECT atk.refused(atk.owner(901), format('SELECT public.confirm_email_change(%s)', :req2), 'NOT_FOUND', 'C18 the owner confirms without the new inbox');
+SELECT atk.refused(pg_temp.inbox('riva.second@atk.test'), 'SELECT public.confirm_email_change(999999)', 'NOT_FOUND', 'C18 a request that does not exist');
+-- expired by time: 902 asks, the hour passes
+SELECT (atk.val(pg_temp.fresh(902, 'owner902@atk.test'), $$SELECT public.request_email_change(gen_random_uuid(), 'clinic.new@atk.test')$$) ->> 'id') AS req3 \gset
+UPDATE public.business_email_change SET expires_at = now() - interval '1 minute' WHERE id = :req3;
+SELECT atk.refused(pg_temp.inbox('clinic.new@atk.test'), format('SELECT public.confirm_email_change(%s)', :req3), 'CHANGE_NOT_PENDING', 'C18 confirm after the hour');
+SELECT is((SELECT email FROM public.business WHERE id = 902), 'owner902@atk.test', 'C18 the clinic keeps its email');
+-- the right inbox confirms
+SELECT pg_temp.inbox('riva.second@atk.test') AS newlogin \gset
+SELECT atk.allowed(:'newlogin'::jsonb, format('SELECT public.confirm_email_change(%s)', :req2), 'C18 allowed: confirm with a login proven for the new email');
+SELECT is((SELECT email FROM public.business WHERE id = 901) || '/' || (SELECT status || '/' || (verified_at IS NOT NULL) FROM public.business_email_change WHERE id = :req2),
+  'riva.second@atk.test/verified/true', 'C18 business.email changed; the request is verified');
+SELECT atk.allowed(:'newlogin'::jsonb, format('SELECT public.confirm_email_change(%s)', :req2), 'C18 a "Try again" after success returns success');
+SELECT is((SELECT count(*) FROM public.log WHERE id_business = 901 AND details ->> 'email_change' IN ('requested', 'verified')), 3::bigint,
+  'C18 two requests and the confirmation are in the history');
+-- old-email logins are logged out at once; the new email and the POS login work
+SELECT atk.refused(pg_temp.fresh(901, 'owner901@atk.test'), 'SELECT public.set_my_theme(NULL, ''dark'')', 'LOGIN_AGAIN', 'C18 a login with the old email acts');
+SELECT is(atk.q(pg_temp.fresh(901, 'owner901@atk.test'), 'SELECT count(*) FROM public.reservation'), '0', 'C18 a login with the old email reads nothing');
+SELECT atk.allowed(pg_temp.fresh(901, 'riva.second@atk.test'), 'SELECT public.set_my_theme(NULL, ''dark'')', 'C18 allowed: the new email acts');
+SELECT ok(atk.q(pg_temp.fresh(901, 'riva.second@atk.test'), 'SELECT count(*) FROM public.reservation')::int > 0, 'C18 the new email reads the business');
+SELECT atk.allowed(atk.owner(901), 'SELECT public.set_my_theme(NULL, ''dark'')', 'C18 allowed: the owner''s POS login is not affected');
+SELECT is(public.custom_access_token_hook('{"claims":{"email":"riva.second@atk.test"}}') #>> '{claims,id_business}', '901', 'C18 the new email gets the owner''s claims');
+SELECT is(public.custom_access_token_hook('{"claims":{"email":"owner901@atk.test"}}') #>> '{claims,id_business}', NULL, 'C18 the old email gets no claims');
+SELECT atk.refused(pg_temp.fresh(902, 'owner902@atk.test'), $$SELECT public.request_email_change(gen_random_uuid(), 'riva.second@atk.test')$$, 'EMAIL_TAKEN',
+  'C18 another business asks for the email Riva now uses');
+-- GUARDS: no future function may change business.email except confirm_email_change (register_business sets it at sign-up),
+-- and every function that reads a staff login from the token goes through fn_staff_login or the RLS helpers, which hold
+-- the old-email check; a new function cannot skip either.
+SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+            AND (prosrc ~* 'update\s+public\.business\s+set[^;]*\memail\M' OR prosrc ~* 'insert\s+into\s+public\.business\s*\([^)]*\memail\M')
+            AND proname NOT IN ('confirm_email_change', 'register_business')), NULL,
+          'C18 GUARD only confirm_email_change changes business.email');
+SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+            AND prosrc ~ '(jwt\(\)|claims)\s*(->>|->|\?)\s*''id_staff'''
+            AND proname NOT IN ('fn_staff_login', 'fn_rls_staff_business', 'fn_rls_staff_business_with', 'fn_customer_login', 'register_business')
+            AND prosrc !~ 'fn_staff_login\('), NULL,
+          'C18 GUARD every function reading a staff login checks it through fn_staff_login (old emails refused)');
+SELECT ok((SELECT bool_and(prosrc ~ 'business_email_change') FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+            AND proname IN ('fn_staff_login', 'fn_rls_staff_business', 'fn_rls_staff_business_with')), 'C18 GUARD the login checks still hold the old-email check');
+
 SELECT * FROM finish();
 ROLLBACK;

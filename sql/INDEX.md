@@ -81,6 +81,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        - reservation_order_pending   (the local server reads it from the cloud through
                               Realtime and re-fetches it after a reconnect, never through sync)
        - customer_chat, customer_chat_message, customer_block   (CUSTOMER CHAT RULE)
+       - business_email_change   (the owner's email changes; the owner logs in on the cloud,
+                              OWNER EMAIL CHANGE RULE)
        - staff_push_subscription, customer_push_subscription   (push is sent from the cloud,
                               CLAUDE.md section 8. Two tables: a customer row has no
                               id_business, and one table would need it empty.)
@@ -214,6 +216,7 @@ says which ones it uses.
 - [customer_location](tables/customer_location.sql) — addresses a customer saved (staff never read them)
 - [join_table](tables/join_table.sql) — customers who joined a bill by its QR code; kept forever as debt proof
 - [reservation_order_pending](tables/reservation_order_pending.sql) — app orders and gift wishes waiting for staff
+- [business_email_change](tables/business_email_change.sql) — the owner's requests to change the business's login email
 - [customer_chat](tables/customer_chat.sql) — one-to-one chats between seated customers; deleted when either leaves
 - [customer_chat_message](tables/customer_chat_message.sql) — the messages of a chat
 - [customer_block](tables/customer_block.sql) — who blocked whom from chat, in every restaurant
@@ -310,6 +313,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [cancel_booking](rpc/cancel_booking.sql) — marks a booking cancelled or a no-show
 - [set_order_status](rpc/set_order_status.sql) — staff tap a delivery or takeaway order's next step: done, shipping, delivered, picked_up
 - [cancel_online_order](rpc/cancel_online_order.sql) — staff cancel an approved delivery or takeaway order (the customer phoned, the kitchen ran out), in one step: refused while the customer has paid anything (refund first), every line comes off the bill (stock back, or wasted), the customer sees 'cancelled' with the reason, and the empty bill closes
+- [request_email_change](rpc/request_email_change.sql) — the owner asks to change the business's login email (password again; 1 hour)
+- [confirm_email_change](rpc/confirm_email_change.sql) — with a login proven for the new email, changes business.email; old logins are refused
 - [set_line_done](rpc/set_line_done.sql) — the kitchen marks a line ready (or not yet), only on an open bill
 - [fn_money_back](rpc/fn_money_back.sql) — mONEY BACK (CORRECTIONS): gives back p_amount of a bill in the base currency, in this order, each step taking the smallest of what is still to go back and its own limit: 1
 - [write_off_debt](rpc/write_off_debt.sql) — [K] forgives all or part of a customer's debt on one bill (a customer who will never pay): a 'debt_write_off' row in the base currency
@@ -501,3 +506,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0046_line_done_needs_open_bill](migrations/0046_line_done_needs_open_bill.sql) — both: set_line_done refuses a closed bill (BILL_CLOSED)
 - [0047_owner_actions_recorded_fields](migrations/0047_owner_actions_recorded_fields.sql) — both: business_sync.server_approved_at and switch_requested_at
 - [0048_owner_actions_recorded](migrations/0048_owner_actions_recorded.sql) — cloud: pairing a server, mode-switch requests, going back to cloud and closing the business leave a record
+- [0049_old_owner_email_logged_out](migrations/0049_old_owner_email_logged_out.sql) — both: an owner login with an email that is no longer the business's is refused and reads nothing (cloud)
+- [0050_owner_email_change](migrations/0050_owner_email_change.sql) — cloud: business_email_change, request_email_change, confirm_email_change; the hourly job expires old requests

@@ -59,6 +59,7 @@ Fixed during this work (migrations 0031–0043, all applied to the dev project; 
 | 14 | Two sign-ups with one link name in the same second | Not a bug (owner): one business is made; sign-up also needs a confirmed email |
 | 15 | The kitchen's ready / not ready tap changed lines of a closed bill (round 2, G2) | Fixed (0046): refused with BILL_CLOSED; guard test I08 makes every new function that takes a bill or a line be classified for closed bills |
 | 16 | Pairing a server, mode-switch requests, going back to cloud and closing the business left no record (round 2, G3) | Fixed (0047, 0048): Log row in cloud mode, timestamps on business_sync in every mode; guard test P10: every function that writes leaves a Log row or is listed with its reason |
+| 17 | Nothing changed business.email when the owner's email changed: the owner was locked out, and whoever later got the old address became the owner (round 2, G4) | Fixed (0049, 0050, OWNER EMAIL CHANGE RULE): a request with the password typed again, a code from the new inbox checked by Supabase, then business.email changes and old-email logins are refused at once; tests C18, guards: only confirm_email_change changes business.email, every staff login goes through the old-email check |
 
 Every test in the suite now passes; no TODO test is left.
 
@@ -94,3 +95,7 @@ currency with an exchange rate counts as "in use"; a raw cast error for impossib
   migration).
 - The local server's JWT shim and its RPC allow-list; the installer's roles and passwords.
 - Backups and point-in-time restore; Web Push endpoints.
+- Owner email change (OWNER EMAIL CHANGE RULE): Supabase's email-code login sends a code (the email template shows
+  the code), the code expires within 1 hour, wrong tries are rate-limited; the app calls it for the new email and sends
+  only the new login's call to confirm_email_change; the token carries `amr` with the password time. The hourly job's
+  expiry runs only through pg_cron (a procedure with COMMIT cannot run inside a test transaction).

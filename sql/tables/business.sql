@@ -32,7 +32,8 @@
 --                      go.fasolya.com/<organization_slug> and the local server address
 --                      <organization_slug>.local.fasolya.com. See SLUG RULE below.)
 --   email              (varchar(320)) the owner's login email, taken from the confirmed login at
---                      sign-up, never typed (BUSINESS REGISTRATION RULE step 0)
+--                      sign-up, never typed (BUSINESS REGISTRATION RULE step 0); changed only by
+--                      confirm_email_change, after the new inbox is proven (OWNER EMAIL CHANGE RULE)
 --   name               (varchar(200)) the business's own name, in any language
 --   -id_business_type (FOREIGN KEY, NOT NULL. references business_type(id).
 --                      Required at insert. Set at sign-up from the address the
@@ -72,6 +73,7 @@
 --   trg_business_lock_type               BEFORE UPDATE (type changes) → triggers/fn_business_lock_type.sql
 -- FUNCTIONS:
 --   rpc/register_business.sql (inserts it), rpc/close_business.sql (sets closed_at),
+--   rpc/confirm_email_change.sql (email), rpc/request_email_change.sql (reads email),
 --   rpc/get_business.sql (customers read name, type, closed), fn_block_on_lockdown and every
 --   staff function (read it), the SYNC BARRIER / switch functions (sync_type).
 -- RULES:
