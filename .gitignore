@@ -1,0 +1,5 @@
+# Environment files hold keys and database passwords (DEVELOPMENT DATABASE RULE, CLAUDE.md section 4): never committed.
+# An example file without real values may be committed as .env.example.
+.env
+.env.*
+!.env.example
