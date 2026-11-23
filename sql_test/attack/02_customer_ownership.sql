@@ -68,5 +68,14 @@ SELECT (SELECT order_group FROM public.reservation_order_pending WHERE id_custom
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.cancel_pending_order(901, %L)', :'grp'), 'ORDER_NOT_PENDING',
   'B02 c1 cancels c5''s order (same answer as "no such order": nothing leaks)');
 
+-- B06 (JOIN CODE RULE, a feature): a shared code works for anyone while the bill is open, the same code all along,
+-- and never after the bill closes
+SELECT join_token AS tok901 FROM public.reservation WHERE id_business = 901 AND id = 5000 \gset
+SELECT atk.allowed(atk.cust(atk.c(5)), format('SELECT public.join_reservation(901, 5000, %L)', :'tok901'), 'B06 allowed: a friend joins with the shared code');
+SELECT is((SELECT join_token::text FROM public.reservation WHERE id_business = 901 AND id = 5000), :'tok901', 'B06 the code did not change');
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 1500, 5000, 'cash')$$, 'B06 setup: the bill is closed');
+SELECT atk.refused(atk.cust(atk.c(4)), format('SELECT public.join_reservation(901, 5000, %L)', :'tok901'), 'NOT_FOUND',
+  'B06 the code of a closed bill never works again');
+
 SELECT * FROM finish();
 ROLLBACK;

@@ -275,7 +275,8 @@ restaurant bookings without one are not affected.
 the table index is step 2, pending-issues.md #3). The staff half was wrong: usernames are already saved in lowercase. for staff usernames ('Ali' / 'ali') and supplier emails. Low risk;
 whether the login matches case-insensitively is decided by the server program. Your decision.
 
-**G8. A table's join token never changes while the bill is open.** Anyone who has a photo of the QR code can
+**G8. A table's join token never changes while the bill is open.** DECIDED 2026-11-22: a feature, not a bug (JOIN CODE
+RULE, do not re-open; test B06). Anyone who has a photo of the QR code can
 join until the bill closes, see the bill, appear in the people list and send on-site orders (staff still
 approve them). By design today; mentioned so you can decide.
 

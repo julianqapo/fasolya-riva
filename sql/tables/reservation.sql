@@ -86,6 +86,8 @@
 --     a customer on bill 1234 could type 1235 and join table 4's open bill from their
 --     seat, see it, and order on it. The random code cannot be guessed, and every new
 --     bill gets a new one, so an old QR never works again.
+--     It never changes while the bill is open: sharing it is how guests invite friends
+--     (JOIN CODE RULE, a feature, do not re-open as an issue).
 --     It syncs like every other Reservation column. It has a DEFAULT, so it follows
 --     the "new synced column is nullable or has a DEFAULT" rule.
 --   -created_at

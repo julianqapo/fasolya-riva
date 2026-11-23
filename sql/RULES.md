@@ -1812,6 +1812,15 @@ BILL CLOSED CLEANUP RULE (closed decision): staff close a bill with close_bill, 
   Why: the tables it cleans exist only on the cloud, so close_bill cannot clean them on either server. Before, Mode B had a second function, close_bill_cloud (close_bill plus the cleanup), and plain close_bill skipped the cleanup when the app called it: Sara's gift wish stayed open forever, so she could never make another wish at that restaurant, her waiting tea showed "Waiting", and her chats were never deleted. In Mode A the sync worker called the cleanup after the push, and a crash between the two lost it. With the trigger the closed bill and its cleanup are saved together, or not at all.
   (Replaced: close_bill_cloud in Mode B, and the sync worker's own call of fn_discharge_join_tables in Mode A.)
 
+JOIN CODE RULE (closed decision, 2026-11-22, do not re-open as an issue): a bill's join code (Reservation.join_token)
+stays the same for the bill's whole life, and anyone who has it may join while the bill is open, even if they are not at
+the table. This is a feature: guests invite their friends by sharing the code, without asking the waiter. Keeping the code
+safe is the guests' own responsibility; there is no "new code" button and none is needed. What protects the bill: the code
+is random and cannot be guessed; a closed bill's code never works again (join_reservation needs an open bill); a new bill
+gets a new code; and an app order on the table's bill still waits for staff approval.
+Example: Sara at table 7 sends the code to her brother, who is on his way; he joins from the car and orders his drink
+before he arrives.
+
 LEAVING RULE (closed decision): ONLY the customer ends their own join. Staff can never remove a
 customer from a table.
   fn_discharge_join_row(p_id_business, p_id_join_table) — cloud, the ONE place that ends a join.
