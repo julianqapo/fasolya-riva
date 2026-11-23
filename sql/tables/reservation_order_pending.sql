@@ -121,6 +121,8 @@
 --                rpc/set_pending_order_status.sql, rpc/fn_discharge_join_tables.sql,
 --                rpc/delete_customer_account.sql
 -- RULES:
+--   RLS: staff read it only with online_orders, the owner always (DELIVERY READ RULE, 0053). Why: a delivery
+--     order holds the customer's phone and home address.
 --   CHECK quantity a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   Never hard-deleted: it is the history of the order.

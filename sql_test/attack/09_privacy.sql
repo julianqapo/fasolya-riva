@@ -82,14 +82,35 @@ SELECT is(atk.q(atk.staff(902, 5004), 'SELECT count(*) FROM public.booking'), '0
 -- policy opened to everyone (booking, the money tables), fails here, so it is always the owner's decision.
 SELECT is((SELECT string_agg(tablename, ', ' ORDER BY tablename) FROM pg_policies
             WHERE schemaname = 'public' AND roles @> '{authenticated}' AND qual ~ 'fn_rls_staff_business\(\)'),
-  'access_permission, business, business_customer, business_invoice_counter, currency, customer, customer_order_tracking, '
+  'access_permission, business, business_customer, business_invoice_counter, currency, customer, '
   'exchange_rate, exchange_rate_history, expenditure_type, join_table, log, menu, menu_printer, order_status, place, product, '
   'product_finish, product_finish_movement, product_img, product_prep, product_price, product_price_history, reservation, '
-  'reservation_discount, reservation_order, reservation_order_pending, reservation_transaction, shortcut_order, staff, '
+  'reservation_discount, reservation_order, reservation_transaction, shortcut_order, staff, '
   'staff_push_subscription, supplier',
   'N09 GUARD the tables every staff member reads are exactly this list (booking is not on it)');
 SELECT ok((SELECT qual ~ 'take_orders' FROM pg_policies WHERE schemaname = 'public' AND tablename = 'booking' AND policyname = 'booking_staff_read'),
   'N09 GUARD the booking policy still needs take_orders');
+
+-- N10 (0052, 0053, DELIVERY READ RULE): delivery phones and addresses need online_orders. c5 sends two delivery orders
+-- to 901 with the saved phone 5000 and address 5000; the owner approves one, so both tables hold a phone and an address.
+SELECT (atk.val(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'delivery', 5000, 5000)$$)
+  ->> 'order_group') AS dgrp1 \gset
+SELECT (atk.val(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'delivery', 5000, 5000)$$)
+  ->> 'order_group') AS dgrp2 \gset
+SELECT atk.allowed(atk.owner(901), format('SELECT public.approve_online_order_cloud(%L)', :'dgrp1'), 'N10 setup: the owner approves one delivery');
+SELECT is(atk.q(atk.staff(901, 5002), 'SELECT count(*) FROM public.customer_order_tracking'), '0', 'N10 a login with no permission reads no delivery record');
+SELECT is(atk.q(atk.staff(901, 5002), 'SELECT count(*) FROM public.reservation_order_pending'), '0', 'N10 ... and no waiting app order');
+SELECT is(atk.q(atk.staff(901, 5001), 'SELECT count(*) FROM public.customer_order_tracking'), '0', 'N10 the waiter (take_orders, not online_orders) reads none');
+SELECT ok(atk.q(atk.staff(901, 5003), 'SELECT count(*) FROM public.customer_order_tracking WHERE delivery_address IS NOT NULL')::int >= 1,
+  'N10 allowed: a login with online_orders reads the delivery address');
+SELECT ok(atk.q(atk.staff(901, 5003), 'SELECT count(*) FROM public.reservation_order_pending WHERE delivery_phone IS NOT NULL')::int >= 1,
+  'N10 allowed: ... and the waiting order''s phone');
+SELECT is(atk.q(atk.staff(902, 5003), 'SELECT count(*) FROM public.customer_order_tracking WHERE id_business = 901'), '0', 'N10 another business reads none of them');
+SELECT ok(atk.q(atk.owner(901), 'SELECT count(*) FROM public.customer_order_tracking')::int >= 1, 'N10 allowed: the owner reads them');
+SELECT ok(atk.q(atk.cust(atk.c(5)), 'SELECT count(*) FROM public.customer_order_tracking')::int >= 1, 'N10 allowed: the customer reads their own order');
+SELECT ok((SELECT bool_and(qual ~ 'online_orders') FROM pg_policies WHERE schemaname = 'public'
+            AND policyname IN ('customer_order_tracking_staff_read', 'reservation_order_pending_staff_read')),
+  'N10 GUARD both delivery policies still need online_orders');
 
 SELECT * FROM finish();
 ROLLBACK;

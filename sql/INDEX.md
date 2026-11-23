@@ -509,3 +509,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0049_old_owner_email_logged_out](migrations/0049_old_owner_email_logged_out.sql) — both: an owner login with an email that is no longer the business's is refused and reads nothing (cloud)
 - [0050_owner_email_change](migrations/0050_owner_email_change.sql) — cloud: business_email_change, request_email_change, confirm_email_change; the hourly job expires old requests
 - [0051_booking_read_needs_permission](migrations/0051_booking_read_needs_permission.sql) — both: staff read bookings only with take_orders (BOOKING READ RULE)
+- [0052_delivery_read_needs_permission](migrations/0052_delivery_read_needs_permission.sql) — both: staff read delivery orders only with online_orders (DELIVERY READ RULE)
+- [0053_waiting_order_read_needs_permission](migrations/0053_waiting_order_read_needs_permission.sql) — cloud: staff read waiting app orders only with online_orders (DELIVERY READ RULE)

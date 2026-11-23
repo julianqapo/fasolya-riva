@@ -1479,6 +1479,12 @@ every booking button needs); the owner always can (0051). Others read no booking
 Why: a booking holds a person's name, phone and note, and at a clinic the note is the reason for the visit. Example: a
 dental clinic's cleaner, with a login and no permission, read "Layla Hassan, 0770 123 4567, note: pregnancy, 3 months".
 
+DELIVERY READ RULE (closed decision, 2026-11-22): staff read delivery and takeaway orders (customer_order_tracking) and
+app orders still waiting (reservation_order_pending) only with the online_orders permission (the one every online-order
+button needs); the owner always can (0052, 0053). Others read none of them.
+Why: they hold customers' phones and home addresses, for every delivery ever made. Example: a dishwasher with a login and
+no permission read "Noor, 0750 555 1234, Ankawa, street 20, house 14".
+
 STAFF STILL ACTIVE RULE (closed decision): on EVERY call, the permission check also reads the
 caller's own Staff row (the business and the staff member from the login, never from an input),
 FOR SHARE (LOCK BEFORE READ: a removal saved at the same second waits for this action, or this
