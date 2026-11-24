@@ -5,11 +5,11 @@
 --            time, and not when a gift was already received here this month (business time zone).
 -- INPUTS:    the business; the product
 -- OUTPUT:    {"id": the wish}
--- TABLES:    business, customer, join_table, product (read), reservation_order_pending (insert; its trigger saves the current
+-- TABLES:    business, customer, join_table, product, menu (read), reservation_order_pending (insert; its trigger saves the current
 --            price as price_shown, SHOWN PRICE RULE)
 -- LOCKS:     the business lock; the one-open-wish UNIQUE rule
 -- CHECKS:    a restaurant (INVALID_VALUE); a nickname (NICKNAME_REQUIRED); seated here (NOT_SEATED); an active product
---            (PRODUCT_UNAVAILABLE); no open wish (WISH_EXISTS); no gift received this month (WISH_MONTH_USED)
+--            in a menu section that is not removed (PRODUCT_UNAVAILABLE, 0085); no open wish (WISH_EXISTS); no gift received this month (WISH_MONTH_USED)
 -- CALLED BY: the customer app
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
@@ -34,7 +34,8 @@ BEGIN
     JOIN public.reservation r ON r.id_business = j.id_business AND r.id = j.id_reservation AND NOT r.is_discharged
    WHERE j.id_business = p_id_business AND j.id_customer = v_me AND NOT j.is_discharged;
     IF v_bill IS NULL THEN PERFORM public.fn_raise('NOT_SEATED', 'scan your table''s code first', NULL, NULL); END IF;
-  PERFORM 1 FROM public.product WHERE id_business = p_id_business AND id = p_id_product AND is_active AND NOT is_deleted;
+  PERFORM 1 FROM public.product p JOIN public.menu m ON m.id_business = p.id_business AND m.id = p.id_menu   -- what get_menu shows (0085)
+   WHERE p.id_business = p_id_business AND p.id = p_id_product AND p.is_active AND NOT p.is_deleted AND NOT m.is_deleted;
   IF NOT FOUND THEN PERFORM public.fn_raise('PRODUCT_UNAVAILABLE', 'this item is not sold now', 'product', p_id_product); END IF;
   IF EXISTS (SELECT 1 FROM public.reservation_order_pending WHERE id_business = p_id_business AND id_customer = v_me AND is_gift_wish AND status = 'pending') THEN
     PERFORM public.fn_raise('WISH_EXISTS', 'you already have an open wish here', 'reservation_order_pending', NULL);

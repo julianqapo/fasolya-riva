@@ -46,8 +46,9 @@
 --   CHECK number > 0.
 --   PLACE NUMBER RULE (owner's OK, 2026-11-23): no two places in use (not removed) have the same number and label, ignoring
 --     capitals: "table 5" twice is refused, "5 A" and "5 B" are fine. create_place and update_place refuse it
---     (PLACE_NUMBER_TAKEN, 0076). The table's own UNIQUE rule comes in a later update, because place is synced (SAFE
---     CONSTRAINT RULE; pending-issues.md). Why: with two "table 5"s the kitchen ticket and the "table 5's order didn't print"
+--     (PLACE_NUMBER_TAKEN, 0076), and the table itself holds it: UNIQUE (id_business, number, lower(label)) for places not
+--     removed (place_number_key, 0084; the SAFE CONSTRAINT RULE's second update, after 0076; duplicates saved before are
+--     renamed first, see the migration). Why: with two "table 5"s the kitchen ticket and the "table 5's order didn't print"
 --     alert point to two tables, and food goes to the wrong one.
 --   CHECK deleted_at is set exactly when is_deleted.
 --   Current reservation (status)
@@ -73,3 +74,6 @@ CREATE TABLE public.place (
   CONSTRAINT place_number_check CHECK (number > 0),
   CONSTRAINT place_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL))
 );
+-- PLACE NUMBER RULE (0084): no two places in use with the same number and label, ignoring capitals
+CREATE UNIQUE INDEX place_number_key ON public.place (id_business, number, pg_catalog.lower(COALESCE(characters, '')))
+  WHERE NOT is_deleted;

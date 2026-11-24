@@ -125,7 +125,10 @@
 --   -id_customer_gifter  (uuid, nullable. The customer who gifts the wish. Set by the cloud to
 --                         auth.uid(), never from the app (CUSTOMER FROM LOGIN RULE).)
 --   created_at, updated_at (timestamptz)
--- TRIGGERS:      trg_reservation_order_pending_guard  BEFORE UPDATE → triggers/fn_reservation_order_pending_guard.sql: a
+-- TRIGGERS:      trg_reservation_order_pending_available  BEFORE INSERT → triggers/fn_reservation_order_pending_available.sql:
+--                only for a business that is not closed and a product the menu shows: active, not removed, in a menu section
+--                that is not removed (BUSINESS_CLOSED, PRODUCT_UNAVAILABLE; DATABASE IS THE GATE RULE, 0085)
+--                trg_reservation_order_pending_guard  BEFORE UPDATE → triggers/fn_reservation_order_pending_guard.sql: a
 --                final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE, 0069)
 --                trg_reservation_order_pending_price  BEFORE INSERT OR UPDATE → triggers/fn_reservation_order_pending_price.sql:
 --                fills price_shown with the current price when the row is made and when a wish is gifted; keeps it

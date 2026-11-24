@@ -146,12 +146,20 @@ SELECT is(pg_temp.direct($$INSERT INTO public.staff (id, id_business, username, 
   'T20 allowed: a normal staff member');
 ALTER TABLE public.staff ENABLE TRIGGER trg_staff_admin_insert;
 
--- T21 (0076, PLACE NUMBER RULE, step 1): the functions refuse a second place with the same number and label; the table's own
--- rule follows in a later update (pending-issues.md), so a direct write is not refused yet
+-- T21 (0076, 0084, PLACE NUMBER RULE): the functions refuse a second place with the same number and label, and so does the
+-- table itself (step 2, 0084)
 SELECT atk.refused(atk.owner(901), $$SELECT public.create_place(gen_random_uuid(), 5)$$, 'PLACE_NUMBER_TAKEN', 'T21 a second table 5');
 SELECT atk.refused(atk.owner(901), $$SELECT public.update_place(5001, 5, NULL, 'available', false)$$, 'PLACE_NUMBER_TAKEN', 'T21 table 6 renamed to 5');
 SELECT atk.allowed(atk.owner(902), $$SELECT public.create_place(gen_random_uuid(), 5, 'X')$$, 'T21 allowed: the same number with another label');
 SELECT atk.allowed(atk.owner(903), $$SELECT public.update_place(5000, 5, NULL, 'available', false)$$, 'T21 allowed: a place keeps its own number');
+SELECT is(pg_temp.direct($$INSERT INTO public.place (id, id_business, number) VALUES (7950, 901, 5)$$), '23505',
+  'T21 a second table 5 written straight into the table (0084)');
+SELECT is(pg_temp.direct($$INSERT INTO public.place (id, id_business, number, characters) VALUES (7951, 901, 5, 'x')$$), 'saved',
+  'T21 allowed: 5 with another label, written straight in');
+SELECT is(pg_temp.direct($$INSERT INTO public.place (id, id_business, number, characters) VALUES (7952, 901, 5, 'x'), (7953, 901, 5, 'X')$$), '23505',
+  'T21 5 x and 5 X: the same label in capitals');
+SELECT is(pg_temp.direct($$INSERT INTO public.place (id, id_business, number, is_deleted, deleted_at) VALUES (7954, 901, 5, true, now())$$), 'saved',
+  'T21 allowed: a removed place does not count');
 
 -- T22 (0083, INPUT SIZE RULE): the tables refuse text that is too long, written straight in past the functions
 SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_order_pending (id_business, order_group, order_type, id_product, quantity, note, id_customer)
@@ -162,6 +170,23 @@ SELECT is(pg_temp.direct(format($$INSERT INTO public.customer_push_subscription 
   VALUES (%L, %L, 'k', 'a', 'en')$$, atk.c(3), 'https://push.example/' || repeat('x', 2000))), '23514', 'T22 a push address of over 2000 characters');
 SELECT is(pg_temp.direct(format($$INSERT INTO public.staff_push_subscription (id_business, id_staff, endpoint, p256dh, auth_secret, language)
   VALUES (901, 5003, 'https://push.example/t22', %L, 'a', 'en')$$, repeat('k', 201))), '23514', 'T22 a staff push key of 201 characters');
+
+-- T23 (0085): an app order only for a product the menu shows. Riva removes her only menu section (5000)
+SELECT atk.allowed(atk.owner(901), $$SELECT public.update_menu(5000, '{"en":"Kitchen","ar":"-","syr":"-","ku":"-"}', true)$$,
+  'T23 setup: the restaurant removes its menu section');
+SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.get_menu(901)'), '[]'::jsonb, 'T23 setup: the menu shows nothing');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'takeaway')$$,
+  'PRODUCT_UNAVAILABLE', 'T23 a customer orders a product of the removed section');
+SELECT atk.refused(atk.cust(atk.c(2)), 'SELECT public.create_gift_wish(901, 5001)', 'PRODUCT_UNAVAILABLE', 'T23 a gift wish for it (c2 is seated at bill 5001)');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_order_pending (id_business, order_group, order_type, id_product, quantity, id_customer)
+  VALUES (901, gen_random_uuid(), 'takeaway', 5001, 1, %L)$$, atk.c(3))), 'PRODUCT_UNAVAILABLE', 'T23 and the same order written straight into the table');
+-- T24 (0085, CLOSED BUSINESS RULE): a closed business shows no menu and takes no app order
+SELECT atk.allowed(atk.owner_email(904), 'SELECT public.close_business()', 'T24 setup: the hotel closes');
+SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.get_menu(904)', 'BUSINESS_CLOSED', 'T24 a customer opens the closed hotel''s menu');
+SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.get_menu(999999)', 'NOT_FOUND', 'T24 a business that does not exist');
+SELECT atk.allowed(atk.cust(atk.c(1)), 'SELECT public.get_menu(902)', 'T24 allowed: an open business''s menu');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_order_pending (id_business, order_group, order_type, id_product, quantity, id_customer)
+  VALUES (904, gen_random_uuid(), 'takeaway', 5001, 1, %L)$$, atk.c(3))), 'BUSINESS_CLOSED', 'T24 an app order written straight in for the closed hotel');
 
 SELECT * FROM finish();
 ROLLBACK;

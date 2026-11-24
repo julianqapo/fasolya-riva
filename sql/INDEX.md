@@ -457,6 +457,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_booking_guard](triggers/fn_booking_guard.sql) — only a pending booking changes; no cancel while its deposit bill is open (DATABASE IS THE GATE RULE)
 - [fn_reservation_place_available](triggers/fn_reservation_place_available.sql) — an open bill only on an available place (DATABASE IS THE GATE RULE)
 - [fn_place_guard_open_bill](triggers/fn_place_guard_open_bill.sql) — a place with an open bill is not closed or removed (DATABASE IS THE GATE RULE)
+- [fn_reservation_order_pending_available](triggers/fn_reservation_order_pending_available.sql) — (cloud) a new app order only for an open business and a product the menu shows (0085)
 - [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_price](triggers/fn_reservation_order_pending_price.sql) — (cloud) keeps on each app order line the price its payer was shown: when ordered, or when a wish is gifted (SHOWN PRICE RULE)
 - [fn_answer_final](triggers/fn_answer_final.sql) — (cloud) a chat answer and a debt answer are final (DATABASE IS THE GATE RULE)
@@ -563,7 +564,7 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0073_price_shown_on_app_orders](migrations/0073_price_shown_on_app_orders.sql) — cloud: app order lines keep the price their payer was shown (trigger), and cloud approval passes it (SHOWN PRICE RULE)
 - [0074_approval_checks_price_shown](migrations/0074_approval_checks_price_shown.sql) — both: approval refuses an app order whose price changed after it was placed (PRICE_CHANGED)
 - [0075_one_owner_per_business](migrations/0075_one_owner_per_business.sql) — both: one owner row per business, held by the staff table (OWNER ROW RULE)
-- [0076_place_number_taken](migrations/0076_place_number_taken.sql) — both: create_place and update_place refuse a second place with the same number and label (PLACE NUMBER RULE, step 1)
+- [0076_place_number_taken](migrations/0076_place_number_taken.sql) — both: create_place and update_place refuse a second place with the same number and label (PLACE NUMBER RULE, step 1; step 2 is 0084)
 - [0077_rls_reads_login_once](migrations/0077_rls_reads_login_once.sql) — cloud: 13 read policies read the login once per query, not once per row (RLS SPEED RULE)
 - [0078_pending_status_only_hybrid](migrations/0078_pending_status_only_hybrid.sql) — cloud: set_pending_order_status refuses a business that is not hybrid (SYNC_NOT_HYBRID); the switch to cloud approves waiting orders already on a bill
 - [0079_owner_login_is_also_a_customer](migrations/0079_owner_login_is_also_a_customer.sql) — both: an owner's email login is also a customer (ONE LOGIN TWO APPS RULE)
@@ -571,3 +572,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0081_customer_login_check_in_one_place](migrations/0081_customer_login_check_in_one_place.sql) — both: the customer login check moves into fn_customer_uid
 - [0082_deleted_customer_opens_new_account](migrations/0082_deleted_customer_opens_new_account.sql) — cloud: a deleted customer account opens again empty; its old history never shows
 - [0083_input_size_limits](migrations/0083_input_size_limits.sql) — cloud: an app order's note at most 500 characters, a push subscription's fields limited (INPUT SIZE RULE)
+- [0084_place_number_unique](migrations/0084_place_number_unique.sql) — both: the place table refuses a second place in use with the same number and label (PLACE NUMBER RULE, step 2); duplicates renamed first
+- [0085_order_only_what_the_menu_shows](migrations/0085_order_only_what_the_menu_shows.sql) — cloud: an app order only for an open business and a product the menu shows; get_menu refuses a closed business

@@ -1399,7 +1399,9 @@ CLOSED BUSINESS RULE (closed decision): a business is never deleted; it is CLOSE
   2. Once closed:
      - every write is refused with BUSINESS_CLOSED: fn_block_on_lockdown checks closed_at on
        both servers, and every customer cloud function (checkout, joining a table, gift
-       wishes, chat) checks it too;
+       wishes, chat) checks it too; a new app order or gift wish is also refused by the table itself
+       (trg_reservation_order_pending_available, 0085), and get_menu refuses a closed business (0085), so its link never
+       shows the menu;
      - nobody can log in to the staff app; the customer link go.fasolya.com/<slug> shows
        "This business is closed";
      - nobody reads its rows any more, also with a login issued before it closed: the RLS helpers
@@ -1765,7 +1767,10 @@ of the checkout, in ONE transaction, and returns the order_group.
     - a phone or address that is not the caller's own (id_customer = auth.uid()): NOT_FOUND,
       the same answer as a number that does not exist (BUSINESS ISOLATION RULE, point 4);
     - a product that is not an active product of this business (is_deleted = false,
-      is_active = true): PRODUCT_UNAVAILABLE;
+      is_active = true) in a menu section that is not removed: PRODUCT_UNAVAILABLE. This is exactly what get_menu
+      shows, and the table holds it too (trg_reservation_order_pending_available, 0085), also for gift wishes. Why: a
+      phone with an old menu open could order a dish whose section the owner removed a minute ago; the kitchen would
+      get an order for a dish no longer served;
     - a delivery without a phone and an address (the table's CHECK is the backstop).
   Which order types a business type offers is decided in the app (business-types/<type>.ts);
   the database does not check it.

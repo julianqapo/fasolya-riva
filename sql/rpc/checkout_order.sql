@@ -8,12 +8,13 @@
 -- INPUTS:    p_request_key; the business; [{id_product, quantity, note}]; on_site, takeaway or delivery; for delivery the saved
 --            phone and address chosen
 -- OUTPUT:    {"order_group": uuid}
--- TABLES:    customer_contact, customer_location, join_table, reservation, product (read), reservation_order_pending (insert; its
+-- TABLES:    customer_contact, customer_location, join_table, reservation, product, menu (read), reservation_order_pending (insert; its
 --            trigger saves each line's current price as price_shown, SHOWN PRICE RULE; a product with no price: PRICE_MISSING)
 -- LOCKS:     the business lock, request_key
--- CHECKS:    a customer with an account (NOT_FOUND); an open business (BUSINESS_CLOSED); lines given a note of at most 500 characters (INVALID_VALUE, 0083);
---            with quantity > 0 (INVALID_VALUE); on-site: seated here (NOT_SEATED); delivery: the caller's own phone and
---            address (NOT_FOUND); active products of this business (PRODUCT_UNAVAILABLE)
+-- CHECKS:    a customer with an account (NOT_FOUND); an open business (BUSINESS_CLOSED); lines given
+--            with quantity > 0 (INVALID_VALUE); each note of at most 500 characters (INVALID_VALUE, 0083); on-site: seated here
+--            (NOT_SEATED); delivery: the caller's own phone and address (NOT_FOUND); active products of this business, in a menu
+--            section that is not removed, as get_menu shows them (PRODUCT_UNAVAILABLE, 0085; the table's trigger holds it too)
 -- CALLED BY: the customer app's checkout, through the cloud API
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
@@ -56,8 +57,9 @@ BEGIN
     IF v_phone IS NULL OR v_addr IS NULL THEN PERFORM public.fn_raise('NOT_FOUND', 'choose your phone and address', NULL, NULL); END IF;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_lines) x
-              WHERE NOT EXISTS (SELECT 1 FROM public.product p WHERE p.id_business = p_id_business AND p.id = (x ->> 'id_product')::bigint
-                                  AND p.is_active AND NOT p.is_deleted)) THEN
+              WHERE NOT EXISTS (SELECT 1 FROM public.product p JOIN public.menu m ON m.id_business = p.id_business AND m.id = p.id_menu
+                                 WHERE p.id_business = p_id_business AND p.id = (x ->> 'id_product')::bigint
+                                   AND p.is_active AND NOT p.is_deleted AND NOT m.is_deleted)) THEN   -- what get_menu shows (0085)
     PERFORM public.fn_raise('PRODUCT_UNAVAILABLE', 'an item is not sold now', 'product', NULL);
   END IF;
   INSERT INTO public.reservation_order_pending (id_business, id_reservation, order_group, order_type, id_product, quantity, note, id_customer,

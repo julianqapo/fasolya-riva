@@ -5,13 +5,13 @@
 --            costs or stock numbers.
 -- INPUTS:    the business
 -- OUTPUT:    [{id, id_menu, name, unit, price, photos}]
--- TABLES:    menu, product, product_price, product_img (read)
+-- TABLES:    business, menu, product, product_price, product_img (read)
 -- LOCKS:     none (a read)
--- CHECKS:    a customer login
+-- CHECKS:    a customer login; the business exists (NOT_FOUND) and is not closed (BUSINESS_CLOSED, 0085: CLOSED BUSINESS RULE)
 -- CALLED BY: the customer app
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
--- ERRORS:    NO_PERMISSION
+-- ERRORS:    NO_PERMISSION, NOT_FOUND, BUSINESS_CLOSED
 
 CREATE FUNCTION public.get_menu(p_id_business bigint)
 RETURNS jsonb
@@ -22,6 +22,13 @@ AS $$
 DECLARE v_me uuid; v_id bigint; v_prev jsonb;
 BEGIN
   v_me := public.fn_customer_login();
+  -- CLOSED BUSINESS RULE (0085): the link of a closed business shows "This business is closed", never its menu
+  IF NOT EXISTS (SELECT 1 FROM public.business WHERE id = p_id_business) THEN
+    PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('business %s not found', p_id_business), 'business', p_id_business);
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.business WHERE id = p_id_business AND closed_at IS NOT NULL) THEN
+    PERFORM public.fn_raise('BUSINESS_CLOSED', pg_catalog.format('business %s is closed', p_id_business), 'business', p_id_business);
+  END IF;
 
   RETURN COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', p.id, 'id_menu', p.id_menu, 'section', m.name, 'name', p.name,
            'unit', p.unit, 'price', pp.price, 'available', p.is_prepared OR p.item_left > 0,
