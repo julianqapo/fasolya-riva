@@ -32,7 +32,8 @@
 --   -status                  (ENUM: 'requested', 'accepted', 'declined')
 --   created_at                (timestamptz)
 --   -answered_at             (timestamptz, nullable. When the receiver accepted or declined.)
--- TRIGGERS:      none
+-- TRIGGERS:      trg_customer_chat_answer_final  BEFORE UPDATE → triggers/fn_answer_final.sql: an answered request keeps
+--                its answer (DATABASE IS THE GATE RULE, 0069)
 -- FUNCTIONS:     rpc/request_chat.sql, rpc/answer_chat.sql, rpc/send_chat_message.sql,
 --                rpc/block_customer.sql, rpc/fn_discharge_join_row.sql
 -- RULES:

@@ -296,6 +296,16 @@ WRITE-FLOW RULE:
        bad row straight into the table, past the function, as the functions' owner would, and is refused (ATTACK TEST
        RULE). Once real shops exist, the SAFE CONSTRAINT RULE only decides how a new table rule reaches their
        databases (repair first, NOT VALID, two updates on synced tables); it never makes a function check enough.
+    6. Audit of 2026-11-23: every rule the functions raised was checked against its table. Moved into the tables:
+       overlapping bookings and look-alike supplier emails (0067); no new line on a closed bill except the kept part of
+       a return, a ready line stays ready there, a new line needs an active product, a customer who owes is never
+       removed, a new debt only on an active customer, write-offs, forgiven debts and corrections carry a note, change is
+       cancelled only after its payment, no stock for a dish cooked to order, only a pending booking changes and none is
+       cancelled with an open deposit bill, an open bill only on an available place and such a place is not closed,
+       usernames and the business email in lowercase (0068); an app order's final status and a gifter never change, chat
+       and debt answers are final (0069). Tested by writing each bad row straight into its table
+       (sql_test/attack/22_database_gate.sql). Held by the functions and RLS, as point 4 says: permissions and logins,
+       "you are not seated", weak passwords, request keys, the password typed again, and the sync checks.
   Why: a function can be skipped or broken by the next change; a table rule cannot. Example: "no overlapping bookings"
   lived only in create_booking and update_booking; a future "move booking" function that forgot it would have let room
   12 be booked Mon–Wed and Tue–Thu, both guests paying deposits. Since 0067 the table refuses it.
@@ -2317,7 +2327,8 @@ ERROR LAYERS RULE (closed decision):
   0), CHANGE_LINKED (cancel_transaction on a change row alone; it is cancelled only with its
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
-  STATUS_ALREADY_CHANGED (someone else moved the order to another status first),
+  STATUS_ALREADY_CHANGED (someone else moved the order to another status first; also a chat request that was already
+  answered, DATABASE IS THE GATE RULE),
   ADMIN_LOCKED (is_admin set or changed, or the owner's row suspended or removed, OWNER ROW
   RULE), SYNC_NOT_HYBRID (apply_sync_batch for a business that is no longer hybrid), SYNC_ROW_FAILED
   (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE),
@@ -2345,7 +2356,11 @@ ERROR LAYERS RULE (closed decision):
   trg_business_lock_type),
   STATUS_NOT_ALLOWED (set_order_status asked for 'preparing' or 'cancelled', which only the
   approval and cancel_online_order set),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), DEBT_ALREADY_ANSWERED (answer_debt
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), BOOKING_NOT_PENDING and BOOKING_BILL_OPEN (a booking
+  that is no longer pending changed, or cancelled with its deposit bill open), PLACE_TAKEN and PLACE_UNAVAILABLE (a place
+  with an open bill closed, or a bill on a place that is not available), CUSTOMER_HAS_DEBT (removing a customer who
+  owes), ORDER_NOT_PENDING (an app order that is no longer waiting), PRODUCT_IS_PREPARED (stock for a dish cooked to
+  order); each also raised by its table's guard trigger (DATABASE IS THE GATE RULE), DEBT_ALREADY_ANSWERED (answer_debt
   with the other answer after the customer already answered, DEBT CONFIRMATION RULE), DEBT_NEEDS_JOIN (a debt on
   an app customer who did not join that bill) and DEBT_NEEDS_INTERNET (hybrid: the bill's joins
   cannot be read from the cloud right now), both DEBT FROM JOIN RULE, EMAIL_NOT_VERIFIED

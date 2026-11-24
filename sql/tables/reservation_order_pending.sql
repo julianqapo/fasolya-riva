@@ -115,7 +115,8 @@
 --   -id_customer_gifter  (uuid, nullable. The customer who gifts the wish. Set by the cloud to
 --                         auth.uid(), never from the app (CUSTOMER FROM LOGIN RULE).)
 --   created_at, updated_at (timestamptz)
--- TRIGGERS:      none
+-- TRIGGERS:      trg_reservation_order_pending_guard  BEFORE UPDATE → triggers/fn_reservation_order_pending_guard.sql: a
+--                final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE, 0069)
 -- FUNCTIONS:     rpc/checkout_order.sql, rpc/cancel_pending_order.sql, rpc/create_gift_wish.sql,
 --                rpc/list_gift_wishes.sql, rpc/gift_wish.sql, rpc/approve_online_order_cloud.sql,
 --                rpc/set_pending_order_status.sql, rpc/fn_discharge_join_tables.sql,

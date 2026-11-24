@@ -8,7 +8,7 @@
 --           WHEN (NEW.id_reversed_transaction IS NOT NULL)
 -- TABLES:   reservation_transaction (read)
 -- LOCKS:    none (cancel_transaction locks the bill first)
--- ERRORS:   NOT_FOUND, ALREADY_A_REVERSAL.
+-- ERRORS:   NOT_FOUND, ALREADY_A_REVERSAL, CHANGE_LINKED (a change row cancelled before its payment).
 
 CREATE FUNCTION public.fn_reservation_transaction_reverse()
 RETURNS trigger
@@ -24,6 +24,11 @@ BEGIN
   END IF;
   IF o.id_reversed_transaction IS NOT NULL THEN
     PERFORM public.fn_raise('ALREADY_A_REVERSAL', pg_catalog.format('row %s is itself a cancellation', o.id), 'reservation_transaction', o.id);
+  END IF;
+  -- CHANGE GIVEN BACK RULE in the table (DATABASE IS THE GATE RULE): change is cancelled only after its payment
+  IF o.is_change AND NOT EXISTS (SELECT 1 FROM public.reservation_transaction x WHERE x.id_business = NEW.id_business
+                                   AND x.id_reversed_transaction = o.id_payment_transaction) THEN
+    PERFORM public.fn_raise('CHANGE_LINKED', pg_catalog.format('change %s is cancelled only with its payment', o.id), 'reservation_transaction', o.id);
   END IF;
   NEW.type := o.type; NEW.id_reservation := o.id_reservation; NEW.id_business_customer := o.id_business_customer;
   NEW.id_currency := o.id_currency; NEW.exchange_rate := o.exchange_rate; NEW.payment_method := o.payment_method;

@@ -73,6 +73,7 @@ Fixed during this work (migrations 0031–0043, all applied to the dev project; 
 | 20 | Round 3: Supabase's login role (supabase_auth_admin) could read every staff password hash, which nothing needed | Fixed (0064): it only runs the token hook. Tests S10 (dev project), guard: no app or Supabase role reads password_hash |
 | 21 | Round 3: the photo bucket had no size or file-type limit (#5 left its limits for later) | Fixed (0065): WebP only, 1 MB at most. Tests 20_photo_storage.sql (dev project): private, its limits, its four policies |
 | 22 | Round 3 (pending-issues #1): a debt written by hand on the shop's PC syncs onto any app customer | Fixed (0066, DEBT CONFIRMATION RULE, owner's design): every debt on an app account asks the customer to confirm or deny it, sync pushes included; the answer is cloud-only, final, and never changes the books. Tests 21_debt_confirmation.sql (D01–D10) |
+| 23 | Round 3 audit (DATABASE IS THE GATE RULE): 14 rules only the functions held, not the tables | Fixed (0067, 0068, 0069): each table refuses the bad row itself; 22_database_gate.sql writes each one straight into its table (20 of its tests failed on the database before 0068 / 0069) |
 
 Every test in the suite now passes; no TODO test is left.
 

@@ -84,6 +84,10 @@
 --   trg_reservation_transaction_customer_debt AFTER INSERT WHEN a debt type → triggers/fn_business_customer_debt.sql
 --   trg_reservation_transaction_summary       AFTER INSERT → triggers/fn_business_summary_recompute.sql (B)
 --   trg_reservation_transaction_immutable     BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
+--   trg_reservation_transaction_debt_customer_active  BEFORE INSERT of a new debt → triggers/fn_reservation_transaction_debt_customer_active.sql
+--                                             (only on an active customer (DATABASE IS THE GATE RULE, 0068))
+--   trg_reservation_transaction_debt_confirmation  AFTER INSERT of a new debt, cloud only, also for sync pushes →
+--                                             triggers/fn_reservation_transaction_debt_confirmation.sql (DEBT CONFIRMATION RULE, 0066)
 -- FUNCTIONS:     rpc/record_payment.sql, rpc/record_debt_payment.sql, rpc/close_bill.sql,
 --                rpc/cancel_transaction.sql, rpc/correct_transaction.sql, rpc/write_off_debt.sql,
 --                rpc/return_items.sql, rpc/refund_bill.sql
@@ -318,6 +322,10 @@ CREATE TABLE public.reservation_transaction (
   CONSTRAINT reservation_transaction_change_cash_check CHECK (
     NOT is_change OR (type = 'refund' AND payment_method = 'cash')),
   CONSTRAINT reservation_transaction_change_link_check CHECK (is_change = (id_payment_transaction IS NOT NULL)),
+  -- DATABASE IS THE GATE RULE (0068): a write-off, a forgiven debt and a correction always say why (NOTE_REQUIRED)
+  CONSTRAINT reservation_transaction_note_check CHECK (
+    (id_reversed_transaction IS NOT NULL OR type NOT IN ('write_off', 'debt_write_off') OR pg_catalog.btrim(COALESCE(note, '')) <> '')
+    AND (id_corrected_transaction IS NULL OR pg_catalog.btrim(COALESCE(note, '')) <> '')),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
   CONSTRAINT reservation_transaction_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)
 );

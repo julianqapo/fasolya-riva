@@ -38,6 +38,8 @@
 --   trg_place_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_place_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
+--   trg_place_guard_open_bill  BEFORE UPDATE OF status, is_deleted → triggers/fn_place_guard_open_bill.sql: a place with an
+--                               open bill is not closed or removed (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/create_place.sql, rpc/update_place.sql, rpc/open_bill.sql,
 --                rpc/mark_booking_arrived.sql
 -- RULES:

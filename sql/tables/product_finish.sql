@@ -80,6 +80,8 @@
 --   trg_product_finish_block_delete     BEFORE DELETE → triggers/fn_product_finish_block_delete.sql
 --   trg_product_finish_item_left_insert / _delete / _update  AFTER … → triggers/fn_product_apply_item_left.sql
 --   trg_product_finish_invoice_insert / _delete / _update     AFTER … → triggers/fn_invoice_apply_stock.sql (A, C)
+--   trg_product_finish_not_prepared  BEFORE INSERT → triggers/fn_product_finish_not_prepared.sql: no stock for a dish cooked
+--                               to order (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/receive_stock.sql, rpc/correct_batch.sql, rpc/delete_unused_batch.sql,
 --                rpc/place_order_line.sql, rpc/record_damage.sql (and the other stock functions)
 -- RULES:

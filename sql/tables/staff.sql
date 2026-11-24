@@ -119,7 +119,9 @@ CREATE TABLE public.staff (
     REFERENCES public.business (id) ON DELETE RESTRICT,
   CONSTRAINT staff_username_required_check CHECK (username IS NOT NULL OR is_admin),
   CONSTRAINT staff_login_pair_check CHECK ((username IS NULL) = (password_hash IS NULL)),
-  CONSTRAINT staff_active_deleted_check CHECK (NOT (is_active AND is_deleted))
+  CONSTRAINT staff_active_deleted_check CHECK (NOT (is_active AND is_deleted)),
+  -- DATABASE IS THE GATE RULE (0068): usernames are saved in lowercase, so the unique index ignores capitals (LOOK-ALIKE NAME RULE)
+  CONSTRAINT staff_username_lower_check CHECK (username = pg_catalog.lower(username))
 );
 
 CREATE UNIQUE INDEX staff_username_key ON public.staff (id_business, username) WHERE username IS NOT NULL;

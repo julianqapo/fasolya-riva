@@ -61,6 +61,8 @@
 --   trg_booking_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_booking_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
+--   trg_booking_guard  BEFORE UPDATE → triggers/fn_booking_guard.sql: only a pending booking changes; no cancel with an
+--                               open deposit bill (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/create_booking.sql, rpc/update_booking.sql, rpc/open_booking_bill.sql,
 --                rpc/mark_booking_arrived.sql, rpc/cancel_booking.sql
 -- RULES:

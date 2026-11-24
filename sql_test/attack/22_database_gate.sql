@@ -7,7 +7,7 @@ BEGIN;
 SELECT * FROM no_plan();
 
 CREATE FUNCTION pg_temp.direct(p_sql text) RETURNS text LANGUAGE plpgsql AS $f$
-DECLARE v_state text;
+DECLARE v_state text; v_detail text;
 BEGIN
   BEGIN
     EXECUTE p_sql;
@@ -15,8 +15,9 @@ BEGIN
     SET CONSTRAINTS ALL DEFERRED;
     RAISE EXCEPTION USING ERRCODE = 'P0999';
   EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE;
-    RETURN CASE v_state WHEN 'P0999' THEN 'saved' ELSE v_state END;
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_detail = PG_EXCEPTION_DETAIL;
+    -- 'saved', a guard trigger's code (ERROR LAYERS RULE), or the SQLSTATE of a CHECK / UNIQUE / EXCLUDE
+    RETURN CASE WHEN v_state = 'P0999' THEN 'saved' WHEN v_detail LIKE '{%code%' THEN v_detail::jsonb ->> 'code' ELSE v_state END;
   END;
 END $f$;
 
@@ -35,8 +36,8 @@ SELECT is(pg_temp.direct($$INSERT INTO public.booking (id, id_business, id_place
             VALUES (7005, 904, 5000, 'Table', '2027-01-05 20:00+03')$$), 'saved', 'T01 allowed: a booking with no end time (a restaurant table)');
 INSERT INTO public.booking (id, id_business, id_place, booker_name, booked_for, departure_at, status, cancelled_at)
 VALUES (7006, 904, 5000, 'Old', '2027-01-05 10:00+03', '2027-01-05 18:00+03', 'cancelled', now());
-SELECT is(pg_temp.direct($$UPDATE public.booking SET status = 'pending', cancelled_at = NULL WHERE id_business = 904 AND id = 7006$$), '23P01',
-  'T01 a cancelled booking brought back over another one');
+SELECT is(pg_temp.direct($$UPDATE public.booking SET status = 'pending', cancelled_at = NULL WHERE id_business = 904 AND id = 7006$$), 'BOOKING_NOT_PENDING',
+  'T01 a cancelled booking brought back over another one (refused as a final booking; the overlap rule would refuse it too)');
 
 -- T02 (0067, LOOK-ALIKE NAME RULE): supplier emails ignore capitals
 INSERT INTO public.supplier (id, id_business, name, email) VALUES (7000, 901, 'Noor', 'sales@noor.com');
@@ -49,6 +50,92 @@ SELECT is(pg_temp.direct($$INSERT INTO public.supplier (id, id_business, name, e
 UPDATE public.supplier SET is_deleted = true, deleted_at = now() WHERE id_business = 901 AND id = 7000;
 SELECT is(pg_temp.direct($$INSERT INTO public.supplier (id, id_business, name, email) VALUES (7003, 901, 'Noor new', 'Sales@Noor.com')$$), 'saved',
   'T02 allowed: the email of a deleted supplier is free again');
+
+-- 0068 / 0069: the rules the audit of 2026-11-23 moved into the tables. Business 902 (clinic) keeps its seed bills open.
+-- T03: closed bills. Bill 5000 of 901 is closed by its own function; then lines are written straight into the table.
+SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 2)', 'T03 setup: two more colas on one line');
+SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 4500, 5000, 'cash')$$, 'T03 setup: bill 5000 closed');
+SELECT is(pg_temp.direct($$INSERT INTO public.reservation_order (id_business, id_reservation, id_product, quantity, price_buy, price_sell)
+            VALUES (901, 5000, 5000, 1, 0, 0)$$), 'BILL_CLOSED', 'T03 a free line added to a closed bill');
+SELECT is(pg_temp.direct($$UPDATE public.reservation_order SET is_done = false WHERE id_business = 901 AND id_reservation = 5000$$), 'BILL_CLOSED',
+  'T03 a closed bill''s line set back to not ready');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.return_items(gen_random_uuid(), 5000,
+  jsonb_build_array(jsonb_build_object('id_reservation_order', %s, 'quantity', 1)), true, 'cash', 'wrong drink')$$,
+  (SELECT id FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5000 AND parent_order_id IS NULL AND NOT is_deleted
+     ORDER BY id DESC LIMIT 1)), 'T03 allowed: returning 1 of 2 colas on a closed bill (the kept cola goes back through the table rule)');
+SELECT is((SELECT sum(quantity) FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5000 AND NOT is_deleted), 2::numeric,
+  'T03 ...the bill now holds 2 colas');
+-- T04: a new line needs a product that is sold right now
+UPDATE public.product SET is_active = false WHERE id_business = 902 AND id = 5000;
+SELECT is(pg_temp.direct($$INSERT INTO public.reservation_order (id_business, id_reservation, id_product, quantity, price_buy, price_sell)
+            VALUES (902, 5000, 5000, 1, 0, 1500)$$), 'PRODUCT_UNAVAILABLE', 'T04 a line for a product switched off');
+UPDATE public.product SET is_active = true WHERE id_business = 902 AND id = 5000;
+-- T05: a customer who owes is never removed; a new debt only on an active customer
+SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5001, 'debt', p_id_business_customer => 5000)$$, 'T05 setup: Ahmed owes 1,500');
+SELECT is(pg_temp.direct($$UPDATE public.business_customer SET is_deleted = true, is_active = false, deleted_at = now() WHERE id_business = 902 AND id = 5000$$),
+  '23514', 'T05 a customer who still owes removed straight in the table');
+INSERT INTO public.business_customer (id, id_business, name, is_active) VALUES (7000, 902, 'Suspended', false);
+SELECT is(pg_temp.direct($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount,
+            amount_in_base_currency, id_business_customer) VALUES (902, 5001, 5000, 1, 'debt', 1000, 1000, 7000)$$), 'CUSTOMER_INACTIVE',
+  'T05 a debt on a suspended customer');
+-- T06: a write-off, a forgiven debt and a correction always say why
+SELECT is(pg_temp.direct($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount,
+            amount_in_base_currency) VALUES (902, 5000, 5000, 1, 'write_off', 100, 0)$$), '23514', 'T06 a write-off without a note');
+SELECT is(pg_temp.direct($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount,
+            amount_in_base_currency, id_business_customer, note) VALUES (902, 5001, 5000, 1, 'debt_write_off', 100, 0, 5000, '  ')$$), '23514',
+  'T06 a forgiven debt with a blank note');
+-- T07: change is cancelled only after its payment
+SELECT atk.allowed(atk.staff(902, 5003), 'SELECT public.record_add_take_money(gen_random_uuid(), 1000, 5001)', 'T07 setup: $10 in the USD drawer');
+SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5000, 2000, 5000, 'cash', 100, 5001)$$, 'T07 setup: pay 2,000 IQD, get $1 back');
+SELECT is((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 902 AND id_reservation = 5000 AND is_change)::int, 1, 'T07 setup: one change row');
+SELECT is(pg_temp.direct($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount,
+            amount_in_base_currency, id_reversed_transaction) SELECT 902, 5000, 5000, 1, 'refund', 0, 0, id FROM public.reservation_transaction
+            WHERE id_business = 902 AND id_reservation = 5000 AND is_change$$), 'CHANGE_LINKED', 'T07 the change cancelled alone');
+-- T08: no stock for a dish cooked to order
+SELECT is(pg_temp.direct($$INSERT INTO public.product_finish (id_business, id_product, source, quantity, cost) VALUES (902, 5001, 'production', 5, 100)$$),
+  'PRODUCT_IS_PREPARED', 'T08 stock for a prepared dish');
+-- T09: bookings: final ones stay, and a booking with an open deposit bill is not cancelled
+SELECT atk.allowed(atk.staff(903, 5003), 'SELECT public.open_booking_bill(5000)', 'T09 setup: the shop''s booking gets a deposit bill');
+SELECT is(pg_temp.direct($$UPDATE public.booking SET status = 'cancelled', cancelled_at = now() WHERE id_business = 903 AND id = 5000$$), 'BOOKING_BILL_OPEN',
+  'T09 a booking with an open deposit bill cancelled');
+SELECT atk.allowed(atk.staff(902, 5003), $$SELECT public.cancel_booking(5000, 'cancelled')$$, 'T09 setup: the clinic''s booking is cancelled');
+SELECT is(pg_temp.direct($$UPDATE public.booking SET booked_for = booked_for + interval '1 day' WHERE id_business = 902 AND id = 5000$$), 'BOOKING_NOT_PENDING',
+  'T09 a cancelled booking moved to another day');
+-- T10: places
+SELECT is(pg_temp.direct($$UPDATE public.place SET status = 'not_available' WHERE id_business = 902 AND id = 5000$$), 'PLACE_TAKEN',
+  'T10 a place with an open bill closed');
+SELECT is(pg_temp.direct($$UPDATE public.place SET is_deleted = true, deleted_at = now() WHERE id_business = 902 AND id = 5000$$), 'PLACE_TAKEN',
+  'T10 a place with an open bill removed');
+INSERT INTO public.place (id, id_business, number, status) VALUES (7000, 902, 70, 'not_available');
+SELECT is(pg_temp.direct($$INSERT INTO public.reservation (id, id_business, order_type, id_place) VALUES (7000, 902, 'on_site', 7000)$$), 'PLACE_UNAVAILABLE',
+  'T10 a bill opened on a place that is not available');
+-- T11: names in lowercase
+SELECT is(pg_temp.direct($$INSERT INTO public.staff (id, id_business, username, password_hash) VALUES (7000, 902, 'Ali', 'x')$$), '23514',
+  'T11 a username with capitals');
+SELECT is(pg_temp.direct($$UPDATE public.business SET email = 'Owner902@ATK.test' WHERE id = 902$$), '23514', 'T11 a business email with capitals');
+-- T12 (cloud): an app order's final status, a gifter, and answers stay as they are
+SELECT CASE WHEN to_regclass('public.reservation_order_pending') IS NULL THEN skip('T12 cloud only', 4) ELSE
+  is(pg_temp.direct($$INSERT INTO public.reservation_order_pending (id, id_business, order_group, order_type, id_product, quantity, id_customer, status)
+       VALUES (7000, 902, gen_random_uuid(), 'takeaway', 5000, 1, '00000000-0000-4000-8000-0000000000c3', 'cancelled')$$), 'saved', 'T12 setup: a cancelled app order')
+  || E'\n' || is(pg_temp.direct($$INSERT INTO public.reservation_order_pending (id, id_business, order_group, order_type, id_product, quantity, id_customer, status)
+       VALUES (7000, 902, gen_random_uuid(), 'takeaway', 5000, 1, '00000000-0000-4000-8000-0000000000c3', 'cancelled');
+       UPDATE public.reservation_order_pending SET status = 'pending' WHERE id_business = 902 AND id = 7000$$), 'ORDER_NOT_PENDING',
+       'T12 a cancelled app order set back to waiting')
+  || E'\n' || is(pg_temp.direct($$INSERT INTO public.reservation_order_pending (id, id_business, order_group, order_type, id_product, quantity, id_customer,
+         is_gift_wish, id_reservation, id_customer_gifter, id_reservation_gifter)
+       VALUES (7001, 902, gen_random_uuid(), 'on_site', 5000, 1, '00000000-0000-4000-8000-0000000000c3', true, 5000, '00000000-0000-4000-8000-0000000000c4', 5001);
+       UPDATE public.reservation_order_pending SET id_customer_gifter = '00000000-0000-4000-8000-0000000000c5' WHERE id_business = 902 AND id = 7001$$), 'WISH_TAKEN',
+       'T12 a second gifter replaces the first')
+  || E'\n' || is(pg_temp.direct($$INSERT INTO public.customer_chat (id, id_business, id_customer_requester, id_customer_receiver, id_reservation_requester,
+         id_reservation_receiver, status, answered_at) VALUES (7000, 902, '00000000-0000-4000-8000-0000000000c3', '00000000-0000-4000-8000-0000000000c4', 5000, 5001, 'declined', now());
+       UPDATE public.customer_chat SET status = 'accepted' WHERE id_business = 902 AND id = 7000$$), 'STATUS_ALREADY_CHANGED', 'T12 a declined chat turned into accepted')
+  END;
+SELECT CASE WHEN to_regclass('public.debt_confirmation') IS NULL THEN skip('T12 cloud only') ELSE
+  is(pg_temp.direct($$INSERT INTO public.debt_confirmation (id, id_business, id_reservation_transaction, id_customer, status, answered_at)
+       SELECT 7000, 902, id, '00000000-0000-4000-8000-0000000000c3', 'denied', now() FROM public.reservation_transaction
+        WHERE id_business = 902 AND type = 'debt' AND amount > 0 LIMIT 1;
+       UPDATE public.debt_confirmation SET status = 'confirmed' WHERE id_business = 902 AND id = 7000$$), 'DEBT_ALREADY_ANSWERED', 'T12 a denied debt turned into confirmed')
+  END;
 
 SELECT * FROM finish();
 ROLLBACK;

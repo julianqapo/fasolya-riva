@@ -105,6 +105,8 @@
 --   trg_reservation_block_orphan_children BEFORE DELETE → triggers/fn_reservation_block_orphan_children.sql
 --   trg_reservation_discharge_joins    AFTER INSERT OR UPDATE, cloud only, ENABLE ALWAYS
 --                                      → triggers/fn_reservation_discharge_joins.sql
+--   trg_reservation_place_available  BEFORE INSERT OR UPDATE OF id_place → triggers/fn_reservation_place_available.sql:
+--                                      an open bill only on an available place (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/open_bill.sql, rpc/open_booking_bill.sql, rpc/mark_booking_arrived.sql,
 --                rpc/close_bill.sql, rpc/approve_online_order.sql, the corrections, rpc/get_my_bill.sql
 -- RULES:

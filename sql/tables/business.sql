@@ -131,5 +131,7 @@ CREATE TABLE public.business (
   CONSTRAINT business_slug_reserved_check
     CHECK (organization_slug NOT IN ('login', 'logout', 'signup', 'account', 'orders',
                                      'settings', 'help', 'offline')),
-  CONSTRAINT business_id_lock_range_check CHECK (id < 2147483647)
+  CONSTRAINT business_id_lock_range_check CHECK (id < 2147483647),
+  -- DATABASE IS THE GATE RULE (0068): the owner's login compares emails in lowercase (custom_access_token_hook)
+  CONSTRAINT business_email_lower_check CHECK (email = pg_catalog.lower(email))
 );

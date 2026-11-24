@@ -27,8 +27,9 @@
 --   status                      (varchar(10)) 'pending' (not answered yet), 'confirmed', 'denied'
 --   created_at                  (timestamptz) when the debt reached the cloud and the question was made
 --   answered_at                 (timestamptz) when the customer answered; NULL while pending
--- TRIGGERS:      none on this table. It is filled by trg_reservation_transaction_debt_confirmation (AFTER INSERT ON
---                reservation_transaction, cloud only) → triggers/fn_reservation_transaction_debt_confirmation.sql
+-- TRIGGERS:      trg_debt_confirmation_answer_final  BEFORE UPDATE → triggers/fn_answer_final.sql: an answer is final
+--                (DATABASE IS THE GATE RULE, 0069). The rows are made by trg_reservation_transaction_debt_confirmation
+--                (AFTER INSERT ON reservation_transaction, cloud only) → triggers/fn_reservation_transaction_debt_confirmation.sql
 -- FUNCTIONS:     triggers/fn_reservation_transaction_debt_confirmation.sql (insert), rpc/answer_debt.sql (update),
 --                rpc/list_my_debts.sql (read)
 -- RULES:

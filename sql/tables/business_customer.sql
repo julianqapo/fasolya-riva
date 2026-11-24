@@ -98,7 +98,9 @@ CREATE TABLE public.business_customer (
     REFERENCES public.business (id) ON DELETE RESTRICT,
   CONSTRAINT business_customer_debt_check CHECK (debt >= 0),
   CONSTRAINT business_customer_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL)),
-  CONSTRAINT business_customer_active_deleted_check CHECK (NOT (is_active AND is_deleted))
+  CONSTRAINT business_customer_active_deleted_check CHECK (NOT (is_active AND is_deleted)),
+  -- DATABASE IS THE GATE RULE (0068): a customer who still owes is never removed (CUSTOMER_HAS_DEBT in update_business_customer)
+  CONSTRAINT business_customer_removed_no_debt_check CHECK (NOT is_deleted OR debt = 0)
 );
 
 CREATE UNIQUE INDEX business_customer_customer_key ON public.business_customer (id_business, id_customer)

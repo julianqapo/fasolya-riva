@@ -148,6 +148,9 @@
 --   trg_reservation_order_lock_fields     BEFORE UPDATE → triggers/fn_reservation_order_lock_fields.sql
 --   trg_reservation_order_block_delete    BEFORE DELETE → triggers/fn_reservation_order_block_delete.sql
 --   trg_reservation_order_apply_insert / _cancel / _cost  AFTER … → triggers/fn_reservation_apply_line.sql
+--   trg_reservation_order_guard  BEFORE INSERT OR UPDATE OF is_done → triggers/fn_reservation_order_guard.sql: no new line on a
+--                               closed bill (except the kept part of a returned line), a ready line stays ready there, a new
+--                               line needs an active product (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/place_order_line.sql (and fn_place_order_line), rpc/cancel_order_line.sql,
 --                rpc/approve_online_order.sql, rpc/return_items.sql, rpc/correct_batch.sql,
 --                rpc/mark_lines_printed.sql, rpc/set_line_done.sql, rpc/close_bill.sql

@@ -446,6 +446,14 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_discharge_joins](triggers/fn_reservation_discharge_joins.sql) — (cloud) a bill saved closed cleans its joins, wishes and waiting orders
 - [fn_reservation_transaction_debt_join](triggers/fn_reservation_transaction_debt_join.sql) — (cloud) a debt on an app customer only if they joined the bill
 - [fn_reservation_transaction_debt_confirmation](triggers/fn_reservation_transaction_debt_confirmation.sql) — (cloud) every debt on an app customer asks them to confirm or deny it, sync pushes included (DEBT CONFIRMATION RULE)
+- [fn_reservation_order_guard](triggers/fn_reservation_order_guard.sql) — no new line on a closed bill (except the kept part of a return), a ready line stays ready there, a new line needs an active product (DATABASE IS THE GATE RULE)
+- [fn_reservation_transaction_debt_customer_active](triggers/fn_reservation_transaction_debt_customer_active.sql) — a new debt only on an active customer (DATABASE IS THE GATE RULE)
+- [fn_product_finish_not_prepared](triggers/fn_product_finish_not_prepared.sql) — no stock for a dish cooked to order (DATABASE IS THE GATE RULE)
+- [fn_booking_guard](triggers/fn_booking_guard.sql) — only a pending booking changes; no cancel while its deposit bill is open (DATABASE IS THE GATE RULE)
+- [fn_reservation_place_available](triggers/fn_reservation_place_available.sql) — an open bill only on an available place (DATABASE IS THE GATE RULE)
+- [fn_place_guard_open_bill](triggers/fn_place_guard_open_bill.sql) — a place with an open bill is not closed or removed (DATABASE IS THE GATE RULE)
+- [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE)
+- [fn_answer_final](triggers/fn_answer_final.sql) — (cloud) a chat answer and a debt answer are final (DATABASE IS THE GATE RULE)
 - [fn_raise_immutable](triggers/fn_raise_immutable.sql) — Refuses every UPDATE and DELETE on the nine append-only tables
 - [fn_reservation_apply_line](triggers/fn_reservation_apply_line.sql) — Adds a new line to its bill's total, profit, final_total and final_profit, takes a cancelled line off again by exactly the same rounded amount, and fixes only the profit when correct_batch changes an active line's cost
 - [fn_reservation_block_delete](triggers/fn_reservation_block_delete.sql) — Refuses every hard DELETE on reservation (SOFT-DELETE RULE): bills, payments and reports point to these rows
@@ -541,3 +549,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0065_photo_size_and_type_limit](migrations/0065_photo_size_and_type_limit.sql) — cloud: the photo bucket accepts only WebP images of at most 1 MB (PHOTO PATH RULE)
 - [0066_debt_confirmation](migrations/0066_debt_confirmation.sql) — cloud: debt_confirmation, its trigger, answer_debt and list_my_debts; the customer confirms or denies every debt on their account (DEBT CONFIRMATION RULE)
 - [0067_overlap_and_email_rules_in_tables](migrations/0067_overlap_and_email_rules_in_tables.sql) — both: the booking table refuses overlapping bookings and the supplier table look-alike emails itself (DATABASE IS THE GATE RULE)
+- [0068_rules_held_by_the_tables](migrations/0068_rules_held_by_the_tables.sql) — both: ten rules the functions checked are held by the tables too (closed bills, removed customers, debts, notes, prepared dishes, change, bookings, places, lowercase names) (DATABASE IS THE GATE RULE)
+- [0069_cloud_rules_held_by_the_tables](migrations/0069_cloud_rules_held_by_the_tables.sql) — cloud: app orders, chat and debt answers are final in the tables; sign-up saves the email in lowercase (DATABASE IS THE GATE RULE)
