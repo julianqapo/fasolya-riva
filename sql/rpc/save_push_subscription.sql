@@ -10,7 +10,8 @@
 -- TABLES:    staff_push_subscription or customer_push_subscription (upsert)
 -- LOCKS:     the UNIQUE endpoint rule
 -- CHECKS:    a staff login for 'staff' (fn_staff_login), a customer login for 'customer' (fn_customer_login); endpoint and keys
---            given, a known language and app (INVALID_VALUE)
+--            given and not too long (endpoint 2000, keys 200
+--            characters, 0083), a known language and app (INVALID_VALUE)
 -- CALLED BY: both apps when push is turned on
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the person is taken from the login.
@@ -25,7 +26,9 @@ AS $$
 DECLARE l record;
 BEGIN
   IF COALESCE(p_endpoint, '') = '' OR COALESCE(p_p256dh, '') = '' OR COALESCE(p_auth_secret, '') = '' OR p_language NOT IN ('en', 'ar', 'syr', 'ku')
-     OR p_app IS NULL OR p_app NOT IN ('staff', 'customer') THEN
+     OR p_app IS NULL OR p_app NOT IN ('staff', 'customer')
+     -- INPUT SIZE RULE (0083): the tables refuse it too; a real push address is a few hundred characters
+     OR pg_catalog.char_length(p_endpoint) > 2000 OR pg_catalog.char_length(p_p256dh) > 200 OR pg_catalog.char_length(p_auth_secret) > 200 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'the push subscription is incomplete', NULL, NULL);
   END IF;
   IF p_app = 'staff' THEN

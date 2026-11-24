@@ -134,6 +134,16 @@ SELECT ok(to_regclass('public.log') IS NOT NULL, 'G07 the log table is still the
 SELECT is((SELECT count(*) FROM public.business_sync WHERE id_business = 901), 1::bigint, 'G07 business_sync (never synced) was not touched');
 UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;
 
+-- G09 (0083, INPUT SIZE RULE): the functions refuse text that is too long, with a clear code, and save nothing
+SELECT atk.refused(atk.cust(atk.c(3)), format($$SELECT public.checkout_order(gen_random_uuid(), 901, %L, 'takeaway')$$,
+  jsonb_build_array(jsonb_build_object('id_product', 5001, 'quantity', 1, 'note', repeat('x', 501)))::text), 'INVALID_VALUE', 'G09 an app order''s note of 501 characters');
+SELECT atk.allowed(atk.cust(atk.c(3)), format($$SELECT public.checkout_order(gen_random_uuid(), 901, %L, 'takeaway')$$,
+  jsonb_build_array(jsonb_build_object('id_product', 5001, 'quantity', 1, 'note', repeat('x', 500)))::text), 'G09 allowed: a note of 500 characters');
+SELECT atk.refused(atk.cust(atk.c(3)), format($$SELECT public.save_push_subscription(%L, 'k', 'a', 'en', 'customer')$$, 'https://push.example/' || repeat('x', 2000)),
+  'INVALID_VALUE', 'G09 a push address of over 2000 characters');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.save_push_subscription('https://push.example/g09', %L, 'a', 'en', 'staff')$$, repeat('k', 201)),
+  'INVALID_VALUE', 'G09 a staff push key of 201 characters');
+
 -- G08: bookings
 SELECT ok(atk.run(atk.owner(901), format($$SELECT public.create_booking(gen_random_uuid(), 5000, %s, %s, 'Omar', NULL, %s)$$, a, b, c)) <> 'ok',
   'G08 booking for ' || a || ', ' || b || ' people, leaving ' || c || ' refused')

@@ -366,6 +366,17 @@ WRITE-FLOW RULE:
       (SOFT-DELETE RULE). Why safe: nobody taps "Try again" two days later.
     (Replaced: RETRY DUPLICATE, an open issue the owner had left for later on 2026-11-20.)
 
+  INPUT SIZE RULE (closed decision, owner, 2026-11-23): text that anyone who signs up can send has a size limit, held by
+  the table (DATABASE IS THE GATE RULE) and checked first by the function for a clear message (INVALID_VALUE):
+    - an app order's note (reservation_order_pending.note, checkout_order): at most 500 characters;
+    - a chat message (customer_chat_message.body): 1 to 1000 characters (already held, 0069);
+    - a push subscription (customer_push_subscription, staff_push_subscription, save_push_subscription): endpoint at
+      most 2000 characters, p256dh and auth_secret at most 200 each (a real one is a few hundred characters).
+    Names, nicknames, phones and addresses already have their limits in their column types (varchar).
+    Why: without a limit one request can fill the database and the screens. Example: someone writes a note of a million
+    characters on one app order; Riva's waiting-orders screen slows down, and once approved the kitchen printer prints
+    metres of paper. (0083)
+
   MINIMUM INPUT RULE (closed decision, STRICT — no exceptions): a function takes only the
   minimum: what the user alone can know. Everything the database already knows is read from
   the database, never taken as an input.

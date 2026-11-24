@@ -135,6 +135,8 @@
 --                rpc/set_pending_order_status.sql, rpc/switch_step.sql, rpc/fn_discharge_join_tables.sql,
 --                rpc/delete_customer_account.sql
 -- RULES:
+--   CHECK note of at most 500 characters (INPUT SIZE RULE, 0083, NOT VALID). Why: the customer types it and it prints on
+--     the kitchen ticket; a note of a million characters would slow the waiting-orders screen and waste the printer's paper.
 --   RLS: the customer reads only their rows made since their account started (ONE LOGIN TWO APPS RULE point 4, 0082).
 --   RLS: staff read it only with online_orders, the owner always (DELIVERY READ RULE, 0053). Why: a delivery
 --     order holds the customer's phone and home address.
@@ -272,7 +274,9 @@ CREATE TABLE public.reservation_order_pending (
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
   CONSTRAINT reservation_order_pending_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric),
   -- SHOWN PRICE RULE (0073): every waiting line keeps the price its payer was shown
-  CONSTRAINT reservation_order_pending_price_shown_check CHECK (price_shown IS NOT NULL AND price_shown >= 0)
+  CONSTRAINT reservation_order_pending_price_shown_check CHECK (price_shown IS NOT NULL AND price_shown >= 0),
+  -- INPUT SIZE RULE (0083, NOT VALID: SAFE CONSTRAINT RULE): the customer types it; it prints on the kitchen ticket
+  CONSTRAINT reservation_order_pending_note_check CHECK (pg_catalog.char_length(note) <= 500)
 );
 
 CREATE UNIQUE INDEX reservation_order_pending_one_wish_idx ON public.reservation_order_pending (id_business, id_customer)

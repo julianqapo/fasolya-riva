@@ -26,6 +26,8 @@
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/save_push_subscription.sql, rpc/remove_push_subscription.sql
 -- RULES:
+--   CHECK endpoint at most 2000 characters, p256dh and auth_secret at most 200 (INPUT SIZE RULE, 0083, NOT VALID). Why: the
+--     device sends them; a real push address is a few hundred characters.
 --   UNIQUE (endpoint): one row per device.
 --   CHECK language is one of the four app languages.
 --   May be hard-deleted: push turned off, or the push service says the address is gone.
@@ -45,5 +47,8 @@ CREATE TABLE public.staff_push_subscription (
   CONSTRAINT staff_push_subscription_endpoint_key UNIQUE (endpoint),
   CONSTRAINT staff_push_subscription_staff_fkey FOREIGN KEY (id_business, id_staff)
     REFERENCES public.staff (id_business, id) ON DELETE RESTRICT,
-  CONSTRAINT staff_push_subscription_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku'))
+  CONSTRAINT staff_push_subscription_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku')),
+  -- INPUT SIZE RULE (0083, NOT VALID): the device sends them; a real push address is a few hundred characters
+  CONSTRAINT staff_push_subscription_size_check CHECK (pg_catalog.char_length(endpoint) <= 2000 AND pg_catalog.char_length(p256dh) <= 200
+    AND pg_catalog.char_length(auth_secret) <= 200)
 );

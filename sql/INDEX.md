@@ -570,3 +570,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0080_push_and_deletion_know_the_app](migrations/0080_push_and_deletion_know_the_app.sql) — cloud: push on/off takes the app; deleting the customer account keeps a login that owns a business
 - [0081_customer_login_check_in_one_place](migrations/0081_customer_login_check_in_one_place.sql) — both: the customer login check moves into fn_customer_uid
 - [0082_deleted_customer_opens_new_account](migrations/0082_deleted_customer_opens_new_account.sql) — cloud: a deleted customer account opens again empty; its old history never shows
+- [0083_input_size_limits](migrations/0083_input_size_limits.sql) — cloud: an app order's note at most 500 characters, a push subscription's fields limited (INPUT SIZE RULE)

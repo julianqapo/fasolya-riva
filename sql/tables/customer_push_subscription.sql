@@ -25,6 +25,8 @@
 -- FUNCTIONS:     rpc/save_push_subscription.sql, rpc/remove_push_subscription.sql,
 --                rpc/delete_customer_account.sql (removes them)
 -- RULES:
+--   CHECK endpoint at most 2000 characters, p256dh and auth_secret at most 200 (INPUT SIZE RULE, 0083, NOT VALID). Why: the
+--     device sends them, so anyone can; a real push address is a few hundred characters.
 --   UNIQUE (endpoint). CHECK language.
 --   May be hard-deleted: push off, address gone, or account deleted.
 --   RLS: the customer reads their own rows.
@@ -41,5 +43,8 @@ CREATE TABLE public.customer_push_subscription (
   CONSTRAINT customer_push_subscription_endpoint_key UNIQUE (endpoint),
   CONSTRAINT customer_push_subscription_customer_fkey FOREIGN KEY (id_customer)
     REFERENCES public.customer (id) ON DELETE RESTRICT,
-  CONSTRAINT customer_push_subscription_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku'))
+  CONSTRAINT customer_push_subscription_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku')),
+  -- INPUT SIZE RULE (0083, NOT VALID): the device sends them; a real push address is a few hundred characters
+  CONSTRAINT customer_push_subscription_size_check CHECK (pg_catalog.char_length(endpoint) <= 2000 AND pg_catalog.char_length(p256dh) <= 200
+    AND pg_catalog.char_length(auth_secret) <= 200)
 );

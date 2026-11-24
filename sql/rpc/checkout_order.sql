@@ -11,7 +11,7 @@
 -- TABLES:    customer_contact, customer_location, join_table, reservation, product (read), reservation_order_pending (insert; its
 --            trigger saves each line's current price as price_shown, SHOWN PRICE RULE; a product with no price: PRICE_MISSING)
 -- LOCKS:     the business lock, request_key
--- CHECKS:    a customer with an account (NOT_FOUND); an open business (BUSINESS_CLOSED); lines given
+-- CHECKS:    a customer with an account (NOT_FOUND); an open business (BUSINESS_CLOSED); lines given a note of at most 500 characters (INVALID_VALUE, 0083);
 --            with quantity > 0 (INVALID_VALUE); on-site: seated here (NOT_SEATED); delivery: the caller's own phone and
 --            address (NOT_FOUND); active products of this business (PRODUCT_UNAVAILABLE)
 -- CALLED BY: the customer app's checkout, through the cloud API
@@ -39,6 +39,10 @@ BEGIN
   IF p_order_type IS NULL OR p_lines IS NULL OR pg_catalog.jsonb_typeof(p_lines) <> 'array' OR pg_catalog.jsonb_array_length(p_lines) = 0
      OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_lines) x WHERE NOT COALESCE((x ->> 'quantity')::numeric > 0 AND (x ->> 'quantity')::numeric < 'Infinity', false)) THEN   -- NaN passes "<= 0"
     PERFORM public.fn_raise('INVALID_VALUE', 'choose at least one item, each more than 0', NULL, NULL);
+  END IF;
+  -- INPUT SIZE RULE (0083): the table refuses it too; this gives the clear message first
+  IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_lines) x WHERE pg_catalog.char_length(x ->> 'note') > 500) THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'a note has at most 500 characters', NULL, NULL);
   END IF;
   IF p_order_type = 'on_site' THEN
   SELECT j.id, j.id_reservation INTO v_join, v_bill FROM public.join_table j

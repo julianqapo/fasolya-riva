@@ -153,5 +153,15 @@ SELECT atk.refused(atk.owner(901), $$SELECT public.update_place(5001, 5, NULL, '
 SELECT atk.allowed(atk.owner(902), $$SELECT public.create_place(gen_random_uuid(), 5, 'X')$$, 'T21 allowed: the same number with another label');
 SELECT atk.allowed(atk.owner(903), $$SELECT public.update_place(5000, 5, NULL, 'available', false)$$, 'T21 allowed: a place keeps its own number');
 
+-- T22 (0083, INPUT SIZE RULE): the tables refuse text that is too long, written straight in past the functions
+SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_order_pending (id_business, order_group, order_type, id_product, quantity, note, id_customer)
+  VALUES (901, gen_random_uuid(), 'takeaway', 5001, 1, %L, %L)$$, repeat('x', 501), atk.c(3))), '23514', 'T22 an app order''s note of 501 characters');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_order_pending (id_business, order_group, order_type, id_product, quantity, note, id_customer)
+  VALUES (901, gen_random_uuid(), 'takeaway', 5001, 1, %L, %L)$$, repeat('x', 500), atk.c(3))), 'saved', 'T22 allowed: a note of 500 characters');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.customer_push_subscription (id_customer, endpoint, p256dh, auth_secret, language)
+  VALUES (%L, %L, 'k', 'a', 'en')$$, atk.c(3), 'https://push.example/' || repeat('x', 2000))), '23514', 'T22 a push address of over 2000 characters');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.staff_push_subscription (id_business, id_staff, endpoint, p256dh, auth_secret, language)
+  VALUES (901, 5003, 'https://push.example/t22', %L, 'a', 'en')$$, repeat('k', 201))), '23514', 'T22 a staff push key of 201 characters');
+
 SELECT * FROM finish();
 ROLLBACK;
