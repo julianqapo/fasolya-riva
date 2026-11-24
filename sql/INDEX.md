@@ -363,7 +363,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_my_orders](rpc/list_my_orders.sql) — (cloud) the customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway orders with their current step
 - [fn_server_login](rpc/fn_server_login.sql) — (cloud) the first line of every function a business's local server calls on the cloud: the login must be that business's sync account or printer server (login_kind 'sync' or 'server'), and its server id must be the business's one active local server (ONE ACTIVE SERVER RULE)
 - [approve_online_order_cloud](rpc/approve_online_order_cloud.sql) — (cloud) cloud mode: staff approve one whole app order in ONE transaction (WHO MAY CALL IT): lock this business's waiting rows of the order, put the approved ones on one bill (approve_online_order, with the rows' own values), mark them approved and the unticked ones rejected with their reason
-- [set_pending_order_status](rpc/set_pending_order_status.sql) — (cloud) hybrid "Approval order" step 2, the APPROVAL CHECK and rejects: the business's own local server sets waiting app orders approved or rejected on the cloud, each ONLY IF it is still waiting, and learns what each row is now
+- [set_pending_order_status](rpc/set_pending_order_status.sql) — (cloud) hybrid "Approval order" step 2, the APPROVAL CHECK and rejects: the business's own local server sets waiting app orders approved or rejected on the cloud, each ONLY IF it is still waiting, and learns what each row is now; hybrid businesses only (0078)
 - [read_bill_joins](rpc/read_bill_joins.sql) — (cloud) hybrid DEBT FROM JOIN RULE: the local server reads which app customers joined one of its bills, read only, before it puts a debt on an app customer
 - [list_deleted_customers](rpc/list_deleted_customers.sql) — (cloud) cUSTOMER ACCOUNT DELETION RULE step 2: the deleted customers who still have a finished delivery record at this business whose phone or address is not erased yet (read from the cloud's copy)
 - [mark_product_image_uploaded](rpc/mark_product_image_uploaded.sql) — (cloud) cloud mode: after the app uploaded a photo to the path the database built, marks it uploaded, only if the file really is in the storage bucket (PHOTO PATH RULE)
@@ -392,7 +392,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner pairs the business's one active local server
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress
-- [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch
+- [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch; the finish approves waiting orders already on a bill (0078)
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
 - [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days and keeps the highest deleted id (SYNC POSITION RULE)
@@ -562,3 +562,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0075_one_owner_per_business](migrations/0075_one_owner_per_business.sql) — both: one owner row per business, held by the staff table (OWNER ROW RULE)
 - [0076_place_number_taken](migrations/0076_place_number_taken.sql) — both: create_place and update_place refuse a second place with the same number and label (PLACE NUMBER RULE, step 1)
 - [0077_rls_reads_login_once](migrations/0077_rls_reads_login_once.sql) — cloud: 13 read policies read the login once per query, not once per row (RLS SPEED RULE)
+- [0078_pending_status_only_hybrid](migrations/0078_pending_status_only_hybrid.sql) — cloud: set_pending_order_status refuses a business that is not hybrid (SYNC_NOT_HYBRID); the switch to cloud approves waiting orders already on a bill

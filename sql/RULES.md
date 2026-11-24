@@ -1826,6 +1826,11 @@ Approval order (Mode A):
      is fine: nothing to do.
      Why: without the condition, a dish the customer cancelled a second earlier would be
      cooked and billed.
+     The local server does this step with set_pending_order_status, which refuses a business that
+     is not hybrid (SYNC_NOT_HYBRID, 0078). Why: in Mode B approve_online_order_cloud sets the status
+     in the same transaction as the bill lines; without the refusal, the printer PC's login of a
+     cloud-mode business could mark an order approved that is on no bill. Example: Sara's 2 burgers
+     show "approved", no ticket prints, nobody is charged, and staff can no longer approve them.
   If step 2 fails (internet drops), the order still shows 'pending' on the cloud. The
   local server finishes step 2 by itself (step 3 below); staff may also approve it again:
   each line already on the bill is skipped and only lines not there yet are added
@@ -2352,7 +2357,7 @@ ERROR LAYERS RULE (closed decision):
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first; also a chat request that was already
   answered, DATABASE IS THE GATE RULE),
   ADMIN_LOCKED (is_admin set or changed, or the owner's row suspended or removed, OWNER ROW
-  RULE), SYNC_NOT_HYBRID (apply_sync_batch for a business that is no longer hybrid), SYNC_RESTORE_TOO_OLD
+  RULE), SYNC_NOT_HYBRID (apply_sync_batch or set_pending_order_status for a business that is not hybrid), SYNC_RESTORE_TOO_OLD
   (requeue_after_cloud_restore: the cloud is back before rows the cleanup already deleted, SYNC POSITION RULE), SYNC_RESENT
   (system_error_log: rows sent again after a cloud restore, SYNC POSITION RULE), SYNC_ROW_FAILED
   (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE),
@@ -3369,6 +3374,7 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    {username}@{organization_slug}.invalid, with the bcrypt hash imported.)
    Then, in this order:
      a. On the cloud: Business.sync_type = 'cloud'. From this moment the cloud is the source of truth, cloud writes are allowed (SYNC LOCK GUARD) and apply_sync_batch() rejects any further push for this business.
+        In the same transaction, first, the APPROVAL CHECK runs one last time on the cloud (switch_step('finish_to_cloud'), 0078): every waiting app order whose line is already on a bill is set 'approved', with id_staff_approved = the line's id_staff and approved_at = the line's created_at. Why: from this moment set_pending_order_status refuses the business (it is not hybrid), so a line approved on the local server while its step 2 never reached the cloud would stay "waiting" and expire after 30 minutes while the dish is on a bill. The lines were drained and compared in step 4, so the cloud reads them itself.
      b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local server now rejects every write for good, and apps that read sync_type = 'cloud' reconnect to the cloud.
    If the worker stops between a and b, it repeats b on its next run: the cloud already says 'cloud', so it only has to finish the local side.
 5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.

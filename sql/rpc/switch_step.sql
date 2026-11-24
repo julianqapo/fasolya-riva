@@ -5,11 +5,12 @@
 --            CLOUD TO HYBRID step 2: the cloud stops taking writes, under the business lock; the cloud's sync position starts
 --            again, SYNC POSITION RULE, because the fresh local database numbers its queue from 1), 'hybrid_started' (step 3: the local
 --            server finished its download; the request is cleared), 'finish_to_cloud' (SYNC BARRIER step 4a: the cloud becomes
---            the source of truth; the request is cleared).
+--            the source of truth; the request is cleared; an app order already on a bill whose approval never reached the
+--            cloud is set approved, as the APPROVAL CHECK would have, 0078).
 -- INPUTS:    the step
 -- OUTPUT:    {"sync_type": now}
--- TABLES:    business, business_sync (update)
--- LOCKS:     the business lock (fn_server_login)
+-- TABLES:    business, business_sync (update); reservation_order (read) and reservation_order_pending (update) at 'finish_to_cloud'
+-- LOCKS:     the business lock (fn_server_login); the waiting orders it approves by compare-and-set (… AND status = 'pending')
 -- CHECKS:    the active local server (NO_PERMISSION, SERVER_REPLACED); the matching request in progress, and for
 --            'hybrid_started' the cloud already frozen by 'freeze_for_hybrid' (INVALID_VALUE)
 -- CALLED BY: the local server program
@@ -33,6 +34,14 @@ BEGIN
   ELSIF p_step = 'hybrid_started' AND v_req = 'hybrid' AND (SELECT sync_type FROM public.business WHERE id = v_biz) = 'hybrid' THEN
     UPDATE public.business_sync SET switch_requested_to = NULL, updated_at = pg_catalog.now() WHERE id_business = v_biz;
   ELSIF p_step = 'finish_to_cloud' AND v_req = 'cloud' THEN
+    -- APPROVAL CHECK, last time (0078): from now on set_pending_order_status refuses this business, so a line approved on the
+    -- local server whose step 2 never reached the cloud is finished here, from the line itself (synced and compared by the
+    -- barrier); otherwise the order would expire while it is on a bill
+    UPDATE public.reservation_order_pending p SET status = 'approved', id_staff_approved = ro.id_staff, approved_at = ro.created_at,
+           updated_at = pg_catalog.now()
+      FROM public.reservation_order ro
+     WHERE p.id_business = v_biz AND p.status = 'pending'
+       AND ro.id_business = v_biz AND ro.id_reservation_order_pending = p.id;
     UPDATE public.business SET sync_type = 'cloud' WHERE id = v_biz;
     UPDATE public.business_sync SET switch_requested_to = NULL, updated_at = pg_catalog.now() WHERE id_business = v_biz;
   ELSE

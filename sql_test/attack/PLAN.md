@@ -128,7 +128,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 |---|---|---|
 | push queued rows | apply_sync_batch | sync account of this business, active server |
 | mode-switch steps | switch_step | server, active |
-| online order status (hybrid) | set_pending_order_status | server, active |
+| online order status (hybrid) | set_pending_order_status | server, active, business hybrid (0078, Q10) |
 | print marks (cloud mode) | mark_lines_printed_cloud | server, active |
 | debt check | read_bill_joins | server, active |
 | account-deletion list | list_deleted_customers | server, own business |

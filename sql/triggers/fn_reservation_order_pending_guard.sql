@@ -4,7 +4,7 @@
 -- PURPOSE:  DATABASE IS THE GATE RULE for app orders. (1) Only a waiting order changes status: approved, rejected, expired
 --           and cancelled are final (ORDER_NOT_PENDING). (2) A gift wish's gifter is set only while it waits, and once
 --           set it is never replaced by another gifter, only cleared (WISH_TAKEN). The functions check first
---           (approve_online_order_cloud, cancel_pending_order, gift_wish, set_pending_order_status).
+--           (approve_online_order_cloud, cancel_pending_order, gift_wish, set_pending_order_status, switch_step).
 -- ACCESS:   SECURITY DEFINER, owner fasolya_api, SET search_path = ''. Never granted.
 -- KIND:     GUARD
 -- ATTACHED: trg_reservation_order_pending_guard BEFORE UPDATE ON reservation_order_pending FOR EACH ROW

@@ -48,6 +48,48 @@ SELECT atk.refused(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901
   'SYNC_ROW_FAILED', 'E05 the same id with other values: an id collision, refused');
 UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;
 
+-- Q10 (0078): set_pending_order_status is the hybrid approval's step 2 only. In cloud mode the printer PC's login (or the
+-- sync login) must not mark an app order approved that is on no bill. Example: Sara's 2 burgers show "approved", no ticket
+-- prints, nobody is charged, and staff can no longer approve them.
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'on_site')$$,
+  'Q10 setup: Sara orders from her table (901 is in cloud mode)');
+SELECT max(id) AS q10_a FROM public.reservation_order_pending WHERE id_business = 901 \gset
+SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"approved","id_staff":5003}]')$$, :q10_a), 'SYNC_NOT_HYBRID',
+  'Q10 the printer PC of a cloud-mode business marks an app order approved: refused, nothing saved');
+SELECT atk.refused(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"rejected","id_staff":5003,"reason":"x"}]')$$, :q10_a), 'SYNC_NOT_HYBRID',
+  'Q10 the sync login of a cloud-mode business rejects an app order: refused, nothing saved');
+-- the order is approved the cloud-mode way, then its status is put back to waiting by hand (guard off for this setup step
+-- only): a hybrid local server that billed it while its step 2 never reached the cloud leaves exactly this behind
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)',
+  (SELECT order_group FROM public.reservation_order_pending WHERE id_business = 901 AND id = :q10_a)), 'Q10 setup: staff approve it on the cloud');
+ALTER TABLE public.reservation_order_pending DISABLE TRIGGER trg_reservation_order_pending_guard;
+UPDATE public.reservation_order_pending SET status = 'pending', id_staff_approved = NULL, approved_at = NULL WHERE id_business = 901 AND id = :q10_a;
+ALTER TABLE public.reservation_order_pending ENABLE TRIGGER trg_reservation_order_pending_guard;
+UPDATE public.business SET sync_type = 'hybrid' WHERE id = 901;   -- the restaurant is hybrid now (a test setup step, as Q01 does)
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":2}]', 'on_site')$$,
+  'Q10 setup: Sara orders again (hybrid)');
+SELECT max(id) AS q10_b FROM public.reservation_order_pending WHERE id_business = 901 \gset
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":3}]', 'on_site')$$,
+  'Q10 setup: and a third time');
+SELECT max(id) AS q10_c FROM public.reservation_order_pending WHERE id_business = 901 \gset
+SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"rejected","id_staff":5003,"reason":"sold out"}]')$$, :q10_b),
+  'Q10 allowed: the hybrid local server rejects an app order');
+SELECT is((SELECT status::text FROM public.reservation_order_pending WHERE id_business = 901 AND id = :q10_b), 'rejected', 'Q10 the hybrid reject is saved');
+-- switching back to cloud finishes step 2 for the line already on a bill, from the line itself, and nothing else
+UPDATE public.business_sync SET switch_requested_to = 'cloud' WHERE id_business = 901;
+SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), $$SELECT public.switch_step('finish_to_cloud')$$,
+  'Q10 allowed: the switch to cloud finishes');
+SELECT ok((SELECT p.status = 'approved' AND p.id_staff_approved = ro.id_staff AND p.approved_at = ro.created_at
+             FROM public.reservation_order_pending p JOIN public.reservation_order ro ON ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id
+            WHERE p.id_business = 901 AND p.id = :q10_a),
+  'Q10 the order already on a bill is approved by the switch, with its line''s staff and time (it would otherwise expire on a bill)');
+SELECT is((SELECT array_agg(status::text ORDER BY id) FROM public.reservation_order_pending WHERE id_business = 901 AND id IN (:q10_b, :q10_c)),
+  ARRAY['rejected', 'pending'], 'Q10 the switch leaves a rejected order and an order on no bill as they were');
+SELECT is((SELECT sync_type::text FROM public.business WHERE id = 901), 'cloud', 'Q10 the business is in cloud mode again');
+
 -- Q05: the printer server marks only its own business's lines
 SELECT (SELECT array_agg(id) FROM public.reservation_order WHERE id_business = 902) AS ids902 \gset
 SELECT is(atk.val(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), format('SELECT public.mark_lines_printed_cloud(%L::bigint[])', :'ids902')) ->> 'marked',

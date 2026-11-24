@@ -7,12 +7,14 @@
 -- OUTPUT:    [{id, status}] what each row is after the call (a row the customer cancelled meanwhile shows 'cancelled')
 -- TABLES:    reservation_order_pending (update, read)
 -- LOCKS:     each row by compare-and-set (… AND status = 'pending')
--- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); valid statuses (INVALID_VALUE); a reject has its
+-- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); the business is hybrid (SYNC_NOT_HYBRID, 0078:
+--            in cloud mode approve_online_order_cloud approves, with the bill lines in the same transaction, so a printer PC's
+--            login must never mark an order approved that is on no bill); valid statuses (INVALID_VALUE); a reject has its
 --            reason (NOTE_REQUIRED)
 -- CALLED BY: the local server program
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted to authenticated; refuses every login that is not the active local server.
--- ERRORS:    NO_PERMISSION, SERVER_REPLACED, INVALID_VALUE, NOTE_REQUIRED
+-- ERRORS:    NO_PERMISSION, SERVER_REPLACED, SYNC_NOT_HYBRID, INVALID_VALUE, NOTE_REQUIRED
 
 CREATE FUNCTION public.set_pending_order_status(p_items jsonb)
 RETURNS jsonb
@@ -22,6 +24,10 @@ SET search_path = ''
 AS $$
 DECLARE v_biz bigint := public.fn_server_login(); x jsonb;
 BEGIN
+  -- Mode A only (0078): read under the business lock fn_server_login took, the same lock a mode switch takes
+  IF (SELECT sync_type FROM public.business WHERE id = v_biz) <> 'hybrid' THEN
+    PERFORM public.fn_raise('SYNC_NOT_HYBRID', 'a cloud-mode business approves its app orders on the cloud', 'business', v_biz);
+  END IF;
   FOR x IN SELECT * FROM pg_catalog.jsonb_array_elements(COALESCE(p_items, '[]')) LOOP
     IF x ->> 'status' NOT IN ('approved', 'rejected', 'expired') THEN PERFORM public.fn_raise('INVALID_VALUE', 'approved, rejected or expired', NULL, NULL); END IF;
     IF x ->> 'status' = 'rejected' AND pg_catalog.btrim(COALESCE(x ->> 'reason', '')) = '' THEN PERFORM public.fn_raise('NOTE_REQUIRED', 'a reject needs its reason', NULL, NULL); END IF;

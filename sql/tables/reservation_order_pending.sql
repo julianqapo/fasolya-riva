@@ -29,7 +29,8 @@
 --                (approve_online_order), which puts the lines on a bill. It never goes into money
 --                tables by itself.
 -- USED BY:       checkout_order, cancel_pending_order, the gift wish functions, approve_online_order_cloud,
---                set_pending_order_status (the local server, hybrid), the waiting-orders screen.
+--                set_pending_order_status (the local server, hybrid only, 0078), switch_step (the switch to cloud
+--                approves the orders already on a bill, 0078), the waiting-orders screen.
 -- RELATIONSHIPS:
 --   reservation(id_business, id) → reservation_order_pending(id_business, id_reservation)
 --     and (id_business, id_reservation_gifter)
@@ -131,7 +132,7 @@
 --                otherwise (SHOWN PRICE RULE, 0073)
 -- FUNCTIONS:     rpc/checkout_order.sql, rpc/cancel_pending_order.sql, rpc/create_gift_wish.sql,
 --                rpc/list_gift_wishes.sql, rpc/gift_wish.sql, rpc/approve_online_order_cloud.sql,
---                rpc/set_pending_order_status.sql, rpc/fn_discharge_join_tables.sql,
+--                rpc/set_pending_order_status.sql, rpc/switch_step.sql, rpc/fn_discharge_join_tables.sql,
 --                rpc/delete_customer_account.sql
 -- RULES:
 --   RLS: staff read it only with online_orders, the owner always (DELIVERY READ RULE, 0053). Why: a delivery
