@@ -35,9 +35,12 @@ BEGIN
   IF NOT r.is_discharged OR p_amount IS NULL OR p_amount <= 0 OR p_amount > r.final_total THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'refund_bill is for a closed bill, at most its total; an open bill gets a discount', 'reservation', p_id_reservation);
   END IF;
+  -- CLOSED BILL RULE: one of the two corrections allowed to change a closed bill (trg_reservation_discount_guard)
+  PERFORM pg_catalog.set_config('app.bill_correction', 'on', true);
   INSERT INTO public.reservation_discount (id_business, id_reservation, id_staff, type, value)
   VALUES (l.o_id_business, p_id_reservation, l.o_id_staff, 'amount', (r.total - r.final_total) + p_amount)
   ON CONFLICT (id_business, id_reservation) DO UPDATE SET type = 'amount', value = EXCLUDED.value, id_staff = EXCLUDED.id_staff;
+  PERFORM pg_catalog.set_config('app.bill_correction', 'off', true);
   v_back := public.fn_money_back(l.o_id_business, l.o_id_staff, p_id_reservation, p_amount, p_refund_way, p_note);
   PERFORM public.fn_log(l.o_id_business, 'reservation', p_id_reservation, 'update', pg_catalog.jsonb_build_object(
     'refund_bill', p_amount, 'money_back', v_back, 'note', p_note), l.o_id_staff, NULL);

@@ -8,7 +8,8 @@
 -- OUTPUT:    {"id_reservation_order": the line}
 -- TABLES:    reservation (lock), reservation_order (update), log (insert)
 -- LOCKS:     business lock and staff row; the bill FOR UPDATE; the line by compare-and-set (… AND is_deleted = false)
--- CHECKS:    permission 'cancel_order_line'; the line is in this business (NOT_FOUND) and still active
+-- CHECKS:    permission 'cancel_order_line'; the line is in this business (NOT_FOUND), its bill open (BILL_CLOSED, CLOSED
+--            BILL RULE) and the line still active
 --            (LINE_ALREADY_CANCELLED); a split child is refused (SPLIT_CHILD, by trigger)
 -- CALLED BY: bill screen, cancel_online_order, return_items
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -21,14 +22,19 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_bill bigint;
+DECLARE l record; v_bill bigint; v_closed boolean;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('cancel_order_line');
   SELECT id_reservation INTO v_bill FROM public.reservation_order WHERE id_business = l.o_id_business AND id = p_id_reservation_order;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('order line %s not found', p_id_reservation_order), 'reservation_order', p_id_reservation_order);
   END IF;
-  PERFORM 1 FROM public.reservation WHERE id_business = l.o_id_business AND id = v_bill FOR UPDATE;
+  SELECT is_discharged INTO v_closed FROM public.reservation WHERE id_business = l.o_id_business AND id = v_bill FOR UPDATE;
+  -- CLOSED BILL RULE (0089): a closed bill never changes; an item comes back only through return_items. Checked here
+  -- too, not only by the balance check: a free line, or a bill at 0, would keep the total and slip through.
+  IF v_closed THEN
+    PERFORM public.fn_raise('BILL_CLOSED', pg_catalog.format('bill %s is closed: return the item instead', v_bill), 'reservation_order', p_id_reservation_order);
+  END IF;
   UPDATE public.reservation_order
      SET is_deleted = true, is_wasted = COALESCE(p_is_wasted, false), deleted_by_staff = l.o_id_staff, updated_at = pg_catalog.now()
    WHERE id_business = l.o_id_business AND id = p_id_reservation_order AND is_deleted = false;

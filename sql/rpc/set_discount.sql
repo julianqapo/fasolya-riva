@@ -10,7 +10,8 @@
 -- TABLES:    reservation or invoice (lock), reservation_discount or invoice_discount (upsert), log
 -- LOCKS:     business lock and staff row; the bill or the invoice FOR UPDATE; the one-discount UNIQUE rule
 -- CHECKS:    one target (INVALID_VALUE); it is in this business (NOT_FOUND); value > 0 (NEGATIVE_VALUE), a
---            percent at most 100 (INVALID_VALUE); an invoice not overpaid after it (OVERPAY)
+--            percent at most 100 (INVALID_VALUE); a bill still open (BILL_CLOSED, CLOSED BILL RULE); an invoice not
+--            overpaid after it (OVERPAY)
 -- CALLED BY: bill and invoice screens
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -22,7 +23,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_id bigint; v_paid bigint; v_final bigint;
+DECLARE l record; v_id bigint; v_paid bigint; v_final bigint; v_closed boolean;
 BEGIN
   IF (p_id_reservation IS NULL) = (p_id_invoice IS NULL) OR p_type IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'give exactly one bill or invoice, and a type', NULL, NULL);
@@ -35,9 +36,12 @@ BEGIN
     PERFORM public.fn_raise('INVALID_VALUE', 'a percent discount is 1 to 100', NULL, NULL);
   END IF;
   IF p_id_reservation IS NOT NULL THEN
-    PERFORM 1 FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation FOR UPDATE;
+    SELECT is_discharged INTO v_closed FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation FOR UPDATE;
     IF NOT FOUND THEN
       PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('bill %s not found', p_id_reservation), 'reservation', p_id_reservation);
+    END IF;
+    IF v_closed THEN   -- CLOSED BILL RULE (0089): a bill at 0 would keep its total and slip past the balance check
+      PERFORM public.fn_raise('BILL_CLOSED', 'a closed bill''s discount changes only through refund_bill', 'reservation', p_id_reservation);
     END IF;
     INSERT INTO public.reservation_discount (id_business, id_reservation, id_staff, type, value)
     VALUES (l.o_id_business, p_id_reservation, l.o_id_staff, p_type, p_value)

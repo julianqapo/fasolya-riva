@@ -299,5 +299,45 @@ SELECT pg_temp.pay(:k12u, 2000, 5001, 'cash');
 SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k12u), 'K12 allowed: dollars paid in cash, dinars back in cash');
 SELECT is(atk.drift(), '', 'K12 every cache still matches its rows');
 
+-- I09 CLOSED BILL RULE (0089): a closed bill never changes, also when its total would not move (a free line, 100% off,
+-- refunded to 0). Each refusal fails on the code before 0089, where the stock came back and the bill changed.
+CREATE FUNCTION pg_temp.i09_bill(p_product bigint) RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE v bigint;
+BEGIN
+  v := (atk.val(atk.staff(901, 5001), $q$SELECT public.open_bill(NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
+  PERFORM atk.val(atk.staff(901, 5001), format('SELECT public.place_order_line(gen_random_uuid(), %s, %s, 1)', v, p_product));
+  RETURN v;
+END $$;
+CREATE FUNCTION pg_temp.i09_line(p_bill bigint, p_product bigint) RETURNS bigint LANGUAGE sql AS
+  $$ SELECT id FROM public.reservation_order WHERE id_business = 901 AND id_reservation = p_bill AND id_product = p_product
+       AND parent_order_id IS NULL AND NOT is_deleted ORDER BY id LIMIT 1 $$;
+-- a comped bill: one cola at 100% off, closed at 0
+SELECT pg_temp.i09_bill(5000) AS i09a \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.set_discount(%s, NULL, 'percent', 100)$$, :i09a), 'I09 setup: 100% off');
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :i09a), 'I09 setup: closed at 0');
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.cancel_order_line(%s, false)', pg_temp.i09_line(:i09a, 5000)), 'BILL_CLOSED',
+  'I09 the waiter cancels the comped cola after closing (put back)');
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.cancel_order_line(%s, true)', pg_temp.i09_line(:i09a, 5000)), 'BILL_CLOSED',
+  'I09 or as wasted');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.set_discount(%s, NULL, 'amount', 777)$$, :i09a), 'BILL_CLOSED',
+  'I09 the comped bill''s discount is rewritten after closing');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.return_items(gen_random_uuid(), %s, '[{"id_reservation_order": %s, "quantity": 1}]',
+  true, 'cash', 'unopened, back to the fridge')$$, :i09a, pg_temp.i09_line(:i09a, 5000)), 'I09 allowed: the cola really comes back through return_items');
+-- a complaint refunds the whole bill (refund_bill may change a closed bill); its cola still cannot be put back by a cancel
+SELECT pg_temp.i09_bill(5000) AS i09b \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 1500, 5000, 'cash')$$, :i09b), 'I09 setup: paid and closed');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.refund_bill(gen_random_uuid(), %s, 1500, 'cash', 'warm')$$, :i09b),
+  'I09 allowed: a full complaint refund still changes the closed bill''s discount');
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.cancel_order_line(%s, false)', pg_temp.i09_line(:i09b, 5000)), 'BILL_CLOSED',
+  'I09 the refunded bill''s cola is put back by a cancel');
+-- an ordinary paid bill with a free cola (price 0): the free line cannot be cancelled after closing
+SELECT atk.allowed(atk.owner(901), 'SELECT public.set_product_price(5000, 0)', 'I09 setup: the cola is free today');
+SELECT pg_temp.i09_bill(5001) AS i09c \gset
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5000, 1)', :i09c), 'I09 setup: a free cola with the dish');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 15000, 5000, 'cash')$$, :i09c), 'I09 setup: paid and closed');
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.cancel_order_line(%s, false)', pg_temp.i09_line(:i09c, 5000)), 'BILL_CLOSED',
+  'I09 the free cola is cancelled after closing');
+SELECT is(atk.drift(), '', 'I09 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

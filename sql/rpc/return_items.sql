@@ -46,6 +46,8 @@ BEGIN
   IF p_items IS NULL OR pg_catalog.jsonb_typeof(p_items) <> 'array' OR pg_catalog.jsonb_array_length(p_items) = 0 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose the items that come back', 'reservation', p_id_reservation);
   END IF;
+  -- CLOSED BILL RULE: one of the two corrections allowed to change a closed bill (its line and discount guards)
+  PERFORM pg_catalog.set_config('app.bill_correction', 'on', true);
   FOR it IN SELECT * FROM pg_catalog.jsonb_array_elements(p_items) LOOP
     v_line := (it ->> 'id_reservation_order')::bigint;
     v_qty := (it ->> 'quantity')::numeric;
@@ -99,6 +101,7 @@ BEGIN
       SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation;
     END IF;
   END IF;
+  PERFORM pg_catalog.set_config('app.bill_correction', 'off', true);
   v_back := public.fn_money_back(l.o_id_business, l.o_id_staff, p_id_reservation, GREATEST(r.paid - r.final_total, 0), p_refund_way, p_note);
   PERFORM public.fn_log(l.o_id_business, 'reservation', p_id_reservation, 'update', pg_catalog.jsonb_build_object(
     'return_items', p_items, 'back_to_stock', p_back_to_stock, 'money_back', v_back, 'note', p_note)

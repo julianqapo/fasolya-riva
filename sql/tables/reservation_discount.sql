@@ -31,10 +31,13 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_reservation_discount_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_reservation_discount_recompute  AFTER INSERT OR UPDATE OR DELETE → triggers/fn_reservation_recompute_discount.sql
+--   trg_reservation_discount_guard  BEFORE INSERT OR UPDATE OR DELETE → triggers/fn_reservation_discount_guard.sql (a
+--                               closed bill's discount changes only through refund_bill or return_items, CLOSED BILL RULE)
 -- FUNCTIONS:     rpc/set_discount.sql, rpc/remove_discount.sql, rpc/refund_bill.sql, rpc/return_items.sql
 -- RULES:
---   May be hard-deleted only while the bill is open (SOFT-DELETE RULE); on a closed bill the
---     change fails the balance check.
+--   May be hard-deleted only while the bill is open (SOFT-DELETE RULE). On a closed bill it is
+--     written only by refund_bill and return_items (CLOSED BILL RULE, trg_reservation_discount_guard);
+--     the balance check alone missed a change that keeps the total (a bill at 0).
 --   PRIMARY KEY (id_business, id)
 --   UNIQUE (id_business, id_reservation)          # only one discount per reservation
 --   CHECK (type = 'amount' OR (type = 'percent' AND value BETWEEN 1 AND 100))

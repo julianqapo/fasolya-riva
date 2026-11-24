@@ -3831,6 +3831,20 @@ fn_reservation_set_is_paid).
   - A single change on a closed bill (a refund, a cancelled payment, a cancelled line, a new
     or removed discount) leaves it unbalanced, so the whole action fails with BILL_CLOSED, as
     before. New items never go on a closed bill: place_order_line refuses them (BILL_CLOSED).
+  - CLOSED BILL RULE (closed decision, owner, 2026-11-24): a closed bill's lines are cancelled,
+    and its discount added, changed or removed, ONLY by the two corrections made for it:
+    return_items (an item really comes back) and refund_bill (money back for a complaint). They
+    turn on the transaction flag app.bill_correction for that step; cancel_order_line,
+    set_discount and remove_discount refuse a closed bill themselves (BILL_CLOSED), and the
+    tables refuse it too (fn_reservation_order_soft_delete, trg_reservation_discount_guard),
+    whichever function tries.
+    Why: the balance check above only catches a change that moves the total. A free line
+    (price 0), a bill at 100% off, or a bill refunded to 0 keeps its total, so such a change
+    went through. Example: Riva comps a table's 3 beers (100% off) and closes the bill at 0;
+    the next day a waiter cancels the beers with "put back": stock goes up by 3 beers that
+    were drunk, they vanish from that day's sales, and the nightly check sees nothing wrong
+    because the rows still add up. Now the cancel is refused; if a beer really comes back
+    unopened, return_items takes it back.
   - A correction changes both sides in the same call, so the bill ends balanced and the
     correction is saved. The correction functions are the only ways to change a closed bill:
     correct_transaction, write_off_debt, return_items and refund_bill (WRITE-FLOW RULE). A

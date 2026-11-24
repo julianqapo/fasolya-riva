@@ -144,6 +144,7 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_reservation_order_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_reservation_order_soft_delete     BEFORE UPDATE (cancel) → triggers/fn_reservation_order_soft_delete.sql
+--                                         (a closed bill's line only through return_items, CLOSED BILL RULE)
 --   trg_reservation_order_block_undelete  BEFORE UPDATE → triggers/fn_reservation_order_block_undelete.sql
 --   trg_reservation_order_lock_fields     BEFORE UPDATE → triggers/fn_reservation_order_lock_fields.sql
 --   trg_reservation_order_block_delete    BEFORE DELETE → triggers/fn_reservation_order_block_delete.sql

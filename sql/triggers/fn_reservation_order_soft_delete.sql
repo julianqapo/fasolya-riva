@@ -1,7 +1,8 @@
 -- fn_reservation_order_soft_delete() RETURNS trigger
 --
 -- RUNS ON:  both
--- PURPOSE:  Cancelling a line (is_deleted false → true): locks the bill, refuses a split child cancelled on
+-- PURPOSE:  Cancelling a line (is_deleted false → true): locks the bill, refuses a line of a closed bill unless
+--           return_items is running (CLOSED BILL RULE, flag app.bill_correction), refuses a split child cancelled on
 --           its own, cancels a parent's children first, reverses the line's sold movements so the stock
 --           goes back, and for a wasted line records the same quantity as damaged on the same batch
 --           (WASTED LINE RULE). Stamps deleted_at.
@@ -10,7 +11,7 @@
 --           WHEN (OLD.is_deleted = false AND NEW.is_deleted = true)
 -- TABLES:   reservation (lock), reservation_order (update children), product_finish_movement (read, insert)
 -- LOCKS:    the bill row FOR UPDATE first (bill → batch → product); the movements lock their batches
--- ERRORS:   SPLIT_CHILD.
+-- ERRORS:   BILL_CLOSED, SPLIT_CHILD.
 
 CREATE FUNCTION public.fn_reservation_order_soft_delete()
 RETURNS trigger
@@ -18,9 +19,15 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE m record;
+DECLARE m record; v_closed boolean;
 BEGIN
-  PERFORM 1 FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+  SELECT is_discharged INTO v_closed FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
+  -- CLOSED BILL RULE (DATABASE IS THE GATE RULE): a line of a closed bill is cancelled only by return_items, whichever
+  -- function tries. The balance check alone misses a free line or a bill at 0, whose total does not move.
+  IF v_closed AND COALESCE(pg_catalog.current_setting('app.bill_correction', true), '') <> 'on' THEN
+    PERFORM public.fn_raise('BILL_CLOSED', pg_catalog.format('bill %s.%s is closed: its lines come back only through return_items',
+      NEW.id_business, NEW.id_reservation), 'reservation_order', NEW.id);
+  END IF;
   IF NEW.parent_order_id IS NOT NULL AND pg_catalog.pg_trigger_depth() = 1 THEN
     PERFORM public.fn_raise('SPLIT_CHILD',
       pg_catalog.format('cannot cancel split child %s.%s on its own; cancel line %s', NEW.id_business, NEW.id, NEW.parent_order_id),

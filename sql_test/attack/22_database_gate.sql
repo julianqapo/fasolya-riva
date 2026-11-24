@@ -187,6 +187,18 @@ SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.get_menu(999999)', 'NOT_FO
 SELECT atk.allowed(atk.cust(atk.c(1)), 'SELECT public.get_menu(902)', 'T24 allowed: an open business''s menu');
 SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_order_pending (id_business, order_group, order_type, id_product, quantity, id_customer)
   VALUES (904, gen_random_uuid(), 'takeaway', 5001, 1, %L)$$, atk.c(3))), 'BUSINESS_CLOSED', 'T24 an app order written straight in for the closed hotel');
+-- T25 (0089, CLOSED BILL RULE): a closed bill's lines and discount are refused straight in the tables too. The shop's
+-- bill 5000 is closed at 0 (100% off), so the balance check alone would let every one of these through.
+SELECT atk.allowed(atk.staff(903, 5003), $$SELECT public.set_discount(5000, NULL, 'percent', 100)$$, 'T25 setup: 100% off');
+SELECT atk.allowed(atk.staff(903, 5003), 'SELECT public.close_bill(gen_random_uuid(), 5000)', 'T25 setup: closed at 0');
+SELECT is(pg_temp.direct($$UPDATE public.reservation_order SET is_deleted = true WHERE id_business = 903 AND id_reservation = 5000 AND parent_order_id IS NULL$$),
+  'BILL_CLOSED', 'T25 a closed bill''s line cancelled straight in the table');
+SELECT is(pg_temp.direct($$UPDATE public.reservation_discount SET value = 50 WHERE id_business = 903 AND id_reservation = 5000$$),
+  'BILL_CLOSED', 'T25 a closed bill''s discount changed straight in the table');
+SELECT is(pg_temp.direct($$DELETE FROM public.reservation_discount WHERE id_business = 903 AND id_reservation = 5000$$),
+  'BILL_CLOSED', 'T25 a closed bill''s discount removed straight in the table');
+SELECT is(pg_temp.direct($$INSERT INTO public.reservation_discount (id_business, id_reservation, id_staff, type, value) VALUES (903, 5001, 5003, 'amount', 100)$$),
+  'saved', 'T25 allowed: a discount on an open bill');
 
 SELECT * FROM finish();
 ROLLBACK;
