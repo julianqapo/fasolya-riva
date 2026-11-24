@@ -165,13 +165,14 @@ WRITE-FLOW RULE:
          PASSWORD HASH RULE (closed decision): on Staff the login roles get SELECT only on a
          list of columns that leaves out password_hash (REVOKE SELECT ON staff, then GRANT
          SELECT (id, id_business, username, ...) ON staff), so no login can ever read a hash.
-         Only the roles that check or set a password read it: the local server's own login
-         check (LOCAL LOGIN RULE) and the functions that set or change a password.
+         Only functions read it: check_staff_password (the one login check, called by the
+         login servers' role fasolya_login, LOGIN TRY LIMIT RULE) and the functions that set or
+         change a password. No login server needs a database role that reads the hash itself.
          A column added to Staff later is added to that SELECT list in the same migration
          (a column grant does not cover new columns). The apps name the Staff columns they
          read; "select=*" is refused.
          Why: the hash cannot be turned back into the password, but it can be guessed offline
-         as often as one likes, and POS passwords are short PINs. Example: Omar, a waiter,
+         as often as one likes, and people choose easy passwords. Example: Omar, a waiter,
          reads the owner's row with GET /rest/v1/staff?select=username,password_hash, tries
          all 1,000,000 six-digit PINs on his laptop in under an hour, and logs in as the owner
          with every permission; every refund he makes shows the owner's name. A row-level
@@ -223,11 +224,13 @@ WRITE-FLOW RULE:
     1. Every table that belongs to a business has an id_business column. The ONE list of
        tables without one (scripts/check-consistency.py reads the next line and refuses any
        other sql/tables/ file that has no id_business column):
-         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription
+         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription, login_attempt
        business_type and access_list are fixed lists shared by every business; Business is
        the business itself; the four customer tables belong to the customer's own account,
        not to a business; schema_migration is the server's own list of migrations it ran;
-       customer_push_subscription belongs to the customer's account.
+       customer_push_subscription belongs to the customer's account; login_attempt is saved
+       before anyone is logged in, often for a link name no business has, and the address
+       limit counts tries against every business together (LOGIN TRY LIMIT RULE).
     2. Every link between two business tables is a two-column foreign key:
        (id_business, id_<table>) REFERENCES <table>(id_business, id). The database itself then
        refuses a row of business A that points to a row of business B, even when a function
@@ -672,7 +675,8 @@ WRITE-FLOW RULE:
     add_staff(username, password, theme_id) / update_staff(id_staff, username, password,
               is_active, is_deleted)
                               → create or change a staff member of the login's business; the
-                                password is stored only as password_hash (bcrypt). Never takes
+                                password is stored only as password_hash (bcrypt), and only a
+                                strong one (STAFF PASSWORD RULE, WEAK_PASSWORD). Never takes
                                 is_admin; the owner's row cannot be suspended or removed
                                 (OWNER ROW RULE, ADMIN_LOCKED). Staff always log in through the
                                 server with slug + username + password, in both modes, never
@@ -1483,6 +1487,58 @@ their email, business.email changes, and only after the new inbox is proven:
   inbox. Why the code is Supabase's: the database cannot send email, and a code that passed through the app would
   prove nothing.
 
+LOGIN TRY LIMIT RULE (closed decision, 2026-11-23): every staff and owner POS login (link name + username + password)
+is checked by ONE database function, check_staff_password, on both servers. The login server (the staff app's server on
+the cloud, the local server on the shop's network) calls it as the role fasolya_login with what the person typed and the
+address of the device; on success it signs the person's token. fasolya_login may call nothing else and read no table;
+the login servers' own database logins are made members of it at setup (their passwords are never in a migration).
+  1. Every wrong try is saved in login_attempt: the address, the link name and the username typed (lowercased), and the
+     time. Never the password, right or wrong.
+  2. An address with 5 wrong tries for the same link name + username in the last 15 minutes is refused for that login
+     (LOGIN_BLOCKED, with the time it may try again), even with the right password. An address with 20 wrong tries
+     in the last 15 minutes, for any usernames and businesses, is refused for every login. Tries while blocked are not
+     saved. So one address gets at most 5 guesses per login, and 20 in all, in any 15 minutes.
+  3. The person on another address is never affected: the count is per address, never per username. Two waiters on
+     the same Wi-Fi share an address, so the first limit is per username: one waiter mistyping does not stop the
+     other.
+  4. A correct login deletes that address's wrong tries for that login. Rows older than 24 hours are deleted every
+     night (cleanup_login_attempts, run_daily_jobs).
+  5. The answer is the same WRONG_LOGIN for a wrong password, a username or a business that does not exist, and a
+     removed member, and bcrypt runs every time, so neither the answer nor its timing tells whether a username exists.
+     The right password at a closed business answers BUSINESS_CLOSED; for a suspended member, STAFF_INACTIVE.
+  6. The address must be the one the login server saw: on the cloud, read from its hosting proxy's own header, never
+     from a header the browser can send; on the local server, the tablet's address on the shop's network. That is why
+     only fasolya_login may call the function: a login could send any address.
+  Why: a short password with no try limit can be guessed from the internet in minutes. Example: Omar sees Riva's link
+  name in her customer link, guesses her username "riva", and tries all 10,000 four-digit PINs on
+  restaurant.fasolya.com; with the owner's POS login he adds himself as staff with every permission. Now his address
+  is stopped after 5 wrong tries, while Riva logs in from her own phone as usual. Limit: someone with many addresses
+  (a botnet) gets 5 guesses per address; the STAFF PASSWORD RULE makes that far too few, and the OWNER REAUTH RULE
+  keeps the actions that cannot be undone out of a POS login's reach.
+
+STAFF PASSWORD RULE (closed decision, 2026-11-23): every staff and owner POS password has 8 characters or more (at most
+72 bytes: bcrypt ignores the rest), with at least one letter in any language, one number and one special character.
+add_staff and update_staff (and set_owner_pos_login through it) check it with fn_check_password before hashing;
+anything else is refused with WEAK_PASSWORD and nothing is saved. Numbers: 0-9 and the Arabic-Indic and Persian /
+Kurdish digits. Special: the ASCII symbols and the Arabic ، ؛ ؟ ٪ ٫ ٬ ۔. Letter: any other character that is not a
+space or a control character, so Arabic, Kurdish, Syriac and English letters all count (owner's decision: no capital
+letter is required, so people can use any language). The classes are written by code point, so every server answers
+the same whatever its language setting. No business uses the app yet, so there are no old weak passwords to replace.
+  Why: a 4-character password is guessed in minutes. Example: "1234" or "riva" are refused; "Riva#2026", "ريڤا#2026"
+  and "ܪܝܒܐ!123" are accepted.
+
+OWNER REAUTH RULE (closed decision, 2026-11-23): on the cloud, the owner's actions that cannot be undone or that hand
+the business to someone else need the owner's own email login (Supabase Auth) with the password typed again in the last
+10 minutes: close_business, approve_local_server, request_mode_switch, go_back_to_cloud, and request_email_change
+(OWNER EMAIL CHANGE RULE). All five call fn_owner_reauth right after the owner check; it reads the token's amr time,
+which a POS token never has (the login servers never add one), so the owner's POS login is refused with REAUTH_NEEDED.
+The other owner-only functions (staff, currencies, exchange rates, the owner's POS login) run on both servers and
+accept the POS login, because the local server has no email login. A guard test makes every new owner-only function
+either call fn_owner_reauth or be listed with its reason.
+  Why: the owner's POS login is reachable from the internet. Example: a waiter watches the owner type the POS password
+  on a tablet; at home he pairs his laptop as Riva's server (the real PC is switched off and its unsent sales are lost),
+  or closes the business for good. With this rule he would also need Riva's email password.
+
 OWNER ROW RULE (closed decision): the owner's Staff row is created by registration and no staff
 function can make anyone else the owner or take the owner out. (No manager role exists: only the
 owner and staff with permissions, owner's decision 2026-11-21.)
@@ -2187,6 +2243,9 @@ list WHERE EACH TABLE EXISTS is in [INDEX.md](INDEX.md).
 #############################################################################
 ERROR LAYERS RULE (closed decision):
 - Inside the database: ALWAYS RAISE. Functions and triggers never return an error object.
+  The one exception is check_staff_password (LOGIN TRY LIMIT RULE): it RETURNS
+  {"ok": false, "code": WRONG_LOGIN | LOGIN_BLOCKED | BUSINESS_CLOSED | STAFF_INACTIVE}, because a
+  raise would undo the saved wrong try, and the try limit would never count anything.
   When something is wrong they RAISE EXCEPTION with a clear message, so Postgres undoes the
   whole action (WRITE-FLOW RULE). On success a function may return its result (e.g. the new
   bill id).
@@ -2240,9 +2299,11 @@ ERROR LAYERS RULE (closed decision):
   an app customer who did not join that bill) and DEBT_NEEDS_INTERNET (hybrid: the bill's joins
   cannot be read from the cloud right now), both DEBT FROM JOIN RULE, EMAIL_NOT_VERIFIED
   (register_business: the login's email is not confirmed yet, BUSINESS REGISTRATION RULE),
-  LOGIN_AGAIN (an owner's login whose email is no longer business.email), REAUTH_NEEDED (request_email_change
-  without the password typed again in the last 10 minutes), CHANGE_NOT_PENDING (confirm_email_change on a request that
-  expired or was replaced), all three OWNER EMAIL CHANGE RULE,
+  LOGIN_AGAIN (an owner's login whose email is no longer business.email), CHANGE_NOT_PENDING (confirm_email_change on
+  a request that expired or was replaced), both OWNER EMAIL CHANGE RULE, REAUTH_NEEDED (closing the business, pairing a
+  server, switching modes or changing the email without the owner's email login with the password typed again in the
+  last 10 minutes, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
+  STAFF PASSWORD RULE),
   NO_PERMISSION (the staff
   member does not hold the permission the action needs, e.g. 'write_off_bill', WRITE-OFF
   PERMISSION RULE), NEGATIVE_VALUE (a price or
@@ -2354,6 +2415,11 @@ ERROR LAYERS RULE (closed decision):
                                one blocks the other. Why: the chat must not outlive the evening.
         customer_block         when the blocker unblocks, or when either person deletes their
                                account. Why safe: it is the customer's own setting.
+        login_attempt          rows older than 24 hours (the nightly cleanup), and one
+                               address's rows for one link name + username after a correct
+                               login from there (LOGIN TRY LIMIT RULE). Why safe: they are
+                               only a counter of wrong tries, and an IP address is personal
+                               data, so it is kept no longer than a block needs.
         customer_contact, customer_location
                                when the customer removes a saved phone / address, or deletes
                                their account (CUSTOMER ACCOUNT DELETION RULE). Why safe: orders

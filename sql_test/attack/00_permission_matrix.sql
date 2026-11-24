@@ -36,8 +36,10 @@ INSERT INTO gate (fn, g) VALUES
   ('set_order_status','online_orders'), ('cancel_online_order','online_orders'), ('approve_online_order_cloud','online_orders'),
   ('write_off_debt','corrections'), ('refund_bill','corrections'), ('return_items','corrections'), ('correct_transaction','corrections'),
   ('add_currency','owner'), ('update_currency','owner'), ('delete_currency','owner'), ('set_exchange_rate','owner'), ('add_staff','owner'),
-  ('update_staff','owner'), ('set_owner_pos_login','owner'), ('approve_local_server','owner'), ('request_mode_switch','owner'),
-  ('go_back_to_cloud','owner'), ('close_business','owner'), ('request_email_change','owner'),
+  ('update_staff','owner'), ('set_owner_pos_login','owner'),
+  -- OWNER REAUTH RULE (0062): the owner's email login with the password just typed; the owner's POS login is refused
+  ('approve_local_server','owner_email'), ('request_mode_switch','owner_email'), ('go_back_to_cloud','owner_email'),
+  ('close_business','owner_email'), ('request_email_change','owner_email'),
   ('confirm_email_change','email_proof'),   -- any login; only one proven for the request's new email gets past NOT_FOUND
   ('set_my_theme','any_staff'),
   ('save_push_subscription','staff_or_customer'), ('remove_push_subscription','staff_or_customer'),
@@ -78,7 +80,8 @@ INSERT INTO who VALUES
   ('staff_nobody',  atk.staff(901, 5002), '{}'),
   ('staff_waiter',  atk.staff(901, 5001), '{take_orders,cancel_order_line,take_payment}'),
   ('staff_all',     atk.staff(901, 5003), (SELECT array_agg(code) FROM public.access_list)),
-  ('owner',         atk.owner(901), NULL),
+  ('owner',         atk.owner(901), NULL),                 -- the owner's POS login (no email, no password time)
+  ('owner_email',   atk.owner_email(901), NULL),           -- the owner's email login, password typed just now
   ('suspended',     atk.staff(901, 5004), NULL),
   ('removed',       atk.staff(901, 5005), NULL),
   ('sync',          atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), NULL),
@@ -101,11 +104,12 @@ SELECT w.w, g.fn, g.g,
          WHEN w.w IN ('suspended', 'removed') AND g.g NOT IN ('customer', 'signup', 'sync', 'server', 'staff_or_customer') THEN 'STAFF_INACTIVE'
          WHEN w.w IN ('suspended', 'removed') AND g.g = 'staff_or_customer' THEN 'STAFF_INACTIVE'
          WHEN g.g = 'customer' THEN CASE WHEN w.w = 'customer' THEN 'pass' ELSE 'NO_PERMISSION' END
-         WHEN g.g = 'staff_or_customer' THEN CASE WHEN w.w IN ('customer', 'staff_nobody', 'staff_waiter', 'staff_all', 'owner') THEN 'pass' ELSE 'NO_PERMISSION' END
+         WHEN g.g = 'staff_or_customer' THEN CASE WHEN w.w IN ('customer', 'staff_nobody', 'staff_waiter', 'staff_all', 'owner', 'owner_email') THEN 'pass' ELSE 'NO_PERMISSION' END
          WHEN g.g = 'signup' THEN CASE WHEN w.w IN ('customer', 'sync', 'server', 'replaced_sync', 'forged_kind') THEN 'pass' ELSE 'NO_PERMISSION' END
          WHEN g.g = 'sync' THEN CASE w.w WHEN 'sync' THEN 'pass' WHEN 'replaced_sync' THEN 'SERVER_REPLACED' ELSE 'NO_PERMISSION' END
          WHEN g.g = 'server' THEN CASE WHEN w.w IN ('sync', 'server') THEN 'pass' WHEN w.w = 'replaced_sync' THEN 'SERVER_REPLACED' ELSE 'NO_PERMISSION' END
-         WHEN w.w = 'owner' THEN 'pass'
+         WHEN g.g = 'owner_email' THEN CASE w.w WHEN 'owner_email' THEN 'pass' WHEN 'owner' THEN 'REAUTH_NEEDED' ELSE 'NO_PERMISSION' END
+         WHEN w.w IN ('owner', 'owner_email') THEN 'pass'
          WHEN g.g = 'owner' THEN 'NO_PERMISSION'
          WHEN w.w IN ('staff_nobody', 'staff_waiter', 'staff_all') THEN
            CASE WHEN g.g = 'any_staff' OR g.g = ANY (w.perms) THEN 'pass' ELSE 'NO_PERMISSION' END
@@ -113,10 +117,10 @@ SELECT w.w, g.fn, g.g,
        END AS want
   FROM who w CROSS JOIN gate g;
 
--- one test per (function, login): 109 functions × 13 logins
+-- one test per (function, login): every granted function × 14 logins
 -- anon cannot even resolve the app's type names (42704) or functions (42501): both are refusals
 SELECT is(CASE WHEN w = 'anon' AND got = '42704' THEN '42501'
-               WHEN want = 'pass' AND got NOT IN ('NO_PERMISSION', '42501', 'STAFF_INACTIVE', 'SERVER_REPLACED') THEN 'pass' ELSE got END,
+               WHEN want = 'pass' AND got NOT IN ('NO_PERMISSION', '42501', 'STAFF_INACTIVE', 'SERVER_REPLACED', 'REAUTH_NEEDED') THEN 'pass' ELSE got END,
           want, format('C01 %s as %s (gate %s)', fn, w, g))
   FROM result ORDER BY fn, w;
 

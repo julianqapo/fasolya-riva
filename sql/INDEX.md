@@ -72,6 +72,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               REQUEST KEY RULE)
        - daily_job_run       (each server records which days it checked itself,
                               MISSED NIGHT RULE)
+       - login_attempt       (each server limits the logins it checks itself,
+                              LOGIN TRY LIMIT RULE)
 
   3. CLOUD ONLY — created only on the cloud. The local server has no such table:
        - Customer, customer_contact, customer_location   (customer accounts, phones and
@@ -208,6 +210,7 @@ says which ones it uses.
 - [system_error_log](tables/system_error_log.sql) — the developer's error log (no login can read it)
 - [daily_job_run](tables/daily_job_run.sql) — the last day the nightly check ran for a business on this server
 - [request_key](tables/request_key.sql) — the random key of each saved tap, so "Try again" never saves twice
+- [login_attempt](tables/login_attempt.sql) — one row per wrong POS login (address, link name, username, time), to block a guessing address only
 
 ### Cloud only
 
@@ -370,6 +373,10 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_reconcile_fix](rpc/fn_reconcile_fix.sql) — fixes one cached row under the business lock, with Log and developer alert
 - [make_monthly_snapshots](rpc/make_monthly_snapshots.sql) — makes every missing finished month's snapshot
 - [cleanup_request_keys](rpc/cleanup_request_keys.sql) — deletes request keys older than 2 days
+- [cleanup_login_attempts](rpc/cleanup_login_attempts.sql) — deletes wrong-login rows older than 24 hours (LOGIN TRY LIMIT RULE)
+- [check_staff_password](rpc/check_staff_password.sql) — the one staff and owner POS login check, called by the login servers as fasolya_login; blocks a guessing address, never the person elsewhere (LOGIN TRY LIMIT RULE)
+- [fn_check_password](rpc/fn_check_password.sql) — refuses a weak new password: 8+ characters, a letter in any language, a number, a special character (STAFF PASSWORD RULE)
+- [fn_owner_reauth](rpc/fn_owner_reauth.sql) — (cloud) the owner's email login with the password typed in the last 10 minutes, for the actions that cannot be undone (OWNER REAUTH RULE)
 - [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business (MISSED NIGHT RULE)
 - [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order)
 - [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows
@@ -520,3 +527,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0058_closed_business_read_by_nobody](migrations/0058_closed_business_read_by_nobody.sql) — both: staff and owner logins read nothing of a closed business
 - [0059_closed_business_server_read_by_nobody](migrations/0059_closed_business_server_read_by_nobody.sql) — cloud: a closed business's local server reads nothing
 - [0060_function_owners_read_the_login](migrations/0060_function_owners_read_the_login.sql) — cloud: the function-owner roles may read the login (auth.jwt, auth.uid) on Supabase
+- [0061_staff_login_try_limit](migrations/0061_staff_login_try_limit.sql) — both: fasolya_login, login_attempt, check_staff_password (LOGIN TRY LIMIT RULE); strong passwords only (STAFF PASSWORD RULE)
+- [0062_owner_actions_need_email_login](migrations/0062_owner_actions_need_email_login.sql) — cloud: closing, pairing a server and switching modes need the owner's email login with the password just typed (OWNER REAUTH RULE)

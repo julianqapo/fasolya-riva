@@ -8,12 +8,13 @@
 -- OUTPUT:    {...}
 -- TABLES:    business_sync, business (update), log (insert)
 -- LOCKS:     the business lock (fn_staff_login), then the rows
--- CHECKS:    owner only; a switch to hybrid in progress (INVALID_VALUE)
+-- CHECKS:    owner only, from the owner's email login with the password typed again in the last 10 minutes
+--            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); a switch to hybrid in progress (INVALID_VALUE)
 -- RECORD:    a Log row (0048)
 -- CALLED BY: settings (owner)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, REAUTH_NEEDED, INVALID_VALUE
 
 CREATE FUNCTION public.go_back_to_cloud()
 RETURNS jsonb
@@ -24,6 +25,7 @@ AS $$
 DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
+  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, password typed in the last 10 minutes
 
   UPDATE public.business_sync SET switch_requested_to = NULL, id_local_server = NULL, updated_at = pg_catalog.now()
    WHERE id_business = l.o_id_business AND switch_requested_to = 'hybrid';

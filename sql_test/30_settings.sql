@@ -4,8 +4,8 @@ SELECT id AS owner FROM public.staff WHERE id_business = 1 AND is_admin \gset
 SELECT test.login(1, :owner);
 SET ROLE authenticated;
 -- owner adds Karim and gives him take_payment and grant_permissions, not write_off_bill
-SELECT (public.add_staff('Karim', '1234') ->> 'id')::bigint AS karim \gset
-SELECT test.expect_error($$SELECT public.add_staff('karim', '9999')$$, 'USERNAME_TAKEN');
+SELECT (public.add_staff('Karim', 'Karim#2026') ->> 'id')::bigint AS karim \gset
+SELECT test.expect_error($$SELECT public.add_staff('karim', 'Karim#9999')$$, 'USERNAME_TAKEN');
 SELECT public.set_staff_permission(:karim, (SELECT id FROM public.access_list WHERE code = 'take_payment'), true);
 SELECT public.set_staff_permission(:karim, (SELECT id FROM public.access_list WHERE code = 'grant_permissions'), true);
 -- exchange rate typed on a USD base would be units_per_base; here base is IQD: 1 USD = 1,320
@@ -17,6 +17,44 @@ SELECT public.add_product_image(1000, true) ->> 'cloud_path' AS path \gset
 SELECT test.eq(:'path' LIKE '1/products/1000/%.webp', true, 'photo path in business 1''s folder');
 RESET ROLE;
 
+-- STAFF PASSWORD RULE (0061): 8+ characters, a letter in any language, a number and a special character
+SELECT test.login(1, :owner);
+SET ROLE authenticated;
+SELECT test.expect_error(format('SELECT public.add_staff(%L, %L)', 'weak' || n, p), 'WEAK_PASSWORD')
+  FROM unnest(ARRAY['1234', 'Ab#1234', 'abcdefgh', '12345678', 'abcd1234', 'abcd!@#$', '1234!@#$', '١٢٣٤٥٦٧!',
+                    repeat('ر', 40) || '1!']) WITH ORDINALITY x(p, n);
+SELECT test.expect_error(format('SELECT public.update_staff(%s, %L, %L, NULL, NULL)', :karim, 'karim', 'pass1234'), 'WEAK_PASSWORD');
+SELECT test.eq((SELECT count(*) FROM public.staff WHERE id_business = 1 AND username LIKE 'weak%'), 0::bigint, 'no weak password was saved');
+SELECT test.eq((public.add_staff('sara' || n, p) ->> 'id') IS NOT NULL, true, 'strong password accepted: ' || p)
+  FROM unnest(ARRAY['Riva#2026', 'ريڤا#2026', 'ܪܝܒܐ!123', 'رێڤا؟١٢٣٤', 'ali.2026 x', repeat('a', 69) || '1!']) WITH ORDINALITY x(p, n);
+RESET ROLE;
+
+-- LOGIN TRY LIMIT RULE (0061): the login server checks POS logins with check_staff_password as fasolya_login
+SET ROLE fasolya_login;
+SELECT test.eq(public.check_staff_password('riva', 'Karim', 'Karim#2026', '10.0.0.5') ->> 'id_staff', :'karim', 'right password: Karim logs in (capitals and spaces ignored in the names)');
+SELECT test.eq(public.check_staff_password('riva', 'karim', 'wrong#2026', '10.0.0.5') ->> 'code', 'WRONG_LOGIN', 'wrong password');
+SELECT test.eq(public.check_staff_password('adam', 'karim', 'Karim#2026', '10.0.0.5') ->> 'code', 'WRONG_LOGIN', 'Karim''s password at another business');
+SELECT test.eq(public.check_staff_password('nobody', 'ghost', 'x', '10.0.0.5') ->> 'code', 'WRONG_LOGIN', 'a business that does not exist: the same answer');
+SELECT public.check_staff_password('riva', 'karim', 'wrong' || n, '10.0.0.6') FROM generate_series(1, 5) n;
+SELECT test.eq(public.check_staff_password('riva', 'karim', 'Karim#2026', '10.0.0.6') ->> 'code', 'LOGIN_BLOCKED', '5 wrong tries: this address is blocked, even with the right password');
+SELECT test.eq(public.check_staff_password('riva', 'karim', 'Karim#2026', '10.0.0.7') ->> 'ok', 'true', 'Karim on his own device is not blocked');
+SELECT test.eq(public.check_staff_password('riva', 'waiter', 'x', '10.0.0.6') ->> 'code', 'WRONG_LOGIN', 'the blocked address may still try another username');
+RESET ROLE;
+UPDATE public.login_attempt SET failed_at = failed_at - interval '16 minutes' WHERE ip = '10.0.0.6';   -- time passes
+SET ROLE fasolya_login;
+SELECT test.eq(public.check_staff_password('riva', 'karim', 'Karim#2026', '10.0.0.6') ->> 'ok', 'true', 'after 15 minutes the address may log in again');
+RESET ROLE;
+SELECT test.eq((SELECT count(*) FROM public.login_attempt WHERE ip = '10.0.0.6' AND username = 'karim'), 0::bigint, 'a right login clears that address''s wrong tries for it');
+SELECT test.eq((SELECT count(*) FROM public.login_attempt WHERE ip = '10.0.0.6' AND username = 'waiter'), 1::bigint, '...and keeps the ones for other usernames');
+UPDATE public.login_attempt SET failed_at = now() - interval '25 hours';
+SELECT test.eq(public.cleanup_login_attempts() > 0, true, 'the nightly cleanup deletes rows older than 24 hours');
+SELECT test.eq((SELECT count(*) FROM public.login_attempt), 0::bigint, 'nothing older than 24 hours is kept');
+SELECT test.login(1, :owner);
+SET ROLE authenticated;
+SELECT test.expect_error($$SELECT public.check_staff_password('riva', 'karim', 'x', '1.2.3.4')$$, '42501');   -- a login can never call it
+SELECT test.expect_error($$SELECT ip FROM public.login_attempt$$, '42501');
+RESET ROLE;
+
 -- Karim (GRANT LIMIT RULE): may give what he holds, never more, never to himself something new
 SELECT test.login(1, :karim);
 SET ROLE authenticated;
@@ -25,7 +63,7 @@ SELECT test.expect_error($$SELECT public.set_staff_permission(1000, (SELECT id F
 SELECT test.expect_error($$SELECT public.set_staff_permission($$ || :karim || $$, (SELECT id FROM public.access_list WHERE code = 'write_off_bill'), true)$$, 'PERMISSION_NOT_HELD');
 SELECT test.expect_error($$SELECT public.set_staff_permission($$ || :owner || $$, (SELECT id FROM public.access_list WHERE code = 'take_payment'), false)$$, 'ADMIN_LOCKED');
 -- owner-only actions refused for staff, whatever they hold
-SELECT test.expect_error($$SELECT public.add_staff('omar', '1234')$$, 'NO_PERMISSION');
+SELECT test.expect_error($$SELECT public.add_staff('omar', 'Omar#2026')$$, 'NO_PERMISSION');
 SELECT test.expect_error($$SELECT public.update_staff($$ || :owner || $$, 'boss', NULL, false, false)$$, 'NO_PERMISSION');
 SELECT test.expect_error($$SELECT public.set_exchange_rate(1001, 1, 'base_per_unit')$$, 'NO_PERMISSION');
 SELECT test.expect_error($$SELECT public.create_product(gen_random_uuid(), 1000, '{"en":"x","ar":"x","syr":"x","ku":"x"}', 'piece', false)$$, 'NO_PERMISSION');
@@ -35,7 +73,7 @@ RESET ROLE;
 SELECT test.login(1, :owner);
 SET ROLE authenticated;
 SELECT public.update_staff(:karim, 'karim', NULL, false, false);
-SELECT test.expect_error($$SELECT public.update_staff($$ || :owner || $$, 'boss', '1234', false, false)$$, 'ADMIN_LOCKED');
+SELECT test.expect_error($$SELECT public.update_staff($$ || :owner || $$, 'boss', 'Boss#2026', false, false)$$, 'ADMIN_LOCKED');
 RESET ROLE;
 SELECT test.login(1, :karim);
 SET ROLE authenticated;

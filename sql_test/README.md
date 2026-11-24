@@ -36,6 +36,8 @@ direct table writes, anon, session flags, owners, search_path, ON DELETE rules, 
 `07_orders_and_payments.sql` (I, K); `08_bookings_and_deletion.sql` (J, L); `09_privacy.sql` (N);
 `10_modes_and_consistency.sql` mode switch, push batches, printing, a failure halfway (M, Q); `11_input_list.sql` the one list of every input of every function a login can call, with its kind; a new or renamed input fails until it is listed (F06, ATTACK TEST RULE); `17_sync_lock_guard.sql` a
 hybrid business's cloud copy is read-only, also when `app.origin` is empty (hosted Supabase); `18_sync_push.sql` a sync push
-is saved exactly as sent (no total counted twice) and no login can use the skip. Files 05–08 and 10 end with the nightly
+is saved exactly as sent (no total counted twice) and no login can use the skip. `19_staff_login.sql` the POS login check (LOGIN TRY LIMIT RULE: who may call it, a guessing
+address blocked, the person elsewhere not), weak passwords (STAFF PASSWORD RULE) and the owner's dangerous actions
+(OWNER REAUTH RULE). Files 05–08 and 10 end with the nightly
 check's own finder (`atk.drift()`): no stored total may differ from its rows. `attack/concurrency.sh`: eleven races between
 two real sessions, on a copy of `fasolya_test` that it makes and drops. Needs pgTAP installed in the local Postgres.

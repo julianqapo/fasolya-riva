@@ -12,6 +12,13 @@ CREATE FUNCTION test.login(p_id_business bigint, p_id_staff bigint) RETURNS void
   SELECT set_config('request.jwt.claims', json_build_object('id_business', p_id_business, 'id_staff', p_id_staff,
          'sub', gen_random_uuid())::text, false);
 $$;
+-- the owner's own Supabase login with the password typed again just now (OWNER REAUTH RULE)
+CREATE FUNCTION test.owner_email_login(p_id_business bigint) RETURNS void LANGUAGE sql AS $$
+  SELECT set_config('request.jwt.claims', json_build_object('id_business', p_id_business,
+         'id_staff', (SELECT id FROM public.staff WHERE id_business = p_id_business AND is_admin), 'sub', gen_random_uuid(),
+         'email', (SELECT email FROM public.business WHERE id = p_id_business),
+         'amr', json_build_array(json_build_object('method', 'password', 'timestamp', extract(epoch FROM now()))))::text, false);
+$$;
 CREATE FUNCTION test.customer(p_id uuid) RETURNS void LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims', json_build_object('sub', p_id, 'email', p_id || '@test.io')::text, false);
 $$;

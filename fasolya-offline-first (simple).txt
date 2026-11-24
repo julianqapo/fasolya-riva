@@ -144,12 +144,15 @@ MODE A — HYBRID (local server is source of truth)
       Business.email, but the local server runs plain PostgreSQL (no Supabase, no Supabase Auth), so it has no account for them. The
       downloaded Staff rows are the only logins the local server has; without
       an owner username nobody could log in to the new local server.
-    - The local server checks logins itself: find the Staff row by username
-      in this business (is_active = true, is_deleted = false), compare the
-      password with password_hash (bcrypt), then issue a token signed with the
+    - The local server checks logins itself: it calls check_staff_password
+      (link name, username, password, the tablet's address) as the role
+      fasolya_login, which finds the Staff row by username in this business
+      (is_active = true, is_deleted = false), compares the password with
+      password_hash (bcrypt) and counts wrong tries per address
+      (LOGIN TRY LIMIT RULE); then the server issues a token signed with the
       local server's own JWT secret that carries id_business and id_staff.
-      It reads the hash with its own database role, never as a staff login: no
-      login can read password_hash (PASSWORD HASH RULE).
+      Neither the server nor any login reads password_hash itself
+      (PASSWORD HASH RULE). Passwords follow the STAFF PASSWORD RULE.
       Why: RLS reads auth.jwt() ->> 'id_business', so the token must carry
       it. Staff created on the local server only ever exist there, so the
       cloud cannot check them.

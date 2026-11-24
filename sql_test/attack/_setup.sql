@@ -45,6 +45,10 @@ CREATE FUNCTION atk.staff(p_b bigint, p_s bigint) RETURNS jsonb LANGUAGE sql AS
   $$ SELECT jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated', 'id_business', p_b, 'id_staff', p_s) $$;
 CREATE FUNCTION atk.owner(p_b bigint) RETURNS jsonb LANGUAGE sql AS
   $$ SELECT atk.staff(p_b, (SELECT id FROM public.staff WHERE id_business = p_b AND is_admin)) $$;
+-- the owner's own Supabase login (business.email) with the password typed again p_age ago (OWNER REAUTH RULE)
+CREATE FUNCTION atk.owner_email(p_b bigint, p_age interval DEFAULT '0') RETURNS jsonb LANGUAGE sql AS
+  $$ SELECT atk.owner(p_b) || jsonb_build_object('email', (SELECT email FROM public.business WHERE id = p_b),
+       'amr', jsonb_build_array(jsonb_build_object('method', 'password', 'timestamp', extract(epoch FROM now() - p_age)))) $$;
 CREATE FUNCTION atk.cust(p_id uuid) RETURNS jsonb LANGUAGE sql AS
   $$ SELECT jsonb_build_object('sub', p_id, 'role', 'authenticated', 'email', p_id || '@atk.test') $$;
 CREATE FUNCTION atk.server(p_b bigint, p_kind text, p_server uuid) RETURNS jsonb LANGUAGE sql AS

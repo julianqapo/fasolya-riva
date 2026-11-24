@@ -7,12 +7,13 @@
 -- OUTPUT:    {"closed": true}
 -- TABLES:    business (update), log (insert)
 -- LOCKS:     the business lock (fn_staff_login), then the business row (one UPDATE)
--- CHECKS:    owner only; the business is in cloud mode (INVALID_VALUE)
+-- CHECKS:    owner only, from the owner's email login with the password typed again in the last 10 minutes
+--            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); the business is in cloud mode (INVALID_VALUE)
 -- RECORD:    a Log row (0048)
 -- CALLED BY: settings, after a warning
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, REAUTH_NEEDED, INVALID_VALUE
 
 CREATE FUNCTION public.close_business()
 RETURNS jsonb
@@ -23,6 +24,7 @@ AS $$
 DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
+  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, password typed in the last 10 minutes
 
   -- the record (0048), before closing: once closed_at is set every write of the business is refused
   IF EXISTS (SELECT 1 FROM public.business WHERE id = l.o_id_business AND closed_at IS NULL AND sync_type = 'cloud') THEN

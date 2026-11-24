@@ -1,0 +1,184 @@
+-- 0062_owner_actions_need_email_login
+--
+-- RUNS ON: cloud
+-- WHAT:    fn_owner_reauth: the owner's own Supabase login with the password typed again in the last 10 minutes.
+--          approve_local_server, close_business, request_mode_switch and go_back_to_cloud call it right after the owner
+--          check; request_email_change, which had the same check written inline, now calls it too (no change in what it
+--          accepts).
+-- WHY:     OWNER REAUTH RULE. The owner's POS login (username and password on the staff app) is reachable from the
+--          internet and counted as the owner, so whoever guessed or saw it could close the business for good, pair their
+--          own PC as the server (the real one is switched off and its unsent sales are lost) or switch modes. Example:
+--          a waiter watches the owner type the POS password on a tablet, and at home pairs his laptop as Riva's server.
+--          Now these four need the owner's email login with the password typed again, which a POS login never has.
+-- MATCHES: sql/rpc/fn_owner_reauth.sql, sql/rpc/approve_local_server.sql, sql/rpc/close_business.sql,
+--          sql/rpc/request_mode_switch.sql, sql/rpc/go_back_to_cloud.sql, sql/rpc/request_email_change.sql
+
+-- rpc/fn_owner_reauth.sql
+CREATE FUNCTION public.fn_owner_reauth()
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE v_auth_at double precision;
+BEGIN
+  SELECT pg_catalog.max((a ->> 'timestamp')::double precision) INTO v_auth_at
+    FROM pg_catalog.jsonb_array_elements(CASE WHEN pg_catalog.jsonb_typeof(auth.jwt() -> 'amr') = 'array' THEN auth.jwt() -> 'amr' ELSE '[]'::jsonb END) a
+   WHERE a ->> 'method' = 'password';
+  IF auth.uid() IS NULL OR v_auth_at IS NULL OR pg_catalog.to_timestamp(v_auth_at) < pg_catalog.now() - interval '10 minutes' THEN
+    PERFORM public.fn_raise('REAUTH_NEEDED', 'log in with your email and type your password again first', 'staff', NULL);
+  END IF;
+END
+$$;
+ALTER FUNCTION public.fn_owner_reauth() OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_owner_reauth() FROM PUBLIC;
+
+-- rpc/approve_local_server.sql
+CREATE OR REPLACE FUNCTION public.approve_local_server(p_id_local_server uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb; v_old_server uuid;
+BEGIN
+  SELECT * INTO l FROM public.fn_staff_login(NULL, true);
+  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, password typed in the last 10 minutes
+
+  IF p_id_local_server IS NULL THEN PERFORM public.fn_raise('INVALID_VALUE', 'which server?', NULL, NULL); END IF;
+  SELECT id_local_server INTO v_old_server FROM public.business_sync WHERE id_business = l.o_id_business FOR UPDATE;
+  UPDATE public.business_sync SET id_local_server = p_id_local_server, server_approved_at = pg_catalog.now(), updated_at = pg_catalog.now()
+   WHERE id_business = l.o_id_business;
+  -- the record (0048): a Log row where the cloud's Log takes writes (cloud mode); server_approved_at always
+  IF EXISTS (SELECT 1 FROM public.business WHERE id = l.o_id_business AND sync_type = 'cloud') THEN
+    PERFORM public.fn_log(l.o_id_business, 'business_sync', l.o_id_business, 'update',
+      pg_catalog.jsonb_build_object('id_local_server', pg_catalog.jsonb_build_object('old_value', v_old_server, 'new_value', p_id_local_server)), l.o_id_staff, NULL);
+  END IF;
+  RETURN pg_catalog.jsonb_build_object('id_local_server', p_id_local_server);
+END
+$$;
+ALTER FUNCTION public.approve_local_server(uuid) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.approve_local_server(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.approve_local_server(uuid) TO authenticated;
+
+-- rpc/close_business.sql
+CREATE OR REPLACE FUNCTION public.close_business()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
+BEGIN
+  SELECT * INTO l FROM public.fn_staff_login(NULL, true);
+  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, password typed in the last 10 minutes
+
+  -- the record (0048), before closing: once closed_at is set every write of the business is refused
+  IF EXISTS (SELECT 1 FROM public.business WHERE id = l.o_id_business AND closed_at IS NULL AND sync_type = 'cloud') THEN
+    PERFORM public.fn_log(l.o_id_business, 'business', l.o_id_business, 'update', pg_catalog.jsonb_build_object('closed', true), l.o_id_staff, NULL);
+  END IF;
+  UPDATE public.business SET closed_at = pg_catalog.now() WHERE id = l.o_id_business AND closed_at IS NULL AND sync_type = 'cloud';
+  IF NOT FOUND THEN PERFORM public.fn_raise('INVALID_VALUE', 'switch the business to cloud mode first', 'business', l.o_id_business); END IF;
+  RETURN pg_catalog.jsonb_build_object('closed', true);
+END
+$$;
+ALTER FUNCTION public.close_business() OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.close_business() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.close_business() TO authenticated;
+
+-- rpc/request_mode_switch.sql
+CREATE OR REPLACE FUNCTION public.request_mode_switch(p_to public.sync_type)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb; v_mode public.sync_type;
+BEGIN
+  SELECT * INTO l FROM public.fn_staff_login(NULL, true);
+  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, password typed in the last 10 minutes
+
+  SELECT sync_type INTO v_mode FROM public.business WHERE id = l.o_id_business;
+  IF p_to IS NULL OR p_to = v_mode THEN PERFORM public.fn_raise('INVALID_VALUE', 'the business is already in this mode', 'business', l.o_id_business); END IF;
+  IF p_to = 'hybrid' AND NOT EXISTS (SELECT 1 FROM public.staff WHERE id_business = l.o_id_business AND is_admin AND username IS NOT NULL) THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'set your POS username and password first', 'staff', l.o_id_staff);
+  END IF;
+  UPDATE public.business_sync SET switch_requested_to = p_to::text, switch_requested_at = pg_catalog.now(), updated_at = pg_catalog.now()
+   WHERE id_business = l.o_id_business;
+  -- the record (0048): a Log row in cloud mode (a request to hybrid); switch_requested_at always
+  IF v_mode = 'cloud' THEN
+    PERFORM public.fn_log(l.o_id_business, 'business_sync', l.o_id_business, 'update',
+      pg_catalog.jsonb_build_object('switch_requested_to', p_to), l.o_id_staff, NULL);
+  END IF;
+  RETURN pg_catalog.jsonb_build_object('switch_requested_to', p_to);
+END
+$$;
+ALTER FUNCTION public.request_mode_switch(public.sync_type) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.request_mode_switch(public.sync_type) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.request_mode_switch(public.sync_type) TO authenticated;
+
+-- rpc/go_back_to_cloud.sql
+CREATE OR REPLACE FUNCTION public.go_back_to_cloud()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
+BEGIN
+  SELECT * INTO l FROM public.fn_staff_login(NULL, true);
+  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, password typed in the last 10 minutes
+
+  UPDATE public.business_sync SET switch_requested_to = NULL, id_local_server = NULL, updated_at = pg_catalog.now()
+   WHERE id_business = l.o_id_business AND switch_requested_to = 'hybrid';
+  IF NOT FOUND THEN PERFORM public.fn_raise('INVALID_VALUE', 'no switch to hybrid is in progress', 'business_sync', l.o_id_business); END IF;
+  UPDATE public.business SET sync_type = 'cloud' WHERE id = l.o_id_business;
+  -- the record (0048): written after sync_type is 'cloud' again, so the cloud's Log takes it
+  PERFORM public.fn_log(l.o_id_business, 'business_sync', l.o_id_business, 'update',
+    pg_catalog.jsonb_build_object('sync_type', 'cloud', 'switch_cancelled', true), l.o_id_staff, NULL);
+  RETURN pg_catalog.jsonb_build_object('sync_type', 'cloud');
+END
+$$;
+ALTER FUNCTION public.go_back_to_cloud() OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.go_back_to_cloud() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.go_back_to_cloud() TO authenticated;
+
+-- rpc/request_email_change.sql
+CREATE OR REPLACE FUNCTION public.request_email_change(p_request_key uuid, p_new_email text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE l record; v_prev jsonb; v_id bigint; v_email text := pg_catalog.lower(pg_catalog.btrim(COALESCE(p_new_email, '')));
+  v_exp timestamptz;
+BEGIN
+  SELECT * INTO l FROM public.fn_staff_login(NULL, true);
+  -- the owner's own Supabase login with the password typed again just now (a POS login has no amr): someone holding
+  -- an unlocked phone cannot change the email (OWNER REAUTH RULE)
+  PERFORM public.fn_owner_reauth();
+  v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'request_email_change', pg_catalog.jsonb_build_object('e', pg_catalog.md5(v_email)));
+  IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+  IF pg_catalog.char_length(v_email) > 320 OR v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'type a valid email', 'business_email_change', NULL);
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.business WHERE id = l.o_id_business AND email = v_email) THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'this is already the business''s email', 'business', l.o_id_business);
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.business WHERE email = v_email) THEN
+    PERFORM public.fn_raise('EMAIL_TAKEN', 'this email is already registered', 'business', NULL);
+  END IF;
+  -- a newer request replaces the open one (compare-and-set), so only the newest can be confirmed
+  UPDATE public.business_email_change SET status = 'expired', updated_at = pg_catalog.now()
+   WHERE id_business = l.o_id_business AND status = 'pending';
+  v_exp := pg_catalog.now() + interval '1 hour';
+  INSERT INTO public.business_email_change (id_business, id_staff, new_email, expires_at)
+  VALUES (l.o_id_business, l.o_id_staff, v_email, v_exp) RETURNING id INTO v_id;
+  IF EXISTS (SELECT 1 FROM public.business WHERE id = l.o_id_business AND sync_type = 'cloud') THEN
+    PERFORM public.fn_log(l.o_id_business, 'business_email_change', v_id, 'insert', pg_catalog.jsonb_build_object('email_change', 'requested'), l.o_id_staff, NULL);
+  END IF;
+  RETURN public.fn_request_key_finish(l.o_id_business, p_request_key, pg_catalog.jsonb_build_object('id', v_id, 'expires_at', v_exp));
+END
+$$;
+ALTER FUNCTION public.request_email_change(uuid, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.request_email_change(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.request_email_change(uuid, text) TO authenticated;

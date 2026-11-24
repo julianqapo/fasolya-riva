@@ -31,7 +31,7 @@
 --   id_business    (bigint) the business
 --   -username (nullable only for the owner row until he sets one. Login is organization_slug + username. Required for every other staff.)
 --     Type: varchar(50).
---   -password_hash (nullable only when username is NULL. bcrypt. NEVER plaintext. NEVER readable by a login (PASSWORD HASH RULE). Used for POS login: the server compares the password with it, in both modes (LOCAL LOGIN RULE).)
+--   -password_hash (nullable only when username is NULL. bcrypt. NEVER plaintext. NEVER readable by a login (PASSWORD HASH RULE). Used for POS login: check_staff_password compares the password with it, in both modes (LOCAL LOGIN RULE, LOGIN TRY LIMIT RULE). Only a strong password is ever hashed (STAFF PASSWORD RULE).)
 --     Why keep password_hash in cloud mode: if the business later switches to hybrid,
 --     the local server checks logins against password_hash (LOCAL LOGIN RULE). If it
 --     were only in Supabase Auth, nobody could log in after the switch.

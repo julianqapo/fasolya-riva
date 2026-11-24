@@ -5,12 +5,13 @@
 --            hybrid businesses; cloud: cloud-mode businesses), not closed, and whose last checked day is before
 --            yesterday (its own time zone): the full recount (FULL RECOUNT RULE, in RUN ORDER: batches, products,
 --            bills, invoices, supplier summaries, customer debts, drawers), each fix in its own transaction, then the
---            missing monthly snapshots, then last_day = yesterday. Then old request keys are deleted. A run that fails
+--            missing monthly snapshots, then last_day = yesterday. Then old request keys and old wrong-login rows
+--            (LOGIN TRY LIMIT RULE) are deleted. A run that fails
 --            keeps last_day and is tried again next hour.
 -- INPUTS:    none
 -- OUTPUT:    none
 -- TABLES:    daily_job_run (insert, lock, update), and those of fn_reconcile_find / fn_reconcile_fix /
---            make_monthly_snapshots / cleanup_request_keys
+--            make_monthly_snapshots / cleanup_request_keys / cleanup_login_attempts
 -- LOCKS:     the business's daily_job_run row FOR UPDATE SKIP LOCKED (a second runner skips the business); each fix
 --            takes the business lock and its row lock in its own short transaction
 -- CHECKS:    none
@@ -48,6 +49,7 @@ BEGIN
     COMMIT;
   END LOOP;
   PERFORM public.cleanup_request_keys();
+  PERFORM public.cleanup_login_attempts();
   COMMIT;
 END
 $$;

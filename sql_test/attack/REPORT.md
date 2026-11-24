@@ -68,6 +68,8 @@ Fixed during this work (migrations 0031–0043, all applied to the dev project; 
 | 16 | Pairing a server, mode-switch requests, going back to cloud and closing the business left no record (round 2, G3) | Fixed (0047, 0048): Log row in cloud mode, timestamps on business_sync in every mode; guard test P10: every function that writes leaves a Log row or is listed with its reason |
 | 17 | Nothing changed business.email when the owner's email changed: the owner was locked out, and whoever later got the old address became the owner (round 2, G4) | Fixed (0049, 0050, OWNER EMAIL CHANGE RULE): a request with the password typed again, a code from the new inbox checked by Supabase, then business.email changes and old-email logins are refused at once; tests C18, guards: only confirm_email_change changes business.email, every staff login goes through the old-email check |
 
+| 18 | Round 3 (2026-11-23): the owner's POS login took a 4-character password, nothing limited wrong tries, it was reachable from the internet, and it could close the business, pair a server or switch modes | Fixed (0061, 0062): LOGIN TRY LIMIT RULE (check_staff_password, login_attempt: 5 wrong tries per address + login, 20 per address, in 15 minutes; the person on another address is not affected), STAFF PASSWORD RULE (8+ characters, a letter in any language, a number, a special character), OWNER REAUTH RULE (those actions need the owner's email login with the password just typed). Tests 19_staff_login.sql (S01–S08, with guards: fasolya_login can do nothing else, every function that saves a hash checks the password, every owner-only function asks for the email login or is listed), 30_settings.sql on both servers; the permission matrix has an owner_email login |
+
 Every test in the suite now passes; no TODO test is left.
 
 ## 3. Coverage
@@ -97,7 +99,10 @@ currency with an exchange rate counts as "in use"; a raw cast error for impossib
 - The service_role / secret key is in neither app bundle nor the local server.
 - Realtime channel authorization (postgres_changes follow RLS; broadcast and presence need `realtime.messages` policies).
 - The storage bucket's public flag and limits (#5).
-- The server's staff login (LOCAL LOGIN RULE): password check, token signing, and how it reaches the cloud in cloud mode.
+- The server's staff login (LOCAL LOGIN RULE): token signing and how it reaches the cloud in cloud mode. The password
+  check itself is now check_staff_password (tested here); outside the database: the login servers' database logins are
+  members of fasolya_login and nothing more, and the address they send is the one their hosting proxy saw (a
+  browser-sent X-Forwarded-For must not be trusted), LOGIN TRY LIMIT RULE point 6.
 - PostgREST max rows; statement_timeout (on dev: 8 s for `authenticated`, 3 s for `anon`, set by Supabase, not by a
   migration).
 - The local server's JWT shim and its RPC allow-list; the installer's roles and passwords.

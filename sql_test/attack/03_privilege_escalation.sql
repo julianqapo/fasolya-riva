@@ -28,7 +28,7 @@ SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.update_staff(%s, 
 
 -- C04: owner-only functions refuse staff that hold every permission
 SELECT atk.refused(atk.staff(901, 5003), f, 'NO_PERMISSION', 'C04 staff with every permission: ' || f) FROM unnest(ARRAY[
-  $$SELECT public.add_staff('evil', 'pass1234')$$,
+  $$SELECT public.add_staff('evil', 'Pass#1234')$$,
   $$SELECT public.update_staff(5002, NULL, NULL, false, NULL)$$,
   $$SELECT public.add_currency('EUR', 'E', 2)$$,
   $$SELECT public.update_currency(5001, NULL, NULL, NULL, false)$$,
@@ -36,12 +36,12 @@ SELECT atk.refused(atk.staff(901, 5003), f, 'NO_PERMISSION', 'C04 staff with eve
   $$SELECT public.set_exchange_rate(5001, 1, 'base_per_unit')$$,
   $$SELECT public.request_mode_switch('hybrid')$$,
   $$SELECT public.approve_local_server(gen_random_uuid())$$,
-  $$SELECT public.set_owner_pos_login('boss', 'pass1234')$$,
+  $$SELECT public.set_owner_pos_login('boss', 'Pass#1234')$$,
   $$SELECT public.close_business()$$]) f;
 
 -- C05: the owner cannot lock themself out or make a second owner
-SELECT atk.refused(atk.owner(901), format($$SELECT public.update_staff(%s, 'boss', 'pass1234', false, NULL)$$, :owner901), 'ADMIN_LOCKED', 'C05 the owner suspends themself');
-SELECT atk.refused(atk.owner(901), format($$SELECT public.update_staff(%s, 'boss', 'pass1234', NULL, true)$$, :owner901), 'ADMIN_LOCKED', 'C05 the owner removes themself');
+SELECT atk.refused(atk.owner(901), format($$SELECT public.update_staff(%s, 'boss', 'Pass#1234', false, NULL)$$, :owner901), 'ADMIN_LOCKED', 'C05 the owner suspends themself');
+SELECT atk.refused(atk.owner(901), format($$SELECT public.update_staff(%s, 'boss', 'Pass#1234', NULL, true)$$, :owner901), 'ADMIN_LOCKED', 'C05 the owner removes themself');
 SELECT atk.refused(atk.owner(901), format('SELECT public.set_staff_permission(%s, %s, false)', :owner901, :p_orders), 'ADMIN_LOCKED', 'C05 the owner drops their own permission');
 SELECT is(atk.run(atk.owner(901), 'UPDATE public.staff SET is_admin = true WHERE id_business = 901 AND id = 5003'), '42501',
   'C05 a second owner cannot be made by writing the table');

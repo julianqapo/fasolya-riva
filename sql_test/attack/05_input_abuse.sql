@@ -99,7 +99,7 @@ SELECT ok(atk.run(c, 'SELECT public.add_contact(''07700000001'')') <> 'ok', 'G03
   FROM unnest(ARRAY['{"role":"authenticated"}', '{"role":"authenticated","sub":""}', '{"role":"authenticated","sub":"not-a-uuid"}']::jsonb[]) c;
 
 -- G04: names
-SELECT ok(atk.run(atk.owner(901), format('SELECT public.add_staff(%L, ''pass1234'')', v)) <> 'ok', 'G04 username ' || left(v, 20) || ' refused')
+SELECT ok(atk.run(atk.owner(901), format('SELECT public.add_staff(%L, ''Pass#1234'')', v)) <> 'ok', 'G04 username ' || left(v, 20) || ' refused')
   FROM unnest(ARRAY['', '   ', 'ab', repeat('a', 51), 'Waiter', 'wai ter', 'وائل', 'waiter' || chr(8203), 'a@b']) v;
 SELECT ok(atk.run(atk.owner(901), format('SELECT public.create_supplier(gen_random_uuid(), %L, NULL)', v)) <> 'ok', 'G04 supplier name ' || quote_literal(left(v, 10)) || ' refused')
   FROM unnest(ARRAY['', '   ', NULL]) v;
@@ -145,14 +145,14 @@ SELECT ok(atk.run(atk.owner(901), format($$SELECT public.create_booking(gen_rand
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
 
 -- G20 (0057, LOOK-ALIKE NAME RULE): usernames and supplier emails differing only by capitals are refused. 901 has 'waiter'.
-SELECT atk.refused(atk.owner(901), $$SELECT public.add_staff('Waiter', 'pass1234')$$, 'USERNAME_TAKEN', 'G20 add "Waiter" next to "waiter"');
-SELECT atk.refused(atk.owner(901), $$SELECT public.add_staff('WAITER', 'pass1234')$$, 'USERNAME_TAKEN', 'G20 add "WAITER" next to "waiter"');
+SELECT atk.refused(atk.owner(901), $$SELECT public.add_staff('Waiter', 'Pass#1234')$$, 'USERNAME_TAKEN', 'G20 add "Waiter" next to "waiter"');
+SELECT atk.refused(atk.owner(901), $$SELECT public.add_staff('WAITER', 'Pass#1234')$$, 'USERNAME_TAKEN', 'G20 add "WAITER" next to "waiter"');
 SELECT atk.refused(atk.owner(901), $$SELECT public.update_staff(5002, 'WaItEr', NULL, true, false)$$, 'USERNAME_TAKEN', 'G20 rename "nobody" to "WaItEr"');
-SELECT atk.refused(atk.owner(901), $$SELECT public.set_owner_pos_login('Waiter', 'pass1234')$$, 'USERNAME_TAKEN', 'G20 the owner''s POS login as "Waiter"');
+SELECT atk.refused(atk.owner(901), $$SELECT public.set_owner_pos_login('Waiter', 'Pass#1234')$$, 'USERNAME_TAKEN', 'G20 the owner''s POS login as "Waiter"');
 SELECT atk.allowed(atk.owner(901), $$SELECT public.update_staff(5001, 'Waiter', NULL, true, false)$$, 'G20 allowed: the waiter''s own name with capitals');
 SELECT is((SELECT username FROM public.staff WHERE id_business = 901 AND id = 5001), 'waiter', 'G20 usernames are saved in lowercase');
-SELECT atk.allowed(atk.owner(902), $$SELECT public.add_staff('Ali', 'pass1234')$$, 'G20 setup: the clinic has "Ali"');
-SELECT atk.allowed(atk.owner(903), $$SELECT public.add_staff('ali', 'pass1234')$$, 'G20 allowed: another business''s "ali"');
+SELECT atk.allowed(atk.owner(902), $$SELECT public.add_staff('Ali', 'Pass#1234')$$, 'G20 setup: the clinic has "Ali"');
+SELECT atk.allowed(atk.owner(903), $$SELECT public.add_staff('ali', 'Pass#1234')$$, 'G20 allowed: another business''s "ali"');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.create_supplier(gen_random_uuid(), 'Noor', 'sales@noor.com')$$, 'G20 setup: a supplier with sales@noor.com');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.create_supplier(gen_random_uuid(), 'Noor again', 'Sales@Noor.COM')$$, 'EMAIL_TAKEN',
   'G20 the same supplier email with capitals');

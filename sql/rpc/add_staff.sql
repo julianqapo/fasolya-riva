@@ -4,16 +4,16 @@
 -- PURPOSE:   The owner adds a staff member with a POS login (slug + username + password). The password is stored only
 --            as a bcrypt hash; the server checks it at login (LOCAL LOGIN RULE: staff have no Supabase account).
 --            Never takes is_admin (OWNER ROW RULE).
--- INPUTS:    the username (lower-cased), the password (4 characters or more), an optional theme
+-- INPUTS:    the username (lower-cased), the password (STAFF PASSWORD RULE), an optional theme
 -- OUTPUT:    {"id": the row}
 -- TABLES:    staff (insert), log
 -- LOCKS:     business lock and staff row; the UNIQUE username rule
 -- CHECKS:    owner only; a valid username (INVALID_VALUE) not used in this business, capitals ignored (USERNAME_TAKEN,
---            LOOK-ALIKE NAME RULE); a password (INVALID_VALUE)
+--            LOOK-ALIKE NAME RULE); a password (INVALID_VALUE) strong enough (WEAK_PASSWORD, STAFF PASSWORD RULE)
 -- CALLED BY: staff page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, USERNAME_TAKEN
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, WEAK_PASSWORD, USERNAME_TAKEN
 
 CREATE FUNCTION public.add_staff(p_username text, p_password text, p_theme_id text DEFAULT NULL)
 RETURNS jsonb
@@ -28,10 +28,8 @@ BEGIN
   IF v_user !~ '^[a-z0-9._-]{3,50}$' THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a username is 3 to 50 letters, digits, dots, dashes or underscores', 'staff', NULL);
   END IF;
-  IF p_password IS NOT NULL AND pg_catalog.char_length(p_password) < 4 THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'a password has at least 4 characters', 'staff', NULL);
-  END IF;
   IF p_password IS NULL THEN PERFORM public.fn_raise('INVALID_VALUE', 'a password is needed', 'staff', NULL); END IF;
+  PERFORM public.fn_check_password(p_password);   -- STAFF PASSWORD RULE
   IF EXISTS (SELECT 1 FROM public.staff WHERE id_business = l.o_id_business AND pg_catalog.lower(username) = pg_catalog.lower(v_user)) THEN
     PERFORM public.fn_raise('USERNAME_TAKEN', 'this username is already used in this business', 'staff', NULL);
   END IF;

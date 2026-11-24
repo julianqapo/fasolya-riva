@@ -15,7 +15,7 @@ SELECT atk.val(atk.owner(901), $$SELECT public.create_product(gen_random_uuid(),
 SELECT atk.val(atk.owner(901), $$SELECT public.create_place(gen_random_uuid(), 77)$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.create_booking(gen_random_uuid(), 5000, now() + interval '3 days', 2, 'Omar', NULL)$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.find_or_create_business_customer('Lina', '07733333333')$$);
-SELECT atk.val(atk.owner(901), $$SELECT public.add_staff('cook', 'pass1234')$$);
+SELECT atk.val(atk.owner(901), $$SELECT public.add_staff('cook', 'Pass#1234')$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.add_currency('EUR', 'E', 2)$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"Bar","ar":"-","syr":"-","ku":"-"}')$$);
 SELECT atk.val(atk.owner(901), $$SELECT public.add_shortcut_order('no onion')$$);

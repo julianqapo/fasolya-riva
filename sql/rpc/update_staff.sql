@@ -9,12 +9,12 @@
 -- OUTPUT:    {"id": the row}
 -- TABLES:    staff (update), log
 -- LOCKS:     business lock and staff row; the changed row FOR UPDATE
--- CHECKS:    owner only; staff in this business (NOT_FOUND); valid username and password (INVALID_VALUE), username free
+-- CHECKS:    owner only; staff in this business (NOT_FOUND); valid username (INVALID_VALUE), a new password strong enough (WEAK_PASSWORD, STAFF PASSWORD RULE), username free
 --            (USERNAME_TAKEN, capitals ignored, LOOK-ALIKE NAME RULE); a removed person is never brought back (INVALID_VALUE); ADMIN_LOCKED (by trigger)
 -- CALLED BY: staff page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, USERNAME_TAKEN, ADMIN_LOCKED
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, WEAK_PASSWORD, USERNAME_TAKEN, ADMIN_LOCKED
 
 CREATE FUNCTION public.update_staff(p_id_staff bigint, p_username text, p_password text, p_is_active boolean, p_is_deleted boolean)
 RETURNS jsonb
@@ -32,9 +32,7 @@ BEGIN
   IF v_user !~ '^[a-z0-9._-]{3,50}$' THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a username is 3 to 50 letters, digits, dots, dashes or underscores', 'staff', NULL);
   END IF;
-  IF p_password IS NOT NULL AND pg_catalog.char_length(p_password) < 4 THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'a password has at least 4 characters', 'staff', NULL);
-  END IF;
+  IF p_password IS NOT NULL THEN PERFORM public.fn_check_password(p_password); END IF;   -- STAFF PASSWORD RULE
   IF (v_old ->> 'is_deleted')::boolean AND NOT COALESCE(p_is_deleted, true) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a removed staff member is not brought back; add them again', 'staff', p_id_staff);
   END IF;
