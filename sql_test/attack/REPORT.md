@@ -74,6 +74,7 @@ Fixed during this work (migrations 0031–0043, all applied to the dev project; 
 | 21 | Round 3: the photo bucket had no size or file-type limit (#5 left its limits for later) | Fixed (0065): WebP only, 1 MB at most. Tests 20_photo_storage.sql (dev project): private, its limits, its four policies |
 | 22 | Round 3 (pending-issues #1): a debt written by hand on the shop's PC syncs onto any app customer | Fixed (0066, DEBT CONFIRMATION RULE, owner's design): every debt on an app account asks the customer to confirm or deny it, sync pushes included; the answer is cloud-only, final, and never changes the books. Tests 21_debt_confirmation.sql (D01–D10) |
 | 23 | Round 3 audit (DATABASE IS THE GATE RULE): 14 rules only the functions held, not the tables | Fixed (0067, 0068, 0069): each table refuses the bad row itself; 22_database_gate.sql writes each one straight into its table (20 of its tests failed on the database before 0068 / 0069) |
+| 24 | Round 4 (2026-11-23): nothing said where the key that signs cloud logins lives; in cloud mode with printers the only way to make staff logins work was to copy it onto the shop PC, where it could sign a login for any business | Written (TOKEN SIGNING RULE in the design notes): the key lives only in the cloud's signing function, the local server signs with its own local key in hybrid mode only and passes logins on in cloud mode. Nothing in the database changed; to test when the signing function is built (section 4) |
 
 Every test in the suite now passes; no TODO test is left.
 
@@ -104,7 +105,8 @@ currency with an exchange rate counts as "in use"; a raw cast error for impossib
 - The service_role / secret key is in neither app bundle nor the local server.
 - Realtime channel authorization (postgres_changes follow RLS; broadcast and presence need `realtime.messages` policies).
 - The storage bucket's public flag and limits (#5): now checked in the suite on the dev project (20_photo_storage.sql, 0065).
-- The server's staff login (LOCAL LOGIN RULE): token signing and how it reaches the cloud in cloud mode. The password
+- The server's staff login (LOCAL LOGIN RULE): token signing, now designed by the TOKEN SIGNING RULE in the design notes
+  (the cloud key only in the signing function; in cloud mode the local server passes logins on and signs nothing). The password
   check itself is now check_staff_password (tested here); outside the database: the login servers' database logins are
   members of fasolya_login and nothing more, and the address they send is the one their hosting proxy saw (a
   browser-sent X-Forwarded-For must not be trusted), LOGIN TRY LIMIT RULE point 6.

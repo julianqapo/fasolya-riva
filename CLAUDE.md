@@ -318,6 +318,7 @@ owner row, and her sign-up fails.
 | Broadcast live changes to staff devices (WebSocket or SSE) | from `LISTEN/NOTIFY` | from **one** Supabase Realtime subscription per business, not one per device |
 | RPC endpoint `POST /rpc/:fn`, only for functions on an allow-list | against local Postgres | forwards to Supabase |
 | JWT claims shim, so RLS works the same as on Supabase | yes | no |
+| Staff login (TOKEN SIGNING RULE in the design notes) | checks it and signs with its own local key | passes it on to the cloud's signing function; signs nothing |
 | Sync worker and SYNC BARRIER | yes | no |
 | Erase deleted customers' delivery data (sql/RULES.md: CUSTOMER ACCOUNT DELETION RULE) | yes | no (the cloud erases its own) |
 
@@ -471,7 +472,11 @@ owner row, and her sign-up fails.
      makes it the business's one active server and switches an older one off for good; the
      approve screen first warns that anything the old one has not sent is lost
      (sql/RULES.md: ONE ACTIVE SERVER RULE).
-  3. The cloud issues a device token; the server stores it and connects.
+  3. The cloud's signing function issues the server's device token and sync token; the server
+     stores them and connects. The key that signs cloud logins never leaves that one cloud
+     function: no app, browser or shop PC holds it (TOKEN SIGNING RULE in the design notes).
+     Why: it can sign a login for any business; copied from one shop PC, it would open every
+     business on the cloud.
   4. The server lists detected printers; staff assign each one to a section (`menu_printer`).
 - Tablets and phones open `https://<organization_slug>.local.fasolya.com` and install the staff
   PWA. A small Linux mini-PC is recommended for low-RAM sites.
@@ -532,6 +537,9 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
   outage (see Local address and HTTPS, step 6). Test the router setup on the routers customers
   commonly have.
 - The RPC endpoint must check every function name against the allow-list.
+- The key that signs cloud logins can sign a login for any business. It lives only in the
+  cloud's signing function (TOKEN SIGNING RULE in the design notes); if it ever leaks, it is
+  replaced, and every staff device logs in again and every local server is approved again.
 - The local server is a single point of failure for staff on it. Use a mini-PC with auto-restart
   services and a UPS (uninterruptible power supply).
 - Memory savings from not using Docker have not been measured. Test on the target hardware.

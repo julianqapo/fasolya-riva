@@ -150,7 +150,9 @@ MODE A — HYBRID (local server is source of truth)
       (is_active = true, is_deleted = false), compares the password with
       password_hash (bcrypt) and counts wrong tries per address
       (LOGIN TRY LIMIT RULE); then the server issues a token signed with the
-      local server's own JWT secret that carries id_business and id_staff.
+      local server's own key (THE LOCAL KEY, TOKEN SIGNING RULE) that carries
+      id_business and id_staff. This is hybrid mode only; in cloud mode the
+      local server signs nothing and passes the login on to the cloud.
       Neither the server nor any login reads password_hash itself
       (PASSWORD HASH RULE). Passwords follow the STAFF PASSWORD RULE. The
       token carries iat and exp and lasts 12 hours at most; one issued
@@ -161,13 +163,66 @@ MODE A — HYBRID (local server is source of truth)
       cloud cannot check them.
     - Staff ALWAYS log in this way, through the server, in both modes: they
       never have a Supabase Auth account (owner's decision, 2026-11-22). Only
-      customers and the owner use Supabase Auth. The server is the staff app's
-      own Next.js server (not built yet); it checks the login whether or not
-      the business has a local server.
+      customers and the owner use Supabase Auth. On the cloud the server that
+      checks the login is the signing function (TOKEN SIGNING RULE, not built
+      yet), whether or not the business has a local server. (Replaced
+      2026-11-23: "the staff app's own Next.js server" checked and signed
+      cloud logins, which would have put the cloud key in a big web app.)
       Why: one login that works the same in hybrid and cloud mode, and
       without internet. A Supabase account per staff member
       ({username}@{organization_slug}.invalid) was replaced: anyone who could
       sign up with that address would have got the staff member's claims.
+
+  TOKEN SIGNING RULE (closed decision, 2026-11-23): two kinds of key sign
+  logins, and each one lives in exactly one place.
+    1. THE CLOUD KEY: the private key the cloud project (Supabase) trusts.
+       Whoever holds it can sign a login for ANY business, so it lives ONLY
+       in one cloud Edge Function, the signing function, as that function's
+       secret. Never in the staff app or the customer app (their code or
+       their web server), never in a browser, never in the repo, never on a
+       local server or any computer at a shop.
+       The signing function signs only these, with claims it read from the
+       database, never claims sent in the request, and always with role
+       'authenticated':
+         a. a staff or owner POS login: it calls check_staff_password as
+            fasolya_login (LOGIN TRY LIMIT RULE) and, on success, signs
+            id_business and id_staff, with iat and exp (at most 12 hours) and
+            no email and no amr (STAFF TOKEN RULE, OWNER REAUTH RULE);
+         b. at pairing, after approve_local_server has saved this server as
+            the business's active one: that server's device token
+            (login_kind 'server') and sync token (login_kind 'sync'), each
+            with id_business and id_local_server (ONE ACTIVE SERVER RULE,
+            SYNC CREDENTIAL RULE).
+       If the cloud key ever leaks, it is replaced in the Supabase project:
+       every staff device then logs in again and every local server is
+       approved again.
+    2. THE LOCAL KEY: each local server makes its own key at install, on that
+       PC. It signs only POS logins for that PC's own database (hybrid mode,
+       the JWT claims shim, LOCAL LOGIN RULE). The cloud never accepts it.
+    3. Cloud mode with a local server (printers): the local server signs
+       nothing. A tablet's login goes through the local server to the signing
+       function, and the tablet gets the cloud's token back; the local server
+       then passes the tablet's calls on to the cloud with that token. Cloud
+       mode needs internet for everything already, so nothing is lost. The
+       signing function counts wrong tries by the address it sees: the
+       shop's internet address, the same as for tablets that log in on
+       <type>.fasolya.com from behind the shop's router (LOGIN TRY LIMIT
+       RULE, point 3).
+    4. A stolen device or sync token is stopped by approving a new server:
+       every call a server makes on the cloud checks that it is the active
+       one (fn_server_login, fn_rls_server_business, apply_sync_batch:
+       SERVER_REPLACED). A stolen POS token is stopped by the STAFF TOKEN
+       RULE (password change, suspension, 12 hours).
+  Why: nothing said where the cloud key lives. The notes said the local
+  server signs with its own key, which the cloud cannot accept, so the only
+  way to make cloud mode with printers work would have been to copy the cloud
+  key onto every shop PC. Example: Omar, a waiter, copies that key file from
+  Riva's mini-PC, signs a login "business 42, the owner's staff row" at home,
+  and the cloud treats him as the owner of Adam's café; with a Supabase admin
+  login signed by the same key he could also change any owner's email. With
+  this rule the shop PC holds only its own local key, which opens nothing on
+  the cloud, and its device token, which opens only its own business and
+  stops working when the owner approves a new server.
 
 -----------------------------------------------------------------------------
 MODE B — ONLINE (cloud Postgres is source of truth)
@@ -177,7 +232,9 @@ MODE B — ONLINE (cloud Postgres is source of truth)
 
   - A local server is OPTIONAL, only needed for printers. When installed,
     it relays staff requests from the business network to the cloud and
-    prints; it stores no business data. Without it, staff use
+    prints; it stores no business data. Staff logins are relayed too: the
+    cloud's signing function signs them, never the local server (TOKEN
+    SIGNING RULE, point 3). Without it, staff use
     their type's address (restaurant.fasolya.com, hotel.fasolya.com, ...) and call the
     cloud's functions directly (no printing).
     Why: a business without printers can start with nothing to install.

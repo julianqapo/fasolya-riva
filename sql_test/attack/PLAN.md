@@ -27,7 +27,7 @@ The prompt's actors and features that this design does not have are listed in 6.
 | customer | Supabase Auth, `sub` only | `fn_customer_login`: refused if the token has `id_staff` or `login_kind`, or the account is deleted. |
 | deleted customer | old token | Refused by every customer function (0042). |
 | owner | Supabase Auth; `custom_access_token_hook` adds `id_business`, `id_staff` by matching `business.email` | Holds every permission. Owner-only functions: `p_owner_only`. |
-| staff (permission X) | token signed by the staff app's server (LOCAL LOGIN RULE) | 22 permission codes (2.1). "nobody" = no permission. |
+| staff (permission X) | token signed by the cloud's signing function, or the local server in hybrid mode (TOKEN SIGNING RULE) | 22 permission codes (2.1). "nobody" = no permission. |
 | suspended / removed staff | old token | `STAFF_INACTIVE` on every call; no rows through RLS. |
 | staff of a closed business | old token | Writes refused (`BUSINESS_CLOSED`); reads: see gap G9. |
 | sync account (`login_kind = sync`) | token from pairing | `apply_sync_batch` only. |
@@ -306,8 +306,9 @@ session; a debt pushed by hand from a local database (fixed 2026-11-23 by the DE
 
 Round 1's list (REPORT.md section 4) still holds. Added this round:
 - The key that signs staff and server tokens (LOCAL LOGIN RULE, device tokens): it can sign any claim,
-  including `role: service_role`. Check where it lives (only the server program / one Edge Function), that it
-  is never in a browser bundle, and that tokens expire. Test: decode a staff token, change `id_business`,
+  including `role: service_role`. Check where it lives (only the cloud's signing function, TOKEN SIGNING RULE in the
+  design notes: never an app, a browser bundle or a shop PC), that it signs only role `authenticated` with claims read
+  from the database, and that tokens expire. Test: decode a staff token, change `id_business`,
   re-send it: Supabase must reject the signature.
 - `register_business` reads the business type from the request's Origin header, which non-browser clients
   can set to any value. Only the owner's own choice is affected; check the Edge Function / sign-up page

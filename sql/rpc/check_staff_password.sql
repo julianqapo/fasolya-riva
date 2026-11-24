@@ -2,7 +2,7 @@
 --
 -- RUNS ON:   both
 -- PURPOSE:   The one staff and owner POS login check (LOCAL LOGIN RULE, LOGIN TRY LIMIT RULE). The login server (the
---            staff app's server, or the local server) calls it with what the person typed and the address the request
+--            cloud's signing function, or the local server in hybrid mode: TOKEN SIGNING RULE) calls it with what the person typed and the address the request
 --            came from; on success it signs the person's token. It reads the password hash itself, so the login server
 --            never needs a database role that can read hashes (PASSWORD HASH RULE). Wrong tries are counted per address:
 --            an address that keeps guessing is blocked, the real person on another device is not.
@@ -18,7 +18,7 @@
 --            WRONG_LOGIN (the same answer for all three, and bcrypt runs every time, so the answer and its timing never
 --            tell whether a username exists); right password but the business is closed → BUSINESS_CLOSED; right
 --            password but suspended → STAFF_INACTIVE
--- CALLED BY: the staff app's login server (cloud) and the local server's login, as the role fasolya_login
+-- CALLED BY: the cloud's signing function and the local server's login (TOKEN SIGNING RULE), as the role fasolya_login
 -- ACCESS:    granted only to fasolya_login (the login servers' database role), never to a login: a login could
 --            otherwise send any address. SECURITY DEFINER, SET search_path = ''.
 -- ERRORS:    INVALID_VALUE (raised); WRONG_LOGIN, LOGIN_BLOCKED, BUSINESS_CLOSED, STAFF_INACTIVE (returned)
