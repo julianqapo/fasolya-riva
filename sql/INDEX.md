@@ -264,7 +264,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_discount](rpc/set_discount.sql) — sets the one discount of a bill or an invoice
 - [remove_discount](rpc/remove_discount.sql) — removes a bill's (while open) or an invoice's discount
 - [record_payment](rpc/record_payment.sql) — [K] a payment on an open bill, with change and tip
-- [close_bill](rpc/close_bill.sql) — [K] settles the rest (payment, debt or write-off), gives back any extra, finishes the order, closes
+- [close_bill](rpc/close_bill.sql) — [K] settles the rest (payment, debt or write-off), gives back any extra (cash only up to the cash paid, CASH BACK RULE), finishes the order, closes
 - [cancel_transaction](rpc/cancel_transaction.sql) — cancels a bill's money row (and a payment's change)
 - [record_debt_payment](rpc/record_debt_payment.sql) — [K] a customer pays back the debt of one bill
 - [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
@@ -576,3 +576,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0085_order_only_what_the_menu_shows](migrations/0085_order_only_what_the_menu_shows.sql) — cloud: an app order only for an open business and a product the menu shows; get_menu refuses a closed business
 - [0086_return_shrinks_fixed_discount](migrations/0086_return_shrinks_fixed_discount.sql) — both: return_items shrinks a fixed discount by the same share as the bill, so a return pays back what was paid, not the menu price (RETURN DISCOUNT RULE)
 - [0087_batch_saved_at_supplier_total](migrations/0087_batch_saved_at_supplier_total.sql) — both: a batch is saved at what the supplier charged for it (total_cost), so the invoice matches the paper; the cost of one is derived; receive_stock and correct_batch take p_total_cost (BATCH TOTAL RULE)
+- [0088_cash_back_only_cash_paid](migrations/0088_cash_back_only_cash_paid.sql) — both: close_bill gives the extra back in cash only up to the cash paid on the bill; card money goes back to the card (CASH BACK RULE)

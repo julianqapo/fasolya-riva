@@ -1186,7 +1186,9 @@ WRITE-FLOW RULE:
                                    the extra back: one 'refund' row of −remaining,
                                    in the base currency (the bill's own currency, so
                                    it matches exactly), with the method chosen on
-                                   the closing screen (cash first).
+                                   the closing screen (cash first). Cash only up to
+                                   the cash paid on the bill; above that, card or
+                                   transfer (CASH BACK RULE, CASH_BACK_TOO_BIG).
                                    Example: table 6 paid 70,000 and then a 5,000
                                    dish was cancelled (reservation.final_total
                                    65,000, reservation.paid 70,000): close_bill saves
@@ -2444,7 +2446,8 @@ ERROR LAYERS RULE (closed decision):
   while it is open, OPEN BILL RULE), DEBT_OVERPAY (a debt payment or forgiveness more than is still owed on its bill, BILL
   DEBT RULE), INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
-  a bill that is not fully paid), REFUND_TOO_BIG (a bill's or invoice's paid would go below
+  a bill that is not fully paid), CASH_BACK_TOO_BIG (close_bill would give back in cash more than the cash paid on the
+  bill, CASH BACK RULE), REFUND_TOO_BIG (a bill's or invoice's paid would go below
   0), CHANGE_LINKED (cancel_transaction on a change row alone; it is cancelled only with its
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
@@ -3797,6 +3800,22 @@ fn_reservation_set_is_paid).
     dinar change (CHANGE GIVEN BACK RULE). Example: table 6 pays 70,000 on a 65,000 bill
     (reservation.paid 70,000, reservation.final_total 65,000); at closing, close_bill gives
     back 5,000 and the bill closes at paid 65,000.
+  - CASH BACK RULE (closed decision, owner, 2026-11-24): close_bill gives the extra back in
+    cash only up to the cash paid on that bill: its 'payment' and 'refund' rows whose
+    payment_method is 'cash', in the base currency (change rows and cancellations included,
+    they are cash rows too). Above that it refuses with CASH_BACK_TOO_BIG, and staff choose
+    card or transfer: the money goes back the way it came in. Card and transfer payments,
+    deposits, and the change of a cash overpayment work as before. Manager corrections
+    (refund_bill, return_items, correct_transaction, which need 'corrections') are not limited.
+    Why: the extra was handed back in cash whatever way it came in, and nothing checked that
+    cash came in. Example: the bill is 1,500; a waiter types a 100,000 card payment (no card
+    is swiped) and closes the bill; the drawer handed out 98,500 cash, and the night count
+    still matched because the app took the 98,500 off the drawer too. Now closing refuses the
+    cash, and the only way out is "back to the card", which takes nothing from the drawer.
+    A guest who cancels a booking paid by card gets the deposit back on the card.
+    Why in the function, not the table: it depends on which action gives the money back
+    (the cashier's closing, or a manager's correction), which a table row cannot see; "who may
+    do it" lives in the functions (DATABASE IS THE GATE RULE).
     (Replaced: no bill, open or closed, could ever be paid more than its final_total, checked
     on every payment row and at the end. That made a payment with change impossible to
     cancel, and refused change when the drawer held less than it, although the payment was
@@ -3818,7 +3837,7 @@ fn_reservation_set_is_paid).
     closed bill is never reopened.
   - Correction rows carry today's date, so a month's snapshot never changes (Locked Periods).
   - close_bill settles what is left, or gives back what was paid above the total (OPEN BILL
-    RULE), and refuses with BILL_UNPAID if paid still does not equal the total; Trigger 3 is
+    RULE; in cash only up to the cash paid, CASH BACK RULE), and refuses with BILL_UNPAID if paid still does not equal the total; Trigger 3 is
     the backstop.
   Why at the end of the transaction: every correction passes through an unbalanced moment
   (after the refund and before the line is cancelled, or the other way round). A check after
@@ -4195,7 +4214,8 @@ a clinic visit, a restaurant event) is a normal payment on the guest's bill, ope
     dishes or visit are added to it as usual. Checkout asks only for what is left.
   - Cancelled or no-show: the booking cannot be marked so while its bill is open
     (BOOKING_BILL_OPEN). Staff first settle the bill: give the deposit back (close_bill
-    saves the refund of what was paid above the total, CLOSED BILL BALANCE RULE), or keep
+    saves the refund of what was paid above the total, CLOSED BILL BALANCE RULE; a deposit
+    paid by card goes back to the card, CASH BACK RULE), or keep
     it by adding the business's fee item (e.g. "No-show fee" or one room night, a normal
     product with its own price) and then close_bill: anything paid above the fee is given
     back, and a fee above the deposit is collected or left as debt, as on any bill.

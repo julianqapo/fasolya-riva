@@ -253,5 +253,51 @@ SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret(gen_random_uuid(), :k11c, pg
   'K11 after a complaint, 1 of 2 dishes back gives back 5,000 (before 0086: 10,000, and the kept dish cost nothing)');
 SELECT is(atk.drift(), '', 'K11 every cache still matches its rows after the returns');
 
+-- K12 CASH BACK RULE (0088): at closing, cash goes back only up to the cash paid on the bill. The refusals fail on the
+-- code before 0088, where the waiter's fake card payment took 98,500 cash out of the drawer.
+SELECT atk.allowed(atk.owner(901), $$SELECT public.record_add_take_money(gen_random_uuid(), 200000, 5000)$$, 'K12 setup: 200,000 cash in the drawer');
+CREATE FUNCTION pg_temp.k12_bill() RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE v bigint;
+BEGIN
+  v := (atk.val(atk.staff(901, 5001), $q$SELECT public.open_bill(NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
+  PERFORM atk.val(atk.staff(901, 5001), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', v));
+  RETURN v;   -- one dish: 15,000
+END $$;
+CREATE FUNCTION pg_temp.pay(p_bill bigint, p_amount bigint, p_cur bigint, p_method text) RETURNS void LANGUAGE sql AS
+  $$ SELECT atk.val(atk.staff(901, 5001), format($q$SELECT public.record_payment(gen_random_uuid(), %s, %s, %s, %L)$q$, p_bill, p_amount, p_cur, p_method)) $$;
+CREATE FUNCTION pg_temp.drawer() RETURNS bigint LANGUAGE sql AS
+  $$ SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = 5000 $$;
+-- the attack: a 100,000 card payment that never happened, then close
+SELECT pg_temp.k12_bill() AS k12 \gset
+SELECT pg_temp.pay(:k12, 100000, 5000, 'card');
+SELECT pg_temp.drawer() AS k12d \gset
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k12), 'CASH_BACK_TOO_BIG',
+  'K12 a fake card overpayment is not handed back in cash at closing');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, p_refund_method => 'cash')$$, :k12),
+  'CASH_BACK_TOO_BIG', 'K12 not when cash is chosen on purpose either');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, p_refund_method => 'card')$$, :k12),
+  'K12 allowed: the extra goes back to the card (a cancelled card deposit)');
+SELECT is(pg_temp.drawer(), :k12d::bigint, 'K12 no cash left the drawer for money that came in by card');
+-- a cash overpayment still gets its change in cash
+SELECT pg_temp.k12_bill() AS k12c \gset
+SELECT pg_temp.pay(:k12c, 20000, 5000, 'cash');
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k12c), 'K12 allowed: 20,000 cash on 15,000 gives 5,000 cash back');
+SELECT is(pg_temp.drawer(), (:k12d + 15000)::bigint, 'K12 the drawer keeps exactly the 15,000 of the bill');
+-- paid partly in cash: cash back up to that cash, never more
+SELECT pg_temp.k12_bill() AS k12m \gset
+SELECT pg_temp.pay(:k12m, 10000, 5000, 'cash');
+SELECT pg_temp.pay(:k12m, 10000, 5000, 'card');
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k12m), 'K12 allowed: 5,000 back in cash out of 10,000 paid in cash');
+SELECT pg_temp.k12_bill() AS k12n \gset
+SELECT pg_temp.pay(:k12n, 2000, 5000, 'cash');
+SELECT pg_temp.pay(:k12n, 18000, 5000, 'card');
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k12n), 'CASH_BACK_TOO_BIG',
+  'K12 5,000 back in cash when only 2,000 came in cash');
+-- dollars in cash count as cash: $20 (26,200 IQD) on 15,000 gives 11,200 IQD back
+SELECT pg_temp.k12_bill() AS k12u \gset
+SELECT pg_temp.pay(:k12u, 2000, 5001, 'cash');
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k12u), 'K12 allowed: dollars paid in cash, dinars back in cash');
+SELECT is(atk.drift(), '', 'K12 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

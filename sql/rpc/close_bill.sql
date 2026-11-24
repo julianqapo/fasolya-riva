@@ -11,7 +11,8 @@
 --            the bill. Either the whole bill closes correctly, or nothing changes.
 -- INPUTS:    p_request_key; the bill; how what is left is settled: 'payment' (with amount, currency, method,
 --            change, tip / keep the change), 'debt' (with the business customer) or 'write_off' (with a
---            note); the method of a refund when paid above the total (cash first); a note
+--            note); the method of a refund when paid above the total (cash first; cash only up to the cash
+--            paid on the bill, CASH BACK RULE); a note
 -- OUTPUT:    {"id_reservation": the bill, "settled": what was saved}
 -- TABLES:    reservation, business_customer, customer_order_tracking (lock), reservation_transaction, order_status
 --            (insert), reservation_order (update), log
@@ -20,12 +21,13 @@
 -- CHECKS:    permission 'take_payment', and 'write_off_bill' for a write-off with a note (WRITE-OFF PERMISSION
 --            RULE, NOTE_REQUIRED); bill in this business (NOT_FOUND) and still open (BILL_CLOSED); a valid
 --            way (INVALID_VALUE); a debt only on an active customer (CUSTOMER_INACTIVE); settled exactly
---            (BILL_UNPAID); a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY)
+--            (BILL_UNPAID); a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY); cash given back at most
+--            the cash paid on the bill (CASH_BACK_TOO_BIG, CASH BACK RULE)
 -- CALLED BY: payment screen
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, BILL_CLOSED, INVALID_VALUE, NOTE_REQUIRED,
---            CUSTOMER_INACTIVE, BILL_UNPAID, ORDER_NOT_READY, DEBT_NEEDS_JOIN (cloud trigger), and those of fn_take_payment
+--            CUSTOMER_INACTIVE, BILL_UNPAID, ORDER_NOT_READY, CASH_BACK_TOO_BIG, DEBT_NEEDS_JOIN (cloud trigger), and those of fn_take_payment
 
 CREATE FUNCTION public.close_bill(p_request_key uuid, p_id_reservation bigint, p_settle_way text DEFAULT NULL, p_amount bigint DEFAULT NULL,
   p_id_currency bigint DEFAULT NULL, p_payment_method public.payment_method DEFAULT NULL, p_change_amount bigint DEFAULT 0,
@@ -87,6 +89,14 @@ BEGIN
       PERFORM public.fn_raise('INVALID_VALUE', 'choose how the rest is settled: payment, debt or write_off', 'reservation', p_id_reservation);
     END IF;
   ELSIF v_left < 0 THEN
+    -- CASH BACK RULE: cash given back at closing is at most the cash that came in on this bill (in the base currency;
+    -- change rows and cancellations count, they are cash rows too). Card or transfer money never leaves the drawer.
+    IF COALESCE(p_refund_method, 'cash') = 'cash' AND -v_left > COALESCE((SELECT SUM(amount_in_base_currency)
+         FROM public.reservation_transaction WHERE id_business = l.o_id_business AND id_reservation = p_id_reservation
+          AND type IN ('payment', 'refund') AND payment_method = 'cash'), 0) THEN
+      PERFORM public.fn_raise('CASH_BACK_TOO_BIG', pg_catalog.format('bill %s: %s would go back in cash, more than the cash paid on it',
+        p_id_reservation, -v_left), 'reservation', p_id_reservation);
+    END IF;
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
       amount, amount_in_base_currency, id_staff, note)
     VALUES (l.o_id_business, p_id_reservation, v_base, 1, 'refund', COALESCE(p_refund_method, 'cash'), v_left, 0, l.o_id_staff, 'paid above the total');
