@@ -104,7 +104,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | cancel | cancel_add_take_money | cancel_cash_drawer | | |
 | Expense | type create / update | create_expenditure_type [K], update_expenditure_type | expenses | | |
 | | record / cancel | record_expenditure [K], cancel_expenditure | expenses / cancel_expense | drawer ≥ 0 for cash | |
-| Push | save / remove subscription | save_push_subscription, remove_push_subscription (cloud) | any active staff, or a customer | own rows | CLAUDE.md 8 |
+| Push | save / remove subscription | save_push_subscription, remove_push_subscription (cloud) | p_app 'staff': any active staff; p_app 'customer': any customer login, the owner's email login too (ONE LOGIN TWO APPS RULE, L10) | own rows | CLAUDE.md 8 |
 | Reads | every business table | SELECT through RLS | active staff; money tables need a money permission | FINANCE READ RULE | |
 
 ### 2.3 Customer actions (cloud only; `id_customer` always from the login)

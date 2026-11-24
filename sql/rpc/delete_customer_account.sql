@@ -3,12 +3,13 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   The customer deletes their account (CUSTOMER ACCOUNT DELETION RULE): personal data erased everywhere it is theirs,
 --            money history kept. Refused while a delivery or takeaway order is not finished. The Supabase login itself is
---            deleted by the cloud API right after this succeeds. Each business erases its own delivery records later
+--            deleted by the cloud API right after this succeeds, only when the answer says delete_login: true. It is false
+--            when the login's email owns a business (ONE LOGIN TWO APPS RULE, 0080): that login also opens the business app. Each business erases its own delivery records later
 --            (list_deleted_customers, erase_customer_delivery_data).
 -- INPUTS:    none
--- OUTPUT:    {"deleted": true}
+-- OUTPUT:    {"deleted": true, "delete_login": true | false}
 -- TABLES:    customer (lock, update), customer_contact, customer_location, customer_block, customer_push_subscription (delete),
---            join_table and chats (fn_discharge_join_row), reservation_order_pending (update), customer_order_tracking (read)
+--            join_table and chats (fn_discharge_join_row), reservation_order_pending (update), customer_order_tracking, business (read)
 -- LOCKS:     the caller's customer row FOR UPDATE (the same lock request_chat and block_customer take)
 -- CHECKS:    an account (NOT_FOUND); no unfinished order (ORDER_ACTIVE)
 -- CALLED BY: customer settings, through the cloud API
@@ -51,7 +52,9 @@ BEGIN
   DELETE FROM public.customer_push_subscription WHERE id_customer = v_me;
   UPDATE public.customer SET name = NULL, email = NULL, nickname = NULL, theme_id = NULL, is_deleted = true, deleted_at = pg_catalog.now()
    WHERE id = v_me;
-  RETURN pg_catalog.jsonb_build_object('deleted', true);
+  -- ONE LOGIN TWO APPS RULE (0080): the same login may own a business (business.email is kept in lowercase); keep it then
+  RETURN pg_catalog.jsonb_build_object('deleted', true, 'delete_login', NOT EXISTS (
+    SELECT 1 FROM public.business WHERE email = pg_catalog.lower(auth.jwt() ->> 'email')));
 END
 $$;
 ALTER FUNCTION public.delete_customer_account() OWNER TO fasolya_api;

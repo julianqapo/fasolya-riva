@@ -10,7 +10,8 @@
 -- EXISTS ON:     cloud only
 -- PURPOSE:       Where to send Web Push notifications to a customer's device (order done, order
 --                cancelled). No id_business: it belongs to the customer's account (NO ID_BUSINESS line).
--- USED BY:       the customer app (save_push_subscription, remove_push_subscription); the push sender.
+-- USED BY:       the customer app (save_push_subscription, remove_push_subscription with p_app 'customer', 0080: one login can
+--                use both apps, ONE LOGIN TWO APPS RULE); the push sender.
 -- RELATIONSHIPS: customer(id) → customer_push_subscription(id_customer)
 -- FIELDS:
 --   id           (bigint) row number

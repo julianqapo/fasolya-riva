@@ -1,19 +1,22 @@
--- save_push_subscription(p_endpoint text, p_p256dh text, p_auth_secret text, p_language text) RETURNS jsonb
+-- save_push_subscription(p_endpoint text, p_p256dh text, p_auth_secret text, p_language text, p_app text) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   Saves where to send Web Push to this device, for the logged-in staff member or customer (CLAUDE.md section 8). The
---            same device saved again just moves to this login.
--- INPUTS:    the browser's push endpoint, its keys, the app language
+--            same device saved again just moves to this login. p_app says which app asks ('staff' or 'customer'), because
+--            one login can use both (ONE LOGIN TWO APPS RULE, 0080): the owner's login in the customer app gets customer
+--            notifications ("your food is ready"), not the business's order alerts.
+-- INPUTS:    the browser's push endpoint, its keys, the app language, the app ('staff' | 'customer')
 -- OUTPUT:    {"saved": true}
 -- TABLES:    staff_push_subscription or customer_push_subscription (upsert)
 -- LOCKS:     the UNIQUE endpoint rule
--- CHECKS:    a staff or customer login; endpoint and keys given, a known language (INVALID_VALUE)
+-- CHECKS:    a staff login for 'staff' (fn_staff_login), a customer login for 'customer' (fn_customer_login); endpoint and keys
+--            given, a known language and app (INVALID_VALUE)
 -- CALLED BY: both apps when push is turned on
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the person is taken from the login.
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, CUSTOMER_INACTIVE, INVALID_VALUE
 
-CREATE FUNCTION public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth_secret text, p_language text)
+CREATE FUNCTION public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth_secret text, p_language text, p_app text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -21,10 +24,11 @@ SET search_path = ''
 AS $$
 DECLARE l record;
 BEGIN
-  IF COALESCE(p_endpoint, '') = '' OR COALESCE(p_p256dh, '') = '' OR COALESCE(p_auth_secret, '') = '' OR p_language NOT IN ('en', 'ar', 'syr', 'ku') THEN
+  IF COALESCE(p_endpoint, '') = '' OR COALESCE(p_p256dh, '') = '' OR COALESCE(p_auth_secret, '') = '' OR p_language NOT IN ('en', 'ar', 'syr', 'ku')
+     OR p_app IS NULL OR p_app NOT IN ('staff', 'customer') THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'the push subscription is incomplete', NULL, NULL);
   END IF;
-  IF auth.jwt() ? 'id_staff' THEN
+  IF p_app = 'staff' THEN
     SELECT * INTO l FROM public.fn_staff_login(NULL);
     DELETE FROM public.customer_push_subscription WHERE endpoint = p_endpoint;
     INSERT INTO public.staff_push_subscription (id_business, id_staff, endpoint, p256dh, auth_secret, language)
@@ -41,6 +45,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('saved', true);
 END
 $$;
-ALTER FUNCTION public.save_push_subscription(text, text, text, text) OWNER TO fasolya_api;
-REVOKE ALL ON FUNCTION public.save_push_subscription(text, text, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.save_push_subscription(text, text, text, text) TO authenticated;
+ALTER FUNCTION public.save_push_subscription(text, text, text, text, text) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.save_push_subscription(text, text, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.save_push_subscription(text, text, text, text, text) TO authenticated;

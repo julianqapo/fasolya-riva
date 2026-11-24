@@ -42,7 +42,7 @@ INSERT INTO gate (fn, g) VALUES
   ('close_business','owner_email'), ('request_email_change','owner_email'),
   ('confirm_email_change','email_proof'),   -- any login; only one proven for the request's new email gets past NOT_FOUND
   ('set_my_theme','any_staff'),
-  ('save_push_subscription','staff_or_customer'), ('remove_push_subscription','staff_or_customer'),
+  ('save_push_subscription','customer'), ('remove_push_subscription','customer'),   -- with p_app = 'customer' (args below)
   ('register_customer','customer'), ('update_my_profile','customer'), ('add_contact','customer'), ('remove_contact','customer'),
   ('add_location','customer'), ('remove_location','customer'), ('join_reservation','customer'), ('leave_table','customer'),
   ('checkout_order','customer'), ('cancel_pending_order','customer'), ('create_gift_wish','customer'), ('list_gift_wishes','customer'),
@@ -56,11 +56,11 @@ INSERT INTO gate (fn, g) VALUES
   ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'),
   ('fn_rls_staff_business','rls'), ('fn_rls_staff_business_with','rls'), ('fn_rls_server_business','rls');
 -- functions that check their inputs before the login: called with valid inputs
-UPDATE gate SET args = $$'https://push.example/1', 'k', 'a', 'en'$$ WHERE fn = 'save_push_subscription';
+UPDATE gate SET args = $$'https://push.example/1', 'k', 'a', 'en', 'customer'$$ WHERE fn = 'save_push_subscription';   -- the customer app
+-- (the staff app's p_app = 'staff' is tested in 08_bookings_and_deletion.sql, L10)
 UPDATE gate SET args = $$NULL, 5000, 'amount', 1$$ WHERE fn = 'set_discount';
 UPDATE gate SET args = $$NULL, 5000$$ WHERE fn = 'remove_discount';
--- remove_push_subscription reads the login only for a matching row, so one must exist
-UPDATE gate SET args = $$'https://push.example/2'$$ WHERE fn = 'remove_push_subscription';
+UPDATE gate SET args = $$'https://push.example/2', 'customer'$$ WHERE fn = 'remove_push_subscription';
 INSERT INTO public.customer_push_subscription (id_customer, endpoint, p256dh, auth_secret, language)
 VALUES (atk.c(1), 'https://push.example/2', 'k', 'a', 'en');
 
@@ -101,10 +101,9 @@ SELECT w.w, g.fn, g.g,
          WHEN w.w = 'anon' THEN '42501'
          WHEN g.g = 'rls' THEN 'pass'
          WHEN g.g = 'email_proof' THEN 'NOT_FOUND'   -- none of these logins read the new inbox (OWNER EMAIL CHANGE RULE)
-         WHEN w.w IN ('suspended', 'removed') AND g.g NOT IN ('customer', 'signup', 'sync', 'server', 'staff_or_customer') THEN 'STAFF_INACTIVE'
-         WHEN w.w IN ('suspended', 'removed') AND g.g = 'staff_or_customer' THEN 'STAFF_INACTIVE'
-         WHEN g.g = 'customer' THEN CASE WHEN w.w = 'customer' THEN 'pass' ELSE 'NO_PERMISSION' END
-         WHEN g.g = 'staff_or_customer' THEN CASE WHEN w.w IN ('customer', 'staff_nobody', 'staff_waiter', 'staff_all', 'owner', 'owner_email') THEN 'pass' ELSE 'NO_PERMISSION' END
+         WHEN w.w IN ('suspended', 'removed') AND g.g NOT IN ('customer', 'signup', 'sync', 'server') THEN 'STAFF_INACTIVE'
+         -- ONE LOGIN TWO APPS RULE (0079): the owner's email login is also a customer; POS staff logins and the shop PC are not
+         WHEN g.g = 'customer' THEN CASE WHEN w.w IN ('customer', 'owner_email') THEN 'pass' ELSE 'NO_PERMISSION' END
          WHEN g.g = 'signup' THEN CASE WHEN w.w IN ('customer', 'sync', 'server', 'replaced_sync', 'forged_kind') THEN 'pass' ELSE 'NO_PERMISSION' END
          WHEN g.g = 'sync' THEN CASE w.w WHEN 'sync' THEN 'pass' WHEN 'replaced_sync' THEN 'SERVER_REPLACED' ELSE 'NO_PERMISSION' END
          WHEN g.g = 'server' THEN CASE WHEN w.w IN ('sync', 'server') THEN 'pass' WHEN w.w = 'replaced_sync' THEN 'SERVER_REPLACED' ELSE 'NO_PERMISSION' END

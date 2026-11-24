@@ -11,7 +11,7 @@
 -- EXISTS ON:     cloud only
 -- PURPOSE:       Where to send Web Push notifications to a staff member's device (new online
 --                order, order done). Push is sent from the cloud (CLAUDE.md section 8).
--- USED BY:       the staff app (save_push_subscription, remove_push_subscription); the cloud's
+-- USED BY:       the staff app (save_push_subscription, remove_push_subscription with p_app 'staff', 0080); the cloud's
 --                push sender.
 -- RELATIONSHIPS: staff(id_business, id) → staff_push_subscription(id_business, id_staff)
 -- FIELDS:

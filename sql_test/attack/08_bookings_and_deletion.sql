@@ -83,11 +83,12 @@ SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.approve_online_or
 SELECT atk.refused(atk.cust(atk.c(5)), 'SELECT public.delete_customer_account()', 'ORDER_ACTIVE', 'L03 c5 deletes the account while the food is being made');
 
 -- L04: after deletion, the person is gone and the money is kept
-SELECT atk.allowed(atk.cust(atk.c(2)), $$SELECT public.save_push_subscription('https://push.example/c2', 'k', 'a', 'en')$$, 'L04 setup: c2 has a push subscription');
+SELECT atk.allowed(atk.cust(atk.c(2)), $$SELECT public.save_push_subscription('https://push.example/c2', 'k', 'a', 'en', 'customer')$$, 'L04 setup: c2 has a push subscription');
 SELECT atk.allowed(atk.cust(atk.c(2)), 'SELECT public.create_gift_wish(901, 5001)', 'L04 setup: c2 wishes for a dish');
 SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.gift_wish(901, %s)', (SELECT max(id) FROM public.reservation_order_pending WHERE id_customer = atk.c(2))),
   'L04 setup: c1 gifts it (staff have not approved yet)');
-SELECT atk.allowed(atk.cust(atk.c(2)), 'SELECT public.delete_customer_account()', 'L04 allowed: c2 (seated, no app order) deletes the account');
+SELECT is(atk.val(atk.cust(atk.c(2)), 'SELECT public.delete_customer_account()') ->> 'delete_login', 'true',
+  'L04 allowed: c2 (seated, no app order) deletes the account, and the cloud API is told to delete the login too');
 SELECT is((SELECT string_agg(status || '/' || (id_customer_gifter IS NULL), ',') FROM public.reservation_order_pending WHERE id_customer = atk.c(2)),
   'expired/true', 'L04 the deleted customer''s gifted wish expired and no longer names a gifter (nothing is served or charged)');
 SELECT is((SELECT ROW(name, email, nickname)::text FROM public.customer WHERE id = atk.c(2)), '(,,)', 'L04 name, email and nickname are erased');
@@ -96,7 +97,7 @@ SELECT is((SELECT count(*) FROM public.customer_contact WHERE id_customer = atk.
 SELECT is((SELECT count(*) FROM public.join_table WHERE id_customer = atk.c(2) AND NOT is_discharged), 0::bigint, 'L04 c2 left the table');
 SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5001), 1::bigint, 'L04 the bill and its line stay');
 SELECT atk.refused(atk.cust(atk.c(2)), $$SELECT public.add_contact('07700000002')$$, 'CUSTOMER_INACTIVE', 'L04 the deleted login adds a phone');
-SELECT atk.refused(atk.cust(atk.c(2)), $$SELECT public.save_push_subscription('https://push.example/c2b', 'k', 'a', 'en')$$, 'CUSTOMER_INACTIVE',
+SELECT atk.refused(atk.cust(atk.c(2)), $$SELECT public.save_push_subscription('https://push.example/c2b', 'k', 'a', 'en', 'customer')$$, 'CUSTOMER_INACTIVE',
   'L04 the deleted login saves a push subscription');
 
 -- L06: a closed business keeps its data, refuses every write, and its link name stays taken
@@ -130,6 +131,47 @@ SELECT atk.allowed(atk.cust(atk.c(1)), 'SELECT public.delete_customer_account()'
 SELECT is((SELECT name || '/' || id_customer::text || '/' || is_deleted FROM public.business_customer WHERE id_business = 901 AND id = :bc_c1),
   'Customer c1/' || atk.c(1)::text || '/false', 'L07 the business still knows who it was (name, link, row kept)');
 SELECT is((SELECT name FROM public.customer WHERE id = atk.c(1)), NULL, 'L07 the account itself is erased');
+
+-- L10 (0079, 0080, ONE LOGIN TWO APPS RULE): one email and password open both apps; the app decides the role. Example:
+-- Omar owns the restaurant 901 and orders at another place with the same login in the customer app.
+SELECT atk.owner_email(901) || '{"sub":"00000000-0000-4000-8000-0000000000e1"}' AS omar \gset
+SELECT atk.allowed(:'omar', $$SELECT public.register_customer('Omar', 'omar')$$, 'L10 allowed: the owner''s email login creates its customer account');
+SELECT is((SELECT email FROM public.customer WHERE id = '00000000-0000-4000-8000-0000000000e1'), (SELECT email FROM public.business WHERE id = 901),
+  'L10 the customer account has the same email as the business');
+SELECT atk.allowed(:'omar', $$SELECT public.add_contact('07700000077')$$, 'L10 allowed: and acts as a customer (adds a phone)');
+SELECT atk.allowed(:'omar', $$SELECT public.set_my_theme('sapphire-champagne', 'dark')$$, 'L10 allowed: the same login still acts as the owner');
+SELECT atk.refused(atk.owner(901), $$SELECT public.register_customer('Boss', NULL)$$, 'NO_PERMISSION', 'L10 the owner''s POS login (no email) is never a customer');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.add_contact('07700000078')$$, 'NO_PERMISSION', 'L10 a staff POS login is never a customer');
+SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), $$SELECT public.register_customer('PC', NULL)$$, 'NO_PERMISSION',
+  'L10 the shop PC is never a customer');
+-- notifications go to the app that asked
+SELECT atk.allowed(:'omar', $$SELECT public.save_push_subscription('https://push.example/omar-c', 'k', 'a', 'en', 'customer')$$,
+  'L10 allowed: the customer app turns push on');
+SELECT atk.allowed(:'omar', $$SELECT public.save_push_subscription('https://push.example/omar-s', 'k', 'a', 'en', 'staff')$$,
+  'L10 allowed: the business app turns push on');
+SELECT is((SELECT count(*) FROM public.customer_push_subscription WHERE endpoint = 'https://push.example/omar-c' AND id_customer = '00000000-0000-4000-8000-0000000000e1')
+        + (SELECT count(*) FROM public.staff_push_subscription WHERE endpoint = 'https://push.example/omar-s' AND id_business = 901
+             AND id_staff = (SELECT id FROM public.staff WHERE id_business = 901 AND is_admin)), 2::bigint,
+  'L10 each device is saved for the app it came from (customer alerts in the customer app, order alerts in the business app)');
+SELECT atk.refused(atk.cust(atk.c(3)), $$SELECT public.save_push_subscription('https://push.example/c3s', 'k', 'a', 'en', 'staff')$$, 'NO_PERMISSION',
+  'L10 a customer asks for the business app''s alerts');
+SELECT atk.refused(:'omar', $$SELECT public.save_push_subscription('https://push.example/omar-x', 'k', 'a', 'en', 'admin')$$, 'INVALID_VALUE',
+  'L10 an unknown app');
+SELECT atk.refused(:'omar', $$SELECT public.remove_push_subscription('https://push.example/omar-c', NULL)$$, 'INVALID_VALUE', 'L10 remove without saying the app');
+SELECT is(atk.val(:'omar', $$SELECT public.remove_push_subscription('https://push.example/omar-c', 'customer')$$) ->> 'removed', 'true',
+  'L10 allowed: the customer app turns push off');
+SELECT is((SELECT count(*) FROM public.staff_push_subscription WHERE endpoint = 'https://push.example/omar-s'), 1::bigint, 'L10 the business app''s push is untouched');
+-- deleting the customer account keeps the login, because the business uses it too
+SELECT is(atk.val(:'omar', 'SELECT public.delete_customer_account()') ->> 'delete_login', 'false',
+  'L10 the owner deletes the customer account: the cloud API is told to keep the login');
+SELECT ok((SELECT is_deleted AND email IS NULL FROM public.customer WHERE id = '00000000-0000-4000-8000-0000000000e1'), 'L10 the customer data is erased');
+SELECT atk.allowed(:'omar', $$SELECT public.set_my_theme('sapphire-champagne', 'light')$$, 'L10 allowed: the owner still works in the business app');
+-- guard: no granted function picks the role from the login any more (the app says it); only register_business still refuses an owner,
+-- because one email owns at most one business
+SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
+            WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+              AND p.prosrc LIKE '%? ''id_staff''%' AND p.proname NOT IN ('register_business')), NULL,
+  'L10 guard: no granted function decides staff or customer from the login itself');
 
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
 

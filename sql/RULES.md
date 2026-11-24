@@ -2148,6 +2148,25 @@ migration, like the PASSWORD HASH RULE.
 Why: customers show each other only a nickname, and staff do not need more. Example: Sara used the app once at Riva's,
 as "SunnyS", two years ago; a new waiter read "Sara Ahmed, sara.ahmed@gmail.com" and could write to her privately.
 
+ONE LOGIN TWO APPS RULE (closed decision, owner, 2026-11-23): one email and password open both apps. What the person can
+do depends on the app they signed in with, never on what the login also owns: the business app looks up business (by
+business.email), the customer app looks up customer (by the login's id). Not found means the app offers to create it
+(register_business, register_customer).
+  1. Every customer function accepts any Supabase login, also an owner's email login (fn_customer_login, 0079). Only the
+     shop's own logins are never a customer: a POS staff login (signed by a login server: id_staff and no email) and the
+     shop PC (login_kind).
+  2. Where one function serves both apps (turning push on and off), the app says which one it is (p_app 'staff' |
+     'customer', 0080); the database never guesses it from the login.
+  3. Deleting the customer account never deletes a login that also owns a business: delete_customer_account answers
+     delete_login: false, and the cloud API then keeps the Supabase login (0080, CUSTOMER ACCOUNT DELETION RULE).
+  Why: an owner is also somebody's customer. Before, a login whose email owned a business was refused by every customer
+  function. Example: Omar owns a bakery and opens the customer app with the same email to order at Riva's café: "not a
+  customer login"; a customer who later signed up a business could no longer answer a debt or delete the customer
+  account. With the role guessed from the login, his phone would also get the bakery's order alerts in the customer app,
+  and deleting his customer account would delete his login and lock him out of his bakery.
+  One email still owns at most one business (UNIQUE (email) on business): register_business refuses a login that is
+  already an owner.
+
 CUSTOMER FROM LOGIN RULE (closed decision): every cloud function a customer calls (placing an
 order into reservation_order_pending, joining a table in join_table, adding a phone or an
 address) sets id_customer = auth.uid() itself. It never takes a customer id from the app; if
@@ -2188,7 +2207,10 @@ their personal data erased everywhere; the money history stays correct.
          replaced with the text '[erased]'.
        - customer_block rows where they are the blocker or the blocked: hard-deleted.
        - Their Supabase login (auth user) is deleted, so they cannot log in again and the
-         email is free for a new account.
+         email is free for a new account. Except when the login's email owns a business: the answer then says
+         delete_login: false and the cloud API keeps the login, because it also opens the business app (ONE LOGIN
+         TWO APPS RULE, 0080). Example: Omar deletes his customer account; he still runs his bakery with the same login.
+         (Replaced, 0080: the login was always deleted.)
      Why '[erased]' and not NULL: a delivery row must have a phone and an address (its CHECK);
      a fixed text keeps the rule true and shows nobody the real values.
   2. Delivery records (customer_order_tracking) are the business's own records, so the

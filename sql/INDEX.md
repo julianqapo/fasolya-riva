@@ -240,7 +240,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_raise](rpc/fn_raise.sql) — raises a coded business error (DETAIL {code, table, id})
 - [fn_block_on_lockdown](rpc/fn_block_on_lockdown.sql) — the business lock, then refuses writes on a closed, locked or replaced business
 - [fn_staff_login](rpc/fn_staff_login.sql) — first step of every staff function: login, business lock, still active, permission
-- [fn_customer_login](rpc/fn_customer_login.sql) — first step of every customer function: the customer is auth.uid()
+- [fn_customer_login](rpc/fn_customer_login.sql) — first step of every customer function: the customer is auth.uid(); an owner's email login is a customer too, a POS or shop PC login never (ONE LOGIN TWO APPS RULE, 0079)
 - [fn_business_today](rpc/fn_business_today.sql) — today in the business's own time zone
 - [fn_to_base](rpc/fn_to_base.sql) — another currency → base, exact decimals, half away from zero
 - [fn_from_base](rpc/fn_from_base.sql) — base → another currency
@@ -353,7 +353,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [block_customer](rpc/block_customer.sql) — (cloud) blocks someone picked from the list (join number) or from an open chat: any chat between the two is deleted at once, and neither can ask the other again anywhere until the blocker unblocks
 - [unblock_customer](rpc/unblock_customer.sql) — (cloud) the blocker removes a block (hard delete on the SOFT-DELETE RULE's list)
 - [list_my_blocks](rpc/list_my_blocks.sql) — (cloud) the people the caller blocked, by nickname only, so they can unblock
-- [delete_customer_account](rpc/delete_customer_account.sql) — (cloud) the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE): personal data erased everywhere it is theirs, money history kept
+- [delete_customer_account](rpc/delete_customer_account.sql) — (cloud) the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE): personal data erased everywhere it is theirs, money history kept; keeps the login when it owns a business (delete_login, 0080)
 - [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type and whether it is closed
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and theme (CUSTOMER NAME READ RULE)
@@ -369,8 +369,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [mark_product_image_uploaded](rpc/mark_product_image_uploaded.sql) — (cloud) cloud mode: after the app uploaded a photo to the path the database built, marks it uploaded, only if the file really is in the storage bucket (PHOTO PATH RULE)
 - [find_or_create_app_business_customer](rpc/find_or_create_app_business_customer.sql) — (cloud) cloud mode: staff pick an app customer from the bill's join list to give them credit (DEBT FROM JOIN RULE)
 - [close_business](rpc/close_business.sql) — (cloud) the owner closes the business for good (CLOSED BUSINESS RULE): every write is refused from then on, nobody logs in, the link shows "closed", all data is kept and the slug stays taken
-- [save_push_subscription](rpc/save_push_subscription.sql) — (cloud) saves where to send Web Push to this device, for the logged-in staff member or customer (CLAUDE.md section 8)
-- [remove_push_subscription](rpc/remove_push_subscription.sql) — (cloud) turns push off on this device for the logged-in person (hard delete on the SOFT-DELETE RULE's list)
+- [save_push_subscription](rpc/save_push_subscription.sql) — (cloud) saves where to send Web Push to this device, for the logged-in staff member or customer, as the app says (p_app, 0080; CLAUDE.md section 8)
+- [remove_push_subscription](rpc/remove_push_subscription.sql) — (cloud) turns push off on this device for the logged-in person, in the app that asks (p_app, 0080; hard delete on the SOFT-DELETE RULE's list)
 - [fn_rls_server_business](rpc/fn_rls_server_business.sql) — (cloud) for read policies (RLS): the login's business when the login is that business's ACTIVE local server (sync account or printer server, ONE ACTIVE SERVER RULE), otherwise NULL
 - [erase_customer_delivery_data](rpc/erase_customer_delivery_data.sql) — cUSTOMER ACCOUNT DELETION RULE step 3: replaces the phone and address of a deleted customer's FINISHED delivery records of one business with '[erased]' (the delivery CHECK stays true)
 - [fn_reconcile_truth](rpc/fn_reconcile_truth.sql) — the true values of one cached row (each recount formula, once)
@@ -563,3 +563,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0076_place_number_taken](migrations/0076_place_number_taken.sql) — both: create_place and update_place refuse a second place with the same number and label (PLACE NUMBER RULE, step 1)
 - [0077_rls_reads_login_once](migrations/0077_rls_reads_login_once.sql) — cloud: 13 read policies read the login once per query, not once per row (RLS SPEED RULE)
 - [0078_pending_status_only_hybrid](migrations/0078_pending_status_only_hybrid.sql) — cloud: set_pending_order_status refuses a business that is not hybrid (SYNC_NOT_HYBRID); the switch to cloud approves waiting orders already on a bill
+- [0079_owner_login_is_also_a_customer](migrations/0079_owner_login_is_also_a_customer.sql) — both: an owner's email login is also a customer (ONE LOGIN TWO APPS RULE)
+- [0080_push_and_deletion_know_the_app](migrations/0080_push_and_deletion_know_the_app.sql) — cloud: push on/off takes the app; deleting the customer account keeps a login that owns a business
