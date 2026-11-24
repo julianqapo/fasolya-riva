@@ -9,6 +9,7 @@
 -- -theme_id
 -- -color_mode
 -- -created_at
+-- -login_valid_from
 --
 -- EXISTS ON:     both, synced
 -- PURPOSE:       The people who work in a business: the owner (one row, is_admin = true, created at
@@ -50,6 +51,10 @@
 --     Why on the Staff row: staff share tablets; when someone logs in, the tablet switches to
 --     their theme, and the choice follows them to any device. It syncs like the rest of Staff.
 --   created_at     (timestamptz)
+--   -login_valid_from (timestamptz, nullable. Set by update_staff to now() when the password or username changes, or
+--                the member is suspended or removed. A POS token issued before it is refused (LOGIN_AGAIN) and
+--                reads nothing, so every device still logged in as this person logs in again (STAFF TOKEN RULE).
+--                NULL = never changed since the row was made. The owner's email login is not affected.)
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
 --   trg_staff_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
@@ -108,6 +113,7 @@ CREATE TABLE public.staff (
   theme_id      varchar(60) NULL,
   color_mode    public.color_mode NOT NULL DEFAULT 'system',
   created_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),
+  login_valid_from timestamptz NULL,
   CONSTRAINT staff_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT staff_id_business_fkey FOREIGN KEY (id_business)
     REFERENCES public.business (id) ON DELETE RESTRICT,

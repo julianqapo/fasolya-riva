@@ -8,7 +8,8 @@
 -- OUTPUT:    the business id, or NULL
 -- TABLES:    staff, access_permission, access_list (read)
 -- LOCKS:     none (a read that decides nothing it writes)
--- CHECKS:    the staff row of the claims exists, is active and not removed; the owner, or an active permission in p_codes
+-- CHECKS:    the staff row of the claims exists, is active and not removed; a POS token that is stale reads
+--            nothing (STAFF TOKEN RULE); the owner, or an active permission in p_codes
 --            ; the business is not closed (CLOSED BUSINESS RULE, 0058)
 --            ; on the cloud, an owner login whose email is no longer business.email reads nothing (OWNER EMAIL CHANGE RULE)
 -- CALLED BY: the SELECT policies of business_summary, monthly_business_summary_snapshot, add_take_money, expenditure,
@@ -29,6 +30,8 @@ AS $$
    WHERE s.id_business = NULLIF(auth.jwt() ->> 'id_business', '')::bigint
      AND s.id = NULLIF(auth.jwt() ->> 'id_staff', '')::bigint
      AND s.is_active AND NOT s.is_deleted
+     -- STAFF TOKEN RULE: a POS token from before the last login change, or without a short lifetime, reads nothing
+     AND NOT public.fn_staff_token_stale(s.login_valid_from)
      -- CLOSED BUSINESS RULE: a closed business is read by nobody, also with a login issued before it closed (0058)
      AND EXISTS (SELECT 1 FROM public.business b WHERE b.id = s.id_business AND b.closed_at IS NULL)
      -- OWNER EMAIL CHANGE RULE: an owner's login with an old email reads nothing (cloud; a POS login has no email)

@@ -152,7 +152,10 @@ MODE A — HYBRID (local server is source of truth)
       (LOGIN TRY LIMIT RULE); then the server issues a token signed with the
       local server's own JWT secret that carries id_business and id_staff.
       Neither the server nor any login reads password_hash itself
-      (PASSWORD HASH RULE). Passwords follow the STAFF PASSWORD RULE.
+      (PASSWORD HASH RULE). Passwords follow the STAFF PASSWORD RULE. The
+      token carries iat and exp and lasts 12 hours at most; one issued
+      before the person's last password change is refused
+      (STAFF TOKEN RULE).
       Why: RLS reads auth.jwt() ->> 'id_business', so the token must carry
       it. Staff created on the local server only ever exist there, so the
       cloud cannot check them.

@@ -55,6 +55,23 @@ SELECT test.expect_error($$SELECT public.check_staff_password('riva', 'karim', '
 SELECT test.expect_error($$SELECT ip FROM public.login_attempt$$, '42501');
 RESET ROLE;
 
+-- STAFF TOKEN RULE (0063): a new password logs out every device still logged in with a token from before it
+SELECT test.login(1, :owner);
+SET ROLE authenticated;
+SELECT public.update_staff(:karim, 'karim', 'Karim#2027', NULL, NULL);
+RESET ROLE;
+SELECT set_config('request.jwt.claims', json_build_object('id_business', 1, 'id_staff', :karim, 'sub', gen_random_uuid(),
+  'iat', floor(extract(epoch FROM now())) - 3600, 'exp', floor(extract(epoch FROM now())) + 3600)::text, false);
+SET ROLE authenticated;
+SELECT test.expect_error($$SELECT public.set_my_theme(NULL, 'dark')$$, 'LOGIN_AGAIN');
+SELECT test.eq((SELECT count(*) FROM public.staff), 0::bigint, 'a token from before the password change reads nothing');
+RESET ROLE;
+SELECT test.login(1, :karim);   -- logged in again after the change
+SET ROLE authenticated;
+SELECT public.set_my_theme(NULL, 'dark');
+SELECT test.eq((SELECT count(*) > 0 FROM public.staff), true, 'logged in again: Karim works and reads as before');
+RESET ROLE;
+
 -- Karim (GRANT LIMIT RULE): may give what he holds, never more, never to himself something new
 SELECT test.login(1, :karim);
 SET ROLE authenticated;

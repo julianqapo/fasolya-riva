@@ -10,7 +10,7 @@ GRANT USAGE ON SCHEMA test TO PUBLIC;
 
 CREATE FUNCTION test.login(p_id_business bigint, p_id_staff bigint) RETURNS void LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims', json_build_object('id_business', p_id_business, 'id_staff', p_id_staff,
-         'sub', gen_random_uuid())::text, false);
+         'sub', gen_random_uuid(), 'iat', floor(extract(epoch FROM now())), 'exp', floor(extract(epoch FROM now())) + 8 * 3600)::text, false);
 $$;
 -- the owner's own Supabase login with the password typed again just now (OWNER REAUTH RULE)
 CREATE FUNCTION test.owner_email_login(p_id_business bigint) RETURNS void LANGUAGE sql AS $$

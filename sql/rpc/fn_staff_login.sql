@@ -15,7 +15,8 @@
 -- LOCKS:     the business lock (fn_block_on_lockdown), then the caller's staff row FOR SHARE (a
 --            removal saved at the same second waits, or this action waits for it).
 -- CHECKS:    a staff login (NO_PERMISSION); the staff row exists in this business, active and not
---            removed (STAFF_INACTIVE); owner when owner only, or the permission switched on
+--            removed (STAFF_INACTIVE); a POS token issued after the last login change, with iat and exp, for
+--            12 hours at most (LOGIN_AGAIN, STAFF TOKEN RULE); owner when owner only, or the permission switched on
 --            (NO_PERMISSION).
 -- CALLED BY: every staff function.
 -- ACCESS:    internal. SET search_path = ''.
@@ -31,6 +32,7 @@ DECLARE
   v_claims jsonb := auth.jwt();
   v_active boolean;
   v_deleted boolean;
+  v_valid_from timestamptz;
 BEGIN
   o_id_business := NULLIF(v_claims ->> 'id_business', '')::bigint;
   o_id_staff    := NULLIF(v_claims ->> 'id_staff', '')::bigint;
@@ -38,10 +40,15 @@ BEGIN
     PERFORM public.fn_raise('NO_PERMISSION', 'not a staff login', NULL, NULL);
   END IF;
   PERFORM public.fn_block_on_lockdown(o_id_business);
-  SELECT is_admin, is_active, is_deleted INTO o_is_admin, v_active, v_deleted
+  SELECT is_admin, is_active, is_deleted, login_valid_from INTO o_is_admin, v_active, v_deleted, v_valid_from
     FROM public.staff WHERE id_business = o_id_business AND id = o_id_staff FOR SHARE;
   IF NOT FOUND OR NOT v_active OR v_deleted THEN
     PERFORM public.fn_raise('STAFF_INACTIVE', pg_catalog.format('staff %s.%s is not active', o_id_business, o_id_staff), 'staff', o_id_staff);
+  END IF;
+  -- STAFF TOKEN RULE: a POS token older than the last password / username change or suspension, without iat / exp,
+  -- or longer than 12 hours is refused, so that device logs in again
+  IF public.fn_staff_token_stale(v_valid_from) THEN
+    PERFORM public.fn_raise('LOGIN_AGAIN', 'your login changed or expired: log in again', 'staff', o_id_staff);
   END IF;
   -- OWNER EMAIL CHANGE RULE: on the cloud, an owner's Supabase login whose email is no longer business.email (the
   -- email was changed) is refused at once, so every device must log in again with the new email. A POS login carries

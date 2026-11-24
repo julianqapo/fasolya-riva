@@ -42,7 +42,9 @@ CREATE FUNCTION atk.put(p_key text, p_val text) RETURNS void LANGUAGE sql AS
 CREATE FUNCTION atk.ctx(p_key text) RETURNS text LANGUAGE sql STABLE AS $$ SELECT val FROM atk.k WHERE key = p_key $$;
 
 CREATE FUNCTION atk.staff(p_b bigint, p_s bigint) RETURNS jsonb LANGUAGE sql AS
-  $$ SELECT jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated', 'id_business', p_b, 'id_staff', p_s) $$;
+  -- a POS token as the login server signs it: issued now, for one 8-hour shift (STAFF TOKEN RULE)
+  $$ SELECT jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated', 'id_business', p_b, 'id_staff', p_s,
+       'iat', floor(extract(epoch FROM now())), 'exp', floor(extract(epoch FROM now())) + 8 * 3600) $$;
 CREATE FUNCTION atk.owner(p_b bigint) RETURNS jsonb LANGUAGE sql AS
   $$ SELECT atk.staff(p_b, (SELECT id FROM public.staff WHERE id_business = p_b AND is_admin)) $$;
 -- the owner's own Supabase login (business.email) with the password typed again p_age ago (OWNER REAUTH RULE)

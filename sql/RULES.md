@@ -1619,6 +1619,25 @@ member can no longer read the business's data either.
   bill, and the database accepts it all because his permissions are still in the list. With this
   rule his next tap is refused, however long his pass lasts, so no session has to be ended.
 
+STAFF TOKEN RULE (closed decision, 2026-11-23): a POS token (a staff or owner token signed by a login server after
+check_staff_password; it carries no email) must carry its issue time (iat) and expiry (exp), and last 12 hours at most
+(one shift). The login servers sign it that way; the database refuses any other.
+  1. update_staff sets staff.login_valid_from = now() when a password or username changes (set_owner_pos_login
+     included), or the member is suspended or removed. Saving without such a change leaves it alone.
+  2. A POS token issued before login_valid_from (compared to the second, since iat is whole seconds), without iat or
+     exp, or lasting more than 12 hours, is refused by fn_staff_login with LOGIN_AGAIN and reads nothing through the
+     RLS helpers (fn_staff_token_stale, one function for all three). The app sends that device to the login screen.
+  3. A reactivated member logs in again: a token from before the suspension stays refused.
+  4. The owner's email login (Supabase Auth, it carries the email) is never refused by this rule: changing the owner's
+     POS password logs out the POS devices, not the owner's phone.
+  5. login_valid_from is synced with the rest of Staff, so a change on the local server also stops the old tokens on
+     the cloud copy (view only).
+  Why: STAFF STILL ACTIVE stops a suspended member, but nothing stopped a login made with a password that was then
+  changed, and no lifetime was set. Example: a waiter sees Riva type her POS password and logs in with it on his
+  phone; Riva changes it, and before this rule his phone kept working as the owner until his token ran out, which
+  could be days. Now his next tap answers "log in again". Side effect: after the owner changes a waiter's password,
+  every device that waiter is logged in on logs in again.
+
 Three rules to write at the top of the schema
 
     Every money field is bigint in the smallest unit of its currency.
@@ -2299,7 +2318,8 @@ ERROR LAYERS RULE (closed decision):
   an app customer who did not join that bill) and DEBT_NEEDS_INTERNET (hybrid: the bill's joins
   cannot be read from the cloud right now), both DEBT FROM JOIN RULE, EMAIL_NOT_VERIFIED
   (register_business: the login's email is not confirmed yet, BUSINESS REGISTRATION RULE),
-  LOGIN_AGAIN (an owner's login whose email is no longer business.email), CHANGE_NOT_PENDING (confirm_email_change on
+  LOGIN_AGAIN (an owner's login whose email is no longer business.email; also a POS token from before the last
+  password or username change, suspension or removal, or without a 12-hour lifetime, STAFF TOKEN RULE), CHANGE_NOT_PENDING (confirm_email_change on
   a request that expired or was replaced), both OWNER EMAIL CHANGE RULE, REAUTH_NEEDED (closing the business, pairing a
   server, switching modes or changing the email without the owner's email login with the password typed again in the
   last 10 minutes, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,

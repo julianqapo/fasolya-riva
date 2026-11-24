@@ -376,6 +376,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [cleanup_login_attempts](rpc/cleanup_login_attempts.sql) — deletes wrong-login rows older than 24 hours (LOGIN TRY LIMIT RULE)
 - [check_staff_password](rpc/check_staff_password.sql) — the one staff and owner POS login check, called by the login servers as fasolya_login; blocks a guessing address, never the person elsewhere (LOGIN TRY LIMIT RULE)
 - [fn_check_password](rpc/fn_check_password.sql) — refuses a weak new password: 8+ characters, a letter in any language, a number, a special character (STAFF PASSWORD RULE)
+- [fn_staff_token_stale](rpc/fn_staff_token_stale.sql) — a POS token from before the last login change, or without a 12-hour lifetime, is refused (STAFF TOKEN RULE)
 - [fn_owner_reauth](rpc/fn_owner_reauth.sql) — (cloud) the owner's email login with the password typed in the last 10 minutes, for the actions that cannot be undone (OWNER REAUTH RULE)
 - [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business (MISSED NIGHT RULE)
 - [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order)
@@ -529,3 +530,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0060_function_owners_read_the_login](migrations/0060_function_owners_read_the_login.sql) — cloud: the function-owner roles may read the login (auth.jwt, auth.uid) on Supabase
 - [0061_staff_login_try_limit](migrations/0061_staff_login_try_limit.sql) — both: fasolya_login, login_attempt, check_staff_password (LOGIN TRY LIMIT RULE); strong passwords only (STAFF PASSWORD RULE)
 - [0062_owner_actions_need_email_login](migrations/0062_owner_actions_need_email_login.sql) — cloud: closing, pairing a server and switching modes need the owner's email login with the password just typed (OWNER REAUTH RULE)
+- [0063_password_change_logs_out](migrations/0063_password_change_logs_out.sql) — both: staff.login_valid_from; a new password, username, suspension or removal logs out old POS tokens; POS tokens last 12 hours at most (STAFF TOKEN RULE)
