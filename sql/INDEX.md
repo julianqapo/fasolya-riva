@@ -80,6 +80,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               addresses. Tables on both servers keep only the customer's uuid,
                               without a foreign key, CUSTOMER ID RULE.)
        - join_table          (JOIN TABLE OWNERSHIP RULE)
+       - debt_confirmation   (a debt question and the customer's answer; made by a cloud trigger,
+                              answered by the customer, DEBT CONFIRMATION RULE)
        - reservation_order_pending   (the local server reads it from the cloud through
                               Realtime and re-fetches it after a reconnect, never through sync)
        - customer_chat, customer_chat_message, customer_block   (CUSTOMER CHAT RULE)
@@ -218,6 +220,7 @@ says which ones it uses.
 - [customer_contact](tables/customer_contact.sql) — phones a customer saved (staff never read them)
 - [customer_location](tables/customer_location.sql) — addresses a customer saved (staff never read them)
 - [join_table](tables/join_table.sql) — customers who joined a bill by its QR code; kept forever as debt proof
+- [debt_confirmation](tables/debt_confirmation.sql) — a debt put on a customer's app account and the customer's answer: confirmed, denied or pending (DEBT CONFIRMATION RULE)
 - [reservation_order_pending](tables/reservation_order_pending.sql) — app orders and gift wishes waiting for staff
 - [business_email_change](tables/business_email_change.sql) — the owner's requests to change the business's login email
 - [customer_chat](tables/customer_chat.sql) — one-to-one chats between seated customers; deleted when either leaves
@@ -355,6 +358,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and theme (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
+- [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE)
+- [answer_debt](rpc/answer_debt.sql) — (cloud) the customer confirms or denies a debt; final; never changes the business's books (DEBT CONFIRMATION RULE)
 - [list_my_orders](rpc/list_my_orders.sql) — (cloud) the customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway orders with their current step
 - [fn_server_login](rpc/fn_server_login.sql) — (cloud) the first line of every function a business's local server calls on the cloud: the login must be that business's sync account or printer server (login_kind 'sync' or 'server'), and its server id must be the business's one active local server (ONE ACTIVE SERVER RULE)
 - [approve_online_order_cloud](rpc/approve_online_order_cloud.sql) — (cloud) cloud mode: staff approve one whole app order in ONE transaction (WHO MAY CALL IT): lock this business's waiting rows of the order, put the approved ones on one bill (approve_online_order, with the rows' own values), mark them approved and the unticked ones rejected with their reason
@@ -440,6 +445,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_product_price_history](triggers/fn_product_price_history.sql) — Every price set is appended to product_price_history
 - [fn_reservation_discharge_joins](triggers/fn_reservation_discharge_joins.sql) — (cloud) a bill saved closed cleans its joins, wishes and waiting orders
 - [fn_reservation_transaction_debt_join](triggers/fn_reservation_transaction_debt_join.sql) — (cloud) a debt on an app customer only if they joined the bill
+- [fn_reservation_transaction_debt_confirmation](triggers/fn_reservation_transaction_debt_confirmation.sql) — (cloud) every debt on an app customer asks them to confirm or deny it, sync pushes included (DEBT CONFIRMATION RULE)
 - [fn_raise_immutable](triggers/fn_raise_immutable.sql) — Refuses every UPDATE and DELETE on the nine append-only tables
 - [fn_reservation_apply_line](triggers/fn_reservation_apply_line.sql) — Adds a new line to its bill's total, profit, final_total and final_profit, takes a cancelled line off again by exactly the same rounded amount, and fixes only the profit when correct_batch changes an active line's cost
 - [fn_reservation_block_delete](triggers/fn_reservation_block_delete.sql) — Refuses every hard DELETE on reservation (SOFT-DELETE RULE): bills, payments and reports point to these rows
@@ -533,3 +539,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0063_password_change_logs_out](migrations/0063_password_change_logs_out.sql) — both: staff.login_valid_from; a new password, username, suspension or removal logs out old POS tokens; POS tokens last 12 hours at most (STAFF TOKEN RULE)
 - [0064_auth_role_reads_no_hashes](migrations/0064_auth_role_reads_no_hashes.sql) — cloud: Supabase's login role no longer reads business or staff (password hashes); it only runs the token hook (PASSWORD HASH RULE)
 - [0065_photo_size_and_type_limit](migrations/0065_photo_size_and_type_limit.sql) — cloud: the photo bucket accepts only WebP images of at most 1 MB (PHOTO PATH RULE)
+- [0066_debt_confirmation](migrations/0066_debt_confirmation.sql) — cloud: debt_confirmation, its trigger, answer_debt and list_my_debts; the customer confirms or denies every debt on their account (DEBT CONFIRMATION RULE)

@@ -354,6 +354,10 @@ owner row, and her sign-up fails.
   it finishes an approval the cloud never received, and shows staff an alert for an order that
   was cancelled or rejected on the cloud although it is already on a bill (sql/RULES.md:
   APPROVAL CHECK). A reject is refused for an order already on a bill.
+- A debt put on a customer's app account counts only once the customer confirms it in the app;
+  the question and the answer live in `debt_confirmation`, cloud only, made by a cloud trigger
+  that also runs for synced debts, so a debt written by hand on the shop's PC is asked about too
+  (sql/RULES.md: DEBT CONFIRMATION RULE).
 - Customer writes never touch money tables directly; they only go through this table.
 - `join_table` is also created only by the cloud (sql/RULES.md: JOIN TABLE OWNERSHIP RULE).
 - Customer chat (`customer_chat`, `customer_chat_message`, `customer_block`) is cloud only,
@@ -815,6 +819,8 @@ know without watching the screen.
 | A customer places an online order (new row in `reservation_order_pending`) | Staff of that business | cloud |
 | An order is done (new `order_status` row with status `done`) | The customer who ordered, and staff | cloud |
 | Staff cancel an approved order (new `order_status` row `cancelled`, with the reason) | The customer who ordered | cloud |
+| A debt is put on a customer's app account (new `debt_confirmation` row, "confirm or deny") | That customer | cloud |
+| A customer denies a debt (`debt_confirmation` row becomes `denied`) | The owner, and staff who handle debts | cloud |
 
 - Sending goes through a `PushService` interface (section 5), never called from views.
 - Push subscriptions are stored in `staff_push_subscription` and `customer_push_subscription`

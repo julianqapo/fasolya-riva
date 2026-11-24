@@ -86,10 +86,10 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --   through another function that logs: approve_online_order_cloud (approve_online_order), set_owner_pos_login
 --     (update_staff), record_damage / record_write_off / record_return_to_supplier / record_consumption (fn_record_movement)
 --   customer functions (RPC ONLY RULE exception: they write only cloud-only tables, which keep their own record):
---     add_contact, add_location, answer_chat, block_customer, cancel_pending_order, checkout_order, create_gift_wish,
+--     add_contact, add_location, answer_chat, answer_debt, block_customer, cancel_pending_order, checkout_order, create_gift_wish,
 --     delete_customer_account, gift_wish, join_reservation, leave_table, register_customer, remove_contact,
 --     remove_location, request_chat, send_chat_message, unblock_customer, update_my_profile
---   reads only: get_business, get_menu, get_my_bill, list_gift_wishes, list_my_blocks, list_my_orders, list_people_here,
+--   reads only: get_business, get_menu, get_my_bill, list_gift_wishes, list_my_blocks, list_my_debts, list_my_orders, list_people_here,
 --     list_deleted_customers, read_bill_joins
 --   local server steps (the owner's request is recorded, 0048): apply_sync_batch (saves pushed rows as they are),
 --     switch_step, set_pending_order_status, mark_lines_printed_cloud, push_system_errors
@@ -100,11 +100,11 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND p.provolatile = 'v'
               AND has_function_privilege('authenticated', p.oid, 'EXECUTE') AND p.prosrc !~ 'fn_log\('
               AND p.proname <> ALL (ARRAY['approve_online_order_cloud', 'set_owner_pos_login', 'record_damage', 'record_write_off',
-                'record_return_to_supplier', 'record_consumption', 'add_contact', 'add_location', 'answer_chat', 'block_customer',
+                'record_return_to_supplier', 'record_consumption', 'add_contact', 'add_location', 'answer_chat', 'answer_debt', 'block_customer',
                 'cancel_pending_order', 'checkout_order', 'create_gift_wish', 'delete_customer_account', 'gift_wish', 'join_reservation',
                 'leave_table', 'register_customer', 'remove_contact', 'remove_location', 'request_chat', 'send_chat_message',
                 'unblock_customer', 'update_my_profile', 'get_business', 'get_menu', 'get_my_bill', 'list_gift_wishes', 'list_my_blocks',
-                'list_my_orders', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'apply_sync_batch', 'switch_step',
+                'list_my_debts', 'list_my_orders', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'apply_sync_batch', 'switch_step',
                 'set_pending_order_status', 'mark_lines_printed_cloud', 'push_system_errors', 'save_push_subscription',
                 'remove_push_subscription', 'mark_product_image_uploaded', 'register_business'])),
           NULL, 'P10 every login function that writes calls fn_log or is listed with its reason (add a Log row, or list it here)');

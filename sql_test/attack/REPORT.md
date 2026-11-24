@@ -59,7 +59,7 @@ Fixed during this work (migrations 0031–0043, all applied to the dev project; 
 | 7 | A deleted account could still save a push subscription | Fixed (0042): a deleted account is refused by every customer function |
 | 8 | A gifted wish stays after the wisher deletes the account | Fixed (0044): it expires; when the wisher only leaves, a gift is kept |
 | 9 | No limit on order size or number | Not a bug (owner) |
-| 10 | A local PC can push order rows with any customer id | Note only: same root as pending-issues #1 |
+| 10 | A local PC can push order rows with any customer id | Note only: same root as the forged debt, now answered by the DEBT CONFIRMATION RULE for debts |
 | 11 | `app.reconcile` can be set by a direct SQL session | Not a bug (owner): no app login can reach it |
 | 12 | No upper limit on money amounts | Not a bug (owner): no limit, as long as the balance allows it |
 | 13 | "Hybrid started" accepted before the cloud was frozen | Fixed (0043): refused until the freeze step ran |
@@ -72,6 +72,7 @@ Fixed during this work (migrations 0031–0043, all applied to the dev project; 
 | 19 | Round 3: changing a password did not end the logins made with it, and no lifetime was set for staff tokens | Fixed (0063, STAFF TOKEN RULE): staff.login_valid_from; a POS token from before a password or username change, suspension or removal, or without iat / exp, or longer than 12 hours, is refused (LOGIN_AGAIN) and reads nothing; the owner's email login is not affected. Tests S09 in 19_staff_login.sql (with two guards), 30_settings.sql on both servers |
 | 20 | Round 3: Supabase's login role (supabase_auth_admin) could read every staff password hash, which nothing needed | Fixed (0064): it only runs the token hook. Tests S10 (dev project), guard: no app or Supabase role reads password_hash |
 | 21 | Round 3: the photo bucket had no size or file-type limit (#5 left its limits for later) | Fixed (0065): WebP only, 1 MB at most. Tests 20_photo_storage.sql (dev project): private, its limits, its four policies |
+| 22 | Round 3 (pending-issues #1): a debt written by hand on the shop's PC syncs onto any app customer | Fixed (0066, DEBT CONFIRMATION RULE, owner's design): every debt on an app account asks the customer to confirm or deny it, sync pushes included; the answer is cloud-only, final, and never changes the books. Tests 21_debt_confirmation.sql (D01–D10) |
 
 Every test in the suite now passes; no TODO test is left.
 

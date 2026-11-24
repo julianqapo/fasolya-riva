@@ -32,6 +32,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('add_staff', 'p_username:text p_password:text p_theme_id:choice', NULL),
   ('answer_chat', 'p_id_business:row p_id_customer_chat:row p_accept:choice', NULL),
   ('apply_sync_batch', 'p_rows:server', NULL),
+  ('answer_debt', 'p_id_business:row p_id_debt_confirmation:row p_confirm:choice', NULL),
   ('approve_local_server', 'p_id_local_server:row', NULL),
   ('approve_online_order_cloud', 'p_order_group:row p_rejected:json', '{id,reason}'),
   ('block_customer', 'p_id_business:row p_id_join_table:row p_id_customer_chat:row', NULL),
@@ -78,6 +79,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_deleted_customers', 'p_id_business:row', NULL),   -- refused unless it is the server's own business
   ('list_gift_wishes', 'p_id_business:row', NULL),
   ('list_my_blocks', '', NULL),
+  ('list_my_debts', '', NULL),
   ('list_my_orders', '', NULL),
   ('list_people_here', 'p_id_business:row', NULL),
   ('mark_booking_arrived', 'p_id_booking:row p_id_place:row', NULL),

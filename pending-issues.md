@@ -8,63 +8,7 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
-## 1. A debt written by hand into the local database reaches the customer
-
-Added 2026-11-21. Status: left for later by the owner.
-
-**Problem.** The DEBT FROM JOIN RULE allows a debt on an app customer only on a bill they joined
-by its QR code. In hybrid mode that check is done by the local server program before it runs
-`close_bill`, because the local database has no join list (join_table exists only on the cloud).
-Someone who opens the local PC's database directly, with the powerful database password, can
-write a debt row by hand and skip the check. That row goes through the normal queue trigger and
-syncs to the cloud, and the cloud saves synced rows as they are, without checking.
-
-It cannot be stopped on the PC: whoever can write tables by hand there can also pretend to be the
-server program, switch off the queue trigger, or write straight into `sync_queue`.
-
-**Example.** At night someone opens Riva's PC database and puts Ali's 50,000 bill on Sara's
-account. When the internet is back, the debt syncs, and Sara's app shows that she owes Riva's
-restaurant 50,000 for a bill she never sat at.
-
-**Today.** No customer function or read rule shows a customer their debts, so a forged debt stays in that shop's
-own books. It reaches a person only once the customer app gets a "My debts" screen.
-
-**Proposed fix (owner's design, 2026-11-23): the customer confirms or denies every debt put on their account.** A
-debt counts against a customer only once the customer agreed to it. Built together with the "My debts" screen.
-1. When a bill is closed on debt for an app customer, the customer's app shows: "Riva's restaurant says you owe
-   50,000 IQD for the bill of 23 Nov. Confirm or deny." Best moment: at the table, right when the bill is closed,
-   like signing a tab.
-2. The answer is saved in a new cloud-only table, debt_confirmation (the business, the debt row, the customer,
-   status pending / confirmed / denied, when). Only the customer writes it, through cloud functions that take the
-   customer from the login. It is NOT a field on the debt row: the debt row belongs to the business and is written
-   by the shop's PC, which could fake the field, and a customer never changes a business's records (BUSINESS
-   ISOLATION RULE point 5).
-3. Confirmed: a normal debt in the customer's app. Denied: the debt is marked disputed and the owner gets an alert.
-   No answer: it stays "not confirmed", and the owner sees that too.
-4. Deny never deletes or changes the debt in the business's books: the bill is closed and must stay balanced
-   (CLOSED BILL BALANCE RULE). The owner cancels a wrong debt with the existing correction tools, or talks to the
-   customer about a real one.
-5. Customers see debts only through these cloud functions; they keep having no direct read of the debt tables
-   (a guard test). A synced debt row on an app customer creates its pending debt_confirmation row on the cloud,
-   so a debt written by hand on the PC is asked about like any other, and the customer can deny it.
-6. The DEBT FROM JOIN RULE stays: staff cannot even send a confirmation request to a stranger who never scanned
-   that table's QR code.
-
-**What it changes.**
-- Sync: nothing is refused, so nothing gets stuck; the daily comparison still matches.
-- Money, drawer and debt totals in the business's books: no change. A denied debt is still in the books, marked
-  disputed, until the owner corrects it.
-- Debts someone had before they used the app (by name and phone) are not on their app account, so nothing is asked.
-- Cases to settle when it is built: how the cloud learns of a debt pushed from the PC (a cloud trigger skips during
-  sync pushes, SYNC PUSH SESSION RULE), whether a payment or write-off of a pending debt closes its request, and
-  what the owner's screen shows for each status.
-
-**Why it matters.** Customers will see their debts in the app, so a forged debt would reach a
-real person.
-
----
-
-## 2. Bookings: add the table's own overlap rule (step 2 of the SAFE CONSTRAINT RULE)
+## 1. Bookings: add the table's own overlap rule (step 2 of the SAFE CONSTRAINT RULE)
 
 Added 2026-11-22. Status: planned for a later update, after every shop runs migration 0056.
 
@@ -88,7 +32,7 @@ the owner) is the owner's decision when this is built.
 
 ---
 
-## 3. Supplier emails: add the table's own lower-case unique index (step 2 of the SAFE CONSTRAINT RULE)
+## 2. Supplier emails: add the table's own lower-case unique index (step 2 of the SAFE CONSTRAINT RULE)
 
 Added 2026-11-22. Status: planned for a later update, after every shop runs migration 0057.
 

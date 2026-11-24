@@ -1979,7 +1979,8 @@ publication supabase_realtime, so their changes are sent live (0037):
   business); customer_order_tracking, order_status (the order's steps, staff and customer);
   reservation_order_pending (online orders, gift wishes and gifts: staff, the local server in
   hybrid mode, the customer); join_table (who is seated); customer_chat, customer_chat_message,
-  customer_block (the two customers in a chat).
+  customer_block (the two customers in a chat); debt_confirmation (a debt question and its answer: the
+  customer, and staff who handle debts, DEBT CONFIRMATION RULE).
   Who receives a change is decided by the table's own RLS read policies: Supabase checks them
   for each subscriber, so a change reaches only logins that could read the row anyway. A
   deleted row (a chat message) sends only its key.
@@ -2077,7 +2078,7 @@ Customer below):
   reservation_order.id_customer, business_customer.id_customer, booking.id_customer,
   Log.id_customer, customer_order_tracking.id_customer.
 Every other id_customer in this document is uuid too (join_table, reservation_order_pending,
-customer_contact, customer_location).
+customer_contact, customer_location, debt_confirmation).
 
 CUSTOMER NAME READ RULE (closed decision, 2026-11-22): no login reads a customer's name or email from the customer
 table: logins get SELECT only on id, nickname, theme_id, color_mode, is_deleted, deleted_at and created_at (0054). Staff
@@ -2322,7 +2323,8 @@ ERROR LAYERS RULE (closed decision):
   trg_business_lock_type),
   STATUS_NOT_ALLOWED (set_order_status asked for 'preparing' or 'cancelled', which only the
   approval and cancel_online_order set),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), DEBT_NEEDS_JOIN (a debt on
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), DEBT_ALREADY_ANSWERED (answer_debt
+  with the other answer after the customer already answered, DEBT CONFIRMATION RULE), DEBT_NEEDS_JOIN (a debt on
   an app customer who did not join that bill) and DEBT_NEEDS_INTERNET (hybrid: the bill's joins
   cannot be read from the cloud right now), both DEBT FROM JOIN RULE, EMAIL_NOT_VERIFIED
   (register_business: the login's email is not confirmed yet, BUSINESS REGISTRATION RULE),
@@ -4186,6 +4188,35 @@ nothing is saved. Staff can never put a debt on an app customer by picking or ty
   cashier could put a bill on a stranger who never sat there, and that person would see a debt
   in their app for food they never ate. Example: Ali's 50,000 bill is put on Sara's account by
   mistake or on purpose; with this rule it is refused, because Sara never joined that bill.
+DEBT CONFIRMATION RULE (closed decision, owner's design, 2026-11-23): a debt counts against a customer's app account only
+once the customer confirmed it. Every positive 'debt' row (not a cancellation) on a business customer linked to an app
+account makes a question for that customer, saved on the cloud in debt_confirmation (cloud only): "Riva's restaurant says
+you owe 50,000 IQD for the bill of 23 Nov. Confirm or deny." Best moment: at the table, right when the bill is closed on
+debt, like signing a tab.
+  1. The question is made by the cloud's own trigger trg_reservation_transaction_debt_confirmation (AFTER INSERT ON
+     reservation_transaction). Unlike the cloud's other triggers it runs for sync pushes too, so a debt made on the
+     shop's PC, or written there by hand, is asked about like any other. It writes only its own cloud-only table, so
+     the pushed rows are still saved exactly as sent and sync never stops. A retried push asks once (UNIQUE). A link to
+     an account that does not exist or was deleted asks nobody.
+  2. The customer answers with answer_debt (confirm or deny). The answer is final (DEBT_ALREADY_ANSWERED); the same
+     answer again returns the first result. It is allowed also for a closed business, so a customer can always deny.
+  3. The answer is never a field on the debt row: that row belongs to the business and, in hybrid mode, is written by
+     the shop's PC, which could fake it; a customer never changes a business's records (BUSINESS ISOLATION RULE point
+     5). Only the cloud's trigger and the customer write debt_confirmation; no login writes it directly.
+  4. A denial changes nothing in the business's books: the bill is closed and must stay balanced (CLOSED BILL BALANCE
+     RULE). The debt is marked disputed on the owner's screen; the owner cancels a wrong one with the existing
+     correction tools, or talks to the customer about a real one. No answer: it stays "not confirmed", and the owner
+     sees that too. A deleted account's question stays unanswered.
+  5. Customers see debts only through list_my_debts (each question with its business, bill, amount, what is still
+     owed on that bill today and the answer); they have no read on the business's debt rows (a guard test). Staff who
+     handle debts (take_payment, manage_customers, corrections) and the business's active local server read the
+     answers through RLS; Realtime sends them at once (REALTIME RULE).
+  6. The DEBT FROM JOIN RULE stays: staff cannot even send a question to a stranger who never scanned that bill's QR.
+  7. Debts someone had before they used the app (by name and phone) are not on their app account, so nothing is asked.
+  Why: in hybrid mode the shop's PC is the source of truth and the cloud saves its rows as sent, so someone who opens
+  the PC's database can write a debt by hand on any app customer. Example: at night someone puts Ali's 50,000 IQD bill
+  on Sara's account; it syncs. Sara's app asks her to confirm it, she denies, and Riva sees "Sara denies this debt".
+  Nothing counts against Sara. (Replaced: hiding debts on bills the customer never joined; owner's decision.)
 #############################################################################
 
 

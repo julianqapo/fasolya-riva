@@ -39,6 +39,8 @@ hybrid business's cloud copy is read-only, also when `app.origin` is empty (host
 is saved exactly as sent (no total counted twice) and no login can use the skip. `19_staff_login.sql` the POS login check (LOGIN TRY LIMIT RULE: who may call it, a guessing
 address blocked, the person elsewhere not), weak passwords (STAFF PASSWORD RULE), the owner's dangerous actions
 (OWNER REAUTH RULE) and old logins after a password change (STAFF TOKEN RULE). `20_photo_storage.sql` the photo bucket: private,
-WebP only, 1 MB at most, its four policies (Supabase only: skipped on the local test database). Files 05–08 and 10 end with the nightly
+WebP only, 1 MB at most, its four policies (Supabase only: skipped on the local test database).
+`21_debt_confirmation.sql` the customer confirms or denies every debt on their account (DEBT CONFIRMATION RULE): who
+answers and reads, a no-app customer, a debt pushed from the shop's PC, a retry, a final answer, the books unchanged. Files 05–08 and 10 end with the nightly
 check's own finder (`atk.drift()`): no stored total may differ from its rows. `attack/concurrency.sh`: eleven races between
 two real sessions, on a copy of `fasolya_test` that it makes and drops. Needs pgTAP installed in the local Postgres.
