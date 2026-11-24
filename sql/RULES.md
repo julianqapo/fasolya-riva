@@ -2159,6 +2159,16 @@ business.email), the customer app looks up customer (by the login's id). Not fou
      'customer', 0080); the database never guesses it from the login.
   3. Deleting the customer account never deletes a login that also owns a business: delete_customer_account answers
      delete_login: false, and the cloud API then keeps the Supabase login (0080, CUSTOMER ACCOUNT DELETION RULE).
+  4. That kept login can open a new customer account: register_customer opens the deleted row again, empty, with
+     created_at = now() (0082; the row stays the same because bills point to its id). The customer then reads only rows
+     made since their account started: the read policies of join_table, reservation_order_pending,
+     customer_order_tracking and order_status (a delivery counts from its bill's time) and debt_confirmation, and
+     list_my_orders, list_my_debts and answer_debt (helpers fn_rls_customer_since, fn_rls_customer_order_current).
+     Example: Omar deletes his customer account in March and keeps his bakery; in April he opens the customer app,
+     gets a new, empty account and orders at Riva's café; his March orders, deliveries and debts are not shown. The
+     businesses keep their own records of him (business_customer, bills), as after any deletion.
+     Every other customer function still refuses a deleted account (fn_customer_login); register_customer alone uses
+     fn_customer_uid, the one login check (0081).
   Why: an owner is also somebody's customer. Before, a login whose email owned a business was refused by every customer
   function. Example: Omar owns a bakery and opens the customer app with the same email to order at Riva's café: "not a
   customer login"; a customer who later signed up a business could no longer answer a debt or delete the customer
@@ -2209,7 +2219,8 @@ their personal data erased everywhere; the money history stays correct.
        - Their Supabase login (auth user) is deleted, so they cannot log in again and the
          email is free for a new account. Except when the login's email owns a business: the answer then says
          delete_login: false and the cloud API keeps the login, because it also opens the business app (ONE LOGIN
-         TWO APPS RULE, 0080). Example: Omar deletes his customer account; he still runs his bakery with the same login.
+         TWO APPS RULE, 0080). Example: Omar deletes his customer account; he still runs his bakery with the same login,
+         and may later open a new, empty customer account with it (ONE LOGIN TWO APPS RULE point 4, 0082).
          (Replaced, 0080: the login was always deleted.)
      Why '[erased]' and not NULL: a delivery row must have a phone and an address (its CHECK);
      a fixed text keeps the rule true and shows nobody the real values.

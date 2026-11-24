@@ -241,6 +241,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_block_on_lockdown](rpc/fn_block_on_lockdown.sql) — the business lock, then refuses writes on a closed, locked or replaced business
 - [fn_staff_login](rpc/fn_staff_login.sql) — first step of every staff function: login, business lock, still active, permission
 - [fn_customer_login](rpc/fn_customer_login.sql) — first step of every customer function: the customer is auth.uid(); an owner's email login is a customer too, a POS or shop PC login never (ONE LOGIN TWO APPS RULE, 0079)
+- [fn_customer_uid](rpc/fn_customer_uid.sql) — the customer side's one login check: any Supabase login, never a POS staff login or the shop PC (ONE LOGIN TWO APPS RULE, 0081)
 - [fn_business_today](rpc/fn_business_today.sql) — today in the business's own time zone
 - [fn_to_base](rpc/fn_to_base.sql) — another currency → base, exact decimals, half away from zero
 - [fn_from_base](rpc/fn_from_base.sql) — base → another currency
@@ -333,7 +334,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_discharge_join_tables](rpc/fn_discharge_join_tables.sql) — (cloud) cleans the cloud-only rows of a bill the moment it is saved closed on the cloud, in both modes (BILL CLOSED CLEANUP RULE): ends every open join of it (fn_discharge_join_row), reopens wishes this bill had gifted but staff had not approved, expires wishes whose wisher's bill closed, and settles the app orders still waiting on it (BILL CLOSED, ORDERS WAITING): already on the bill → approved, otherwise → expired
 - [register_business](rpc/register_business.sql) — (cloud) sign-up (BUSINESS REGISTRATION RULE, CLOUD FIRST RULE): creates the business in cloud mode and its base currency in one transaction; triggers add the owner's staff row, the invoice counter, the sync row and the drawer row
 - [custom_access_token_hook](rpc/custom_access_token_hook.sql) — (cloud) supabase's access token hook: before a login pass is issued, adds id_business and id_staff for the owner (business.email) only; staff log in through the server (0035)
-- [register_customer](rpc/register_customer.sql) — (cloud) creates the logged-in customer's account row (Customer.id = auth.uid()) after sign-up; calling it again changes nothing
+- [register_customer](rpc/register_customer.sql) — (cloud) creates the logged-in customer's account row (Customer.id = auth.uid()) after sign-up; a deleted account opens again empty (0082); calling it again changes nothing
 - [update_my_profile](rpc/update_my_profile.sql) — (cloud) the customer changes their own name, nickname, theme and light / dark mode
 - [add_contact](rpc/add_contact.sql) — (cloud) the customer saves a phone for delivery orders
 - [remove_contact](rpc/remove_contact.sql) — (cloud) the customer removes a saved phone (hard delete on the SOFT-DELETE RULE's list; orders keep their own copy)
@@ -358,9 +359,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and theme (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
-- [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE)
-- [answer_debt](rpc/answer_debt.sql) — (cloud) the customer confirms or denies a debt; final; never changes the business's books (DEBT CONFIRMATION RULE)
-- [list_my_orders](rpc/list_my_orders.sql) — (cloud) the customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway orders with their current step
+- [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE); only the current account's (0082)
+- [answer_debt](rpc/answer_debt.sql) — (cloud) the customer confirms or denies a debt; final; never changes the business's books (DEBT CONFIRMATION RULE); only the current account's (0082)
+- [list_my_orders](rpc/list_my_orders.sql) — (cloud) the customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway orders with their current step; only the current account's (0082)
 - [fn_server_login](rpc/fn_server_login.sql) — (cloud) the first line of every function a business's local server calls on the cloud: the login must be that business's sync account or printer server (login_kind 'sync' or 'server'), and its server id must be the business's one active local server (ONE ACTIVE SERVER RULE)
 - [approve_online_order_cloud](rpc/approve_online_order_cloud.sql) — (cloud) cloud mode: staff approve one whole app order in ONE transaction (WHO MAY CALL IT): lock this business's waiting rows of the order, put the approved ones on one bill (approve_online_order, with the rows' own values), mark them approved and the unticked ones rejected with their reason
 - [set_pending_order_status](rpc/set_pending_order_status.sql) — (cloud) hybrid "Approval order" step 2, the APPROVAL CHECK and rejects: the business's own local server sets waiting app orders approved or rejected on the cloud, each ONLY IF it is still waiting, and learns what each row is now; hybrid businesses only (0078)
@@ -372,6 +373,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [save_push_subscription](rpc/save_push_subscription.sql) — (cloud) saves where to send Web Push to this device, for the logged-in staff member or customer, as the app says (p_app, 0080; CLAUDE.md section 8)
 - [remove_push_subscription](rpc/remove_push_subscription.sql) — (cloud) turns push off on this device for the logged-in person, in the app that asks (p_app, 0080; hard delete on the SOFT-DELETE RULE's list)
 - [fn_rls_server_business](rpc/fn_rls_server_business.sql) — (cloud) for read policies (RLS): the login's business when the login is that business's ACTIVE local server (sync account or printer server, ONE ACTIVE SERVER RULE), otherwise NULL
+- [fn_rls_customer_since](rpc/fn_rls_customer_since.sql) — (cloud) when the login's current customer account started; customer read policies show only rows made since (0082)
+- [fn_rls_customer_order_current](rpc/fn_rls_customer_order_current.sql) — (cloud) true when a delivery's bill was opened since the customer account started (0082)
 - [erase_customer_delivery_data](rpc/erase_customer_delivery_data.sql) — cUSTOMER ACCOUNT DELETION RULE step 3: replaces the phone and address of a deleted customer's FINISHED delivery records of one business with '[erased]' (the delivery CHECK stays true)
 - [fn_reconcile_truth](rpc/fn_reconcile_truth.sql) — the true values of one cached row (each recount formula, once)
 - [fn_reconcile_find](rpc/fn_reconcile_find.sql) — every row of one kind whose cache differs from its true count
@@ -565,3 +568,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0078_pending_status_only_hybrid](migrations/0078_pending_status_only_hybrid.sql) — cloud: set_pending_order_status refuses a business that is not hybrid (SYNC_NOT_HYBRID); the switch to cloud approves waiting orders already on a bill
 - [0079_owner_login_is_also_a_customer](migrations/0079_owner_login_is_also_a_customer.sql) — both: an owner's email login is also a customer (ONE LOGIN TWO APPS RULE)
 - [0080_push_and_deletion_know_the_app](migrations/0080_push_and_deletion_know_the_app.sql) — cloud: push on/off takes the app; deleting the customer account keeps a login that owns a business
+- [0081_customer_login_check_in_one_place](migrations/0081_customer_login_check_in_one_place.sql) — both: the customer login check moves into fn_customer_uid
+- [0082_deleted_customer_opens_new_account](migrations/0082_deleted_customer_opens_new_account.sql) — cloud: a deleted customer account opens again empty; its old history never shows

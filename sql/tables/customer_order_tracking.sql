@@ -55,6 +55,7 @@
 --                rpc/cancel_online_order.sql, rpc/close_bill.sql, rpc/erase_customer_delivery_data.sql,
 --                rpc/list_my_orders.sql
 -- RULES:
+--   RLS: the customer reads only their rows made since their account started (ONE LOGIN TWO APPS RULE point 4, 0082).
 --   RLS: staff read it only with online_orders, the owner always (DELIVERY READ RULE, 0052). Why: it holds
 --     customers' phones and home addresses.
 --   CHECK order_type is not 'on_site'; a delivery has a phone and an address.

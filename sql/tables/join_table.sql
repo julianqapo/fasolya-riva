@@ -29,6 +29,7 @@
 -- FUNCTIONS:     rpc/join_reservation.sql, rpc/leave_table.sql, rpc/fn_discharge_join_row.sql,
 --                rpc/fn_discharge_join_tables.sql, rpc/read_bill_joins.sql
 -- RULES:
+--   RLS: the customer reads only their rows made since their account started (ONE LOGIN TWO APPS RULE point 4, 0082).
 --   UNIQUE (id_business, id_customer) WHERE NOT is_discharged: one open table per customer at a
 --     business. join_reservation also ends the customer's open joins at every other business
 --     first, because a person is in one place at a time.

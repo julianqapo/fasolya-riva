@@ -5,6 +5,7 @@
 --            its answer (pending / confirmed / denied) and what is still owed on that bill today (payments, forgiveness
 --            and cancellations already taken off, BILL DEBT RULE). The only way a customer sees debts: they have no read
 --            on the business's debt rows.
+--            Only the current customer account's debts: an account opened again after deletion starts empty (0082).
 -- INPUTS:    none
 -- OUTPUT:    [{id, id_business, business_name, id_reservation, amount, still_owed, currency, status, created_at,
 --            answered_at}], newest first; amounts in the business's base currency
@@ -35,7 +36,7 @@ BEGIN
       JOIN public.reservation_transaction t ON t.id_business = d.id_business AND t.id = d.id_reservation_transaction
       JOIN public.business b ON b.id = d.id_business
       JOIN public.currency c ON c.id_business = d.id_business AND c.is_base
-     WHERE d.id_customer = v_me), '[]'::jsonb);
+     WHERE d.id_customer = v_me AND d.created_at >= public.fn_rls_customer_since()), '[]'::jsonb);   -- only this account's (0082)
 END
 $$;
 ALTER FUNCTION public.list_my_debts() OWNER TO fasolya_api;

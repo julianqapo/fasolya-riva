@@ -12,8 +12,8 @@
 -- OUTPUT:    the customer's id (= auth.uid()).
 -- TABLES:    customer (read, on the cloud only: the check is skipped where the table does not exist, the local server)
 -- LOCKS:     none
--- CHECKS:    a Supabase login: a uid, no login_kind, and an email when it carries id_staff (NO_PERMISSION); not a deleted
---            account (CUSTOMER_INACTIVE).
+-- CHECKS:    a Supabase login (fn_customer_uid: a uid, no login_kind, and an email when it carries id_staff, NO_PERMISSION);
+--            not a deleted account (CUSTOMER_INACTIVE).
 -- CALLED BY: every customer function (checkout_order, join_reservation, chat, …).
 -- ACCESS:    internal. SET search_path = ''.
 -- ERRORS:    NO_PERMISSION, CUSTOMER_INACTIVE.
@@ -25,14 +25,9 @@ STABLE
 SET search_path = ''
 AS $$
 DECLARE
-  v_claims jsonb := auth.jwt();
-  v_uid uuid := auth.uid();
+  v_uid uuid := public.fn_customer_uid();   -- the login check, kept in one place (0081)
   v_deleted boolean;
 BEGIN
-  -- ONE LOGIN TWO APPS RULE (0079): an owner's email login is also a customer; a POS staff login and the shop PC never are
-  IF v_uid IS NULL OR v_claims ? 'login_kind' OR (v_claims ? 'id_staff' AND NOT v_claims ? 'email') THEN
-    PERFORM public.fn_raise('NO_PERMISSION', 'not a customer login', NULL, NULL);
-  END IF;
   -- a deleted account does nothing any more (the table exists only on the cloud, WHERE EACH TABLE EXISTS)
   IF pg_catalog.to_regclass('public.customer') IS NOT NULL THEN
     EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.customer WHERE id = $1 AND is_deleted)' INTO v_deleted USING v_uid;

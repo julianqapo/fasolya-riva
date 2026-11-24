@@ -92,6 +92,15 @@ SELECT is((atk.val(atk.cust(atk.c(2)), format('SELECT public.answer_debt(901, %s
 -- D09: a deleted account answers nothing
 SELECT atk.allowed(atk.cust(atk.c(1)), 'SELECT public.delete_customer_account()', 'D09 setup: c1 deletes the account');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s, false)', :q1), 'CUSTOMER_INACTIVE', 'D09 a deleted account');
+-- D11 (0082, ONE LOGIN TWO APPS RULE point 4): the login opens a new account; the old account's debts are not its own.
+-- Test setup: one transaction is one now(), so the old account's questions are moved a day back
+ALTER TABLE public.debt_confirmation DISABLE TRIGGER USER;
+UPDATE public.debt_confirmation SET created_at = now() - interval '1 day' WHERE id_customer = atk.c(1);
+ALTER TABLE public.debt_confirmation ENABLE TRIGGER USER;
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.register_customer('New account', NULL)$$, 'D11 allowed: c1 opens a new account');
+SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.answer_debt(901, %s, false)', :q1), 'NOT_FOUND', 'D11 the new account answers the old account''s debt');
+SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_debts()')::text || '/' || atk.val(atk.cust(atk.c(1)), 'SELECT to_jsonb(count(*)) FROM public.debt_confirmation')::text,
+  '[]/0', 'D11 "my debts" starts empty, and the old questions are not read');
 
 -- D10 GUARD: the question is made for every positive debt row, sync pushes included (the trigger has no sync-push skip)
 SELECT ok((SELECT pg_get_triggerdef(oid) !~ 'sync_push' FROM pg_trigger WHERE tgname = 'trg_reservation_transaction_debt_confirmation'),

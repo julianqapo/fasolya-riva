@@ -135,6 +135,7 @@
 --                rpc/set_pending_order_status.sql, rpc/switch_step.sql, rpc/fn_discharge_join_tables.sql,
 --                rpc/delete_customer_account.sql
 -- RULES:
+--   RLS: the customer reads only their rows made since their account started (ONE LOGIN TWO APPS RULE point 4, 0082).
 --   RLS: staff read it only with online_orders, the owner always (DELIVERY READ RULE, 0053). Why: a delivery
 --     order holds the customer's phone and home address.
 --   CHECK price_shown set and >= 0 (0073, NOT VALID: SAFE CONSTRAINT RULE). Why: approval compares it; an empty one

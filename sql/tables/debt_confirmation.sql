@@ -43,7 +43,7 @@
 --   Changes nothing in the business's books: a denied debt stays a debt there, marked disputed on the owner's screen,
 --     until the owner corrects it with the existing tools (the bill is closed and must stay balanced, CLOSED BILL
 --     BALANCE RULE).
---   RLS: the customer reads their own rows; staff with take_payment, manage_customers or corrections read their
+--   RLS: the customer reads their own rows, those made since their account started (ONE LOGIN TWO APPS RULE point 4, 0082); staff with take_payment, manage_customers or corrections read their
 --     business's rows (DEBT CUSTOMER READ RULE); the business's active local server reads them. No login writes it.
 
 CREATE TABLE public.debt_confirmation (

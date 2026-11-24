@@ -166,6 +166,35 @@ SELECT is(atk.val(:'omar', 'SELECT public.delete_customer_account()') ->> 'delet
   'L10 the owner deletes the customer account: the cloud API is told to keep the login');
 SELECT ok((SELECT is_deleted AND email IS NULL FROM public.customer WHERE id = '00000000-0000-4000-8000-0000000000e1'), 'L10 the customer data is erased');
 SELECT atk.allowed(:'omar', $$SELECT public.set_my_theme('sapphire-champagne', 'light')$$, 'L10 allowed: the owner still works in the business app');
+-- L11 (0081, 0082): the kept login opens a new, empty customer account; the old account's history never shows.
+-- Example: Omar deleted his customer account in March, kept his bakery, and orders again in April.
+SELECT atk.refused(:'omar', $$SELECT public.add_contact('07700000079')$$, 'CUSTOMER_INACTIVE', 'L11 the deleted customer account still does nothing');
+SELECT atk.allowed(:'omar', $$SELECT public.register_customer('Omar A', NULL)$$, 'L11 allowed: the same login opens a new customer account');
+SELECT ok((SELECT NOT is_deleted AND deleted_at IS NULL AND name = 'Omar A' AND email = (SELECT email FROM public.business WHERE id = 901)
+             AND created_at = now() FROM public.customer WHERE id = '00000000-0000-4000-8000-0000000000e1'), 'L11 the new account is open, with a new start time');
+SELECT atk.allowed(:'omar', $$SELECT public.add_contact('07700000079')$$, 'L11 allowed: and acts as a customer again');
+SELECT atk.allowed(:'omar', $$SELECT public.register_customer('Someone else', 'x')$$, 'L11 allowed: registering again changes nothing');
+SELECT is((SELECT name FROM public.customer WHERE id = '00000000-0000-4000-8000-0000000000e1'), 'Omar A', 'L11 an open account is never overwritten');
+-- c2 deleted the account in L04 (an old table join on bill 5001 and an expired wish); opened again, none of it shows.
+-- Test setup: this file is one transaction (one now()), so the old account's rows are moved a day back, as if made in March
+UPDATE public.join_table SET created_at = now() - interval '1 day' WHERE id_customer = atk.c(2);
+UPDATE public.reservation_order_pending SET created_at = now() - interval '1 day', updated_at = now() - interval '1 day' WHERE id_customer = atk.c(2);
+SELECT atk.allowed(atk.cust(atk.c(2)), $$SELECT public.register_customer('Sara again', NULL)$$, 'L11 allowed: c2 opens a new account');
+SELECT is(atk.val(atk.cust(atk.c(2)), 'SELECT to_jsonb(count(*)) FROM public.join_table')::text
+       || '/' || atk.val(atk.cust(atk.c(2)), 'SELECT to_jsonb(count(*)) FROM public.reservation_order_pending')::text, '0/0',
+  'L11 the old account''s table joins and app orders are not read');
+SELECT is(atk.val(atk.cust(atk.c(2)), 'SELECT public.list_my_orders()') -> 'waiting', '[]'::jsonb, 'L11 "my orders" starts empty');
+SELECT atk.allowed(atk.cust(atk.c(2)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5001,"quantity":1}]', 'takeaway')$$,
+  'L11 allowed: the new account orders');
+SELECT is(jsonb_array_length(atk.val(atk.cust(atk.c(2)), 'SELECT public.list_my_orders()') -> 'waiting'), 1, 'L11 and sees only that new order');
+-- deliveries: c5's takeaway (L03) shows; if c5's account had started after it (as when opened again), it would not
+SELECT is(atk.val(atk.cust(atk.c(5)), 'SELECT to_jsonb(count(*)) FROM public.customer_order_tracking')::text, '1', 'L11 setup: c5 reads its own delivery');
+UPDATE public.customer SET created_at = now() + interval '1 minute' WHERE id = atk.c(5);   -- test setup: c5's account starts later
+SELECT is(atk.val(atk.cust(atk.c(5)), 'SELECT to_jsonb(count(*)) FROM public.customer_order_tracking')::text
+       || '/' || atk.val(atk.cust(atk.c(5)), 'SELECT to_jsonb(count(*)) FROM public.order_status')::text
+       || '/' || jsonb_array_length(atk.val(atk.cust(atk.c(5)), 'SELECT public.list_my_orders()') -> 'tracking'), '0/0/0',
+  'L11 a delivery from before the account started is not read (its steps neither, nor in "my orders")');
+UPDATE public.customer SET created_at = now() - interval '1 day' WHERE id = atk.c(5);
 -- guard: no granted function picks the role from the login any more (the app says it); only register_business still refuses an owner,
 -- because one email owns at most one business
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p

@@ -37,6 +37,8 @@
 -- FUNCTIONS:     rpc/set_order_status.sql, rpc/cancel_online_order.sql, rpc/approve_online_order.sql,
 --                rpc/close_bill.sql
 -- RULES:
+--   RLS: the customer reads the steps of their own deliveries opened since their account started (ONE LOGIN TWO APPS RULE
+--     point 4, 0082).
 --   Only the next valid step is accepted (STATUS_ALREADY_CHANGED).
 --   PRIMARY KEY (id_business, id)
 --   CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))

@@ -196,7 +196,7 @@ SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE 
           'C18 GUARD only confirm_email_change changes business.email');
 SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
             AND prosrc ~ '(jwt\(\)|claims)\s*(->>|->|\?)\s*''id_staff'''
-            AND proname NOT IN ('fn_staff_login', 'fn_rls_staff_business', 'fn_rls_staff_business_with', 'fn_customer_login', 'register_business')
+            AND proname NOT IN ('fn_staff_login', 'fn_rls_staff_business', 'fn_rls_staff_business_with', 'fn_customer_uid', 'register_business')
             AND prosrc !~ 'fn_staff_login\('), NULL,
           'C18 GUARD every function reading a staff login checks it through fn_staff_login (old emails refused)');
 SELECT ok((SELECT bool_and(prosrc ~ 'business_email_change') FROM pg_proc WHERE pronamespace = 'public'::regnamespace

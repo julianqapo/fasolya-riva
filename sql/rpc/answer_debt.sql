@@ -3,6 +3,7 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   DEBT CONFIRMATION RULE: the customer confirms or denies a debt a business put on their app account. The
 --            answer is final. It changes nothing in the business's books: a denial marks the debt disputed for the owner.
+--            Only the current customer account's debts: an account opened again after deletion starts empty (0082).
 -- INPUTS:    the business; the question (debt_confirmation row); true = confirm, false = deny (choice)
 -- OUTPUT:    {"id", "status"}
 -- TABLES:    debt_confirmation (update)
@@ -27,7 +28,8 @@ BEGIN
   v_me := public.fn_customer_login();
   IF p_confirm IS NULL THEN PERFORM public.fn_raise('INVALID_VALUE', 'confirm or deny', 'debt_confirmation', p_id_debt_confirmation); END IF;
   SELECT status INTO v_status FROM public.debt_confirmation
-   WHERE id_business = p_id_business AND id = p_id_debt_confirmation AND id_customer = v_me FOR UPDATE;
+   WHERE id_business = p_id_business AND id = p_id_debt_confirmation AND id_customer = v_me
+     AND created_at >= public.fn_rls_customer_since() FOR UPDATE;   -- an old account's debt is not this account's (0082)
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'debt not found', 'debt_confirmation', p_id_debt_confirmation); END IF;
   v_new := CASE WHEN p_confirm THEN 'confirmed' ELSE 'denied' END;
   IF v_status = 'pending' THEN

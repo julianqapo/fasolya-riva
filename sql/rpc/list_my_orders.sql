@@ -3,9 +3,10 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   The customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway
 --            orders with their current step.
+--            Only the current customer account's: an account opened again after deletion starts empty (0082).
 -- INPUTS:    none
 -- OUTPUT:    {waiting: […], tracking: […]}
--- TABLES:    reservation_order_pending, customer_order_tracking (read)
+-- TABLES:    reservation_order_pending, customer_order_tracking, reservation (read: a delivery counts from its bill's time)
 -- LOCKS:     none (a read)
 -- CHECKS:    a customer login
 -- CALLED BY: the customer app
@@ -26,9 +27,12 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object(
     'waiting', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_business', id_business, 'order_group', order_group, 'id', id,
        'id_product', id_product, 'quantity', quantity, 'status', status, 'rejected_reason', rejected_reason, 'is_gift_wish', is_gift_wish) ORDER BY id DESC)
-       FROM public.reservation_order_pending WHERE id_customer = v_me AND created_at > pg_catalog.now() - interval '30 days'), '[]'::jsonb),
-    'tracking', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_business', id_business, 'id', id, 'order_type', order_type,
-       'status', status) ORDER BY id DESC) FROM public.customer_order_tracking WHERE id_customer = v_me), '[]'::jsonb));
+       FROM public.reservation_order_pending WHERE id_customer = v_me AND created_at > pg_catalog.now() - interval '30 days'
+         AND created_at >= public.fn_rls_customer_since()), '[]'::jsonb),   -- only this account's (0082)
+    'tracking', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_business', t.id_business, 'id', t.id, 'order_type', t.order_type,
+       'status', t.status) ORDER BY t.id DESC) FROM public.customer_order_tracking t
+       JOIN public.reservation r ON r.id_business = t.id_business AND r.id = t.id_reservation
+      WHERE t.id_customer = v_me AND r.created_at >= public.fn_rls_customer_since()), '[]'::jsonb));   -- only this account's (0082)
 END
 $$;
 ALTER FUNCTION public.list_my_orders() OWNER TO fasolya_api;
