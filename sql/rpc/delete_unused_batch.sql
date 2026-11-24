@@ -28,7 +28,7 @@ BEGIN
   END IF;
   DELETE FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish;
   PERFORM public.fn_log(l.o_id_business, 'product_finish', p_id_product_finish, 'delete', pg_catalog.jsonb_build_object(
-    'id_product', b.id_product, 'quantity', b.quantity, 'cost', b.cost, 'id_invoice', b.id_invoice), l.o_id_staff, NULL);
+    'id_product', b.id_product, 'quantity', b.quantity, 'total_cost', b.total_cost, 'cost', b.cost, 'id_invoice', b.id_invoice), l.o_id_staff, NULL);
   RETURN pg_catalog.jsonb_build_object('deleted', true);
 END
 $$;

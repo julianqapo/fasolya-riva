@@ -1,12 +1,16 @@
 -- fn_product_finish_set_cost_base() RETURNS trigger
 --
 -- RUNS ON:  both
--- PURPOSE:  A batch's cost per unit in the base currency: a purchase at its invoice's saved rate, a
---           production batch as typed (already base). Recomputed with the same saved rate when
---           correct_batch changes the cost.
+-- PURPOSE:  BATCH TOTAL RULE: a batch's total_cost (what the supplier charged for the whole batch, as on the paper) is
+--           the source; its cost of one unit is derived from it: cost = total_cost ÷ quantity in the batch's own
+--           currency, and cost_base = the same in the base currency (a purchase at its invoice's saved rate, a
+--           production batch already base), each rounded once. A row saved without total_cost (an older test or a
+--           direct write) gets quantity × cost. Recomputed with the same saved rate whenever the total, the
+--           quantity or one of the derived costs changes (only correct_batch may change them).
 -- KIND:     COMPUTE
 -- ATTACHED: trg_product_finish_set_cost_base_insert BEFORE INSERT, and
---           trg_product_finish_set_cost_base_update BEFORE UPDATE OF cost, ON product_finish FOR EACH ROW
+--           trg_product_finish_set_cost_base_update BEFORE UPDATE OF total_cost, quantity, cost, cost_base,
+--           ON product_finish FOR EACH ROW
 -- TABLES:   business (lock), invoice, currency (read)
 -- LOCKS:    the business row FOR KEY SHARE (BASE CURRENCY LOCK)
 -- ERRORS:   NOT_FOUND.
@@ -21,6 +25,8 @@ DECLARE
   v_rate numeric; v_inv_dec integer; v_base_dec integer;
 BEGIN
   PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
+  NEW.total_cost := COALESCE(NEW.total_cost, pg_catalog.round(NEW.quantity * NEW.cost)::bigint);
+  NEW.cost := pg_catalog.round(NEW.total_cost / NEW.quantity)::bigint;
   IF NEW.source = 'purchase' THEN
     SELECT i.exchange_rate, ci.decimal_places, cb.decimal_places INTO v_rate, v_inv_dec, v_base_dec
       FROM public.invoice i
@@ -30,7 +36,9 @@ BEGIN
     IF NOT FOUND THEN
       PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('invoice %s not found', NEW.id_invoice), 'invoice', NEW.id_invoice);
     END IF;
-    NEW.cost_base := public.fn_to_base(NEW.cost, v_rate, v_inv_dec, v_base_dec);
+    -- MONEY MATH RULE: one rounding, from the exact total (not from the rounded cost of one)
+    NEW.cost_base := pg_catalog.round(NEW.total_cost::numeric * v_rate
+                       * pg_catalog.power(10::numeric, (v_base_dec - v_inv_dec)::numeric) / NEW.quantity)::bigint;
   ELSE
     NEW.cost_base := NEW.cost;
   END IF;
@@ -43,5 +51,8 @@ REVOKE ALL ON FUNCTION public.fn_product_finish_set_cost_base() FROM PUBLIC;
 CREATE TRIGGER trg_product_finish_set_cost_base_insert BEFORE INSERT ON public.product_finish
   FOR EACH ROW WHEN (pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
   EXECUTE FUNCTION public.fn_product_finish_set_cost_base();
-CREATE TRIGGER trg_product_finish_set_cost_base_update BEFORE UPDATE OF cost ON public.product_finish
-  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND (OLD.cost IS DISTINCT FROM NEW.cost)) EXECUTE FUNCTION public.fn_product_finish_set_cost_base();
+CREATE TRIGGER trg_product_finish_set_cost_base_update BEFORE UPDATE OF total_cost, quantity, cost, cost_base ON public.product_finish
+  FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
+    AND (OLD.total_cost IS DISTINCT FROM NEW.total_cost OR OLD.quantity IS DISTINCT FROM NEW.quantity
+         OR OLD.cost IS DISTINCT FROM NEW.cost OR OLD.cost_base IS DISTINCT FROM NEW.cost_base))
+  EXECUTE FUNCTION public.fn_product_finish_set_cost_base();

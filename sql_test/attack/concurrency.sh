@@ -70,7 +70,7 @@ race "same request key at the same second: saved once" \
 
 # 7. a cost correction while a sale takes from the same batch
 race "correct_batch while a sale runs: totals still add up" \
-  "$R(atk.owner(903), 'SELECT public.correct_batch(5000, 7, 900, ''supplier price'')')" "$R(atk.staff(903, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 3)')" \
+  "$R(atk.owner(903), 'SELECT public.correct_batch(5000, 7, 6300, ''supplier charged 6,300'')')" "$R(atk.staff(903, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 3)')" \
   "SELECT atk.drift() = ''"
 
 # 8. dollar payments with dinar change on two bills at once (both lock the IQD and USD drawers: no deadlock)

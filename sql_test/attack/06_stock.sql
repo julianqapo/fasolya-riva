@@ -45,7 +45,7 @@ SELECT is(pg_temp.left_of(5000), 6.000, 'H05 the batch is back to 6 after damage
 
 -- H06: correct a batch below what already left it
 SELECT atk.refused(atk.owner(902), $$SELECT public.correct_batch(5001, 1, 800, 'recount')$$, 'BATCH_TOO_SMALL', 'H06 batch 5001 corrected to 1 when 3 left it');
-SELECT atk.allowed(atk.owner(902), $$SELECT public.correct_batch(5001, 3, 900, 'supplier price was 900')$$, 'H06 allowed: same quantity, new cost');
+SELECT atk.allowed(atk.owner(902), $$SELECT public.correct_batch(5001, 3, 2700, 'supplier charged 2,700')$$, 'H06 allowed: same quantity, new total (900 each)');
 
 -- H10: a cost correction changes the profit of old lines, never what the customer paid
 SELECT is((SELECT count(*) FROM public.reservation_order o WHERE o.id_business = 902 AND o.id_product_finish = 5001 AND o.price_buy <> 900), 0::bigint,
@@ -72,6 +72,50 @@ SELECT ok(pg_temp.left_of(5000) + pg_temp.left_of(5001) > :before_cancel, 'H09 t
 SELECT ok(pg_temp.stock_ok(), 'H09 every product''s stock still = the sum of its batches');
 SELECT is((SELECT count(*) FROM public.product_finish WHERE id_business BETWEEN 901 AND 904 AND (item_left < 0 OR item_left > quantity)), 0::bigint,
   'H every batch holds between 0 and what it received');
+
+-- H11 (BATCH TOTAL RULE, 0087): a batch is saved at what the supplier charged for it, so the invoice matches the paper.
+-- Each "fails before 0087" test below failed on the old code, which took the cost of one.
+SELECT atk.val(atk.owner(902), 'SELECT public.record_add_take_money(gen_random_uuid(), 50000, 5000)');
+SELECT (atk.val(atk.owner(902), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)') ->> 'id_invoice')::bigint AS h11inv \gset
+SELECT (atk.val(atk.owner(902), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, 10000, 'purchase', %s)$$, :h11inv))
+        ->> 'id_product_finish')::bigint AS h11b \gset
+SELECT is((SELECT total || '/' || final_total FROM public.invoice WHERE id_business = 902 AND id = :h11inv), '10000/10000',
+  'H11 "3 cartons for 10,000": the invoice is 10,000, as on the paper (fails before 0087)');
+SELECT is((SELECT total_cost || '/' || cost || '/' || cost_base FROM public.product_finish WHERE id_business = 902 AND id = :h11b), '10000/3333/3333',
+  'H11 the batch keeps the total; one carton costs 3,333');
+SELECT atk.allowed(atk.owner(902), format($$SELECT public.record_invoice_payment(gen_random_uuid(), %s, 'payment', 10000, 5000, 'cash')$$, :h11inv),
+  'H11 allowed: paying the supplier the 10,000 on the paper');
+SELECT is((SELECT is_paid FROM public.invoice WHERE id_business = 902 AND id = :h11inv), true, 'H11 the invoice is paid, nothing left owed');
+SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, -1, 'production', NULL)$$, 'NEGATIVE_VALUE', 'H11 a negative total');
+SELECT atk.refused(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, NULL, 'production', NULL)$$, 'NEGATIVE_VALUE', 'H11 no total');
+SELECT atk.refused(atk.owner(902), format('SELECT public.correct_batch(%s, 3, -1, %L)', :h11b, 'x'), 'NEGATIVE_VALUE', 'H11 a correction to a negative total');
+SELECT atk.refused(atk.owner(901), format('SELECT public.correct_batch(%s, 3, 9000, %L)', :h11b, 'x'), 'NOT_FOUND', 'H11 another business corrects the batch');
+-- a return takes its share of the total off: 1 of 3 → 3,333; the last 2 → 6,667, so all 3 come off as exactly 10,000
+SELECT atk.allowed(atk.owner(902), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 1)', :h11b), 'H11 allowed: 1 carton back to the supplier');
+SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h11inv), 6667::bigint, 'H11 the return took its share, 3,333, off the invoice');
+SELECT atk.allowed(atk.owner(902), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 2)', :h11b), 'H11 allowed: the last 2 back');
+SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h11inv), 0::bigint, 'H11 everything returned: the invoice is 0, never below');
+-- a dollar invoice: 3 for $10.00 at 1,310 is 13,100 IQD; one is 4,367 IQD, rounded once from the exact total (not 333 cents × 1,310 = 4,362)
+SELECT (atk.val(atk.owner(902), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5001)') ->> 'id_invoice')::bigint AS h11usd \gset
+SELECT (atk.val(atk.owner(902), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, 1000, 'purchase', %s)$$, :h11usd))
+        ->> 'id_product_finish')::bigint AS h11ub \gset
+SELECT is((SELECT total || '/' || final_total_base FROM public.invoice WHERE id_business = 902 AND id = :h11usd), '1000/13100', 'H11 the dollar invoice is $10.00 = 13,100 IQD');
+SELECT is((SELECT cost || '/' || cost_base FROM public.product_finish WHERE id_business = 902 AND id = :h11ub), '333/4367', 'H11 one costs 333 cents, 4,367 IQD');
+-- a correction: the supplier really charged 9,000 for 3 → the invoice and the cost of one follow
+SELECT atk.allowed(atk.owner(902), format('SELECT public.correct_batch(%s, 3, 900, %L)', :h11ub, 'supplier charged $9.00'), 'H11 allowed: correct the total');
+SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h11usd) || '/' ||
+          (SELECT cost || '/' || cost_base FROM public.product_finish WHERE id_business = 902 AND id = :h11ub), '900/300/3930',
+  'H11 the invoice is $9.00 and one costs 300 cents, 3,930 IQD');
+-- the table itself (as the database owner, past the functions): a negative total refused; a cost of one typed by hand is put back
+SET LOCAL app.correct_batch = 'on';
+UPDATE public.product_finish SET cost = 1, cost_base = 1 WHERE id_business = 902 AND id = :h11ub;
+SELECT is((SELECT cost || '/' || cost_base FROM public.product_finish WHERE id_business = 902 AND id = :h11ub), '300/3930',
+  'H11 a cost of one written straight into the table is put back from the total');
+SET LOCAL app.correct_batch = 'off';
+SELECT throws_ok($$INSERT INTO public.product_finish (id_business, id_product, source, quantity, total_cost, cost, cost_base, item_left)
+                   VALUES (902, 5000, 'production', 2, -5, 0, 0, 0)$$, '23514', NULL, 'H11 a negative total written straight into the table');
+SELECT is(atk.run(atk.owner(902), format('UPDATE public.product_finish SET total_cost = 1 WHERE id_business = 902 AND id = %s', :h11ub)), '42501',
+  'H11 a login cannot change a batch''s total itself');
 
 -- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');

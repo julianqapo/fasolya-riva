@@ -43,11 +43,12 @@ BEGIN
     SELECT * INTO idsc FROM public.invoice_discount WHERE id_business = p_id_business AND id_invoice = p_id;
     SELECT ci.decimal_places, cb.decimal_places INTO v_idec, v_bdec FROM public.currency ci
       JOIN public.currency cb ON cb.id_business = ci.id_business AND cb.is_base WHERE ci.id_business = p_id_business AND ci.id = i.id_currency;
-    SELECT COALESCE(SUM(pg_catalog.round(pf.quantity * pf.cost)), 0)::bigint - COALESCE(SUM(r.ret), 0)::bigint,
+    -- BATCH TOTAL RULE: each batch at its total_cost, each return at its rounded share of it
+    SELECT COALESCE(SUM(pf.total_cost), 0)::bigint - COALESCE(SUM(r.ret), 0)::bigint,
            COALESCE(SUM(pg_catalog.round(pf.quantity * pf.cost_base)), 0)::bigint - COALESCE(SUM(r.ret_base), 0)::bigint
       INTO v_tot, v_cost
       FROM public.product_finish pf
-      LEFT JOIN LATERAL (SELECT SUM(pg_catalog.round(m.quantity * pf.cost)) ret, SUM(pg_catalog.round(m.quantity * pf.cost_base)) ret_base
+      LEFT JOIN LATERAL (SELECT SUM(pg_catalog.round(m.quantity * pf.total_cost / pf.quantity)) ret, SUM(pg_catalog.round(m.quantity * pf.cost_base)) ret_base
                            FROM public.product_finish_movement m WHERE m.id_business = pf.id_business AND m.id_product_finish = pf.id
                             AND m.type = 'returned_to_supplier') r ON true
      WHERE pf.id_business = p_id_business AND pf.id_invoice = p_id;

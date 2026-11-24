@@ -189,7 +189,7 @@ says which ones it uses.
 - [invoice](tables/invoice.sql) — supplier invoices; totals and paid are caches
 - [invoice_discount](tables/invoice_discount.sql) — the one discount on an invoice
 - [invoice_transaction](tables/invoice_transaction.sql) — payments, refunds and write-offs on supplier invoices (append-only)
-- [product_finish](tables/product_finish.sql) — stock batches (bought or made), with what is left
+- [product_finish](tables/product_finish.sql) — stock batches (bought or made), with what is left; saved at the supplier's total for the batch (BATCH TOTAL RULE)
 - [reservation](tables/reservation.sql) — bills; totals, paid and closed are caches
 - [reservation_discount](tables/reservation_discount.sql) — the one discount on a bill
 - [business_customer](tables/business_customer.sql) — people the business gives credit to, and what they owe
@@ -270,8 +270,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
 - [fn_rls_staff_business_with](rpc/fn_rls_staff_business_with.sql) — for the money tables' read policies: the login's business while the staff member is active and is the owner or holds one of the given permissions (FINANCE READ RULE)
 - [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
-- [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house
-- [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or cost and everything that came from it
+- [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
+- [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
 - [delete_unused_batch](rpc/delete_unused_batch.sql) — deletes a batch nothing was taken from
 - [record_invoice_payment](rpc/record_invoice_payment.sql) — [K] pays a supplier, records a supplier refund or write-off
 - [cancel_invoice_transaction](rpc/cancel_invoice_transaction.sql) — cancels a supplier money row
@@ -444,7 +444,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_product_finish_init_item_left](triggers/fn_product_finish_init_item_left.sql) — A new batch starts with all its units left; when correct_batch changes the quantity, what is left becomes the new quantity minus what already left the batch
 - [fn_product_finish_lock_fields](triggers/fn_product_finish_lock_fields.sql) — A saved batch's product, source and invoice never change; its quantity and cost change only inside correct_batch (app.correct_batch = 'on' for that transaction), whose triggers recompute what is left, the cost in base and the invoice
 - [fn_product_finish_movement_reverse](triggers/fn_product_finish_movement_reverse.sql) — A reversal movement gets its batch, type and quantity (× −1) from the original, never from the app
-- [fn_product_finish_set_cost_base](triggers/fn_product_finish_set_cost_base.sql) — A batch's cost per unit in the base currency: a purchase at its invoice's saved rate, a production batch as typed (already base)
+- [fn_product_finish_set_cost_base](triggers/fn_product_finish_set_cost_base.sql) — derives a batch's cost of one unit, in its own and the base currency, from its total (BATCH TOTAL RULE): a purchase at its invoice's saved rate, a production batch already base
 - [fn_product_img_cap](triggers/fn_product_img_cap.sql) — At most 3 photos per product
 - [fn_product_lock_fields](triggers/fn_product_lock_fields.sql) — A product's unit and prepared / finished flag never change once it has a batch, a prep cost or a sale: every quantity is in its unit, and the flag decides whether a sale takes stock
 - [fn_product_price_history](triggers/fn_product_price_history.sql) — Every price set is appended to product_price_history
@@ -575,3 +575,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0084_place_number_unique](migrations/0084_place_number_unique.sql) — both: the place table refuses a second place in use with the same number and label (PLACE NUMBER RULE, step 2); duplicates renamed first
 - [0085_order_only_what_the_menu_shows](migrations/0085_order_only_what_the_menu_shows.sql) — cloud: an app order only for an open business and a product the menu shows; get_menu refuses a closed business
 - [0086_return_shrinks_fixed_discount](migrations/0086_return_shrinks_fixed_discount.sql) — both: return_items shrinks a fixed discount by the same share as the bill, so a return pays back what was paid, not the menu price (RETURN DISCOUNT RULE)
+- [0087_batch_saved_at_supplier_total](migrations/0087_batch_saved_at_supplier_total.sql) — both: a batch is saved at what the supplier charged for it (total_cost), so the invoice matches the paper; the cost of one is derived; receive_stock and correct_batch take p_total_cost (BATCH TOTAL RULE)

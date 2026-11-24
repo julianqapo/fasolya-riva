@@ -73,7 +73,9 @@ SELECT ok(false, 'F01 ' || p.proname || ' takes ' || a)
  WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
    AND (a ~ '^p_(id_customer$|price_sell|price_buy|total|final_total|paid$|exchange_rate|cost_base|created_at|item_left)'
         OR (a = 'p_id_business' AND p.prosrc LIKE '%fn_staff_login%'))   -- a customer picks the business; staff never do
-   AND p.proname NOT IN ('register_business');
+   AND p.proname NOT IN ('register_business')
+   -- the supplier's charge for a batch, the one cost a user alone knows (MINIMUM INPUT RULE, BATCH TOTAL RULE)
+   AND NOT (a = 'p_total_cost' AND p.proname IN ('receive_stock', 'correct_batch'));
 SELECT pass('F01 the input-name scan ran');
 
 -- G02: NULL in every argument of every granted function: a coded refusal, never a crash with raw text

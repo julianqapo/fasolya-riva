@@ -75,7 +75,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | discount | set_discount / remove_discount (invoice) | receive_stock | overpay still checked | DISCOUNT |
 | | pay / refund / write off | record_invoice_payment [K] | pay_suppliers | `OVERPAY` (except advance payment), `REFUND_TOO_BIG` | INVOICE SETTLEMENT RULE |
 | | cancel a supplier payment | cancel_invoice_transaction | cancel_supplier_payment | once; not a reversal | REVERSAL RULE |
-| Batch (stock) | receive | receive_stock [K] | receive_stock | not a prepared product, cost ≥ 0, quantity > 0 | |
+| Batch (stock) | receive | receive_stock [K] | receive_stock | not a prepared product, total ≥ 0, quantity > 0; the invoice matches the supplier's total | BATCH TOTAL RULE |
 | | correct | correct_batch | receive_stock | not below what left (`BATCH_TOO_SMALL`), `BATCH_BUSY`, `OVERPAY` | BATCH CORRECTION RULE |
 | | delete unused | delete_unused_batch | receive_stock | no movement | SOFT-DELETE RULE |
 | | damage / write-off / return / consumption | record_damage, record_write_off, record_return_to_supplier, record_consumption [K] | stock_loss | that batch holds enough; return only on a purchase batch | WRITE-FLOW RULE |

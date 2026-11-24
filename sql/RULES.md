@@ -414,8 +414,8 @@ WRITE-FLOW RULE:
     function may read from it), the request key, what the device itself knows (its push address and keys),
     or a value the business's own server supplies. Two kinds are allowed only where this rule names them:
     a price, cost or rate only in the functions whose whole job is to set it (set_product_price,
-    set_product_prep_cost, set_exchange_rate), and the supplier's price only in receive_stock and
-    correct_batch. The test reads the real database: a new function, a new input or a renamed one fails
+    set_product_prep_cost, set_exchange_rate), and the supplier's price (what the supplier charged for a
+    batch, BATCH TOTAL RULE) only in receive_stock and correct_batch. The test reads the real database: a new function, a new input or a renamed one fails
     until it is on the list, and an input whose name speaks of a price, cost, rate, total, balance or saved
     stock fails unless it is one of those two kinds.
     Why a list and not only a scan of names: the scan (F01) looks for the names it expects. Example: a new
@@ -638,12 +638,31 @@ WRITE-FLOW RULE:
                                 and business summaries update through their triggers. The rate
                                 is never an input (EXCHANGE RATE RULE). What each row settles
                                 is counted in the invoice's currency (INVOICE SETTLEMENT RULE).
-    receive_stock(id_product, quantity, cost, source, id_invoice, expiry_date)
+    receive_stock(id_product, quantity, total_cost, source, id_invoice, expiry_date)
                               → insert one product_finish batch: source 'purchase' (on that
-                                invoice) or 'production' (made in-house, no invoice). Stock and
-                                invoice totals update through the existing triggers. Refused
-                                with NEGATIVE_VALUE, nothing saved, if cost is below 0
-                                (product_finish CHECK (cost >= 0) is the backstop). Refused
+                                invoice) or 'production' (made in-house, no invoice), at the
+                                total typed from the supplier's paper. Stock and invoice totals
+                                update through the existing triggers. Refused with
+                                NEGATIVE_VALUE, nothing saved, if the total is below 0
+                                (product_finish CHECK (total_cost >= 0) is the backstop).
+                                BATCH TOTAL RULE (owner's decision, 2026-11-23): staff type what
+                                the supplier charged for the whole batch (total_cost), never the
+                                cost of one. The invoice counts the batch at exactly that total
+                                and a return to the supplier at its rounded share,
+                                ROUND(units × total_cost ÷ quantity) (fn_invoice_apply_stock);
+                                the cost of one unit (cost, and cost_base in the base currency,
+                                used for profit) is derived from the total and rounded once
+                                (fn_product_finish_set_cost_base).
+                                Why: the cost of one unit is a whole number, so a total that does
+                                not divide by the quantity could not be typed, and the invoice
+                                never matched the paper. Example: "3 cartons of cola, 10,000
+                                IQD": at 3,333 each the invoice was 9,999 and paying the 10,000
+                                on the paper was refused (OVERPAY); at 3,334 each 2 IQD stayed
+                                owed for good. Now the invoice is 10,000 and the payment goes
+                                through; each carton costs 3,333 in the profit of its sales, and
+                                1 carton returned takes 3,333 off the invoice.
+                                (Replaced: receive_stock took the cost of one, and the invoice
+                                added ROUND(quantity × cost).) Refused
                                 with PRODUCT_IS_PREPARED, nothing saved, if the product is made
                                 in the kitchen (Product.is_prepared = true, read FOR SHARE): it
                                 has no stock. The batch insert trigger is the backstop
@@ -651,8 +670,8 @@ WRITE-FLOW RULE:
                                 Why: a prepared dish never takes from stock, so a batch on it
                                 would show "Hummus: 20 left" forever, while the ingredient the
                                 worker meant (chickpeas) is 20 short.
-    correct_batch(id_product_finish, quantity, cost, note)
-                              → fixes a batch saved with the wrong quantity or cost, even after
+    correct_batch(id_product_finish, quantity, total_cost, note)
+                              → fixes a batch saved with the wrong quantity or total, even after
                                 sales, and everything that came from it, in one transaction.
                                 BATCH CORRECTION RULE (closed decision):
                                 1. Locks, in the LOCK BEFORE READ order: every bill with a line
@@ -661,16 +680,18 @@ WRITE-FLOW RULE:
                                    appeared in between (a sale at the same second), it raises
                                    BATCH_BUSY and saves nothing; the screen says "Try again".
                                 2. Checks (REQUEST VALIDATION RULE): the batch is in this
-                                   business (NOT_FOUND); quantity > 0 and cost >= 0; the new
+                                   business (NOT_FOUND); quantity > 0 and total >= 0; the new
                                    quantity is not smaller than what already left the batch,
                                    SUM(product_finish_movement.quantity) (BATCH_TOO_SMALL).
                                 3. Sets the flag app.correct_batch = 'on' for this transaction
                                    only (set_config(..., true)); the two field-lock triggers
                                    (trg_product_finish_lock_fields, trg_reservation_order_lock_fields)
-                                   let quantity, cost and price_buy change only while it is on.
-                                4. UPDATE product_finish SET quantity, cost. Its triggers then fix:
-                                   item_left (= new quantity − what left) and cost_base
-                                   (trg_product_finish_init_item_left, fn_product_finish_set_cost_base),
+                                   let quantity, total_cost (with the costs derived from them) and
+                                   price_buy change only while it is on.
+                                4. UPDATE product_finish SET quantity, total_cost. Its triggers then
+                                   fix: item_left (= new quantity − what left), cost and cost_base
+                                   (trg_product_finish_init_item_left, fn_product_finish_set_cost_base,
+                                   BATCH TOTAL RULE),
                                    product.item_left (fn_product_apply_item_left), invoice.total and
                                    total_base (fn_invoice_apply_stock, Trigger C), and through them
                                    final_total, the supplier's debt (business_supplier_summary)
@@ -683,7 +704,7 @@ WRITE-FLOW RULE:
                                    batch. fn_reservation_apply_line then fixes each active line's
                                    bill profit and final_profit.
                                 7. A Log row with the staff member, the old and the new quantity
-                                   and cost.
+                                   and total.
                                 What it never changes: what the customer owes or paid
                                 (reservation.total, final_total, paid come from price_sell); a
                                 prepared product's cost (product_prep.cost is typed by hand,
@@ -693,9 +714,11 @@ WRITE-FLOW RULE:
                                 batch with a movement can be neither edited nor deleted, so
                                 stock, the supplier's debt and the bill profits would stay
                                 wrong for good. Example: cola saved as 100 cans at 7,500 IQD
-                                instead of 10 at 750, 2 cans sold at 1,500 each.
-                                correct_batch(batch, 10, 750) fixes:
-                                  product_finish.quantity, cost       100, 7,500 → 10, 750
+                                instead of 10 at 750 (typed as 100 cans for 750,000 instead of 10
+                                for 7,500), 2 cans sold at 1,500 each.
+                                correct_batch(batch, 10, 7500) fixes:
+                                  product_finish.quantity, total_cost 100, 750,000 → 10, 7,500
+                                  product_finish.cost (derived)       7,500 → 750
                                   product_finish.item_left            98 → 8
                                   product.item_left                   98 → 8
                                   invoice.total, final_total          750,000 → 7,500

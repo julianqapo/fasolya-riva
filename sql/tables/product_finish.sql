@@ -6,6 +6,7 @@
 -- -id_invoice
 -- -quantity
 -- -item_left
+-- -total_cost
 -- -cost
 -- -cost_base
 -- -expiry_date
@@ -48,20 +49,30 @@
 --                     - fn_product_finish_apply_movement (AFTER INSERT/UPDATE/DELETE
 --                       on product_finish_movement) recomputes on every movement
 --                   Also constrained by CHECK (item_left >= 0).)
---   -cost      (NATIVE currency, smallest unit, for ONE Product.unit. Changed only by correct_batch
---               (trg_product_finish_lock_fields, BATCH CORRECTION RULE).
+--   -total_cost (bigint, NATIVE currency, smallest unit, 0 or more: CHECK (total_cost >= 0), 0087 NOT VALID.
+--               What the supplier charged for the WHOLE batch, typed from the paper (receive_stock, correct_batch):
 --               source='purchase'   → INVOICE currency (matches Invoice.total unit)
 --               source='production' → BASE currency (no invoice exists)
---               The app enters it in the currency the supplier billed / the base
---               currency for in-house production. 0 or more: CHECK (cost >= 0) below.)
+--               The source of the batch's value (BATCH TOTAL RULE): the invoice counts the batch at exactly this
+--               and a return at its rounded share, ROUND(units × total_cost ÷ quantity). Changed only by
+--               correct_batch (trg_product_finish_lock_fields, BATCH CORRECTION RULE). A row saved without it gets
+--               ROUND(quantity × cost) (trg_product_finish_set_cost_base); rows from before 0087 were filled so.
+--               Nullable only for a row pushed by a shop still on a version before 0087.)
+--     Why: the cost of one unit is a whole number, so a total that does not divide by the quantity could not
+--     be typed, and the invoice never matched the paper. Example: "3 cartons of cola, 10,000 IQD": at 3,333
+--     each the invoice was 9,999 and paying the 10,000 on the paper was refused (OVERPAY); at 3,334 each 2 IQD
+--     stayed owed for good. Saved at total_cost 10,000, the invoice is 10,000; each carton costs 3,333.
+--   -cost      (NATIVE currency, smallest unit, for ONE Product.unit. Never written by the app: derived,
+--               ROUND(total_cost ÷ quantity), by trg_product_finish_set_cost_base (BATCH TOTAL RULE), in the
+--               same currency as total_cost. Shown on the stock screen. 0 or more: CHECK (cost >= 0) below.)
 --     Type: bigint.
---   -cost_base (BASE currency, smallest unit. Never written by the app (trg_product_finish_lock_fields).
---               source='purchase'   → fn_to_base(cost, invoice.exchange_rate,
---                                     invoice_currency.decimal_places, base_decimal_places)
+--   -cost_base (BASE currency, smallest unit, for ONE unit. Never written by the app (trg_product_finish_lock_fields).
+--               source='purchase'   → ROUND(total_cost × invoice.exchange_rate × 10^(base_dec − invoice_dec)
+--                                     ÷ quantity), one rounding from the exact total
 --                                     (MONEY MATH RULE: exact decimals, rounded half away from zero)
 --               source='production' → = cost (already base smallest units)
 --               Written ONLY by fn_product_finish_set_cost_base (BEFORE INSERT, and BEFORE UPDATE
---               when correct_batch changes cost).
+--               when correct_batch changes the quantity or the total).
 --               Consumed by reservation_order.price_buy and Invoice.total_base.)
 --     Type: bigint.
 --   -expiry_date (date, nullable. Can be corrected after saving; it changes which batch
@@ -74,8 +85,8 @@
 --   trg_product_finish_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_product_finish_init_item_left_insert / _update  BEFORE INSERT / BEFORE UPDATE OF quantity
 --                                       → triggers/fn_product_finish_init_item_left.sql
---   trg_product_finish_set_cost_base_insert / _update   BEFORE INSERT / BEFORE UPDATE OF cost
---                                       → triggers/fn_product_finish_set_cost_base.sql
+--   trg_product_finish_set_cost_base_insert / _update   BEFORE INSERT / BEFORE UPDATE OF total_cost, quantity, cost,
+--                                       cost_base → triggers/fn_product_finish_set_cost_base.sql (BATCH TOTAL RULE)
 --   trg_product_finish_lock_fields      BEFORE UPDATE → triggers/fn_product_finish_lock_fields.sql
 --   trg_product_finish_block_delete     BEFORE DELETE → triggers/fn_product_finish_block_delete.sql
 --   trg_product_finish_item_left_insert / _delete / _update  AFTER … → triggers/fn_product_apply_item_left.sql
@@ -89,7 +100,7 @@
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   May be hard-deleted only while it has no movement (a typing mistake; SOFT-DELETE RULE).
 --   INDEX for FEFO: (id_business, id_product, expiry_date, created_at, id).
---   No need to have a discount table for this because it already have a cost field which we can use to specify the price after the discount. And if we want to compare the prices between different supplier, we don't need the discount amount, because one could offer huge discount but the price still more expensive than other supplier
+--   No need to have a discount table for this because it already has a total_cost field which we can use to type the price after the discount. And if we want to compare the prices between different supplier, we don't need the discount amount, because one could offer huge discount but the price still more expensive than other supplier
 --
 --   PRIMARY KEY (id_business, id)
 --
@@ -98,6 +109,9 @@
 --     OR
 --     (source = 'production' AND id_invoice IS NULL)
 --   )
+--
+--   CHECK (total_cost >= 0) (0087, NOT VALID: SAFE CONSTRAINT RULE; every older row was filled at 0 or more)
+--     Why: the same as cost below; receive_stock and correct_batch refuse it first.
 --
 --   CHECK (cost >= 0)
 --     Why: a negative cost lowers what the supplier's invoice says is owed and makes every
@@ -136,14 +150,15 @@
 --                    OR OLD.id_invoice IS DISTINCT FROM NEW.id_invoice
 --                    OR OLD.quantity   IS DISTINCT FROM NEW.quantity
 --                    OR OLD.cost       IS DISTINCT FROM NEW.cost
---                    OR OLD.cost_base  IS DISTINCT FROM NEW.cost_base)
---       Exception: quantity and cost (and cost_base, from its trigger) may change while
+--                    OR OLD.cost_base  IS DISTINCT FROM NEW.cost_base
+--                    OR OLD.total_cost IS DISTINCT FROM NEW.total_cost)
+--       Exception: quantity and total_cost (and cost and cost_base, from their trigger) may change while
 --       correct_batch runs: current_setting('app.correct_batch', true) = 'on'. product, source
 --       and invoice never change.
 --       Why a transaction-only flag is safe: only correct_batch sets it, and a login that sets
 --       it itself still cannot UPDATE any table (RPC ONLY RULE).
 --       RAISE EXCEPTION
---         'batch %.%: product, source and invoice cannot change after it is saved; quantity and cost only through correct_batch',
+--         'batch %.%: product, source and invoice cannot change; quantity and total only through correct_batch',
 --         NEW.id_business, NEW.id
 --         USING ERRCODE = 'check_violation',
 --               DETAIL  = json_build_object('code','BATCH_LOCKED','table','product_finish','id',NEW.id)::text,
@@ -191,9 +206,13 @@
 --       the column comment: item_left = quantity − SUM(movements).
 --
 --     fn_product_finish_set_cost_base (BEFORE INSERT ON product_finish, and BEFORE UPDATE
---                                      WHEN (OLD.cost IS DISTINCT FROM NEW.cost): only correct_batch)
---       On UPDATE it converts with the same saved invoice.exchange_rate as at insert, so a
---       corrected batch costs exactly what it would have cost if typed right the first time.
+--                                      WHEN total_cost, quantity, cost or cost_base changes: only correct_batch)
+--       BATCH TOTAL RULE (0087): total_cost is the source; first
+--         NEW.total_cost := COALESCE(NEW.total_cost, ROUND(NEW.quantity × NEW.cost));
+--         NEW.cost       := ROUND(NEW.total_cost ÷ NEW.quantity);
+--       so a cost of one typed by hand is put back. On UPDATE it converts with the same saved
+--       invoice.exchange_rate as at insert, so a corrected batch costs exactly what it would have
+--       cost if typed right the first time.
 --       PERFORM 1 FROM Business WHERE id = NEW.id_business FOR KEY SHARE;   -- BASE CURRENCY LOCK
 --       IF NEW.source = 'purchase' THEN
 --         Fetch invoice currency, base currency, and invoice's locked rate.
@@ -203,11 +222,8 @@
 --           JOIN currency ci ON ci.id_business = i.id_business AND ci.id = i.id_currency
 --           JOIN currency cb ON cb.id_business = i.id_business AND cb.is_base = true
 --           WHERE i.id_business = NEW.id_business AND i.id = NEW.id_invoice;
---         Convert INVOICE smallest units → BASE smallest units:
---           invoice_major = cost / 10^inv_dec
---           base_major    = invoice_major × rate
---           base_minor    = base_major × 10^base_dec
---         NEW.cost_base := fn_to_base(NEW.cost, v_rate, v_inv_dec, v_base_dec);   -- MONEY MATH RULE
+--         Convert the INVOICE-currency total to BASE smallest units, then one unit, rounded once:
+--         NEW.cost_base := ROUND(NEW.total_cost × v_rate × 10^(v_base_dec − v_inv_dec) ÷ NEW.quantity);   -- MONEY MATH RULE
 --       ELSE  -- production
 --         NEW.cost_base := NEW.cost;   -- already base smallest units
 --       END IF;
@@ -224,6 +240,7 @@ CREATE TABLE public.product_finish (
   cost_base   bigint        NOT NULL,
   expiry_date date          NULL,
   created_at  timestamptz   NOT NULL DEFAULT pg_catalog.now(),
+  total_cost  bigint        NULL,
   CONSTRAINT product_finish_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT product_finish_product_fkey FOREIGN KEY (id_business, id_product)
     REFERENCES public.product (id_business, id) ON DELETE RESTRICT,
@@ -233,6 +250,8 @@ CREATE TABLE public.product_finish (
   CONSTRAINT product_finish_quantity_check CHECK (quantity > 0),
   CONSTRAINT product_finish_item_left_check CHECK (item_left >= 0),
   CONSTRAINT product_finish_cost_check CHECK (cost >= 0),
+  -- BATCH TOTAL RULE (0087, NOT VALID: SAFE CONSTRAINT RULE)
+  CONSTRAINT product_finish_total_cost_check CHECK (total_cost >= 0),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
   CONSTRAINT product_finish_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric),
   CONSTRAINT product_finish_item_left_finite CHECK (item_left <> 'NaN'::numeric AND item_left <> 'Infinity'::numeric AND item_left <> '-Infinity'::numeric)

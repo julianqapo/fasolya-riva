@@ -43,11 +43,13 @@
 --            INVOICE NUMBER RULE; the app never sends it.)
 --     Type: bigint.
 --   -total        (bigint cache, INVOICE currency, NOT NULL, default 0. written ONLY by fn_invoice_apply_stock:
---                  + ROUND(product_finish.quantity * product_finish.cost) when a batch of this
---                  invoice is saved, − the same when that batch is deleted, and
---                  − ROUND(m.quantity * product_finish.cost) for each 'returned_to_supplier'
---                  movement on one of its batches (a cancelled return has a negative quantity, so
---                  it adds back).
+--                  + product_finish.total_cost (what the supplier charged for the batch, BATCH TOTAL
+--                  RULE) when a batch of this invoice is saved, − the same when that batch is deleted,
+--                  and − ROUND(m.quantity * product_finish.total_cost / product_finish.quantity) for
+--                  each 'returned_to_supplier' movement on one of its batches (a cancelled return has
+--                  a negative quantity, so it adds back). So the invoice matches the supplier's paper.
+--                  (Replaced: + ROUND(quantity * cost), from a cost of one that is a whole number, so
+--                  "3 for 10,000" made 9,999.)
 --                  truth = SUM of those rounded amounts; an empty invoice is 0. App never writes it.)
 --   -total_base   (bigint cache, BASE currency (smallest units), NOT NULL, default 0. written ONLY by
 --                  fn_invoice_apply_stock, the same way as total with product_finish.cost_base.
@@ -152,7 +154,7 @@
 --                 AFTER DELETE ON product_finish WHEN (OLD.id_invoice IS NOT NULL)
 --       A batch of this invoice is saved (+) or deleted (−; only a batch nothing was taken
 --       from, trg_product_finish_block_delete). A batch's invoice never changes after saving,
---       and its quantity and cost change only through correct_batch (Trigger C); a sale only
+--       and its quantity and total_cost change only through correct_batch (Trigger C); a sale only
 --       changes item_left and never touches the invoice.
 --         v_sign := +1 on INSERT, −1 on DELETE; the batch = NEW or OLD.
 --         v_qty  := the batch's quantity
@@ -171,30 +173,33 @@
 --     Trigger C — AFTER UPDATE ON product_finish
 --                 WHEN (NEW.id_invoice IS NOT NULL
 --                       AND (OLD.quantity IS DISTINCT FROM NEW.quantity
---                            OR OLD.cost IS DISTINCT FROM NEW.cost))   (only correct_batch)
+--                            OR OLD.total_cost IS DISTINCT FROM NEW.total_cost
+--                            OR OLD.cost_base IS DISTINCT FROM NEW.cost_base))   (only correct_batch)
 --       Redoes the batch and each of its returns at the new values, each rounded on its own
 --       exactly as Triggers A and B added them:
---         the batch:        − ROUND(OLD.quantity × OLD.cost) + ROUND(NEW.quantity × NEW.cost)
+--         the batch:        − OLD.total_cost + NEW.total_cost
 --         each return m of this batch (type 'returned_to_supplier', reversals included):
---                           + ROUND(m.quantity × OLD.cost)   − ROUND(m.quantity × NEW.cost)
---         (the same for total_base with OLD.cost_base / NEW.cost_base), then the function
+--                           + ROUND(m.quantity × OLD.total_cost ÷ OLD.quantity)
+--                           − ROUND(m.quantity × NEW.total_cost ÷ NEW.quantity)
+--         (total_base the same way with quantity × OLD.cost_base / NEW.cost_base), then the function
 --         body's LOCK and UPDATE with that difference.
 --       Why each part on its own: the invoice holds the sum of those rounded parts, and the
 --       nightly recount (reconcile_bills_and_invoices) counts them the same way, so it never
---       finds a 1-unit difference to "correct". Example: 100 cans at 7,500 saved (+750,000),
---       none returned; corrected to 10 at 750: −750,000 + 7,500 = invoice.total 7,500.
+--       finds a 1-unit difference to "correct". Example: 100 cans for 750,000 saved (+750,000),
+--       none returned; corrected to 10 for 7,500: −750,000 + 7,500 = invoice.total 7,500.
 --
 --     Function body (both triggers), every statement filtered by id_business (BUSINESS ISOLATION RULE):
 --       LOCK Invoice row FOR UPDATE (WHERE id_business = the row's id_business AND id = the batch's id_invoice).
 --       UPDATE Invoice
---          SET total      = total      + v_sign * ROUND(v_qty * batch.cost),       -- INVOICE currency
---              total_base = total_base + v_sign * ROUND(v_qty * batch.cost_base)   -- BASE currency
+--          SET total      = total      + v_sign * ROUND(v_qty * batch.total_cost / batch.quantity),  -- INVOICE currency
+--              total_base = total_base + v_sign * ROUND(v_qty * batch.cost_base)                    -- BASE currency
+--       (for a whole batch, v_qty = its quantity, so total gets exactly batch.total_cost, BATCH TOTAL RULE)
 --        WHERE id_business = the row's id_business AND id = the batch's id_invoice;
---       Why ROUND per row: quantities are decimals (12.5 kg × cost) and money is a whole
+--       Why ROUND per row: quantities are decimals (2.5 kg of a 12.5 kg batch) and money is a whole
 --       number. Each batch or return is rounded once when it is saved, and exactly that rounded
 --       amount comes off again (ROUND is half away from zero, so ROUND(−x) = −ROUND(x)).
 --       Why add and subtract: an invoice with no batch stays at 0 instead of an empty value.
---       Example: invoice #12 gets a batch of 10 kg chickpeas at 3,000 (+30,000); the batch was
+--       Example: invoice #12 gets a batch of 10 kg chickpeas for 30,000 (+30,000); the batch was
 --       typed on the wrong invoice and is deleted before anything was taken (−30,000): total 0.
 --       (Replaced: the trigger added up every batch and return of the invoice on each change,
 --       and with no batch left the first SUM was empty, not 0.)
