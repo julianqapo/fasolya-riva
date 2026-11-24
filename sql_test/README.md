@@ -22,7 +22,8 @@ Other files: `20_stock_flow.sql` (invoices, batches, corrections), `40_correctio
 refunds, correcting a payment, expenses, tips, booking deposits), `50_cloud_customers.sql` (sign-up, QR join,
 checkout, approval, gift wishes, chat and blocks, account deletion), `60_nightly_jobs.sql` (full recount),
 `70_sync.sql` (pushes, retries, id collisions, forged rows, replaced server, the cloud's sync position; on the local
-server: rows sent again after a cloud restore, SYNC POSITION RULE). `50` runs on the cloud only; `70` has a part for each server.
+server: rows sent again after a cloud restore, SYNC POSITION RULE, and an app order approved only at the price shown,
+SHOWN PRICE RULE). `50` runs on the cloud only; `70` has a part for each server.
 
 Attack suite (`sql_test/attack/`, pgTAP): `attack/run.sh` runs every file on the throwaway `fasolya_test` (build it first
 with `run.sh cloud`); `attack/run.sh dev` runs it on the development Supabase project only (refuses any other). Each file

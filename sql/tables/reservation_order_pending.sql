@@ -6,6 +6,7 @@
 -- -order_type
 -- -id_product
 -- -quantity
+-- -price_shown
 -- -note
 -- -id_customer
 -- -id_contact
@@ -64,6 +65,13 @@
 --     "to go", usually a saved shortcut_order note; it prints on the kitchen ticket.
 --   id_product             (bigint) the product
 --   -quantity (NUMERIC(14,3), > 0, in Product.unit)
+--   -price_shown (bigint, base currency, per unit. The price the person who pays was shown: the product's
+--                 product_price.price when the order was placed, or for a gift wish when someone gifted it.
+--                 Filled only by trg_reservation_order_pending_price, never by a function or the app; it never
+--                 changes otherwise. SHOWN PRICE RULE.)
+--     Why: the line is billed at the price when staff approve it. Without this, nothing showed what the customer
+--     agreed to. Example: Sara orders two shawarmas at 5,000 at 19:00, the owner raises them to 6,000 at 19:10, and
+--     at 19:12 her bill would say 12,000. Now approval compares, and refuses with PRICE_CHANGED.
 --   note                   (text)
 --   -id_customer (uuid, nullable. the registered customer who ordered from the app. Set by checkout_order to auth.uid(), never sent by the app, see CUSTOMER FROM LOGIN RULE)
 --   -id_contact            (nullable. customer_contact.id, the phone to call. Required when
@@ -117,6 +125,9 @@
 --   created_at, updated_at (timestamptz)
 -- TRIGGERS:      trg_reservation_order_pending_guard  BEFORE UPDATE → triggers/fn_reservation_order_pending_guard.sql: a
 --                final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE, 0069)
+--                trg_reservation_order_pending_price  BEFORE INSERT OR UPDATE → triggers/fn_reservation_order_pending_price.sql:
+--                fills price_shown with the current price when the row is made and when a wish is gifted; keeps it
+--                otherwise (SHOWN PRICE RULE, 0073)
 -- FUNCTIONS:     rpc/checkout_order.sql, rpc/cancel_pending_order.sql, rpc/create_gift_wish.sql,
 --                rpc/list_gift_wishes.sql, rpc/gift_wish.sql, rpc/approve_online_order_cloud.sql,
 --                rpc/set_pending_order_status.sql, rpc/fn_discharge_join_tables.sql,
@@ -124,6 +135,8 @@
 -- RULES:
 --   RLS: staff read it only with online_orders, the owner always (DELIVERY READ RULE, 0053). Why: a delivery
 --     order holds the customer's phone and home address.
+--   CHECK price_shown set and >= 0 (0073, NOT VALID: SAFE CONSTRAINT RULE). Why: approval compares it; an empty one
+--     would let a changed price through.
 --   CHECK quantity a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   Never hard-deleted: it is the history of the order.
@@ -209,6 +222,7 @@ CREATE TABLE public.reservation_order_pending (
   order_type            public.order_type NOT NULL,
   id_product            bigint        NOT NULL,
   quantity              numeric(14,3) NOT NULL,
+  price_shown           bigint        NULL,
   note                  text          NULL,
   id_customer           uuid          NOT NULL,
   id_contact            bigint        NULL,
@@ -251,7 +265,9 @@ CREATE TABLE public.reservation_order_pending (
     OR (id_contact IS NOT NULL AND id_customer_location IS NOT NULL
         AND delivery_phone IS NOT NULL AND delivery_address IS NOT NULL)),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
-  CONSTRAINT reservation_order_pending_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric)
+  CONSTRAINT reservation_order_pending_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric),
+  -- SHOWN PRICE RULE (0073): every waiting line keeps the price its payer was shown
+  CONSTRAINT reservation_order_pending_price_shown_check CHECK (price_shown IS NOT NULL AND price_shown >= 0)
 );
 
 CREATE UNIQUE INDEX reservation_order_pending_one_wish_idx ON public.reservation_order_pending (id_business, id_customer)

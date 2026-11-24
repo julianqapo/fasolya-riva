@@ -8,7 +8,8 @@
 -- INPUTS:    p_request_key; the business; [{id_product, quantity, note}]; on_site, takeaway or delivery; for delivery the saved
 --            phone and address chosen
 -- OUTPUT:    {"order_group": uuid}
--- TABLES:    customer_contact, customer_location, join_table, reservation, product (read), reservation_order_pending (insert)
+-- TABLES:    customer_contact, customer_location, join_table, reservation, product (read), reservation_order_pending (insert; its
+--            trigger saves each line's current price as price_shown, SHOWN PRICE RULE; a product with no price: PRICE_MISSING)
 -- LOCKS:     the business lock, request_key
 -- CHECKS:    a customer with an account (NOT_FOUND); an open business (BUSINESS_CLOSED); lines given
 --            with quantity > 0 (INVALID_VALUE); on-site: seated here (NOT_SEATED); delivery: the caller's own phone and
@@ -16,7 +17,7 @@
 -- CALLED BY: the customer app's checkout, through the cloud API
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
--- ERRORS:    NO_PERMISSION, NOT_FOUND, BUSINESS_CLOSED, INVALID_VALUE, NOT_SEATED, PRODUCT_UNAVAILABLE, REQUEST_KEY_*
+-- ERRORS:    NO_PERMISSION, NOT_FOUND, BUSINESS_CLOSED, INVALID_VALUE, NOT_SEATED, PRODUCT_UNAVAILABLE, PRICE_MISSING, REQUEST_KEY_*
 
 CREATE FUNCTION public.checkout_order(p_request_key uuid, p_id_business bigint, p_lines jsonb, p_order_type public.order_type,
   p_id_contact bigint DEFAULT NULL, p_id_customer_location bigint DEFAULT NULL)

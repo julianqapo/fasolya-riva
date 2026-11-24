@@ -348,6 +348,9 @@ owner row, and her sign-up fails.
   local server calls it after reading the order from the cloud, and in cloud mode staff call
   `approve_online_order_cloud`, which reads the order itself (sql/RULES.md: WHO MAY CALL IT).
   Why: a waiter who could send those values could put a dish on a bill in any customer's name.
+- Each waiting line keeps the price its payer was shown; if the price changed before approval,
+  approval is refused and staff reject the order, so the customer orders again (sql/RULES.md:
+  SHOWN PRICE RULE). Why: otherwise a customer who ordered at 5,000 could be billed 6,000.
 - This table exists **only on the cloud**: the local server has no such table, and it is never
   synced. The local server watches it through Realtime and, after a reconnect, re-fetches it to learn
   which orders were accepted or rejected. Why: one writer per table, so it can never conflict.

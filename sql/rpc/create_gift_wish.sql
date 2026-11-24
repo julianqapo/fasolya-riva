@@ -5,14 +5,15 @@
 --            time, and not when a gift was already received here this month (business time zone).
 -- INPUTS:    the business; the product
 -- OUTPUT:    {"id": the wish}
--- TABLES:    business, customer, join_table, product (read), reservation_order_pending (insert)
+-- TABLES:    business, customer, join_table, product (read), reservation_order_pending (insert; its trigger saves the current
+--            price as price_shown, SHOWN PRICE RULE)
 -- LOCKS:     the business lock; the one-open-wish UNIQUE rule
 -- CHECKS:    a restaurant (INVALID_VALUE); a nickname (NICKNAME_REQUIRED); seated here (NOT_SEATED); an active product
 --            (PRODUCT_UNAVAILABLE); no open wish (WISH_EXISTS); no gift received this month (WISH_MONTH_USED)
 -- CALLED BY: the customer app
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
--- ERRORS:    NO_PERMISSION, INVALID_VALUE, NICKNAME_REQUIRED, NOT_SEATED, PRODUCT_UNAVAILABLE, WISH_EXISTS, WISH_MONTH_USED
+-- ERRORS:    NO_PERMISSION, INVALID_VALUE, NICKNAME_REQUIRED, NOT_SEATED, PRODUCT_UNAVAILABLE, WISH_EXISTS, WISH_MONTH_USED, PRICE_MISSING
 
 CREATE FUNCTION public.create_gift_wish(p_id_business bigint, p_id_product bigint)
 RETURNS jsonb

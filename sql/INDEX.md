@@ -455,6 +455,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_place_available](triggers/fn_reservation_place_available.sql) — an open bill only on an available place (DATABASE IS THE GATE RULE)
 - [fn_place_guard_open_bill](triggers/fn_place_guard_open_bill.sql) — a place with an open bill is not closed or removed (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE)
+- [fn_reservation_order_pending_price](triggers/fn_reservation_order_pending_price.sql) — (cloud) keeps on each app order line the price its payer was shown: when ordered, or when a wish is gifted (SHOWN PRICE RULE)
 - [fn_answer_final](triggers/fn_answer_final.sql) — (cloud) a chat answer and a debt answer are final (DATABASE IS THE GATE RULE)
 - [fn_raise_immutable](triggers/fn_raise_immutable.sql) — Refuses every UPDATE and DELETE on the nine append-only tables
 - [fn_reservation_apply_line](triggers/fn_reservation_apply_line.sql) — Adds a new line to its bill's total, profit, final_total and final_profit, takes a cancelled line off again by exactly the same rounded amount, and fixes only the profit when correct_batch changes an active line's cost
@@ -556,3 +557,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0070_sync_position_fields](migrations/0070_sync_position_fields.sql) — both: business_sync keeps the cloud's last applied queue row and the local last deleted one (SYNC POSITION RULE)
 - [0071_cloud_sync_position](migrations/0071_cloud_sync_position.sql) — cloud: apply_sync_batch saves its position with the rows; get_sync_position; pairing and the freeze for hybrid start it again
 - [0072_local_requeue_after_cloud_restore](migrations/0072_local_requeue_after_cloud_restore.sql) — local: requeue_after_cloud_restore; cleanup_sync_queue keeps the highest deleted id
+- [0073_price_shown_on_app_orders](migrations/0073_price_shown_on_app_orders.sql) — cloud: app order lines keep the price their payer was shown (trigger), and cloud approval passes it (SHOWN PRICE RULE)
+- [0074_approval_checks_price_shown](migrations/0074_approval_checks_price_shown.sql) — both: approval refuses an app order whose price changed after it was placed (PRICE_CHANGED)

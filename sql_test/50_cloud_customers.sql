@@ -1,5 +1,6 @@
 -- sql_test/50_cloud_customers.sql — the cloud only (skipped on a local database): sign-up from a type's address,
--- a customer joining a table by its QR and ordering from the phone, cloud-mode approval, gift wishes, chat and
+-- a customer joining a table by its QR and ordering from the phone, cloud-mode approval (refused when the price changed
+-- after the order, SHOWN PRICE RULE), gift wishes, chat and
 -- blocks, what customers and staff may read, and deleting an account.
 SELECT current_setting('app.origin') = 'cloud' AS is_cloud \gset
 \if :is_cloud
@@ -51,6 +52,40 @@ SET ROLE authenticated;
 SELECT public.approve_online_order_cloud(:'grp');
 SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :b5 AND id_customer IS NOT NULL), 1::bigint, 'app line on the bill');
 SELECT test.expect_error($$SELECT public.approve_online_order_cloud('$$ || :'grp' || $$')$$, 'ORDER_NOT_PENDING');
+RESET ROLE;
+-- SHOWN PRICE RULE (0073, 0074): Sara orders a burger at 15,000; the owner raises it to 16,000 before approving
+SELECT test.customer('bbbbbbbb-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+SELECT public.checkout_order(gen_random_uuid(), 1, '[{"id_product": 1001, "quantity": 1}]', 'on_site') ->> 'order_group' AS grp2 \gset
+RESET ROLE;
+SELECT test.eq((SELECT price_shown FROM public.reservation_order_pending WHERE id_business = 1 AND order_group = :'grp2'), 15000::bigint,
+  'the waiting line keeps the price Sara was shown');
+SELECT test.login(1, :owner);
+SET ROLE authenticated;
+SELECT public.set_product_price(1001, 16000);
+SELECT test.expect_error($$SELECT public.approve_online_order_cloud('$$ || :'grp2' || $$')$$, 'PRICE_CHANGED');
+RESET ROLE;
+SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_customer IS NOT NULL), 1::bigint,
+  'nothing new was put on a bill');
+SELECT test.eq((SELECT status::text FROM public.reservation_order_pending WHERE id_business = 1 AND order_group = :'grp2'), 'pending',
+  'the order still waits, for staff to reject it');
+SELECT id AS line2 FROM public.reservation_order_pending WHERE id_business = 1 AND order_group = :'grp2' \gset
+SELECT test.login(1, :owner);
+SET ROLE authenticated;
+SELECT public.approve_online_order_cloud(:'grp2', jsonb_build_array(jsonb_build_object('id', :line2, 'reason', 'the price changed')));
+RESET ROLE;
+SELECT test.eq((SELECT status::text FROM public.reservation_order_pending WHERE id_business = 1 AND id = :line2), 'rejected',
+  'staff reject it with a reason; Sara can order again');
+-- the table keeps its own price: a row written with another one gets the product's price, and it never changes later
+INSERT INTO public.reservation_order_pending (id_business, id_reservation, order_group, order_type, id_product, quantity, id_customer, price_shown)
+VALUES (1, :b5, gen_random_uuid(), 'on_site', 1001, 1, 'bbbbbbbb-0000-0000-0000-00000000000a', 1) RETURNING id AS forged, price_shown AS forged_price \gset
+SELECT test.eq(:forged_price::bigint, 16000::bigint, 'a direct write cannot save a price of its own');
+UPDATE public.reservation_order_pending SET price_shown = 1, status = 'cancelled' WHERE id_business = 1 AND id = :forged;
+SELECT test.eq((SELECT price_shown FROM public.reservation_order_pending WHERE id_business = 1 AND id = :forged), 16000::bigint,
+  'price_shown never changes after it is saved');
+SELECT test.login(1, :owner);
+SET ROLE authenticated;
+SELECT public.set_product_price(1001, 15000);
 SELECT test.eq((SELECT count(*) FROM public.customer WHERE nickname = 'Sara'), 1::bigint, 'staff see a customer who ordered here');
 SELECT test.eq((SELECT count(*) FROM public.customer WHERE nickname = 'Omar'), 0::bigint, 'staff do not see a customer who never came');
 SELECT (public.create_place(gen_random_uuid(), 9) ->> 'id')::bigint AS p9 \gset
@@ -72,7 +107,24 @@ RESET ROLE;
 SELECT test.customer('bbbbbbbb-0000-0000-0000-00000000000a');
 SET ROLE authenticated;
 SELECT test.eq(jsonb_array_length(public.list_gift_wishes(1)), 1, 'Sara sees Omar''s wish (nickname only)');
+RESET ROLE;
+-- SHOWN PRICE RULE: the gifter pays, so the price is the one when Sara gifts it, not when Omar wished
+SELECT test.login(1, :owner);
+SET ROLE authenticated;
+SELECT public.set_product_price(1000, 1600);
+RESET ROLE;
+SELECT test.customer('bbbbbbbb-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
 SELECT public.gift_wish(1, :wish);
+RESET ROLE;
+SELECT test.eq((SELECT price_shown FROM public.reservation_order_pending WHERE id_business = 1 AND id = :wish), 1600::bigint,
+  'a gifted wish keeps the price the gifter saw');
+SELECT test.login(1, :owner);
+SET ROLE authenticated;
+SELECT public.set_product_price(1000, 1500);
+RESET ROLE;
+SELECT test.customer('bbbbbbbb-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
 SELECT test.expect_error($$SELECT public.gift_wish(1, $$ || :wish || $$)$$, 'WISH_TAKEN');
 SELECT (public.request_chat(1, :omar_join) ->> 'id')::bigint AS chat \gset
 SELECT test.expect_error($$SELECT public.send_chat_message(1, $$ || :chat || $$, 'hi')$$, 'NOT_FOUND');

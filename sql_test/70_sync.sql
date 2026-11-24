@@ -3,6 +3,7 @@
 -- business stops the batch, a row for a table that never syncs is dropped and logged, an old server is refused.
 -- SYNC POSITION RULE (0070-0072): on the cloud the position is saved with the rows and starts again for a new server; on
 -- the local server the rows the restored cloud lost are sent again, and a restore older than the kept rows is refused.
+-- SHOWN PRICE RULE (0074), local: an approval whose price changed since the customer ordered is refused.
 SELECT current_setting('app.origin') = 'cloud' AS is_cloud \gset
 \if :is_cloud
 SELECT id AS adam_owner FROM public.staff WHERE id_business = 2 AND is_admin \gset
@@ -83,4 +84,15 @@ SELECT test.login(2, 1000);
 SET ROLE authenticated;
 SELECT test.expect_error($$SELECT public.requeue_after_cloud_restore(2, 0)$$, '42501');
 RESET ROLE;
+-- SHOWN PRICE RULE (0074), hybrid: the local server approves against the local price with the price the customer saw
+SELECT id AS adam_owner_local FROM public.staff WHERE id_business = 2 AND is_admin \gset
+SELECT test.expect_error($$SELECT public.approve_online_order(2, $$ || :adam_owner_local || $$, '[{"id_pending": 9100001, "id_product": 1001, "quantity": 1}]',
+  'takeaway', 'cccccccc-0000-0000-0000-000000000077', NULL, NULL, NULL, NULL)$$, 'INVALID_VALUE');
+SELECT test.expect_error($$SELECT public.approve_online_order(2, $$ || :adam_owner_local || $$, '[{"id_pending": 9100001, "id_product": 1001, "quantity": 1, "price_shown": 14000}]',
+  'takeaway', 'cccccccc-0000-0000-0000-000000000077', NULL, NULL, NULL, NULL)$$, 'PRICE_CHANGED');
+SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 2 AND id_reservation_order_pending = 9100001), 0::bigint,
+  'a refused approval saves no line');
+SELECT test.eq((public.approve_online_order(2, :adam_owner_local, '[{"id_pending": 9100001, "id_product": 1001, "quantity": 1, "price_shown": 15000}]',
+  'takeaway', 'cccccccc-0000-0000-0000-000000000077', NULL, NULL, NULL, NULL) -> 'approved' -> 0)::bigint, 9100001::bigint,
+  'the price the customer saw is still the price: approved');
 \endif

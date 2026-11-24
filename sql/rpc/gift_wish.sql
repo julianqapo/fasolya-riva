@@ -5,13 +5,14 @@
 --            conditional UPDATE, so of two customers tapping at once only one wins.
 -- INPUTS:    the business; the wish
 -- OUTPUT:    {"id": the wish}
--- TABLES:    join_table (read), reservation_order_pending (update)
+-- TABLES:    join_table (read), reservation_order_pending (update; its trigger saves the price the gifter sees now as
+--            price_shown, because the gifter pays it, SHOWN PRICE RULE)
 -- LOCKS:     the wish by compare-and-set (… AND status = 'pending' AND id_customer_gifter IS NULL)
 -- CHECKS:    seated here (NOT_SEATED); an open wish of another table (WISH_TAKEN)
 -- CALLED BY: the customer app
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
--- ERRORS:    NO_PERMISSION, NOT_SEATED, WISH_TAKEN
+-- ERRORS:    NO_PERMISSION, NOT_SEATED, WISH_TAKEN, PRICE_MISSING (from the trigger)
 
 CREATE FUNCTION public.gift_wish(p_id_business bigint, p_id_wish bigint)
 RETURNS jsonb

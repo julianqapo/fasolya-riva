@@ -1766,6 +1766,23 @@ of the checkout, in ONE transaction, and returns the order_group.
   (Replaced: the notes only named "the cloud checkout function", without its inputs or checks,
   and said the customer app creates order_group.)
 
+SHOWN PRICE RULE (closed decision, 2026-11-23): an app order is billed only at the price its payer was shown.
+  1. Every waiting line (reservation_order_pending) keeps price_shown: the product's price when the customer ordered,
+     or, for a gift wish, when someone gifted it (the gifter pays). Only the table's own trigger
+     trg_reservation_order_pending_price fills it, from product_price, read FOR SHARE; no function and no app sends it,
+     and it never changes otherwise. A product with no price cannot be ordered (PRICE_MISSING).
+  2. Approval still bills each line at the price at that moment (LINE PRICE RULE). Right after placing a line,
+     approve_online_order compares the saved line's price with price_shown; if they differ, the whole order is refused
+     with PRICE_CHANGED and nothing is saved. Staff then reject the order (with a reason such as "price changed") and
+     the customer orders again at the new price. Nothing changes for staff when the price did not change.
+  3. Both modes: approve_online_order_cloud passes each row's price_shown; in hybrid the local server passes it with the
+     other values it read from the cloud ("Approval order", step 0), and the local price, the source of truth, is what
+     it is compared with. A line sent without price_shown is refused (INVALID_VALUE).
+  Why: before, the price was taken only at approval, and nothing showed what the customer had agreed to. Example: at
+  19:00 Sara sees shawarma at 5,000 and orders two; at 19:10 the owner raises it to 6,000; at 19:12 the waiter approves
+  and her bill says 12,000. She complains at the table and nobody can check. Now the approval is refused at 19:12, and
+  Sara orders again at 6,000 or not at all.
+
 
 
 On approve: real rows are INSERTED into reservation_order by approve_online_order.
@@ -1776,7 +1793,7 @@ Approval order (Mode A):
      from the cloud, checks that each is still status = 'pending' and belongs to
      this business (for a gift wish also that it has a gifter, and it passes the
      gifter's bill and the wisher's bill as GIFT WISH RULE step 4 says),
-     and passes their values (product, quantity, note, order_type,
+     and passes their values (product, quantity, note, price_shown (SHOWN PRICE RULE), order_type,
      id_customer, id_reservation, delivery_phone, delivery_address and each line's
      pending id) to approve_online_order as inputs. If the order is no longer pending
      (the customer cancelled it, or another waiter already handled it), nothing
@@ -2390,6 +2407,7 @@ ERROR LAYERS RULE (closed decision):
   TIPS_EXCEEDED (handing out more tips than were collected, TIP RULE),
   PRODUCT_UNAVAILABLE (a removed or inactive product), PRODUCT_IS_PREPARED (stock received for
   a product made in the kitchen, which has no stock: receive_stock), PRICE_MISSING (no price set),
+  PRICE_CHANGED (approve_online_order: a line's price is not the one the customer was shown, SHOWN PRICE RULE),
   COST_MISSING (a prepared product with no cost row; all three from place_order_line),
   BOOKING_NOT_PENDING (the booking already arrived, was cancelled or was a no-show),
   BOOKING_BILL_OPEN (cancel_booking while its deposit bill is still open), BOOKING_OVERLAP (create_booking or update_booking:

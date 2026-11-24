@@ -170,5 +170,25 @@ SELECT is(has_function_privilege('authenticated', 'public.expire_waiting_orders(
 -- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
 
+-- I05 SHOWN PRICE RULE (0073, 0074): an app order is never billed at a price its payer was not shown
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5001,"quantity":1}]', 'takeaway', 5000, NULL)$$,
+  'I05 setup: c5 orders a dish shown at 15,000');
+SELECT (SELECT order_group FROM public.reservation_order_pending WHERE id_business = 901 AND id_customer = atk.c(5) AND status = 'pending'
+         ORDER BY id DESC LIMIT 1) AS grp5 \gset
+SELECT is((SELECT price_shown FROM public.reservation_order_pending WHERE id_business = 901 AND order_group = :'grp5'), 15000::bigint,
+  'I05 the waiting line keeps the price c5 was shown');
+SELECT is(atk.run(atk.cust(atk.c(5)), format($$UPDATE public.reservation_order_pending SET price_shown = 1 WHERE order_group = %L$$, :'grp5')), '42501',
+  'I05 the customer cannot change the price kept on the order');
+UPDATE public.product_price SET price = 18000 WHERE id_business = 901 AND id_product = 5001;   -- the owner raised the price meanwhile
+SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)', :'grp5'), 'PRICE_CHANGED',
+  'I05 approving after the price changed is refused, nothing saved');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.approve_online_order_cloud(%L, jsonb_build_array(jsonb_build_object('id', %s, 'reason', 'price changed')))$$,
+  :'grp5', (SELECT min(id) FROM public.reservation_order_pending WHERE id_business = 901 AND order_group = :'grp5')), 'I05 allowed: staff reject it');
+-- the table itself: a row written past the functions with a price of its own gets the product's real price
+INSERT INTO public.reservation_order_pending (id_business, order_group, order_type, id_product, quantity, id_customer, price_shown)
+VALUES (901, gen_random_uuid(), 'takeaway', 5001, 1, atk.c(5), 1) RETURNING price_shown AS i05_forged \gset
+SELECT is(:i05_forged::bigint, 18000::bigint, 'I05 a direct write cannot save a price of its own');
+UPDATE public.product_price SET price = 15000 WHERE id_business = 901 AND id_product = 5001;
+
 SELECT * FROM finish();
 ROLLBACK;
