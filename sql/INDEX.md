@@ -540,3 +540,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0064_auth_role_reads_no_hashes](migrations/0064_auth_role_reads_no_hashes.sql) — cloud: Supabase's login role no longer reads business or staff (password hashes); it only runs the token hook (PASSWORD HASH RULE)
 - [0065_photo_size_and_type_limit](migrations/0065_photo_size_and_type_limit.sql) — cloud: the photo bucket accepts only WebP images of at most 1 MB (PHOTO PATH RULE)
 - [0066_debt_confirmation](migrations/0066_debt_confirmation.sql) — cloud: debt_confirmation, its trigger, answer_debt and list_my_debts; the customer confirms or denies every debt on their account (DEBT CONFIRMATION RULE)
+- [0067_overlap_and_email_rules_in_tables](migrations/0067_overlap_and_email_rules_in_tables.sql) — both: the booking table refuses overlapping bookings and the supplier table look-alike emails itself (DATABASE IS THE GATE RULE)

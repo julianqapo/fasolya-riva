@@ -41,6 +41,8 @@ address blocked, the person elsewhere not), weak passwords (STAFF PASSWORD RULE)
 (OWNER REAUTH RULE) and old logins after a password change (STAFF TOKEN RULE). `20_photo_storage.sql` the photo bucket: private,
 WebP only, 1 MB at most, its four policies (Supabase only: skipped on the local test database).
 `21_debt_confirmation.sql` the customer confirms or denies every debt on their account (DEBT CONFIRMATION RULE): who
-answers and reads, a no-app customer, a debt pushed from the shop's PC, a retry, a final answer, the books unchanged. Files 05–08 and 10 end with the nightly
+answers and reads, a no-app customer, a debt pushed from the shop's PC, a retry, a final answer, the books unchanged.
+`22_database_gate.sql` DATABASE IS THE GATE RULE: each table rule tried with a bad row written straight into the
+table, past its function (overlapping bookings, look-alike supplier emails, and every rule added after the audit). Files 05–08 and 10 end with the nightly
 check's own finder (`atk.drift()`): no stored total may differ from its rows. `attack/concurrency.sh`: eleven races between
 two real sessions, on a copy of `fasolya_test` that it makes and drops. Needs pgTAP installed in the local Postgres.

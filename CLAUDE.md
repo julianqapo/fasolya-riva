@@ -442,6 +442,20 @@ owner row, and her sign-up fails.
     faked; an order that took the price could bill a 15,000 IQD grill at 1,000. Full rule:
     sql/RULES.md, MINIMUM INPUT RULE. Enforced by the input list test: a function or input not on it
     fails, and a price, cost or rate is allowed only where that rule names it (ATTACK TEST RULE).
+12. **THE DATABASE IS THE GATE — strict, non-negotiable (owner, 2026-11-23).** The database is the
+    real boss and the gate for everything. Every rule about what may be saved is held by the tables
+    themselves wherever Postgres can express it: NOT NULL, CHECK, UNIQUE, EXCLUDE, two-column foreign
+    keys, and guard triggers for rules across rows or tables. The database functions check the same
+    rule first only to give a friendly error code; the apps (Next.js) and the local server program
+    check only to help the user (disable a button, show a message early) and are never trusted.
+    A rule held only by a function, or only by app code, is a bug. The only rules a table cannot hold
+    are "who may do it" (the login and its permissions) and "what the request may contain": those
+    live in the database functions and RLS, never in app code. Every new rule gets its table rule in
+    the same change, and an attack test that writes the bad row straight into the table, past the
+    function, and is refused. Why: a function can be skipped or broken by the next change; a table
+    rule cannot. Example: the "no overlapping bookings" check lived only in create_booking; a future
+    "move booking" function that forgot it would have let room 12 be booked twice. Full rule:
+    sql/RULES.md, DATABASE IS THE GATE RULE.
 
 ### Installation and pairing
 

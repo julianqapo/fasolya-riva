@@ -31,8 +31,9 @@
 --   trg_supplier_create_business_supplier_summary  AFTER INSERT → triggers/fn_supplier_create_business_supplier_summary.sql
 -- FUNCTIONS:     rpc/create_supplier.sql, rpc/update_supplier.sql
 -- RULES:
---   Active suppliers' emails are unique per business ignoring capitals (LOOK-ALIKE NAME RULE, 0057: the functions
---     refuse it; the lower-case unique index follows in a later update).
+--   Active suppliers' emails are unique per business ignoring capitals (LOOK-ALIKE NAME RULE): the table refuses it
+--     with supplier_email_lower_key (0067, DATABASE IS THE GATE RULE); the functions check first (0057) so staff get
+--     the friendly EMAIL_TAKEN.
 --   CHECK deleted_at set exactly when is_deleted.
 --   PRIMARY KEY (id_business, id)
 --   UNIQUE (id_business, email) WHERE is_deleted = false   -- no duplicate active suppliers with same email
@@ -70,5 +71,8 @@ CREATE TABLE public.supplier (
   CONSTRAINT supplier_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL))
 );
 
+-- LOOK-ALIKE NAME RULE in the table (0067)
+CREATE UNIQUE INDEX supplier_email_lower_key ON public.supplier (id_business, pg_catalog.lower(email))
+  WHERE NOT is_deleted AND email IS NOT NULL;
 CREATE UNIQUE INDEX supplier_email_key ON public.supplier (id_business, email)
   WHERE NOT is_deleted AND email IS NOT NULL;

@@ -69,7 +69,8 @@
 --   A booking never points to its bill; only the bill points to it (NAMING rule 2).
 --   Never hard-deleted: cancelled instead.
 --   No two pending or arrived bookings of one place overlap in time when both have an end time (BOOKING OVERLAP
---     RULE, 0056: create_booking and update_booking refuse it; the table constraint follows in a later update).
+--     RULE): the table refuses it with booking_no_overlap_excl (0067, DATABASE IS THE GATE RULE); create_booking and
+--     update_booking check first (0056) so staff get the friendly BOOKING_OVERLAP.
 --   RLS: staff read bookings only with take_orders, the owner always (BOOKING READ RULE, 0051). Why: name, phone and
 --     note are personal; at a clinic the note is health information.
 --   For future reservation (status)
@@ -124,3 +125,8 @@ CREATE TABLE public.booking (
 );
 
 CREATE INDEX booking_place_time_idx ON public.booking (id_business, id_place, booked_for);
+
+-- BOOKING OVERLAP RULE in the table (0067): touching ends are allowed (a range is [start, end)). Needs btree_gist.
+ALTER TABLE public.booking ADD CONSTRAINT booking_no_overlap_excl EXCLUDE USING gist (
+  id_business WITH =, id_place WITH =, tstzrange(booked_for, departure_at) WITH &&)
+  WHERE (status IN ('pending', 'arrived') AND departure_at IS NOT NULL AND id_place IS NOT NULL);

@@ -265,14 +265,14 @@ rights. Proposal: save the owner's user id at sign-up and match on it. Needs you
   applies is yours to decide; I will not assume one.
 
 **G6. Bookings have no overlap, capacity or hours rule.** OVERLAP FIXED 2026-11-22 (0056, BOOKING OVERLAP RULE; tests J05,
-race 12); the table constraint is step 2, pending-issues.md #1 (renumbered 2026-11-23). Capacity and opening hours: not asked for. Not against any rule (round 1 noted bookings in the
+race 12); the table constraint was added by 0067 (2026-11-23). Capacity and opening hours: not asked for. Not against any rule (round 1 noted bookings in the
 past are allowed). Example: a hotel books room 12 Mon–Wed and Tue–Thu; both guests pay deposits, and the
 second is refused only on arrival (PLACE_TAKEN). A proposal, if you want it: an exclusion constraint on
 (business, place, booked_for–departure_at) for pending and arrived bookings that have a departure time, so
 restaurant bookings without one are not affected.
 
 **G7. Case-only duplicates are allowed** FIXED 2026-11-22 for supplier emails (0057, LOOK-ALIKE NAME RULE; tests G20;
-the table index is step 2, pending-issues.md #2, renumbered 2026-11-23). The staff half was wrong: usernames are already saved in lowercase. for staff usernames ('Ali' / 'ali') and supplier emails. Low risk;
+the table index was added by 0067, 2026-11-23). The staff half was wrong: usernames are already saved in lowercase. for staff usernames ('Ali' / 'ali') and supplier emails. Low risk;
 whether the login matches case-insensitively is decided by the server program. Your decision.
 
 **G8. A table's join token never changes while the bill is open.** DECIDED 2026-11-22: a feature, not a bug (JOIN CODE

@@ -278,6 +278,28 @@ WRITE-FLOW RULE:
     cloud database that holds two businesses using the same ids (CLAUDE.md, Build order
     step 1).
 
+  DATABASE IS THE GATE RULE (owner's decision, 2026-11-23, STRICT — non-negotiable): the database is the real boss and
+  the gate for everything; the apps and the local server program are only a front line and a backup.
+    1. Every rule about what may be saved (a value's range, which columns go together, uniqueness, no overlap, a state
+       that may follow another, a balance that may not go below 0, rows that may never change) is held by the table
+       itself wherever Postgres can express it: NOT NULL, CHECK, UNIQUE (also partial and on expressions such as
+       lower(email)), EXCLUDE, two-column foreign keys (BUSINESS ISOLATION RULE), and guard triggers for rules that span
+       rows or tables. It holds for every writer: every function, every trigger, sync pushes, jobs.
+    2. The database functions check the same rule first, only to answer with a friendly error code (ERROR LAYERS RULE)
+       and to take their locks in order. A function's check is never the only one.
+    3. The apps (Next.js) and the local server program check only to help the user: disable a button, show a message
+       before sending. They are never trusted, and no rule lives only there.
+    4. What a table cannot hold, the database functions and RLS hold, never app code: who may do it (the login, its
+       business and its permissions: RPC ONLY RULE, STAFF STILL ACTIVE RULE) and what a request may contain (MINIMUM
+       INPUT RULE, REQUEST VALIDATION RULE).
+    5. A new rule gets its table rule in the same change as its function check, with an attack test that writes the
+       bad row straight into the table, past the function, as the functions' owner would, and is refused (ATTACK TEST
+       RULE). Once real shops exist, the SAFE CONSTRAINT RULE only decides how a new table rule reaches their
+       databases (repair first, NOT VALID, two updates on synced tables); it never makes a function check enough.
+  Why: a function can be skipped or broken by the next change; a table rule cannot. Example: "no overlapping bookings"
+  lived only in create_booking and update_booking; a future "move booking" function that forgot it would have let room
+  12 be booked Mon–Wed and Tue–Thu, both guests paying deposits. Since 0067 the table refuses it.
+
   REQUEST VALIDATION RULE (closed decision, STRICT — no exceptions): no request is ever
   trusted. Every function, for every table, first validates the request against the actual
   rows in the database, and writes only when every check passes; otherwise it RAISES with a
@@ -1600,9 +1622,9 @@ LOOK-ALIKE NAME RULE (closed decision, 2026-11-22): within one business, an acti
 capital letters: create_supplier and update_supplier refuse "Sales@Noor.com" when "sales@noor.com" exists (EMAIL_TAKEN);
 the email is saved as typed (0057). Staff usernames were already safe: add_staff and update_staff save them in lowercase,
 and since 0057 they also compare ignoring capitals, so a row with capitals (from an old copy) can never get a twin. Two
-businesses may use the same values. While only the functions check supplier emails, the business lock keeps two tablets
-from saving look-alikes at the same second; the table's own lower-case unique index follows in a later update (SAFE
-CONSTRAINT RULE, pending-issues.md).
+businesses may use the same values. The table itself refuses
+look-alikes too (0067): the unique index supplier_email_lower_key (DATABASE IS THE GATE RULE); the functions check first
+only so staff get the friendly EMAIL_TAKEN.
 Why: Example: Al-Noor is entered once as sales@noor.com and again as Sales@Noor.com; its invoices and debt are split over
 two suppliers, so what the business owes it looks smaller than it is.
 
@@ -3980,8 +4002,8 @@ booking without one ("table 5 at 19:00") is never refused, so a table can be boo
 and no-show bookings free their time. Touching ends are allowed (one stay ends at 12:00, the next starts at 12:00).
 The check is fn_booking_overlap_check, which locks the place first (LOCK BEFORE READ), so two receptionists booking the
 same room at the same second get one booking.
-  SAFE CONSTRAINT RULE: booking is synced, so this comes in two updates. Now: the functions refuse it (0056). Later, once
-  every shop runs 0056: the table's own exclusion constraint, as the backstop (pending-issues.md).
+  The table itself refuses it too (0067): the exclusion constraint booking_no_overlap_excl (DATABASE IS THE GATE RULE).
+  The function checks first only so staff get the friendly BOOKING_OVERLAP.
   Why: Example: a hotel booked room 12 for Mr Ali Monday to Wednesday and for Mrs Huda Tuesday to Thursday, both with
   deposits; Mrs Huda arrived Tuesday evening to a full hotel and a refund.
 
