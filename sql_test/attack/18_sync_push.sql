@@ -55,5 +55,54 @@ SELECT atk.refused(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901
     jsonb_build_object('id', 5000, 'id_business', 902, 'number', 99)))::text),
   'SYNC_WRONG_BUSINESS', 'Q08 a pushed row of the clinic (902) is refused, nothing saved');
 
+-- Q09 SYNC POSITION RULE (0070-0072): the cloud saves how far it got in the same transaction as the rows, so a restore of
+-- the cloud moves it back with the data and the local server sends the lost rows again.
+SELECT is((atk.val(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), 'SELECT public.get_sync_position()')
+           ->> 'last_applied_queue_id')::bigint, 5::bigint,
+  'Q09 allowed: the active sync account reads the cloud''s position: queue row 5, the highest applied (the refused batch of row 4 does not count)');
+SELECT is((atk.val(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), 'SELECT public.get_sync_position()')
+           ->> 'last_applied_queue_id')::bigint, 5::bigint, 'Q09 allowed: the same server''s printer login reads it too');
+SELECT is((atk.val(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), format($$SELECT public.apply_sync_batch(%L)$$,
+  jsonb_build_array(jsonb_build_object('queue_id', 1, 'table_name', 'reservation_transaction', 'op', 'upsert', 'payload',
+    (SELECT to_jsonb(t) FROM public.reservation_transaction t WHERE t.id_business = 901 AND t.id = 7000))))::text)
+           ->> 'last_applied_queue_id')::bigint, 5::bigint, 'Q09 a retry of an older row is applied and never moves the position back');
+SELECT is((SELECT last_applied_queue_id FROM public.business_sync WHERE id_business = 902), NULL::bigint,
+  'Q09 another business''s position is untouched');
+SELECT atk.refused(atk.server(901, 'sync', 'cccccccc-0000-4000-8000-000000000901'), 'SELECT public.get_sync_position()', 'SERVER_REPLACED',
+  'Q09 a server that is not the active one cannot read the position');
+SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.get_sync_position()', 'NO_PERMISSION', 'Q09 a staff login cannot read the position');
+SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.get_sync_position()', 'NO_PERMISSION', 'Q09 a customer cannot read the position');
+SELECT is(atk.run(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  'UPDATE public.business_sync SET last_applied_queue_id = 999999 WHERE id_business = 901'), '42501',
+  'Q09 the sync account cannot move the position by writing business_sync directly');
+-- a bad position is refused by the table itself, past every function (DATABASE IS THE GATE RULE)
+SELECT throws_ok($$UPDATE public.business_sync SET last_applied_queue_id = -1 WHERE id_business = 901$$, '23514', NULL,
+  'Q09 the table refuses a negative cloud position');
+SELECT throws_ok($$UPDATE public.business_sync SET last_cleaned_queue_id = -1 WHERE id_business = 901$$, '23514', NULL,
+  'Q09 the table refuses a negative cleaned position');
+-- a restore: the cloud's position went back with its data; the server reads the lower number
+UPDATE public.business_sync SET last_applied_queue_id = 2 WHERE id_business = 901;
+SELECT is((atk.val(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), 'SELECT public.get_sync_position()')
+           ->> 'last_applied_queue_id')::bigint, 2::bigint, 'Q09 after a restore the cloud tells the server it is back at row 2');
+-- a failed batch saves no position: the whole batch rolls back together with it
+SELECT atk.refused(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901'), format($$SELECT public.apply_sync_batch(%L)$$,
+  jsonb_build_array(jsonb_build_object('queue_id', 50, 'table_name', 'place', 'op', 'upsert', 'payload',
+    jsonb_build_object('id', 5000, 'id_business', 902, 'number', 99)))::text),
+  'SYNC_WRONG_BUSINESS', 'Q09 a refused batch does not move the position');
+-- the freeze for hybrid and a new server start the position again: their queue numbers from 1
+UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;
+UPDATE public.business_sync SET switch_requested_to = 'hybrid' WHERE id_business = 901;
+SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), $$SELECT public.switch_step('freeze_for_hybrid')$$,
+  'Q09 allowed: the cloud freezes for a switch to hybrid');
+SELECT is((SELECT last_applied_queue_id FROM public.business_sync WHERE id_business = 901), NULL::bigint,
+  'Q09 the freeze starts the position again (the fresh local database numbers its queue from 1)');
+UPDATE public.business_sync SET last_applied_queue_id = 40 WHERE id_business = 901;
+SELECT atk.allowed(atk.owner_email(901), $$SELECT public.approve_local_server('dddddddd-0000-4000-8000-000000000901')$$,
+  'Q09 allowed: the owner pairs a new server');
+SELECT is((SELECT last_applied_queue_id FROM public.business_sync WHERE id_business = 901), NULL::bigint,
+  'Q09 a new server starts the position again');
+SELECT is((atk.val(atk.server(901, 'sync', 'dddddddd-0000-4000-8000-000000000901'), 'SELECT public.get_sync_position()')
+           ->> 'last_applied_queue_id')::bigint, 0::bigint, 'Q09 the new server reads 0: nothing applied yet');
+
 SELECT * FROM finish();
 ROLLBACK;

@@ -3,7 +3,8 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   Pairing (ONE ACTIVE SERVER RULE): the owner approves a local server; it becomes the business's one active server and any
 --            older one is switched off for good at its next call (SERVER_REPLACED). The app warns first that anything the old
---            server has not sent is lost.
+--            server has not sent is lost. The cloud's sync position starts again (last_applied_queue_id = NULL, SYNC POSITION
+--            RULE): the new server numbers its queue from 1.
 -- INPUTS:    see the signature
 -- OUTPUT:    {...}
 -- TABLES:    business_sync (update), business (read), log (insert, cloud mode)
@@ -30,7 +31,8 @@ BEGIN
 
   IF p_id_local_server IS NULL THEN PERFORM public.fn_raise('INVALID_VALUE', 'which server?', NULL, NULL); END IF;
   SELECT id_local_server INTO v_old_server FROM public.business_sync WHERE id_business = l.o_id_business FOR UPDATE;
-  UPDATE public.business_sync SET id_local_server = p_id_local_server, server_approved_at = pg_catalog.now(), updated_at = pg_catalog.now()
+  UPDATE public.business_sync SET id_local_server = p_id_local_server, server_approved_at = pg_catalog.now(), last_applied_queue_id = NULL,
+         updated_at = pg_catalog.now()
    WHERE id_business = l.o_id_business;
   -- the record (0048): a Log row where the cloud's Log takes writes (cloud mode); server_approved_at always
   IF EXISTS (SELECT 1 FROM public.business WHERE id = l.o_id_business AND sync_type = 'cloud') THEN

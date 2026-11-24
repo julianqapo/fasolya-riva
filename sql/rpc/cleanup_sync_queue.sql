@@ -2,11 +2,14 @@
 --
 -- RUNS ON:   local only
 -- PURPOSE:   Deletes 'completed' sync_queue rows older than 30 days (SYNC HEALTH RULE, cleanup; on the SOFT-DELETE RULE's list). The
---            queue's id keeps increasing and is never reused.
+--            queue's id keeps increasing and is never reused. Records the highest id it deleted in the business's
+--            business_sync.last_cleaned_queue_id (SYNC POSITION RULE), so requeue_after_cloud_restore knows which rows can no
+--            longer be sent again.
 -- INPUTS:    none
 -- OUTPUT:    how many rows were deleted
--- TABLES:    sync_queue (delete)
--- LOCKS:     none (rows already sent and never read again)
+-- TABLES:    sync_queue (delete), business_sync (lock, update last_cleaned_queue_id)
+-- LOCKS:     per business: the business lock, then its business_sync row FOR UPDATE (requeue_after_cloud_restore reads
+--            last_cleaned_queue_id and the rows under the same lock, so a row is never deleted while it is being sent again)
 -- CHECKS:    only 'completed' rows
 -- CALLED BY: the local server's daily job
 -- ACCESS:    internal, never granted. SET search_path = ''. Granted to fasolya_local_server.
@@ -18,10 +21,20 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_n integer;
+DECLARE b bigint; v_n integer := 0; v_top bigint; v_count integer;
 BEGIN
-  DELETE FROM public.sync_queue WHERE status = 'completed' AND completed_at < pg_catalog.now() - interval '30 days';
-  GET DIAGNOSTICS v_n = ROW_COUNT;
+  FOR b IN SELECT DISTINCT id_business FROM public.sync_queue WHERE status = 'completed' AND completed_at < pg_catalog.now() - interval '30 days'
+            ORDER BY 1 LOOP
+    PERFORM pg_catalog.pg_advisory_xact_lock(b);
+    PERFORM 1 FROM public.business_sync WHERE id_business = b FOR UPDATE;
+    WITH d AS (DELETE FROM public.sync_queue WHERE id_business = b AND status = 'completed'
+                AND completed_at < pg_catalog.now() - interval '30 days' RETURNING id)
+    SELECT pg_catalog.max(id), pg_catalog.count(*) INTO v_top, v_count FROM d;
+    -- SYNC POSITION RULE: these rows can no longer be sent again after a cloud restore
+    UPDATE public.business_sync SET last_cleaned_queue_id = GREATEST(last_cleaned_queue_id, v_top), updated_at = pg_catalog.now()
+     WHERE id_business = b;
+    v_n := v_n + v_count;
+  END LOOP;
   RETURN v_n;
 END
 $$;

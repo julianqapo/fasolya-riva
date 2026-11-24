@@ -2331,7 +2331,9 @@ ERROR LAYERS RULE (closed decision):
   STATUS_ALREADY_CHANGED (someone else moved the order to another status first; also a chat request that was already
   answered, DATABASE IS THE GATE RULE),
   ADMIN_LOCKED (is_admin set or changed, or the owner's row suspended or removed, OWNER ROW
-  RULE), SYNC_NOT_HYBRID (apply_sync_batch for a business that is no longer hybrid), SYNC_ROW_FAILED
+  RULE), SYNC_NOT_HYBRID (apply_sync_batch for a business that is no longer hybrid), SYNC_RESTORE_TOO_OLD
+  (requeue_after_cloud_restore: the cloud is back before rows the cleanup already deleted, SYNC POSITION RULE), SYNC_RESENT
+  (system_error_log: rows sent again after a cloud restore, SYNC POSITION RULE), SYNC_ROW_FAILED
   (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE),
   SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
   needs a nickname), WISH_EXISTS (one open wish at a time), WISH_MONTH_USED (a gift already received here
@@ -3033,7 +3035,7 @@ SYNC PUSH CHECK (closed decision): apply_sync_batch trusts nothing written insid
   Why: pushes run with triggers off, so this function is the only gate between a local PC and the cloud, and the request is text that anyone holding the sync account's login can write. The older check compared only "the row's id_business = the JWT's", which a row with no id_business column passes, and it never asked which table a row was for. Example: Omar copies the sync login from Riva's mini-PC (business 7) and sends {"table_name":"business","payload":{"id":42,"closed_at":"2026-11-21"}} from his laptop: Adam's café (business 42) would be closed. Or he sends a join_table row "customer Sara sat at Riva's table 1": the Customer RLS policy would then let Riva's staff read Sara's name and email. With this check both rows are dropped and logged, and a row labelled with another business stops the whole batch.
   Why reject the batch for a wrong business but only drop a wrong table: a wrong business label on a group-1 row could be a bug in the local server's own data, so the batch stops and the row shows up as stuck (FAILING ROW, SYNC_STUCK_ROWS) instead of being saved under the wrong business; a row for a table that never syncs has no valid place on the cloud at all, so dropping it loses nothing and keeps the business's real sync moving.
 
-SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is queued (LISTEN/NOTIFY) and also on a 30 second timer. It sends up to 200 queued rows per call, ordered by queue id. After a batch succeeds, it sends the next batch straight away, without waiting for the timer, until no row is due (the queue is empty, or the oldest row is waiting for its retry time); only then does it go back to sleep. Why: after an internet outage thousands of rows can be waiting. With one batch per 30 seconds, 100,000 rows would take about 4 hours, and during that time the cloud dashboard and customer app show old data and the stale-queue alert fires although nothing is wrong. Back to back, they take minutes. Batches stay at 200 rows so each cloud transaction stays short.
+SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is queued (LISTEN/NOTIFY) and also on a 30 second timer. It sends up to 200 queued rows per call, ordered by queue id. After a batch succeeds, it sends the next batch straight away, without waiting for the timer, until no row is due (the queue is empty, or the oldest row is waiting for its retry time); only then does it go back to sleep. Why: after an internet outage thousands of rows can be waiting. With one batch per 30 seconds, 100,000 rows would take about 4 hours, and during that time the cloud dashboard and customer app show old data and the stale-queue alert fires although nothing is wrong. Back to back, they take minutes. Batches stay at 200 rows so each cloud transaction stays short. Before each batch the worker checks the cloud's position (SYNC POSITION RULE).
   ORDER: the worker always starts from the OLDEST unfinished row of the business ('pending' or 'in_progress'). If that row's next_attempt_at is still in the future, the worker waits; it never skips ahead to a later row. The batch is that row plus the rows right after it. Why: every change to a row is queued as a full copy of that row. If a newer copy were applied first and an older one second, the cloud would go back in time, e.g. a closed bill would become open again.
   FAILING ROW: apply_sync_batch() keeps the sync_queue id of the row it is applying in a variable. Its single error handler (EXCEPTION WHEN OTHERS around the whole batch) re-raises the error with that queue id, the SQLSTATE and the message in the error detail. The worker then:
     1. updates ONLY that row: attempts + 1, last_error, next_attempt_at (RETRY RULE). The other rows are not touched.
@@ -3185,6 +3187,10 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
         Why it must be prevented: the queue holds a copy of the row as
         it was, so even repairing the row later does not unstick it.
 
+    (e) THE CLOUD WAS RESTORED TOO FAR BACK. More than the 30 days of sent
+        rows the local server keeps: SYNC_RESTORE_TOO_OLD (SYNC POSITION
+        RULE). Retried like the others; a person must look.
+
   That is the entire list. Foreign keys cannot fire (a parent row is
   always queued before its child, ORDER GUARANTEE on sync_queue), unique
   rules and other schema differences cannot fire under Rules 1–4.
@@ -3207,7 +3213,7 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
       only the cloud copy stops updating until then.
 
   SYNC HEALTH RULE (closed decision):
-    - Stale queue alert: if the oldest 'pending' row of a business is older than 30 minutes, write a system_error_log row (error_source='sync', error_code='SYNC_STUCK_ROWS', severity='warning') with the stuck row's sync_queue id, table_name, record_id, attempts and last_error, so the cause is visible on the cloud without logging into the business's server. If it is older than 1 hour, severity='critical' and the owner is notified.
+    - Stale queue alert: if the oldest 'pending' row of a business is older than 30 minutes (counted from its created_at; for a row set back to 'pending' after a cloud restore, from that moment, its updated_at: SYNC POSITION RULE, so rows being sent again do not raise a false alarm), write a system_error_log row (error_source='sync', error_code='SYNC_STUCK_ROWS', severity='warning') with the stuck row's sync_queue id, table_name, record_id, attempts and last_error, so the cause is visible on the cloud without logging into the business's server. If it is older than 1 hour, severity='critical' and the owner is notified.
     - Daily check: once a day, per business, compare row counts and a checksum per synced table between the local server and the cloud (Log is skipped while business_sync.is_log_download_done = false, because it is still arriving on purpose). The checksum leaves out product_img.local_path (why: it is a local-only detail the cloud does not have, so including it would report a false mismatch on every image). It covers only the columns that exist on BOTH servers: the local server sends its column list per table and the cloud computes its checksum over the same columns. Why: right after a schema update the cloud has new columns the not-yet-updated local server does not; including them would report a mismatch every day and would make the switch to cloud (SYNC BARRIER step 4) refuse forever. Any mismatch is written to system_error_log (error_code='SYNC_CHECKSUM_MISMATCH') with the table name and both values.
       HOW THE CHECKSUM IS CALCULATED (the same function on both servers, also used by SYNC BARRIER step 4):
         fn_sync_checksum(p_table, p_id_business, p_columns text[]) RETURNS text
@@ -3219,7 +3225,35 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
       When it runs: only when nothing is in flight. (1) Note the newest sync_queue id and check that no row is 'pending' or 'in_progress'. (2) Compute the local and the cloud checksums. (3) Check again: still nothing pending and the newest queue id unchanged. If anything changed in between, throw the result away and try again in an hour; otherwise compare. The check runs after the business's local midnight (hourly job), or in the first hourly run after the server is back if it was off then (MISSED NIGHT RULE), so it normally succeeds on the first try.
       If it cannot run all day because the queue is never empty (e.g. internet down), that is not a mismatch; the stale queue alert above covers it.
       Why: the cloud is normally a few seconds behind, and hours behind after an outage. Comparing then reports a mismatch every day although nothing is wrong; after a week nobody reads the alert, and a REAL mismatch, which this check exists for, is ignored too. Comparing only when both sides are still makes every alert a real one.
-    - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's id keeps increasing and is never reused.
+    - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's id keeps increasing and is never reused. The highest deleted id is kept in business_sync.last_cleaned_queue_id (SYNC POSITION RULE).
+
+  SYNC POSITION RULE (closed decision, 2026-11-23): the cloud remembers how far it got, so a cloud that was restored to an
+  earlier time is filled in again by the local server by itself.
+    1. The cloud's business_sync.last_applied_queue_id is the highest sync_queue id of the active server that the cloud has
+       applied. apply_sync_batch raises it in the same transaction as the rows and never lowers it (a retry re-sends lower
+       ids). Because it is saved with the data, a restore of the cloud moves it back together with the data, so it always
+       says exactly what the cloud still has. approve_local_server and switch_step('freeze_for_hybrid') set it to NULL
+       (nothing applied yet): a new server, or a fresh local database after a switch to hybrid, numbers its queue from 1.
+    2. Before every batch, and at the daily check (so a quiet shop is filled in by the next day at the latest), the sync
+       worker reads it with get_sync_position() and calls requeue_after_cloud_restore(the business, that number) on the
+       local server. Every 'completed' queue row with a higher id is set back to 'pending', and the worker sends them again
+       in queue order (SYNC BATCH RULE, ORDER). Normally the cloud is not behind and nothing changes.
+    3. Sending them again is safe. Every queue row is a full copy of the row at that moment, in commit order: a changed row
+       (a bill that was opened, then closed) ends in its latest version, and an append-only row the cloud still has is
+       compared and skipped as a retry (CONFLICT HANDLING).
+    4. Completed rows are kept 30 days (SYNC HEALTH RULE, cleanup), and cleanup_sync_queue keeps the highest id it deleted in
+       the local business_sync.last_cleaned_queue_id. If the cloud is back before that, the rows it needs are gone:
+       requeue_after_cloud_restore refuses with SYNC_RESTORE_TOO_OLD and nothing is sent, so no later row lands on the
+       cloud over a hole. The worker retries it like any failing push (RETRY RULE): the business keeps working locally, the
+       stale-queue alert (SYNC_STUCK_ROWS) tells the developer, and a person must look.
+    5. Each time rows are sent again, a SYNC_RESENT warning goes to system_error_log with the cloud's number and how many
+       rows, so a restore that lost rows is always visible.
+  Why: before this rule a row marked 'completed' was never sent again. After the cloud is restored to an earlier time, the rows it lost
+  stayed missing forever, and only the nightly comparison noticed. Example: on Friday at 21:00 the cloud is restored to
+  18:00. Riva's PC had already sent her 18:00-21:00 sales (queue rows 3,201 to 5,000). Before, the cloud showed her
+  evening empty for good; table 5's bill, opened at 17:00 and paid at 20:00, stayed "open, unpaid" on the cloud. Now the
+  cloud says 3,200, her PC sends 3,201 to 5,000 again before its next batch, and table 5 shows paid again.
+  Checking only the last row of each table was not enough: table 5's bill row was still there, only in its 17:00 version.
 
 
 

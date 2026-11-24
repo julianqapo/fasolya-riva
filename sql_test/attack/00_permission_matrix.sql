@@ -53,7 +53,7 @@ INSERT INTO gate (fn, g) VALUES
   ('register_business','signup'),
   ('apply_sync_batch','sync'),
   ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('list_deleted_customers','server'),
-  ('switch_step','server'), ('mark_lines_printed_cloud','server'),
+  ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'),
   ('fn_rls_staff_business','rls'), ('fn_rls_staff_business_with','rls'), ('fn_rls_server_business','rls');
 -- functions that check their inputs before the login: called with valid inputs
 UPDATE gate SET args = $$'https://push.example/1', 'k', 'a', 'en'$$ WHERE fn = 'save_push_subscription';

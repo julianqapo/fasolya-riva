@@ -14,6 +14,8 @@
 -- -is_replaced
 -- -server_approved_at
 -- -switch_requested_at
+-- -last_applied_queue_id
+-- -last_cleaned_queue_id
 -- -created_at
 -- -updated_at
 --
@@ -24,7 +26,9 @@
 --                the active one (ONE ACTIVE SERVER RULE).
 -- USED BY:       fn_block_on_lockdown (every write reads it on the local server), the sync worker
 --                and the SYNC BARRIER, pairing, SWITCH FROM CLOUD TO HYBRID, GO BACK TO CLOUD, the
---                LOCAL START RULE (is_log_download_done), the daily checksum.
+--                LOCAL START RULE (is_log_download_done), the daily checksum, apply_sync_batch and
+--                get_sync_position (last_applied_queue_id), cleanup_sync_queue and requeue_after_cloud_restore
+--                (last_cleaned_queue_id): SYNC POSITION RULE.
 -- RELATIONSHIPS: business.id → business_sync.id_business   (one-to-one)
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   -id_business                      (bigint. One row per business.
@@ -107,15 +111,30 @@
 --     row; a hybrid business's Log on the cloud is read-only (SYNC LOCK GUARD), so these two fields
 --     are the record there. Example: someone with the owner's phone pairs their own laptop at 02:00;
 --     the shop PC is switched off and the morning's question "what happened?" has an answer.
+--   -last_applied_queue_id            (bigint, nullable. Cloud copy: the highest sync_queue id of the active server that
+--                                      the cloud has applied. Raised by apply_sync_batch in the same transaction as the
+--                                      rows, never lowered by it; set to NULL (nothing applied yet) by approve_local_server
+--                                      and by the freeze step of SWITCH FROM CLOUD TO HYBRID, because a new server or a
+--                                      fresh local database numbers its queue from 1 again. Read by get_sync_position.
+--                                      Not used on the local copy.)
+--     Why (SYNC POSITION RULE): it is saved with the data, so when the cloud is restored to an earlier time it goes
+--     back with the data and tells the local server exactly which of its sent changes the cloud lost. Example: the
+--     cloud is restored to 18:00; it says 3,200 while Riva's PC has sent up to 5,000, so the PC sends 3,201-5,000 again.
+--   -last_cleaned_queue_id            (bigint, nullable. Local copy: the highest sync_queue id that cleanup_sync_queue
+--                                      has deleted. NULL while nothing was deleted. Not used on the cloud copy.)
+--     Why: completed rows are kept 30 days. If the cloud lost rows that were already deleted here, they cannot be sent
+--     again; requeue_after_cloud_restore refuses (SYNC_RESTORE_TOO_OLD) instead of sending later rows over a gap.
 --   -created_at                       (timestamp)
 --   -updated_at                       (timestamp)
 -- TRIGGERS:      none
 -- FUNCTIONS:     fn_block_on_lockdown (reads), the pairing, sync worker, SYNC BARRIER and switch
---                functions (write). No staff function writes it.
+--                functions (write); apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
+--                (write the queue ids); get_sync_position, requeue_after_cloud_restore (read them). No staff
+--                function writes it.
 -- RULES:
 --   CHECK switch_requested_to in ('cloud', 'hybrid') or NULL. Why: any other word would leave
 --     the switch screen stuck.
---   CHECK counters >= 0.
+--   CHECK counters >= 0, and both queue ids >= 0 (0070, NOT VALID: SAFE CONSTRAINT RULE).
 --   Not synced: each server's copy means something different (SYNC BARRIER).
 --   RLS on, no policy: no login reads it directly. Why: the lockdown and the server id are the
 --     sync's own state; the apps learn "server offline / switching" from the local server.
@@ -139,6 +158,8 @@ CREATE TABLE public.business_sync (
   is_replaced                   boolean     NOT NULL DEFAULT false,
   server_approved_at            timestamptz NULL,
   switch_requested_at           timestamptz NULL,
+  last_applied_queue_id         bigint      NULL,
+  last_cleaned_queue_id         bigint      NULL,
   created_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT business_sync_pkey PRIMARY KEY (id_business),
@@ -149,5 +170,9 @@ CREATE TABLE public.business_sync (
     consecutive_failed_lockdowns >= 0
     AND (lockdown_pending_at_start IS NULL OR lockdown_pending_at_start >= 0)
     AND (lockdown_last_progress_count IS NULL OR lockdown_last_progress_count >= 0)
-    AND (last_lockdown_failure_pending IS NULL OR last_lockdown_failure_pending >= 0))
+    AND (last_lockdown_failure_pending IS NULL OR last_lockdown_failure_pending >= 0)),
+  -- SYNC POSITION RULE (0070): a queue id is never negative
+  CONSTRAINT business_sync_queue_ids_check CHECK (
+    (last_applied_queue_id IS NULL OR last_applied_queue_id >= 0)
+    AND (last_cleaned_queue_id IS NULL OR last_cleaned_queue_id >= 0))
 );

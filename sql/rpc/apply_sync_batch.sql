@@ -7,11 +7,14 @@
 --            refused) and of a group-1 table (else that row is dropped and logged). Then, with the triggers skipping (SYNC PUSH SESSION
 --            RULE: app.sync_push = on; trg_reservation_discharge_joins and the append-only guards still run), applies the rows strictly in queue order: upsert
 --            on the table's real primary key with only the payload's columns; append-only tables insert or, when the row exists,
---            compare it (a retry is skipped, a different row is an id collision); deletes by primary key.
+--            compare it (a retry is skipped, a different row is an id collision); deletes by primary key. In the same
+--            transaction it raises business_sync.last_applied_queue_id to the batch's highest queue id (SYNC POSITION RULE),
+--            so a restored cloud tells the local server which sent rows it lost.
 -- INPUTS:    [{queue_id, table_name, op ('upsert' | 'delete'), payload (the full row)}] in queue order
--- OUTPUT:    {"applied": n, "dropped": [...]}
--- TABLES:    every group-1 table (insert, update, delete), business_sync, business (read), system_error_log (insert)
--- LOCKS:     the business lock; the rows themselves by their upserts
+-- OUTPUT:    {"applied": n, "dropped": [...], "last_applied_queue_id": the cloud's position after this batch}
+-- TABLES:    every group-1 table (insert, update, delete), business_sync (read; last_applied_queue_id updated), business (read),
+--            system_error_log (insert)
+-- LOCKS:     the business lock; the rows themselves by their upserts; the business_sync row by its update
 -- CHECKS:    a sync login (NO_PERMISSION); the active server (SERVER_REPLACED); hybrid
 --            (SYNC_NOT_HYBRID); every row's business (SYNC_WRONG_BUSINESS); the table in group 1 (dropped, SYNC_TABLE_REFUSED)
 -- CALLED BY: the local server's sync worker
@@ -29,6 +32,7 @@ AS $$
 DECLARE
   v_claims jsonb := auth.jwt(); v_biz bigint; v_server uuid; v_type public.sync_type; x jsonb; v_t text; v_cols text; v_pk text;
   v_set text; v_n integer := 0; v_queue bigint; v_dropped jsonb := '[]'::jsonb; v_ins integer; v_same boolean; v_append boolean;
+  v_top bigint;
 BEGIN
   IF COALESCE(v_claims ->> 'login_kind', '') <> 'sync' THEN PERFORM public.fn_raise('NO_PERMISSION', 'not a sync account', NULL, NULL); END IF;
   v_biz := NULLIF(v_claims ->> 'id_business', '')::bigint;
@@ -105,11 +109,16 @@ BEGIN
       DETAIL = pg_catalog.json_build_object('code', 'SYNC_ROW_FAILED', 'table', 'sync_queue', 'id', v_queue)::text;
   END;
   PERFORM pg_catalog.set_config('app.sync_push', 'off', true);
+  -- SYNC POSITION RULE: saved with the rows, so a restore of the cloud moves it back together with them; never lowered here
+  -- (a retry re-sends lower ids)
+  SELECT pg_catalog.max((value ->> 'queue_id')::bigint) INTO v_top FROM pg_catalog.jsonb_array_elements(COALESCE(p_rows, '[]'));
+  UPDATE public.business_sync SET last_applied_queue_id = GREATEST(last_applied_queue_id, v_top), updated_at = pg_catalog.now()
+   WHERE id_business = v_biz RETURNING last_applied_queue_id INTO v_top;
   IF pg_catalog.jsonb_array_length(v_dropped) > 0 THEN
     PERFORM public.log_system_error(v_biz, 'sync', 'SYNC_TABLE_REFUSED', 'sync push rows for tables that never sync were dropped',
       pg_catalog.jsonb_build_object('rows', v_dropped), 'critical');
   END IF;
-  RETURN pg_catalog.jsonb_build_object('applied', v_n, 'dropped', v_dropped);
+  RETURN pg_catalog.jsonb_build_object('applied', v_n, 'dropped', v_dropped, 'last_applied_queue_id', v_top);
 END
 $$;
 -- Its own owner, which owns no other function (RPC ONLY RULE point 5): the cloud's triggers skip a sync push only

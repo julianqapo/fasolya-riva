@@ -2,7 +2,8 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   The cloud side of the mode-switch steps, called by the business's active local server: 'freeze_for_hybrid' (SWITCH FROM
---            CLOUD TO HYBRID step 2: the cloud stops taking writes, under the business lock), 'hybrid_started' (step 3: the local
+--            CLOUD TO HYBRID step 2: the cloud stops taking writes, under the business lock; the cloud's sync position starts
+--            again, SYNC POSITION RULE, because the fresh local database numbers its queue from 1), 'hybrid_started' (step 3: the local
 --            server finished its download; the request is cleared), 'finish_to_cloud' (SYNC BARRIER step 4a: the cloud becomes
 --            the source of truth; the request is cleared).
 -- INPUTS:    the step
@@ -27,6 +28,7 @@ BEGIN
   SELECT switch_requested_to INTO v_req FROM public.business_sync WHERE id_business = v_biz;
   IF p_step = 'freeze_for_hybrid' AND v_req = 'hybrid' THEN
     UPDATE public.business SET sync_type = 'hybrid' WHERE id = v_biz;
+    UPDATE public.business_sync SET last_applied_queue_id = NULL, updated_at = pg_catalog.now() WHERE id_business = v_biz;
   -- step 3 only after step 2 froze the cloud (sync_type is already 'hybrid'): never two places taking writes at once
   ELSIF p_step = 'hybrid_started' AND v_req = 'hybrid' AND (SELECT sync_type FROM public.business WHERE id = v_biz) = 'hybrid' THEN
     UPDATE public.business_sync SET switch_requested_to = NULL, updated_at = pg_catalog.now() WHERE id_business = v_biz;

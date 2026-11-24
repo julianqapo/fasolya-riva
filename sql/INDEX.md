@@ -385,6 +385,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_owner_reauth](rpc/fn_owner_reauth.sql) — (cloud) the owner's email login with the password typed in the last 10 minutes, for the actions that cannot be undone (OWNER REAUTH RULE)
 - [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business (MISSED NIGHT RULE)
 - [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order)
+- [get_sync_position](rpc/get_sync_position.sql) — (cloud) the active local server reads the highest queue row the cloud has applied (SYNC POSITION RULE)
+- [requeue_after_cloud_restore](rpc/requeue_after_cloud_restore.sql) — (local) after a cloud restore, sends again the sent rows the cloud lost; refuses when they were already deleted here (SYNC POSITION RULE)
 - [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows
 - [fn_sync_checksum](rpc/fn_sync_checksum.sql) — the same checksum text on both servers for a business's rows of a synced table
 - [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner pairs the business's one active local server
@@ -393,7 +395,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
-- [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days
+- [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days and keeps the highest deleted id (SYNC POSITION RULE)
 - [run_cloud_hourly_jobs](rpc/run_cloud_hourly_jobs.sql) — (cloud) the hourly procedure: cloud-mode businesses erase deleted customers' delivery records
 - [expire_waiting_orders](rpc/expire_waiting_orders.sql) — (cloud) every minute: app orders staff have not answered within 30 minutes become 'expired' (WAITING ORDER TIMEOUT RULE)
 
@@ -551,3 +553,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0067_overlap_and_email_rules_in_tables](migrations/0067_overlap_and_email_rules_in_tables.sql) — both: the booking table refuses overlapping bookings and the supplier table look-alike emails itself (DATABASE IS THE GATE RULE)
 - [0068_rules_held_by_the_tables](migrations/0068_rules_held_by_the_tables.sql) — both: ten rules the functions checked are held by the tables too (closed bills, removed customers, debts, notes, prepared dishes, change, bookings, places, lowercase names) (DATABASE IS THE GATE RULE)
 - [0069_cloud_rules_held_by_the_tables](migrations/0069_cloud_rules_held_by_the_tables.sql) — cloud: app orders, chat and debt answers are final in the tables; sign-up saves the email in lowercase (DATABASE IS THE GATE RULE)
+- [0070_sync_position_fields](migrations/0070_sync_position_fields.sql) — both: business_sync keeps the cloud's last applied queue row and the local last deleted one (SYNC POSITION RULE)
+- [0071_cloud_sync_position](migrations/0071_cloud_sync_position.sql) — cloud: apply_sync_batch saves its position with the rows; get_sync_position; pairing and the freeze for hybrid start it again
+- [0072_local_requeue_after_cloud_restore](migrations/0072_local_requeue_after_cloud_restore.sql) — local: requeue_after_cloud_restore; cleanup_sync_queue keeps the highest deleted id
