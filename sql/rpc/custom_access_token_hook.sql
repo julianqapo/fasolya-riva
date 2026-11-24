@@ -13,6 +13,8 @@
 -- CHECKS:    the business's owner row; a closed business gets no claims
 -- CALLED BY: Supabase Auth (role supabase_auth_admin)
 -- ACCESS:    internal, never granted. SET search_path = ''. Granted only to supabase_auth_admin, never to logins.
+--            SECURITY DEFINER, so supabase_auth_admin needs no right on business or staff and has none (0064,
+--            PASSWORD HASH RULE).
 -- ERRORS:    none
 
 CREATE FUNCTION public.custom_access_token_hook(event jsonb)

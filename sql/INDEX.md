@@ -531,3 +531,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0061_staff_login_try_limit](migrations/0061_staff_login_try_limit.sql) — both: fasolya_login, login_attempt, check_staff_password (LOGIN TRY LIMIT RULE); strong passwords only (STAFF PASSWORD RULE)
 - [0062_owner_actions_need_email_login](migrations/0062_owner_actions_need_email_login.sql) — cloud: closing, pairing a server and switching modes need the owner's email login with the password just typed (OWNER REAUTH RULE)
 - [0063_password_change_logs_out](migrations/0063_password_change_logs_out.sql) — both: staff.login_valid_from; a new password, username, suspension or removal logs out old POS tokens; POS tokens last 12 hours at most (STAFF TOKEN RULE)
+- [0064_auth_role_reads_no_hashes](migrations/0064_auth_role_reads_no_hashes.sql) — cloud: Supabase's login role no longer reads business or staff (password hashes); it only runs the token hook (PASSWORD HASH RULE)

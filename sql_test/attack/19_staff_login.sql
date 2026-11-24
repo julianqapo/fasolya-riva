@@ -156,5 +156,23 @@ SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['fn_staff_login', 'fn_rl
             WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = f AND prosrc ~ 'fn_staff_token_stale\(')), NULL,
   'S09 GUARD the staff login check and both RLS helpers refuse a stale token');
 
+-- S10 (0064): PASSWORD HASH RULE. No app or Supabase role reads password_hash; the functions read it as their owner.
+-- supabase_auth_admin exists only on Supabase (run with `run.sh dev`); elsewhere its two tests are skipped.
+SELECT is((SELECT string_agg(r, ', ' ORDER BY r) FROM unnest(ARRAY['anon', 'authenticated', 'authenticator', 'service_role', 'supabase_auth_admin',
+            'fasolya_login', 'fasolya_local_server']) r
+           WHERE CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN has_column_privilege(r, 'public.staff', 'password_hash', 'SELECT') ELSE false END), NULL,
+  'S10 GUARD no app or Supabase role can read password_hash');
+-- the migration login may not act as supabase_auth_admin on Supabase, so its rights are read from the catalog
+SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supabase_auth_admin')
+  THEN is((SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+            AND has_table_privilege('supabase_auth_admin', c.oid, 'SELECT')), NULL, 'S10 Supabase''s login role reads no table of ours')
+  ELSE skip('S10 no supabase_auth_admin here (not Supabase)') END;
+SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supabase_auth_admin')
+  THEN ok(has_function_privilege('supabase_auth_admin', 'public.custom_access_token_hook(jsonb)', 'EXECUTE')
+          AND has_schema_privilege('supabase_auth_admin', 'public', 'USAGE')
+          AND (SELECT prosecdef FROM pg_proc WHERE oid = 'public.custom_access_token_hook(jsonb)'::regprocedure),
+          'S10 allowed: Supabase''s login role still runs the token hook, which reads staff as its owner')
+  ELSE skip('S10 no supabase_auth_admin here (not Supabase)') END;
+
 SELECT * FROM finish();
 ROLLBACK;

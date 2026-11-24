@@ -167,7 +167,10 @@ WRITE-FLOW RULE:
          SELECT (id, id_business, username, ...) ON staff), so no login can ever read a hash.
          Only functions read it: check_staff_password (the one login check, called by the
          login servers' role fasolya_login, LOGIN TRY LIMIT RULE) and the functions that set or
-         change a password. No login server needs a database role that reads the hash itself.
+         change a password. No login server needs a database role that reads the hash itself,
+         and neither does Supabase's login service: its role supabase_auth_admin only runs the
+         token hook, which reads staff as its owner (0064). A guard test checks every app and
+         Supabase role.
          A column added to Staff later is added to that SELECT list in the same migration
          (a column grant does not cover new columns). The apps name the Staff columns they
          read; "select=*" is refused.
