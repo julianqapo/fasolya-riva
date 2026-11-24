@@ -192,5 +192,66 @@ VALUES (901, gen_random_uuid(), 'takeaway', 5001, 1, atk.c(5), 1) RETURNING pric
 SELECT is(:i05_forged::bigint, 18000::bigint, 'I05 a direct write cannot save a price of its own');
 UPDATE public.product_price SET price = 15000 WHERE id_business = 901 AND id_product = 5001;
 
+-- K11: a return shrinks a fixed discount by the bill's share (RETURN DISCOUNT RULE). Each fails on the code before 0086.
+CREATE FUNCTION pg_temp.dsc(p_bill bigint) RETURNS text LANGUAGE sql AS
+  $$ SELECT type || ' ' || value FROM public.reservation_discount WHERE id_business = 901 AND id_reservation = p_bill $$;
+CREATE FUNCTION pg_temp.k11_bill(p_dishes int, p_type text, p_value bigint) RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE v bigint; i int;
+BEGIN
+  v := (atk.val(atk.staff(901, 5003), $q$SELECT public.open_bill(NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
+  FOR i IN 1..p_dishes LOOP
+    PERFORM atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', v));
+  END LOOP;
+  IF p_type IS NOT NULL THEN
+    PERFORM atk.val(atk.staff(901, 5003), format('SELECT public.set_discount(%s, NULL, %L, %s)', v, p_type, p_value));
+  END IF;
+  PERFORM atk.val(atk.staff(901, 5003), format($q$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', %s, 5000, 'cash')$q$,
+    v, pg_temp.bill(v, 'final_total')));
+  RETURN v;
+END $$;
+CREATE FUNCTION pg_temp.line(p_bill bigint, p_n int) RETURNS bigint LANGUAGE sql AS
+  $$ SELECT id FROM public.reservation_order WHERE id_business = 901 AND id_reservation = p_bill AND NOT is_deleted
+       AND parent_order_id IS NULL ORDER BY id OFFSET p_n - 1 LIMIT 1 $$;
+CREATE FUNCTION pg_temp.ret(p_key uuid, p_bill bigint, p_line bigint) RETURNS text LANGUAGE sql AS
+  $$ SELECT format($q$SELECT public.return_items(%L, %s, '[{"id_reservation_order": %s, "quantity": 1}]', true, 'cash', 'back')$q$,
+       p_key, p_bill, p_line) $$;
+-- 2 dishes at 15,000 with 10,000 off, paid 20,000
+SELECT pg_temp.k11_bill(2, 'amount', 10000) AS k11 \gset
+SELECT pg_temp.line(:k11, 1) AS k11l1 \gset
+SELECT pg_temp.line(:k11, 2) AS k11l2 \gset
+SELECT atk.refused(atk.staff(901, 5001), pg_temp.ret(gen_random_uuid(), :k11, :k11l1), 'NO_PERMISSION', 'K11 the waiter (no corrections) returns a dish');
+SELECT atk.refused(atk.staff(902, 5003), pg_temp.ret(gen_random_uuid(), :k11, :k11l1), 'NOT_FOUND', 'K11 another business returns it');
+SELECT is(atk.run(atk.staff(901, 5003), format('UPDATE public.reservation_discount SET value = 1 WHERE id_business = 901 AND id_reservation = %s', :k11)),
+  '42501', 'K11 a login cannot change the discount itself');
+SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret('dddddddd-0000-4000-8000-0000000000b1', :k11, :k11l1)) -> 'money_back' ->> 'refund', '10000',
+  'K11 allowed: 1 of 2 dishes back gives back the 10,000 paid for it, not 15,000');
+SELECT is(pg_temp.dsc(:k11) || ' / ' || pg_temp.bill(:k11, 'final_total') || ' / ' || pg_temp.bill(:k11, 'paid'), 'amount 5000 / 10000 / 10000',
+  'K11 the discount is halved with the bill, which stays balanced');
+SELECT is((SELECT (details -> 'discount')::text FROM public.log WHERE id_business = 901 AND table_name = 'reservation' AND record_id = :k11
+            AND details ? 'return_items' ORDER BY id DESC LIMIT 1), '{"new_value": 5000, "old_value": 10000}', 'K11 the Log row names the discount change');
+SELECT atk.refused(atk.staff(901, 5003), pg_temp.ret('dddddddd-0000-4000-8000-0000000000b1', :k11, :k11l1), 'ok',
+  'K11 "Try again" with the same key returns the first answer and shrinks nothing twice');
+SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret(gen_random_uuid(), :k11, :k11l2)) -> 'money_back' ->> 'refund', '10000',
+  'K11 allowed: the last dish back gives back its 10,000 (the bill is 0, the discount stays)');
+SELECT is(pg_temp.dsc(:k11) || ' / ' || pg_temp.bill(:k11, 'final_total') || ' / ' || pg_temp.bill(:k11, 'paid'), 'amount 5000 / 0 / 0',
+  'K11 everything back: all 20,000 paid came back, never more');
+-- a percent discount is not touched: 2 dishes at 50% off, paid 15,000, 1 back gives 7,500
+SELECT pg_temp.k11_bill(2, 'percent', 50) AS k11p \gset
+SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret(gen_random_uuid(), :k11p, pg_temp.line(:k11p, 1))) -> 'money_back' ->> 'refund', '7500',
+  'K11 allowed: a percent discount already shrinks with the bill');
+SELECT is(pg_temp.dsc(:k11p), 'percent 50', 'K11 the percent discount is left as it was');
+-- 1 IQD off 3 dishes: a third of 1 rounds to 0, which the table refuses, so it stays 1
+SELECT pg_temp.k11_bill(3, 'amount', 1) AS k11r \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.return_items(gen_random_uuid(), %s, '[{"id_reservation_order": %s, "quantity": 1},
+  {"id_reservation_order": %s, "quantity": 1}]', true, 'cash', 'back')$$, :k11r, pg_temp.line(:k11r, 1), pg_temp.line(:k11r, 2)), 'K11 allowed: 2 of 3 dishes back in one call');
+SELECT is(pg_temp.dsc(:k11r) || ' / ' || pg_temp.bill(:k11r, 'final_total') || ' / ' || pg_temp.bill(:k11r, 'paid'), 'amount 1 / 14999 / 14999',
+  'K11 a discount that would round to 0 stays at 1');
+-- a complaint first (refund_bill saves it as an amount discount), then a return: the kept dish never ends up free
+SELECT pg_temp.k11_bill(2, NULL, NULL) AS k11c \gset
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.refund_bill(gen_random_uuid(), %s, 20000, 'cash', 'cold food')$$, :k11c), 'K11 allowed: 20,000 back for a complaint');
+SELECT is(atk.val(atk.staff(901, 5003), pg_temp.ret(gen_random_uuid(), :k11c, pg_temp.line(:k11c, 1))) -> 'money_back' ->> 'refund', '5000',
+  'K11 after a complaint, 1 of 2 dishes back gives back 5,000 (before 0086: 10,000, and the kept dish cost nothing)');
+SELECT is(atk.drift(), '', 'K11 every cache still matches its rows after the returns');
+
 SELECT * FROM finish();
 ROLLBACK;

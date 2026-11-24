@@ -5,14 +5,16 @@
 -- PURPOSE:   A customer brings items back (above all a shop's return the next day). Each returned line is cancelled
 --            whole (its stock goes back to its batches); the units kept are put back on the bill from the same batches
 --            in the same order, one row per batch with that batch's own cost, printed already. Units that came back
---            used or broken (p_back_to_stock false) are recorded as damaged on the batches they came back to. What
---            was paid above the new total goes back as MONEY BACK says.
+--            used or broken (p_back_to_stock false) are recorded as damaged on the batches they came back to. A fixed
+--            ('amount') discount shrinks by the same share as the bill (RETURN DISCOUNT RULE). What was paid above the
+--            new total goes back as MONEY BACK says.
 -- INPUTS:    p_request_key; the bill; p_items = [{"id_reservation_order": parent line, "quantity": units back}]; whether
 --            the units can be sold again; how money goes back; a note saying why
 -- OUTPUT:    {"id_reservation", "money_back"}
--- TABLES:    reservation (lock), reservation_order (update, insert), product_finish_movement (insert), reservation_transaction (insert), log
--- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE; each line's rows FOR UPDATE; the batches by the
---            movement triggers (bill → batch → product)
+-- TABLES:    reservation (lock), reservation_order (update, insert), product_finish_movement (insert), reservation_discount
+--            (update), reservation_transaction (insert), log
+-- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE (its total read under that lock); each line's rows
+--            FOR UPDATE; the batches by the movement triggers (bill → batch → product); the bill's discount row by its UPDATE
 -- CHECKS:    permission 'corrections'; a note (NOTE_REQUIRED); bill in this business (NOT_FOUND); each item an active parent line
 --            of this bill (NOT_FOUND) with 0 < quantity <= what it holds (INVALID_VALUE)
 -- CALLED BY: bill history screen, shop returns
@@ -30,6 +32,7 @@ AS $$
 DECLARE
   l record; v_prev jsonb; it jsonb; v_line bigint; v_qty numeric; v_total numeric; v_keep numeric; v_take numeric;
   row_ record; v_new bigint; v_parent bigint; r public.reservation%ROWTYPE; v_back jsonb;
+  v_old_total bigint; v_dsc_old bigint; v_dsc_new bigint;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('corrections');
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'return_items',
@@ -38,7 +41,7 @@ BEGIN
   IF pg_catalog.btrim(COALESCE(p_note, '')) = '' THEN
     PERFORM public.fn_raise('NOTE_REQUIRED', 'a correction needs a note saying why', 'reservation', p_id_reservation);
   END IF;
-  PERFORM 1 FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation FOR UPDATE;
+  SELECT total INTO v_old_total FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'bill not found', 'reservation', p_id_reservation); END IF;
   IF p_items IS NULL OR pg_catalog.jsonb_typeof(p_items) <> 'array' OR pg_catalog.jsonb_array_length(p_items) = 0 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose the items that come back', 'reservation', p_id_reservation);
@@ -82,10 +85,25 @@ BEGIN
       END IF;
     END LOOP;
   END LOOP;
+  -- RETURN DISCOUNT RULE: a fixed discount was given for the items bought together, so it shrinks by the bill's share
+  -- (at least 1, the table refuses 0); a bill that is now 0 keeps it, it is 0 either way. A percent discount already shrinks.
   SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation;
+  IF r.total > 0 AND r.total < v_old_total THEN
+    SELECT value INTO v_dsc_old FROM public.reservation_discount
+     WHERE id_business = l.o_id_business AND id_reservation = p_id_reservation AND type = 'amount';
+    IF FOUND THEN
+      UPDATE public.reservation_discount
+         SET value = GREATEST(pg_catalog.round(v_dsc_old::numeric * r.total / v_old_total)::bigint, 1)
+       WHERE id_business = l.o_id_business AND id_reservation = p_id_reservation
+      RETURNING value INTO v_dsc_new;
+      SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = p_id_reservation;
+    END IF;
+  END IF;
   v_back := public.fn_money_back(l.o_id_business, l.o_id_staff, p_id_reservation, GREATEST(r.paid - r.final_total, 0), p_refund_way, p_note);
   PERFORM public.fn_log(l.o_id_business, 'reservation', p_id_reservation, 'update', pg_catalog.jsonb_build_object(
-    'return_items', p_items, 'back_to_stock', p_back_to_stock, 'money_back', v_back, 'note', p_note), l.o_id_staff, NULL);
+    'return_items', p_items, 'back_to_stock', p_back_to_stock, 'money_back', v_back, 'note', p_note)
+    || CASE WHEN v_dsc_new IS NOT NULL THEN pg_catalog.jsonb_build_object('discount',
+         pg_catalog.jsonb_build_object('old_value', v_dsc_old, 'new_value', v_dsc_new)) ELSE '{}'::jsonb END, l.o_id_staff, NULL);
   RETURN public.fn_request_key_finish(l.o_id_business, p_request_key,
     pg_catalog.jsonb_build_object('id_reservation', p_id_reservation, 'money_back', v_back));
 END

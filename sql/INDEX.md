@@ -327,7 +327,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_money_back](rpc/fn_money_back.sql) — mONEY BACK (CORRECTIONS): gives back p_amount of a bill in the base currency, in this order, each step taking the smallest of what is still to go back and its own limit: 1
 - [write_off_debt](rpc/write_off_debt.sql) — [K] forgives all or part of a customer's debt on one bill (a customer who will never pay): a 'debt_write_off' row in the base currency
 - [refund_bill](rpc/refund_bill.sql) — [K] money back on a closed bill with no item coming back (a complaint): raises the bill's discount by the amount (a percent discount is first turned into the amount it took off), then gives the same amount back as MONEY BACK says
-- [return_items](rpc/return_items.sql) — [K] a customer brings items back (above all a shop's return the next day)
+- [return_items](rpc/return_items.sql) — [K] a customer brings items back (above all a shop's return the next day); a fixed discount shrinks with the bill (RETURN DISCOUNT RULE)
 - [correct_transaction](rpc/correct_transaction.sql) — [K] fixes a bill money row saved with the wrong method (payment, refund, debt payment, tip), on the wrong customer (debt, debt payment), or with the wrong currency or amount (payment, refund, debt payment, tip): cancels it and saves a corrected copy (id_corrected_transaction)
 - [approve_online_order](rpc/approve_online_order.sql) — puts one whole app order on one bill (internal; cloud function or the local server's program)
 - [fn_discharge_join_row](rpc/fn_discharge_join_row.sql) — (cloud) the ONE place a join ends (LEAVING RULE): marks it left, deletes every chat of this customer at this business for both people (messages first), and expires their open gift wish nobody gifted yet
@@ -574,3 +574,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0083_input_size_limits](migrations/0083_input_size_limits.sql) — cloud: an app order's note at most 500 characters, a push subscription's fields limited (INPUT SIZE RULE)
 - [0084_place_number_unique](migrations/0084_place_number_unique.sql) — both: the place table refuses a second place in use with the same number and label (PLACE NUMBER RULE, step 2); duplicates renamed first
 - [0085_order_only_what_the_menu_shows](migrations/0085_order_only_what_the_menu_shows.sql) — cloud: an app order only for an open business and a product the menu shows; get_menu refuses a closed business
+- [0086_return_shrinks_fixed_discount](migrations/0086_return_shrinks_fixed_discount.sql) — both: return_items shrinks a fixed discount by the same share as the bill, so a return pays back what was paid, not the menu price (RETURN DISCOUNT RULE)

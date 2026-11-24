@@ -10,7 +10,8 @@
 -- EXISTS ON:     both, synced
 -- PURPOSE:       The one discount on a bill, by amount or percent. Changing it recomputes the
 --                bill's final_total; the app never writes the total.
--- USED BY:       bill screen (set_discount, remove_discount: 'give_discount'); refund_bill.
+-- USED BY:       bill screen (set_discount, remove_discount: 'give_discount'); refund_bill; return_items (shrinks
+--                an 'amount' discount, RETURN DISCOUNT RULE).
 -- RELATIONSHIPS:
 --   reservation(id_business, id) → reservation_discount(id_business, id_reservation)   (one-to-one)
 --   staff(id_business, id) → reservation_discount(id_business, id_staff)
@@ -30,7 +31,7 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_reservation_discount_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_reservation_discount_recompute  AFTER INSERT OR UPDATE OR DELETE → triggers/fn_reservation_recompute_discount.sql
--- FUNCTIONS:     rpc/set_discount.sql, rpc/remove_discount.sql, rpc/refund_bill.sql
+-- FUNCTIONS:     rpc/set_discount.sql, rpc/remove_discount.sql, rpc/refund_bill.sql, rpc/return_items.sql
 -- RULES:
 --   May be hard-deleted only while the bill is open (SOFT-DELETE RULE); on a closed bill the
 --     change fails the balance check.
@@ -41,8 +42,8 @@
 --
 --   Note: INSERT / UPDATE / DELETE on this table fires fn_reservation_recompute_discount (AFTER),
 --   which recomputes Reservation.final_total and final_profit (trigger B). On a closed bill a
---   discount change fails unless the same call gives the money back: refund_bill
---   (CLOSED BILL BALANCE RULE). The app never writes Reservation.final_total when applying a
+--   discount change fails unless the same call gives the money back: refund_bill, and
+--   return_items when items come back (CLOSED BILL BALANCE RULE, RETURN DISCOUNT RULE). The app never writes Reservation.final_total when applying a
 --   discount.
 
 CREATE TABLE public.reservation_discount (

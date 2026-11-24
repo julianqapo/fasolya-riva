@@ -54,4 +54,21 @@ SELECT public.record_payment(gen_random_uuid(), :bkb, 10000, 1000, 'cash');
 SELECT test.expect_error($$SELECT public.cancel_booking($$ || :bk || $$, 'no_show')$$, 'BOOKING_BILL_OPEN');
 SELECT public.mark_booking_arrived(:bk, NULL);
 SELECT test.expect_error($$SELECT public.mark_booking_arrived($$ || :bk || $$, NULL)$$, 'BOOKING_NOT_PENDING');
+
+-- RETURN DISCOUNT RULE: 2 burgers at 15,000 with 10,000 off, paid 20,000; 1 comes back → 10,000 back (before: 15,000)
+SELECT (public.open_bill(NULL, 'takeaway') ->> 'id_reservation')::bigint AS bd \gset
+SELECT public.place_order_line(gen_random_uuid(), :bd, 1001, 2) ->> 'id_reservation_order' AS ld \gset
+SELECT public.set_discount(:bd, NULL, 'amount', 10000);
+SELECT public.close_bill(gen_random_uuid(), :bd, 'payment', 20000, 1000, 'cash');
+SELECT test.eq((public.return_items(gen_random_uuid(), :bd, ('[{"id_reservation_order": ' || :ld || ', "quantity": 1}]')::jsonb, true, 'cash', 'returned')
+                -> 'money_back' ->> 'refund')::bigint, 10000::bigint, 'a returned burger gives back what was paid for it, not its menu price');
+SELECT test.eq((SELECT value FROM public.reservation_discount WHERE id_business = 1 AND id_reservation = :bd), 5000::bigint, 'the fixed discount halved with the bill');
+SELECT test.eq((SELECT final_total = paid AND final_total = 10000 FROM public.reservation WHERE id_business = 1 AND id = :bd), true, 'the kept burger cost 10,000, balanced');
+-- a complaint first: 30,000 paid, 20,000 back, then 1 of 2 burgers back → 5,000 back (before: 10,000, the kept burger free)
+SELECT (public.open_bill(NULL, 'takeaway') ->> 'id_reservation')::bigint AS bc \gset
+SELECT public.place_order_line(gen_random_uuid(), :bc, 1001, 2) ->> 'id_reservation_order' AS lc \gset
+SELECT public.close_bill(gen_random_uuid(), :bc, 'payment', 30000, 1000, 'cash');
+SELECT public.refund_bill(gen_random_uuid(), :bc, 20000, 'cash', 'complaint');
+SELECT test.eq((public.return_items(gen_random_uuid(), :bc, ('[{"id_reservation_order": ' || :lc || ', "quantity": 1}]')::jsonb, true, 'cash', 'returned')
+                -> 'money_back' ->> 'refund')::bigint, 5000::bigint, 'after a complaint the kept burger still costs 5,000');
 RESET ROLE;

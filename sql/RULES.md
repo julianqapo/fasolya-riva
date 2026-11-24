@@ -1352,11 +1352,33 @@ WRITE-FLOW RULE:
                                    (Replaced: the kept units were "a new line with the same
                                    price_sell and price_buy" and "the original line's other
                                    fields".)
-                                3. The money back is what was paid above the bill's new
-                                   final_total: on a closed bill, exactly what the total went
-                                   down by (a discount is counted). It goes back as MONEY BACK
-                                   says: first off what the customer still owes, off
-                                   write-offs and forgiven debt, the rest by refund_way.
+                                3. RETURN DISCOUNT RULE (owner's decision, 2026-11-23): a fixed
+                                   ('amount') discount shrinks by the same share as the bill:
+                                   new value = old value × total after the return ÷ total
+                                   before, rounded half away from zero, at least 1 (the table
+                                   refuses 0). A bill that is now 0 keeps its discount (its
+                                   final_total is 0 either way). A percent discount is not
+                                   touched: it already shrinks with the bill. The return's Log
+                                   row names the discount's old and new value. Open and closed
+                                   bills alike; cancel_order_line does not shrink it (on an
+                                   open bill staff see the new total before anyone pays).
+                                   Why: a fixed discount is given for the items bought
+                                   together; kept whole on the smaller bill, it pays back the
+                                   full menu price of what comes back, not what was paid for
+                                   it. Example: 2 burgers at 15,000 with 10,000 off
+                                   (reservation.final_total 20,000), paid 20,000; 1 comes back:
+                                   the discount becomes 5,000, the bill 10,000, and 10,000 goes
+                                   back. Before, the discount stayed 10,000, the bill became
+                                   5,000 and 15,000 went back: the kept burger cost 5,000.
+                                   refund_bill saves a complaint as an 'amount' discount, so the
+                                   same held after every complaint: 30,000 paid, 20,000 back for
+                                   a complaint, 1 of 2 burgers returned → 10,000 went back and
+                                   the kept burger cost nothing (now 5,000 goes back).
+                                4. The money back is what was paid above the bill's new
+                                   final_total: on a closed bill, exactly what the final total
+                                   went down by (the shrunk discount is counted). It goes back
+                                   as MONEY BACK says: first off what the customer still owes,
+                                   off write-offs and forgiven debt, the rest by refund_way.
                                 Prepared products (no batch) only leave the bill.
     refund_bill(id_reservation, amount, refund_way, note)
                               → money back on a closed bill with no item coming back, e.g.
