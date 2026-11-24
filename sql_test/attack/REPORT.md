@@ -71,6 +71,7 @@ Fixed during this work (migrations 0031–0043, all applied to the dev project; 
 | 18 | Round 3 (2026-11-23): the owner's POS login took a 4-character password, nothing limited wrong tries, it was reachable from the internet, and it could close the business, pair a server or switch modes | Fixed (0061, 0062): LOGIN TRY LIMIT RULE (check_staff_password, login_attempt: 5 wrong tries per address + login, 20 per address, in 15 minutes; the person on another address is not affected), STAFF PASSWORD RULE (8+ characters, a letter in any language, a number, a special character), OWNER REAUTH RULE (those actions need the owner's email login with the password just typed). Tests 19_staff_login.sql (S01–S08, with guards: fasolya_login can do nothing else, every function that saves a hash checks the password, every owner-only function asks for the email login or is listed), 30_settings.sql on both servers; the permission matrix has an owner_email login |
 | 19 | Round 3: changing a password did not end the logins made with it, and no lifetime was set for staff tokens | Fixed (0063, STAFF TOKEN RULE): staff.login_valid_from; a POS token from before a password or username change, suspension or removal, or without iat / exp, or longer than 12 hours, is refused (LOGIN_AGAIN) and reads nothing; the owner's email login is not affected. Tests S09 in 19_staff_login.sql (with two guards), 30_settings.sql on both servers |
 | 20 | Round 3: Supabase's login role (supabase_auth_admin) could read every staff password hash, which nothing needed | Fixed (0064): it only runs the token hook. Tests S10 (dev project), guard: no app or Supabase role reads password_hash |
+| 21 | Round 3: the photo bucket had no size or file-type limit (#5 left its limits for later) | Fixed (0065): WebP only, 1 MB at most. Tests 20_photo_storage.sql (dev project): private, its limits, its four policies |
 
 Every test in the suite now passes; no TODO test is left.
 
@@ -100,7 +101,7 @@ currency with an exchange rate counts as "in use"; a raw cast error for impossib
 - Edge Functions: the customer write API, deleting the Auth user on account deletion, device tokens, DNS TXT records only for the device's own name, push sending.
 - The service_role / secret key is in neither app bundle nor the local server.
 - Realtime channel authorization (postgres_changes follow RLS; broadcast and presence need `realtime.messages` policies).
-- The storage bucket's public flag and limits (#5).
+- The storage bucket's public flag and limits (#5): now checked in the suite on the dev project (20_photo_storage.sql, 0065).
 - The server's staff login (LOCAL LOGIN RULE): token signing and how it reaches the cloud in cloud mode. The password
   check itself is now check_staff_password (tested here); outside the database: the login servers' database logins are
   members of fasolya_login and nothing more, and the address they send is the one their hosting proxy saw (a

@@ -2174,6 +2174,11 @@ IMAGE SYNC RULE (closed decision): image files are not rows and never go through
   - A separate image upload worker on the local server looks for rows where local_path IS NOT NULL AND is_uploaded = false. It uploads the file to cloud_path in the storage bucket, then sets is_uploaded = true. That UPDATE is a normal local write, so the updated row syncs to the cloud through sync_queue.
   - Retries use the same backoff as sync_queue. A failed upload never blocks sync_queue, and sync_queue never blocks uploads.
   - Before saving, the app resizes the image to at most 1280 px on the long side and converts it to WebP (target under 300 KB).
+    The cloud bucket 'products' itself accepts only image/webp files of at most 1 MB (0065), so a file the app did not
+    convert is refused by storage, and the photo screen shows that the photo could not be saved. Why: without the
+    limit any manage_menu login could upload any file of any size; ten 50 MB videos as "burger photos" would be
+    downloaded by every customer on mobile data, and an .html or .svg file with a script would be served from the
+    photo address.
   - Storage policy: a sync account, and a staff login in cloud mode, may write only to paths whose first folder equals the id_business in its JWT.
     A staff login must also hold manage_menu (or be the owner): the same staff who may add products may add, replace and delete their photos (0041).
     Why: owner's decision, 2026-11-22. Example: before, Ali, a waiter with no menu rights, could replace the burger photo.
