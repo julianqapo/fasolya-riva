@@ -137,5 +137,21 @@ SELECT CASE WHEN to_regclass('public.debt_confirmation') IS NULL THEN skip('T12 
        UPDATE public.debt_confirmation SET status = 'confirmed' WHERE id_business = 902 AND id = 7000$$), 'DEBT_ALREADY_ANSWERED', 'T12 a denied debt turned into confirmed')
   END;
 
+-- T20 (0075, OWNER ROW RULE): one owner per business, held by the table. The owner triggers are switched off here, as
+-- during a sync push, so only the table stands in the way.
+ALTER TABLE public.staff DISABLE TRIGGER trg_staff_admin_insert;
+SELECT is(pg_temp.direct($$INSERT INTO public.staff (id, id_business, is_admin) VALUES (7900, 901, true)$$), '23505',
+  'T20 a second owner row written straight into the table');
+SELECT is(pg_temp.direct($$INSERT INTO public.staff (id, id_business, username, password_hash) VALUES (7901, 901, 'zz_t20', 'x')$$), 'saved',
+  'T20 allowed: a normal staff member');
+ALTER TABLE public.staff ENABLE TRIGGER trg_staff_admin_insert;
+
+-- T21 (0076, PLACE NUMBER RULE, step 1): the functions refuse a second place with the same number and label; the table's own
+-- rule follows in a later update (pending-issues.md), so a direct write is not refused yet
+SELECT atk.refused(atk.owner(901), $$SELECT public.create_place(gen_random_uuid(), 5)$$, 'PLACE_NUMBER_TAKEN', 'T21 a second table 5');
+SELECT atk.refused(atk.owner(901), $$SELECT public.update_place(5001, 5, NULL, 'available', false)$$, 'PLACE_NUMBER_TAKEN', 'T21 table 6 renamed to 5');
+SELECT atk.allowed(atk.owner(902), $$SELECT public.create_place(gen_random_uuid(), 5, 'X')$$, 'T21 allowed: the same number with another label');
+SELECT atk.allowed(atk.owner(903), $$SELECT public.update_place(5000, 5, NULL, 'available', false)$$, 'T21 allowed: a place keeps its own number');
+
 SELECT * FROM finish();
 ROLLBACK;

@@ -1586,6 +1586,10 @@ owner and staff with permissions, owner's decision 2026-11-21.)
     (is_active or is_deleted changes on it).
   (Two triggers, TRIGGER CONDITION RULE. Sync pushes and the LOCAL START download run with
   triggers off and copy the rows as they are.)
+  The table itself also holds "one owner per business": UNIQUE (id_business) WHERE is_admin (0075,
+  DATABASE IS THE GATE RULE). Why: the two triggers skip during a sync push, so a wrong pushed row could
+  give a business a second owner on the cloud; the owner's login (custom_access_token_hook) would then
+  pick one of the two rows at random.
   The staff functions (add_staff, update_staff, set_staff_permission, in the required functions
   list) never take is_admin, and set_staff_permission gives or takes away only a permission the
   caller holds themselves (GRANT LIMIT RULE).
@@ -2377,7 +2381,8 @@ ERROR LAYERS RULE (closed decision):
   STATUS_NOT_ALLOWED (set_order_status asked for 'preparing' or 'cancelled', which only the
   approval and cancel_online_order set),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), BOOKING_NOT_PENDING and BOOKING_BILL_OPEN (a booking
-  that is no longer pending changed, or cancelled with its deposit bill open), PLACE_TAKEN and PLACE_UNAVAILABLE (a place
+  that is no longer pending changed, or cancelled with its deposit bill open), PLACE_NUMBER_TAKEN (create_place, update_place: another place in use has the same
+  number and label, PLACE NUMBER RULE in sql/tables/place.sql), PLACE_TAKEN and PLACE_UNAVAILABLE (a place
   with an open bill closed, or a bill on a place that is not available), CUSTOMER_HAS_DEBT (removing a customer who
   owes), ORDER_NOT_PENDING (an app order that is no longer waiting), PRODUCT_IS_PREPARED (stock for a dish cooked to
   order); each also raised by its table's guard trigger (DATABASE IS THE GATE RULE), DEBT_ALREADY_ANSWERED (answer_debt
@@ -2553,6 +2558,11 @@ ERROR LAYERS RULE (closed decision):
         Row-Level Security (RLS) & Multi-Tenant Isolation
 #############################################################################
 - RLS Enforcement: Row-Level Security must be enabled on every table containing id_business across the entire database.
+- RLS SPEED RULE (closed decision, 2026-11-23): every policy reads the login once per query, never once per row: it writes
+  (SELECT auth.uid()), (SELECT auth.jwt()) and (SELECT public.fn_rls_...()), never the bare call. Guard test P12 checks every
+  policy (0077). Why: a bare auth.uid() runs again for every row the query looks at. Example: a customer opening "my orders"
+  makes Postgres call it once for each of the many thousand waiting-order rows of every business, so the screen gets slower
+  as the whole app grows, although she has three orders.
 - Global customer tables (Customer, customer_contact, customer_location) do NOT
   have id_business. They need their own RLS policies (see below), otherwise
   any staff member can read every customer's PII across all tenants.
@@ -2562,9 +2572,9 @@ ERROR LAYERS RULE (closed decision):
 
     -- 1. customer sees own row (Customer.id IS the login id, so this works directly)
     CREATE POLICY customer_self ON Customer
-      FOR SELECT USING (id = auth.uid());
+      FOR SELECT USING (id = (SELECT auth.uid()));   -- RLS SPEED RULE
     -- customer_contact and customer_location: the customer sees own rows with
-    --   USING (id_customer = auth.uid()); adding, editing or removing one is a cloud
+    --   USING (id_customer = (SELECT auth.uid())); adding, editing or removing one is a cloud
     --   function call (RPC ONLY RULE).
 
     -- 2. staff sees only customers who did something with their business
@@ -2581,11 +2591,11 @@ ERROR LAYERS RULE (closed decision):
         Customer.is_deleted = false     -- never a deleted customer (CUSTOMER ACCOUNT DELETION RULE)
         AND (
         EXISTS (SELECT 1 FROM join_table jt
-                WHERE jt.id_business = (auth.jwt() ->> 'id_business')::bigint
+                WHERE jt.id_business = (SELECT public.fn_rls_staff_business())
                   AND jt.id_customer = Customer.id)
         OR
         EXISTS (SELECT 1 FROM reservation_order_pending rop
-                WHERE rop.id_business = (auth.jwt() ->> 'id_business')::bigint
+                WHERE rop.id_business = (SELECT public.fn_rls_staff_business())
                   AND rop.id_customer = Customer.id)
         )
       );

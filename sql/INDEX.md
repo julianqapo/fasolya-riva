@@ -559,3 +559,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0072_local_requeue_after_cloud_restore](migrations/0072_local_requeue_after_cloud_restore.sql) — local: requeue_after_cloud_restore; cleanup_sync_queue keeps the highest deleted id
 - [0073_price_shown_on_app_orders](migrations/0073_price_shown_on_app_orders.sql) — cloud: app order lines keep the price their payer was shown (trigger), and cloud approval passes it (SHOWN PRICE RULE)
 - [0074_approval_checks_price_shown](migrations/0074_approval_checks_price_shown.sql) — both: approval refuses an app order whose price changed after it was placed (PRICE_CHANGED)
+- [0075_one_owner_per_business](migrations/0075_one_owner_per_business.sql) — both: one owner row per business, held by the staff table (OWNER ROW RULE)
+- [0076_place_number_taken](migrations/0076_place_number_taken.sql) — both: create_place and update_place refuse a second place with the same number and label (PLACE NUMBER RULE, step 1)
+- [0077_rls_reads_login_once](migrations/0077_rls_reads_login_once.sql) — cloud: 13 read policies read the login once per query, not once per row (RLS SPEED RULE)

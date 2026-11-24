@@ -8,11 +8,12 @@
 -- TABLES:    place (update), reservation (read), log
 -- LOCKS:     business lock and staff row; the changed row FOR UPDATE
 -- CHECKS:    permission 'manage_places'; place in this business (NOT_FOUND); valid values (INVALID_VALUE); no open bill when closing or removing
---            (PLACE_TAKEN); a removed place is never brought back (INVALID_VALUE)
+--            (PLACE_TAKEN); a removed place is never brought back (INVALID_VALUE); no other place in use with the same number and
+--            label, ignoring capitals (PLACE_NUMBER_TAKEN, PLACE NUMBER RULE)
 -- CALLED BY: floor / rooms page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, PLACE_TAKEN
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, PLACE_TAKEN, PLACE_NUMBER_TAKEN
 
 CREATE FUNCTION public.update_place(p_id_place bigint, p_number integer, p_characters text, p_status public.place_status, p_is_deleted boolean)
 RETURNS jsonb
@@ -33,6 +34,12 @@ BEGIN
   IF (p_status = 'not_available' OR COALESCE(p_is_deleted, false))
      AND EXISTS (SELECT 1 FROM public.reservation WHERE id_business = l.o_id_business AND id_place = p_id_place AND NOT is_discharged) THEN
     PERFORM public.fn_raise('PLACE_TAKEN', 'close or move the open bill on this place first', 'place', p_id_place);
+  END IF;
+  -- PLACE NUMBER RULE: a place that stays in use may not take the number and label of another one
+  IF NOT COALESCE(p_is_deleted, false) AND EXISTS (SELECT 1 FROM public.place WHERE id_business = l.o_id_business AND NOT is_deleted
+       AND id <> p_id_place AND number = p_number
+       AND pg_catalog.lower(COALESCE(characters, '')) = pg_catalog.lower(COALESCE(NULLIF(p_characters, ''), ''))) THEN
+    PERFORM public.fn_raise('PLACE_NUMBER_TAKEN', pg_catalog.format('there is already a place %s %s', p_number, COALESCE(p_characters, '')), 'place', p_id_place);
   END IF;
   UPDATE public.place SET number = p_number, characters = NULLIF(p_characters, ''), status = p_status,
          is_deleted = COALESCE(p_is_deleted, is_deleted), deleted_at = CASE WHEN COALESCE(p_is_deleted, is_deleted) THEN COALESCE(deleted_at, pg_catalog.now()) END

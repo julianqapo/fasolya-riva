@@ -121,5 +121,13 @@ SELECT ok(has_schema_privilege(r, 'auth', 'USAGE') AND has_function_privilege(r,
 SELECT is((SELECT count(*) FROM pg_roles r WHERE r.rolname IN ('fasolya_api', 'fasolya_sync_apply') AND r.rolcanlogin), 0::bigint,
   'P11 GUARD the function-owner roles still cannot log in');
 
+-- P12 GUARD (0077, RLS SPEED RULE): every policy reads the login once per query: each auth.uid() / auth.jwt() in a policy
+-- is inside a (SELECT ...), never bare, so it is not run again for every row
+SELECT is((SELECT string_agg(tablename || '.' || policyname, ', ' ORDER BY tablename, policyname) FROM pg_policies
+            WHERE schemaname = 'public'
+              AND regexp_count(COALESCE(qual, '') || ' ' || COALESCE(with_check, ''), 'auth\.(uid|jwt)\(\)')
+                > regexp_count(COALESCE(qual, '') || ' ' || COALESCE(with_check, ''), 'SELECT auth\.(uid|jwt)\(\)')), NULL,
+  'P12 GUARD no policy calls auth.uid() or auth.jwt() once per row');
+
 SELECT * FROM finish();
 ROLLBACK;

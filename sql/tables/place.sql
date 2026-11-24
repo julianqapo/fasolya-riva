@@ -44,6 +44,11 @@
 --                rpc/mark_booking_arrived.sql
 -- RULES:
 --   CHECK number > 0.
+--   PLACE NUMBER RULE (owner's OK, 2026-11-23): no two places in use (not removed) have the same number and label, ignoring
+--     capitals: "table 5" twice is refused, "5 A" and "5 B" are fine. create_place and update_place refuse it
+--     (PLACE_NUMBER_TAKEN, 0076). The table's own UNIQUE rule comes in a later update, because place is synced (SAFE
+--     CONSTRAINT RULE; pending-issues.md). Why: with two "table 5"s the kitchen ticket and the "table 5's order didn't print"
+--     alert point to two tables, and food goes to the wrong one.
 --   CHECK deleted_at is set exactly when is_deleted.
 --   Current reservation (status)
 --     A spot where a customer is served: a restaurant table, a hotel room, a clinic room, a

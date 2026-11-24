@@ -75,6 +75,8 @@
 --   Never hard-deleted (SOFT-DELETE RULE): old bills point to the staff member who took them.
 --   PRIMARY KEY (id_business, id)
 --   UNIQUE (id_business, username) WHERE username IS NOT NULL
+--   UNIQUE (id_business) WHERE is_admin (0075, OWNER ROW RULE): one owner per business, held by the table too, because
+--     the owner triggers skip during a sync push. Why: with two owner rows the owner's login picks one at random.
 --   -
 --   CHECK (
 --     username IS NOT NULL
@@ -125,3 +127,4 @@ CREATE TABLE public.staff (
 );
 
 CREATE UNIQUE INDEX staff_username_key ON public.staff (id_business, username) WHERE username IS NOT NULL;
+CREATE UNIQUE INDEX staff_one_owner_idx ON public.staff (id_business) WHERE is_admin;

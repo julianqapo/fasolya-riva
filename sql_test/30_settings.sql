@@ -106,5 +106,12 @@ SELECT test.expect_error($$SELECT public.update_product(1000, 1000, '{"en":"Cola
 SELECT test.expect_error($$SELECT public.set_product_price(1000, -5)$$, 'NEGATIVE_VALUE');
 SELECT (public.open_bill(1000, 'on_site') ->> 'id_reservation')::bigint AS b5 \gset
 SELECT test.expect_error($$SELECT public.update_place(1000, 5, NULL, 'not_available', false)$$, 'PLACE_TAKEN');
+-- PLACE NUMBER RULE (0076): no second "table 5"; "5 B" is fine, and may not then become plain "5"
+SELECT test.expect_error($$SELECT public.create_place(gen_random_uuid(), 5)$$, 'PLACE_NUMBER_TAKEN');
+SELECT (public.create_place(gen_random_uuid(), 5, 'B') ->> 'id')::bigint AS p5b \gset
+SELECT test.expect_error($$SELECT public.create_place(gen_random_uuid(), 5, 'b')$$, 'PLACE_NUMBER_TAKEN');
+SELECT test.expect_error($$SELECT public.update_place($$ || :p5b || $$, 5, NULL, 'available', false)$$, 'PLACE_NUMBER_TAKEN');
+SELECT test.eq((public.update_place(:p5b, 5, 'B', 'available', true) ->> 'id')::bigint, :p5b::bigint, 'removing "5 B" is allowed');
+SELECT test.eq((public.create_place(gen_random_uuid(), 5, 'B') ->> 'id') IS NOT NULL, true, 'a removed place''s number is free again');
 SELECT test.expect_error($$SELECT public.delete_currency(1001)$$, 'CURRENCY_IN_USE');
 RESET ROLE;
