@@ -101,7 +101,8 @@
 --     with, so approval never fails and the driver goes where the customer asked.
 --     '[erased]' after the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE).
 --   -status (ENUM: 'pending', 'approved', 'rejected', 'expired', 'cancelled')
---     'expired' = its bill closed before it was approved: a normal app order still waiting on a
+--     'expired' = nobody answered a normal app order within 30 minutes (WAITING ORDER TIMEOUT RULE), or its bill
+--     closed before it was approved: a normal app order still waiting on a
 --     table's bill, or a gift wish nobody gifted (BILL CLOSED, ORDERS WAITING)
 --     (GIFT WISH RULE).
 --     'cancelled' = the CUSTOMER cancelled while it was still waiting (cancel_pending_order).
@@ -178,8 +179,10 @@
 --         AND delivery_phone IS NOT NULL AND delivery_address IS NOT NULL)
 --   )   -- a delivery order must say where to deliver and whom to call
 --
---   Decision: pending orders have no timeout. If the restaurant is offline they wait;
---   staff accept or reject them when it is back online.
+--   Timeout: a normal app order nobody answers within 30 minutes expires (WAITING ORDER TIMEOUT RULE, 0045); a gift
+--   wish waits until its bill closes or the wisher leaves (GIFT WISH RULE).
+--   (Replaced 2026-11-23, owner's decision: "pending orders have no timeout; if the restaurant is offline they wait",
+--   left over from before 0045.)
 --
 --   Status rules:
 --     - New row from PWA     → status='pending', id_staff_approved=NULL, approved_at=NULL,
