@@ -2080,6 +2080,11 @@ GIFT WISH RULE (closed decision, restaurant business type only):
      Why: a dessert wished for by someone who has gone must not be gifted and served.
      WHEN THE GIFTER LEAVES (0103): their gifts not approved yet go back to open (gifter
      cleared), as when the gifter's bill closes below, so the table they left does not pay.
+     WHEN THE GIFTER DELETES THEIR ACCOUNT (0108): the same. A gift already on a bill (approved
+     on the shop PC, the cloud not told yet) keeps its gifter in both cases.
+     Why: cleared, the wish looks open again while the gifter's table already pays for it.
+     Example: Omar's gift is on table 6's bill; before sync, Omar deletes his account; Ali
+     gifts the same dessert, approval adds nothing, and the cloud says Ali gave it.
      WHEN A BILL CLOSES (in the same cloud step that discharges its join_table rows,
      fn_discharge_join_tables, in both modes, JOIN TABLE OWNERSHIP RULE):
        - open wishes on that bill (id_reservation = the closed bill, status 'pending', no
@@ -2379,6 +2384,9 @@ their personal data erased everywhere; the money history stays correct.
          it, then Sara deletes her account; without this, staff could still approve it, charge
          Omar, and bring the dessert to Sara's empty seat. (When the wisher only leaves the
          table, a gifted wish is kept: GIFT WISH RULE step 5.)
+       - The gifts they made that staff have not approved yet: back to open (gifter fields
+         cleared), so someone else can gift them. One already on a bill keeps its gifter
+         (GIFT WISH RULE step 5, 0108).
        - On ALL their reservation_order_pending rows: delivery_phone and delivery_address
          replaced with the text '[erased]'.
        - customer_block rows where they are the blocker or the blocked: hard-deleted.

@@ -99,6 +99,9 @@ Reference notes that already exist (read when the task touches their area):
 - `pending-issues.md` — problems found and left for later by the owner, each with an example and
   a proposed fix. Read it when the task touches its area; remove an entry in the same change
   that fixes it.
+- `future-features.md` — features the owner wants later, each with what it does, why, and what
+  to settle before building. Never build one without the owner's OK; remove its entry in the
+  same change that builds it.
 - `fasolya-offline-first (simple).txt` — the design notes. Since 2026-11-22 they hold only what the
   programs do (database connections, the local server's start, clock and login in the two modes).
   Everything about the database was moved word for word into `sql/` (section 4): each table's

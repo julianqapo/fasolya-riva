@@ -534,5 +534,47 @@ SELECT is((SELECT (ro.price_sell = pp.price) || '/' || (ro.price_buy = pf.cost_b
   'I12 the price, the batch''s own cost and the staff member come from the database and the login');
 SELECT is(atk.drift(), '', 'I12 every cache still matches its rows');
 
+-- I13 GIFT WISH RULE (0108, cloud): a gifter who deletes the account keeps the gift already on a bill (approved on the shop
+-- PC, the cloud not told yet); one not on a bill goes back to open. Fails on the code before 0108, where the gift on the bill
+-- lost its gifter and Ali could gift it again while Omar's table paid for it.
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i13x \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i13y \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i13z \gset
+CREATE FUNCTION pg_temp.i13_join(p_who uuid, p_bill bigint) RETURNS text LANGUAGE sql AS $$
+  SELECT atk.run(atk.cust(p_who), format('SELECT public.join_reservation(901, %s, %L)', p_bill,
+    (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = p_bill))) $$;
+CREATE FUNCTION pg_temp.i13_gifter(p_wish bigint) RETURNS text LANGUAGE sql AS $$
+  SELECT status::text || ' / ' || COALESCE(id_customer_gifter::text, 'no gifter') FROM public.reservation_order_pending
+   WHERE id_business = 901 AND id = p_wish $$;
+SELECT 'dddddddd-0000-4000-8000-0000000000a9'::uuid AS i13o \gset
+SELECT 'dddddddd-0000-4000-8000-0000000000aa'::uuid AS i13a \gset
+SELECT 'dddddddd-0000-4000-8000-0000000000ab'::uuid AS i13n \gset
+SELECT 'dddddddd-0000-4000-8000-0000000000ac'::uuid AS i13s \gset
+SELECT atk.allowed(atk.cust(:'i13o'), $q$SELECT public.register_customer('Omar B', 'omarb')$q$, 'I13 setup: Omar signs up');
+SELECT atk.allowed(atk.cust(:'i13a'), $q$SELECT public.register_customer('Ali', 'ali')$q$, 'I13 setup: Ali signs up');
+SELECT atk.allowed(atk.cust(:'i13n'), $q$SELECT public.register_customer('Nour', 'nour')$q$, 'I13 setup: Nour signs up');
+SELECT atk.allowed(atk.cust(:'i13s'), $q$SELECT public.register_customer('Sara B', 'sarab')$q$, 'I13 setup: Sara signs up');
+SELECT is(pg_temp.i13_join(:'i13s', :i13x), 'ok', 'I13 setup: Sara sits at table X');
+SELECT is(pg_temp.i13_join(:'i13n', :i13x), 'ok', 'I13 setup: Nour sits at table X');
+SELECT (atk.val(atk.cust(:'i13s'), 'SELECT public.create_gift_wish(901, 5001)') ->> 'id')::bigint AS i13w \gset
+SELECT (atk.val(atk.cust(:'i13n'), 'SELECT public.create_gift_wish(901, 5001)') ->> 'id')::bigint AS i13v \gset
+SELECT is(pg_temp.i13_join(:'i13o', :i13y), 'ok', 'I13 setup: Omar sits at table Y');
+SELECT is(atk.run(atk.cust(:'i13o'), format('SELECT public.gift_wish(901, %s)', :i13w)), 'ok', 'I13 setup: Omar gifts Sara''s dessert');
+SELECT is(atk.run(atk.cust(:'i13o'), format('SELECT public.gift_wish(901, %s)', :i13v)), 'ok', 'I13 setup: Omar gifts Nour''s dessert');
+-- the shop PC approves Sara's gift onto table Y; the cloud is not told yet (its wish stays pending)
+SELECT public.approve_online_order(901, 5003, (SELECT jsonb_agg(jsonb_build_object('id_pending', id, 'id_product', id_product,
+  'quantity', quantity, 'note', note, 'price_shown', price_shown)) FROM public.reservation_order_pending WHERE id_business = 901 AND id = :i13w),
+  'on_site', :'i13o'::uuid, :i13y, NULL, NULL, :i13x) IS NOT NULL AS i13on \gset
+SELECT pg_temp.bill(:i13y, 'final_total') AS i13total \gset
+SELECT atk.allowed(atk.cust(:'i13o'), 'SELECT public.delete_customer_account()', 'I13 setup: Omar deletes his account');
+SELECT is(pg_temp.i13_gifter(:i13w), 'pending / ' || :'i13o', 'I13 the gift already on table Y keeps Omar as its gifter');
+SELECT is(pg_temp.i13_gifter(:i13v), 'pending / no gifter', 'I13 the gift not on a bill yet goes back to open');
+SELECT is(pg_temp.i13_join(:'i13a', :i13z), 'ok', 'I13 setup: Ali sits at table Z');
+SELECT atk.refused(atk.cust(:'i13a'), format('SELECT public.gift_wish(901, %s)', :i13w), 'WISH_TAKEN',
+  'I13 Ali cannot gift the dessert Omar''s table already pays for');
+SELECT is(atk.run(atk.cust(:'i13a'), format('SELECT public.gift_wish(901, %s)', :i13v)), 'ok', 'I13 allowed: Ali gifts the open one');
+SELECT is(pg_temp.bill(:i13y, 'final_total'), :'i13total', 'I13 table Y''s bill did not change');
+SELECT is(atk.drift(), '', 'I13 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

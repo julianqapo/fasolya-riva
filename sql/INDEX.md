@@ -602,3 +602,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0105_one_place_at_a_time](migrations/0105_one_place_at_a_time.sql) — cloud: a customer has one open join anywhere: join_reservation locks the customer first, and the join table refuses a second one; extra open joins ended first (ONE PLACE RULE)
 - [0106_open_bill_request_key](migrations/0106_open_bill_request_key.sql) — both: open_bill takes the tap's request key, so "Try again" on a takeaway bill returns the first bill (REQUEST KEY RULE)
 - [0107_send_order](migrations/0107_send_order.sql) — both: send_order puts every item of the waiter's "Send" on the bill in one transaction; place_order_line (one item per call) dropped (SEND ORDER RULE, PRINT TICKET RULE)
+- [0108_deleted_gifter_keeps_billed_gift](migrations/0108_deleted_gifter_keeps_billed_gift.sql) — cloud: deleting an account gives back only the gifts not on a bill yet; one already on a bill keeps its gifter (GIFT WISH RULE)

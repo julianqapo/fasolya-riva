@@ -47,8 +47,12 @@ BEGIN
   UPDATE public.reservation_order_pending SET status = 'expired', id_reservation_gifter = NULL, id_customer_gifter = NULL,
          updated_at = pg_catalog.now()
    WHERE id_customer = v_me AND status = 'pending' AND id_customer_gifter IS NOT NULL;
-  UPDATE public.reservation_order_pending SET id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
-   WHERE id_customer_gifter = v_me AND status = 'pending';
+  -- GIFT WISH RULE (0108): a gift they made, not on a bill yet, goes back to open. One already on a bill (approved on the
+  -- shop PC, the cloud not told yet) keeps its gifter, as in fn_discharge_join_row (0103): cleared, someone else could gift
+  -- it again while the gifter's table pays for it.
+  UPDATE public.reservation_order_pending p SET id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
+   WHERE p.id_customer_gifter = v_me AND p.status = 'pending'
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
   UPDATE public.reservation_order_pending SET delivery_phone = '[erased]', delivery_address = '[erased]'
    WHERE id_customer = v_me AND (delivery_phone IS NOT NULL OR delivery_address IS NOT NULL);
   DELETE FROM public.customer_contact WHERE id_customer = v_me;
