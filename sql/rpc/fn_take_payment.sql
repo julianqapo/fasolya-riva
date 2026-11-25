@@ -15,10 +15,12 @@
 -- CHECKS:    bill in this business (NOT_FOUND); amount > 0, change and tip >= 0 (NEGATIVE_VALUE); a method and
 --            either change/tip or keep the change (INVALID_VALUE); an active currency of this business
 --            (NOT_FOUND); a payment only on an open bill (BILL_CLOSED; a tip may come after closing);
---            change in the same currency smaller than the amount (INVALID_VALUE)
+--            change only for a cash payment (CHANGE_NEEDS_CASH, CHANGE GIVEN BACK RULE, 0096; the table's
+--            trg_reservation_transaction_change_cash holds it too); change in the same currency smaller than the
+--            amount (INVALID_VALUE)
 -- CALLED BY: record_payment, close_bill
 -- ACCESS:    internal, never granted. SET search_path = ''. 
--- ERRORS:    NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, BILL_CLOSED, RATE_MISSING, INSUFFICIENT_FUNDS
+-- ERRORS:    NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, CHANGE_NEEDS_CASH, BILL_CLOSED, RATE_MISSING, INSUFFICIENT_FUNDS
 
 CREATE FUNCTION public.fn_take_payment(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount bigint,
   p_id_currency bigint, p_payment_method public.payment_method, p_change_amount bigint, p_change_id_currency bigint,
@@ -41,6 +43,12 @@ BEGIN
   END IF;
   IF p_payment_method IS NULL OR (COALESCE(p_keep_change, false) AND (v_change > 0 OR v_tip > 0)) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose a payment method, and either keep the change or give change / a tip', 'reservation', p_id_reservation);
+  END IF;
+  -- CHANGE GIVEN BACK RULE (0096): change is cash out of the drawer, so it is given only for cash handed over. A card or
+  -- transfer is charged the exact amount. Why: "$100 by card, 116,000 IQD change" took cash out for a card never swiped.
+  IF v_change > 0 AND p_payment_method <> 'cash' THEN
+    PERFORM public.fn_raise('CHANGE_NEEDS_CASH', 'change is given back only for a cash payment; charge the card the exact amount',
+      'reservation', p_id_reservation);
   END IF;
   PERFORM 1 FROM public.currency WHERE id_business = p_id_business AND id = p_id_currency AND is_active;
   IF NOT FOUND THEN

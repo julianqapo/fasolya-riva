@@ -86,6 +86,8 @@
 --   trg_reservation_transaction_immutable     BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
 --   trg_reservation_transaction_debt_customer_active  BEFORE INSERT of a new debt → triggers/fn_reservation_transaction_debt_customer_active.sql
 --                                             (only on an active customer (DATABASE IS THE GATE RULE, 0068))
+--   trg_reservation_transaction_change_cash  BEFORE INSERT of a new change row → triggers/fn_reservation_transaction_change_cash.sql
+--                                             (change only for a cash payment, CHANGE GIVEN BACK RULE, 0096)
 --   trg_reservation_transaction_debt_confirmation  AFTER INSERT of a new debt, cloud only, also for sync pushes →
 --                                             triggers/fn_reservation_transaction_debt_confirmation.sql (DEBT CONFIRMATION RULE, 0066)
 -- FUNCTIONS:     rpc/record_payment.sql, rpc/record_debt_payment.sql, rpc/close_bill.sql,
@@ -259,6 +261,9 @@
 --
 --   CHECK (is_change = (id_payment_transaction IS NOT NULL))
 --     every change row points to its payment, and only change rows do (CHANGE GIVEN BACK RULE).
+--   a new change row's payment is a cash payment (trg_reservation_transaction_change_cash, 0096; a CHECK cannot read
+--     another row). Why: change is cash out of the drawer; "$100 by card, 116,000 IQD change" took cash for a card
+--     never swiped.
 --   FOREIGN KEY (id_business, id_payment_transaction) REFERENCES reservation_transaction(id_business, id)
 --     per business, same reason as id_reversed_transaction below.
 --     record_payment and correct_transaction also check that the row it points to is a 'payment'

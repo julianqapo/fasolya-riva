@@ -213,5 +213,26 @@ SELECT is(pg_temp.direct($$UPDATE public.business_sync SET pending_local_server 
 SELECT is(pg_temp.direct($$UPDATE public.business_sync SET id_local_server = NULL WHERE id_business = 902$$), 'saved',
   'T26 allowed: no server at all (go_back_to_cloud)');
 
+-- T27 (0096, CHANGE GIVEN BACK RULE): a change row whose payment is not cash is refused straight in the table. A change
+-- row saved before 0096 can still be cancelled with its payment.
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS t27 \gset
+SELECT atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', :t27));
+SELECT atk.val(atk.owner(901), $$SELECT public.record_add_take_money(gen_random_uuid(), 200000, 5000)$$);
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10000, 5001, 'card')$$, :t27)) ->> 'payment')::bigint AS t27card \gset
+SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 2000, 5001, 'cash')$$, :t27)) ->> 'payment')::bigint AS t27cash \gset
+SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type,
+  payment_method, is_change, id_payment_transaction, amount, amount_in_base_currency) VALUES (901, %s, 5000, 1, 'refund', 'cash', true, %s, -116000, 0)$$,
+  :t27, :t27card)), 'CHANGE_NEEDS_CASH', 'T27 cash change for a card payment written straight in the table');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type,
+  payment_method, is_change, id_payment_transaction, amount, amount_in_base_currency) VALUES (901, %s, 5000, 1, 'refund', 'cash', true, %s, -1000, 0)$$,
+  :t27, :t27cash)), 'saved', 'T27 allowed: change for a cash payment');
+-- an old row (saved before 0096): the guard is off only to make it, as an old shop did
+ALTER TABLE public.reservation_transaction DISABLE TRIGGER trg_reservation_transaction_change_cash;
+INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, is_change,
+  id_payment_transaction, amount, amount_in_base_currency) VALUES (901, :t27, 5000, 1, 'refund', 'cash', true, :t27card, -1000, 0);
+ALTER TABLE public.reservation_transaction ENABLE TRIGGER trg_reservation_transaction_change_cash;
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'typed by mistake')$$, :t27card),
+  'T27 allowed: an old card payment is cancelled together with its change');
+
 SELECT * FROM finish();
 ROLLBACK;

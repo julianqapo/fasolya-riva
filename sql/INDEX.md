@@ -453,6 +453,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_product_price_history](triggers/fn_product_price_history.sql) — Every price set is appended to product_price_history
 - [fn_reservation_discharge_joins](triggers/fn_reservation_discharge_joins.sql) — (cloud) a bill saved closed cleans its joins, wishes and waiting orders
 - [fn_reservation_transaction_debt_join](triggers/fn_reservation_transaction_debt_join.sql) — (cloud) a debt on an app customer only if they joined the bill
+- [fn_reservation_transaction_change_cash](triggers/fn_reservation_transaction_change_cash.sql) — a new change row only for a cash payment (CHANGE GIVEN BACK RULE, 0096)
 - [fn_reservation_transaction_debt_confirmation](triggers/fn_reservation_transaction_debt_confirmation.sql) — (cloud) every debt on an app customer asks them to confirm or deny it, sync pushes included (DEBT CONFIRMATION RULE)
 - [fn_reservation_order_guard](triggers/fn_reservation_order_guard.sql) — no new line on a closed bill (except the kept part of a return), a ready line stays ready there, a new line needs an active product (DATABASE IS THE GATE RULE)
 - [fn_reservation_transaction_debt_customer_active](triggers/fn_reservation_transaction_debt_customer_active.sql) — a new debt only on an active customer (DATABASE IS THE GATE RULE)
@@ -588,3 +589,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0093_owner_reauth_accepts_email_code](migrations/0093_owner_reauth_accepts_email_code.sql) — cloud: the owner's dangerous actions accept a fresh email login made with the password or with an email code (OWNER REAUTH RULE)
 - [0094_waiting_server_fields](migrations/0094_waiting_server_fields.sql) — both: business_sync holds the one PC waiting for approval, who asked and when; the cloud's active server changes only to it (SERVER APPROVAL RULE)
 - [0095_waiting_server_approval](migrations/0095_waiting_server_approval.sql) — cloud: request_local_server, reject_local_server; approve_local_server approves only the waiting PC (SERVER APPROVAL RULE)
+- [0096_change_only_for_cash](migrations/0096_change_only_for_cash.sql) — both: change is given back only for a cash payment, in the function and in the table (CHANGE GIVEN BACK RULE, CHANGE_NEEDS_CASH)

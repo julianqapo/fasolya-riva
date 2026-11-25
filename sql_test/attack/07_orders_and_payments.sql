@@ -383,5 +383,30 @@ SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.cancel_order_line
   'I09 the free cola is cancelled after closing');
 SELECT is(atk.drift(), '', 'I09 every cache still matches its rows');
 
+-- K14 CHANGE GIVEN BACK RULE (0096): change is given back only for a cash payment. The refusals fail on the code before
+-- 0096, where "$100 by card" with 116,000 IQD change closed a 15,000 bill and 116,000 cash left the drawer.
+SELECT pg_temp.k12_bill() AS k14 \gset
+SELECT pg_temp.drawer() AS k14d \gset
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10000, 5001, 'card', 116000, 5000)$$, :k14),
+  'CHANGE_NEEDS_CASH', 'K14 a card payment in dollars with dinar change in cash');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 10000, 5001, 'card', 116000, 5000)$$, :k14),
+  'CHANGE_NEEDS_CASH', 'K14 the same at closing');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10000, 5001, 'transfer', 116000, 5000)$$, :k14),
+  'CHANGE_NEEDS_CASH', 'K14 a transfer with change in cash');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 20000, 5000, 'card', 5000)$$, :k14),
+  'CHANGE_NEEDS_CASH', 'K14 a card payment with change in the same currency');
+SELECT is(pg_temp.drawer(), :k14d::bigint, 'K14 no cash left the drawer');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 2000, 5001, 'cash', 11200, 5000)$$, :k14),
+  'K14 allowed: $20 cash with 11,200 IQD change');
+SELECT is(pg_temp.drawer(), (:k14d - 11200)::bigint, 'K14 the dinar drawer gives the 11,200 change');
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k14), 'K14 allowed: the bill closes');
+SELECT pg_temp.k12_bill() AS k14b \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 20000, 5000, 'cash', 5000)$$, :k14b),
+  'K14 allowed: 20,000 cash with 5,000 change, saved as one 15,000 payment');
+SELECT pg_temp.k12_bill() AS k14c \gset
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(gen_random_uuid(), %s, 16000, 5000, 'card', 0, NULL, 0, true)$$, :k14c),
+  'K14 allowed: a card payment with "keep the change" (a card tip, no change)');
+SELECT is(atk.drift(), '', 'K14 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

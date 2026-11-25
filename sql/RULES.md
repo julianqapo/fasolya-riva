@@ -75,7 +75,16 @@ wallets).
 CHANGE GIVEN BACK RULE (closed decision): change handed back to a customer is recorded with
 the payment, in the same call (record_payment, or the payment part of close_bill).
   - The payment screen asks for any change given back: amount and currency. Change is always
-    cash.
+    cash, and it is given back only for a CASH payment (0096): a card or transfer payment with
+    change is refused with CHANGE_NEEDS_CASH, in the same currency and in another one; the card
+    is charged the exact amount ("keep the change" by card stays: it is a tip, not change). The
+    table holds it too: trg_reservation_transaction_change_cash refuses a new change row whose
+    payment is not cash (DATABASE IS THE GATE RULE); a change row saved before 0096 can still be
+    cancelled with its payment, and sync pushes are not checked, so no shop's sync stops.
+    Why: change is cash leaving the drawer, and for a card payment no cash came in. Example: a
+    15,000 IQD bill; a waiter typed "$100 by card" with 116,000 IQD change, no card was swiped;
+    the bill closed balanced, 116,000 IQD left the drawer and the night count still matched
+    (the same theft the CASH BACK RULE stopped at closing).
   - Change in the SAME currency as the payment: no change row. The function saves one payment
     row with the net amount (handed over − change). Example: the customer hands over 70,000
     IQD for a 65,000 IQD bill and gets 5,000 IQD back: one reservation_transaction row,
@@ -589,8 +598,9 @@ WRITE-FLOW RULE:
     record_payment(id_reservation, amount, id_currency, payment_method, change_amount,
                    change_id_currency, tip_amount, keep_change, note)
                               → insert reservation_transaction type 'payment'. Change given
-                                back (change_amount > 0), in the same call (CHANGE GIVEN BACK
-                                RULE): in the payment's own currency, the payment row is saved
+                                back (change_amount > 0), in the same call, and only for a
+                                cash payment (CHANGE GIVEN BACK RULE, CHANGE_NEEDS_CASH, 0096):
+                                in the payment's own currency, the payment row is saved
                                 with the net amount (amount − change_amount) and no change
                                 row; in another currency, the payment row is saved first, then
                                 a cash 'refund' row with is_change = true and
@@ -2481,7 +2491,8 @@ ERROR LAYERS RULE (closed decision):
   DEBT RULE), INSUFFICIENT_STOCK, BILL_CLOSED (no new items on a
   closed bill, and it must stay balanced: CLOSED BILL BALANCE RULE), BILL_UNPAID (close_bill on
   a bill that is not fully paid), CASH_BACK_TOO_BIG (close_bill would give back in cash more than the cash paid on the
-  bill, CASH BACK RULE), REFUND_TOO_BIG (a bill's or invoice's paid would go below
+  bill, CASH BACK RULE), CHANGE_NEEDS_CASH (change given back for a card or transfer payment, CHANGE GIVEN BACK
+  RULE), REFUND_TOO_BIG (a bill's or invoice's paid would go below
   0), CHANGE_LINKED (cancel_transaction on a change row alone; it is cancelled only with its
   payment, CHANGE GIVEN BACK RULE), MAX_IMAGES,
   REFUND_FIRST (cancel_online_order on a bill that is still paid: net paid > 0),
@@ -3863,7 +3874,8 @@ fn_reservation_set_is_paid).
     payment_method is 'cash', in the base currency (change rows and cancellations included,
     they are cash rows too). Above that it refuses with CASH_BACK_TOO_BIG, and staff choose
     card or transfer: the money goes back the way it came in. Card and transfer payments,
-    deposits, and the change of a cash overpayment work as before. Manager corrections on a
+    deposits, and the change of a cash overpayment work as before (change itself is only for
+    cash payments, CHANGE GIVEN BACK RULE, 0096). Manager corrections on a
     closed bill (refund_bill, return_items, correct_transaction, which need 'corrections') are
     not limited. return_items on an open bill gives nothing back (OPEN BILL RULE), so a card
     deposit is not turned into cash there; close_bill applies this rule when the bill closes.
