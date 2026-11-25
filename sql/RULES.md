@@ -2055,6 +2055,8 @@ GIFT WISH RULE (closed decision, restaurant business type only):
   5. WHEN THE WISHER LEAVES: fn_discharge_join_row (LEAVING RULE) expires the wisher's open
      wish (no gifter yet) as soon as they leave, even if their table stays.
      Why: a dessert wished for by someone who has gone must not be gifted and served.
+     WHEN THE GIFTER LEAVES (0103): their gifts not approved yet go back to open (gifter
+     cleared), as when the gifter's bill closes below, so the table they left does not pay.
      WHEN A BILL CLOSES (in the same cloud step that discharges its join_table rows,
      fn_discharge_join_tables, in both modes, JOIN TABLE OWNERSHIP RULE):
        - open wishes on that bill (id_reservation = the closed bill, status 'pending', no
@@ -2139,7 +2141,12 @@ customer from a table.
        closing the bill still marks it approved (BILL CLOSED, ORDERS WAITING), or the APPROVAL
        CHECK finds it. Why: someone who left does not order for the table. Example: Sara ordered
        3 dishes (45,000) at table 5, tapped Leave table and went home; a waiter approved them and
-       her friends at table 5 paid for food nobody there ordered.
+       her friends at table 5 paid for food nobody there ordered;
+    5. gives back the wishes this customer gifted from that bill that staff have not approved yet
+       (0103): gifter cleared, open again for someone else, exactly as when the gifter's bill
+       closes (GIFT WISH RULE step 5); one already on the bill is left as it is. Why: the table
+       the gifter left must not pay for it. Example: Omar at table 6 gifted Sara's dessert
+       (15,000), tapped Leave table and went home; a waiter approved it and Omar's friends paid.
   Why one function: every way of leaving must do exactly the same cleanup; separate copies
   would drift apart.
   A join ends only in these ways, all through fn_discharge_join_row:

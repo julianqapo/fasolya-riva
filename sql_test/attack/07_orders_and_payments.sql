@@ -445,5 +445,34 @@ SELECT atk.allowed(atk.owner(901), format($q$SELECT public.close_bill(gen_random
 SELECT is(pg_temp.i10_status(:'i10c'), 'approved', 'I10 closing the bill marks it approved, as before');
 SELECT is(atk.drift(), '', 'I10 every cache still matches its rows');
 
+-- I11 GIFT WISH RULE (0103, cloud): a gifter who leaves the table gives back the gift staff have not approved yet. Fails on
+-- the code before 0103, where approving it billed the table the gifter had left.
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i11x \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i11y \gset
+SELECT 'dddddddd-0000-4000-8000-0000000000a8'::uuid AS i11g \gset
+SELECT atk.allowed(atk.cust(:'i11g'), $q$SELECT public.register_customer('Omar', 'omar')$q$, 'I11 setup: Omar signs up');
+SELECT is(pg_temp.i10_join(:i11x), 'ok', 'I11 setup: Sara sits at table X');
+SELECT (atk.val(atk.cust(atk.c(5)), 'SELECT public.create_gift_wish(901, 5001)') ->> 'id')::bigint AS i11w \gset
+CREATE FUNCTION pg_temp.i11_omar(p_sql text) RETURNS text LANGUAGE sql AS $$ SELECT atk.run(atk.cust('dddddddd-0000-4000-8000-0000000000a8'), p_sql) $$;
+SELECT is(pg_temp.i11_omar(format('SELECT public.join_reservation(901, %s, %L)', :i11y,
+  (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = :i11y))), 'ok', 'I11 setup: Omar sits at table Y');
+SELECT is(pg_temp.i11_omar(format('SELECT public.gift_wish(901, %s)', :i11w)), 'ok', 'I11 setup: Omar gifts Sara''s dessert');
+SELECT is(pg_temp.i11_omar('SELECT public.leave_table(901)'), 'ok', 'I11 setup: Omar taps Leave table');
+SELECT is((SELECT status::text || ' / ' || COALESCE(id_reservation_gifter::text, 'no gifter') FROM public.reservation_order_pending
+            WHERE id_business = 901 AND id = :i11w), 'pending / no gifter', 'I11 the gift went back to an open wish when Omar left');
+SELECT atk.refused(atk.owner(901), format($q$SELECT public.approve_online_order_cloud((SELECT order_group FROM public.reservation_order_pending
+  WHERE id_business = 901 AND id = %s), '[]')$q$, :i11w), 'ORDER_NOT_PENDING', 'I11 staff cannot approve it onto the table Omar left');
+SELECT is(pg_temp.bill(:i11y, 'final_total'), '0', 'I11 table Y''s bill did not change');
+-- an approved gift stays approved when the gifter leaves
+SELECT is(pg_temp.i11_omar(format('SELECT public.join_reservation(901, %s, %L)', :i11y,
+  (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = :i11y))), 'ok', 'I11 setup: Omar comes back to table Y');
+SELECT is(pg_temp.i11_omar(format('SELECT public.gift_wish(901, %s)', :i11w)), 'ok', 'I11 setup: Omar gifts it again');
+SELECT atk.allowed(atk.owner(901), format($q$SELECT public.approve_online_order_cloud((SELECT order_group FROM public.reservation_order_pending
+  WHERE id_business = 901 AND id = %s), '[]')$q$, :i11w), 'I11 allowed: staff approve the gift onto table Y');
+SELECT is(pg_temp.i11_omar('SELECT public.leave_table(901)'), 'ok', 'I11 setup: Omar leaves after it was approved');
+SELECT is((SELECT status::text FROM public.reservation_order_pending WHERE id_business = 901 AND id = :i11w), 'approved',
+  'I11 an approved gift stays approved and billed');
+SELECT is(atk.drift(), '', 'I11 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;
