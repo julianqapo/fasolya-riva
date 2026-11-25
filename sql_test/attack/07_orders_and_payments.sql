@@ -631,5 +631,19 @@ SELECT is(pg_temp.i14_close(:i14y2), 'ok', 'I14 setup: then the gifter''s table 
 SELECT is(pg_temp.i13_gifter(:i14u), 'approved / ' || :'i14o2', 'I14 then it is approved with its gifter');
 SELECT is(atk.drift(), '', 'I14 every cache still matches its rows');
 
+-- I15 INPUT SIZE RULE (0112): one "Send" has at most 1,000 different items. Why: send_order holds the business lock while it
+-- saves, so one huge send would freeze every other tablet of the shop. 1,001 items are refused and nothing is saved;
+-- 1,000 are saved. Fails on the code before 0112, which saved any number.
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i15 \gset
+CREATE FUNCTION pg_temp.i15_items(p_n int) RETURNS text LANGUAGE sql AS $$
+  SELECT jsonb_agg(jsonb_build_object('id_product', 5001, 'quantity', 1))::text FROM generate_series(1, p_n) $$;
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.send_order(gen_random_uuid(), %s, %L)', :i15, pg_temp.i15_items(1001)),
+  'INVALID_VALUE', 'I15 a send with 1,001 items saves nothing');
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.send_order(gen_random_uuid(), %s, %L)', :i15, pg_temp.i15_items(1000)),
+  'I15 allowed: a send with 1,000 items');
+SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_reservation = :i15), 1000::bigint,
+  'I15 the 1,000 items are on the bill');
+SELECT is(atk.drift(), '', 'I15 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

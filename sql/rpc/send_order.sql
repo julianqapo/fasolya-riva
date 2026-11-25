@@ -7,13 +7,13 @@
 --            sees the whole order at once and prints one ticket per printer (PRINT TICKET RULE), never one per item.
 -- INPUTS:    p_request_key the tap's key (REQUEST KEY RULE); the bill; p_lines = [{"id_product": the product,
 --            "quantity": how many, "note": "no onion" (optional), "customer_number": which person at the table, to split
---            the bill later (optional)}], at least one item. Any other key in an item is never read (MINIMUM INPUT RULE).
+--            the bill later (optional)}], 1 to 1,000 items (INPUT SIZE RULE, 0112). Any other key in an item is never read (MINIMUM INPUT RULE).
 -- OUTPUT:    {"id_reservation_order": [the parent line of each item, in the order sent]}
 -- TABLES:    see fn_place_order_line; log (insert, one row per item)
 -- LOCKS:     business lock and staff row (fn_staff_login), request_key, then the items in product-id order, each as
 --            fn_place_order_line (the bill FOR UPDATE, then the product, its batches, its price), so the products of one
 --            send are always locked in the same order (LOCK BEFORE READ RULE)
--- CHECKS:    permission 'take_orders'; a list of at least one item, each an object with a whole-number id_product, a
+-- CHECKS:    permission 'take_orders'; a list of 1 to 1,000 items (INVALID_VALUE, INPUT SIZE RULE, 0112), each an object with a whole-number id_product, a
 --            number quantity, a text note or none, a whole-number customer_number or none (INVALID_VALUE); each note
 --            of at most 500 characters (INVALID_VALUE, INPUT SIZE RULE; the table holds it too, 0100); everything
 --            fn_place_order_line checks, for every item. One refused item refuses the whole send: nothing is saved.
@@ -38,6 +38,12 @@ BEGIN
   -- REQUEST VALIDATION RULE: the shape of every item first, so a bad item gives a clear code, not a cast error
   IF p_lines IS NULL OR pg_catalog.jsonb_typeof(p_lines) <> 'array' THEN   -- alone first: the checks below need a list
     PERFORM public.fn_raise('INVALID_VALUE', 'send at least one item, each with a product and a quantity', 'reservation', p_id_reservation);
+  END IF;
+  -- INPUT SIZE RULE (0112): at most 1,000 different items in one send, because it holds the business lock while it saves:
+  -- one huge send would freeze every other tablet of the shop. A quantity is never limited (60 colas are one item).
+  IF pg_catalog.jsonb_array_length(p_lines) > 1000 THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'One order can have at most 1,000 different items. Send the rest as a second order.',
+      'reservation', p_id_reservation);
   END IF;
   IF pg_catalog.jsonb_array_length(p_lines) = 0
      OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_lines) x

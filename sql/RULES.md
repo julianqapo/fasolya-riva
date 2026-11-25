@@ -383,6 +383,11 @@ WRITE-FLOW RULE:
     - an app order's note (reservation_order_pending.note, checkout_order): at most 500 characters;
     - a staff order line's note (reservation_order.note, send_order): at most 500 characters (0099, 0100; staff
       notes print on the kitchen ticket just like app notes);
+    - the items of one "Send" (send_order): at most 1,000 different items (0112). A quantity is never limited: 60
+      colas, or 500 cans of oil, are one item. Held by the function only: it is the size of a request, not a rule
+      about a saved row. Why: send_order holds the business lock while it saves, so one huge send froze every other
+      tablet. Example: a broken tablet sends one hummus 50,000 times; nobody can pay or close a table for minutes.
+      A fixed number, not an owner setting (owner, 2026-11-25): no real table, room or basket reaches it.
     - a chat message (customer_chat_message.body): 1 to 1000 characters (already held, 0069);
     - a push subscription (customer_push_subscription, staff_push_subscription, save_push_subscription): endpoint at
       most 2000 characters, p256dh and auth_secret at most 200 each (a real one is a few hundred characters).
