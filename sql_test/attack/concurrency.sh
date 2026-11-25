@@ -106,5 +106,13 @@ race "two overlapping bookings of one room at the same second: one booking" \
   "$R(atk.staff(904, 5001), 'SELECT public.create_booking(gen_random_uuid(), 5001, now() + interval ''31 days'', 1, ''RaceB'', NULL, now() + interval ''33 days'')')" \
   "SELECT count(*) = 1 FROM public.booking WHERE id_business = 904 AND booker_name IN ('RaceA', 'RaceB')"
 
+# 13. one account scans tables at two businesses at the same second (ONE PLACE RULE, 0105): one open join
+T901=$("${P[@]}" -c "SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = 5000")
+T904=$("${P[@]}" -c "SELECT join_token FROM public.reservation WHERE id_business = 904 AND id = 5000")
+race "one customer joins tables at two businesses at once: one open join" \
+  "$R(atk.cust(atk.c(5)), 'SELECT public.join_reservation(901, 5000, ''$T901'')')" \
+  "$R(atk.cust(atk.c(5)), 'SELECT public.join_reservation(904, 5000, ''$T904'')')" \
+  "SELECT count(*) = 1 FROM public.join_table WHERE id_customer = atk.c(5) AND NOT is_discharged"
+
 echo "Concurrency: $n races, $fail failed."
 [[ $fail -eq 0 ]]

@@ -240,5 +240,12 @@ SELECT is(pg_temp.direct(format($$UPDATE public.reservation_order SET note = %L 
 SELECT is(pg_temp.direct(format($$UPDATE public.reservation_order SET note = %L WHERE id_business = 902 AND id_reservation = 5001$$, repeat('x', 500))),
   'saved', 'T28 allowed: 500 characters');
 
+-- T29 (0105, ONE PLACE RULE): the join table itself refuses two open joins of one customer at two businesses
+-- (c5 is seated nowhere; both rows in one statement, since each direct write is undone)
+SELECT is(pg_temp.direct(format($$INSERT INTO public.join_table (id_business, id_customer, id_reservation) VALUES (903, %1$L, 5000), (902, %1$L, 5000)$$, atk.c(5))),
+  '23505', 'T29 two open joins of c5, at 903 and 902, written straight in the table');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.join_table (id_business, id_customer, id_reservation, is_discharged, discharged_at)
+  VALUES (903, %1$L, 5000, false, NULL), (902, %1$L, 5000, true, now())$$, atk.c(5))), 'saved', 'T29 allowed: one open join and one that already ended');
+
 SELECT * FROM finish();
 ROLLBACK;

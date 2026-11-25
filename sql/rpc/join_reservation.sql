@@ -7,7 +7,9 @@
 -- INPUTS:    the business, the bill and its random join code, all from the QR
 -- OUTPUT:    {"id_join_table": the join, "id_reservation": the bill}
 -- TABLES:    reservation (lock), join_table (read, insert, update)
--- LOCKS:     the business lock; the bill FOR UPDATE; the one-open-join UNIQUE rule
+-- LOCKS:     the business lock; the customer's own row FOR UPDATE, so two scans by one account at the same moment run one
+--            after the other and the second ends the first's join (ONE PLACE RULE, 0105); the bill FOR UPDATE; the
+--            one-open-join UNIQUE rules
 -- CHECKS:    a customer login with an account (NOT_FOUND); an open business (BUSINESS_CLOSED); the bill open with this code (NOT_FOUND)
 -- CALLED BY: the customer app (QR scan)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -24,9 +26,10 @@ DECLARE v_me uuid; v_id bigint; v_prev jsonb; v_j record;
 BEGIN
   v_me := public.fn_customer_login();
 
-  PERFORM 1 FROM public.customer WHERE id = v_me AND NOT is_deleted;
-  IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'no account', 'customer', NULL); END IF;
   PERFORM public.fn_block_on_lockdown(p_id_business);
+  -- ONE PLACE RULE (0105): the account's own row first, so a second scan at another business waits and then sees this join
+  PERFORM 1 FROM public.customer WHERE id = v_me AND NOT is_deleted FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'no account', 'customer', NULL); END IF;
   PERFORM 1 FROM public.reservation WHERE id_business = p_id_business AND id = p_id_reservation AND join_token = p_join_token
      AND NOT is_discharged FOR UPDATE;
   IF NOT FOUND THEN

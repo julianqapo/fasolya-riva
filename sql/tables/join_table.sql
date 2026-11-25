@@ -33,6 +33,12 @@
 --   UNIQUE (id_business, id_customer) WHERE NOT is_discharged: one open table per customer at a
 --     business. join_reservation also ends the customer's open joins at every other business
 --     first, because a person is in one place at a time.
+--   UNIQUE (id_customer) WHERE NOT is_discharged (ONE PLACE RULE, 0105): one open table per customer
+--     anywhere, held by the table itself (DATABASE IS THE GATE RULE). join_reservation locks the
+--     customer's own row first, so two scans at two businesses at the same moment run one after the
+--     other and the second ends the first's join. Why: the per-business rule let both stay open.
+--     Example: Sara scans Riva's table 5 on her phone and Adam's table 2 on her tablet in the same
+--     second; she was seated at both and could order at both.
 --   CHECK discharged_at set exactly when is_discharged.
 --   INDEX (id_business, id_reservation, id_customer) for the debt check.
 --   Never hard-deleted.
@@ -106,3 +112,4 @@ CREATE TABLE public.join_table (
 CREATE UNIQUE INDEX join_table_one_open_idx ON public.join_table (id_business, id_customer) WHERE NOT is_discharged;
 CREATE INDEX join_table_bill_customer_idx ON public.join_table (id_business, id_reservation, id_customer);
 CREATE INDEX join_table_customer_idx ON public.join_table (id_customer) WHERE NOT is_discharged;
+CREATE UNIQUE INDEX join_table_one_place_idx ON public.join_table (id_customer) WHERE NOT is_discharged;   -- ONE PLACE RULE (0105)

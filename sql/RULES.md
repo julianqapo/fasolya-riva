@@ -510,6 +510,9 @@ WRITE-FLOW RULE:
       → product → product_finish (batch) → product_price (read with FOR SHARE) → Invoice
       → business_supplier_summary → business_summary (the row's own currency first,
         the base-currency row last).
+    An app customer's own Customer row (cloud) comes right after the business lock and before any bill:
+    join_reservation, request_chat, block_customer and delete_customer_account lock it first (ONE PLACE RULE,
+    0105); no function holds a bill while it waits for a Customer row.
     The bill comes before the customer (closed decision): whatever is done to a bill locks the
     bill first, so nothing can be added to it or paid on it meanwhile; a debt on it, or a debt
     payment, then locks the customer. Every function that saves a money row on a bill
@@ -2173,6 +2176,14 @@ customer from a table.
   Why only the customer: it is their presence and their chats; the owner decided staff do
   not remove customers. A customer who walks out without tapping "Leave table" stays joined
   until the bill closes, or until they tap it later from anywhere, or join another table.
+
+ONE PLACE RULE (closed decision, owner, 2026-11-24, 0105): a customer has at most one open join anywhere, at any
+business. join_reservation takes the business lock, then the customer's own row FOR UPDATE, then the bill, so two
+scans by one account at the same moment run one after the other and the second ends the first's join (LEAVING RULE).
+The table holds it too: UNIQUE (id_customer) WHERE NOT is_discharged on join_table (DATABASE IS THE GATE RULE).
+Why: the old rule was per business, and join_reservation only ended the joins it could already see. Example: Sara
+scans Riva's table 5 on her phone and Adam's table 2 on her tablet in the same second; both joins stayed open and she
+could order at both.
   Hybrid: join_table is cloud only, so "Leave table" needs internet on the customer's phone,
   like joining does.
 

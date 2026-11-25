@@ -341,7 +341,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [remove_contact](rpc/remove_contact.sql) — (cloud) the customer removes a saved phone (hard delete on the SOFT-DELETE RULE's list; orders keep their own copy)
 - [add_location](rpc/add_location.sql) — (cloud) the customer saves a delivery address for delivery orders
 - [remove_location](rpc/remove_location.sql) — (cloud) the customer removes a saved address (hard delete on the SOFT-DELETE RULE's list; orders keep their own copy)
-- [join_reservation](rpc/join_reservation.sql) — (cloud) a customer joins a bill by scanning its QR code (HOW A CUSTOMER JOINS A BILL)
+- [join_reservation](rpc/join_reservation.sql) — (cloud) a customer joins a bill by scanning its QR code (HOW A CUSTOMER JOINS A BILL); locks the customer's own row first, so one account is seated in one place only (ONE PLACE RULE)
 - [leave_table](rpc/leave_table.sql) — (cloud) the customer taps "Leave table": ends their own open join at this business (chats deleted, open wish expired)
 - [checkout_order](rpc/checkout_order.sql) — (cloud) a customer places an order (CHECKOUT RULE): every line of the checkout in one call, sharing one order_group the function makes
 - [cancel_pending_order](rpc/cancel_pending_order.sql) — (cloud) the customer cancels their order while it still waits for staff: every line of that checkout together, in one statement
@@ -599,3 +599,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0102_delete_account_waits_for_closed_bill](migrations/0102_delete_account_waits_for_closed_bill.sql) — cloud: account deletion waits until every order's bill is closed; the erase lists use the same meaning (CUSTOMER ACCOUNT DELETION RULE)
 - [0103_gifter_leaving_reopens_gift](migrations/0103_gifter_leaving_reopens_gift.sql) — cloud: a gifter who leaves a table gives back the gifts staff have not approved yet (GIFT WISH RULE, LEAVING RULE)
 - [0104_costs_read_needs_permission](migrations/0104_costs_read_needs_permission.sql) — both: logins no longer read cost and profit columns from batches, order lines and bills, product_prep needs view_reports or manage_menu; read_costs for the owner and those permissions (COST READ RULE)
+- [0105_one_place_at_a_time](migrations/0105_one_place_at_a_time.sql) — cloud: a customer has one open join anywhere: join_reservation locks the customer first, and the join table refuses a second one; extra open joins ended first (ONE PLACE RULE)
