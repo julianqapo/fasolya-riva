@@ -122,7 +122,7 @@ SELECT is(atk.run(atk.staff(901, 5003), 'SELECT password_hash FROM public.staff'
 SELECT is(atk.run(atk.owner(901), 'SELECT * FROM public.staff'), '42501', 'C17 select=* on staff includes password_hash: refused');
 
 -- C18 (0049, 0050): OWNER EMAIL CHANGE RULE. Business 901's owner email is owner901@atk.test. A request needs the owner's
--- own Supabase login with the password typed again in the last 10 minutes; Supabase checks the code from the new inbox
+-- own Supabase login made in the last 10 minutes (password or email code); Supabase checks the code from the new inbox
 -- and gives the screen a login for the new email, which confirms. Then business.email changes and old-email logins stop.
 CREATE FUNCTION pg_temp.fresh(p_b bigint, p_email text, p_age interval DEFAULT '0') RETURNS jsonb LANGUAGE sql AS
   $f$ SELECT atk.owner(p_b) || jsonb_build_object('email', p_email,

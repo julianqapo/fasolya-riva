@@ -8,7 +8,7 @@
 -- OUTPUT:    {...}
 -- TABLES:    business_sync, business (update), log (insert)
 -- LOCKS:     the business lock (fn_staff_login), then the rows
--- CHECKS:    owner only, from the owner's email login with the password typed again in the last 10 minutes
+-- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (password or email code)
 --            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); a switch to hybrid in progress (INVALID_VALUE)
 -- RECORD:    a Log row (0048)
 -- CALLED BY: settings (owner)

@@ -9,7 +9,7 @@
 -- OUTPUT:    {...}
 -- TABLES:    business_sync (update), business (read), log (insert, cloud mode)
 -- LOCKS:     the business lock (fn_staff_login), then the rows
--- CHECKS:    owner only, from the owner's email login with the password typed again in the last 10 minutes
+-- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (password or email code)
 --            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); a server id (INVALID_VALUE)
 -- RECORD:    a Log row with the old and new server in cloud mode; business_sync.server_approved_at always (0048: a
 --            hybrid business's Log on the cloud is read-only)

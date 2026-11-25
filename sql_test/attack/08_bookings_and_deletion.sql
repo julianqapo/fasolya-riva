@@ -132,7 +132,7 @@ SELECT is((SELECT name || '/' || id_customer::text || '/' || is_deleted FROM pub
   'Customer c1/' || atk.c(1)::text || '/false', 'L07 the business still knows who it was (name, link, row kept)');
 SELECT is((SELECT name FROM public.customer WHERE id = atk.c(1)), NULL, 'L07 the account itself is erased');
 
--- L10 (0079, 0080, ONE LOGIN TWO APPS RULE): one email and password open both apps; the app decides the role. Example:
+-- L10 (0079, 0080, ONE LOGIN TWO APPS RULE): one email login opens both apps; the app decides the role. Example:
 -- Omar owns the restaurant 901 and orders at another place with the same login in the customer app.
 SELECT atk.owner_email(901) || '{"sub":"00000000-0000-4000-8000-0000000000e1"}' AS omar \gset
 SELECT atk.allowed(:'omar', $$SELECT public.register_customer('Omar', 'omar')$$, 'L10 allowed: the owner''s email login creates its customer account');

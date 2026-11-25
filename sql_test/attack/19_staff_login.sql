@@ -90,17 +90,22 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p 
             AND p.prosrc !~ 'fn_check_password\('), NULL,
   'S06 GUARD every function that saves a password hash checks the password first');
 
--- S07: OWNER REAUTH RULE: the four dangerous owner actions refuse the owner's POS login and an old email login
+-- S07: OWNER REAUTH RULE: the four dangerous owner actions refuse the owner's POS login and an old email login, made
+-- with the password or with an email code (0093), and a token whose only time is a refresh
 SELECT atk.refused(c, f, 'REAUTH_NEEDED', 'S07 ' || l || ': ' || f)
-  FROM unnest(ARRAY[atk.owner(902), atk.owner_email(902, '11 minutes'), atk.owner(902) || '{"amr":[{"method":"otp","timestamp":9999999999}]}'::jsonb])
+  FROM unnest(ARRAY[atk.owner(902), atk.owner_email(902, '11 minutes'), atk.owner_email(902, '11 minutes', 'otp'),
+                    atk.owner_email(902, '0', 'token_refresh')])
          WITH ORDINALITY x(c, i)
-       CROSS JOIN LATERAL (SELECT (ARRAY['the POS login', 'an email login 11 minutes old', 'a code login, not the password'])[x.i] AS l) y,
+       CROSS JOIN LATERAL (SELECT (ARRAY['the POS login', 'a password login 11 minutes old', 'an email-code login 11 minutes old',
+                                         'only a token refresh'])[x.i] AS l) y,
        unnest(ARRAY['SELECT public.close_business()', 'SELECT public.approve_local_server(gen_random_uuid())',
                     $$SELECT public.request_mode_switch('hybrid')$$, 'SELECT public.go_back_to_cloud()']) f;
 SELECT atk.refused(atk.staff(902, 5003) || '{"email":"owner902@atk.test","amr":[{"method":"password","timestamp":9999999999}]}',
   'SELECT public.close_business()', 'NO_PERMISSION', 'S07 staff with every permission and a fresh password time are still not the owner');
 SELECT atk.refused(atk.owner_email(902) || '{"email":"old@atk.test"}', 'SELECT public.close_business()', 'LOGIN_AGAIN', 'S07 an email login with the old email');
 SELECT atk.allowed(atk.owner_email(902, '9 minutes'), 'SELECT public.approve_local_server(gen_random_uuid())', 'S07 allowed: the owner typed the password 9 minutes ago');
+SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), 'SELECT public.approve_local_server(gen_random_uuid())',
+  'S07 allowed: the owner logged in with an email code 9 minutes ago (0093; refused before)');
 
 -- S08 GUARD: every owner-only function calls fn_owner_reauth, or is listed here with its reason, so a new dangerous
 -- owner action cannot skip it.

@@ -10,7 +10,7 @@
 -- LOCKS:     the business lock and the owner's staff row (fn_staff_login); the open request (one UPDATE); the
 --            one-open-request UNIQUE index for "only one"
 -- CHECKS:    owner only, from the owner's own Supabase login whose email is still business.email (LOGIN_AGAIN, in
---            fn_staff_login); the password typed again in the last 10 minutes (REAUTH_NEEDED: the token's amr time, OWNER REAUTH RULE);
+--            fn_staff_login); a fresh email login, password or email code, in the last 10 minutes (REAUTH_NEEDED: the token's amr time, OWNER REAUTH RULE);
 --            a valid email, not the current one (INVALID_VALUE), not another business's (EMAIL_TAKEN)
 -- CALLED BY: settings (owner), "Change email"
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -28,7 +28,7 @@ DECLARE l record; v_prev jsonb; v_id bigint; v_email text := pg_catalog.lower(pg
   v_exp timestamptz;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
-  -- the owner's own Supabase login with the password typed again just now (a POS login has no amr): someone holding
+  -- the owner's own Supabase login made just now (password or email code) (a POS login has no amr): someone holding
   -- an unlocked phone cannot change the email (OWNER REAUTH RULE)
   PERFORM public.fn_owner_reauth();
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'request_email_change', pg_catalog.jsonb_build_object('e', pg_catalog.md5(v_email)));

@@ -2,15 +2,16 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   OWNER REAUTH RULE: the owner's most dangerous actions on the cloud (closing the business, pairing a server,
---            switching modes, changing the owner's email) need the owner's own Supabase login with the password typed
---            again in the last 10 minutes. A POS login (staff app username and password, reachable from the internet)
+--            switching modes, changing the owner's email) need the owner's own Supabase login made in the last 10
+--            minutes, with the password or with a code sent to the email (owner's choice of login, 2026-11-24). A POS login (staff app username and password, reachable from the internet)
 --            and a phone left unlocked with an old session are both refused. One place, so the four can never differ.
 -- INPUTS:    none (reads the login)
 -- OUTPUT:    nothing; raises when the login is not a fresh owner login
 -- TABLES:    none
 -- LOCKS:     none (reads only the login)
--- CHECKS:    a Supabase login (auth.uid()) whose token says the password was typed in the last 10 minutes (amr
---            method 'password'). A POS token has no amr: the login servers never add one (REAUTH_NEEDED)
+-- CHECKS:    a Supabase login (auth.uid()) whose token says the password was typed, or an email code was entered, in
+--            the last 10 minutes (amr method 'password' or 'otp'; a refreshed token keeps the old time). A POS token has
+--            no amr: the login servers never add one (REAUTH_NEEDED)
 -- CALLED BY: approve_local_server, close_business, request_mode_switch, go_back_to_cloud, request_email_change, each
 --            right after fn_staff_login(NULL, true)
 -- ACCESS:    internal, never granted. SET search_path = ''.
@@ -25,9 +26,9 @@ DECLARE v_auth_at double precision;
 BEGIN
   SELECT pg_catalog.max((a ->> 'timestamp')::double precision) INTO v_auth_at
     FROM pg_catalog.jsonb_array_elements(CASE WHEN pg_catalog.jsonb_typeof(auth.jwt() -> 'amr') = 'array' THEN auth.jwt() -> 'amr' ELSE '[]'::jsonb END) a
-   WHERE a ->> 'method' = 'password';
+   WHERE a ->> 'method' IN ('password', 'otp');
   IF auth.uid() IS NULL OR v_auth_at IS NULL OR pg_catalog.to_timestamp(v_auth_at) < pg_catalog.now() - interval '10 minutes' THEN
-    PERFORM public.fn_raise('REAUTH_NEEDED', 'log in with your email and type your password again first', 'staff', NULL);
+    PERFORM public.fn_raise('REAUTH_NEEDED', 'log in again with your email (password or email code) first', 'staff', NULL);
   END IF;
 END
 $$;

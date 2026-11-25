@@ -385,7 +385,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [check_staff_password](rpc/check_staff_password.sql) — the one staff and owner POS login check, called by the login servers as fasolya_login; blocks a guessing address, never the person elsewhere (LOGIN TRY LIMIT RULE)
 - [fn_check_password](rpc/fn_check_password.sql) — refuses a weak new password: 8+ characters, a letter in any language, a number, a special character (STAFF PASSWORD RULE)
 - [fn_staff_token_stale](rpc/fn_staff_token_stale.sql) — a POS token from before the last login change, or without a 12-hour lifetime, is refused (STAFF TOKEN RULE)
-- [fn_owner_reauth](rpc/fn_owner_reauth.sql) — (cloud) the owner's email login with the password typed in the last 10 minutes, for the actions that cannot be undone (OWNER REAUTH RULE)
+- [fn_owner_reauth](rpc/fn_owner_reauth.sql) — (cloud) the owner's email login made in the last 10 minutes, with the password or an email code, for the actions that cannot be undone (OWNER REAUTH RULE)
 - [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business (MISSED NIGHT RULE)
 - [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order)
 - [get_sync_position](rpc/get_sync_position.sql) — (cloud) the active local server reads the highest queue row the cloud has applied (SYNC POSITION RULE)
@@ -582,3 +582,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0090_return_share_of_the_net](migrations/0090_return_share_of_the_net.sql) — both: a supplier return comes off the invoice as the change in one rounding of the net units returned, so returns in parts add up to the paper total (BATCH TOTAL RULE)
 - [0091_undo_waste_and_lock_the_product](migrations/0091_undo_waste_and_lock_the_product.sql) — both: a wasted or broken line's damage can be undone (the line stays cancelled); every stock change locks the product before its batches so two sales cannot abort each other
 - [0092_open_bill_return_gives_no_money](migrations/0092_open_bill_return_gives_no_money.sql) — both: return_items gives money back only when the bill is already closed; on an open bill reservation.paid stays and close_bill settles it (OPEN BILL RULE)
+- [0093_owner_reauth_accepts_email_code](migrations/0093_owner_reauth_accepts_email_code.sql) — cloud: the owner's dangerous actions accept a fresh email login made with the password or with an email code (OWNER REAUTH RULE)
