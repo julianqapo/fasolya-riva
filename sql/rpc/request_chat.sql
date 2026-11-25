@@ -6,7 +6,9 @@
 -- INPUTS:    the business; the other person's join number
 -- OUTPUT:    {"id": the chat}
 -- TABLES:    customer (lock), join_table, customer_block, customer_chat (read, insert)
--- LOCKS:     both customer rows FOR UPDATE, smaller id first (the same as block_customer); the one-chat-per-pair UNIQUE rule
+-- LOCKS:     both customer rows FOR UPDATE, smaller id first (the same as block_customer), BEFORE either seat is read
+--            (0109): leave_table and join_reservation hold the leaver's row, a bill close holds this business lock, so a
+--            person leaving at the same second is seen as gone (NOT_FOUND), never asked; the one-chat-per-pair UNIQUE rule
 -- CHECKS:    a restaurant (CHAT_UNAVAILABLE); seated here (NOT_SEATED); the person is here, open, with a nickname (NOT_FOUND); no block either way (CHAT_UNAVAILABLE);
 --            no chat between them here yet, declined included (CHAT_EXISTS)
 -- CALLED BY: the customer app
@@ -28,6 +30,10 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.fn_raise('CHAT_UNAVAILABLE', 'chat is only at restaurants', 'business', p_id_business); END IF;
 
   PERFORM public.fn_block_on_lockdown(p_id_business);
+  -- LOCK BEFORE READ (0109): both people's rows first, smaller id first, then their seats are read. Every way a seat ends
+  -- holds one of these rows or this business lock, so a person who leaves at the same second is seen as gone.
+  SELECT id_customer INTO v_other FROM public.join_table WHERE id_business = p_id_business AND id = p_id_join_table;
+  PERFORM 1 FROM public.customer WHERE id IN (v_me, v_other) ORDER BY id FOR UPDATE;
   SELECT j.id, j.id_reservation INTO v_join, v_bill FROM public.join_table j
     JOIN public.reservation r ON r.id_business = j.id_business AND r.id = j.id_reservation AND NOT r.is_discharged
    WHERE j.id_business = p_id_business AND j.id_customer = v_me AND NOT j.is_discharged;
@@ -38,7 +44,6 @@ BEGIN
     JOIN public.customer c ON c.id = j.id_customer AND NOT c.is_deleted AND c.nickname IS NOT NULL
    WHERE j.id_business = p_id_business AND j.id = p_id_join_table AND NOT j.is_discharged AND j.id_customer <> v_me;
   IF v_other IS NULL THEN PERFORM public.fn_raise('NOT_FOUND', 'this person is not here', 'join_table', p_id_join_table); END IF;
-  PERFORM 1 FROM public.customer WHERE id IN (v_me, v_other) ORDER BY id FOR UPDATE;
   IF EXISTS (SELECT 1 FROM public.customer_block b WHERE (b.id_customer_blocker = v_me AND b.id_customer_blocked = v_other)
                                                   OR (b.id_customer_blocker = v_other AND b.id_customer_blocked = v_me)) THEN
     PERFORM public.fn_raise('CHAT_UNAVAILABLE', 'this person isn''t available for chat', 'join_table', p_id_join_table);

@@ -514,7 +514,7 @@ WRITE-FLOW RULE:
       → business_supplier_summary → business_summary (the row's own currency first,
         the base-currency row last).
     An app customer's own Customer row (cloud) comes right after the business lock and before any bill:
-    join_reservation, request_chat, block_customer and delete_customer_account lock it first (ONE PLACE RULE,
+    join_reservation, request_chat, block_customer, delete_customer_account and leave_table (0109) lock it first (ONE PLACE RULE,
     0105); no function holds a bill while it waits for a Customer row.
     The bill comes before the customer (closed decision): whatever is done to a bill locks the
     bill first, so nothing can be added to it or paid on it meanwhile; a debt on it, or a debt
@@ -535,7 +535,8 @@ WRITE-FLOW RULE:
         fn_current_rate; only set_exchange_rate takes it FOR UPDATE, and that change takes
         no other lock.
       - customer chat (cloud only): request_chat and block_customer lock the two Customer
-        rows, smaller id first, and nothing else.
+        rows, smaller id first, and nothing else; request_chat reads the two seats only after
+        (0109).
       - the caller's own Staff row (STAFF STILL ACTIVE RULE): every staff action reads it FOR
         SHARE first, right after the business lock; only suspending or removing that staff
         member takes it FOR UPDATE.
@@ -2261,6 +2262,13 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      locks, so a request and a block between the same two people never pass at the same
      moment (otherwise the request reads "not blocked" and creates a chat right after the
      block was saved).
+     The two seats are read only AFTER those locks (0109). Every way a seat ends holds the
+     person's Customer row (leave_table, join_reservation, delete_customer_account) or the
+     business lock (a bill close), so a person who leaves at the same second is seen as gone
+     (NOT_FOUND). Why: a chat with someone who has left is never deleted until the other one
+     leaves too. Example: Sara taps "Chat" on Omar as Omar taps "Leave table"; Sara's request
+     saw Omar seated, Omar's leave deleted his chats (none yet), then Sara's chat was saved.
+     (Replaced, 0109: the seats were read first and the rows locked after.)
   3. ANSWER — the receiver accepts (status 'accepted') or declines (status 'declined').
      Only after 'accepted' can either of them send a message.
   4. MESSAGES — send_chat_message(p_id_customer_chat, p_body): only a participant, only on an

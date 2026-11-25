@@ -122,5 +122,20 @@ race "two sends with the same items in opposite order: both saved, no deadlock" 
   "$R($ALL902, 'SELECT public.send_order(gen_random_uuid(), $B14, ''[{\"id_product\":5001,\"quantity\":1,\"note\":\"race14\"},{\"id_product\":5000,\"quantity\":1,\"note\":\"race14\"}]'')')" \
   "SELECT count(*) = 4 AND atk.drift() = '' FROM public.reservation_order WHERE id_business = 902 AND id_reservation = $B14 AND note = 'race14' AND parent_order_id IS NULL"
 
+# 15. Sara asks Omar to chat while Omar taps "Leave table" at the same second (CUSTOMER CHAT RULE, LOCK BEFORE READ RULE,
+#     0109): no chat is left with someone who has left. Failed before 0109: request_chat checked Omar's seat before any lock
+#     and leave_table took no lock Sara's request waited for, so the chat was saved after Omar's leave had deleted his chats.
+O15=dddddddd-0000-4000-8000-0000000000b1; S15=dddddddd-0000-4000-8000-0000000000b2
+"${P[@]}" -c "SELECT atk.val(atk.cust('$O15'), \$\$SELECT public.register_customer('Omar R', 'omarr')\$\$)" >/dev/null
+"${P[@]}" -c "SELECT atk.val(atk.cust('$S15'), \$\$SELECT public.register_customer('Sara R', 'sarar')\$\$)" >/dev/null
+B15=$("${P[@]}" -c "SELECT atk.val($ALL901, \$\$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')\$\$) ->> 'id_reservation'")
+T15=$("${P[@]}" -c "SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = $B15")
+J15=$("${P[@]}" -c "SELECT atk.val(atk.cust('$O15'), 'SELECT public.join_reservation(901, $B15, ''$T15'')') ->> 'id_join_table'")
+"${P[@]}" -c "SELECT atk.val(atk.cust('$S15'), 'SELECT public.join_reservation(901, $B15, ''$T15'')')" >/dev/null
+race "a chat asked while the other person leaves: no chat left with someone who left" \
+  "$R(atk.cust('$O15'), 'SELECT public.leave_table(901)')" \
+  "$R(atk.cust('$S15'), 'SELECT public.request_chat(901, $J15)')" \
+  "SELECT NOT EXISTS (SELECT 1 FROM public.customer_chat WHERE id_business = 901 AND '$O15' IN (id_customer_requester, id_customer_receiver))"
+
 echo "Concurrency: $n races, $fail failed."
 [[ $fail -eq 0 ]]
