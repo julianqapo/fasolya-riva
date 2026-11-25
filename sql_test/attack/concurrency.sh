@@ -166,5 +166,15 @@ race "a bill closes while one of its people scans at another business: both done
   "SELECT (SELECT is_discharged FROM public.reservation WHERE id_business = 901 AND id = $B16)
       AND EXISTS (SELECT 1 FROM public.join_table WHERE id_business = 904 AND id_customer = '$S16' AND NOT is_discharged)"
 
+# 17. two payments of one business confirmed at the same second (SUBSCRIPTION RULE, LOCK BEFORE READ RULE, 0114): two months
+#     one after the other, the paid time 2 months later; never both starting from the same old end (one month lost).
+#     Called as the database owner: the race is about the locks, not who may call (attack/23_subscription.sql, S05).
+U17=$("${P[@]}" -c "SELECT subscribed_until FROM public.business WHERE id = 903")
+PAY17="public.record_subscription_payment(903, sp.id, %L, sp.fee, sp.currency_code)::text FROM public.subscription_plan sp WHERE sp.is_default"
+race "two payments at the same second: two months in a row" \
+  "(SELECT ${PAY17//%L/'race_17_a'})" "(SELECT ${PAY17//%L/'race_17_b'})" \
+  "SELECT (SELECT subscribed_until FROM public.business WHERE id = 903) = '$U17'::timestamptz + interval '1 month' + interval '1 month'
+      AND (SELECT count(*) FROM public.business_subscription WHERE id_business = 903 AND payment_ref LIKE 'race_17_%') = 2"
+
 echo "Concurrency: $n races, $fail failed."
 [[ $fail -eq 0 ]]

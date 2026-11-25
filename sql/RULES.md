@@ -236,7 +236,7 @@ WRITE-FLOW RULE:
     1. Every table that belongs to a business has an id_business column. The ONE list of
        tables without one (scripts/check-consistency.py reads the next line and refuses any
        other sql/tables/ file that has no id_business column):
-         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription, login_attempt
+         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription, login_attempt, subscription_plan
        business_type and access_list are fixed lists shared by every business; Business is
        the business itself; the four customer tables belong to the customer's own account,
        not to a business; schema_migration is the server's own list of migrations it ran;
@@ -1530,6 +1530,55 @@ CLOSED BUSINESS RULE (closed decision): a business is never deleted; it is CLOSE
   payments behind them stay, and on a hybrid business the still-running local server would
   keep pushing rows to a business that no longer exists.
 
+SUBSCRIPTION RULE (closed decision, owner, 2026-11-25; 0113, 0114): each business pays a monthly fee to use the cloud,
+after one free month. The local version (a hybrid business's shop PC) is free and always works fully.
+  1. MONTHS. business_subscription has one row per month: the free month, made by register_business, then one row per
+     payment, made only by record_subscription_payment, which the billing Edge Function calls after the payment provider
+     confirms a payment (provider not chosen yet, probably Stripe). The table sets each month's dates itself
+     (trg_business_subscription_period): paid before the paid time ends → the month starts where it ends; paid after
+     → it starts now. A month is one calendar month: Postgres counts 31 Jan + 1 month = 28 Feb, and the next month counts
+     from 28 Feb, so a business that starts on the 31st renews on the 28th from then on (it loses a few days once, then
+     never again: owner's decision, simpler than keeping a renewal day). The months are append-only receipts; each
+     copies the plan and the price it was paid at, so it is also the price history (no separate history table).
+     The end of the newest month is copied to business.subscribed_until (trg_business_subscription_apply; held by
+     trg_business_subscribed_until_guard), which every check reads. One payment id buys one month: the same "paid"
+     message sent twice returns the first month (UNIQUE payment_ref). A payment whose amount or currency is not exactly
+     the plan's price buys nothing (PAYMENT_MISMATCH).
+     Why the fee is checked in the function and not taken from the provider: the provider's message says what was
+     charged; if our checkout were ever built with a wrong price, a month would be sold for 1 dinar.
+  2. PLANS. subscription_plan is read only (a plan or price changes only by a migration). One plan today, 'regular'.
+     Every month names its plan, so a later feature limit is one check in fn_require_subscription (the plan of the
+     business's current month), with nothing to change in old rows.
+  3. UNPAID (business.subscribed_until is NULL or past). On the cloud, only what STARTS something new is refused, with
+     SUBSCRIPTION_EXPIRED:
+       - a new bill or booking; a new supplier, supplier invoice or product (staff, any mode on the cloud);
+       - online orders: a customer's checkout and gift wish, and staff approving an app order (approve_online_order_cloud);
+       - customers' requests: joining a table, asking for a chat;
+       - sync: apply_sync_batch refuses the push of an unpaid hybrid business. Nothing is lost: the rows wait in the
+         shop's sync_queue and are sent, in order, once the business pays. The local server program then waits and tries
+         about once an hour, not every 30 seconds, and shows the owner "Cloud backup paused since <date>: subscribe to
+         back up your data". An unpaid business has no cloud backup: a shop PC that dies loses what it made since then
+         (owner's decision, 2026-11-25).
+     Each is held by the table itself (trg_<table>_subscription on reservation, booking, supplier, invoice, product,
+     reservation_order_pending, join_table, customer_chat → fn_require_subscription_row → fn_require_subscription), so a
+     future function cannot forget it (DATABASE IS THE GATE RULE). Everything else keeps working, also on the cloud: what
+     is already open is finished (more dishes on an open bill, a cancelled dish, payments, closing, printing, order
+     statuses, an invoice's payments), settings, reading, logging in, paying the subscription, switching to hybrid,
+     approving a new local server, the certificate of the local address, closing the business, customers leaving a table,
+     answering a debt, cancelling their own order and deleting their account, and the nightly reconciliation.
+     Example: Riva's paid time ends at 21:00 on Friday with 10 tables open on restaurant.fasolya.com: those 10 are served,
+     paid and closed as usual; at 21:05 "New table" is refused. Her customers' app shows "not taking orders right now"
+     (get_business: takes_orders = false).
+     Why no grace days: the owner's decision (the time ends when it ends); the reminders below warn before.
+  4. LOCAL SERVER: fn_require_subscription does nothing there (app.origin = 'local'), and business.subscribed_until stays
+     NULL and is never read. The shop PC never asks the cloud whether it may sell. Why: the local version is free.
+  5. REMINDERS: the owner gets a push 7, 3 and 1 days before business.subscribed_until (CLAUDE.md section 8), sent by the
+     cloud's push sender, which reads that one column. How it avoids sending one twice is settled when push is built.
+  6. WHERE A NEW TABLE STANDS: the guard test S20 (sql_test/attack/23_subscription.sql) lists every table that does not
+     refuse an unpaid business's new rows, with its reason; a new table fails it until it is given the trigger or listed.
+  Open: a refunded payment cannot end its month yet (pending-issues.md); the real price is a placeholder until the owner
+  gives it (pending-issues.md).
+
 SLUG RULE (closed decision): the database itself checks every organization_slug, not only the
 sign-up screen.
   CHECK (organization_slug ~ '^[a-z][a-z0-9-]{1,38}[a-z0-9]$')
@@ -2624,7 +2673,10 @@ ERROR LAYERS RULE (closed decision):
   trg_business_lock_type),
   STATUS_NOT_ALLOWED (set_order_status asked for 'preparing' or 'cancelled', which only the
   approval and cancel_online_order set),
-  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), BOOKING_NOT_PENDING and BOOKING_BILL_OPEN (a booking
+  BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), SUBSCRIPTION_EXPIRED (on the cloud, a new bill, booking,
+  supplier, invoice, product, online order, customer request or sync push of a business with no paid time left),
+  SUBSCRIPTION_LOCKED (business.subscribed_until changed without a month row) and PAYMENT_MISMATCH (a payment whose amount or
+  currency is not the plan's price), all SUBSCRIPTION RULE, BOOKING_NOT_PENDING and BOOKING_BILL_OPEN (a booking
   that is no longer pending changed, or cancelled with its deposit bill open), PLACE_NUMBER_TAKEN (create_place, update_place: another place in use has the same
   number and label, PLACE NUMBER RULE in sql/tables/place.sql), PLACE_TAKEN and PLACE_UNAVAILABLE (a place
   with an open bill closed, or a bill on a place that is not available), CUSTOMER_HAS_DEBT (removing a customer who

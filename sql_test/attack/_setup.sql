@@ -156,6 +156,12 @@ BEGIN
     INSERT INTO public.business (id, organization_slug, email, name, id_business_type, timezone, sync_type)
     VALUES (b, (ARRAY['atk-rest', 'atk-clinic', 'atk-shop', 'atk-hotel'])[b - 900], 'owner' || b || '@atk.test',
             'Attack ' || b, t, 'Asia/Baghdad', 'cloud');
+    -- SUBSCRIPTION RULE (0114): on the cloud a business needs paid time to add bills, products, suppliers, invoices and
+    -- bookings; give it its free month, as register_business does (the table exists only on the cloud)
+    IF pg_catalog.to_regclass('public.business_subscription') IS NOT NULL THEN
+      EXECUTE 'INSERT INTO public.business_subscription (id_business, id_subscription_plan, fee, currency_code, starts_at, expire_at)
+               SELECT $1, id, 0, currency_code, now(), now() FROM public.subscription_plan WHERE is_default' USING b;
+    END IF;
     INSERT INTO public.currency (id, id_business, code, symbol, decimal_places, is_base) VALUES (5000, b, 'IQD', 'IQD', 0, true);
     INSERT INTO public.currency (id, id_business, code, symbol, decimal_places) VALUES (5001, b, 'USD', '$', 2);
     INSERT INTO public.exchange_rate (id_business, id_currency_from, id_currency_to, rate) VALUES (b, 5001, 5000, 1310);

@@ -7,6 +7,7 @@
 -- -sync_type
 -- -timezone
 -- -closed_at
+-- -subscribed_until
 -- -created_at
 --
 -- EXISTS ON:     both, not synced
@@ -60,6 +61,14 @@
 --     "Today" for this business is always fn_business_today, never CURRENT_DATE (TIME RULE).
 --   -closed_at (timestamptz, nullable. NULL = open. Set once, when the owner closes the business
 --               (CLOSED BUSINESS RULE below); never set back to NULL by the app.)
+--   -subscribed_until (timestamptz, nullable. Cloud: the end of the business's latest month in business_subscription
+--               (the free month, then each payment), a cache written only by trg_business_subscription_apply and held
+--               by trg_business_subscribed_until_guard (SUBSCRIPTION RULE, 0113/0114). Later than now = the business
+--               may use the cloud; NULL or past = unpaid: no new bills, bookings, suppliers, invoices or products on
+--               the cloud, no online orders or customer requests, no sync (fn_require_subscription, apply_sync_batch).
+--               Local server: always NULL and never read; the local version is free.
+--               Why here and not only in business_subscription: the write gate is one function on both servers, and a
+--               function on both never reads a cloud-only table.)
 --   -created_at (timestamptz, NOT NULL, default now(). When the business signed up.)
 --     Why: "today" must be the business's own day. CURRENT_DATE is the date where
 --     the SERVER is: the local PC in Baghdad is UTC+3 but Supabase runs on UTC.
@@ -71,10 +80,14 @@
 --   trg_business_create_invoice_counter  AFTER INSERT → triggers/fn_business_create_invoice_counter.sql
 --   trg_business_create_sync_state       AFTER INSERT → triggers/fn_business_create_sync_state.sql
 --   trg_business_lock_type               BEFORE UPDATE (type changes) → triggers/fn_business_lock_type.sql
+--   trg_business_subscribed_until_guard  BEFORE UPDATE (subscribed_until changes), cloud only
+--                                        → triggers/fn_business_subscribed_until_guard.sql
+--   trg_business_subscribed_until_insert BEFORE INSERT (subscribed_until set), cloud only → same function
 -- FUNCTIONS:
 --   rpc/register_business.sql (inserts it), rpc/close_business.sql (sets closed_at),
 --   rpc/confirm_email_change.sql (email), rpc/request_email_change.sql (reads email),
---   rpc/get_business.sql (customers read name, type, closed), fn_block_on_lockdown and every
+--   rpc/get_business.sql (customers read name, type, closed, takes orders), fn_require_subscription and
+--   apply_sync_batch (read subscribed_until), fn_block_on_lockdown and every
 --   staff function (read it), the SYNC BARRIER / switch functions (sync_type).
 -- RULES:
 --   UNIQUE (organization_slug), globally. Why: staff log in with it and it is a web address; two
@@ -119,6 +132,7 @@ CREATE TABLE public.business (
   sync_type         public.sync_type NOT NULL DEFAULT 'cloud',
   timezone          varchar(64)  NOT NULL,
   closed_at         timestamptz  NULL,
+  subscribed_until  timestamptz  NULL,   -- added by 0113 (SUBSCRIPTION RULE)
   created_at        timestamptz  NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT business_pkey PRIMARY KEY (id),
   CONSTRAINT business_organization_slug_key UNIQUE (organization_slug),

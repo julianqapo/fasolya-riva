@@ -90,6 +90,9 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        - staff_push_subscription, customer_push_subscription   (push is sent from the cloud,
                               CLAUDE.md section 8. Two tables: a customer row has no
                               id_business, and one table would need it empty.)
+       - subscription_plan, business_subscription   (what a business pays for the cloud and the
+                              months it paid; the payment provider talks only to the cloud,
+                              and the local version is free: SUBSCRIPTION RULE)
 
   4. LOCAL ONLY — created only on the local server:
        - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
@@ -207,7 +210,7 @@ says which ones it uses.
 - [schema_migration](tables/schema_migration.sql) — the migrations this server has run or recorded as not for it
 - [business_type](tables/business_type.sql) — the fixed list of business types (restaurant, hotel, retailer, clinic)
 - [access_list](tables/access_list.sql) — the fixed list of staff permissions, with their codes
-- [business](tables/business.sql) — one row per business: slug, owner email, type, mode, time zone, closed
+- [business](tables/business.sql) — one row per business: slug, owner email, type, mode, time zone, closed, paid until (subscribed_until)
 - [business_sync](tables/business_sync.sql) — a business's sync and mode-switch state on this server
 - [system_error_log](tables/system_error_log.sql) — the developer's error log (no login can read it)
 - [daily_job_run](tables/daily_job_run.sql) — the last day the nightly check ran for a business on this server
@@ -228,6 +231,8 @@ says which ones it uses.
 - [customer_block](tables/customer_block.sql) — who blocked whom from chat, in every restaurant
 - [staff_push_subscription](tables/staff_push_subscription.sql) — where to send push notifications to staff devices
 - [customer_push_subscription](tables/customer_push_subscription.sql) — where to send push notifications to customer devices
+- [subscription_plan](tables/subscription_plan.sql) — the plans a business can pay for on the cloud and their monthly price; read only, changed only by a migration (SUBSCRIPTION RULE)
+- [business_subscription](tables/business_subscription.sql) — one row per month a business may use the cloud: the free month, then one per payment; append-only receipts and price history (SUBSCRIPTION RULE)
 
 ### Local only
 
@@ -239,6 +244,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 
 - [fn_raise](rpc/fn_raise.sql) — raises a coded business error (DETAIL {code, table, id})
 - [fn_block_on_lockdown](rpc/fn_block_on_lockdown.sql) — the business lock, then refuses writes on a closed, locked or replaced business
+- [fn_require_subscription](rpc/fn_require_subscription.sql) — on the cloud, refuses with SUBSCRIPTION_EXPIRED when the business has no paid time left; does nothing on the local server (SUBSCRIPTION RULE)
 - [fn_staff_login](rpc/fn_staff_login.sql) — first step of every staff function: login, business lock, still active, permission
 - [fn_customer_login](rpc/fn_customer_login.sql) — first step of every customer function: the customer is auth.uid(); an owner's email login is a customer too, a POS or shop PC login never (ONE LOGIN TWO APPS RULE, 0079)
 - [fn_customer_uid](rpc/fn_customer_uid.sql) — the customer side's one login check: any Supabase login, never a POS staff login or the shop PC (ONE LOGIN TWO APPS RULE, 0081)
@@ -333,7 +339,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [approve_online_order](rpc/approve_online_order.sql) — puts one whole app order on one bill (internal; cloud function or the local server's program)
 - [fn_discharge_join_row](rpc/fn_discharge_join_row.sql) — (cloud) the ONE place a join ends (LEAVING RULE): marks it left, deletes every chat of this customer at this business for both people (messages first), expires their open gift wish nobody gifted yet, their app orders still waiting on that bill (0098), and gives back the gifts they made from it that staff have not approved (0103)
 - [fn_discharge_join_tables](rpc/fn_discharge_join_tables.sql) — (cloud) cleans the cloud-only rows of a bill the moment it is saved closed on the cloud, in both modes (BILL CLOSED CLEANUP RULE): ends every open join of it (fn_discharge_join_row), reopens wishes this bill had gifted but staff had not approved, expires wishes whose wisher's bill closed, and settles the app orders still waiting on it (BILL CLOSED, ORDERS WAITING): already on the bill → approved, otherwise → expired
-- [register_business](rpc/register_business.sql) — (cloud) sign-up (BUSINESS REGISTRATION RULE, CLOUD FIRST RULE): creates the business in cloud mode and its base currency in one transaction; triggers add the owner's staff row, the invoice counter, the sync row and the drawer row
+- [register_business](rpc/register_business.sql) — (cloud) sign-up (BUSINESS REGISTRATION RULE, CLOUD FIRST RULE): creates the business in cloud mode and its base currency in one transaction; triggers add the owner's staff row, the invoice counter, the sync row and the drawer row; and the free first month (SUBSCRIPTION RULE)
+- [record_subscription_payment](rpc/record_subscription_payment.sql) — (cloud) one confirmed payment = one month; called only by the billing Edge Function (role fasolya_billing); the same payment sent twice adds one month, a wrong amount none (SUBSCRIPTION RULE)
 - [custom_access_token_hook](rpc/custom_access_token_hook.sql) — (cloud) supabase's access token hook: before a login pass is issued, adds id_business and id_staff for the owner (business.email) only; staff log in through the server (0035)
 - [register_customer](rpc/register_customer.sql) — (cloud) creates the logged-in customer's account row (Customer.id = auth.uid()) after sign-up; a deleted account opens again empty (0082); calling it again changes nothing
 - [update_my_profile](rpc/update_my_profile.sql) — (cloud) the customer changes their own name, nickname, theme and light / dark mode
@@ -356,7 +363,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [unblock_customer](rpc/unblock_customer.sql) — (cloud) the blocker removes a block (hard delete on the SOFT-DELETE RULE's list)
 - [list_my_blocks](rpc/list_my_blocks.sql) — (cloud) the people the caller blocked, by nickname only, so they can unblock
 - [delete_customer_account](rpc/delete_customer_account.sql) — (cloud) the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE): personal data erased everywhere it is theirs, money history kept; keeps the login when it owns a business (delete_login, 0080)
-- [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type and whether it is closed
+- [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type, whether it is closed, and whether it takes orders now (SUBSCRIPTION RULE)
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and theme (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
@@ -364,7 +371,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [answer_debt](rpc/answer_debt.sql) — (cloud) the customer confirms or denies a debt; final; never changes the business's books (DEBT CONFIRMATION RULE); only the current account's (0082)
 - [list_my_orders](rpc/list_my_orders.sql) — (cloud) the customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway orders with their current step; only the current account's (0082)
 - [fn_server_login](rpc/fn_server_login.sql) — (cloud) the first line of every function a business's local server calls on the cloud: the login must be that business's sync account or printer server (login_kind 'sync' or 'server'), and its server id must be the business's one active local server (ONE ACTIVE SERVER RULE)
-- [approve_online_order_cloud](rpc/approve_online_order_cloud.sql) — (cloud) cloud mode: staff approve one whole app order in ONE transaction (WHO MAY CALL IT): lock this business's waiting rows of the order, put the approved ones on one bill (approve_online_order, with the rows' own values), mark them approved and the unticked ones rejected with their reason
+- [approve_online_order_cloud](rpc/approve_online_order_cloud.sql) — (cloud) cloud mode: staff approve one whole app order in ONE transaction (WHO MAY CALL IT): lock this business's waiting rows of the order, put the approved ones on one bill (approve_online_order, with the rows' own values), mark them approved and the unticked ones rejected with their reason; refused while the business has no paid time (SUBSCRIPTION RULE)
 - [set_pending_order_status](rpc/set_pending_order_status.sql) — (cloud) hybrid "Approval order" step 2, the APPROVAL CHECK and rejects: the business's own local server sets waiting app orders approved or rejected on the cloud, each ONLY IF it is still waiting, and learns what each row is now; hybrid businesses only (0078)
 - [read_bill_joins](rpc/read_bill_joins.sql) — (cloud) hybrid DEBT FROM JOIN RULE: the local server reads which app customers joined one of its bills, read only, before it puts a debt on an app customer
 - [list_deleted_customers](rpc/list_deleted_customers.sql) — (cloud) cUSTOMER ACCOUNT DELETION RULE step 2: the deleted customers who still have a finished delivery record at this business whose phone or address is not erased yet (read from the cloud's copy)
@@ -388,7 +395,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_staff_token_stale](rpc/fn_staff_token_stale.sql) — a POS token from before the last login change, or without a 12-hour lifetime, is refused (STAFF TOKEN RULE)
 - [fn_owner_reauth](rpc/fn_owner_reauth.sql) — (cloud) the owner's email login made in the last 10 minutes, with the password or an email code, for the actions that cannot be undone (OWNER REAUTH RULE)
 - [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business (MISSED NIGHT RULE)
-- [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order)
+- [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order); refused while the business has no paid time (SUBSCRIPTION RULE)
 - [get_sync_position](rpc/get_sync_position.sql) — (cloud) the active local server reads the highest queue row the cloud has applied (SYNC POSITION RULE)
 - [requeue_after_cloud_restore](rpc/requeue_after_cloud_restore.sql) — (local) after a cloud restore, sends again the sent rows the cloud lost; refuses when they were already deleted here (SYNC POSITION RULE)
 - [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows
@@ -466,7 +473,11 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_price](triggers/fn_reservation_order_pending_price.sql) — (cloud) keeps on each app order line the price its payer was shown: when ordered, or when a wish is gifted (SHOWN PRICE RULE)
 - [fn_answer_final](triggers/fn_answer_final.sql) — (cloud) a chat answer and a debt answer are final (DATABASE IS THE GATE RULE)
-- [fn_raise_immutable](triggers/fn_raise_immutable.sql) — Refuses every UPDATE and DELETE on the nine append-only tables
+- [fn_raise_immutable](triggers/fn_raise_immutable.sql) — Refuses every UPDATE and DELETE on the ten append-only tables (business_subscription on the cloud)
+- [fn_require_subscription_row](triggers/fn_require_subscription_row.sql) — on the cloud, a new bill, booking, supplier, invoice, product, app order, join or chat request only for a business with paid time left (SUBSCRIPTION RULE)
+- [fn_business_subscription_period](triggers/fn_business_subscription_period.sql) — (cloud) sets each new month's dates: from the end of the paid time while some is left, else from now; one calendar month
+- [fn_business_subscription_apply](triggers/fn_business_subscription_apply.sql) — (cloud) copies a new month's end into business.subscribed_until
+- [fn_business_subscribed_until_guard](triggers/fn_business_subscribed_until_guard.sql) — (cloud) business.subscribed_until always equals the end of the latest month (SUBSCRIPTION_LOCKED)
 - [fn_reservation_apply_line](triggers/fn_reservation_apply_line.sql) — Adds a new line to its bill's total, profit, final_total and final_profit, takes a cancelled line off again by exactly the same rounded amount, and fixes only the profit when correct_batch changes an active line's cost
 - [fn_reservation_block_delete](triggers/fn_reservation_block_delete.sql) — Refuses every hard DELETE on reservation (SOFT-DELETE RULE): bills, payments and reports point to these rows
 - [fn_reservation_block_orphan_children](triggers/fn_reservation_block_orphan_children.sql) — Second guard against deleting a bill (kept separate, so disabling one trigger does not disable both): refuses when any line or money row points to it
@@ -607,3 +618,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0110_bill_close_keeps_gift_gifter](migrations/0110_bill_close_keeps_gift_gifter.sql) — cloud: a bill closing keeps the gifter of a gift already on the gifter's bill: approved with its gifter, never expired or left with no gifter (GIFT WISH RULE)
 - [0111_bill_close_locks_its_people](migrations/0111_bill_close_locks_its_people.sql) — cloud: a bill close locks the accounts of everyone seated at it first, so it never deadlocks with a scan at another business (LOCK BEFORE READ RULE)
 - [0112_send_order_item_limit](migrations/0112_send_order_item_limit.sql) — both: send_order refuses more than 1,000 different items in one send, so one request cannot freeze the shop (INPUT SIZE RULE)
+- [0113_subscription_gate](migrations/0113_subscription_gate.sql) — both: business.subscribed_until, fn_require_subscription and the triggers on reservation, booking, supplier, invoice and product (SUBSCRIPTION RULE)
+- [0114_subscriptions](migrations/0114_subscriptions.sql) — cloud: subscription_plan (placeholder price), business_subscription, record_subscription_payment, the free month at sign-up and for every existing business, the triggers on app orders, joins and chat requests; unpaid sync pushes and approvals refused (SUBSCRIPTION RULE)

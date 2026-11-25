@@ -21,7 +21,7 @@ Every test runs on data of **two businesses that use the same ids** (`01_two_bus
 Other files: `20_stock_flow.sql` (invoices, batches, corrections), `40_corrections.sql` (MONEY BACK, returns,
 refunds, correcting a payment, expenses, tips, booking deposits), `50_cloud_customers.sql` (sign-up, QR join,
 checkout, approval, gift wishes, chat and blocks, account deletion), `60_nightly_jobs.sql` (full recount),
-`70_sync.sql` (pushes, retries, id collisions, forged rows, replaced server, the cloud's sync position; on the local
+`55_subscription.sql` (SUBSCRIPTION RULE: the free month at sign-up on the cloud; the local server needs no paid time), `70_sync.sql` (pushes, retries, id collisions, forged rows, replaced server, the cloud's sync position; on the local
 server: rows sent again after a cloud restore, SYNC POSITION RULE, and an app order approved only at the price shown,
 SHOWN PRICE RULE). `50` runs on the cloud only; `70` has a part for each server.
 
@@ -44,7 +44,7 @@ address blocked, the person elsewhere not), weak passwords (STAFF PASSWORD RULE)
 WebP only, 1 MB at most, its four policies (Supabase only: skipped on the local test database).
 `21_debt_confirmation.sql` the customer confirms or denies every debt on their account (DEBT CONFIRMATION RULE): who
 answers and reads, a no-app customer, a debt pushed from the shop's PC, a retry, a final answer, the books unchanged.
-`22_database_gate.sql` DATABASE IS THE GATE RULE: each table rule tried with a bad row written straight into the
+`23_subscription.sql` SUBSCRIPTION RULE: payments (one month each, a message sent twice, a wrong amount), only the billing role pays, the months append-only, an unpaid business refused by each function and by each table, what still works, an unpaid hybrid push, and the S20 guard that every table is guarded or listed. `22_database_gate.sql` DATABASE IS THE GATE RULE: each table rule tried with a bad row written straight into the
 table, past its function (overlapping bookings, look-alike supplier emails, and every rule added after the audit). Files 05–08 and 10 end with the nightly
-check's own finder (`atk.drift()`): no stored total may differ from its rows. `attack/concurrency.sh`: thirteen races between
+check's own finder (`atk.drift()`): no stored total may differ from its rows. `attack/concurrency.sh`: the races between
 two real sessions, on a copy of `fasolya_test` that it makes and drops. Needs pgTAP installed in the local Postgres.

@@ -4,12 +4,12 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   Sign-up (BUSINESS REGISTRATION RULE, CLOUD FIRST RULE): creates the business in cloud mode and its base currency
 --            in one transaction; triggers add the owner's staff row, the invoice counter, the sync row and the drawer
---            row. The email is the confirmed login's own; the business type is the address the page was opened on
+--            row; and the free first month on the default plan (SUBSCRIPTION RULE, 0114). The email is the confirmed login's own; the business type is the address the page was opened on
 --            (the request's Origin, <type>.fasolya.com), never an input. A forged Origin can only change the
 --            caller's own new business.
 -- INPUTS:    the business's name, link name (slug), time zone (IANA), and the base currency (code, symbol, decimals)
 -- OUTPUT:    {"id_business": id}
--- TABLES:    auth.users (read), business_type (read), business, currency (insert)
+-- TABLES:    auth.users (read), business_type (read), subscription_plan (read), business, currency, business_subscription (insert)
 -- LOCKS:     the UNIQUE slug and email rules
 -- CHECKS:    a logged-in, not-yet-owner login (NO_PERMISSION) with a confirmed email (EMAIL_NOT_VERIFIED);
 --            a known type address (INVALID_VALUE); a valid slug (INVALID_VALUE), free (SLUG_TAKEN); email not used
@@ -53,6 +53,9 @@ BEGIN
   VALUES (p_organization_slug, v_email, pg_catalog.btrim(p_name), v_type, p_timezone, 'cloud') RETURNING id INTO v_id;
   INSERT INTO public.currency (id_business, code, symbol, decimal_places, is_base)
   VALUES (v_id, p_base_code, p_base_symbol, p_base_decimal_places, true);
+  -- SUBSCRIPTION RULE: the free first month; its dates are set by the table (trg_business_subscription_period)
+  INSERT INTO public.business_subscription (id_business, id_subscription_plan, fee, currency_code, payment_ref, starts_at, expire_at)
+  SELECT v_id, sp.id, 0, sp.currency_code, NULL, pg_catalog.now(), pg_catalog.now() FROM public.subscription_plan sp WHERE sp.is_default;
   RETURN pg_catalog.jsonb_build_object('id_business', v_id);
 END
 $$;

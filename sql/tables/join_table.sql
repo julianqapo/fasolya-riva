@@ -25,7 +25,8 @@
 --     Type: boolean.
 --   created_at      (timestamptz)
 --   discharged_at   (timestamptz)
--- TRIGGERS:      none
+-- TRIGGERS:      trg_join_table_subscription  BEFORE INSERT → triggers/fn_require_subscription_row.sql: a customer joins a
+--                table only at a business with paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0114)
 -- FUNCTIONS:     rpc/join_reservation.sql, rpc/leave_table.sql, rpc/fn_discharge_join_row.sql,
 --                rpc/fn_discharge_join_tables.sql, rpc/read_bill_joins.sql
 -- RULES:

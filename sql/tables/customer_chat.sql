@@ -34,6 +34,8 @@
 --   -answered_at             (timestamptz, nullable. When the receiver accepted or declined.)
 -- TRIGGERS:      trg_customer_chat_answer_final  BEFORE UPDATE → triggers/fn_answer_final.sql: an answered request keeps
 --                its answer (DATABASE IS THE GATE RULE, 0069)
+--                trg_customer_chat_subscription  BEFORE INSERT → triggers/fn_require_subscription_row.sql: only for a business with
+--                paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0114)
 -- FUNCTIONS:     rpc/request_chat.sql, rpc/answer_chat.sql, rpc/send_chat_message.sql,
 --                rpc/block_customer.sql, rpc/fn_discharge_join_row.sql
 -- RULES:

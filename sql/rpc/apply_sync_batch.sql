@@ -16,12 +16,12 @@
 --            system_error_log (insert)
 -- LOCKS:     the business lock; the rows themselves by their upserts; the business_sync row by its update
 -- CHECKS:    a sync login (NO_PERMISSION); the active server (SERVER_REPLACED); hybrid
---            (SYNC_NOT_HYBRID); every row's business (SYNC_WRONG_BUSINESS); the table in group 1 (dropped, SYNC_TABLE_REFUSED)
+--            (SYNC_NOT_HYBRID); paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE); every row's business (SYNC_WRONG_BUSINESS); the table in group 1 (dropped, SYNC_TABLE_REFUSED)
 -- CALLED BY: the local server's sync worker
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted to authenticated; refuses every login that is not the business's active sync account. Owned by
 --            fasolya_sync_apply, which owns no other function (RPC ONLY RULE point 5): only it can make the triggers skip.
--- ERRORS:    NO_PERMISSION, SERVER_REPLACED, SYNC_NOT_HYBRID, SYNC_WRONG_BUSINESS, SYNC_ROW_FAILED (with the failing queue id)
+-- ERRORS:    NO_PERMISSION, SERVER_REPLACED, SYNC_NOT_HYBRID, SUBSCRIPTION_EXPIRED, SYNC_WRONG_BUSINESS, SYNC_ROW_FAILED (with the failing queue id)
 
 CREATE FUNCTION public.apply_sync_batch(p_rows jsonb)
 RETURNS jsonb
@@ -43,6 +43,11 @@ BEGIN
     PERFORM public.fn_raise('SERVER_REPLACED', 'this server is not the business''s active server', 'business_sync', v_biz);
   END IF;
   IF v_type <> 'hybrid' THEN PERFORM public.fn_raise('SYNC_NOT_HYBRID', 'the cloud is this business''s source of truth now', 'business', v_biz); END IF;
+  -- SUBSCRIPTION RULE (0114): no paid time, no sync. The rows stay in the shop's sync_queue and are sent, in order, once the
+  -- business pays (read here, not through fn_require_subscription: this function's owner owns no other function)
+  IF NOT EXISTS (SELECT 1 FROM public.business WHERE id = v_biz AND subscribed_until > pg_catalog.now()) THEN
+    PERFORM public.fn_raise('SUBSCRIPTION_EXPIRED', 'no paid time left: sync waits until the business subscribes', 'business', v_biz);
+  END IF;
   -- SYNC PUSH CHECK, once for the whole batch: the business of every row; rows for tables outside group 1 are dropped
   FOR x IN SELECT * FROM pg_catalog.jsonb_array_elements(COALESCE(p_rows, '[]')) LOOP
     IF (x -> 'payload' ->> 'id_business') IS DISTINCT FROM v_biz::text THEN

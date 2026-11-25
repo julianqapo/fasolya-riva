@@ -131,6 +131,8 @@
 -- TRIGGERS:      trg_reservation_order_pending_available  BEFORE INSERT → triggers/fn_reservation_order_pending_available.sql:
 --                only for a business that is not closed and a product the menu shows: active, not removed, in a menu section
 --                that is not removed (BUSINESS_CLOSED, PRODUCT_UNAVAILABLE; DATABASE IS THE GATE RULE, 0085)
+--                trg_reservation_order_pending_subscription  BEFORE INSERT → triggers/fn_require_subscription_row.sql: only for a business with
+--                paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0114)
 --                trg_reservation_order_pending_guard  BEFORE UPDATE → triggers/fn_reservation_order_pending_guard.sql: a
 --                final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE, 0069)
 --                trg_reservation_order_pending_price  BEFORE INSERT OR UPDATE → triggers/fn_reservation_order_pending_price.sql:

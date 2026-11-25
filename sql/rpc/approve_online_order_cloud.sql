@@ -8,12 +8,12 @@
 -- OUTPUT:    {"id_reservation": bill or null, "approved": […], "rejected": […]}
 -- TABLES:    reservation_order_pending (lock, update), and those of approve_online_order
 -- LOCKS:     business lock and staff row; the order's pending rows FOR UPDATE in id order
--- CHECKS:    permission 'online_orders'; the order is this business's and every line still waiting (ORDER_NOT_PENDING); a gift wish
+-- CHECKS:    permission 'online_orders'; paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE); the order is this business's and every line still waiting (ORDER_NOT_PENDING); a gift wish
 --            has a gifter (ORDER_NOT_PENDING); a reason for each rejected line (NOTE_REQUIRED)
 -- CALLED BY: online orders page (cloud mode)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, ORDER_NOT_PENDING, NOTE_REQUIRED, and those of approve_online_order
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, SUBSCRIPTION_EXPIRED, ORDER_NOT_PENDING, NOTE_REQUIRED, and those of approve_online_order
 
 CREATE FUNCTION public.approve_online_order_cloud(p_order_group uuid, p_rejected jsonb DEFAULT '[]')
 RETURNS jsonb
@@ -24,6 +24,7 @@ AS $$
 DECLARE l record; f public.reservation_order_pending%ROWTYPE; v_lines jsonb; v_res jsonb := '{}'::jsonb; v_rej bigint[]; v_n integer;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('online_orders');
+  PERFORM public.fn_require_subscription(l.o_id_business);   -- SUBSCRIPTION RULE: no online orders without paid time (0114)
   PERFORM 1 FROM public.reservation_order_pending WHERE id_business = l.o_id_business AND order_group = p_order_group ORDER BY id FOR UPDATE;
   GET DIAGNOSTICS v_n = ROW_COUNT;
   IF v_n = 0 OR EXISTS (SELECT 1 FROM public.reservation_order_pending WHERE id_business = l.o_id_business AND order_group = p_order_group

@@ -286,6 +286,20 @@ owner row, and her sign-up fails.
 - A local server is **optional**: it is only needed to use printers.
   Why: a business without printers can start with nothing to install.
 
+### Subscription (per business, sql/RULES.md: SUBSCRIPTION RULE)
+
+- Each business pays a monthly fee for the cloud, after one free month from sign-up. The local version (a hybrid
+  business's shop PC) is free and always works fully. Why: the cloud is what costs money to run; the shop's own
+  register does not.
+- One payment = one calendar month (`business_subscription`), added after the old end while time is left, or from the
+  payment day once it ran out. The payment provider (probably Stripe) reaches the database only through one cloud
+  function, called by the billing Edge Function.
+- Unpaid, the cloud refuses only what starts something new: new bills and bookings, new suppliers, invoices and
+  products, online orders, customers joining a table or asking to chat, and sync. What is already open is finished
+  as usual. The sync rows wait on the shop PC and are sent after payment; until then the business has no cloud backup.
+  The tables themselves refuse it (DATABASE IS THE GATE), on the cloud only.
+- The customer app shows "not taking orders right now"; the staff app on the cloud shows a "Pay" button.
+
 ### Who talks to what
 
 | Who | Hybrid | Cloud, no local server | Cloud, with local server |
@@ -856,6 +870,7 @@ know without watching the screen.
 | Staff cancel an approved order (new `order_status` row `cancelled`, with the reason) | The customer who ordered | cloud |
 | A debt is put on a customer's app account (new `debt_confirmation` row, "confirm or deny") | That customer | cloud |
 | A customer denies a debt (`debt_confirmation` row becomes `denied`) | The owner, and staff who handle debts | cloud |
+| The business's paid time ends in 7, 3 or 1 days (`business.subscribed_until`, SUBSCRIPTION RULE) | The owner | cloud |
 
 - Sending goes through a `PushService` interface (section 5), never called from views.
 - Push subscriptions are stored in `staff_push_subscription` and `customer_push_subscription`

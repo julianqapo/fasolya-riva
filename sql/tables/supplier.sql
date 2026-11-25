@@ -24,6 +24,8 @@
 --   -is_deleted (boolean, default false. soft-delete: preserves invoice history)
 --   -deleted_at (timestamp, nullable. filled when is_deleted → true)
 -- TRIGGERS:
+--   trg_supplier_subscription  BEFORE INSERT, skips sync pushes → triggers/fn_require_subscription_row.sql (on the cloud, a new
+--                 row only for a business with paid time left: SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0113)
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
 --   trg_supplier_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
