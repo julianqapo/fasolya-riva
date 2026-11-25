@@ -515,7 +515,15 @@ WRITE-FLOW RULE:
         the base-currency row last).
     An app customer's own Customer row (cloud) comes right after the business lock and before any bill:
     join_reservation, request_chat, block_customer, delete_customer_account and leave_table (0109) lock it first (ONE PLACE RULE,
-    0105); no function holds a bill while it waits for a Customer row.
+    0105); no function holds a bill while it waits for a Customer row, except one: a bill close
+    (fn_discharge_join_tables, 0111) locks the Customer rows of everyone seated at the bill,
+    smallest id first, before it ends any seat or deletes any chat. It cannot form a circle:
+    the only function that holds a Customer row and then locks a bill is join_reservation, and
+    it takes that bill's business lock first, which the close already holds.
+    Why: the close went seat by seat, so it could hold a chat a scan at another business needed
+    while waiting for the seat that scan held. Example: Omar and Sara chat at Adam's table 7;
+    Sara scans Riva's table 5 as Adam's cashier closes table 7; Postgres killed one of them
+    (deadlock) and Sara's phone or the cashier got a raw database error.
     The bill comes before the customer (closed decision): whatever is done to a bill locks the
     bill first, so nothing can be added to it or paid on it meanwhile; a debt on it, or a debt
     payment, then locks the customer. Every function that saves a money row on a bill

@@ -10,8 +10,10 @@
 --            Repeatable without harm.
 -- INPUTS:    the business and the closed bill
 -- OUTPUT:    nothing
--- TABLES:    join_table, reservation_order_pending (update), reservation_order (read), chats (delete)
--- LOCKS:     each pending row by compare-and-set (… AND status = 'pending')
+-- TABLES:    customer (lock), join_table, reservation_order_pending (update), reservation_order (read), chats (delete)
+-- LOCKS:     the customer rows of everyone seated at this bill FOR UPDATE, smallest id first, before anything else (0111;
+--            held while the bill is held, the one exception in LOCK BEFORE READ RULE); each pending row by compare-and-set
+--            (… AND status = 'pending')
 -- CHECKS:    none
 -- CALLED BY: triggers/fn_reservation_discharge_joins.sql
 -- ACCESS:    internal, never granted. SET search_path = ''. 
@@ -24,6 +26,12 @@ SET search_path = ''
 AS $$
 DECLARE j record;
 BEGIN
+  -- LOCK BEFORE READ (0111): the accounts of everyone at this table first, smallest id first, before any seat or chat is
+  -- touched. A scan elsewhere holds its own account while it ends its seat here and deletes its chats here; taking the
+  -- accounts first makes this close wait for that scan instead of holding a chat it needs (a deadlock, 40P01).
+  PERFORM 1 FROM public.customer c WHERE c.id IN (SELECT j2.id_customer FROM public.join_table j2
+     WHERE j2.id_business = p_id_business AND j2.id_reservation = p_id_reservation AND NOT j2.is_discharged)
+   ORDER BY c.id FOR UPDATE;
   FOR j IN SELECT id FROM public.join_table WHERE id_business = p_id_business AND id_reservation = p_id_reservation AND NOT is_discharged LOOP
     PERFORM public.fn_discharge_join_row(p_id_business, j.id);
   END LOOP;

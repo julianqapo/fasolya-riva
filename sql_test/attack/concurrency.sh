@@ -137,5 +137,34 @@ race "a chat asked while the other person leaves: no chat left with someone who 
   "$R(atk.cust('$S15'), 'SELECT public.request_chat(901, $J15)')" \
   "SELECT NOT EXISTS (SELECT 1 FROM public.customer_chat WHERE id_business = 901 AND '$O15' IN (id_customer_requester, id_customer_receiver))"
 
+# 16. Sara scans a table at another business while the cashier closes the table she sat at with Omar, who has a chat with
+#     her (LOCK BEFORE READ RULE, 0111): both succeed, no deadlock. To hit the exact moment, this throwaway copy pauses the
+#     bill close for 1.5 s right after it deletes the Omar-Sara chat (a test-only trigger, only for the session that asks).
+#     Failed before 0111: the close held the chat and waited for Sara's old seat, the scan held that seat and waited for the
+#     chat, and Postgres killed one of them (40P01).
+"${P[@]}" -c "
+CREATE FUNCTION public.race_pause() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS \$f\$
+BEGIN
+  IF pg_catalog.current_setting('race.pause', true) = 'on' THEN
+    PERFORM pg_catalog.set_config('race.pause', 'off', true); PERFORM pg_catalog.pg_sleep(1.5);
+  END IF;
+  RETURN OLD;
+END \$f\$;
+GRANT EXECUTE ON FUNCTION public.race_pause() TO PUBLIC;
+CREATE TRIGGER trg_race_pause AFTER DELETE ON public.customer_chat FOR EACH ROW EXECUTE FUNCTION public.race_pause();" >/dev/null
+O16=dddddddd-0000-4000-8000-0000000000b3; S16=dddddddd-0000-4000-8000-0000000000b4
+"${P[@]}" -c "SELECT atk.val(atk.cust('$O16'), \$\$SELECT public.register_customer('Omar D', 'omard')\$\$)" >/dev/null
+"${P[@]}" -c "SELECT atk.val(atk.cust('$S16'), \$\$SELECT public.register_customer('Sara D', 'sarad')\$\$)" >/dev/null
+B16=$("${P[@]}" -c "SELECT atk.val($ALL901, \$\$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')\$\$) ->> 'id_reservation'")
+T16=$("${P[@]}" -c "SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = $B16")
+J16=$("${P[@]}" -c "SELECT atk.val(atk.cust('$O16'), 'SELECT public.join_reservation(901, $B16, ''$T16'')') ->> 'id_join_table'")
+"${P[@]}" -c "SELECT atk.val(atk.cust('$S16'), 'SELECT public.join_reservation(901, $B16, ''$T16'')')" >/dev/null
+"${P[@]}" -c "SELECT atk.val(atk.cust('$S16'), 'SELECT public.request_chat(901, $J16)')" >/dev/null
+race "a bill closes while one of its people scans at another business: both done, no deadlock" \
+  "pg_catalog.set_config('race.pause', 'on', true) || $R($OWN901, 'SELECT public.close_bill(gen_random_uuid(), $B16)')" \
+  "$R(atk.cust('$S16'), 'SELECT public.join_reservation(904, 5000, ''$T904'')')" \
+  "SELECT (SELECT is_discharged FROM public.reservation WHERE id_business = 901 AND id = $B16)
+      AND EXISTS (SELECT 1 FROM public.join_table WHERE id_business = 904 AND id_customer = '$S16' AND NOT is_discharged)"
+
 echo "Concurrency: $n races, $fail failed."
 [[ $fail -eq 0 ]]

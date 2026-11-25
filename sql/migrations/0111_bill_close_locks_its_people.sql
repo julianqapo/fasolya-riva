@@ -1,0 +1,53 @@
+-- 0111_bill_close_locks_its_people
+--
+-- RUNS ON: cloud
+-- WHAT:    LOCK BEFORE READ RULE: when a bill closes, fn_discharge_join_tables locks the customer rows of everyone seated at
+--          it (smallest id first) before it ends any seat or deletes any chat.
+-- WHY:     Review 2026-11-25, finding 4 (owner's OK). A scan at another business holds the customer's own row, ends their
+--          seat here and deletes their chats here; the close went seat by seat and could hold a chat that scan needed while
+--          waiting for the seat the scan held, and Postgres killed one side (40P01). Example: Omar and Sara, chatting at
+--          Adam's table 7; Sara scans Riva's table 5 as Adam's cashier closes table 7; Sara's phone or the cashier got a raw
+--          database error. Now the close waits for the scan, then runs.
+--          Holding the bill while waiting for a customer row is safe: every function that holds a customer row and then
+--          locks a bill takes that bill's business lock first, which the close already holds (sql/RULES.md).
+-- MATCHES: sql/rpc/fn_discharge_join_tables.sql; sql/RULES.md LOCK BEFORE READ RULE
+
+-- rpc/fn_discharge_join_tables.sql
+CREATE OR REPLACE FUNCTION public.fn_discharge_join_tables(p_id_business bigint, p_id_reservation bigint)
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE j record;
+BEGIN
+  -- LOCK BEFORE READ (0111): the accounts of everyone at this table first, smallest id first, before any seat or chat is
+  -- touched. A scan elsewhere holds its own account while it ends its seat here and deletes its chats here; taking the
+  -- accounts first makes this close wait for that scan instead of holding a chat it needs (a deadlock, 40P01).
+  PERFORM 1 FROM public.customer c WHERE c.id IN (SELECT j2.id_customer FROM public.join_table j2
+     WHERE j2.id_business = p_id_business AND j2.id_reservation = p_id_reservation AND NOT j2.is_discharged)
+   ORDER BY c.id FOR UPDATE;
+  FOR j IN SELECT id FROM public.join_table WHERE id_business = p_id_business AND id_reservation = p_id_reservation AND NOT is_discharged LOOP
+    PERFORM public.fn_discharge_join_row(p_id_business, j.id);
+  END LOOP;
+  -- wishes this bill gifted, not approved yet: open again for someone else. One already on this bill (approved on the shop
+  -- PC, the cloud not told yet) keeps its gifter, and the step below marks it approved (GIFT WISH RULE, 0110)
+  UPDATE public.reservation_order_pending p SET id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
+   WHERE p.id_business = p_id_business AND p.id_reservation_gifter = p_id_reservation AND p.status = 'pending'
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
+  -- wishes of this bill (the wisher left): expired, gifter cleared. One already on the gifter's bill is left pending with its
+  -- gifter: the gifter's table pays for it, and it is approved when that bill closes (0110)
+  UPDATE public.reservation_order_pending p SET status = 'expired', id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
+   WHERE p.id_business = p_id_business AND p.id_reservation = p_id_reservation AND p.is_gift_wish AND p.status = 'pending'
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
+  -- app orders already on this bill (approved locally, the cloud never heard it): approved
+  UPDATE public.reservation_order_pending p SET status = 'approved', id_staff_approved = ro.id_staff, approved_at = ro.created_at, updated_at = pg_catalog.now()
+    FROM public.reservation_order ro
+   WHERE p.id_business = p_id_business AND p.status = 'pending' AND ro.id_business = p.id_business
+     AND ro.id_reservation_order_pending = p.id AND ro.id_reservation = p_id_reservation AND ro.id_staff IS NOT NULL;
+  -- app orders still waiting on this bill and never put on it: expired ("Not served: the bill was closed first")
+  UPDATE public.reservation_order_pending SET status = 'expired', updated_at = pg_catalog.now()
+   WHERE id_business = p_id_business AND id_reservation = p_id_reservation AND status = 'pending' AND NOT is_gift_wish;
+END
+$$;
+ALTER FUNCTION public.fn_discharge_join_tables(bigint, bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_discharge_join_tables(bigint, bigint) FROM PUBLIC;
