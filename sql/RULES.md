@@ -1721,6 +1721,21 @@ Why: owner's decision: only staff with a finance permission see money. Example: 
 with only take_orders, could open the drawer total, the expenses and the supplier bills. The
 screen permissions are in each list because those screens show the rows they work on: the
 person receiving stock must see the invoice the stock goes onto.
+  COST READ RULE (closed decision, owner, 2026-11-24, 0104): the same numbers stored outside the money tables follow
+  the same rule. Logins do not read these columns from their tables at all (column SELECT lists; every other column of
+  the row stays readable, so the stock, order and bill screens work as before):
+    product_finish.cost, cost_base, total_cost      read_costs('batch', ids): the owner, view_reports, receive_stock
+    reservation_order.price_buy                     read_costs('line', ids):  the owner, view_reports
+    reservation.profit, final_profit                read_costs('bill', ids):  the owner, view_reports
+  product_prep, whose whole row is a cost, is read only by the owner, view_reports and manage_menu (its read policy).
+  A screen reads the rows from the table as usual, then asks read_costs for the costs of the ids it shows; another
+  business's ids are simply not in the answer. A column added to those three tables later is added to their SELECT
+  list for logins in the same migration (a column grant does not cover new columns). Guard N10 (09_privacy.sql): any
+  column named like cost, profit or price_buy that a login can read must be on a table whose read policy needs a money
+  permission.
+  Why: hiding the invoices alone did not hide the supplier's prices: they were in every batch and every sold line.
+  Example: Ali, a dishwasher with no permission, saw no invoice, but read that cola costs Riva 750 a can, the 7,650
+  total of two deliveries, and the profit of every bill and every day.
 
 LOG READ RULE (closed decision, owner, 2026-11-24): the change history (log) is read in full by the owner and by staff
 with view_reports; any other active staff member reads only the rows of their own actions (log.id_staff = their login's

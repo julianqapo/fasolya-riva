@@ -84,7 +84,7 @@ SELECT is((SELECT string_agg(tablename, ', ' ORDER BY tablename) FROM pg_policie
             WHERE schemaname = 'public' AND roles @> '{authenticated}' AND qual ~ 'fn_rls_staff_business\(\)'),
   'access_permission, business, business_invoice_counter, currency, customer, '
   'exchange_rate, exchange_rate_history, expenditure_type, join_table, log, menu, menu_printer, order_status, place, product, '
-  'product_finish, product_finish_movement, product_img, product_prep, product_price, product_price_history, reservation, '
+  'product_finish, product_finish_movement, product_img, product_price, product_price_history, reservation, '
   'reservation_discount, reservation_order, reservation_transaction, shortcut_order, staff, '
   'staff_push_subscription, supplier',
   'N09 GUARD the tables every staff member reads are exactly this list (booking is not on it)');
@@ -163,6 +163,51 @@ SELECT is(atk.q(atk.staff(903, 5001), 'SELECT count(*) FROM public.log WHERE id_
 SELECT is(atk.q(atk.staff(903, 5004), 'SELECT count(*) FROM public.log'), '0', 'N13 a suspended login reads no history, not even its own');
 SELECT ok((SELECT qual ~ 'view_reports' AND qual ~ 'id_staff' FROM pg_policies WHERE schemaname = 'public' AND policyname = 'log_staff_read'),
   'N13 GUARD the history policy still needs view_reports, or the login''s own id_staff');
+
+-- N14 (0104, COST READ RULE): costs and profit need a money permission, like the invoices they come from. Batches 5000
+-- (7 cola at 750) and 5001 (3 at 800) and dish 5001's cost 5,000 come from _setup; the open bills hold one cola each.
+SELECT is(atk.run(atk.staff(901, w), format('SELECT %s FROM public.%I', c, t)), '42501', 'N14 ' || n || ' reads ' || t || '.' || c)
+  FROM (VALUES (5001, 'the waiter'), (5002, 'a login with no permission'), (5003, 'even staff with every permission')) l(w, n),
+       (VALUES ('product_finish', 'cost'), ('product_finish', 'cost_base'), ('product_finish', 'total_cost'),
+               ('reservation_order', 'price_buy'), ('reservation', 'profit'), ('reservation', 'final_profit')) v(t, c);
+SELECT is(atk.run(atk.owner(901), 'SELECT total_cost FROM public.product_finish'), '42501', 'N14 not even the owner reads them from the table');
+SELECT is(atk.q(atk.staff(901, 5002), 'SELECT count(*) FROM public.product_prep'), '0', 'N14 a login with no permission reads no prepared dish cost');
+SELECT is(atk.q(atk.staff(901, 5001), 'SELECT count(*) FROM public.product_prep'), '0', 'N14 ... nor the waiter');
+SELECT is(atk.q(atk.owner(901), 'SELECT count(*) FROM public.product_prep'), '1', 'N14 allowed: the owner reads the dish cost');
+SELECT is(atk.q(atk.staff(901, 5003), 'SELECT count(*) FROM public.product_prep'), '1', 'N14 allowed: view_reports / manage_menu read it');
+-- the rest of each row stays readable, so the stock, order and bill screens work as before
+SELECT is(atk.q(atk.staff(901, 5002), 'SELECT sum(item_left) FROM public.product_finish WHERE id IN (5000, 5001)'), atk.q(atk.owner(901), 'SELECT sum(item_left) FROM public.product_finish WHERE id IN (5000, 5001)'),
+  'N14 allowed: every staff member still reads how much stock is left');
+SELECT is(atk.q(atk.staff(901, 5001), 'SELECT count(price_sell) FROM public.reservation_order WHERE id_reservation = 5000'), '1', 'N14 allowed: the waiter reads the line and its price');
+SELECT is(atk.q(atk.staff(901, 5001), 'SELECT final_total FROM public.reservation WHERE id = 5000'), '1500', 'N14 allowed: the waiter reads the bill''s total');
+-- read_costs: who may ask
+SELECT atk.refused(atk.staff(901, w), format('SELECT public.read_costs(%L, ARRAY[5000])', k), 'NO_PERMISSION', 'N14 ' || n || ' asks read_costs for ' || k)
+  FROM (VALUES (5001, 'the waiter'), (5002, 'a login with no permission')) l(w, n), unnest(ARRAY['batch', 'line', 'bill']) k;
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.read_costs('batch', ARRAY[5000])$$, 'STAFF_INACTIVE', 'N14 a suspended login asks read_costs');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.read_costs('bill', ARRAY[5000])$$, 'NO_PERMISSION', 'N14 a customer asks read_costs');
+SELECT is(atk.val(atk.owner(901), $$SELECT public.read_costs('batch', ARRAY[5000, 5001])$$) -> 0 ->> 'cost', '750', 'N14 allowed: the owner reads batch 5000''s cost');
+SELECT is(jsonb_array_length(atk.val(atk.owner(901), $$SELECT public.read_costs('batch', ARRAY[5000, 5001])$$)), 2, 'N14 ... and both batches');
+SELECT is(jsonb_array_length(atk.val(atk.staff(901, 5003), $$SELECT public.read_costs('line', ARRAY(SELECT id FROM public.reservation_order WHERE id_business = 901 AND id_reservation = 5000))$$)), 1,
+  'N14 allowed: view_reports reads the cost of a bill''s line');
+SELECT ok(atk.val(atk.staff(901, 5003), $$SELECT public.read_costs('bill', ARRAY[5000])$$) -> 0 ? 'final_profit', 'N14 allowed: view_reports reads a bill''s profit');
+SELECT atk.allowed(atk.owner(901), format('SELECT public.set_staff_permission(5002, %s, true)', (SELECT id FROM public.access_list WHERE code = 'receive_stock')),
+  'N14 setup: staff 5002 may also receive stock');
+SELECT is(jsonb_array_length(atk.val(atk.staff(901, 5002), $$SELECT public.read_costs('batch', ARRAY[5000])$$)), 1, 'N14 allowed: receive_stock reads a batch''s cost');
+SELECT atk.refused(atk.staff(901, 5002), $$SELECT public.read_costs('bill', ARRAY[5000])$$, 'NO_PERMISSION', 'N14 ... but not a bill''s profit');
+-- another business's ids give nothing; bad inputs are refused
+SELECT (atk.val(atk.owner(902), $$SELECT public.receive_stock(gen_random_uuid(), 5000, 4, 4000, 'production', NULL, NULL)$$) ->> 'id_product_finish') AS b902 \gset
+SELECT is(atk.val(atk.owner(901), format('SELECT public.read_costs(%L, ARRAY[%s])', 'batch', :b902)), '[]'::jsonb, 'N14 the owner of 901 asks for a batch only 902 has: nothing');
+SELECT atk.refused(atk.owner(901), format('SELECT public.read_costs(%s, %s)', k, ids), 'INVALID_VALUE', 'N14 read_costs(' || k || ', ' || ids || ')')
+  FROM (VALUES ($$'invoice'$$, 'ARRAY[5000]'), ('NULL', 'ARRAY[5000]'), ($$'batch'$$, 'NULL'), ($$'batch'$$, $$'{}'::bigint[]$$),
+               ($$'batch'$$, 'ARRAY(SELECT generate_series(1, 1001))::bigint[]')) v(k, ids);
+-- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
+-- a money permission, so a new cost column cannot be left open to every staff member
+SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c
+            WHERE c.table_schema = 'public' AND c.column_name ~ '(^|_)(cost|profit)(_|$)|^price_buy$'
+              AND has_column_privilege('authenticated', ('public.' || c.table_name)::regclass, c.column_name, 'SELECT')
+              AND EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.table_name
+                             AND p.qual !~ 'fn_rls_staff_business_with')), NULL,
+  'N14 GUARD every cost or profit column a login can read needs a money permission (COST READ RULE)');
 
 SELECT * FROM finish();
 ROLLBACK;

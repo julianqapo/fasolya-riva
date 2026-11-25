@@ -98,8 +98,12 @@
 --   trg_product_finish_not_prepared  BEFORE INSERT → triggers/fn_product_finish_not_prepared.sql: no stock for a dish cooked
 --                               to order (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/receive_stock.sql, rpc/correct_batch.sql, rpc/delete_unused_batch.sql,
---                rpc/place_order_line.sql, rpc/record_damage.sql (and the other stock functions)
+--                rpc/place_order_line.sql, rpc/record_damage.sql (and the other stock functions),
+--                rpc/read_costs.sql (reads the cost columns)
 -- RULES:
+--   Columns: logins do not read cost, cost_base or total_cost from the table (COST READ RULE, 0104); the owner,
+--     view_reports and receive_stock read them through read_costs('batch', ids). A column added later is added to
+--     the table's SELECT list for logins in the same migration.
 --   CHECK quantity, item_left a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   May be hard-deleted only while it has no movement (a typing mistake; SOFT-DELETE RULE).

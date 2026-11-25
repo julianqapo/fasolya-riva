@@ -9,7 +9,7 @@ SELECT test.eq((SELECT inv_num FROM public.invoice WHERE id_business = 1 AND id 
 SELECT (public.receive_stock(gen_random_uuid(), 1000, 240, 1800000, 'purchase', :inv) ->> 'id_product_finish')::bigint AS batch \gset
 SELECT test.eq((SELECT total FROM public.invoice WHERE id_business = 1 AND id = :inv), 1800000::bigint, 'invoice total before the correction');
 SELECT public.correct_batch(:batch, 24, 18000, 'typo');
-SELECT test.eq((SELECT cost FROM public.product_finish WHERE id_business = 1 AND id = :batch), 750::bigint, 'one can costs 750');
+SELECT test.eq((public.read_costs('batch', ARRAY[:batch]::bigint[]) -> 0 ->> 'cost')::bigint, 750::bigint, 'one can costs 750 (the owner reads it through read_costs, COST READ RULE)');
 SELECT test.eq((SELECT total FROM public.invoice WHERE id_business = 1 AND id = :inv), 18000::bigint, 'invoice total after the correction');
 SELECT test.eq((SELECT item_left FROM public.product_finish WHERE id_business = 1 AND id = :batch), 24.000, 'batch holds 24');
 -- pay $10 (13,100 IQD) toward the 18,000 IQD invoice, then try to overpay

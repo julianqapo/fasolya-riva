@@ -108,8 +108,12 @@
 --   trg_reservation_place_available  BEFORE INSERT OR UPDATE OF id_place → triggers/fn_reservation_place_available.sql:
 --                                      an open bill only on an available place (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/open_bill.sql, rpc/open_booking_bill.sql, rpc/mark_booking_arrived.sql,
---                rpc/close_bill.sql, rpc/approve_online_order.sql, the corrections, rpc/get_my_bill.sql
+--                rpc/close_bill.sql, rpc/approve_online_order.sql, the corrections, rpc/get_my_bill.sql,
+--                rpc/read_costs.sql (reads profit, final_profit)
 -- RULES:
+--   Columns: logins do not read profit or final_profit from the table (COST READ RULE, 0104); the owner and
+--     view_reports read them through read_costs('bill', ids). A column added later is added to the table's SELECT
+--     list for logins in the same migration.
 --   Money caches NOT NULL DEFAULT 0. A closed bill always balances (CLOSED BILL BALANCE RULE);
 --     paid never ends an action below 0.
 --   CHECK discharged_at set exactly when is_discharged.

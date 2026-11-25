@@ -90,7 +90,7 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --     delete_customer_account, gift_wish, join_reservation, leave_table, register_customer, remove_contact,
 --     remove_location, request_chat, send_chat_message, unblock_customer, update_my_profile
 --   reads only: get_business, get_menu, get_my_bill, list_gift_wishes, list_my_blocks, list_my_debts, list_my_orders, list_people_here,
---     list_deleted_customers, read_bill_joins, get_sync_position
+--     list_deleted_customers, read_bill_joins, get_sync_position, read_costs
 --   local server steps (the owner's request is recorded, 0048): apply_sync_batch (saves pushed rows as they are),
 --     switch_step, set_pending_order_status, mark_lines_printed_cloud, push_system_errors
 --   device and upload state, not a person's change: save_push_subscription, remove_push_subscription,
@@ -104,7 +104,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'cancel_pending_order', 'checkout_order', 'create_gift_wish', 'delete_customer_account', 'gift_wish', 'join_reservation',
                 'leave_table', 'register_customer', 'remove_contact', 'remove_location', 'request_chat', 'send_chat_message',
                 'unblock_customer', 'update_my_profile', 'get_business', 'get_menu', 'get_my_bill', 'list_gift_wishes', 'list_my_blocks',
-                'list_my_debts', 'list_my_orders', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'get_sync_position', 'apply_sync_batch', 'switch_step',
+                'list_my_debts', 'list_my_orders', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'get_sync_position', 'read_costs', 'apply_sync_batch', 'switch_step',
                 'set_pending_order_status', 'mark_lines_printed_cloud', 'push_system_errors', 'save_push_subscription',
                 'remove_push_subscription', 'mark_product_image_uploaded', 'register_business'])),
           NULL, 'P10 every login function that writes calls fn_log or is listed with its reason (add a Log row, or list it here)');

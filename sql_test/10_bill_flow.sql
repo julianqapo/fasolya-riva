@@ -11,7 +11,9 @@ SELECT test.eq((public.open_bill(1000, 'on_site') ->> 'id_reservation')::bigint,
 -- 9 colas: the batch expiring first (3 at 800) is sold first, the rest from the other batch (FEFO)
 SELECT public.place_order_line('00000000-0000-0000-0000-000000000001', :bill, 1000, 9) ->> 'id_reservation_order' AS line \gset
 SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :bill), 2::bigint, 'line split over two batches');
+RESET ROLE;   -- the waiter may not read costs (COST READ RULE); the test reads them directly
 SELECT test.eq((SELECT price_buy FROM public.reservation_order WHERE id_business = 1 AND id = :line), 800::bigint, 'parent line from the batch expiring first');
+SET ROLE authenticated;
 -- "Try again" with the same key saves nothing twice; the same key with other values is refused
 SELECT test.eq((public.place_order_line('00000000-0000-0000-0000-000000000001', :bill, 1000, 9) ->> 'id_reservation_order'), :'line', 'retry returns the first result');
 SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :bill), 2::bigint, 'retry added nothing');
@@ -19,7 +21,9 @@ SELECT test.expect_error($$SELECT public.place_order_line('00000000-0000-0000-00
 -- a burger made in the kitchen: its cost comes from product_prep
 SELECT public.place_order_line('00000000-0000-0000-0000-000000000002', :bill, 1001, 1);
 SELECT test.eq((SELECT total FROM public.reservation WHERE id_business = 1 AND id = :bill), 28500::bigint, 'bill total 9 x 1,500 + 15,000');
+RESET ROLE;   -- COST READ RULE: read directly
 SELECT test.eq((SELECT profit FROM public.reservation WHERE id_business = 1 AND id = :bill), 28500::bigint - 2400 - 4500 - 5000, 'profit counts each batch''s cost');
+SET ROLE authenticated;
 SELECT test.eq((SELECT item_left FROM public.product WHERE id_business = 1 AND id = 1000), 1.000, 'one cola left');
 
 -- attacks

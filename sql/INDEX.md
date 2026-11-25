@@ -269,6 +269,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [record_debt_payment](rpc/record_debt_payment.sql) — [K] a customer pays back the debt of one bill
 - [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
 - [fn_rls_staff_business_with](rpc/fn_rls_staff_business_with.sql) — for the money tables' read policies: the login's business while the staff member is active and is the owner or holds one of the given permissions (FINANCE READ RULE)
+- [read_costs](rpc/read_costs.sql) — the cost and profit of batches, order lines or bills a screen shows, for the owner, view_reports (and receive_stock for batches); logins cannot read those columns from the tables (COST READ RULE)
 - [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
 - [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
@@ -597,3 +598,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0101_erase_only_closed_bill_orders](migrations/0101_erase_only_closed_bill_orders.sql) — both: a deleted customer's delivery record is erased only once its bill is closed (CUSTOMER ACCOUNT DELETION RULE)
 - [0102_delete_account_waits_for_closed_bill](migrations/0102_delete_account_waits_for_closed_bill.sql) — cloud: account deletion waits until every order's bill is closed; the erase lists use the same meaning (CUSTOMER ACCOUNT DELETION RULE)
 - [0103_gifter_leaving_reopens_gift](migrations/0103_gifter_leaving_reopens_gift.sql) — cloud: a gifter who leaves a table gives back the gifts staff have not approved yet (GIFT WISH RULE, LEAVING RULE)
+- [0104_costs_read_needs_permission](migrations/0104_costs_read_needs_permission.sql) — both: logins no longer read cost and profit columns from batches, order lines and bills, product_prep needs view_reports or manage_menu; read_costs for the owner and those permissions (COST READ RULE)

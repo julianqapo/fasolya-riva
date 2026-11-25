@@ -27,6 +27,7 @@
 --   trg_product_prep_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 -- FUNCTIONS:     rpc/set_product_prep_cost.sql, rpc/place_order_line.sql (reads)
 -- RULES:
+--   RLS: read only by the owner, view_reports and manage_menu (COST READ RULE, 0104): the whole row is a cost.
 --   CHECK cost >= 0. Why: a negative cost shows profit that does not exist.
 --   No name: the product has it (decided 2026-11-22).
 --   Never hard-deleted: order lines point to it.

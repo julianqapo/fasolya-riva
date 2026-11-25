@@ -156,8 +156,11 @@
 --                               line needs an active product (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/place_order_line.sql (and fn_place_order_line), rpc/cancel_order_line.sql,
 --                rpc/approve_online_order.sql, rpc/return_items.sql, rpc/correct_batch.sql,
---                rpc/mark_lines_printed.sql, rpc/set_line_done.sql, rpc/close_bill.sql
+--                rpc/mark_lines_printed.sql, rpc/set_line_done.sql, rpc/close_bill.sql, rpc/read_costs.sql (reads price_buy)
 -- RULES:
+--   Columns: logins do not read price_buy from the table (COST READ RULE, 0104); the owner and view_reports read it
+--     through read_costs('line', ids). A column added later is added to the table's SELECT list for logins in the
+--     same migration.
 --   CHECK (char_length(note) <= 500) NOT VALID (reservation_order_note_check, INPUT SIZE RULE, 0100): place_order_line says
 --     it first (0099). Why: the note prints on the kitchen ticket. Example: a waiter pastes a page of text into "no onion";
 --     the kitchen printer prints metres of paper and the kitchen screen slows down.
