@@ -63,7 +63,7 @@ SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.receive_stock(ge
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.record_expenditure(gen_random_uuid(), %s, 100, 5000, 'cash')$$, :etype), 'NOT_FOUND', 'A02 spend on another business''s expense type');
 SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.set_product_price(%s, 1)', :prod), 'NOT_FOUND', 'A02 reprice another business''s product');
 SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.place_order_line(gen_random_uuid(), 5000, %s, 1)', :prod), 'NOT_FOUND', 'A02 sell another business''s product on my bill');
-SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.open_bill(%s, 'on_site')$$, :place), 'NOT_FOUND', 'A02 open a bill on another business''s table');
+SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.open_bill(gen_random_uuid(), %s, 'on_site')$$, :place), 'NOT_FOUND', 'A02 open a bill on another business''s table');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.cancel_booking(%s, 'cancelled')$$, :booking), 'NOT_FOUND', 'A02 cancel another business''s booking');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.update_business_customer(%s, 'x', NULL, NULL, true, false)$$, :bcust), 'NOT_FOUND', 'A02 edit another business''s customer');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'debt', p_id_business_customer => %s)$$, :bcust), 'NOT_FOUND', 'A02 put my bill''s debt on another business''s customer');
@@ -84,7 +84,7 @@ SELECT is((SELECT total FROM public.reservation WHERE id_business = 902 AND id =
 -- A04: forged claims: the business of one login with the staff id of another business's owner
 SELECT atk.refused(jsonb_build_object('role', 'authenticated', 'sub', gen_random_uuid(), 'id_business', 901,
                    'id_staff', (SELECT id FROM public.staff WHERE id_business = 902 AND is_admin)),
-                   $$SELECT public.open_bill(NULL, 'takeaway')$$, 'STAFF_INACTIVE', 'A04 business of 901 + owner id of 902 is not a login');
+                   $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'STAFF_INACTIVE', 'A04 business of 901 + owner id of 902 is not a login');
 
 -- A08: a customer seated in the restaurant reaches nothing at the clinic
 SELECT is(atk.q(atk.cust(atk.c(1)), 'SELECT public.get_my_bill(902)'), NULL, 'A08 customer seated in 901 sees no bill at 902');

@@ -45,7 +45,7 @@ SELECT is((SELECT balance FROM public.business_summary WHERE id_business = 901 A
 
 -- a login cannot use the flag: it is never fasolya_sync_apply, so every trigger still runs
 SELECT set_config('app.sync_push', 'on', true);
-SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'HYBRID_READ_ONLY',
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'HYBRID_READ_ONLY',
   'Q07 staff with app.sync_push = on are still refused by the read-only guard');
 SELECT set_config('app.sync_push', 'off', true);
 

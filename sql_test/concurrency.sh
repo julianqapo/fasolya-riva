@@ -22,8 +22,8 @@ OWNER=$("${PSQL[@]}" -c "SELECT id FROM public.staff WHERE id_business = 1 AND i
                  INSERT INTO public.product_finish (id_business, id_product, source, quantity, item_left, cost, cost_base)
                  VALUES (1, 2000, 'production', 1, 0, 50000, 0);" >/dev/null
 LOGIN="SELECT test.login(1, $OWNER); SET ROLE authenticated;"
-B1=$("${PSQL[@]}" -c "$LOGIN SELECT public.open_bill(NULL, 'takeaway') ->> 'id_reservation'" | tail -1)
-B2=$("${PSQL[@]}" -c "$LOGIN SELECT public.open_bill(NULL, 'takeaway') ->> 'id_reservation'" | tail -1)
+B1=$("${PSQL[@]}" -c "$LOGIN SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation'" | tail -1)
+B2=$("${PSQL[@]}" -c "$LOGIN SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation'" | tail -1)
 # cashier A sells it and keeps the transaction open for 2 seconds; cashier B tries 0.5 s later
 ( "${PSQL[@]}" -c "BEGIN; $LOGIN SELECT public.place_order_line(gen_random_uuid(), $B1, 2000, 1); SELECT pg_sleep(2); COMMIT;" >/dev/null 2>&1 \
     && echo "A sold" || echo "A refused" ) > "$A_FILE" &

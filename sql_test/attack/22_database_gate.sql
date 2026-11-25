@@ -215,7 +215,7 @@ SELECT is(pg_temp.direct($$UPDATE public.business_sync SET id_local_server = NUL
 
 -- T27 (0096, CHANGE GIVEN BACK RULE): a change row whose payment is not cash is refused straight in the table. A change
 -- row saved before 0096 can still be cancelled with its payment.
-SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS t27 \gset
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS t27 \gset
 SELECT atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', :t27));
 SELECT atk.val(atk.owner(901), $$SELECT public.record_add_take_money(gen_random_uuid(), 200000, 5000)$$);
 SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10000, 5001, 'card')$$, :t27)) ->> 'payment')::bigint AS t27card \gset

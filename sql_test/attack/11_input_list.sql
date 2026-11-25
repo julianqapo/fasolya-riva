@@ -90,7 +90,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('mark_booking_arrived', 'p_id_booking:row p_id_place:row', NULL),
   ('mark_lines_printed_cloud', 'p_ids:server', NULL),
   ('mark_product_image_uploaded', 'p_id_product_img:row', NULL),
-  ('open_bill', 'p_id_place:row p_order_type:choice', NULL),
+  ('open_bill', 'p_request_key:key p_id_place:row p_order_type:choice', NULL),
   ('open_booking_bill', 'p_id_booking:row', NULL),
   ('place_order_line', 'p_request_key:key p_id_reservation:row p_id_product:row p_quantity:count p_note:text p_customer_number:choice', NULL),
   ('push_system_errors', 'p_rows:server', NULL),

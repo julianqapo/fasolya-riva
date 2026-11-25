@@ -128,27 +128,27 @@ SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['approve_local_server', 
 CREATE FUNCTION pg_temp.pos(p_b bigint, p_s bigint, p_ago interval, p_life interval DEFAULT '8 hours') RETURNS jsonb LANGUAGE sql AS
   $f$ SELECT (atk.staff(p_b, p_s) - 'iat' - 'exp') || jsonb_build_object('iat', floor(extract(epoch FROM now() - p_ago)),
                'exp', floor(extract(epoch FROM now() - p_ago + p_life))) $f$;
-SELECT atk.allowed(pg_temp.pos(902, 5001, '1 hour'), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'S09 allowed: a token from an hour ago, nothing changed since');
+SELECT atk.allowed(pg_temp.pos(902, 5001, '1 hour'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'S09 allowed: a token from an hour ago, nothing changed since');
 SELECT is((SELECT login_valid_from FROM public.staff WHERE id_business = 903 AND id = 5002), NULL, 'S09 a member whose login never changed has no login_valid_from');
 SELECT atk.allowed(atk.owner(902), $$SELECT public.update_staff(5001, 'waiter', 'Waiter#2027', NULL, NULL)$$, 'S09 setup: the owner changes the waiter''s password');
-SELECT atk.refused(pg_temp.pos(902, 5001, '1 hour'), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 the token from before the password change');
+SELECT atk.refused(pg_temp.pos(902, 5001, '1 hour'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 the token from before the password change');
 SELECT is(atk.q(pg_temp.pos(902, 5001, '1 hour'), 'SELECT count(*) FROM public.reservation')::int, 0, 'S09 ...reads no bills');
 SELECT is(atk.q(pg_temp.pos(902, 5001, '1 hour'), 'SELECT count(*) FROM public.staff')::int, 0, 'S09 ...reads no staff');
-SELECT atk.allowed(pg_temp.pos(902, 5001, '0'), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'S09 allowed: logged in again after the change');
+SELECT atk.allowed(pg_temp.pos(902, 5001, '0'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'S09 allowed: logged in again after the change');
 -- a new username, a suspension, a removal log out too; a reactivation does not bring an old token back
 SELECT atk.allowed(atk.owner(903), $$SELECT public.update_staff(5001, 'waiter2', NULL, NULL, NULL)$$, 'S09 setup: a new username');
-SELECT atk.refused(pg_temp.pos(903, 5001, '1 hour'), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 the token from before the new username');
+SELECT atk.refused(pg_temp.pos(903, 5001, '1 hour'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 the token from before the new username');
 SELECT atk.allowed(atk.owner(902), $$SELECT public.update_staff(5003, 'all', NULL, false, NULL)$$, 'S09 setup: suspended');
 SELECT atk.allowed(atk.owner(902), $$SELECT public.update_staff(5003, 'all', NULL, true, NULL)$$, 'S09 setup: active again');
-SELECT atk.refused(pg_temp.pos(902, 5003, '1 hour'), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 a token from before a suspension stays dead after reactivation');
+SELECT atk.refused(pg_temp.pos(902, 5003, '1 hour'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 a token from before a suspension stays dead after reactivation');
 SELECT atk.allowed(atk.owner(903), $$SELECT public.update_staff(5002, 'nobody', NULL, true, false)$$, 'S09 setup: saving without any change');
 SELECT is((SELECT login_valid_from FROM public.staff WHERE id_business = 903 AND id = 5002), NULL, 'S09 saving without a change logs nobody out');
 -- tokens without a short lifetime
-SELECT atk.refused(atk.staff(901, 5003) - 'iat', $$SELECT public.open_bill(NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 a POS token without iat');
-SELECT atk.refused(atk.staff(901, 5003) - 'exp', $$SELECT public.open_bill(NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 a POS token without exp');
-SELECT atk.refused(pg_temp.pos(901, 5003, '0', '12 hours 1 second'), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 a POS token longer than 12 hours');
+SELECT atk.refused(atk.staff(901, 5003) - 'iat', $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 a POS token without iat');
+SELECT atk.refused(atk.staff(901, 5003) - 'exp', $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 a POS token without exp');
+SELECT atk.refused(pg_temp.pos(901, 5003, '0', '12 hours 1 second'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'LOGIN_AGAIN', 'S09 a POS token longer than 12 hours');
 SELECT is(atk.q(pg_temp.pos(901, 5003, '0', '30 days'), 'SELECT count(*) FROM public.place')::int, 0, 'S09 ...reads nothing');
-SELECT atk.allowed(pg_temp.pos(901, 5003, '0', '12 hours'), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'S09 allowed: exactly 12 hours');
+SELECT atk.allowed(pg_temp.pos(901, 5003, '0', '12 hours'), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'S09 allowed: exactly 12 hours');
 -- the owner: a new POS password logs out the POS devices, never the owner's email login
 SELECT atk.allowed(atk.owner_email(901), $$SELECT public.set_owner_pos_login('boss', 'Boss#2027')$$, 'S09 setup: the owner changes the POS password');
 SELECT atk.refused(pg_temp.pos(901, (SELECT id FROM public.staff WHERE id_business = 901 AND is_admin), '1 hour'), 'SELECT public.add_currency(''EUR'', ''E'', 2)',

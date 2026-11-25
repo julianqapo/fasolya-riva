@@ -368,8 +368,11 @@ WRITE-FLOW RULE:
       friends paying 20,000 each to the same cashier, a second round of the same 2 beers), and
       the database cannot tell them from a retry. Only the tablet knows a tap was retried.
     - Already safe without a key: cancels (the second finds the row already cancelled, REQUEST
-      VALIDATION RULE), open_bill for a place (returns the open bill), online approvals (UNIQUE on
+      VALIDATION RULE), online approvals (UNIQUE on
       reservation_order.id_reservation_order_pending).
+    - open_bill takes a key too (0106). A table's second call already returned its open bill, but a
+      takeaway has no place to match, so a lost reply opened a second bill. Example: the cashier taps
+      "New takeaway", the Wi-Fi drops, she taps "Try again": two empty takeaway bills were open.
     - request_key is BOTH, NOT SYNCED (WHERE EACH TABLE EXISTS): a retry always goes to the server
       that took the first try. Rows older than 2 days are hard-deleted by the nightly job
       (SOFT-DELETE RULE). Why safe: nobody taps "Try again" two days later.
@@ -557,7 +560,7 @@ WRITE-FLOW RULE:
     status that nobody notices until the money does not add up.
 
     Required functions:
-    open_bill(id_place, order_type)
+    open_bill(request_key, id_place, order_type)
                               → opens a bill (Reservation) for a table, room or counter spot,
                                 or with id_place NULL for a bill with no place (takeaway, a
                                 retailer's checkout). Refuses a place that is removed or

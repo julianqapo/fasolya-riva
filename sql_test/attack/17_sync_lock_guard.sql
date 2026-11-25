@@ -9,18 +9,18 @@ SELECT * FROM no_plan();
 UPDATE public.business SET sync_type = 'hybrid' WHERE id = 904;   -- the hotel switched to hybrid
 
 SET LOCAL app.origin = 'cloud';
-SELECT atk.refused(atk.staff(904, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'HYBRID_READ_ONLY',
+SELECT atk.refused(atk.staff(904, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'HYBRID_READ_ONLY',
   'Q04 app.origin = cloud: a hybrid business''s cloud copy refuses a new bill');
 SELECT atk.refused(atk.staff(904, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5001, 1)', 'HYBRID_READ_ONLY',
   'Q04 app.origin = cloud: and a new line on an existing bill');
 
 SET LOCAL app.origin = '';
-SELECT atk.refused(atk.staff(904, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'HYBRID_READ_ONLY',
+SELECT atk.refused(atk.staff(904, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'HYBRID_READ_ONLY',
   'Q04 app.origin empty (hosted Supabase): still refused');
 SELECT atk.refused(atk.owner(904), $$SELECT public.record_add_take_money(gen_random_uuid(), 1000, 5000)$$, 'HYBRID_READ_ONLY',
   'Q04 app.origin empty: the owner''s cash in is refused too');
 
-SELECT atk.allowed(atk.staff(903, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$,
+SELECT atk.allowed(atk.staff(903, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$,
   'Q04 allowed: a cloud-mode business still writes with app.origin empty');
 
 SELECT * FROM finish();

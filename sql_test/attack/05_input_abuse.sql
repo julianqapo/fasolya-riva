@@ -93,7 +93,7 @@ SELECT ok(r ~ '^[A-Z_]+$' OR r IN ('ok', '23502'),   -- an error code of ERROR L
 
 -- G03: broken claims are refused. A raw cast error (22P02) is acceptable: claims are signed by Supabase Auth or the
 -- local server, so a login can never send "abc" itself; this only checks that nothing goes through.
-SELECT ok(atk.run(c, $$SELECT public.open_bill(NULL, 'takeaway')$$) <> 'ok', 'G03 claims ' || c::text || ' are refused cleanly')
+SELECT ok(atk.run(c, $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) <> 'ok', 'G03 claims ' || c::text || ' are refused cleanly')
   FROM unnest(ARRAY['{"role":"authenticated"}', '{"role":"authenticated","id_business":"","id_staff":""}',
                     '{"role":"authenticated","id_business":"abc","id_staff":"5003"}', '{"role":"authenticated","id_business":901}',
                     '{"role":"authenticated","id_business":901,"id_staff":"5003.5"}', '{"role":"authenticated","id_business":[901],"id_staff":5003}']::jsonb[]) c;
@@ -116,7 +116,7 @@ SELECT ok(atk.run(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_
 SELECT (atk.val(atk.owner(901), $$SELECT public.create_place(gen_random_uuid(), 88)$$) ->> 'id') AS p88 \gset
 SELECT atk.allowed(atk.owner(901), format($$SELECT public.update_place(%s, 88, NULL, 'available', true)$$, :p88), 'G05 setup: remove table 88');
 SELECT ok(atk.run(atk.owner(901), format($$SELECT public.create_booking(gen_random_uuid(), %s, now() + interval '1 day', 2, 'Omar', NULL)$$, :p88)) <> 'ok', 'G05 a removed table is not booked');
-SELECT ok(atk.run(atk.owner(901), format($$SELECT public.open_bill(%s, 'on_site')$$, :p88)) <> 'ok', 'G05 a removed table gets no bill');
+SELECT ok(atk.run(atk.owner(901), format($$SELECT public.open_bill(gen_random_uuid(), %s, 'on_site')$$, :p88)) <> 'ok', 'G05 a removed table gets no bill');
 
 -- G06: SQL text and wrong JSON shapes
 SELECT atk.allowed(atk.owner(902), $$SELECT public.create_supplier(gen_random_uuid(), 'x''); DROP TABLE public.reservation; --', NULL)$$, 'G06 SQL text as a name is just text');
@@ -178,7 +178,7 @@ SELECT ok((SELECT bool_and(prosrc ~ 'lower\((username|email)\)') FROM pg_proc WH
 
 -- G10 (0099, INPUT SIZE RULE): a staff order line's note has at most 500 characters, like an app order's. Fails on the
 -- code before 0099, where a page of text went onto the kitchen ticket.
-SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS g10 \gset
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS g10 \gset
 SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1, %L)$$, :g10, repeat('x', 501)),
   'INVALID_VALUE', 'G10 a 501-character note on an order line');
 SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1, %L)$$, :g10, repeat('x', 500)),

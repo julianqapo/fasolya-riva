@@ -89,7 +89,7 @@ SELECT public.set_product_price(1001, 15000);
 SELECT test.eq((SELECT count(*) FROM public.customer WHERE nickname = 'Sara'), 1::bigint, 'staff see a customer who ordered here');
 SELECT test.eq((SELECT count(*) FROM public.customer WHERE nickname = 'Omar'), 0::bigint, 'staff do not see a customer who never came');
 SELECT (public.create_place(gen_random_uuid(), 9) ->> 'id')::bigint AS p9 \gset
-SELECT (public.open_bill(:p9, 'on_site') ->> 'id_reservation')::bigint AS b9 \gset
+SELECT (public.open_bill(gen_random_uuid(), :p9, 'on_site') ->> 'id_reservation')::bigint AS b9 \gset
 RESET ROLE;
 SELECT join_token AS tok9 FROM public.reservation WHERE id_business = 1 AND id = :b9 \gset
 SELECT test.login(2, 1000);

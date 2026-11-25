@@ -132,6 +132,21 @@ SELECT atk.allowed(atk.owner(901), $$SELECT public.record_add_take_money('eeeeee
 SELECT is((SELECT balance FROM public.business_summary WHERE id_business = 901 AND id_currency = 5000), :d1::bigint, 'K06 the retry added nothing');
 SELECT atk.refused(atk.owner(901), $$SELECT public.record_add_take_money(NULL, 1000, 5000)$$, 'REQUEST_KEY_MISSING', 'K06 no key');
 
+-- K15 (0106, REQUEST KEY RULE): "Try again" on a takeaway bill returns the first bill instead of opening a second one
+SELECT (atk.val(atk.staff(901, 5001), $$SELECT public.open_bill('eeeeeeee-0000-4000-8000-000000000015', NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS k15 \gset
+SELECT (SELECT count(*) FROM public.reservation WHERE id_business = 901) AS k15n \gset
+SELECT is((atk.val(atk.staff(901, 5001), $$SELECT public.open_bill('eeeeeeee-0000-4000-8000-000000000015', NULL, 'takeaway')$$) ->> 'id_reservation')::bigint,
+  :k15::bigint, 'K15 a retry with the same key returns the first takeaway bill');
+SELECT is((SELECT count(*) FROM public.reservation WHERE id_business = 901), :k15n::bigint, 'K15 ... and opens no second bill');
+SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.open_bill('eeeeeeee-0000-4000-8000-000000000015', 5000, 'on_site')$$, 'REQUEST_KEY_REUSED',
+  'K15 the same key for another place');
+SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.open_bill(NULL, NULL, 'takeaway')$$, 'REQUEST_KEY_MISSING', 'K15 no key');
+SELECT ok((atk.val(atk.staff(901, 5001), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint <> :k15,
+  'K15 allowed: a new tap (a new key) opens a new takeaway bill');
+SELECT (atk.val(atk.staff(901, 5001), $$SELECT public.open_bill(gen_random_uuid(), 5001, 'on_site')$$) ->> 'id_reservation')::bigint AS k15t \gset
+SELECT is((atk.val(atk.staff(901, 5001), $$SELECT public.open_bill(gen_random_uuid(), 5001, 'on_site')$$) ->> 'id_reservation')::bigint, :k15t::bigint,
+  'K15 allowed: a table''s second open, with a new key, still returns its open bill');
+
 -- K02, K09: debts
 SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.close_bill(gen_random_uuid(), 5001, ''debt'', p_id_business_customer => 5000)', 'K02 setup: bill 5001 goes on Ahmed''s tab');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5001, 1501, 5000, 'cash')$$, 'DEBT_OVERPAY', 'K02 Ahmed pays 1,501 of a 1,500 debt');
@@ -198,7 +213,7 @@ CREATE FUNCTION pg_temp.dsc(p_bill bigint) RETURNS text LANGUAGE sql AS
 CREATE FUNCTION pg_temp.k11_bill(p_dishes int, p_type text, p_value bigint) RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE v bigint; i int;
 BEGIN
-  v := (atk.val(atk.staff(901, 5003), $q$SELECT public.open_bill(NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
+  v := (atk.val(atk.staff(901, 5003), $q$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
   FOR i IN 1..p_dishes LOOP
     PERFORM atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', v));
   END LOOP;
@@ -259,7 +274,7 @@ SELECT atk.allowed(atk.owner(901), $$SELECT public.record_add_take_money(gen_ran
 CREATE FUNCTION pg_temp.k12_bill() RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE v bigint;
 BEGIN
-  v := (atk.val(atk.staff(901, 5001), $q$SELECT public.open_bill(NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
+  v := (atk.val(atk.staff(901, 5001), $q$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
   PERFORM atk.val(atk.staff(901, 5001), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', v));
   RETURN v;   -- one dish: 15,000
 END $$;
@@ -301,7 +316,7 @@ SELECT is(atk.drift(), '', 'K12 every cache still matches its rows');
 
 -- K13 (0092): return_items on an open bill removes the reservation_order and leaves reservation.paid.
 -- Fails on the code before 0092, which inserted a refund of reservation.paid − reservation.final_total.
-SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS k13 \gset
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS k13 \gset
 SELECT atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5000, 1)', :k13)) ->> 'id_reservation_order' AS k13o \gset
 SELECT pg_temp.pay(:k13, 100000, 5000, 'cash');
 SELECT pg_temp.drawer() AS k13d \gset
@@ -328,7 +343,7 @@ SELECT is((SELECT amount FROM public.reservation_transaction WHERE id_business =
   -85000::bigint, 'K13 the refund is 85,000, not the 100,000 deposit');
 SELECT is(pg_temp.drawer(), (:k13d - 85000)::bigint, 'K13 the drawer loses 85,000 only at closing');
 -- a card deposit is not turned into cash by the return
-SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS k13c \gset
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS k13c \gset
 SELECT atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5000, 1)', :k13c)) ->> 'id_reservation_order' AS k13co \gset
 SELECT pg_temp.pay(:k13c, 100000, 5000, 'card');
 SELECT pg_temp.drawer() AS k13cd \gset
@@ -348,7 +363,7 @@ SELECT is(atk.drift(), '', 'K13 every cache still matches its rows');
 CREATE FUNCTION pg_temp.i09_bill(p_product bigint) RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE v bigint;
 BEGIN
-  v := (atk.val(atk.staff(901, 5001), $q$SELECT public.open_bill(NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
+  v := (atk.val(atk.staff(901, 5001), $q$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
   PERFORM atk.val(atk.staff(901, 5001), format('SELECT public.place_order_line(gen_random_uuid(), %s, %s, 1)', v, p_product));
   RETURN v;
 END $$;
@@ -411,8 +426,8 @@ SELECT is(atk.drift(), '', 'K14 every cache still matches its rows');
 -- I10 LEAVING RULE (0098, cloud): a customer who leaves the table does not keep ordering for it. Fails on the code before
 -- 0098, where Sara's waiting order stayed pending and staff approved it onto the table she had left. Two fresh bills; c5
 -- is seated nowhere.
-SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i10x \gset
-SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i10y \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i10x \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i10y \gset
 CREATE FUNCTION pg_temp.i10_join(p_bill bigint) RETURNS text LANGUAGE sql AS $$
   SELECT atk.run(atk.cust(atk.c(5)), format('SELECT public.join_reservation(901, %s, %L)', p_bill,
     (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = p_bill))) $$;
@@ -447,8 +462,8 @@ SELECT is(atk.drift(), '', 'I10 every cache still matches its rows');
 
 -- I11 GIFT WISH RULE (0103, cloud): a gifter who leaves the table gives back the gift staff have not approved yet. Fails on
 -- the code before 0103, where approving it billed the table the gifter had left.
-SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i11x \gset
-SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i11y \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i11x \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i11y \gset
 SELECT 'dddddddd-0000-4000-8000-0000000000a8'::uuid AS i11g \gset
 SELECT atk.allowed(atk.cust(:'i11g'), $q$SELECT public.register_customer('Omar', 'omar')$q$, 'I11 setup: Omar signs up');
 SELECT is(pg_temp.i10_join(:i11x), 'ok', 'I11 setup: Sara sits at table X');

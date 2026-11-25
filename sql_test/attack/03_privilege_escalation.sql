@@ -47,18 +47,18 @@ SELECT is(atk.run(atk.owner(901), 'UPDATE public.staff SET is_admin = true WHERE
   'C05 a second owner cannot be made by writing the table');
 
 -- C06: a suspended or removed member whose login pass has not expired yet
-SELECT atk.refused(atk.staff(901, s), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'STAFF_INACTIVE', 'C06 staff ' || s || ' (suspended/removed) opens a bill')
+SELECT atk.refused(atk.staff(901, s), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'STAFF_INACTIVE', 'C06 staff ' || s || ' (suspended/removed) opens a bill')
   FROM unnest(ARRAY[5004, 5005]) s;
 SELECT is(atk.q(atk.staff(901, s), 'SELECT count(*) FROM public.reservation'), '0', 'C06 staff ' || s || ' (suspended/removed) read no bill')
   FROM unnest(ARRAY[5004, 5005]) s;
 SELECT atk.allowed(atk.owner(901), $$SELECT public.update_staff(5001, 'waiter', NULL, false, NULL)$$, 'C06 setup: the owner suspends the waiter');
-SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'STAFF_INACTIVE', 'C06 the waiter''s old pass stops at once');
+SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'STAFF_INACTIVE', 'C06 the waiter''s old pass stops at once');
 
 -- C07: a removed member stays removed
 SELECT ok(atk.run(atk.owner(901), $$SELECT public.update_staff(5005, 'removed', NULL, true, false)$$) = 'INVALID_VALUE', 'C07 the owner cannot bring back a removed member');
 
 -- C08: one kind of login never uses another kind's functions
-SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'NO_PERMISSION', 'C08 a customer opens a staff bill');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'NO_PERMISSION', 'C08 a customer opens a staff bill');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.add_contact('0770')$$, 'NO_PERMISSION', 'C08 staff use a customer function');
 SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.apply_sync_batch(''[]'')', 'NO_PERMISSION', 'C08 staff push sync rows');
 SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.apply_sync_batch(''[]'')', 'NO_PERMISSION', 'C08 a customer pushes sync rows');
@@ -86,7 +86,7 @@ SELECT is((SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamesp
   'C11 no function reads user_metadata');
 
 -- C13: a closed business refuses every write, from a pass issued before it closed
-SELECT atk.refused(atk.staff(903, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$, 'BUSINESS_CLOSED', 'C13 closed business: staff open a bill');
+SELECT atk.refused(atk.staff(903, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'BUSINESS_CLOSED', 'C13 closed business: staff open a bill');
 SELECT atk.refused(atk.owner(903), $$SELECT public.record_add_take_money(gen_random_uuid(), 1000, 5000)$$, 'BUSINESS_CLOSED', 'C13 closed business: the owner adds cash');
 
 -- C12: register_business only for a fresh login with a confirmed email, a free and valid slug

@@ -5,8 +5,8 @@ SELECT test.login(1, 1000);
 SET ROLE authenticated;
 
 -- open table 5; a second waiter opening it lands on the same bill
-SELECT (public.open_bill(1000, 'on_site') ->> 'id_reservation')::bigint AS bill \gset
-SELECT test.eq((public.open_bill(1000, 'on_site') ->> 'id_reservation')::bigint, :bill::bigint, 'same open bill for table 5');
+SELECT (public.open_bill(gen_random_uuid(), 1000, 'on_site') ->> 'id_reservation')::bigint AS bill \gset
+SELECT test.eq((public.open_bill(gen_random_uuid(), 1000, 'on_site') ->> 'id_reservation')::bigint, :bill::bigint, 'same open bill for table 5');
 
 -- 9 colas: the batch expiring first (3 at 800) is sold first, the rest from the other batch (FEFO)
 SELECT public.place_order_line('00000000-0000-0000-0000-000000000001', :bill, 1000, 9) ->> 'id_reservation_order' AS line \gset
@@ -59,13 +59,13 @@ SET ROLE authenticated;
 SELECT test.expect_error($$SELECT public.place_order_line(gen_random_uuid(), $$ || :bill || $$, 1000, 1)$$, 'NOT_FOUND');
 SELECT test.expect_error($$SELECT public.cancel_order_line($$ || :line || $$, false)$$, 'NOT_FOUND');
 -- permission: Adam's waiter may not take payments
-SELECT (public.open_bill(1000, 'on_site') ->> 'id_reservation')::bigint AS bill2 \gset
+SELECT (public.open_bill(gen_random_uuid(), 1000, 'on_site') ->> 'id_reservation')::bigint AS bill2 \gset
 SELECT test.expect_error($$SELECT public.record_payment(gen_random_uuid(), $$ || :bill2 || $$, 100, 1000, 'cash')$$, 'NO_PERMISSION');
 -- a login with no staff claims is refused everywhere
 RESET ROLE;
 SELECT set_config('request.jwt.claims', '{}', false);
 SET ROLE authenticated;
-SELECT test.expect_error($$SELECT public.open_bill(1000, 'on_site')$$, 'NO_PERMISSION');
+SELECT test.expect_error($$SELECT public.open_bill(gen_random_uuid(), 1000, 'on_site')$$, 'NO_PERMISSION');
 RESET ROLE;
 -- Riva's stock was never touched by Adam's actions
 SELECT test.eq((SELECT item_left FROM public.product WHERE id_business = 2 AND id = 1000), 10.000, 'Adam''s stock untouched');

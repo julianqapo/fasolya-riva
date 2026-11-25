@@ -94,7 +94,7 @@ SELECT test.expect_error($$SELECT public.update_staff($$ || :owner || $$, 'boss'
 RESET ROLE;
 SELECT test.login(1, :karim);
 SET ROLE authenticated;
-SELECT test.expect_error($$SELECT public.open_bill(NULL, 'takeaway')$$, 'STAFF_INACTIVE');
+SELECT test.expect_error($$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'STAFF_INACTIVE');
 SELECT test.eq((SELECT count(*) FROM public.reservation), 0::bigint, 'a suspended login reads no bills');
 SELECT test.expect_error($$SELECT password_hash FROM public.staff$$, '42501');   -- no login reads password hashes
 RESET ROLE;
@@ -104,7 +104,7 @@ SELECT test.login(1, :owner);
 SET ROLE authenticated;
 SELECT test.expect_error($$SELECT public.update_product(1000, 1000, '{"en":"Cola","ar":"","syr":"","ku":""}', 'kg', false, true, false)$$, 'PRODUCT_LOCKED');
 SELECT test.expect_error($$SELECT public.set_product_price(1000, -5)$$, 'NEGATIVE_VALUE');
-SELECT (public.open_bill(1000, 'on_site') ->> 'id_reservation')::bigint AS b5 \gset
+SELECT (public.open_bill(gen_random_uuid(), 1000, 'on_site') ->> 'id_reservation')::bigint AS b5 \gset
 SELECT test.expect_error($$SELECT public.update_place(1000, 5, NULL, 'not_available', false)$$, 'PLACE_TAKEN');
 -- PLACE NUMBER RULE (0076): no second "table 5"; "5 B" is fine, and may not then become plain "5"
 SELECT test.expect_error($$SELECT public.create_place(gen_random_uuid(), 5)$$, 'PLACE_NUMBER_TAKEN');

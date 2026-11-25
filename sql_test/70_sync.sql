@@ -15,7 +15,7 @@ RESET ROLE;
 UPDATE public.business SET sync_type = 'hybrid' WHERE id = 2;    -- as SWITCH FROM CLOUD TO HYBRID step 2 does
 SELECT test.login(2, :adam_owner);
 SET ROLE authenticated;
-SELECT test.expect_error($$SELECT public.open_bill(1000, 'on_site')$$, 'HYBRID_READ_ONLY');
+SELECT test.expect_error($$SELECT public.open_bill(gen_random_uuid(), 1000, 'on_site')$$, 'HYBRID_READ_ONLY');
 RESET ROLE;
 
 -- Adam's local server pushes: a new table (place 5000) and a change-history row

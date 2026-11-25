@@ -41,7 +41,7 @@ race "two approvals of one app order: one bill" \
 "${P[@]}" -c "SELECT atk.val($OWN901, \$\$SELECT public.create_place(gen_random_uuid(), 61)\$\$)" >/dev/null
 PL=$("${P[@]}" -c "SELECT id FROM public.place WHERE id_business = 901 AND number = 61")
 race "open_bill on the same table twice: one open bill" \
-  "$R($ALL901, 'SELECT public.open_bill($PL, ''on_site'')')" "$R($ALL901, 'SELECT public.open_bill($PL, ''on_site'')')" \
+  "$R($ALL901, 'SELECT public.open_bill(gen_random_uuid(), $PL, ''on_site'')')" "$R($ALL901, 'SELECT public.open_bill(gen_random_uuid(), $PL, ''on_site'')')" \
   "SELECT count(*) = 1 FROM public.reservation WHERE id_business = 901 AND id_place = $PL AND NOT is_discharged"
 
 # 3. two tablets open the same booking's deposit bill
