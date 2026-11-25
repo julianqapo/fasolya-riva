@@ -79,7 +79,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | correct | correct_batch | receive_stock | not below what left (`BATCH_TOO_SMALL`), `BATCH_BUSY`, `OVERPAY` | BATCH CORRECTION RULE |
 | | delete unused | delete_unused_batch | receive_stock | no movement | SOFT-DELETE RULE |
 | | damage / write-off / return / consumption | record_damage, record_write_off, record_return_to_supplier, record_consumption [K] | stock_loss | that batch holds enough; return only on a purchase batch | WRITE-FLOW RULE |
-| | cancel a movement | cancel_movement | stock_loss | not a sold movement (`MOVEMENT_LINKED`), once | |
+| | cancel a movement | cancel_movement | stock_loss | not a sold movement (`MOVEMENT_LINKED`), once; a wasted or broken damage can be undone | |
 | Bill | open | open_bill | take_orders | place free and available; no delivery type | |
 | | add a line | place_order_line [K] | take_orders | bill open, product active, price and cost set, stock enough (FEFO) | LINE PRICE RULE, FEFO |
 | | kitchen ready | set_line_done | take_orders | active line (see G2) | |

@@ -117,6 +117,43 @@ SELECT throws_ok($$INSERT INTO public.product_finish (id_business, id_product, s
 SELECT is(atk.run(atk.owner(902), format('UPDATE public.product_finish SET total_cost = 1 WHERE id_business = 902 AND id = %s', :h11ub)), '42501',
   'H11 a login cannot change a batch''s total itself');
 
+-- H12 (0090): returns split into several movements take off the same as one return, and never past the paper.
+-- Fails before 0090: each movement was rounded alone, so 3 returns of 1 from a batch of 3 bought for 10 left the
+-- invoice at 1 (3 × ROUND(10/3) = 9). Undoing one then left 4; the net of 2 must leave 10 − 7 = 3.
+SELECT (atk.val(atk.owner(902), 'SELECT public.create_invoice(gen_random_uuid(), 5000, 5000)') ->> 'id_invoice')::bigint AS h12inv \gset
+SELECT (atk.val(atk.owner(902), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 3, 10, 'purchase', %s)$$, :h12inv))
+        ->> 'id_product_finish')::bigint AS h12b \gset
+SELECT atk.allowed(atk.owner(902), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 1)', :h12b), 'H12 allowed: the first unit back');
+SELECT atk.allowed(atk.owner(902), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 1)', :h12b), 'H12 allowed: the second unit back');
+SELECT (atk.val(atk.owner(902), format('SELECT public.record_return_to_supplier(gen_random_uuid(), %s, 1)', :h12b)) ->> 'id')::bigint AS h12m \gset
+SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h12inv), 0::bigint,
+  'H12 three returns of 1 take the whole 10 off (fails before 0090: left 1)');
+SELECT atk.allowed(atk.owner(902), format('SELECT public.cancel_movement(%s)', :h12m), 'H12 allowed: undo one return');
+SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h12inv), 3::bigint,
+  'H12 two units still returned: the invoice is 10 − ROUND(20/3) = 3 (fails before 0090: left 4)');
+SELECT atk.allowed(atk.owner(902), format('SELECT public.correct_batch(%s, 3, 20, %L)', :h12b, 'the paper says 20'), 'H12 allowed: correct the total');
+SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h12inv), 7::bigint,
+  'H12 after the correction, 2 of 3 returned leaves 20 − ROUND(40/3) = 7');
+
+-- H13 (0091): a wasted cancel's damage can be undone. The line stays cancelled. A sale still cannot.
+-- Fails before 0091: cancel_movement raised MOVEMENT_LINKED, and the can stayed out of stock.
+SELECT (SELECT COALESCE(sum(item_left), 0) FROM public.product_finish WHERE id_business = 902 AND id_product = 5000) AS h13before \gset
+SELECT (atk.val(atk.staff(902, 5001), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)') ->> 'id_reservation_order')::bigint AS h13line \gset
+SELECT atk.allowed(atk.staff(902, 5001), format('SELECT public.cancel_order_line(%s, true)', :h13line), 'H13 allowed: cancel the cola as wasted');
+SELECT is((SELECT COALESCE(sum(item_left), 0) FROM public.product_finish WHERE id_business = 902 AND id_product = 5000),
+  (:h13before)::numeric - 1, 'H13 wasted: the can left the stock');
+SELECT id AS h13dmg FROM public.product_finish_movement
+ WHERE id_business = 902 AND id_reservation_order = :h13line AND type = 'damaged' AND quantity > 0 \gset
+SELECT atk.allowed(atk.owner(902), format('SELECT public.cancel_movement(%s, %L)', :h13dmg, 'it was not opened'),
+  'H13 allowed: undo the wasted damage (fails before 0091: MOVEMENT_LINKED)');
+SELECT is((SELECT COALESCE(sum(item_left), 0) FROM public.product_finish WHERE id_business = 902 AND id_product = 5000),
+  (:h13before)::numeric, 'H13 the can is back in stock');
+SELECT is((SELECT is_deleted AND is_wasted FROM public.reservation_order WHERE id_business = 902 AND id = :h13line), true,
+  'H13 the line stays cancelled and marked wasted');
+SELECT ok(atk.run(atk.owner(902), format('SELECT public.cancel_movement(%s, %L)',
+  (SELECT min(id) FROM public.product_finish_movement WHERE id_business = 902 AND id_reservation_order = :h13line AND type = 'sold' AND quantity > 0),
+  'put the sale back')) <> 'ok', 'H13 a sale is still not undone from the stock screen');
+
 -- M03: after everything above, every stored total still equals its true count (the nightly check finds nothing)
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
 

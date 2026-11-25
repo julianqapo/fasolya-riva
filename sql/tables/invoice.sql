@@ -45,14 +45,19 @@
 --   -total        (bigint cache, INVOICE currency, NOT NULL, default 0. written ONLY by fn_invoice_apply_stock:
 --                  + product_finish.total_cost (what the supplier charged for the batch, BATCH TOTAL
 --                  RULE) when a batch of this invoice is saved, − the same when that batch is deleted,
---                  and − ROUND(m.quantity * product_finish.total_cost / product_finish.quantity) for
---                  each 'returned_to_supplier' movement on one of its batches (a cancelled return has
---                  a negative quantity, so it adds back). So the invoice matches the supplier's paper.
+--                  and − the change in ROUND(net returned × product_finish.total_cost / quantity) for
+--                  each 'returned_to_supplier' movement on one of its batches. The net is every return
+--                  of that batch so far; a cancelled return has a negative quantity, so the net falls
+--                  and the invoice goes back up. Several returns add up to the same as one, and
+--                  returning the whole batch takes off exactly total_cost. So the invoice matches the
+--                  supplier's paper.
 --                  (Replaced: + ROUND(quantity * cost), from a cost of one that is a whole number, so
 --                  "3 for 10,000" made 9,999.)
---                  truth = SUM of those rounded amounts; an empty invoice is 0. App never writes it.)
+--                  truth = each batch's total_cost minus ROUND(net returned × total_cost ÷ quantity);
+--                  an empty invoice is 0. App never writes it.)
 --   -total_base   (bigint cache, BASE currency (smallest units), NOT NULL, default 0. written ONLY by
---                  fn_invoice_apply_stock, the same way as total with product_finish.cost_base.
+--                  fn_invoice_apply_stock. A batch adds ROUND(quantity × cost_base); a return subtracts
+--                  ROUND(that movement's quantity × cost_base). Not the one rounding used for total.
 --                  The STOCK COST of the invoice's goods in base currency: each batch's
 --                  cost per unit was converted and rounded (cost_base), and that is what
 --                  profit uses (reservation_order.price_buy). It is NOT what is owed: per-unit
@@ -163,8 +168,9 @@
 --                 WHEN (NEW.type = 'returned_to_supplier')
 --       A return takes its value off the invoice of its batch (read FROM product_finish
 --       WHERE id_business = NEW.id_business AND id = NEW.id_product_finish; a production batch
---       has no invoice, and record_return_to_supplier refuses it). A cancelled return has a
---       negative quantity, so the same line adds its value back.
+--       has no invoice, and record_return_to_supplier refuses it). The value is the change in
+--       ROUND(net returned × total_cost ÷ quantity), the net including this movement. A cancelled
+--       return has a negative quantity, so the net falls and that change adds value back.
 --       Sales, damage, write-offs do NOT fire this — the supplier was paid
 --       for the whole batch at purchase, we still owe for what we sold/broke.
 --       Movements are append-only (fn_raise_immutable), so INSERT is the only event.
@@ -175,29 +181,31 @@
 --                       AND (OLD.quantity IS DISTINCT FROM NEW.quantity
 --                            OR OLD.total_cost IS DISTINCT FROM NEW.total_cost
 --                            OR OLD.cost_base IS DISTINCT FROM NEW.cost_base))   (only correct_batch)
---       Redoes the batch and each of its returns at the new values, each rounded on its own
---       exactly as Triggers A and B added them:
+--       Redoes the batch and the net of its returns at the new values, the same way Triggers A
+--       and B left them:
 --         the batch:        − OLD.total_cost + NEW.total_cost
---         each return m of this batch (type 'returned_to_supplier', reversals included):
---                           + ROUND(m.quantity × OLD.total_cost ÷ OLD.quantity)
---                           − ROUND(m.quantity × NEW.total_cost ÷ NEW.quantity)
---         (total_base the same way with quantity × OLD.cost_base / NEW.cost_base), then the function
+--         the returns (type 'returned_to_supplier', reversals included, one net quantity):
+--                           + ROUND(net × OLD.total_cost ÷ OLD.quantity)
+--                           − ROUND(net × NEW.total_cost ÷ NEW.quantity)
+--         (total_base still each movement's ROUND(quantity × cost_base)), then the function
 --         body's LOCK and UPDATE with that difference.
---       Why each part on its own: the invoice holds the sum of those rounded parts, and the
---       nightly recount (reconcile_bills_and_invoices) counts them the same way, so it never
---       finds a 1-unit difference to "correct". Example: 100 cans for 750,000 saved (+750,000),
---       none returned; corrected to 10 for 7,500: −750,000 + 7,500 = invoice.total 7,500.
+--       Why one rounding of the net: the invoice holds that figure, and the nightly recount
+--       counts it the same way, so it never finds a 1-unit difference to "correct".
+--       Example: 100 cans for 750,000 saved (+750,000), none returned; corrected to 10 for
+--       7,500: −750,000 + 7,500 = invoice.total 7,500.
 --
 --     Function body (both triggers), every statement filtered by id_business (BUSINESS ISOLATION RULE):
 --       LOCK Invoice row FOR UPDATE (WHERE id_business = the row's id_business AND id = the batch's id_invoice).
 --       UPDATE Invoice
---          SET total      = total      + v_sign * ROUND(v_qty * batch.total_cost / batch.quantity),  -- INVOICE currency
+--          SET total      = total      + the change in ROUND(net returned × total_cost / quantity),
 --              total_base = total_base + v_sign * ROUND(v_qty * batch.cost_base)                    -- BASE currency
---       (for a whole batch, v_qty = its quantity, so total gets exactly batch.total_cost, BATCH TOTAL RULE)
+--       (for a whole batch, total gets exactly batch.total_cost, BATCH TOTAL RULE)
 --        WHERE id_business = the row's id_business AND id = the batch's id_invoice;
---       Why ROUND per row: quantities are decimals (2.5 kg of a 12.5 kg batch) and money is a whole
---       number. Each batch or return is rounded once when it is saved, and exactly that rounded
---       amount comes off again (ROUND is half away from zero, so ROUND(−x) = −ROUND(x)).
+--       Why one rounding of the net: quantities are decimals (2.5 kg of a 12.5 kg batch) and money
+--       is a whole number. Rounding each return on its own does not add up to the paper total.
+--       Example: 100 napkins bought for 50, returned one at a time: each ROUND(0.5) is 1, so the
+--       invoice went to −50 and the supplier appeared to owe 50. ROUND(net × 50 ÷ 100) is 50 when
+--       all 100 are back, and the invoice is 0. ROUND is half away from zero.
 --       Why add and subtract: an invoice with no batch stays at 0 instead of an empty value.
 --       Example: invoice #12 gets a batch of 10 kg chickpeas for 30,000 (+30,000); the batch was
 --       typed on the wrong invoice and is deleted before anything was taken (−30,000): total 0.

@@ -13,8 +13,9 @@
 -- OUTPUT:    {"id_reservation", "money_back"}
 -- TABLES:    reservation (lock), reservation_order (update, insert), product_finish_movement (insert), reservation_discount
 --            (update), reservation_transaction (insert), log
--- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE (its total read under that lock); each line's rows
---            FOR UPDATE; the batches by the movement triggers (bill → batch → product); the bill's discount row by its UPDATE
+-- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE (its total read under that lock); the products
+--            of the returned lines FOR UPDATE in id order, then each line's rows FOR UPDATE; the batches by the movement
+--            triggers (bill → product → batch); the bill's discount row by its UPDATE
 -- CHECKS:    permission 'corrections'; a note (NOTE_REQUIRED); bill in this business (NOT_FOUND); each item an active parent line
 --            of this bill (NOT_FOUND) with 0 < quantity <= what it holds (INVALID_VALUE)
 -- CALLED BY: bill history screen, shop returns
@@ -46,6 +47,12 @@ BEGIN
   IF p_items IS NULL OR pg_catalog.jsonb_typeof(p_items) <> 'array' OR pg_catalog.jsonb_array_length(p_items) = 0 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose the items that come back', 'reservation', p_id_reservation);
   END IF;
+  PERFORM 1 FROM public.product p
+   WHERE p.id_business = l.o_id_business AND p.id IN (
+     SELECT ro.id_product FROM public.reservation_order ro
+      WHERE ro.id_business = l.o_id_business AND ro.id_reservation = p_id_reservation AND ro.parent_order_id IS NULL
+        AND ro.id IN (SELECT (e ->> 'id_reservation_order')::bigint FROM pg_catalog.jsonb_array_elements(p_items) e))
+   ORDER BY p.id FOR UPDATE;
   -- CLOSED BILL RULE: one of the two corrections allowed to change a closed bill (its line and discount guards)
   PERFORM pg_catalog.set_config('app.bill_correction', 'on', true);
   FOR it IN SELECT * FROM pg_catalog.jsonb_array_elements(p_items) LOOP

@@ -10,7 +10,7 @@
 --            only); the expiry date
 -- OUTPUT:    {"id_product_finish": the batch}
 -- TABLES:    product, invoice (read), product_finish (insert), log
--- LOCKS:     business lock and staff row, request_key; the invoice FOR UPDATE (by trigger)
+-- LOCKS:     business lock and staff row, request_key; the product FOR UPDATE, then the invoice FOR UPDATE (by trigger)
 -- CHECKS:    permission 'receive_stock'; product in this business, not removed (NOT_FOUND), not made in the kitchen
 --            (PRODUCT_IS_PREPARED); quantity > 0 and total >= 0 (NEGATIVE_VALUE); an invoice of this business for a
 --            purchase and none for production (INVALID_VALUE, NOT_FOUND)
@@ -32,7 +32,7 @@ BEGIN
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'receive_stock', pg_catalog.jsonb_build_object(
     'p', p_id_product, 'q', p_quantity, 'c', p_total_cost, 's', p_source, 'i', p_id_invoice, 'e', p_expiry_date));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
-  SELECT * INTO p FROM public.product WHERE id_business = l.o_id_business AND id = p_id_product FOR SHARE;
+  SELECT * INTO p FROM public.product WHERE id_business = l.o_id_business AND id = p_id_product FOR UPDATE;
   IF NOT FOUND OR p.is_deleted THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('product %s not found', p_id_product), 'product', p_id_product);
   END IF;

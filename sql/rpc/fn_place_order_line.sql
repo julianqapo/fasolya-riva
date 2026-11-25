@@ -13,8 +13,8 @@
 -- OUTPUT:    the id of the parent line
 -- TABLES:    reservation (lock), product, product_price, product_prep, product_finish (read, lock),
 --            reservation_order and product_finish_movement (insert)
--- LOCKS:     the bill FOR UPDATE (and the gift receiver's bill), then the product's batches FOR UPDATE in FEFO
---            order, then the product FOR SHARE, then its price FOR SHARE
+-- LOCKS:     the bill FOR UPDATE (and the gift receiver's bill), then the product FOR UPDATE, then its batches
+--            FOR UPDATE in id order, then its price FOR SHARE
 -- CHECKS:    an app line already on a bill is returned as it is (repeated approval); bill in this business
 --            (NOT_FOUND) and open (BILL_CLOSED); gift receiver's bill open (BILL_CLOSED); quantity > 0
 --            (NEGATIVE_VALUE); product active (PRODUCT_UNAVAILABLE); a price (PRICE_MISSING); a prepared
@@ -59,17 +59,15 @@ BEGIN
   IF p_quantity IS NULL OR NOT (p_quantity > 0 AND p_quantity < 'Infinity') THEN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'quantity must be more than 0', 'product', p_id_product);
   END IF;
-  SELECT * INTO p FROM public.product WHERE id_business = p_id_business AND id = p_id_product;
+  -- product before any batch, so two sales queue and a delivery cannot add a batch in the middle of one
+  SELECT * INTO p FROM public.product WHERE id_business = p_id_business AND id = p_id_product FOR UPDATE;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('product %s not found', p_id_product), 'product', p_id_product);
   END IF;
-
   IF NOT p.is_prepared THEN
-    -- LOCK BEFORE READ: the batches first, so two sales of the last can queue behind each other.
     PERFORM 1 FROM public.product_finish WHERE id_business = p_id_business AND id_product = p_id_product AND item_left > 0
       ORDER BY id FOR UPDATE;
   END IF;
-  SELECT * INTO p FROM public.product WHERE id_business = p_id_business AND id = p_id_product FOR SHARE;
   IF p.is_deleted OR NOT p.is_active THEN
     PERFORM public.fn_raise('PRODUCT_UNAVAILABLE', pg_catalog.format('product %s is not sold now', p_id_product), 'product', p_id_product);
   END IF;

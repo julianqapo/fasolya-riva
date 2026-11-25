@@ -8,7 +8,7 @@
 -- INPUTS:    the business, the kind, the row (or currency) id
 -- OUTPUT:    true if it corrected the row
 -- TABLES:    the cached table of that kind (update), log, system_error_log
--- LOCKS:     the business lock, then the row FOR UPDATE
+-- LOCKS:     the business lock, then the row FOR UPDATE (a batch: its product first, then the batch)
 -- CHECKS:    the row still differs after the recount under the lock
 -- CALLED BY: run_daily_jobs
 -- ACCESS:    internal, never granted. SET search_path = ''. Granted to fasolya_local_server (the local server's job runner).
@@ -25,6 +25,8 @@ BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(p_id_business);
   PERFORM pg_catalog.set_config('app.reconcile', 'on', true);
   IF p_kind = 'batch' THEN
+    PERFORM 1 FROM public.product WHERE id_business = p_id_business
+      AND id = (SELECT id_product FROM public.product_finish WHERE id_business = p_id_business AND id = p_id) FOR UPDATE;
     SELECT pg_catalog.jsonb_build_object('item_left', x.item_left) INTO v_old FROM public.product_finish x WHERE x.id_business = p_id_business AND x.id = p_id FOR UPDATE;
     v_true := public.fn_reconcile_truth(p_id_business, p_kind, p_id);
     IF v_old IS NULL OR v_old = v_true THEN RETURN false; END IF;

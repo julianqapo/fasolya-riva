@@ -6,7 +6,7 @@
 -- INPUTS:    the batch
 -- OUTPUT:    {"deleted": true}
 -- TABLES:    product_finish (delete), log
--- LOCKS:     business lock and staff row; the batch FOR UPDATE
+-- LOCKS:     business lock and staff row; the product FOR UPDATE, then the batch FOR UPDATE
 -- CHECKS:    permission 'receive_stock'; batch in this business (NOT_FOUND); no movement (BATCH_HAS_MOVEMENTS, by trigger)
 -- CALLED BY: stock page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -19,9 +19,14 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; b public.product_finish%ROWTYPE;
+DECLARE l record; b public.product_finish%ROWTYPE; v_prod bigint;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('receive_stock');
+  SELECT id_product INTO v_prod FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish;
+  IF NOT FOUND THEN
+    PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('batch %s not found', p_id_product_finish), 'product_finish', p_id_product_finish);
+  END IF;
+  PERFORM 1 FROM public.product WHERE id_business = l.o_id_business AND id = v_prod FOR UPDATE;
   SELECT * INTO b FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish FOR UPDATE;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('batch %s not found', p_id_product_finish), 'product_finish', p_id_product_finish);

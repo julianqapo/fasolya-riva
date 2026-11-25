@@ -7,7 +7,7 @@
 -- ATTACHED: trg_product_finish_item_left_insert AFTER INSERT, trg_product_finish_item_left_delete AFTER
 --           DELETE, trg_product_finish_item_left_update AFTER UPDATE WHEN item_left changes, ON product_finish
 -- TABLES:   product (update)
--- LOCKS:    the product row, by the one-statement UPDATE (compare-and-set form)
+-- LOCKS:    the product row, by the one-statement UPDATE. Callers lock that product before any batch.
 -- ERRORS:   none (the CHECK item_left >= 0 is the backstop).
 
 CREATE FUNCTION public.fn_product_apply_item_left()

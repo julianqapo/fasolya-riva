@@ -1,8 +1,8 @@
 -- fn_reconcile_truth(p_id_business bigint, p_kind text, p_id bigint) RETURNS jsonb
 --
 -- RUNS ON:   both
--- PURPOSE:   The true values of one cached row, counted from its source rows exactly as its triggers add them (each line, batch and
---            return rounded on its own; 0 with nothing): kinds batch, product, bill, invoice, supplier_summary, summary (id =
+-- PURPOSE:   The true values of one cached row, counted from its source rows exactly as its triggers add them (0 with
+--            nothing): kinds batch, product, bill, invoice, supplier_summary, summary (id =
 --            the currency), customer (business_customer). The ONE place each recount formula is written (FULL RECOUNT RULE).
 -- INPUTS:    the business, the kind, the row (or currency) id
 -- OUTPUT:    the true values as {column: value}
@@ -43,12 +43,15 @@ BEGIN
     SELECT * INTO idsc FROM public.invoice_discount WHERE id_business = p_id_business AND id_invoice = p_id;
     SELECT ci.decimal_places, cb.decimal_places INTO v_idec, v_bdec FROM public.currency ci
       JOIN public.currency cb ON cb.id_business = ci.id_business AND cb.is_base WHERE ci.id_business = p_id_business AND ci.id = i.id_currency;
-    -- BATCH TOTAL RULE: each batch at its total_cost, each return at its rounded share of it
+    -- BATCH TOTAL RULE: each batch at its total_cost; its returns as one rounding of the net units
+    -- (a reversal counts negative), the same figure fn_invoice_apply_stock keeps. total_base stays
+    -- each movement's own ROUND(units × cost_base).
     SELECT COALESCE(SUM(pf.total_cost), 0)::bigint - COALESCE(SUM(r.ret), 0)::bigint,
            COALESCE(SUM(pg_catalog.round(pf.quantity * pf.cost_base)), 0)::bigint - COALESCE(SUM(r.ret_base), 0)::bigint
       INTO v_tot, v_cost
       FROM public.product_finish pf
-      LEFT JOIN LATERAL (SELECT SUM(pg_catalog.round(m.quantity * pf.total_cost / pf.quantity)) ret, SUM(pg_catalog.round(m.quantity * pf.cost_base)) ret_base
+      LEFT JOIN LATERAL (SELECT pg_catalog.round(COALESCE(SUM(m.quantity), 0) * pf.total_cost / pf.quantity)::bigint ret,
+                                COALESCE(SUM(pg_catalog.round(m.quantity * pf.cost_base)), 0)::bigint ret_base
                            FROM public.product_finish_movement m WHERE m.id_business = pf.id_business AND m.id_product_finish = pf.id
                             AND m.type = 'returned_to_supplier') r ON true
      WHERE pf.id_business = p_id_business AND pf.id_invoice = p_id;

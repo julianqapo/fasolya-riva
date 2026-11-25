@@ -2,8 +2,8 @@
 --
 -- RUNS ON:  both
 -- PURPOSE:  A reversal movement gets its batch, type and quantity (× −1) from the original, never from the
---           app. A reversal of a reversal is refused, and a movement that belongs to an order line
---           (a sale, a wasted cancel) can only be reversed by cancelling that line, never on its own.
+--           app. A reversal of a reversal is refused. A sale is reversed only by cancelling its line.
+--           A damaged movement can be reversed on its own, even when it points at a wasted or broken line.
 -- KIND:     GUARD and COMPUTE
 -- ATTACHED: trg_product_finish_movement_reverse BEFORE INSERT ON product_finish_movement FOR EACH ROW
 --           WHEN (NEW.id_reversed_movement IS NOT NULL)
@@ -26,9 +26,11 @@ BEGIN
   IF o.id_reversed_movement IS NOT NULL THEN
     PERFORM public.fn_raise('ALREADY_A_REVERSAL', pg_catalog.format('movement %s is itself a reversal', o.id), 'product_finish_movement', o.id);
   END IF;
-  IF o.id_reservation_order IS NOT NULL AND pg_catalog.pg_trigger_depth() = 1 THEN
+  -- a sale put back on its own would be in stock and still on the bill. Damage linked to a wasted or
+  -- broken line is the opposite: the line already left the bill, and this is the only way to put the units back.
+  IF o.type = 'sold' AND pg_catalog.pg_trigger_depth() = 1 THEN
     PERFORM public.fn_raise('MOVEMENT_LINKED',
-      pg_catalog.format('movement %s belongs to an order line; cancel the line instead', o.id), 'product_finish_movement', o.id);
+      pg_catalog.format('movement %s is a sale; cancel the line instead', o.id), 'product_finish_movement', o.id);
   END IF;
   NEW.id_product_finish := o.id_product_finish;
   NEW.type := o.type;

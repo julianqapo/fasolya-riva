@@ -53,8 +53,9 @@
 --               What the supplier charged for the WHOLE batch, typed from the paper (receive_stock, correct_batch):
 --               source='purchase'   → INVOICE currency (matches Invoice.total unit)
 --               source='production' → BASE currency (no invoice exists)
---               The source of the batch's value (BATCH TOTAL RULE): the invoice counts the batch at exactly this
---               and a return at its rounded share, ROUND(units × total_cost ÷ quantity). Changed only by
+--               The source of the batch's value (BATCH TOTAL RULE): the invoice counts the batch at exactly this,
+--               and what has been returned at ROUND(net units returned × total_cost ÷ quantity), one rounding,
+--               so several returns add up to the same as one. Changed only by
 --               correct_batch (trg_product_finish_lock_fields, BATCH CORRECTION RULE). A row saved without it gets
 --               ROUND(quantity × cost) (trg_product_finish_set_cost_base); rows from before 0087 were filled so.
 --               Nullable only for a row pushed by a shop still on a version before 0087.)

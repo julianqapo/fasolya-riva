@@ -496,7 +496,7 @@ WRITE-FLOW RULE:
     circle (a deadlock, which Postgres resolves by cancelling one cashier's action):
       business lock (fn_block_on_lockdown, both servers)
       → place (a booking's place, BOOKING OVERLAP RULE) → booking → Reservation (the bill) → business_customer → customer_order_tracking
-      → product_finish (batch) → product → product_price (read with FOR SHARE) → Invoice
+      → product → product_finish (batch) → product_price (read with FOR SHARE) → Invoice
       → business_supplier_summary → business_summary (the row's own currency first,
         the base-currency row last).
     The bill comes before the customer (closed decision): whatever is done to a bill locks the
@@ -509,8 +509,7 @@ WRITE-FLOW RULE:
     second waits for the first, and neither can hold the customer while waiting for the bill.
     (Replaced: business_customer came before the bill, while close_bill locked the bill first.)
     This order is the order the existing triggers take them in: a debt payment locks the bill,
-    then the customer; a sale locks the bill, then batches, then
-    the product, then reads the price; a return to supplier locks the batch, then the invoice; every total ends
+    then the customer; a sale locks the bill, then the product, then its batches, then reads the price; a return to supplier locks the product, then the batch, then the invoice; every total ends
     with the summary rows. A new function or trigger must fit into it.
     Four locks outside that chain, which cannot form a circle with it:
       - the Business row (BASE CURRENCY LOCK): money inserts take it FOR KEY SHARE; only a
@@ -531,9 +530,11 @@ WRITE-FLOW RULE:
     actions can hold what the other needs. Example: a dollar payment with dinar change locks
     the dollar drawer row, then the dinar row; a dinar payment with dollar change at the same
     second locks the dinar row, then the dollar row. Without the business lock Postgres cancels one
-    of the two cashiers' actions. The same happens when a line split over batches 1 and 2 is
-    cancelled (child first: batch 2, then 1) while the same product is sold (batch 1, then 2).
-    (Replaced: the cloud took no business lock.)
+    of the two cashiers' actions.
+    (Replaced: the cloud took no business lock. Also replaced for stock, 0091: a sale locked only
+    the batches that already had stock, so a batch that got stock back, or a delivery in the
+    middle of the sale, let two sales each hold a batch the other needed and Postgres cancelled
+    one. Every stock change now locks that product before any of its batches, so they queue.)
     Every function's and trigger's SQL file lists what it locks (LOCKS line in the
     header, sql/rpc/_template.sql and sql/triggers/_template.sql).
     Why: without the lock, two actions at the same second both read the old value and
@@ -647,12 +648,17 @@ WRITE-FLOW RULE:
                                 (product_finish CHECK (total_cost >= 0) is the backstop).
                                 BATCH TOTAL RULE (owner's decision, 2026-11-23): staff type what
                                 the supplier charged for the whole batch (total_cost), never the
-                                cost of one. The invoice counts the batch at exactly that total
-                                and a return to the supplier at its rounded share,
-                                ROUND(units × total_cost ÷ quantity) (fn_invoice_apply_stock);
-                                the cost of one unit (cost, and cost_base in the base currency,
-                                used for profit) is derived from the total and rounded once
-                                (fn_product_finish_set_cost_base).
+                                cost of one. The invoice counts the batch at exactly that total.
+                                What has been returned is one rounding of the net units returned
+                                so far, ROUND(net × total_cost ÷ quantity) (fn_invoice_apply_stock):
+                                a new return subtracts only the change in that figure, and a
+                                reversal (a negative quantity) lowers the net. Several returns of
+                                the same units take off the same as one return, and returning the
+                                whole batch takes off exactly total_cost. The cost of one unit
+                                (cost, and cost_base in the base currency, used for profit) is
+                                derived from the total and rounded once
+                                (fn_product_finish_set_cost_base). The stock cost on the invoice
+                                (total_base) stays each movement's ROUND(units × cost_base).
                                 Why: the cost of one unit is a whole number, so a total that does
                                 not divide by the quantity could not be typed, and the invoice
                                 never matched the paper. Example: "3 cartons of cola, 10,000
@@ -660,9 +666,13 @@ WRITE-FLOW RULE:
                                 on the paper was refused (OVERPAY); at 3,334 each 2 IQD stayed
                                 owed for good. Now the invoice is 10,000 and the payment goes
                                 through; each carton costs 3,333 in the profit of its sales, and
-                                1 carton returned takes 3,333 off the invoice.
-                                (Replaced: receive_stock took the cost of one, and the invoice
-                                added ROUND(quantity × cost).) Refused
+                                1 carton returned takes 3,333 off the invoice. Returning all 3
+                                one at a time also takes off 10,000, not 9,999.
+                                (Replaced: each return was rounded on its own, ROUND(that
+                                movement's units × total_cost ÷ quantity). 100 napkins bought
+                                for 50 and returned one at a time took off 1 each, and the
+                                invoice went to −50. Earlier still: receive_stock took the cost
+                                of one, and the invoice added ROUND(quantity × cost).) Refused
                                 with PRODUCT_IS_PREPARED, nothing saved, if the product is made
                                 in the kitchen (Product.is_prepared = true, read FOR SHARE): it
                                 has no stock. The batch insert trigger is the backstop
@@ -893,8 +903,13 @@ WRITE-FLOW RULE:
                                 Why: a can of cola that was opened and poured, then
                                 cancelled, would otherwise go back into stock, and the
                                 system would show one more can than the fridge holds.
-                                Never call DELETE and never call cancel_movement on a
-                                sold movement separately — that would double-reverse.)
+                                A mistaken "wasted", and units marked broken by return_items,
+                                are undone with cancel_movement on that damaged movement:
+                                the units go back, the line stays cancelled (the customer
+                                was not charged), and the reversal is the history of the
+                                mistake. Never call DELETE and never call cancel_movement on a
+                                sold movement separately — that would put the units back
+                                while the line is still on the bill.)
     cancel_online_order(id_customer_order_tracking, reason, is_wasted)
                               → staff cancel an approved delivery / takeaway order (the customer
                                 phoned, the kitchen ran out). One transaction:
@@ -1231,7 +1246,7 @@ WRITE-FLOW RULE:
     may also change a closed bill's profit and final_profit, never its money:
     BATCH CORRECTION RULE.) Each: its own staff
     permission (an access_list entry the owner gives), a required note saying why, locks in
-    the LOCK BEFORE READ order (bill → business_customer → batch → product), a Log row with
+    the LOCK BEFORE READ order (bill → business_customer → product → batch), a Log row with
     the staff member, and its rows carry today's date. Money given back is in the base
     currency, the currency the bill is counted in, so it matches the bill exactly.
     MONEY BACK (return_items, refund_bill, correct_transaction): money back first undoes what
@@ -2472,7 +2487,7 @@ ERROR LAYERS RULE (closed decision):
   HARD_DELETE_BLOCKED (a DELETE on a bill, an order line or a business customer, SOFT-DELETE RULE),
   BATCH_HAS_MOVEMENTS (deleting a batch stock already moved from), CURRENCY_IN_USE (deleting a
   currency whose totals are not 0), ALREADY_A_REVERSAL (cancelling a cancellation row),
-  MOVEMENT_LINKED (reversing a movement that belongs to an order line on its own), SPLIT_CHILD
+  MOVEMENT_LINKED (reversing a sale on its own; cancel the line), SPLIT_CHILD
   (cancelling a split child line on its own, SPLIT-PRINTING RULE), INSUFFICIENT_FUNDS (the drawer
   would go below 0, trg_business_summary_no_negative_balance), SYNC_LOCKDOWN (local server: the business is locked for a switch to cloud, or has
   switched, fn_block_on_lockdown), REQUEST_KEY_MISSING and REQUEST_KEY_REUSED (a function that adds
@@ -2838,8 +2853,9 @@ ERROR LAYERS RULE (closed decision):
       gave an empty value, would "correct" right totals every night and raise false alerts.
     - Every invoice: recounts total, total_base, final_total, final_total_base, amount_paid
       and amount_paid_base, and checks is_paid the same way (touching the row, so
-      fn_invoice_set_is_paid sets it) (total and total_base as the SUM of each batch and return rounded on its
-      own, 0 with none, exactly as fn_invoice_apply_stock adds them; then the formulas of
+      fn_invoice_set_is_paid sets it) (total = each batch's total_cost minus ROUND(net units returned
+      × total_cost ÷ quantity), total_base = each batch and each return rounded on its own with
+      cost_base, 0 with none, exactly as fn_invoice_apply_stock adds them; then the formulas of
       fn_invoice_recompute_final_total and fn_invoice_recompute_amount_paid).
     - Any stored value that differs is overwritten, with a Log row and a system_error_log
       row, like the other reconciliations. Each bill is checked in its own transaction, recounted
@@ -2930,11 +2946,11 @@ ERROR LAYERS RULE (closed decision):
           hard error is unambiguous; a silent partial line is not.
 
       Why this is enforced in the function, not by a trigger:
-        - place_order_line already locks the product_finish rows it
-          reads (SELECT ... FOR UPDATE inside the FEFO loop). The
-          availability check and the allocation happen under the same
-          lock — no other transaction can decrement item_left between
-          the read and the insert.
+        - place_order_line locks the product FOR UPDATE first, then every
+          batch that already has stock, in id order. The availability
+          check and the allocation happen under those locks — no other
+          stock change of that product runs between the read and the insert,
+          so a delivery cannot add a batch in the middle of the sale.
         - A trigger on product_finish_movement that re-checked the
           same invariant would need its own FOR UPDATE on the same
           product_finish row — a redundant lock on a lock already held

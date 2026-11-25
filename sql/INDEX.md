@@ -280,7 +280,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [record_write_off](rpc/record_write_off.sql) — [K] stock expired or thrown away
 - [record_consumption](rpc/record_consumption.sql) — [K] stock used up while cooking (end-of-day estimate)
 - [record_return_to_supplier](rpc/record_return_to_supplier.sql) — [K] stock given back to the supplier (lowers that invoice)
-- [cancel_movement](rpc/cancel_movement.sql) — undoes a damage, write-off, consumption or return
+- [cancel_movement](rpc/cancel_movement.sql) — undoes a damage (including a wasted or broken line), write-off, consumption or return; a sale is undone only by cancelling the line
 - [create_product](rpc/create_product.sql) — [K] adds a product (a dish, a drink, a room night, an item)
 - [update_product](rpc/update_product.sql) — changes a product: its section, name, whether it is sold now, or removes it (soft delete)
 - [set_product_price](rpc/set_product_price.sql) — sets a product's current price in the base currency (0 = free)
@@ -426,7 +426,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_exchange_rate_history](triggers/fn_exchange_rate_history.sql) — Every rate set is appended to exchange_rate_history (the audit trail of rates)
 - [fn_expenditure_fill_base](triggers/fn_expenditure_fill_base.sql) — Sets a new expenditure row's rate (today's, fn_current_rate) and base amount; the app never sends them
 - [fn_expenditure_reverse](triggers/fn_expenditure_reverse.sql) — A cancellation row of expenditure copies currency, rate, staff and the rest from the original and the amounts × −1 (REVERSAL RULE)
-- [fn_invoice_apply_stock](triggers/fn_invoice_apply_stock.sql) — Adds or takes off one row's value on its invoice (tables/invoice.sql, RULES): A a batch saved (+) or deleted (−); B a return to the supplier (−; a cancelled return adds back); C correct_batch changed a batch's quantity or cost (the batch and each of its returns redone at the new values, each rounded on its own)
+- [fn_invoice_apply_stock](triggers/fn_invoice_apply_stock.sql) — Adds or takes off one row's value on its invoice (tables/invoice.sql, RULES): A a batch saved (+) or deleted (−); B a return to the supplier (−; a cancelled return adds back); C correct_batch changed a batch's quantity or total (returns redone as one rounding of the net units returned)
 - [fn_invoice_assign_number](triggers/fn_invoice_assign_number.sql) — The one writer of invoice numbers (INVOICE NUMBER RULE): adds 1 to the business's counter in one statement and puts the number on the new invoice, overwriting anything sent
 - [fn_invoice_lock_fields](triggers/fn_invoice_lock_fields.sql) — An invoice's supplier, currency, rate and number never change: the base totals and supplier balances were made with them and nothing recalculates them
 - [fn_invoice_recompute_amount_paid](triggers/fn_invoice_recompute_amount_paid.sql) — An invoice's amount_paid = what its payments, refunds and write-offs settled in the invoice's own currency, and amount_paid_base = that at the invoice's own rate
@@ -443,7 +443,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_product_finish_block_delete](triggers/fn_product_finish_block_delete.sql) — A batch may be deleted only while nothing has moved from it (a typing mistake)
 - [fn_product_finish_init_item_left](triggers/fn_product_finish_init_item_left.sql) — A new batch starts with all its units left; when correct_batch changes the quantity, what is left becomes the new quantity minus what already left the batch
 - [fn_product_finish_lock_fields](triggers/fn_product_finish_lock_fields.sql) — A saved batch's product, source and invoice never change; its quantity and cost change only inside correct_batch (app.correct_batch = 'on' for that transaction), whose triggers recompute what is left, the cost in base and the invoice
-- [fn_product_finish_movement_reverse](triggers/fn_product_finish_movement_reverse.sql) — A reversal movement gets its batch, type and quantity (× −1) from the original, never from the app
+- [fn_product_finish_movement_reverse](triggers/fn_product_finish_movement_reverse.sql) — A reversal gets its batch, type and quantity (× −1) from the original; a sale is reversed only by cancelling its line
 - [fn_product_finish_set_cost_base](triggers/fn_product_finish_set_cost_base.sql) — derives a batch's cost of one unit, in its own and the base currency, from its total (BATCH TOTAL RULE): a purchase at its invoice's saved rate, a production batch already base
 - [fn_product_img_cap](triggers/fn_product_img_cap.sql) — At most 3 photos per product
 - [fn_product_lock_fields](triggers/fn_product_lock_fields.sql) — A product's unit and prepared / finished flag never change once it has a batch, a prep cost or a sale: every quantity is in its unit, and the flag decides whether a sale takes stock
@@ -579,3 +579,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0087_batch_saved_at_supplier_total](migrations/0087_batch_saved_at_supplier_total.sql) — both: a batch is saved at what the supplier charged for it (total_cost), so the invoice matches the paper; the cost of one is derived; receive_stock and correct_batch take p_total_cost (BATCH TOTAL RULE)
 - [0088_cash_back_only_cash_paid](migrations/0088_cash_back_only_cash_paid.sql) — both: close_bill gives the extra back in cash only up to the cash paid on the bill; card money goes back to the card (CASH BACK RULE)
 - [0089_closed_bill_never_changes](migrations/0089_closed_bill_never_changes.sql) — both: a closed bill's lines and discount change only through return_items and refund_bill, also when the total would not move (CLOSED BILL RULE)
+- [0090_return_share_of_the_net](migrations/0090_return_share_of_the_net.sql) — both: a supplier return comes off the invoice as the change in one rounding of the net units returned, so returns in parts add up to the paper total (BATCH TOTAL RULE)
+- [0091_undo_waste_and_lock_the_product](migrations/0091_undo_waste_and_lock_the_product.sql) — both: a wasted or broken line's damage can be undone (the line stays cancelled); every stock change locks the product before its batches so two sales cannot abort each other

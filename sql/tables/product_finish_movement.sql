@@ -44,8 +44,10 @@
 --                          trg_reservation_order_soft_delete uses it to find the
 --                          sold movement and reverse it) and on 'damaged' rows
 --                          written because of a line (a wasted cancel, return_items).
---                          A movement with it set is never reversed on its own:
---                          only cancelling or returning the line moves it.
+--                          A sold movement is never reversed on its own: only
+--                          cancelling the line does that. A damaged movement is,
+--                          including one that points at a line (cancel_movement):
+--                          the line stays cancelled and the units go back.
 --                          NULL for every other damaged / returned_to_supplier /
 --                          write_off / consumed row.
 --     Type: bigint.
@@ -147,22 +149,17 @@
 --     pg_trigger_depth() >= 2 means we are inside another trigger (the
 --     soft-delete cascade's INSERT). Only the latter is allowed for
 --     'sold' movements.
---     The same for a 'damaged' row linked to a line (a wasted cancel): undoing it on its own
---     would put a poured can back in stock while the line still says wasted.
---     IF original.id_reservation_order IS NOT NULL AND pg_trigger_depth() = 1 THEN
---       RAISE EXCEPTION
---         'cannot reverse movement %.% directly: it belongs to an order line; '
---         'cancel_order_line is the only safe path',
---         NEW.id_business, NEW.id_reversed_movement
---         USING ERRCODE = 'check_violation',
---               HINT    = 'Direct reversal leaves the order line active '
---                         'and still billed. Cancelling the line soft-deletes '
---                         'it AND reverses the movement atomically.';
+--     A 'damaged' row linked to a line (a wasted cancel, or units that came
+--     back broken) CAN be reversed by cancel_movement. The line already left
+--     the bill, so this is the only way to put those units back. The line
+--     stays cancelled.
+--     IF original.type = 'sold' AND pg_trigger_depth() = 1 THEN
+--       RAISE MOVEMENT_LINKED
 --     END IF;
 --
---     damage, returned_to_supplier, write_off and consumed movements that are not
---     linked to an order line CAN be reversed directly (by cancel_movement):
---     reversing them does not double-sell anything.
+--     damage, returned_to_supplier, write_off and consumed movements
+--     CAN be reversed directly (by cancel_movement), linked to a line or not:
+--     reversing them does not leave a unit both in stock and on a bill.
 --     overwrite id_business, id_product_finish, type from the original
 --     set quantity = original.quantity × -1
 --

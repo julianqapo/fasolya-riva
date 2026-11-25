@@ -10,7 +10,7 @@
 -- ATTACHED: trg_reservation_order_soft_delete BEFORE UPDATE ON reservation_order FOR EACH ROW
 --           WHEN (OLD.is_deleted = false AND NEW.is_deleted = true)
 -- TABLES:   reservation (lock), reservation_order (update children), product_finish_movement (read, insert)
--- LOCKS:    the bill row FOR UPDATE first (bill → batch → product); the movements lock their batches
+-- LOCKS:    the bill row FOR UPDATE, then the product FOR UPDATE (bill → product → batch); the movements lock their batches
 -- ERRORS:   BILL_CLOSED, SPLIT_CHILD.
 
 CREATE FUNCTION public.fn_reservation_order_soft_delete()
@@ -24,6 +24,7 @@ BEGIN
   SELECT is_discharged INTO v_closed FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
   -- CLOSED BILL RULE (DATABASE IS THE GATE RULE): a line of a closed bill is cancelled only by return_items, whichever
   -- function tries. The balance check alone misses a free line or a bill at 0, whose total does not move.
+  PERFORM 1 FROM public.product WHERE id_business = NEW.id_business AND id = NEW.id_product FOR UPDATE;
   IF v_closed AND COALESCE(pg_catalog.current_setting('app.bill_correction', true), '') <> 'on' THEN
     PERFORM public.fn_raise('BILL_CLOSED', pg_catalog.format('bill %s.%s is closed: its lines come back only through return_items',
       NEW.id_business, NEW.id_reservation), 'reservation_order', NEW.id);

@@ -110,8 +110,9 @@
 --                 trg_reservation_order_soft_delete when is_deleted flips to true.)
 --   -is_wasted   (boolean, NOT NULL, default false. Set only by cancel_order_line, together
 --                 with is_deleted, when staff choose "Wasted": the item was opened, cooked or
---                 served, so its stock is not returned (WASTED LINE RULE). Reports use it to
---                 show what cancelled orders cost.)
+--                 served, so its stock is not returned (WASTED LINE RULE). It records the choice
+--                 made at cancel time. A later cancel_movement of that damage puts the units back
+--                 and leaves this flag set, so the line still shows the mistaken choice.)
 --   -deleted_by_staff (nullable. FOREIGN KEY (id_business, deleted_by_staff) → Staff(id_business, id). who cancelled the line. NULL if the
 --                      system cancelled it.)
 --     Type: bigint.
@@ -186,8 +187,8 @@
 --
 --       WHEN (OLD.is_deleted = false AND NEW.is_deleted = true)
 --
---       Step 1: lock the bill first (LOCK BEFORE READ order: bill → batch → product; the
---       reversal movements below lock batches and products).
+--       Step 1: lock the bill first, then the product (LOCK BEFORE READ order: bill → product → batch; the
+--       reversal movements below lock the batches).
 --       PERFORM 1 FROM Reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
 --       No closed-bill check here: cancelling a line lowers the bill's total, so on a closed
 --       bill the action fails at the end of the transaction (BILL_CLOSED) unless return_items

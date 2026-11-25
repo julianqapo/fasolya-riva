@@ -7,7 +7,7 @@
 -- INPUTS:    which function and movement type, the request key, the batch, how many, a note
 -- OUTPUT:    {"id": the movement}
 -- TABLES:    product_finish (lock), product_finish_movement (insert), log
--- LOCKS:     business lock and staff row, request_key; the batch FOR UPDATE
+-- LOCKS:     business lock and staff row, request_key; the product FOR UPDATE, then the batch FOR UPDATE
 -- CHECKS:    permission 'stock_loss'; batch in this business (NOT_FOUND); quantity > 0 (NEGATIVE_VALUE); a return only
 --            from a purchased batch (INVALID_VALUE); no more than the batch holds (INSUFFICIENT_STOCK, by trigger)
 -- CALLED BY: the four record_* functions
@@ -20,12 +20,17 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path = ''
 AS $$
-DECLARE l record; v_prev jsonb; v_id bigint; b public.product_finish%ROWTYPE;
+DECLARE l record; v_prev jsonb; v_id bigint; v_prod bigint; b public.product_finish%ROWTYPE;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('stock_loss');
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, p_function,
     pg_catalog.jsonb_build_object('b', p_id_product_finish, 'q', p_quantity));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
+  SELECT id_product INTO v_prod FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish;
+  IF NOT FOUND THEN
+    PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('batch %s not found', p_id_product_finish), 'product_finish', p_id_product_finish);
+  END IF;
+  PERFORM 1 FROM public.product WHERE id_business = l.o_id_business AND id = v_prod FOR UPDATE;
   SELECT * INTO b FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish FOR UPDATE;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('batch %s not found', p_id_product_finish), 'product_finish', p_id_product_finish);

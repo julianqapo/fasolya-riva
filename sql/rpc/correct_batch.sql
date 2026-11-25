@@ -8,8 +8,8 @@
 --            RULE: the cost of one unit is derived); a note
 -- OUTPUT:    {"id_product_finish": the batch}
 -- TABLES:    reservation, product_finish (lock), product_finish_movement, invoice (read), reservation_order (update), log
--- LOCKS:     business lock and staff row; every bill with a line on this batch FOR UPDATE in id order, then the batch
---            FOR UPDATE (LOCK BEFORE READ order bill → batch); its invoice by the batch's trigger
+-- LOCKS:     business lock and staff row; every bill with a line on this batch FOR UPDATE in id order, then the
+--            product FOR UPDATE, then the batch FOR UPDATE (bill → product → batch); its invoice by the batch's trigger
 -- CHECKS:    permission 'receive_stock'; batch in this business (NOT_FOUND); quantity > 0, total >= 0 (NEGATIVE_VALUE);
 --            not smaller than what already left it (BATCH_TOO_SMALL); no new bill used it meanwhile (BATCH_BUSY);
 --            its invoice not paid above its new total (OVERPAY)
@@ -24,12 +24,16 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; b public.product_finish%ROWTYPE; v_bills bigint[]; v_moved numeric; v_paid bigint; v_final bigint;
+DECLARE l record; b public.product_finish%ROWTYPE; v_bills bigint[]; v_prod bigint; v_moved numeric; v_paid bigint; v_final bigint;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('receive_stock');
   SELECT pg_catalog.array_agg(DISTINCT id_reservation ORDER BY id_reservation) INTO v_bills FROM public.reservation_order
    WHERE id_business = l.o_id_business AND id_product_finish = p_id_product_finish;
   PERFORM 1 FROM public.reservation WHERE id_business = l.o_id_business AND id = ANY (COALESCE(v_bills, '{}')) ORDER BY id FOR UPDATE;
+  SELECT id_product INTO v_prod FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish;
+  IF FOUND THEN
+    PERFORM 1 FROM public.product WHERE id_business = l.o_id_business AND id = v_prod FOR UPDATE;
+  END IF;
   SELECT * INTO b FROM public.product_finish WHERE id_business = l.o_id_business AND id = p_id_product_finish FOR UPDATE;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('batch %s not found', p_id_product_finish), 'product_finish', p_id_product_finish);
