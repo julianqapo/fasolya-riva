@@ -234,5 +234,11 @@ ALTER TABLE public.reservation_transaction ENABLE TRIGGER trg_reservation_transa
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'typed by mistake')$$, :t27card),
   'T27 allowed: an old card payment is cancelled together with its change');
 
+-- T28 (0100, INPUT SIZE RULE): the order line table itself refuses a note above 500 characters
+SELECT is(pg_temp.direct(format($$UPDATE public.reservation_order SET note = %L WHERE id_business = 902 AND id_reservation = 5001$$, repeat('x', 501))),
+  '23514', 'T28 a 501-character line note written straight in the table');
+SELECT is(pg_temp.direct(format($$UPDATE public.reservation_order SET note = %L WHERE id_business = 902 AND id_reservation = 5001$$, repeat('x', 500))),
+  'saved', 'T28 allowed: 500 characters');
+
 SELECT * FROM finish();
 ROLLBACK;

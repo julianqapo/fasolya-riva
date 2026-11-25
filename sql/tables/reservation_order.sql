@@ -62,7 +62,7 @@
 --               never sends it. A product with no price is refused (PRICE_MISSING), never saved
 --               with an empty price. return_items copies it unchanged onto the kept part of a
 --               returned line, so the customer keeps the price they paid.)
---   note                          (text) e.g. "no onion", "to go"
+--   note                          (text) e.g. "no onion", "to go"; at most 500 characters (INPUT SIZE RULE, 0099, 0100)
 --   -customer_number (give number to customer, to know which one what they order without asking about their name, this will help to split the bill)
 --     Type: integer.
 --   -id_staff (nullable. the staff member who added this order; for a line from the app, the
@@ -158,6 +158,9 @@
 --                rpc/approve_online_order.sql, rpc/return_items.sql, rpc/correct_batch.sql,
 --                rpc/mark_lines_printed.sql, rpc/set_line_done.sql, rpc/close_bill.sql
 -- RULES:
+--   CHECK (char_length(note) <= 500) NOT VALID (reservation_order_note_check, INPUT SIZE RULE, 0100): place_order_line says
+--     it first (0099). Why: the note prints on the kitchen ticket. Example: a waiter pastes a page of text into "no onion";
+--     the kitchen printer prints metres of paper and the kitchen screen slows down.
 --   CHECK quantity a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   CHECK quantity > 0; prices >= 0.
@@ -372,7 +375,9 @@ CREATE TABLE public.reservation_order (
   CONSTRAINT reservation_order_wasted_check CHECK (NOT is_wasted OR is_deleted),
   CONSTRAINT reservation_order_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL)),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
-  CONSTRAINT reservation_order_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric)
+  CONSTRAINT reservation_order_quantity_finite CHECK (quantity <> 'NaN'::numeric AND quantity <> 'Infinity'::numeric AND quantity <> '-Infinity'::numeric),
+  -- INPUT SIZE RULE (0100, NOT VALID: SAFE CONSTRAINT RULE): staff type it; it prints on the kitchen ticket
+  CONSTRAINT reservation_order_note_check CHECK (pg_catalog.char_length(note) <= 500)
 );
 
 CREATE INDEX reservation_order_bill_idx ON public.reservation_order (id_business, id_reservation);

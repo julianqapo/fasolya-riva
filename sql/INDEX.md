@@ -592,3 +592,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0096_change_only_for_cash](migrations/0096_change_only_for_cash.sql) — both: change is given back only for a cash payment, in the function and in the table (CHANGE GIVEN BACK RULE, CHANGE_NEEDS_CASH)
 - [0097_log_read_own_or_reports](migrations/0097_log_read_own_or_reports.sql) — both: the change history is read in full by the owner and view_reports, by other staff only for their own actions (LOG READ RULE)
 - [0098_leaving_expires_waiting_orders](migrations/0098_leaving_expires_waiting_orders.sql) — cloud: a customer who leaves a table (or joins another) has their app orders still waiting on it expired (LEAVING RULE)
+- [0099_line_note_size_limit](migrations/0099_line_note_size_limit.sql) — both: place_order_line refuses a line note above 500 characters (INPUT SIZE RULE, step 1)
+- [0100_line_note_size_check](migrations/0100_line_note_size_check.sql) — both: the order line table refuses a note above 500 characters, longer saved notes cut first (INPUT SIZE RULE, step 2)

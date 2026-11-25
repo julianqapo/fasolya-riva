@@ -378,6 +378,8 @@ WRITE-FLOW RULE:
   INPUT SIZE RULE (closed decision, owner, 2026-11-23): text that anyone who signs up can send has a size limit, held by
   the table (DATABASE IS THE GATE RULE) and checked first by the function for a clear message (INVALID_VALUE):
     - an app order's note (reservation_order_pending.note, checkout_order): at most 500 characters;
+    - a staff order line's note (reservation_order.note, place_order_line): at most 500 characters (0099, 0100; staff
+      notes print on the kitchen ticket just like app notes);
     - a chat message (customer_chat_message.body): 1 to 1000 characters (already held, 0069);
     - a push subscription (customer_push_subscription, staff_push_subscription, save_push_subscription): endpoint at
       most 2000 characters, p256dh and auth_secret at most 200 each (a real one is a few hundred characters).

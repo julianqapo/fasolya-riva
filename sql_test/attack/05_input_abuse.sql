@@ -176,5 +176,13 @@ SELECT ok((SELECT bool_and(prosrc ~ 'lower\((username|email)\)') FROM pg_proc WH
             AND proname IN ('add_staff', 'update_staff', 'create_supplier', 'update_supplier')),
   'G20 GUARD the four functions still compare ignoring capitals');
 
+-- G10 (0099, INPUT SIZE RULE): a staff order line's note has at most 500 characters, like an app order's. Fails on the
+-- code before 0099, where a page of text went onto the kitchen ticket.
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS g10 \gset
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1, %L)$$, :g10, repeat('x', 501)),
+  'INVALID_VALUE', 'G10 a 501-character note on an order line');
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1, %L)$$, :g10, repeat('x', 500)),
+  'G10 allowed: a 500-character note');
+
 SELECT * FROM finish();
 ROLLBACK;
