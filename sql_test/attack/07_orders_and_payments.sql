@@ -576,5 +576,60 @@ SELECT is(atk.run(atk.cust(:'i13a'), format('SELECT public.gift_wish(901, %s)', 
 SELECT is(pg_temp.bill(:i13y, 'final_total'), :'i13total', 'I13 table Y''s bill did not change');
 SELECT is(atk.drift(), '', 'I13 every cache still matches its rows');
 
+-- I14 GIFT WISH RULE (0110, cloud): a gift already on the gifter's bill (approved on the shop PC, the cloud not told yet)
+-- keeps its gifter when a bill closes. Closing the gifter's bill marks it approved WITH the gifter; closing the wisher's bill
+-- first leaves it waiting for the gifter's bill. A gift not on a bill still goes back to open. Fails on the code before 0110,
+-- where the gifter was cleared first (approved with no gifter), and the wisher's bill closing expired a gift already paid for.
+CREATE FUNCTION pg_temp.i14_bill() RETURNS bigint LANGUAGE sql AS $$
+  SELECT (atk.val(atk.owner(901), $q$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint $$;
+CREATE FUNCTION pg_temp.i14_close(p_bill bigint) RETURNS text LANGUAGE sql AS $$
+  SELECT atk.run(atk.owner(901), CASE WHEN r.final_total - r.paid > 0
+    THEN format($q$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', %s, 5000, 'cash')$q$, p_bill, r.final_total - r.paid)
+    ELSE format('SELECT public.close_bill(gen_random_uuid(), %s)', p_bill) END)
+  FROM public.reservation r WHERE r.id_business = 901 AND r.id = p_bill $$;
+CREATE FUNCTION pg_temp.i14_person(p_n int, p_bill bigint) RETURNS uuid LANGUAGE plpgsql AS $$
+DECLARE v uuid := ('dddddddd-0000-4000-8000-0000000000c' || p_n)::uuid;
+BEGIN
+  PERFORM atk.val(atk.cust(v), format($q$SELECT public.register_customer('P%s', 'p14%s')$q$, p_n, p_n));
+  PERFORM atk.val(atk.cust(v), format('SELECT public.join_reservation(901, %s, %L)', p_bill,
+    (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = p_bill)));
+  RETURN v;
+END $$;
+CREATE FUNCTION pg_temp.i14_wish(p_wisher uuid, p_gifter uuid, p_gifter_bill bigint, p_on_bill boolean) RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE w bigint;
+BEGIN
+  w := (atk.val(atk.cust(p_wisher), 'SELECT public.create_gift_wish(901, 5001)') ->> 'id')::bigint;
+  PERFORM atk.val(atk.cust(p_gifter), format('SELECT public.gift_wish(901, %s)', w));
+  IF p_on_bill THEN   -- the shop PC approves it onto the gifter's bill; the cloud is not told (the wish stays pending)
+    PERFORM public.approve_online_order(901, 5003, (SELECT jsonb_agg(jsonb_build_object('id_pending', id, 'id_product', id_product,
+      'quantity', quantity, 'note', note, 'price_shown', price_shown)) FROM public.reservation_order_pending WHERE id_business = 901 AND id = w),
+      'on_site', p_gifter, p_gifter_bill, NULL, NULL,
+      (SELECT id_reservation FROM public.reservation_order_pending WHERE id_business = 901 AND id = w));
+  END IF;
+  RETURN w;
+END $$;
+-- the gifter's bill closes first
+SELECT pg_temp.i14_bill() AS i14x \gset
+SELECT pg_temp.i14_bill() AS i14y \gset
+SELECT pg_temp.i14_person(1, :i14x) AS i14s \gset
+SELECT pg_temp.i14_person(2, :i14x) AS i14n \gset
+SELECT pg_temp.i14_person(3, :i14y) AS i14o \gset
+SELECT pg_temp.i14_wish(:'i14s', :'i14o', :i14y, true) AS i14w \gset
+SELECT pg_temp.i14_wish(:'i14n', :'i14o', :i14y, false) AS i14v \gset
+SELECT is(pg_temp.i14_close(:i14y), 'ok', 'I14 setup: Omar''s table pays and closes');
+SELECT is(pg_temp.i13_gifter(:i14w), 'approved / ' || :'i14o', 'I14 the gift on Omar''s bill is approved with Omar as its gifter');
+SELECT is(pg_temp.i13_gifter(:i14v), 'pending / no gifter', 'I14 the gift not on a bill goes back to open');
+-- the wisher's bill closes first
+SELECT pg_temp.i14_bill() AS i14x2 \gset
+SELECT pg_temp.i14_bill() AS i14y2 \gset
+SELECT pg_temp.i14_person(4, :i14x2) AS i14s2 \gset
+SELECT pg_temp.i14_person(5, :i14y2) AS i14o2 \gset
+SELECT pg_temp.i14_wish(:'i14s2', :'i14o2', :i14y2, true) AS i14u \gset
+SELECT is(pg_temp.i14_close(:i14x2), 'ok', 'I14 setup: the wisher''s table closes first');
+SELECT is(pg_temp.i13_gifter(:i14u), 'pending / ' || :'i14o2', 'I14 a gift already paid on the gifter''s bill is not expired');
+SELECT is(pg_temp.i14_close(:i14y2), 'ok', 'I14 setup: then the gifter''s table pays and closes');
+SELECT is(pg_temp.i13_gifter(:i14u), 'approved / ' || :'i14o2', 'I14 then it is approved with its gifter');
+SELECT is(atk.drift(), '', 'I14 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

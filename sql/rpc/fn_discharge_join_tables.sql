@@ -5,6 +5,8 @@
 --            CLEANUP RULE): ends every open join of it (fn_discharge_join_row), reopens wishes this bill had gifted
 --            but staff had not approved, expires wishes whose wisher's bill closed, and settles the app orders still
 --            waiting on it (BILL CLOSED, ORDERS WAITING): already on the bill → approved, otherwise → expired.
+--            A gift already on the gifter's bill keeps its gifter in both wish steps (0110): closing the gifter's bill
+--            marks it approved with its gifter; closing the wisher's bill first leaves it waiting for the gifter's bill.
 --            Repeatable without harm.
 -- INPUTS:    the business and the closed bill
 -- OUTPUT:    nothing
@@ -25,12 +27,16 @@ BEGIN
   FOR j IN SELECT id FROM public.join_table WHERE id_business = p_id_business AND id_reservation = p_id_reservation AND NOT is_discharged LOOP
     PERFORM public.fn_discharge_join_row(p_id_business, j.id);
   END LOOP;
-  -- wishes this bill gifted, not approved yet: open again for someone else
-  UPDATE public.reservation_order_pending SET id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
-   WHERE id_business = p_id_business AND id_reservation_gifter = p_id_reservation AND status = 'pending';
-  -- wishes of this bill (the wisher left): expired, gifter cleared
-  UPDATE public.reservation_order_pending SET status = 'expired', id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
-   WHERE id_business = p_id_business AND id_reservation = p_id_reservation AND is_gift_wish AND status = 'pending';
+  -- wishes this bill gifted, not approved yet: open again for someone else. One already on this bill (approved on the shop
+  -- PC, the cloud not told yet) keeps its gifter, and the step below marks it approved (GIFT WISH RULE, 0110)
+  UPDATE public.reservation_order_pending p SET id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
+   WHERE p.id_business = p_id_business AND p.id_reservation_gifter = p_id_reservation AND p.status = 'pending'
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
+  -- wishes of this bill (the wisher left): expired, gifter cleared. One already on the gifter's bill is left pending with its
+  -- gifter: the gifter's table pays for it, and it is approved when that bill closes (0110)
+  UPDATE public.reservation_order_pending p SET status = 'expired', id_reservation_gifter = NULL, id_customer_gifter = NULL, updated_at = pg_catalog.now()
+   WHERE p.id_business = p_id_business AND p.id_reservation = p_id_reservation AND p.is_gift_wish AND p.status = 'pending'
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
   -- app orders already on this bill (approved locally, the cloud never heard it): approved
   UPDATE public.reservation_order_pending p SET status = 'approved', id_staff_approved = ro.id_staff, approved_at = ro.created_at, updated_at = pg_catalog.now()
     FROM public.reservation_order ro

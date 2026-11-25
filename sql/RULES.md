@@ -2095,8 +2095,17 @@ GIFT WISH RULE (closed decision, restaurant business type only):
          id_customer_gifter set to NULL, so someone else can gift it.
          Why: approving it would fail (the gifter's bill is closed), and the wish would be
          stuck forever.
+         Except one already on this bill (approved on the shop PC, the cloud not told yet): it
+         keeps its gifter, and the "already on the bill" step below marks it 'approved' (0110).
        - a wish with a gifter whose WISHER's bill closed first → status 'expired' and the
          gifter fields cleared: there is nobody left to serve it to.
+         Except one already on the gifter's bill: it stays 'pending' with its gifter, and is
+         marked 'approved' when the gifter's bill closes (0110).
+         Why: the gifter's table pays for it either way. Example: Omar at table 6 gifts Sara's
+         dessert and a waiter approves it on the shop PC. If table 6 closes first, the gift
+         showed 'approved' with nobody as its gifter; if Sara's table closes first, it showed
+         'expired' while table 6 still paid 15,000 for it.
+         (Replaced, 0110: both steps cleared the gifter even of a gift already on a bill.)
        BILL CLOSED, ORDERS WAITING (closed decision), in the same step, for normal app orders
        (is_gift_wish = false) with id_reservation = the closed bill and status 'pending':
        - already on the bill (a reservation_order row of this business has
