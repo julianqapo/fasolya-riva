@@ -204,5 +204,26 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
 
 SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''s actions');
 
+-- L12 CUSTOMER ACCOUNT DELETION RULE (0101, 0102): an order is finished only when its bill is closed too. Fails on the code
+-- before, where Noor deleted her account right after her unpaid delivery was marked delivered and her phone and address
+-- were erased while the bill still waited for 30,000. Noor is a new customer with no other order.
+SELECT 'dddddddd-0000-4000-8000-0000000000a7'::uuid AS l12c \gset
+SELECT atk.allowed(atk.cust(:'l12c'), $q$SELECT public.register_customer('Noor', NULL)$q$, 'L12 setup: Noor signs up');
+SELECT (atk.val(atk.cust(:'l12c'), $q$SELECT public.add_contact('07733333333')$q$) ->> 'id')::bigint AS l12ph \gset
+SELECT (atk.val(atk.cust(:'l12c'), $q$SELECT public.add_location(NULL, 'Erbil', 'Street 7', NULL)$q$) ->> 'id')::bigint AS l12ad \gset
+SELECT atk.val(atk.cust(:'l12c'), format($q$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product": 5001, "quantity": 2}]', 'delivery', %s, %s)$q$,
+  :l12ph, :l12ad)) ->> 'order_group' AS l12g \gset
+SELECT atk.val(atk.owner(901), format($q$SELECT public.approve_online_order_cloud(%L, '[]')$q$, :'l12g')) ->> 'id_reservation' AS l12b \gset
+SELECT id AS l12t FROM public.customer_order_tracking WHERE id_business = 901 AND id_reservation = :l12b \gset
+SELECT atk.allowed(atk.owner(901), format($q$SELECT public.set_order_status(%s, %L)$q$, :l12t, s), 'L12 setup: ' || s) FROM unnest(ARRAY['done','shipping','delivered']) s;
+SELECT atk.refused(atk.cust(:'l12c'), 'SELECT public.delete_customer_account()', 'ORDER_ACTIVE',
+  'L12 the account is not deleted while the delivered order''s bill is unpaid');
+-- the erase itself skips an order whose bill is open (whatever list called it)
+SELECT is(public.erase_customer_delivery_data(901, :'l12c') ->> 'erased', '0', 'L12 the erase keeps the phone and address while the bill is open');
+SELECT is((SELECT delivery_phone FROM public.customer_order_tracking WHERE id_business = 901 AND id = :l12t), '07733333333', 'L12 ... the phone is still there');
+SELECT atk.allowed(atk.owner(901), format($q$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 30000, 5000, 'cash')$q$, :l12b), 'L12 setup: Noor pays, the bill closes');
+SELECT atk.allowed(atk.cust(:'l12c'), 'SELECT public.delete_customer_account()', 'L12 allowed: once the bill is closed the account is deleted');
+SELECT is(public.erase_customer_delivery_data(901, :'l12c') ->> 'erased', '1', 'L12 allowed: then the record is erased');
+
 SELECT * FROM finish();
 ROLLBACK;

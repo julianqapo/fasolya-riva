@@ -375,7 +375,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_rls_server_business](rpc/fn_rls_server_business.sql) — (cloud) for read policies (RLS): the login's business when the login is that business's ACTIVE local server (sync account or printer server, ONE ACTIVE SERVER RULE), otherwise NULL
 - [fn_rls_customer_since](rpc/fn_rls_customer_since.sql) — (cloud) when the login's current customer account started; customer read policies show only rows made since (0082)
 - [fn_rls_customer_order_current](rpc/fn_rls_customer_order_current.sql) — (cloud) true when a delivery's bill was opened since the customer account started (0082)
-- [erase_customer_delivery_data](rpc/erase_customer_delivery_data.sql) — cUSTOMER ACCOUNT DELETION RULE step 3: replaces the phone and address of a deleted customer's FINISHED delivery records of one business with '[erased]' (the delivery CHECK stays true)
+- [erase_customer_delivery_data](rpc/erase_customer_delivery_data.sql) — cUSTOMER ACCOUNT DELETION RULE step 3: replaces the phone and address of a deleted customer's FINISHED (delivered / picked up / cancelled, and its bill closed) delivery records of one business with '[erased]' (the delivery CHECK stays true)
 - [fn_reconcile_truth](rpc/fn_reconcile_truth.sql) — the true values of one cached row (each recount formula, once)
 - [fn_reconcile_find](rpc/fn_reconcile_find.sql) — every row of one kind whose cache differs from its true count
 - [fn_reconcile_fix](rpc/fn_reconcile_fix.sql) — fixes one cached row under the business lock, with Log and developer alert
@@ -594,3 +594,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0098_leaving_expires_waiting_orders](migrations/0098_leaving_expires_waiting_orders.sql) — cloud: a customer who leaves a table (or joins another) has their app orders still waiting on it expired (LEAVING RULE)
 - [0099_line_note_size_limit](migrations/0099_line_note_size_limit.sql) — both: place_order_line refuses a line note above 500 characters (INPUT SIZE RULE, step 1)
 - [0100_line_note_size_check](migrations/0100_line_note_size_check.sql) — both: the order line table refuses a note above 500 characters, longer saved notes cut first (INPUT SIZE RULE, step 2)
+- [0101_erase_only_closed_bill_orders](migrations/0101_erase_only_closed_bill_orders.sql) — both: a deleted customer's delivery record is erased only once its bill is closed (CUSTOMER ACCOUNT DELETION RULE)
+- [0102_delete_account_waits_for_closed_bill](migrations/0102_delete_account_waits_for_closed_bill.sql) — cloud: account deletion waits until every order's bill is closed; the erase lists use the same meaning (CUSTOMER ACCOUNT DELETION RULE)

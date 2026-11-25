@@ -7,7 +7,7 @@
 -- OUTPUT:    {"erased": number of records}
 -- TABLES:    customer_order_tracking (lock, update), log
 -- LOCKS:     the business lock (fn_block_on_lockdown); each tracking row FOR UPDATE
--- CHECKS:    only finished orders
+-- CHECKS:    only finished orders: delivered, picked up or cancelled, and their bill closed (0101)
 -- CALLED BY: the local server program (hybrid) or the cloud's hourly job (cloud mode), after list_deleted_customers
 -- ACCESS:    internal, never granted. SET search_path = ''. 
 -- ERRORS:    those of fn_block_on_lockdown
@@ -23,7 +23,11 @@ BEGIN
   FOR t IN SELECT id FROM public.customer_order_tracking WHERE id_business = p_id_business AND id_customer = p_id_customer
              AND status IN ('delivered', 'picked_up', 'cancelled')
              AND (delivery_phone IS DISTINCT FROM '[erased]' OR delivery_address IS DISTINCT FROM '[erased]')
-             AND (delivery_phone IS NOT NULL OR delivery_address IS NOT NULL) ORDER BY id FOR UPDATE LOOP
+             AND (delivery_phone IS NOT NULL OR delivery_address IS NOT NULL)
+             -- FINISHED ORDER (0101): its bill is closed too; an order marked delivered but still unpaid keeps the phone and
+             -- address, so the business can still reach whoever owes it
+             AND EXISTS (SELECT 1 FROM public.reservation r WHERE r.id_business = p_id_business AND r.id = customer_order_tracking.id_reservation
+                           AND r.is_discharged) ORDER BY id FOR UPDATE LOOP
     UPDATE public.customer_order_tracking SET delivery_phone = CASE WHEN delivery_phone IS NOT NULL THEN '[erased]' END,
            delivery_address = CASE WHEN delivery_address IS NOT NULL THEN '[erased]' END
      WHERE id_business = p_id_business AND id = t.id;

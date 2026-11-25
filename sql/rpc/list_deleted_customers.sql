@@ -26,7 +26,8 @@ BEGIN
     JOIN public.customer c ON c.id = t.id_customer AND c.is_deleted
    WHERE t.id_business = v_biz AND t.status IN ('delivered', 'picked_up', 'cancelled')
      AND (t.delivery_phone IS DISTINCT FROM '[erased]' OR t.delivery_address IS DISTINCT FROM '[erased]')
-     AND (t.delivery_phone IS NOT NULL OR t.delivery_address IS NOT NULL)), '[]'::jsonb);
+     AND (t.delivery_phone IS NOT NULL OR t.delivery_address IS NOT NULL)
+     AND EXISTS (SELECT 1 FROM public.reservation r WHERE r.id_business = t.id_business AND r.id = t.id_reservation AND r.is_discharged)), '[]'::jsonb);   -- bill closed (0102)
 END
 $$;
 ALTER FUNCTION public.list_deleted_customers(bigint) OWNER TO fasolya_api;

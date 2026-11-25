@@ -2317,9 +2317,14 @@ scanned customer QR code); nobody types them by hand.
 CUSTOMER ACCOUNT DELETION RULE (closed decision): a customer who taps "Delete my account" has
 their personal data erased everywhere; the money history stays correct.
   0. Not while an order is active: if the customer has a delivery / takeaway order that is not
-     finished (customer_order_tracking.status not 'delivered', 'picked_up' or 'cancelled'), the
-     app says "You have an order in progress. You can delete your account once it is finished."
-     Why: the driver still needs the address.
+     finished, the app says "You have an order in progress. You can delete your account once it
+     is finished." FINISHED ORDER: customer_order_tracking.status is 'delivered', 'picked_up' or
+     'cancelled' AND its bill is closed (0101, 0102). The same meaning is used by
+     list_deleted_customers, the cloud's hourly job and erase_customer_delivery_data (steps below).
+     Why: the driver still needs the address, and the business needs a way to reach whoever has
+     not paid yet. Example: staff mark Noor's 30,000 delivery delivered before the cashier closes
+     the bill (the driver forgot the cash); Noor deleted her account at once, and that night her
+     phone and address became "[erased]" while the bill still waited for 30,000.
   1. Cloud function delete_customer_account(), through the cloud API, for the caller only
      (auth.uid()), in ONE transaction. LOCKS: the caller's Customer row FOR UPDATE (the same lock
      request_chat and block_customer take).
@@ -2354,7 +2359,7 @@ their personal data erased everywhere; the money history stays correct.
          GUARD). On its regular check of the cloud (at least every hour, and after every
          reconnect), the local server calls the cloud function
          list_deleted_customers(p_id_business), where p_id_business must be the server's own
-         business: the ids of deleted customers who still have a finished delivery record at
+         business: the ids of deleted customers who still have a finished (FINISHED ORDER, step 0) delivery record at
          this business whose phone or address is not '[erased]' (read from the synced cloud
          copy). For each id it runs erase_customer_delivery_data(p_id_business, p_id_customer)
          on its own database; the change syncs to the cloud like any other write.

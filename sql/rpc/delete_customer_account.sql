@@ -11,7 +11,8 @@
 -- TABLES:    customer (lock, update), customer_contact, customer_location, customer_block, customer_push_subscription (delete),
 --            join_table and chats (fn_discharge_join_row), reservation_order_pending (update), customer_order_tracking, business (read)
 -- LOCKS:     the caller's customer row FOR UPDATE (the same lock request_chat and block_customer take)
--- CHECKS:    an account (NOT_FOUND); no unfinished order (ORDER_ACTIVE)
+-- CHECKS:    an account (NOT_FOUND); no unfinished order: every delivery / takeaway delivered, picked up or cancelled
+--            AND its bill closed (ORDER_ACTIVE, 0102)
 -- CALLED BY: customer settings, through the cloud API
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
@@ -29,8 +30,12 @@ BEGIN
 
   PERFORM 1 FROM public.customer WHERE id = v_me AND NOT is_deleted FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'no account', 'customer', NULL); END IF;
-  IF EXISTS (SELECT 1 FROM public.customer_order_tracking WHERE id_customer = v_me
-               AND (status IS NULL OR status NOT IN ('delivered', 'picked_up', 'cancelled'))) THEN
+  -- FINISHED ORDER (0102): its step is finished AND its bill is closed. Why: staff mark a delivery delivered before the
+  -- cashier closes the bill; deleting in between erased the phone and address of a customer who still owed it.
+  IF EXISTS (SELECT 1 FROM public.customer_order_tracking t WHERE t.id_customer = v_me
+               AND (t.status IS NULL OR t.status NOT IN ('delivered', 'picked_up', 'cancelled')
+                    OR EXISTS (SELECT 1 FROM public.reservation r WHERE r.id_business = t.id_business AND r.id = t.id_reservation
+                                 AND NOT r.is_discharged))) THEN
     PERFORM public.fn_raise('ORDER_ACTIVE', 'You have an order in progress. You can delete your account once it is finished.', NULL, NULL);
   END IF;
   FOR v_j IN SELECT id_business, id FROM public.join_table WHERE id_customer = v_me AND NOT is_discharged LOOP
