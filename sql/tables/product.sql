@@ -15,7 +15,7 @@
 --                a shirt, a clinic visit, an ingredient. A finished product (is_prepared = false)
 --                has stock in batches (product_finish); a prepared one (made in the kitchen) has
 --                a cost row (product_prep) and no stock.
--- USED BY:       menu page (create_product, update_product: 'manage_menu'); place_order_line;
+-- USED BY:       menu page (create_product, update_product: 'manage_menu'); fn_place_order_line;
 --                stock pages; get_menu (customers).
 -- RELATIONSHIPS:
 --   menu(id_business, id) → product(id_business, id_menu)   (many-to-one)
@@ -27,9 +27,9 @@
 --   id_menu      (bigint) the section that prints it
 --   -name (JSONB {en, ar, syr, ku})
 --   -is_active (boolean. false = not sold right now, e.g. sold out or off the menu for today;
---               place_order_line refuses it with PRODUCT_UNAVAILABLE)
+--               fn_place_order_line refuses it with PRODUCT_UNAVAILABLE)
 --   -is_deleted (boolean, default false. soft-delete: preserves order history and references;
---               place_order_line refuses a removed product with PRODUCT_UNAVAILABLE)
+--               fn_place_order_line refuses a removed product with PRODUCT_UNAVAILABLE)
 --   -deleted_at (timestamp, nullable. filled when is_deleted → true)
 --   -unit (ENUM: 'kg', 'g', 'l', 'ml', 'piece', 'portion', 'tray', NOT NULL. What ONE unit of
 --          this product is. Every quantity of this product (stock, batches, movements,
@@ -79,7 +79,7 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_product_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_product_lock_fields  BEFORE UPDATE (unit or is_prepared changes) → triggers/fn_product_lock_fields.sql
--- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/place_order_line.sql (reads),
+-- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/fn_place_order_line.sql (reads),
 --                triggers/fn_product_apply_item_left.sql (keeps item_left), rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
 --   CHECK item_left a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes

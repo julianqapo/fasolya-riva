@@ -49,7 +49,7 @@ A wrong count is corrected by counting again, never by editing a count.
 2. Only finished products (`is_prepared = false`); prepared products have no stock.
 3. Insert the `stock_count` row; difference = p_counted − p_expected.
 4. difference < 0: take |difference| from non-expired batches in FEFO/FIFO order (same as
-   `place_order_line`), one `product_finish_movement` per batch, type `'stock_count'`,
+   `fn_place_order_line`), one `product_finish_movement` per batch, type `'stock_count'`,
    `id_stock_count` = this count. Not enough in the batches → raise INSUFFICIENT_STOCK
    (the count is wrong; count again).
 5. difference > 0: insert one `product_finish` batch, source `'stock_count'`,

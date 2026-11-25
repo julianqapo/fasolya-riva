@@ -86,7 +86,7 @@
 --     Known, harmless gap (hybrid): a bill is closed on the local server and the cloud learns
 --     it through sync, normally seconds later (later if the internet is down). Until then the
 --     cloud still sees the bill as open, so someone holding its QR can still join. They cannot
---     add anything: an order on a closed bill is refused at approval by place_order_line
+--     add anything: an order on a closed bill is refused at approval by fn_place_order_line
 --     ('cannot add order line to discharged reservation'), and their join_table row is
 --     discharged as soon as the closed bill syncs (fn_discharge_join_tables).
 --

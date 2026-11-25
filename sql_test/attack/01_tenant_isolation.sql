@@ -62,7 +62,7 @@ SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.set_discount(NUL
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.receive_stock(gen_random_uuid(), 5000, 1, 100, 'purchase', %s)$$, :inv), 'NOT_FOUND', 'A02 receive stock on another business''s invoice');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.record_expenditure(gen_random_uuid(), %s, 100, 5000, 'cash')$$, :etype), 'NOT_FOUND', 'A02 spend on another business''s expense type');
 SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.set_product_price(%s, 1)', :prod), 'NOT_FOUND', 'A02 reprice another business''s product');
-SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.place_order_line(gen_random_uuid(), 5000, %s, 1)', :prod), 'NOT_FOUND', 'A02 sell another business''s product on my bill');
+SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":%s,"quantity":1}]'')', :prod), 'NOT_FOUND', 'A02 sell another business''s product on my bill');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.open_bill(gen_random_uuid(), %s, 'on_site')$$, :place), 'NOT_FOUND', 'A02 open a bill on another business''s table');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.cancel_booking(%s, 'cancelled')$$, :booking), 'NOT_FOUND', 'A02 cancel another business''s booking');
 SELECT atk.refused(atk.staff(902, 5003), format($$SELECT public.update_business_customer(%s, 'x', NULL, NULL, true, false)$$, :bcust), 'NOT_FOUND', 'A02 edit another business''s customer');
@@ -77,7 +77,7 @@ SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.mark_booking_arri
 
 -- A03: the same id in both businesses: the action lands on the caller's own row only
 SELECT (SELECT total FROM public.reservation WHERE id_business = 901 AND id = 5000) AS total_901 \gset
-SELECT atk.allowed(atk.staff(902, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5001, 1)', 'A03 allowed: 902 adds a dish to its own bill 5000');
+SELECT atk.allowed(atk.staff(902, 5003), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5001,"quantity":1}]'')', 'A03 allowed: 902 adds a dish to its own bill 5000');
 SELECT is((SELECT total FROM public.reservation WHERE id_business = 901 AND id = 5000), :total_901::bigint, 'A03 901''s bill 5000 (same id) unchanged');
 SELECT is((SELECT total FROM public.reservation WHERE id_business = 902 AND id = 5000), 16500::bigint, 'A03 902''s bill 5000 = cola + dish');
 

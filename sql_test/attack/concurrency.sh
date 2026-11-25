@@ -70,7 +70,7 @@ race "same request key at the same second: saved once" \
 
 # 7. a cost correction while a sale takes from the same batch
 race "correct_batch while a sale runs: totals still add up" \
-  "$R(atk.owner(903), 'SELECT public.correct_batch(5000, 7, 6300, ''supplier charged 6,300'')')" "$R(atk.staff(903, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 3)')" \
+  "$R(atk.owner(903), 'SELECT public.correct_batch(5000, 7, 6300, ''supplier charged 6,300'')')" "$R(atk.staff(903, 5003), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{\"id_product\":5000,\"quantity\":3}]'')')" \
   "SELECT atk.drift() = ''"
 
 # 8. dollar payments with dinar change on two bills at once (both lock the IQD and USD drawers: no deadlock)
@@ -113,6 +113,14 @@ race "one customer joins tables at two businesses at once: one open join" \
   "$R(atk.cust(atk.c(5)), 'SELECT public.join_reservation(901, 5000, ''$T901'')')" \
   "$R(atk.cust(atk.c(5)), 'SELECT public.join_reservation(904, 5000, ''$T904'')')" \
   "SELECT count(*) = 1 FROM public.join_table WHERE id_customer = atk.c(5) AND NOT is_discharged"
+
+# 14. two waiters send the same two items in opposite order at the same second (SEND ORDER RULE, 0107): both sends saved
+#     whole, no deadlock (send_order locks the products of a send in product-id order)
+B14=$("${P[@]}" -c "SELECT atk.val($ALL902, \$\$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')\$\$) ->> 'id_reservation'")
+race "two sends with the same items in opposite order: both saved, no deadlock" \
+  "$R($ALL902, 'SELECT public.send_order(gen_random_uuid(), $B14, ''[{\"id_product\":5000,\"quantity\":1,\"note\":\"race14\"},{\"id_product\":5001,\"quantity\":1,\"note\":\"race14\"}]'')')" \
+  "$R($ALL902, 'SELECT public.send_order(gen_random_uuid(), $B14, ''[{\"id_product\":5001,\"quantity\":1,\"note\":\"race14\"},{\"id_product\":5000,\"quantity\":1,\"note\":\"race14\"}]'')')" \
+  "SELECT count(*) = 4 AND atk.drift() = '' FROM public.reservation_order WHERE id_business = 902 AND id_reservation = $B14 AND note = 'race14' AND parent_order_id IS NULL"
 
 echo "Concurrency: $n races, $fail failed."
 [[ $fail -eq 0 ]]

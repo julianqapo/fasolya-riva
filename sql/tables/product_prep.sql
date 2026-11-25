@@ -6,9 +6,9 @@
 --
 -- EXISTS ON:     both, synced
 -- PURPOSE:       The cost of ONE unit of a product made in the kitchen (hummus, a burger), typed
---                by hand. place_order_line copies it as the line's cost (price_buy), so profit is
+--                by hand. fn_place_order_line copies it as the line's cost (price_buy), so profit is
 --                right for dishes that have no stock batch.
--- USED BY:       menu page (set_product_prep_cost: 'manage_menu'); place_order_line.
+-- USED BY:       menu page (set_product_prep_cost: 'manage_menu'); fn_place_order_line.
 -- RELATIONSHIPS:
 --   product(id_business, id) → product_prep(id_business, id_product)   (one-to-one)
 --   product_prep(id_business, id) → reservation_order(id_business, id_product_prep)   (one-to-many)
@@ -25,7 +25,7 @@
 --   trg_product_prep_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_product_prep_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
--- FUNCTIONS:     rpc/set_product_prep_cost.sql, rpc/place_order_line.sql (reads)
+-- FUNCTIONS:     rpc/set_product_prep_cost.sql, rpc/fn_place_order_line.sql (reads)
 -- RULES:
 --   RLS: read only by the owner, view_reports and manage_menu (COST READ RULE, 0104): the whole row is a cost.
 --   CHECK cost >= 0. Why: a negative cost shows profit that does not exist.
@@ -39,7 +39,7 @@
 --     Example: hummus costed at -1,500 instead of 1,500; 50 plates at 4,000 show 275,000
 --     profit instead of 125,000.
 --   UNIQUE (id_business, id_product)
---     one cost row per prepared product; place_order_line reads it as the line's price_buy.
+--     one cost row per prepared product; fn_place_order_line reads it as the line's price_buy.
 --     Why: with two rows (an old recipe at 1,500 and a new one at 1,800) nothing says which
 --     cost a sale uses, so the same dish shows a different profit depending on the row read.
 

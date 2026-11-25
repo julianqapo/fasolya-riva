@@ -78,14 +78,14 @@ SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.refund_bill(gen_random_
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 2000, 5000, 'cash', 500, 5000)$$,
   'K10 allowed: pay 2,000, get 500 back, close');
 SELECT is(pg_temp.bill(5000, 'paid') || '/' || pg_temp.bill(5000, 'is_discharged'), '1500/true', 'K10 the bill closed exactly paid');
-SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)', 'BILL_CLOSED', 'I06 add a line to a closed bill');
+SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":1}]'')', 'BILL_CLOSED', 'I06 add a line to a closed bill');
 SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.set_line_done(%s, false)', :done_line), 'BILL_CLOSED', 'I07 mark a closed bill''s line not ready');
 SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.cancel_order_line(%s, false)', :done_line), 'BILL_CLOSED', 'I07 cancel a closed bill''s line');
 SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.remove_discount(5000, NULL)', 'BILL_CLOSED', 'I07 remove a discount from a closed bill');
 -- I08 GUARD (owner, 2026-11-22): once a bill is closed nobody changes anything on it. Every function a login can call that
 -- takes a bill or an order line must be on one of these two lists, so a NEW function cannot be added without someone
 -- deciding whether it may touch a closed bill and adding its closed-bill test above (I06, I07).
---   refuses a closed bill: place_order_line, set_line_done, cancel_order_line, set_discount, remove_discount, record_payment, close_bill,
+--   refuses a closed bill: send_order, set_line_done, cancel_order_line, set_discount, remove_discount, record_payment, close_bill,
 --     approve_online_order (the local server's; through fn_place_order_line, tested in 10_modes_and_consistency / 50_cloud_customers)
 --   allowed on a closed bill (CLOSED BILL BALANCE RULE corrections, debts, reads): refund_bill, return_items, write_off_debt,
 --     record_debt_payment, join_reservation (refuses with NOT_FOUND), read_bill_joins (read only),
@@ -94,7 +94,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace
               AND p.proargnames && ARRAY['p_id_reservation', 'p_id_reservation_order']
               AND (has_function_privilege('authenticated', p.oid, 'EXECUTE') OR has_function_privilege('fasolya_local_server', p.oid, 'EXECUTE'))
-              AND p.proname <> ALL (ARRAY['place_order_line', 'set_line_done', 'cancel_order_line', 'set_discount', 'remove_discount',
+              AND p.proname <> ALL (ARRAY['send_order', 'set_line_done', 'cancel_order_line', 'set_discount', 'remove_discount',
                                           'record_payment', 'close_bill', 'approve_online_order', 'refund_bill', 'return_items', 'write_off_debt',
                                           'record_debt_payment', 'join_reservation', 'read_bill_joins',
                                           'fn_rls_customer_order_current'])),
@@ -215,7 +215,7 @@ DECLARE v bigint; i int;
 BEGIN
   v := (atk.val(atk.staff(901, 5003), $q$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
   FOR i IN 1..p_dishes LOOP
-    PERFORM atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', v));
+    PERFORM atk.val(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5001,"quantity":1}]'')', v));
   END LOOP;
   IF p_type IS NOT NULL THEN
     PERFORM atk.val(atk.staff(901, 5003), format('SELECT public.set_discount(%s, NULL, %L, %s)', v, p_type, p_value));
@@ -275,7 +275,7 @@ CREATE FUNCTION pg_temp.k12_bill() RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE v bigint;
 BEGIN
   v := (atk.val(atk.staff(901, 5001), $q$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
-  PERFORM atk.val(atk.staff(901, 5001), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', v));
+  PERFORM atk.val(atk.staff(901, 5001), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5001,"quantity":1}]'')', v));
   RETURN v;   -- one dish: 15,000
 END $$;
 CREATE FUNCTION pg_temp.pay(p_bill bigint, p_amount bigint, p_cur bigint, p_method text) RETURNS void LANGUAGE sql AS
@@ -317,7 +317,7 @@ SELECT is(atk.drift(), '', 'K12 every cache still matches its rows');
 -- K13 (0092): return_items on an open bill removes the reservation_order and leaves reservation.paid.
 -- Fails on the code before 0092, which inserted a refund of reservation.paid − reservation.final_total.
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS k13 \gset
-SELECT atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5000, 1)', :k13)) ->> 'id_reservation_order' AS k13o \gset
+SELECT atk.val(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5000,"quantity":1}]'')', :k13)) -> 'id_reservation_order' ->> 0 AS k13o \gset
 SELECT pg_temp.pay(:k13, 100000, 5000, 'cash');
 SELECT pg_temp.drawer() AS k13d \gset
 SELECT is(atk.val(atk.staff(901, 5003), format($$SELECT public.return_items('dddddddd-0000-4000-8000-0000000000c1', %s,
@@ -333,7 +333,7 @@ SELECT is((SELECT is_deleted FROM public.reservation_order WHERE id_business = 9
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.return_items('dddddddd-0000-4000-8000-0000000000c1', %s,
   '[{"id_reservation_order": %s, "quantity": 1}]', true, 'cash', 'did not take it')$$, :k13, :k13o), 'ok',
   'K13 the same key again changes nothing');
-SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', :k13),
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5001,"quantity":1}]'')', :k13),
   'K13 allowed: a 15,000 dish goes on the same open bill');
 SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k13),
   'K13 allowed: close_bill gives back only what is still above the total');
@@ -344,7 +344,7 @@ SELECT is((SELECT amount FROM public.reservation_transaction WHERE id_business =
 SELECT is(pg_temp.drawer(), (:k13d - 85000)::bigint, 'K13 the drawer loses 85,000 only at closing');
 -- a card deposit is not turned into cash by the return
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS k13c \gset
-SELECT atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5000, 1)', :k13c)) ->> 'id_reservation_order' AS k13co \gset
+SELECT atk.val(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5000,"quantity":1}]'')', :k13c)) -> 'id_reservation_order' ->> 0 AS k13co \gset
 SELECT pg_temp.pay(:k13c, 100000, 5000, 'card');
 SELECT pg_temp.drawer() AS k13cd \gset
 SELECT is(atk.val(atk.staff(901, 5003), format($$SELECT public.return_items(gen_random_uuid(), %s,
@@ -364,7 +364,7 @@ CREATE FUNCTION pg_temp.i09_bill(p_product bigint) RETURNS bigint LANGUAGE plpgs
 DECLARE v bigint;
 BEGIN
   v := (atk.val(atk.staff(901, 5001), $q$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
-  PERFORM atk.val(atk.staff(901, 5001), format('SELECT public.place_order_line(gen_random_uuid(), %s, %s, 1)', v, p_product));
+  PERFORM atk.val(atk.staff(901, 5001), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":%s,"quantity":1}]'')', v, p_product));
   RETURN v;
 END $$;
 CREATE FUNCTION pg_temp.i09_line(p_bill bigint, p_product bigint) RETURNS bigint LANGUAGE sql AS
@@ -392,7 +392,7 @@ SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.cancel_order_line
 -- an ordinary paid bill with a free cola (price 0): the free line cannot be cancelled after closing
 SELECT atk.allowed(atk.owner(901), 'SELECT public.set_product_price(5000, 0)', 'I09 setup: the cola is free today');
 SELECT pg_temp.i09_bill(5001) AS i09c \gset
-SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5000, 1)', :i09c), 'I09 setup: a free cola with the dish');
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5000,"quantity":1}]'')', :i09c), 'I09 setup: a free cola with the dish');
 SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', 15000, 5000, 'cash')$$, :i09c), 'I09 setup: paid and closed');
 SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.cancel_order_line(%s, false)', pg_temp.i09_line(:i09c, 5000)), 'BILL_CLOSED',
   'I09 the free cola is cancelled after closing');
@@ -488,6 +488,51 @@ SELECT is(pg_temp.i11_omar('SELECT public.leave_table(901)'), 'ok', 'I11 setup: 
 SELECT is((SELECT status::text FROM public.reservation_order_pending WHERE id_business = 901 AND id = :i11w), 'approved',
   'I11 an approved gift stays approved and billed');
 SELECT is(atk.drift(), '', 'I11 every cache still matches its rows');
+
+-- I12 SEND ORDER RULE (0107): the waiter's "Send" puts every chosen item on the bill in one transaction, or none of them,
+-- so the kitchen gets one ticket for the order, not one per item. Fails on the code before 0107, which had no send_order.
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i12 \gset
+SELECT atk.val(atk.staff(901, 5001), format($$SELECT public.send_order('f0000000-0000-4000-8000-0000000000c1', %s,
+  '[{"id_product":5001,"quantity":1,"note":"no onion","customer_number":2},{"id_product":5000,"quantity":2}]')$$, :i12)) AS i12out \gset
+SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_reservation = :i12 AND parent_order_id IS NULL),
+  2::bigint, 'I12 allowed: one send puts the dish and the colas on the bill');
+SELECT is((SELECT id_product || '/' || quantity || '/' || note || '/' || customer_number || '/' || price_sell FROM public.reservation_order
+            WHERE id_business = 901 AND id = (:'i12out'::jsonb -> 'id_reservation_order' ->> 0)::bigint), '5001/1.000/no onion/2/15000',
+  'I12 the reply gives each item''s line in the order sent, with its note, person and the database''s price');
+SELECT is((SELECT id_product FROM public.reservation_order WHERE id_business = 901 AND id_reservation = :i12 ORDER BY id LIMIT 1), 5000::bigint,
+  'I12 the items are saved in product-id order, so two sends always lock their products in the same order');
+-- "Try again" after a lost reply: the same lines back, nothing saved twice; the same key with other items is refused
+SELECT is(atk.val(atk.staff(901, 5001), format($$SELECT public.send_order('f0000000-0000-4000-8000-0000000000c1', %s,
+  '[{"id_product":5001,"quantity":1,"note":"no onion","customer_number":2},{"id_product":5000,"quantity":2}]')$$, :i12)), :'i12out'::jsonb,
+  'I12 a retry returns the first reply');
+SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_reservation = :i12 AND parent_order_id IS NULL),
+  2::bigint, 'I12 the retry saved nothing');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.send_order('f0000000-0000-4000-8000-0000000000c1', %s,
+  '[{"id_product":5000,"quantity":1}]')$$, :i12), 'REQUEST_KEY_REUSED', 'I12 the same key with other items');
+-- one refused item refuses the whole send: the cola and the dish before it are not saved either
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.send_order(gen_random_uuid(), %s,
+  '[{"id_product":5001,"quantity":1},{"id_product":5000,"quantity":1},{"id_product":5000,"quantity":999}]')$$, :i12),
+  'INSUFFICIENT_STOCK', 'I12 a send with one item out of stock saves nothing');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.send_order(gen_random_uuid(), %s,
+  '[{"id_product":5000,"quantity":1},{"id_product":424242,"quantity":1}]')$$, :i12), 'NOT_FOUND', 'I12 a send with one unknown product saves nothing');
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.send_order(gen_random_uuid(), %s,
+  '[{"id_product":5000,"quantity":1},{"id_product":5000,"quantity":0}]')$$, :i12), 'NEGATIVE_VALUE', 'I12 a send with one zero quantity saves nothing');
+-- a list that is not a list of items is refused with a clear code, never a raw cast error
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.send_order(gen_random_uuid(), %s, %L)', :i12, v), 'INVALID_VALUE',
+  'I12 refuses the list ' || COALESCE(v, 'NULL'))
+  FROM unnest(ARRAY[NULL, '[]', '{}', '"x"', '[1]', '[{}]', '[{"id_product":5000}]', '[{"quantity":1}]', '[{"id_product":5000,"quantity":"2"}]',
+                    '[{"id_product":"abc","quantity":1}]', '[{"id_product":-5000,"quantity":1}]', '[{"id_product":5000.5,"quantity":1}]',
+                    '[{"id_product":5000,"quantity":1,"note":7}]', '[{"id_product":5000,"quantity":1,"customer_number":1.5}]',
+                    '[{"id_product":5000,"quantity":1,"customer_number":"two"}]', '[{"id_product":5000,"quantity":null}]']) v;
+-- MINIMUM INPUT RULE: a price, cost or batch slipped into an item is never read
+SELECT atk.val(atk.staff(901, 5001), format($$SELECT public.send_order(gen_random_uuid(), %s,
+  '[{"id_product":5000,"quantity":1,"price_sell":1,"price_buy":0,"id_product_finish":5000,"id_staff":5003}]')$$, :i12)) AS i12x \gset
+SELECT is((SELECT (ro.price_sell = pp.price) || '/' || (ro.price_buy = pf.cost_base) || '/' || ro.id_staff FROM public.reservation_order ro
+              JOIN public.product_finish pf ON pf.id_business = ro.id_business AND pf.id = ro.id_product_finish
+              JOIN public.product_price pp ON pp.id_business = ro.id_business AND pp.id_product = ro.id_product
+            WHERE ro.id_business = 901 AND ro.id = (:'i12x'::jsonb -> 'id_reservation_order' ->> 0)::bigint), 'true/true/5001',
+  'I12 the price, the batch''s own cost and the staff member come from the database and the login');
+SELECT is(atk.drift(), '', 'I12 every cache still matches its rows');
 
 SELECT * FROM finish();
 ROLLBACK;

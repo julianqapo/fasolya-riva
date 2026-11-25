@@ -25,10 +25,10 @@ LOGIN="SELECT test.login(1, $OWNER); SET ROLE authenticated;"
 B1=$("${PSQL[@]}" -c "$LOGIN SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation'" | tail -1)
 B2=$("${PSQL[@]}" -c "$LOGIN SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation'" | tail -1)
 # cashier A sells it and keeps the transaction open for 2 seconds; cashier B tries 0.5 s later
-( "${PSQL[@]}" -c "BEGIN; $LOGIN SELECT public.place_order_line(gen_random_uuid(), $B1, 2000, 1); SELECT pg_sleep(2); COMMIT;" >/dev/null 2>&1 \
+( "${PSQL[@]}" -c "BEGIN; $LOGIN SELECT public.send_order(gen_random_uuid(), $B1, '[{\"id_product\":2000,\"quantity\":1}]'); SELECT pg_sleep(2); COMMIT;" >/dev/null 2>&1 \
     && echo "A sold" || echo "A refused" ) > "$A_FILE" &
 sleep 0.5
-B_OUT=$("${PSQL[@]}" -c "$LOGIN SELECT public.place_order_line(gen_random_uuid(), $B2, 2000, 1)" 2>&1 || true)
+B_OUT=$("${PSQL[@]}" -c "$LOGIN SELECT public.send_order(gen_random_uuid(), $B2, '[{\"id_product\":2000,\"quantity\":1}]')" 2>&1 || true)
 wait
 A_OUT=$(cat "$A_FILE")
 LEFT=$("${PSQL[@]}" -c "SELECT item_left FROM public.product WHERE id_business = 1 AND id = 2000")

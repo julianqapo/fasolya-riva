@@ -192,7 +192,7 @@ DECLARE b bigint; r bigint;
 BEGIN
   FOR b IN 901..904 LOOP
     FOREACH r IN ARRAY ARRAY[5000, 5001] LOOP
-      PERFORM atk.val(atk.owner(b), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5000, 1)', r));
+      PERFORM atk.val(atk.owner(b), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5000,"quantity":1}]'')', r));
     END LOOP;
   END LOOP;
 END $$;

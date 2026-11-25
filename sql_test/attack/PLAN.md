@@ -81,7 +81,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | damage / write-off / return / consumption | record_damage, record_write_off, record_return_to_supplier, record_consumption [K] | stock_loss | that batch holds enough; return only on a purchase batch | WRITE-FLOW RULE |
 | | cancel a movement | cancel_movement | stock_loss | not a sold movement (`MOVEMENT_LINKED`), once; a wasted or broken damage can be undone | |
 | Bill | open | open_bill | take_orders | place free and available; no delivery type | |
-| | add a line | place_order_line [K] | take_orders | bill open, product active, price and cost set, stock enough (FEFO) | LINE PRICE RULE, FEFO |
+| | send the chosen items | send_order [K] | take_orders | a list of items; for each: bill open, product active, price and cost set, stock enough (FEFO); one refused item saves nothing | SEND ORDER RULE, LINE PRICE RULE, FEFO |
 | | kitchen ready | set_line_done | take_orders | active line (see G2) | |
 | | cancel a line | cancel_order_line | cancel_order_line | parent only, once | WASTED LINE RULE |
 | | discount | set_discount / remove_discount (bill) | give_discount | bill open; percent 1–100 | DISCOUNT |

@@ -9,17 +9,17 @@ SELECT (public.open_bill(gen_random_uuid(), 1000, 'on_site') ->> 'id_reservation
 SELECT test.eq((public.open_bill(gen_random_uuid(), 1000, 'on_site') ->> 'id_reservation')::bigint, :bill::bigint, 'same open bill for table 5');
 
 -- 9 colas: the batch expiring first (3 at 800) is sold first, the rest from the other batch (FEFO)
-SELECT public.place_order_line('00000000-0000-0000-0000-000000000001', :bill, 1000, 9) ->> 'id_reservation_order' AS line \gset
+SELECT public.send_order('00000000-0000-0000-0000-000000000001', :bill, '[{"id_product":1000,"quantity":9}]') -> 'id_reservation_order' ->> 0 AS line \gset
 SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :bill), 2::bigint, 'line split over two batches');
 RESET ROLE;   -- the waiter may not read costs (COST READ RULE); the test reads them directly
 SELECT test.eq((SELECT price_buy FROM public.reservation_order WHERE id_business = 1 AND id = :line), 800::bigint, 'parent line from the batch expiring first');
 SET ROLE authenticated;
 -- "Try again" with the same key saves nothing twice; the same key with other values is refused
-SELECT test.eq((public.place_order_line('00000000-0000-0000-0000-000000000001', :bill, 1000, 9) ->> 'id_reservation_order'), :'line', 'retry returns the first result');
+SELECT test.eq((public.send_order('00000000-0000-0000-0000-000000000001', :bill, '[{"id_product":1000,"quantity":9}]') -> 'id_reservation_order' ->> 0), :'line', 'retry returns the first result');
 SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :bill), 2::bigint, 'retry added nothing');
-SELECT test.expect_error($$SELECT public.place_order_line('00000000-0000-0000-0000-000000000001', $$ || :bill || $$, 1000, 2)$$, 'REQUEST_KEY_REUSED');
+SELECT test.expect_error($$SELECT public.send_order('00000000-0000-0000-0000-000000000001', $$ || :bill || $$, '[{"id_product":1000,"quantity":2}]')$$, 'REQUEST_KEY_REUSED');
 -- a burger made in the kitchen: its cost comes from product_prep
-SELECT public.place_order_line('00000000-0000-0000-0000-000000000002', :bill, 1001, 1);
+SELECT public.send_order('00000000-0000-0000-0000-000000000002', :bill, '[{"id_product":1001,"quantity":1}]');
 SELECT test.eq((SELECT total FROM public.reservation WHERE id_business = 1 AND id = :bill), 28500::bigint, 'bill total 9 x 1,500 + 15,000');
 RESET ROLE;   -- COST READ RULE: read directly
 SELECT test.eq((SELECT profit FROM public.reservation WHERE id_business = 1 AND id = :bill), 28500::bigint - 2400 - 4500 - 5000, 'profit counts each batch''s cost');
@@ -27,9 +27,9 @@ SET ROLE authenticated;
 SELECT test.eq((SELECT item_left FROM public.product WHERE id_business = 1 AND id = 1000), 1.000, 'one cola left');
 
 -- attacks
-SELECT test.expect_error($$SELECT public.place_order_line(gen_random_uuid(), $$ || :bill || $$, 1000, 5)$$, 'INSUFFICIENT_STOCK');
-SELECT test.expect_error($$SELECT public.place_order_line(gen_random_uuid(), $$ || :bill || $$, 1000, 1, 'x', 1, 1)$$, '42883');  -- no price input exists
-SELECT test.expect_error($$SELECT public.place_order_line(NULL, $$ || :bill || $$, 1000, 1)$$, 'REQUEST_KEY_MISSING');
+SELECT test.expect_error($$SELECT public.send_order(gen_random_uuid(), $$ || :bill || $$, '[{"id_product":1000,"quantity":5}]')$$, 'INSUFFICIENT_STOCK');
+SELECT test.expect_error($$SELECT public.send_order(gen_random_uuid(), $$ || :bill || $$, '[{"id_product":1000,"quantity":1}]', 1)$$, '42883');  -- no price input exists
+SELECT test.expect_error($$SELECT public.send_order(NULL, $$ || :bill || $$, '[{"id_product":1000,"quantity":1}]')$$, 'REQUEST_KEY_MISSING');
 SELECT test.expect_error($$UPDATE public.reservation_order SET price_sell = 0$$, '42501');                -- no login may write a table
 SELECT test.expect_error($$SELECT public.fn_place_order_line(1, 1000, 1, 1000, 1, NULL, NULL, NULL, NULL, NULL)$$, '42501');  -- internal
 
@@ -47,7 +47,7 @@ SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 
 SELECT test.login(1, 1000);
 
 -- after closing: nothing may be added, cancelled or paid
-SELECT test.expect_error($$SELECT public.place_order_line(gen_random_uuid(), $$ || :bill || $$, 1001, 1)$$, 'BILL_CLOSED');
+SELECT test.expect_error($$SELECT public.send_order(gen_random_uuid(), $$ || :bill || $$, '[{"id_product":1001,"quantity":1}]')$$, 'BILL_CLOSED');
 SELECT test.expect_error($$SELECT public.cancel_order_line($$ || :line || $$, false)$$, 'BILL_CLOSED');
 SELECT test.expect_error($$SELECT public.record_payment(gen_random_uuid(), $$ || :bill || $$, 100, 1000, 'cash')$$, 'BILL_CLOSED');
 SELECT test.expect_error($$SELECT public.remove_discount($$ || :bill || $$, NULL)$$, 'BILL_CLOSED');
@@ -56,7 +56,7 @@ SELECT test.expect_error($$SELECT public.remove_discount($$ || :bill || $$, NULL
 RESET ROLE;
 SELECT test.login(2, 1000);
 SET ROLE authenticated;
-SELECT test.expect_error($$SELECT public.place_order_line(gen_random_uuid(), $$ || :bill || $$, 1000, 1)$$, 'NOT_FOUND');
+SELECT test.expect_error($$SELECT public.send_order(gen_random_uuid(), $$ || :bill || $$, '[{"id_product":1000,"quantity":1}]')$$, 'NOT_FOUND');
 SELECT test.expect_error($$SELECT public.cancel_order_line($$ || :line || $$, false)$$, 'NOT_FOUND');
 -- permission: Adam's waiter may not take payments
 SELECT (public.open_bill(gen_random_uuid(), 1000, 'on_site') ->> 'id_reservation')::bigint AS bill2 \gset

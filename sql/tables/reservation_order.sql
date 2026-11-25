@@ -28,9 +28,9 @@
 -- EXISTS ON:     both, synced
 -- PURPOSE:       A line on a bill: a dish, a drink, a room night, a shirt. A line split over two
 --                stock batches is two rows, the first the parent (SPLIT-PRINTING RULE). Prices
---                are set by place_order_line, never by the app (LINE PRICE RULE). A cancelled
+--                are set by fn_place_order_line, never by the app (LINE PRICE RULE). A cancelled
 --                line stays, marked is_deleted.
--- USED BY:       order screens (place_order_line: 'take_orders'; cancel_order_line:
+-- USED BY:       order screens (send_order: 'take_orders', through fn_place_order_line; cancel_order_line:
 --                'cancel_order_line'), approve_online_order, return_items, the print worker,
 --                kitchen screens (is_done), get_my_bill.
 -- RELATIONSHIPS:
@@ -51,14 +51,14 @@
 --              sold by weight or volume, e.g. 0.5 kg, and a fraction is also allowed for
 --              piece, portion and tray (owner, 2026-11-24, product.unit). It must match
 --              the decimal movement quantities it takes from stock.)
---   -price_buy  (bigint, NOT NULL, BASE currency, per unit. What one unit cost us. Set ONLY by place_order_line
+--   -price_buy  (bigint, NOT NULL, BASE currency, per unit. What one unit cost us. Set ONLY by fn_place_order_line
 --               (LINE PRICE RULE): the batch's cost_base, or product_prep.cost for a prepared product.
 --               correct_batch changes it to the corrected batch's new cost_base (BATCH CORRECTION RULE);
 --               nothing else ever changes it.
 --               return_items copies each batch's own price_buy unchanged onto the kept part of a
 --               returned line, one row per batch.)
 --   -price_sell (bigint, NOT NULL, BASE currency, per unit. What the customer pays for one unit. Set ONLY by
---               place_order_line from product_price.price at that moment (LINE PRICE RULE); the app
+--               fn_place_order_line from product_price.price at that moment (LINE PRICE RULE); the app
 --               never sends it. A product with no price is refused (PRICE_MISSING), never saved
 --               with an empty price. return_items copies it unchanged onto the kept part of a
 --               returned line, so the customer keeps the price they paid.)
@@ -87,7 +87,8 @@
 --     Type: bigint.
 --   -is_printed (boolean, NOT NULL, default false. true only after the printer accepted the ticket;
 --               set by the local server's print worker, which prints first and marks second
---               (CLAUDE.md section 2, Printing). Split children are true from the start
+--               (CLAUDE.md section 2, Printing), one ticket per bill and printer (PRINT TICKET RULE).
+--               Split children are true from the start
 --               (SPLIT-PRINTING RULE), and so is the kept part of a returned line (return_items):
 --               it is already in the customer's hands.)
 --   -id_menu (FOREIGN KEY → Menu(id_business, id). The section that prints this line (kitchen,
@@ -129,7 +130,7 @@
 --     server, the 'approved' status on the cloud), which cannot be one transaction.
 --     If the internet drops between the two, the order still shows 'pending', the
 --     waiter approves it again, and without this field the customer gets the dish
---     twice on the bill and stock goes down twice. With it, place_order_line sees the
+--     twice on the bill and stock goes down twice. With it, fn_place_order_line sees the
 --     line already exists and adds nothing, so approving twice is harmless.
 --     Type: bigint.
 --   -id_reservation_gift_receiver (nullable. FOREIGN KEY → Reservation(id_business, id). Set only on
@@ -154,14 +155,14 @@
 --   trg_reservation_order_guard  BEFORE INSERT OR UPDATE OF is_done → triggers/fn_reservation_order_guard.sql: no new line on a
 --                               closed bill (except the kept part of a returned line), a ready line stays ready there, a new
 --                               line needs an active product (DATABASE IS THE GATE RULE, 0068)
--- FUNCTIONS:     rpc/place_order_line.sql (and fn_place_order_line), rpc/cancel_order_line.sql,
+-- FUNCTIONS:     rpc/send_order.sql (and fn_place_order_line), rpc/cancel_order_line.sql,
 --                rpc/approve_online_order.sql, rpc/return_items.sql, rpc/correct_batch.sql,
 --                rpc/mark_lines_printed.sql, rpc/set_line_done.sql, rpc/close_bill.sql, rpc/read_costs.sql (reads price_buy)
 -- RULES:
 --   Columns: logins do not read price_buy from the table (COST READ RULE, 0104); the owner and view_reports read it
 --     through read_costs('line', ids). A column added later is added to the table's SELECT list for logins in the
 --     same migration.
---   CHECK (char_length(note) <= 500) NOT VALID (reservation_order_note_check, INPUT SIZE RULE, 0100): place_order_line says
+--   CHECK (char_length(note) <= 500) NOT VALID (reservation_order_note_check, INPUT SIZE RULE, 0100): send_order says
 --     it first (0099). Why: the note prints on the kitchen ticket. Example: a waiter pastes a page of text into "no onion";
 --     the kitchen printer prints metres of paper and the kitchen screen slows down.
 --   CHECK quantity a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes

@@ -259,7 +259,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_place_order_line](rpc/fn_place_order_line.sql) — the one sale logic: price and cost from the database, FEFO / FIFO batches, split lines
 - [discharge_reservation](rpc/discharge_reservation.sql) — marks a settled bill closed and its lines done (only close_bill calls it)
 - [open_bill](rpc/open_bill.sql) — opens a bill for a place (or returns its open bill), or a bill with no place; keyed, so "Try again" never opens a second one (REQUEST KEY RULE)
-- [place_order_line](rpc/place_order_line.sql) — [K] staff add a product to a bill
+- [send_order](rpc/send_order.sql) — [K] the waiter's "Send": every chosen item on the bill in one transaction, or none (SEND ORDER RULE)
 - [cancel_order_line](rpc/cancel_order_line.sql) — cancels a line: stock put back or recorded as waste
 - [set_discount](rpc/set_discount.sql) — sets the one discount of a bill or an invoice
 - [remove_discount](rpc/remove_discount.sql) — removes a bill's (while open) or an invoice's discount
@@ -601,3 +601,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0104_costs_read_needs_permission](migrations/0104_costs_read_needs_permission.sql) — both: logins no longer read cost and profit columns from batches, order lines and bills, product_prep needs view_reports or manage_menu; read_costs for the owner and those permissions (COST READ RULE)
 - [0105_one_place_at_a_time](migrations/0105_one_place_at_a_time.sql) — cloud: a customer has one open join anywhere: join_reservation locks the customer first, and the join table refuses a second one; extra open joins ended first (ONE PLACE RULE)
 - [0106_open_bill_request_key](migrations/0106_open_bill_request_key.sql) — both: open_bill takes the tap's request key, so "Try again" on a takeaway bill returns the first bill (REQUEST KEY RULE)
+- [0107_send_order](migrations/0107_send_order.sql) — both: send_order puts every item of the waiter's "Send" on the bill in one transaction; place_order_line (one item per call) dropped (SEND ORDER RULE, PRINT TICKET RULE)

@@ -92,7 +92,6 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('mark_product_image_uploaded', 'p_id_product_img:row', NULL),
   ('open_bill', 'p_request_key:key p_id_place:row p_order_type:choice', NULL),
   ('open_booking_bill', 'p_id_booking:row', NULL),
-  ('place_order_line', 'p_request_key:key p_id_reservation:row p_id_product:row p_quantity:count p_note:text p_customer_number:choice', NULL),
   ('push_system_errors', 'p_rows:server', NULL),
   ('read_bill_joins', 'p_id_reservation:row', NULL),
   ('read_costs', 'p_kind:choice p_ids:row', NULL),   -- COST READ RULE (0104)
@@ -120,6 +119,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('request_mode_switch', 'p_to:choice', NULL),
   ('return_items', 'p_request_key:key p_id_reservation:row p_items:json p_back_to_stock:choice p_refund_way:choice p_note:text', '{id_reservation_order,quantity}'),
   ('save_push_subscription', 'p_endpoint:device p_p256dh:device p_auth_secret:device p_language:choice p_app:choice', NULL),
+  ('send_order', 'p_request_key:key p_id_reservation:row p_lines:json', '{id_product,quantity,note,customer_number}'),   -- SEND ORDER RULE (0107)
   ('send_chat_message', 'p_id_business:row p_id_customer_chat:row p_body:text', NULL),
   ('set_discount', 'p_id_reservation:row p_id_invoice:row p_type:choice p_value:choice', NULL),
   ('set_exchange_rate', 'p_id_currency:row p_rate:price_setting p_direction:choice', NULL),

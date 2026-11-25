@@ -17,7 +17,7 @@
 --                ('purchase') or made in-house ('production'). Sales take from batches in FEFO /
 --                FIFO order; every unit that leaves gets a movement row saying why.
 -- USED BY:       stock pages (receive_stock, correct_batch: 'receive_stock'; damage, write-off,
---                consumption, return: 'stock_loss'); place_order_line (FEFO, FOR UPDATE).
+--                consumption, return: 'stock_loss'); fn_place_order_line (FEFO, FOR UPDATE).
 -- RELATIONSHIPS:
 --   product(id_business, id) → product_finish(id_business, id_product)   (one-to-many)
 --   invoice(id_business, id) → product_finish(id_business, id_invoice)   (one-to-many)
@@ -98,7 +98,7 @@
 --   trg_product_finish_not_prepared  BEFORE INSERT → triggers/fn_product_finish_not_prepared.sql: no stock for a dish cooked
 --                               to order (DATABASE IS THE GATE RULE, 0068)
 -- FUNCTIONS:     rpc/receive_stock.sql, rpc/correct_batch.sql, rpc/delete_unused_batch.sql,
---                rpc/place_order_line.sql, rpc/record_damage.sql (and the other stock functions),
+--                rpc/fn_place_order_line.sql, rpc/record_damage.sql (and the other stock functions),
 --                rpc/read_costs.sql (reads the cost columns)
 -- RULES:
 --   Columns: logins do not read cost, cost_base or total_cost from the table (COST READ RULE, 0104); the owner,

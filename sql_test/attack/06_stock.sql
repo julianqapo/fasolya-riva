@@ -15,8 +15,8 @@ SELECT is(pg_temp.left_of(5001), 1.000, 'H02 setup: the earliest-expiring batch 
 SELECT is(pg_temp.left_of(5000), 7.000, 'H02 setup: the other batch is untouched');
 
 -- H02: more than is in stock; a sale split over two batches
-SELECT atk.refused(atk.staff(902, 5001), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 9)', 'INSUFFICIENT_STOCK', 'H02 sell 9 when 8 are left');
-SELECT atk.allowed(atk.staff(902, 5001), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 2)', 'H02 allowed: sell 2');
+SELECT atk.refused(atk.staff(902, 5001), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":9}]'')', 'INSUFFICIENT_STOCK', 'H02 sell 9 when 8 are left');
+SELECT atk.allowed(atk.staff(902, 5001), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":2}]'')', 'H02 allowed: sell 2');
 SELECT is(pg_temp.left_of(5001) || '/' || pg_temp.left_of(5000), '0.000/6.000', 'H02 the 2 came 1 from the expiring batch, 1 from the other');
 SELECT ok(pg_temp.stock_ok(), 'H02 every product''s stock = the sum of its batches');
 
@@ -138,7 +138,7 @@ SELECT is((SELECT total FROM public.invoice WHERE id_business = 902 AND id = :h1
 -- H13 (0091): a wasted cancel's damage can be undone. The line stays cancelled. A sale still cannot.
 -- Fails before 0091: cancel_movement raised MOVEMENT_LINKED, and the can stayed out of stock.
 SELECT (SELECT COALESCE(sum(item_left), 0) FROM public.product_finish WHERE id_business = 902 AND id_product = 5000) AS h13before \gset
-SELECT (atk.val(atk.staff(902, 5001), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)') ->> 'id_reservation_order')::bigint AS h13line \gset
+SELECT (atk.val(atk.staff(902, 5001), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":1}]'')') -> 'id_reservation_order' ->> 0)::bigint AS h13line \gset
 SELECT atk.allowed(atk.staff(902, 5001), format('SELECT public.cancel_order_line(%s, true)', :h13line), 'H13 allowed: cancel the cola as wasted');
 SELECT is((SELECT COALESCE(sum(item_left), 0) FROM public.product_finish WHERE id_business = 902 AND id_product = 5000),
   (:h13before)::numeric - 1, 'H13 wasted: the can left the stock');

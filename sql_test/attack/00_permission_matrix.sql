@@ -11,7 +11,7 @@ SELECT * FROM no_plan();
 
 CREATE TEMP TABLE gate (fn text PRIMARY KEY, g text NOT NULL, args text) ON COMMIT DROP;
 INSERT INTO gate (fn, g) VALUES
-  ('open_bill','take_orders'), ('place_order_line','take_orders'), ('set_line_done','take_orders'), ('create_booking','take_orders'),
+  ('open_bill','take_orders'), ('send_order','take_orders'), ('set_line_done','take_orders'), ('create_booking','take_orders'),
   ('update_booking','take_orders'), ('open_booking_bill','take_orders'), ('mark_booking_arrived','take_orders'), ('cancel_booking','take_orders'),
   ('cancel_order_line','cancel_order_line'),
   ('record_payment','take_payment'), ('close_bill','take_payment'), ('record_debt_payment','take_payment'),
@@ -125,8 +125,8 @@ SELECT is(CASE WHEN w = 'anon' AND got = '42704' THEN '42501'
   FROM result ORDER BY fn, w;
 
 -- the gate does not depend on the data: a staff login without the permission is refused even with real ids
-SELECT atk.refused(atk.staff(901, 5002), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)', 'NO_PERMISSION', 'C01 no permission, real ids: refused, nothing saved');
-SELECT atk.allowed(atk.staff(901, 5001), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)', 'C01 allowed: the waiter adds the same line');
+SELECT atk.refused(atk.staff(901, 5002), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":1}]'')', 'NO_PERMISSION', 'C01 no permission, real ids: refused, nothing saved');
+SELECT atk.allowed(atk.staff(901, 5001), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":1}]'')', 'C01 allowed: the waiter adds the same line');
 
 SELECT * FROM finish();
 ROLLBACK;

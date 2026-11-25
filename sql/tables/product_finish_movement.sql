@@ -14,7 +14,7 @@
 -- PURPOSE:       Every unit that leaves a batch, and why: sold, consumed while cooking, damaged,
 --                returned to the supplier, written off. Append-only stock ledger; a mistake is
 --                undone by a reversal row.
--- USED BY:       place_order_line ('sold'), record_damage / record_write_off / record_consumption /
+-- USED BY:       fn_place_order_line ('sold'), record_damage / record_write_off / record_consumption /
 --                record_return_to_supplier, cancel_movement, the cancel-line trigger, return_items;
 --                stock reports.
 -- RELATIONSHIPS:
@@ -26,7 +26,7 @@
 --   id_business           (bigint) the business
 --   id_product_finish     (bigint) the batch
 --   -type (ENUM: 'sold', 'damaged', 'returned_to_supplier', 'write_off', 'consumed')
---       sold                  = customer bought it (via place_order_line, FEFO/FIFO)
+--       sold                  = customer bought it (via fn_place_order_line, FEFO/FIFO)
 --       consumed              = used up while preparing food (via record_consumption, on
 --                               the batch staff choose). Staff estimate it at the end of the day.
 --                               Why: when a prepared product (hummus) is made from
@@ -70,7 +70,7 @@
 --   trg_product_finish_movement_apply    AFTER INSERT → triggers/fn_product_finish_apply_movement.sql
 --   trg_product_finish_movement_invoice  AFTER INSERT WHEN returned_to_supplier → triggers/fn_invoice_apply_stock.sql (B)
 --   trg_product_finish_movement_immutable BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
--- FUNCTIONS:     rpc/place_order_line.sql, rpc/record_damage.sql, rpc/record_write_off.sql,
+-- FUNCTIONS:     rpc/fn_place_order_line.sql, rpc/record_damage.sql, rpc/record_write_off.sql,
 --                rpc/record_consumption.sql, rpc/record_return_to_supplier.sql, rpc/cancel_movement.sql,
 --                rpc/return_items.sql
 -- RULES:
@@ -107,7 +107,7 @@
 --     decrement item_left, but only a supplier return reduces Invoice.total.
 --
 --   Who writes it:
---     place_order_line          → type='sold' (one row per FEFO/FIFO split part)
+--     fn_place_order_line          → type='sold' (one row per FEFO/FIFO split part)
 --     record_damage             → type='damaged' (on the batch staff choose)
 --     trg_reservation_order_soft_delete → type='damaged' for a wasted cancelled line
 --                                 (WASTED LINE RULE), after reversing its sold movement
@@ -182,9 +182,9 @@
 --
 --     GUARD: reject any change that would push item_left below zero.
 --     This is the last line of defense for movement rows inserted outside
---     place_order_line (record_damage, record_write_off,
+--     fn_place_order_line (record_damage, record_write_off,
 --     record_return_to_supplier, or a direct INSERT by a superuser).
---     place_order_line already rejects with a specific message before
+--     fn_place_order_line already rejects with a specific message before
 --     this point, but the other paths and any future caller need this.
 --     IF v_left < 0 THEN
 --       RAISE EXCEPTION

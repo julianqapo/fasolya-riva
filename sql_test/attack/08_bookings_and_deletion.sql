@@ -104,7 +104,7 @@ SELECT atk.refused(atk.cust(atk.c(2)), $$SELECT public.save_push_subscription('h
 SELECT (SELECT count(*) FROM public.reservation WHERE id_business = 903) AS bills903 \gset
 SELECT atk.allowed(atk.owner_email(903), 'SELECT public.close_business()', 'L06 allowed: the retailer closes');
 SELECT is((SELECT count(*) FROM public.reservation WHERE id_business = 903), :bills903::bigint, 'L06 its bills are kept');
-SELECT atk.refused(atk.staff(903, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)', 'BUSINESS_CLOSED', 'L06 a sale after closing');
+SELECT atk.refused(atk.staff(903, 5003), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":1}]'')', 'BUSINESS_CLOSED', 'L06 a sale after closing');
 SELECT atk.refused(atk.owner_email(903), 'SELECT public.close_business()', 'BUSINESS_CLOSED', 'L06 close it twice');
 -- L08 (0058, CLOSED BUSINESS RULE): a closed business is read by nobody, also with a login issued before it closed
 SELECT is(atk.q(atk.staff(903, 5003), 'SELECT count(*) FROM public.reservation'), '0', 'L08 a staff login of the closed shop reads no bill');

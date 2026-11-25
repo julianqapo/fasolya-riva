@@ -116,6 +116,13 @@ SELECT atk.refused(atk.server(901, 'server', 'cccccccc-0000-4000-8000-0000000009
 -- C16: the internal sale functions are not reachable by any login
 SELECT is(has_function_privilege('authenticated', p.oid, 'EXECUTE'), false, 'C16 logins cannot call ' || p.proname)
   FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('approve_online_order', 'fn_place_order_line');
+-- C16 GUARD (SEND ORDER RULE, 0107): the only function a login can call that runs the sale logic itself is send_order, which
+-- saves all the items of one "Send" in one transaction. A new function that sold one item per call would let the printer print
+-- each item alone again; it fails here until someone decides it.
+SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
+            WHERE p.pronamespace = 'public'::regnamespace AND p.prosrc LIKE '%fn_place_order_line(%'
+              AND has_function_privilege('authenticated', p.oid, 'EXECUTE')),
+          'send_order', 'C16 send_order is the only login function that runs the sale logic');
 
 -- C17: password hashes are never readable
 SELECT is(atk.run(atk.staff(901, 5003), 'SELECT password_hash FROM public.staff'), '42501', 'C17 staff read password_hash');

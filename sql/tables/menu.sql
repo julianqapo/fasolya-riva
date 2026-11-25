@@ -9,7 +9,7 @@
 -- PURPOSE:       A section of the business that prints its own tickets: kitchen, bar, shisha, a
 --                hotel's room service. Products belong to a section; each section is mapped to a
 --                printer (menu_printer).
--- USED BY:       menu page (create_menu, update_menu: 'manage_menu'); place_order_line copies the
+-- USED BY:       menu page (create_menu, update_menu: 'manage_menu'); fn_place_order_line copies the
 --                product's section onto each line (reservation_order.id_menu); the print worker.
 -- RELATIONSHIPS:
 --   menu(id_business, id) → product(id_business, id_menu), menu_printer(id_business, id_menu),

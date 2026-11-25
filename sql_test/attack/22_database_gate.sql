@@ -53,7 +53,7 @@ SELECT is(pg_temp.direct($$INSERT INTO public.supplier (id, id_business, name, e
 
 -- 0068 / 0069: the rules the audit of 2026-11-23 moved into the tables. Business 902 (clinic) keeps its seed bills open.
 -- T03: closed bills. Bill 5000 of 901 is closed by its own function; then lines are written straight into the table.
-SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 2)', 'T03 setup: two more colas on one line');
+SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":2}]'')', 'T03 setup: two more colas on one line');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 4500, 5000, 'cash')$$, 'T03 setup: bill 5000 closed');
 SELECT is(pg_temp.direct($$INSERT INTO public.reservation_order (id_business, id_reservation, id_product, quantity, price_buy, price_sell)
             VALUES (901, 5000, 5000, 1, 0, 0)$$), 'BILL_CLOSED', 'T03 a free line added to a closed bill');
@@ -216,7 +216,7 @@ SELECT is(pg_temp.direct($$UPDATE public.business_sync SET id_local_server = NUL
 -- T27 (0096, CHANGE GIVEN BACK RULE): a change row whose payment is not cash is refused straight in the table. A change
 -- row saved before 0096 can still be cancelled with its payment.
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS t27 \gset
-SELECT atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', :t27));
+SELECT atk.val(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5001,"quantity":1}]'')', :t27));
 SELECT atk.val(atk.owner(901), $$SELECT public.record_add_take_money(gen_random_uuid(), 200000, 5000)$$);
 SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 10000, 5001, 'card')$$, :t27)) ->> 'payment')::bigint AS t27card \gset
 SELECT (atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 2000, 5001, 'cash')$$, :t27)) ->> 'payment')::bigint AS t27cash \gset

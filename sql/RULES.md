@@ -15,7 +15,7 @@ The app must explicitly pass the currency on every insert.
 Never rely on "NULL means base currency" — that convention is banned.
 
 EXCHANGE RATE RULE (closed decision): the app never sends an exchange rate. The database
-uses the rate the owner set, the same way place_order_line reads the price (LINE PRICE RULE).
+uses the rate the owner set, the same way fn_place_order_line reads the price (LINE PRICE RULE).
   fn_current_rate(p_id_business bigint, p_id_currency bigint) RETURNS numeric is the ONLY
   place a rate is looked up (internal, never granted to logins, RPC ONLY RULE):
     - the business's base currency → 1;
@@ -381,7 +381,7 @@ WRITE-FLOW RULE:
   INPUT SIZE RULE (closed decision, owner, 2026-11-23): text that anyone who signs up can send has a size limit, held by
   the table (DATABASE IS THE GATE RULE) and checked first by the function for a clear message (INVALID_VALUE):
     - an app order's note (reservation_order_pending.note, checkout_order): at most 500 characters;
-    - a staff order line's note (reservation_order.note, place_order_line): at most 500 characters (0099, 0100; staff
+    - a staff order line's note (reservation_order.note, send_order): at most 500 characters (0099, 0100; staff
       notes print on the kitchen ticket just like app notes);
     - a chat message (customer_chat_message.body): 1 to 1000 characters (already held, 0069);
     - a push subscription (customer_push_subscription, staff_push_subscription, save_push_subscription): endpoint at
@@ -405,7 +405,7 @@ WRITE-FLOW RULE:
       when stock is received or corrected (receive_stock, correct_batch), and the batch staff
       physically found damaged, expired, returned or used (record_damage, record_write_off,
       record_return_to_supplier, record_consumption). A sale never takes a price, cost or
-      batch: place_order_line reads them (LINE PRICE RULE, FEFO/FIFO). The function reads them from the database (and the
+      batch: fn_place_order_line reads them (LINE PRICE RULE, FEFO/FIFO). The function reads them from the database (and the
       business, staff member and customer from the login, RPC ONLY RULE).
     - Every input that remains is still checked against the database before anything is
       written (REQUEST VALIDATION RULE).
@@ -973,7 +973,7 @@ WRITE-FLOW RULE:
                                 "Cancelled" through a general status function; Sara's app says
                                 cancelled while her 15,000 stays unrefunded, the pizza stays
                                 billed and the stock stays taken.
-    place_order_line        → FIRST: lock the parent Reservation (SELECT ... FOR UPDATE,
+    fn_place_order_line        → FIRST: lock the parent Reservation (SELECT ... FOR UPDATE,
                               LOCK BEFORE READ: a dish added while the bill is closing must
                               not read "still open"), then check if it has
                               is_discharged = true. If yes, raise
@@ -1012,19 +1012,21 @@ WRITE-FLOW RULE:
                               p_id_product, p_quantity, p_note, p_id_reservation_order_pending,
                               p_id_customer, p_id_reservation_gift_receiver), never granted to any
                               login (RPC ONLY RULE).
-                                - place_order_line(p_id_reservation, p_id_product, p_quantity,
-                                  p_note) is the one function staff call to add a dish. It calls
-                                  fn_place_order_line with the last three empty.
+                                - send_order(p_id_reservation, p_lines) is the one function staff
+                                  call to add dishes: the "Send" button, every chosen item in one
+                                  transaction (SEND ORDER RULE). It calls fn_place_order_line for
+                                  each item with the last three empty.
                                 - Only approve_online_order calls fn_place_order_line with them.
-                              In this document "place_order_line" means this sale logic, whichever
+                              In this document "fn_place_order_line" means this sale logic, whichever
                               of the two runs it.
+                              (Replaced, 0107: staff added one dish per call with place_order_line.)
                               Why: the database cannot tell who called a function, so an input
                               meant only for the approval could be filled in by any waiter.
                               Example: Omar adds a coffee with p_id_reservation_order_pending 500
                               and p_id_customer = Sara; the bill says Sara ordered it from her
                               phone, and when Sara's real app order 500 is approved it counts as
                               "already on a bill", is marked approved and is never cooked.
-                              (Replaced: place_order_line itself took the three values.)
+                              (Replaced: the staff function itself took the three values.)
                               When called by approve_online_order (a line approved from the
                               customer app): fn_place_order_line receives every value as an input
                               and never reads a CLOUD ONLY table:
@@ -1052,7 +1054,7 @@ WRITE-FLOW RULE:
                               failed on every retry, his app said "Waiting" forever, and in
                               cloud mode the bill could not be closed at all.
                               (Replaced: id_staff stayed NULL on app lines.)
-                              place_order_line NEVER creates a bill. A new online order's bill is
+                              fn_place_order_line NEVER creates a bill. A new online order's bill is
                               created once, by approve_online_order.
                               Before anything else, even before the discharged check: if a
                               reservation_order with this id_reservation_order_pending already
@@ -1063,7 +1065,7 @@ WRITE-FLOW RULE:
                               the discharged check because the line is already on the bill; a
                               retry after the bill was closed must still succeed so the cloud
                               status can be set to 'approved'.
-                              Called through place_order_line (staff adding a dish): sets
+                              Called through send_order (staff adding dishes): sets
                               id_staff; id_customer, id_reservation_order_pending and
                               id_reservation_gift_receiver stay NULL.
                               HARD FAIL on insufficient stock: if the sum of available item_left
@@ -1391,7 +1393,7 @@ WRITE-FLOW RULE:
                                    fields (note, customer_number, id_staff, id_customer, id_menu,
                                    id_reservation_gift_receiver) are copied from the original
                                    line; id_reservation_order_pending is NOT copied and stays
-                                   empty. Not place_order_line: no FEFO, no current price. If
+                                   empty. Not fn_place_order_line: no FEFO, no current price. If
                                    back_to_stock is false, the returned units are then recorded
                                    'damaged' on the batches they came back to, linked to
                                    the returned line (id_reservation_order).
@@ -2064,7 +2066,7 @@ GIFT WISH RULE (closed decision, restaurant business type only):
      wisher's bill). The kitchen ticket prints where to deliver it (SPLIT-PRINTING RULE).
      The wisher sees "<gifter's table> gifted you <item>" in the app.
      Reject → status 'rejected'; it does not count toward the month.
-     If the wisher's bill is already closed, approval is refused (place_order_line,
+     If the wisher's bill is already closed, approval is refused (fn_place_order_line,
      BILL_CLOSED) and the server sets the wish to 'expired' at once. The same for a normal
      app order on a table's bill that is already closed (BILL CLOSED, ORDERS WAITING).
      Why: in hybrid mode the bill closes on the local server and the cloud learns it through
@@ -2618,7 +2620,7 @@ ERROR LAYERS RULE (closed decision):
   PRODUCT_UNAVAILABLE (a removed or inactive product), PRODUCT_IS_PREPARED (stock received for
   a product made in the kitchen, which has no stock: receive_stock), PRICE_MISSING (no price set),
   PRICE_CHANGED (approve_online_order: a line's price is not the one the customer was shown, SHOWN PRICE RULE),
-  COST_MISSING (a prepared product with no cost row; all three from place_order_line),
+  COST_MISSING (a prepared product with no cost row; all three from fn_place_order_line),
   BOOKING_NOT_PENDING (the booking already arrived, was cancelled or was a no-show),
   BOOKING_BILL_OPEN (cancel_booking while its deposit bill is still open), BOOKING_OVERLAP (create_booking or update_booking:
   the place is already booked for an overlapping time, BOOKING OVERLAP RULE), PLACE_TAKEN
@@ -2998,8 +3000,8 @@ ERROR LAYERS RULE (closed decision):
 
     INSUFFICIENT STOCK — HARD FAIL (decided):
       If the sum of item_left across all the product's batches (expired ones
-      included) is less than the requested quantity, place_order_line raises and the
-      entire order line rolls back. The sum is COALESCE(SUM(item_left), 0): a product
+      included) is less than the requested quantity, fn_place_order_line raises and the
+      entire order line rolls back, with every other item of the same send (SEND ORDER RULE). The sum is COALESCE(SUM(item_left), 0): a product
       with no batch holding stock adds up to 0, so it is refused like any other.
       Why COALESCE: a SUM of no rows is empty, not 0, and "empty < 2" gives no answer, so
       the refusal would be skipped. Example: the last cola has been sold (product_finish.item_left
@@ -3034,7 +3036,7 @@ ERROR LAYERS RULE (closed decision):
           hard error is unambiguous; a silent partial line is not.
 
       Why this is enforced in the function, not by a trigger:
-        - place_order_line locks the product FOR UPDATE first, then every
+        - fn_place_order_line locks the product FOR UPDATE first, then every
           batch that already has stock, in id order. The availability
           check and the allocation happen under those locks — no other
           stock change of that product runs between the read and the insert,
@@ -3727,7 +3729,7 @@ Reservation totals triggers — derived cache (two triggers)
 -----------------------------------------------------------------------------
 
 Rule: Reservation.total, final_total, profit, final_profit are never written
-by application code and never written by any function (place_order_line,
+by application code and never written by any function (fn_place_order_line,
 close_bill, record_payment, cancel_transaction, cancel order line). A new bill
 starts with all four at 0 (NOT NULL, default 0). Two triggers change them:
 Trigger A adds or subtracts one line, Trigger B applies the discount.
@@ -3959,7 +3961,7 @@ fn_reservation_set_is_paid).
     end at 0 or more: cancelling a payment and then its change (CHANGE GIVEN BACK RULE).
   - A single change on a closed bill (a refund, a cancelled payment, a cancelled line, a new
     or removed discount) leaves it unbalanced, so the whole action fails with BILL_CLOSED, as
-    before. New items never go on a closed bill: place_order_line refuses them (BILL_CLOSED).
+    before. New items never go on a closed bill: fn_place_order_line refuses them (BILL_CLOSED).
   - CLOSED BILL RULE (closed decision, owner, 2026-11-24): a closed bill's lines are cancelled,
     and its discount added, changed or removed, ONLY by the two corrections made for it:
     return_items (an item really comes back) and refund_bill (money back for a complaint). They
@@ -4055,9 +4057,9 @@ Composition with the is_paid trigger (fn_reservation_set_is_paid):
   UPDATE Reservation → the row's is_paid trigger → commit. Three hops, one
   transaction.
 
-Removed from place_order_line:
+Removed from fn_place_order_line:
   It no longer writes total / final_total / profit / final_profit.
-  place_order_line's only jobs are: lock batches, split, INSERT rows.
+  fn_place_order_line's only jobs are: lock batches, split, INSERT rows.
   product.item_left is updated by the stock triggers
   (fn_product_finish_apply_movement → fn_product_apply_item_left),
   never by this function. Everything else is trigger-owned.
@@ -4411,7 +4413,7 @@ final_profit (reservations only):
     where cost = SUM of ROUND(reservation_order.quantity × reservation_order.price_buy)
                  per line, WHERE is_deleted = false (0 with no active line; kept on the
                  bill as total − profit by fn_reservation_apply_line)
-    — price_buy is always base currency (see place_order_line rule), so
+    — price_buy is always base currency (see fn_place_order_line rule), so
     final_profit is always in base currency. Deleted lines are excluded from
     cost just as they are from total — otherwise profit shows cost for goods
     that were never billed.
@@ -4644,7 +4646,7 @@ Printing:
     Why: the parent holds only the first batch's part. Printing it alone would show
     "Burger × 7" for an order of 10, the kitchen would cook 7, and the bill (which
     already adds the rows) would charge 10.
-    The sum is always complete: place_order_line saves the parent and all its
+    The sum is always complete: fn_place_order_line saves the parent and all its
     children in one transaction, so when the printer sees the parent, every child
     already exists. Only the parent row is marked printed, after the printer accepts
     the ticket (CLAUDE.md section 2, Printing).
@@ -4681,3 +4683,53 @@ Example — customer orders 10 burgers, batch1 has 7, batch2 has 3:
 
 
 ```
+
+
+
+#############################################################################
+        SEND ORDER RULE (closed decision, owner, 2026-11-25)
+#############################################################################
+The waiter chooses the items of an order on the tablet first, then taps "Send". Only "Send" reaches the
+database: send_order(p_request_key, p_id_reservation, p_lines) puts every chosen item on the bill in ONE
+transaction, each through the one sale logic (fn_place_order_line). It is the only function a login can call
+that sells (guard test C16, 03_privilege_escalation.sql).
+  - All or nothing: one refused item (out of stock, removed from the menu, a bad quantity) refuses the whole
+    send and saves nothing. The waiter sees which item was refused, fixes it, and taps "Send" again.
+    Why: the lines of one send appear together, so the printer never sees half an order (PRINT TICKET RULE).
+    A partly saved order would print half a ticket and leave the waiter guessing which items went through.
+  - Before "Send", the chosen items stay only on the tablet, saved in the browser for that bill, so a refresh
+    or a crash does not lose them (CLAUDE.md section 9). The kitchen and the other tablets see only sent items.
+    Leaving the bill with unsent items asks "Send or discard?".
+    Why not in the database: a chosen item is not an order yet. Saving it would take stock and show it on
+    the bill before the waiter decided.
+  - Items are saved in product-id order, so the products of two sends at the same second are always locked
+    in the same order (LOCK BEFORE READ RULE). The reply gives each item's line in the order sent.
+  - Everything else is the sale logic's: the price, cost and batch from the database (LINE PRICE RULE,
+    FEFO/FIFO), the bill still open, the note at most 500 characters (INPUT SIZE RULE), and the request key
+    for "Try again" (REQUEST KEY RULE).
+  Example: the waiter adds chicken, beef and a cola for table 5, then taps "Send". The three lines are saved
+  together; the kitchen gets one ticket "Table 5: Chicken x1, Beef x1", the bar one "Table 5: Cola x1".
+  If the beef is out of stock, none of the three is saved and the tablet still shows all three.
+  (Replaced, 0107: place_order_line saved one item per call, so the kitchen could get one ticket per item.)
+#############################################################################
+
+
+
+#############################################################################
+        PRINT TICKET RULE (closed decision, owner, 2026-11-25)
+#############################################################################
+The print worker (the local server, CLAUDE.md section 2, Printing) prints ONE ticket per bill and per printer:
+  - It reads every parent line of that bill that is not printed yet (is_printed = false, parent_order_id IS
+    NULL) and goes to that printer (the line's id_menu → menu_printer), and prints them together, each with its
+    full quantity (SPLIT-PRINTING RULE), its note, and for a gift where to serve it.
+  - When the printer accepts the ticket, it marks all of them printed with ONE mark_lines_printed call (print
+    first, mark second). If the print fails, none is marked, and the whole ticket prints again later.
+  - A live update for a line that is already on a ticket being printed, or already printed, prints nothing:
+    the worker reads is_printed again before it prints.
+  Why it works: a waiter's send (SEND ORDER RULE) and an approved app order (approve_online_order) each save
+  all their lines in one transaction, so when the worker sees the first line, the others already exist.
+  Two sends to the same table while the printer was off print as one ticket for that table, which is what the
+  kitchen needs.
+  Example: Send with chicken and beef (kitchen) and a cola (bar): the kitchen printer prints one ticket with
+  two lines, the bar printer one ticket with one line, and the three lines are marked printed in two calls.
+#############################################################################

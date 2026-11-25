@@ -6,7 +6,7 @@
 -- PURPOSE:   The one sale logic (LINE PRICE RULE, FEFO/FIFO, SPLIT-PRINTING RULE): puts a product on a
 --            bill with the price and cost read from the database, taking stock from the batches in
 --            FEFO / FIFO order and splitting the line over batches. Never creates a bill. Two entry
---            points: place_order_line (staff) and approve_online_order (the last three inputs).
+--            points: send_order (staff, every item of one "Send") and approve_online_order (the last three inputs).
 -- INPUTS:    the business and staff (from the caller's login), the bill, the product, the quantity (> 0, in the
 --            product's unit), a note, which person at the table; for an approved app line: its pending id,
 --            the app customer, and for a gift the wisher's bill
@@ -21,7 +21,7 @@
 --            tray — checking a counted item is the business's job, owner 2026-11-24, product.unit);
 --            product active (PRODUCT_UNAVAILABLE); a price (PRICE_MISSING); a prepared
 --            product has a cost (COST_MISSING); enough stock (INSUFFICIENT_STOCK)
--- CALLED BY: place_order_line, approve_online_order
+-- CALLED BY: send_order, approve_online_order
 -- ACCESS:    internal, never granted. SET search_path = ''. No login may call it with values of its own.
 -- ERRORS:    NOT_FOUND, BILL_CLOSED, NEGATIVE_VALUE, PRODUCT_UNAVAILABLE, PRICE_MISSING, COST_MISSING, INSUFFICIENT_STOCK
 

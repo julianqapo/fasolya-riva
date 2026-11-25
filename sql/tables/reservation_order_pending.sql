@@ -53,7 +53,7 @@
 --     Why: one checkout (burger, fries, drink) arrives as several pending rows, one per
 --     product. Approving them must put all of them on ONE bill, not one bill each. The
 --     approval uses order_group to find the lines of the same checkout (see
---     place_order_line, "bill for a new online order").
+--     fn_place_order_line, "bill for a new online order").
 --   -order_type (ENUM: 'on_site', 'takeaway', 'delivery'. The type of the bill this order goes on:
 --                for a new delivery / takeaway order, approval creates the bill with this type
 --                (Reservation.order_type); for an on-site customer who joined a table it is 'on_site'.)

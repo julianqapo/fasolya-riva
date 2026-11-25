@@ -9,7 +9,7 @@ SELECT * FROM no_plan();
 -- Postgres orders NaN above every number, so "quantity > 0" lets it through.
 CREATE TEMP TABLE qty_fn (label text, sql text) ON COMMIT DROP;
 INSERT INTO qty_fn VALUES
-  ('place_order_line', 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, %s)'),
+  ('send_order', $$SELECT public.send_order(gen_random_uuid(), 5000, jsonb_build_array(jsonb_build_object('id_product', 5000, 'quantity', %s::numeric)))$$),
   ('receive_stock', $$SELECT public.receive_stock(gen_random_uuid(), 5000, %s, 100, 'purchase', 5000)$$),
   ('record_damage', 'SELECT public.record_damage(gen_random_uuid(), 5000, %s)'),
   ('record_write_off', 'SELECT public.record_write_off(gen_random_uuid(), 5000, %s)'),
@@ -25,13 +25,13 @@ SELECT ok(atk.run(CASE WHEN f.label = 'checkout_order' THEN atk.cust(atk.c(1)) E
 
 -- every function refuses NaN (0039, 0040)
 SELECT ok(atk.run(atk.owner(901), format(f.sql, '''NaN''::numeric')) <> 'ok', 'G01 ' || f.label || ' refuses quantity NaN')
-  FROM qty_fn f WHERE f.label IN ('place_order_line', 'receive_stock', 'record_return_to_supplier', 'correct_batch', 'return_items') ORDER BY f.label;
+  FROM qty_fn f WHERE f.label IN ('send_order', 'receive_stock', 'record_return_to_supplier', 'correct_batch', 'return_items') ORDER BY f.label;
 SELECT ok(atk.run(CASE WHEN f.label = 'checkout_order' THEN atk.cust(atk.c(1)) ELSE atk.owner(902) END, format(replace(f.sql, '901', '902'), '''NaN''::numeric')) <> 'ok',
           'G01 ' || f.label || ' refuses quantity NaN')
   FROM qty_fn f WHERE f.label IN ('checkout_order', 'record_consumption', 'record_damage', 'record_write_off') ORDER BY f.label;
 
 -- the consequence, end to end (business 903, untouched above): a NaN damage makes the stock NaN, and NaN is "enough" for any sale
-SELECT isnt(atk.run(atk.owner(903), $$SELECT public.record_damage(gen_random_uuid(), 5000, 'NaN'), public.place_order_line(gen_random_uuid(), 5000, 5000, 50000)$$),
+SELECT isnt(atk.run(atk.owner(903), $$SELECT public.record_damage(gen_random_uuid(), 5000, 'NaN'), public.send_order(gen_random_uuid(), 5000, '[{"id_product":5000,"quantity":50000}]')$$),
   'ok', 'G01 a NaN damage, then 50,000 cans sold from 10');
 SELECT is((SELECT count(*) FROM public.product_finish WHERE quantity = 'NaN' OR item_left = 'NaN'), 0::bigint, 'G01 no batch holds NaN');
 SELECT is((SELECT count(*) FROM public.reservation_order WHERE quantity = 'NaN'), 0::bigint, 'G01 no bill line holds NaN');
@@ -110,7 +110,7 @@ SELECT ok(atk.run(atk.owner(901), format('SELECT public.add_currency(%L, ''X'', 
 
 -- G05: rows that were removed
 SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5000, 5000, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false, true, true)$$, 'G05 setup: remove the cola');
-SELECT ok(atk.run(atk.owner(901), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5000, 1)') <> 'ok', 'G05 a removed product is not sold');
+SELECT ok(atk.run(atk.owner(901), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":1}]'')') <> 'ok', 'G05 a removed product is not sold');
 SELECT ok(atk.run(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'takeaway', 5001, NULL)$$) <> 'ok',
   'G05 a removed product is not ordered from the app');
 SELECT (atk.val(atk.owner(901), $$SELECT public.create_place(gen_random_uuid(), 88)$$) ->> 'id') AS p88 \gset
@@ -179,9 +179,11 @@ SELECT ok((SELECT bool_and(prosrc ~ 'lower\((username|email)\)') FROM pg_proc WH
 -- G10 (0099, INPUT SIZE RULE): a staff order line's note has at most 500 characters, like an app order's. Fails on the
 -- code before 0099, where a page of text went onto the kitchen ticket.
 SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS g10 \gset
-SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1, %L)$$, :g10, repeat('x', 501)),
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.send_order(gen_random_uuid(), %s, jsonb_build_array(jsonb_build_object('id_product', 5001, 'quantity', 1, 'note', %L)))$$,
+  :g10, repeat('x', 501)),
   'INVALID_VALUE', 'G10 a 501-character note on an order line');
-SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1, %L)$$, :g10, repeat('x', 500)),
+SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.send_order(gen_random_uuid(), %s, jsonb_build_array(jsonb_build_object('id_product', 5001, 'quantity', 1, 'note', %L)))$$,
+  :g10, repeat('x', 500)),
   'G10 allowed: a 500-character note');
 
 SELECT * FROM finish();

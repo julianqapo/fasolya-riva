@@ -8,7 +8,7 @@ SET ROLE authenticated;
 SELECT (public.find_or_create_business_customer('Ahmed', '0770') ->> 'id')::bigint AS ahmed \gset
 SELECT test.eq((public.find_or_create_business_customer('Ahmed again', '0770') ->> 'id')::bigint, :ahmed::bigint, 'same phone finds the same customer');
 SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS ba \gset
-SELECT public.place_order_line(gen_random_uuid(), :ba, 1000, 3) ->> 'id_reservation_order' AS la \gset
+SELECT public.send_order(gen_random_uuid(), :ba, '[{"id_product":1000,"quantity":3}]') -> 'id_reservation_order' ->> 0 AS la \gset
 SELECT public.close_bill(gen_random_uuid(), :ba, 'debt', p_id_business_customer => :ahmed);
 SELECT test.eq((SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = :ahmed), 4500::bigint, 'Ahmed owes the 3 colas');
 SELECT public.record_debt_payment(gen_random_uuid(), :ahmed, :ba, 2000, 1000, 'cash');
@@ -27,7 +27,7 @@ SELECT test.eq((SELECT final_total = paid FROM public.reservation WHERE id_busin
 
 -- a 15,000 burger paid "cash" that was really card: the IQD drawer goes down, the bill stays balanced
 SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS bb \gset
-SELECT public.place_order_line(gen_random_uuid(), :bb, 1001, 1);
+SELECT public.send_order(gen_random_uuid(), :bb, '[{"id_product":1001,"quantity":1}]');
 SELECT (public.record_payment(gen_random_uuid(), :bb, 15000, 1000, 'cash') ->> 'payment')::bigint AS pay \gset
 SELECT public.close_bill(gen_random_uuid(), :bb);
 SELECT balance AS drawer_before FROM public.business_summary WHERE id_business = 1 AND id_currency = 1000 \gset
@@ -57,7 +57,7 @@ SELECT test.expect_error($$SELECT public.mark_booking_arrived($$ || :bk || $$, N
 
 -- RETURN DISCOUNT RULE: 2 burgers at 15,000 with 10,000 off, paid 20,000; 1 comes back → 10,000 back (before: 15,000)
 SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS bd \gset
-SELECT public.place_order_line(gen_random_uuid(), :bd, 1001, 2) ->> 'id_reservation_order' AS ld \gset
+SELECT public.send_order(gen_random_uuid(), :bd, '[{"id_product":1001,"quantity":2}]') -> 'id_reservation_order' ->> 0 AS ld \gset
 SELECT public.set_discount(:bd, NULL, 'amount', 10000);
 SELECT public.close_bill(gen_random_uuid(), :bd, 'payment', 20000, 1000, 'cash');
 SELECT test.eq((public.return_items(gen_random_uuid(), :bd, ('[{"id_reservation_order": ' || :ld || ', "quantity": 1}]')::jsonb, true, 'cash', 'returned')
@@ -66,7 +66,7 @@ SELECT test.eq((SELECT value FROM public.reservation_discount WHERE id_business 
 SELECT test.eq((SELECT final_total = paid AND final_total = 10000 FROM public.reservation WHERE id_business = 1 AND id = :bd), true, 'the kept burger cost 10,000, balanced');
 -- a complaint first: 30,000 paid, 20,000 back, then 1 of 2 burgers back → 5,000 back (before: 10,000, the kept burger free)
 SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS bc \gset
-SELECT public.place_order_line(gen_random_uuid(), :bc, 1001, 2) ->> 'id_reservation_order' AS lc \gset
+SELECT public.send_order(gen_random_uuid(), :bc, '[{"id_product":1001,"quantity":2}]') -> 'id_reservation_order' ->> 0 AS lc \gset
 SELECT public.close_bill(gen_random_uuid(), :bc, 'payment', 30000, 1000, 'cash');
 SELECT public.refund_bill(gen_random_uuid(), :bc, 20000, 'cash', 'complaint');
 SELECT test.eq((public.return_items(gen_random_uuid(), :bc, ('[{"id_reservation_order": ' || :lc || ', "quantity": 1}]')::jsonb, true, 'cash', 'returned')

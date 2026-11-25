@@ -325,6 +325,11 @@ owner row, and her sign-up fails.
 - **Printing:** print first, then set `is_printed = true` only after the printer accepts the
   ticket. Why: marking it first loses the ticket when the print fails (paper out, printer
   off), so the dish is billed but never cooked.
+  - One ticket per bill and per printer: the worker prints all the unprinted lines of a bill
+    that go to that printer together, then marks them all printed in one call (sql/RULES.md:
+    PRINT TICKET RULE). It works because a waiter's "Send" and an approved app order save all
+    their lines in one transaction (SEND ORDER RULE). Why: a ticket per item makes the kitchen
+    match chicken, beef and drink back to one table by hand.
   - One local server per business means one print worker (sql/RULES.md:
     ONE ACTIVE SERVER RULE). It remembers the lines it is printing right now, so a line that
     arrives twice (the live update and the re-fetch after a reconnect) is printed once.
@@ -344,7 +349,7 @@ owner row, and her sign-up fails.
 - Customers always write to the cloud. Their orders go into `reservation_order_pending`, and staff
   approve them: one tap approves the whole order, through `approve_online_order` (one bill per
   order, one transaction), which puts each line on the bill with the same sale logic as
-  `place_order_line`. No login calls `approve_online_order` with values of its own: in hybrid the
+  the waiter's `send_order` (SEND ORDER RULE). No login calls `approve_online_order` with values of its own: in hybrid the
   local server calls it after reading the order from the cloud, and in cloud mode staff call
   `approve_online_order_cloud`, which reads the order itself (sql/RULES.md: WHO MAY CALL IT).
   Why: a waiter who could send those values could put a dish on a bill in any customer's name.

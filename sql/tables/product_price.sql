@@ -8,9 +8,9 @@
 --
 -- EXISTS ON:     both, synced
 -- PURPOSE:       The current selling price of each product, one row per product, in the base
---                currency. place_order_line copies it onto the line; the app never sends a price
+--                currency. fn_place_order_line copies it onto the line; the app never sends a price
 --                (LINE PRICE RULE).
--- USED BY:       menu page (set_product_price: 'manage_menu'); place_order_line (FOR SHARE); get_menu.
+-- USED BY:       menu page (set_product_price: 'manage_menu'); fn_place_order_line (FOR SHARE); get_menu.
 -- RELATIONSHIPS:
 --   product(id_business, id) → product_price(id_business, id_product)   (one-to-one)
 --   staff(id_business, id) → product_price(id_business, updated_by_staff)
@@ -30,7 +30,7 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_product_price_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_product_price_history  AFTER INSERT OR UPDATE → triggers/fn_product_price_history.sql
--- FUNCTIONS:     rpc/set_product_price.sql, rpc/place_order_line.sql, rpc/get_menu.sql
+-- FUNCTIONS:     rpc/set_product_price.sql, rpc/fn_place_order_line.sql, rpc/get_menu.sql
 -- RULES:
 --   CHECK price >= 0. Why: a negative price takes money off a bill with no discount permission.
 --   Never hard-deleted.
@@ -59,7 +59,7 @@
 --         SELECT price FROM product_price_history
 --         WHERE id_business=? AND id_product=? AND changed_at <= ?
 --         ORDER BY changed_at DESC LIMIT 1
---     - place_order_line reads the current price with FOR SHARE and copies it into
+--     - fn_place_order_line reads the current price with FOR SHARE and copies it into
 --       reservation_order.price_sell (LINE PRICE RULE); an old bill keeps the price it was sold at.
 --     - To get current price:
 --         SELECT price FROM product_price WHERE id_business=? AND id_product=?
