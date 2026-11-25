@@ -408,5 +408,42 @@ SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.record_payment(g
   'K14 allowed: a card payment with "keep the change" (a card tip, no change)');
 SELECT is(atk.drift(), '', 'K14 every cache still matches its rows');
 
+-- I10 LEAVING RULE (0098, cloud): a customer who leaves the table does not keep ordering for it. Fails on the code before
+-- 0098, where Sara's waiting order stayed pending and staff approved it onto the table she had left. Two fresh bills; c5
+-- is seated nowhere.
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i10x \gset
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS i10y \gset
+CREATE FUNCTION pg_temp.i10_join(p_bill bigint) RETURNS text LANGUAGE sql AS $$
+  SELECT atk.run(atk.cust(atk.c(5)), format('SELECT public.join_reservation(901, %s, %L)', p_bill,
+    (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = p_bill))) $$;
+CREATE FUNCTION pg_temp.i10_order(p_product bigint, p_qty int) RETURNS uuid LANGUAGE sql AS $$
+  SELECT (atk.val(atk.cust(atk.c(5)), format($q$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product": %s, "quantity": %s}]', 'on_site', NULL, NULL)$q$,
+    p_product, p_qty)) ->> 'order_group')::uuid $$;
+CREATE FUNCTION pg_temp.i10_status(p_group uuid) RETURNS text LANGUAGE sql AS $$
+  SELECT string_agg(DISTINCT status::text, ',') FROM public.reservation_order_pending WHERE id_business = 901 AND order_group = p_group $$;
+SELECT is(pg_temp.i10_join(:i10x), 'ok', 'I10 setup: Sara joins table X');
+SELECT pg_temp.i10_order(5001, 3) AS i10a \gset
+SELECT atk.allowed(atk.cust(atk.c(5)), 'SELECT public.leave_table(901)', 'I10 setup: Sara taps Leave table');
+SELECT is(pg_temp.i10_status(:'i10a'), 'expired', 'I10 her waiting order expired when she left');
+SELECT atk.refused(atk.owner(901), format($q$SELECT public.approve_online_order_cloud(%L, '[]')$q$, :'i10a'), 'ORDER_NOT_PENDING',
+  'I10 staff cannot approve it onto the table she left');
+SELECT is(pg_temp.bill(:i10x, 'final_total'), '0', 'I10 the table''s bill did not change');
+-- joining another table ends the old join the same way
+SELECT is(pg_temp.i10_join(:i10x), 'ok', 'I10 setup: Sara sits at table X again');
+SELECT pg_temp.i10_order(5001, 1) AS i10b \gset
+SELECT is(pg_temp.i10_join(:i10y), 'ok', 'I10 setup: Sara moves to table Y');
+SELECT is(pg_temp.i10_status(:'i10b'), 'expired', 'I10 her order for table X expired when she moved');
+-- an order already on the bill (approved on the shop PC, the cloud not told yet) stays, and closing the bill approves it
+SELECT pg_temp.i10_order(5000, 1) AS i10c \gset
+SELECT public.approve_online_order(901, 5003, (SELECT jsonb_agg(jsonb_build_object('id_pending', id, 'id_product', id_product, 'quantity', quantity,
+  'price_shown', price_shown)) FROM public.reservation_order_pending WHERE id_business = 901 AND order_group = :'i10c'::uuid), 'on_site', atk.c(5),
+  :i10y, NULL, NULL, NULL) IS NOT NULL AS i10on \gset
+SELECT atk.allowed(atk.cust(atk.c(5)), 'SELECT public.leave_table(901)', 'I10 setup: Sara leaves after her cola is on the bill');
+SELECT is(pg_temp.i10_status(:'i10c'), 'pending', 'I10 an order already on the bill is not expired by leaving');
+SELECT atk.allowed(atk.owner(901), format($q$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', %s, 5000, 'cash')$q$, :i10y,
+  (SELECT final_total - paid FROM public.reservation WHERE id_business = 901 AND id = :i10y)), 'I10 setup: table Y pays and closes');
+SELECT is(pg_temp.i10_status(:'i10c'), 'approved', 'I10 closing the bill marks it approved, as before');
+SELECT is(atk.drift(), '', 'I10 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

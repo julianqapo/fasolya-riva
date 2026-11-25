@@ -107,7 +107,8 @@
 --     'expired' = nobody answered a normal app order within 30 minutes (WAITING ORDER TIMEOUT RULE), or its bill
 --     closed before it was approved: a normal app order still waiting on a
 --     table's bill, or a gift wish nobody gifted (BILL CLOSED, ORDERS WAITING)
---     (GIFT WISH RULE).
+--     (GIFT WISH RULE), or its customer left that table first (Leave table, another table, account deletion) and it
+--     was not on the bill yet (LEAVING RULE, 0098).
 --     'cancelled' = the CUSTOMER cancelled while it was still waiting (cancel_pending_order).
 --     'rejected' stays for staff.
 --   -id_staff_approved (nullable. who approved or rejected)

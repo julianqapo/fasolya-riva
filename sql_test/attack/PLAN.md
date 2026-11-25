@@ -147,7 +147,7 @@ run_cloud_hourly_jobs, custom_access_token_hook (supabase_auth_admin only).
 | Money row (4 ledgers) | saved → cancelled (one reversal row) | reversal of a reversal refused; change row only with its payment |
 | Stock movement | saved → reversed | sold movements only through the line cancel |
 | Booking | pending → arrived / cancelled / no_show | update only while pending; cancel only with the deposit bill closed |
-| App order (pending row) | pending → approved / rejected / cancelled (customer) / expired (30 min job, bill closed, account deleted) | approve only from pending; reject refused once on a bill |
+| App order (pending row) | pending → approved / rejected / cancelled (customer) / expired (30 min job, bill closed, account deleted, its customer left the table: 0098) | approve only from pending; reject refused once on a bill |
 | Gift wish | open → gifted (one gifter) → approved / rejected / expired; gifted → open again (gifter's bill closed) | wisher cancels only while open |
 | Delivery / takeaway | preparing → done → shipping → delivered (delivery); done → picked_up (takeaway); preparing/done → cancelled | 'preparing' only by approval, 'cancelled' only by cancel_online_order; close_bill finishes it |
 | Join | open → ended | only the customer, joining elsewhere, or the bill closing |

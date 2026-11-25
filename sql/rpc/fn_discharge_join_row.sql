@@ -2,11 +2,13 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   The ONE place a join ends (LEAVING RULE): marks it left, deletes every chat of this customer at this business
---            for both people (messages first), and expires their open gift wish nobody gifted yet.
+--            for both people (messages first), expires their open gift wish nobody gifted yet, and expires their app
+--            orders still waiting on that bill and not on it yet (0098): someone who left does not order for the table.
 -- INPUTS:    the business and the join
 -- OUTPUT:    nothing
 -- TABLES:    join_table (update), customer_chat, customer_chat_message (delete), reservation_order_pending (update)
--- LOCKS:     the join row by compare-and-set (… AND NOT is_discharged)
+-- LOCKS:     the join row by compare-and-set (… AND NOT is_discharged); waiting orders by compare-and-set (status = 'pending'),
+--            so an approval at the same moment either wins (approved) or finds the row expired (ORDER_NOT_PENDING)
 -- CHECKS:    none: a join already ended changes nothing
 -- CALLED BY: leave_table, join_reservation, fn_discharge_join_tables, delete_customer_account
 -- ACCESS:    internal, never granted. SET search_path = ''. 
@@ -30,6 +32,13 @@ BEGIN
   UPDATE public.reservation_order_pending SET status = 'expired', updated_at = pg_catalog.now()
    WHERE id_business = p_id_business AND id_customer = v_me AND id_reservation = v_bill
      AND is_gift_wish AND status = 'pending' AND id_customer_gifter IS NULL;
+  -- LEAVING RULE (0098): their table orders still waiting expire, so staff cannot approve them onto a table they left.
+  -- An order already on the bill (approved on the shop PC, the cloud not told yet) is left pending: when the bill closes,
+  -- fn_discharge_join_tables marks it approved; otherwise the APPROVAL CHECK finds it.
+  UPDATE public.reservation_order_pending p SET status = 'expired', updated_at = pg_catalog.now()
+   WHERE p.id_business = p_id_business AND p.id_customer = v_me AND p.id_reservation = v_bill
+     AND NOT p.is_gift_wish AND p.status = 'pending'
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_order ro WHERE ro.id_business = p.id_business AND ro.id_reservation_order_pending = p.id);
 END
 $$;
 ALTER FUNCTION public.fn_discharge_join_row(bigint, bigint) OWNER TO fasolya_api;

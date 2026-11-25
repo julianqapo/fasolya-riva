@@ -2131,7 +2131,13 @@ customer from a table.
        they are seated, and a request for one business never touches another one's rows
        (BUSINESS ISOLATION RULE);
     3. expires this customer's open gift wish on that bill if nobody has gifted it yet
-       (GIFT WISH RULE step 5).
+       (GIFT WISH RULE step 5);
+    4. expires this customer's app orders still waiting on that bill (0098), except one already
+       on the bill (approved on the shop PC, the cloud not told yet): that one stays pending, so
+       closing the bill still marks it approved (BILL CLOSED, ORDERS WAITING), or the APPROVAL
+       CHECK finds it. Why: someone who left does not order for the table. Example: Sara ordered
+       3 dishes (45,000) at table 5, tapped Leave table and went home; a waiter approved them and
+       her friends at table 5 paid for food nobody there ordered.
   Why one function: every way of leaving must do exactly the same cleanup; separate copies
   would drift apart.
   A join ends only in these ways, all through fn_discharge_join_row:
