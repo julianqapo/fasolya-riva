@@ -34,10 +34,13 @@
 --   -id_invoice (nullable. required when source='purchase', NULL when source='production')
 --     Type: bigint.
 --     Never changes after saving (trg_product_finish_lock_fields).
---   -quantity      (NUMERIC(14,3), > 0, in Product.unit. batch size as received. Changed only by correct_batch
+--   -quantity      (NUMERIC(14,3), > 0, in Product.unit. A fraction is allowed for every unit,
+--                  including piece, portion and tray (owner, 2026-11-24, product.unit).
+--                  batch size as received. Changed only by correct_batch
 --                   (trg_product_finish_lock_fields, BATCH CORRECTION RULE))
 --     Why decimal: stock such as chickpeas or oil is bought and used in fractions
 --     (12.5 kg, 0.75 l), and end-of-day consumption is an estimate like 2.5 kg.
+--     The same decimal is allowed for a piece, portion or tray (owner, 2026-11-24).
 --   -item_left     (NUMERIC(14,3) cache, in Product.unit. NEVER written by the app.
 --                   truth = quantity − SUM(product_finish_movement.quantity)
 --                           WHERE id_product_finish = this.

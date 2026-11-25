@@ -65,7 +65,9 @@
 --     One item to go on an on-site bill (a family takes a cake home) is a note on that line,
 --     "to go", usually a saved shortcut_order note; it prints on the kitchen ticket.
 --   id_product             (bigint) the product
---   -quantity (NUMERIC(14,3), > 0, in Product.unit)
+--   -quantity (NUMERIC(14,3), > 0, in Product.unit. A fraction is allowed for every unit,
+--              including piece, portion and tray: checking a counted item is the business's
+--              job, owner 2026-11-24, product.unit.)
 --   -price_shown (bigint, base currency, per unit. The price the person who pays was shown: the product's
 --                 product_price.price when the order was placed, or for a gift wish when someone gifted it.
 --                 Filled only by trg_reservation_order_pending_price, never by a function or the app; it never

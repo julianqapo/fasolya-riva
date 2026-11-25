@@ -17,7 +17,9 @@
 --            FOR UPDATE in id order, then its price FOR SHARE
 -- CHECKS:    an app line already on a bill is returned as it is (repeated approval); bill in this business
 --            (NOT_FOUND) and open (BILL_CLOSED); gift receiver's bill open (BILL_CLOSED); quantity > 0
---            (NEGATIVE_VALUE); product active (PRODUCT_UNAVAILABLE); a price (PRICE_MISSING); a prepared
+--            (NEGATIVE_VALUE; a fraction is allowed for every unit, including piece, portion and
+--            tray — checking a counted item is the business's job, owner 2026-11-24, product.unit);
+--            product active (PRODUCT_UNAVAILABLE); a price (PRICE_MISSING); a prepared
 --            product has a cost (COST_MISSING); enough stock (INSUFFICIENT_STOCK)
 -- CALLED BY: place_order_line, approve_online_order
 -- ACCESS:    internal, never granted. SET search_path = ''. No login may call it with values of its own.

@@ -39,6 +39,9 @@
 --     its unit: "2" chickpeas could be 2 kg one evening and "2000" the next if someone
 --     thinks in grams. A fixed list (not free text) stops "kg", "Kg" and "kilo" from
 --     becoming three different units.
+--     A fraction is allowed for every unit, including piece, portion and tray (owner,
+--     2026-11-24). Example: 0.001 of a 150,000 phone bills as 0 and leaves 9.999 in stock.
+--     Checking that a counted item is a whole number is the business's job, not a database rule.
 --   -item_left (NUMERIC(14,3) cache, in unit, NOT NULL, default 0. NEVER written by the app.
 --               truth = SUM(product_finish.item_left) WHERE id_product = this (every batch,
 --                       expired or not: EXPIRED STOCK RULE), 0 with no batch.
