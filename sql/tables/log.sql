@@ -14,7 +14,8 @@
 --                stock, permission and settings action. Every staff function writes one row; the
 --                nightly check writes one for each correction (id_staff NULL = the system).
 --                Append-only: nobody can edit or delete it. This is the audit log.
--- USED BY:       the change-history screens (read, staff of the business); every write function
+-- USED BY:       the change-history screens (read: the owner and view_reports staff every row, other staff only the rows
+--                of their own actions, LOG READ RULE, 0097); every write function
 --                (insert, through fn_log); the UNSENT CHANGES screen.
 -- RELATIONSHIPS:
 --   business(id) → log(id_business); staff(id_business, id) → log(id_business, id_staff)
@@ -45,6 +46,9 @@
 --   PRIMARY KEY (id_business, id), one normal table, no partitions (PARTITIONING RULE, decided
 --     2026-11-22).
 --   Append-only (fn_raise_immutable) and no DELETE privilege.
+--   READ (log_staff_read, LOG READ RULE, 0097): the owner and view_reports read every row of their business; other
+--     active staff only rows with id_staff = their own. Why: the rows repeat amounts, costs and debts that the FINANCE
+--     READ RULE hides; a no-permission login read "drawer: 500,000 put in" there.
 --   PRIMARY KEY (id_business, id)   -- the same key as every other business table (PARTITIONING RULE)
 --
 --   CHECK (id_staff IS NULL OR id_customer IS NULL)   -- not both. If both are null, the system (trigger or cron job) made the change

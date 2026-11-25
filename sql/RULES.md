@@ -1720,6 +1720,14 @@ with only take_orders, could open the drawer total, the expenses and the supplie
 screen permissions are in each list because those screens show the rows they work on: the
 person receiving stock must see the invoice the stock goes onto.
 
+LOG READ RULE (closed decision, owner, 2026-11-24): the change history (log) is read in full by the owner and by staff
+with view_reports; any other active staff member reads only the rows of their own actions (log.id_staff = their login's
+id_staff), never another person's rows or the system's (0097).
+Why: every Log row repeats the facts of its action (amounts, supplier costs, customer names and debts), so a history open
+to everyone undid the FINANCE READ RULE and the DEBT CUSTOMER READ RULE. Example: a dishwasher with no permission saw
+nothing in the drawer, expenses or customer list, but read "drawer: 500,000 put in", "expense: 300,000" and "Ahmed
+Karim, note: owes for the wedding" in the history. A waiter still sees what they did themselves ("I cancelled that line").
+
 BOOKING READ RULE (closed decision, 2026-11-22): staff read bookings only with the take_orders permission (the one
 every booking button needs); the owner always can (0051). Others read no booking.
 Why: a booking holds a person's name, phone and note, and at a clinic the note is the reason for the visit. Example: a
@@ -3062,7 +3070,7 @@ ERROR LAYERS RULE (closed decision):
 - Retention & Monitoring: Designed for platform administrators to audit background system health, inspect error stacks, and track discrepancy alerts.
 - DEVELOPER ONLY (closed decision): system_error_log is for the developer, never for owners, staff or customers.
     - Neither app (staff or customer) has a screen for it, and no app role (staff, owner, customer, sync account except for its own pushes) has an RLS policy that can SELECT it. The developer reads it on the cloud with admin access.
-    - Owners and staff see only the change history (Log) in the app.
+    - Owners and staff see only the change history (Log) in the app: all of it with view_reports, otherwise only their own actions (LOG READ RULE).
     - Anything the owner must act on is shown to them in the app in its own way, never by reading this table: e.g. a lost product photo shows "photo lost, add it again" on that product (its product_img row has local_path NULL and is_uploaded = false), the sync login banner, the clock-drift warning, the stale-sync notification.
   Why: the rows hold technical details (function inputs, SQL errors, row ids of every business on the cloud) that mean nothing to an owner and must not leak between businesses; the owner needs a clear action, not an error log.
 

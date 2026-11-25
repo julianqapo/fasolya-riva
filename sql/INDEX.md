@@ -200,7 +200,7 @@ says which ones it uses.
 - [add_take_money](tables/add_take_money.sql) — cash put into or taken out of the drawer (append-only)
 - [customer_order_tracking](tables/customer_order_tracking.sql) — approved delivery / takeaway orders and their current step
 - [order_status](tables/order_status.sql) — each step of a delivery / takeaway order (append-only)
-- [log](tables/log.sql) — the change history the owner sees (append-only, the audit log)
+- [log](tables/log.sql) — the change history (append-only, the audit log); all of it for the owner and view_reports, own actions for other staff
 
 ### Both, not synced
 
@@ -590,3 +590,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0094_waiting_server_fields](migrations/0094_waiting_server_fields.sql) — both: business_sync holds the one PC waiting for approval, who asked and when; the cloud's active server changes only to it (SERVER APPROVAL RULE)
 - [0095_waiting_server_approval](migrations/0095_waiting_server_approval.sql) — cloud: request_local_server, reject_local_server; approve_local_server approves only the waiting PC (SERVER APPROVAL RULE)
 - [0096_change_only_for_cash](migrations/0096_change_only_for_cash.sql) — both: change is given back only for a cash payment, in the function and in the table (CHANGE GIVEN BACK RULE, CHANGE_NEEDS_CASH)
+- [0097_log_read_own_or_reports](migrations/0097_log_read_own_or_reports.sql) — both: the change history is read in full by the owner and view_reports, by other staff only for their own actions (LOG READ RULE)

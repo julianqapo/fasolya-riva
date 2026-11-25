@@ -145,5 +145,24 @@ SELECT is(atk.q(atk.owner(903), 'SELECT count(*) FROM public.business_customer W
 SELECT ok((SELECT qual ~ 'take_payment' AND qual ~ 'manage_customers' AND qual ~ 'corrections' FROM pg_policies
             WHERE schemaname = 'public' AND policyname = 'business_customer_staff_read'), 'N12 GUARD the customer list still needs one of the three permissions');
 
+-- N13 (0097, LOG READ RULE): the change history. The owner and view_reports read every row; anyone else only the rows of
+-- their own actions. Fails on the code before 0097, where the no-permission login read the drawer, expense and debt rows.
+SELECT atk.allowed(atk.owner(903), $$SELECT public.record_add_take_money(gen_random_uuid(), 500000, 5000, false, 'float')$$, 'N13 setup: the owner puts cash in');
+SELECT atk.allowed(atk.owner(903), $$SELECT public.update_business_customer(5000, 'Ahmed Karim', NULL, 'owes for the wedding', NULL, NULL)$$,
+  'N13 setup: the owner notes a customer');
+SELECT atk.allowed(atk.staff(903, 5001), 'SELECT public.place_order_line(gen_random_uuid(), 5000, 5001, 1)', 'N13 setup: the waiter adds a dish');
+SELECT is(atk.q(atk.staff(903, 5002), $$SELECT count(*) FROM public.log WHERE table_name IN ('add_take_money', 'business_customer')$$), '0',
+  'N13 a login with no permission reads no drawer or customer row in the history');
+SELECT is(atk.q(atk.staff(903, 5001), 'SELECT count(*) FROM public.log WHERE id_staff IS DISTINCT FROM 5001'), '0',
+  'N13 the waiter reads nobody else''s rows, and no system row');
+SELECT ok(atk.q(atk.staff(903, 5001), 'SELECT count(*) FROM public.log WHERE id_staff = 5001')::int > 0, 'N13 allowed: the waiter reads their own actions');
+SELECT ok(atk.q(atk.staff(903, 5003), $$SELECT count(*) FROM public.log WHERE table_name = 'add_take_money'$$)::int > 0,
+  'N13 allowed: view_reports reads everyone''s rows');
+SELECT ok(atk.q(atk.owner(903), 'SELECT count(*) FROM public.log WHERE id_staff = 5001')::int > 0, 'N13 allowed: the owner reads the waiter''s rows');
+SELECT is(atk.q(atk.staff(903, 5001), 'SELECT count(*) FROM public.log WHERE id_business <> 903'), '0', 'N13 ... only its own business''s');
+SELECT is(atk.q(atk.staff(903, 5004), 'SELECT count(*) FROM public.log'), '0', 'N13 a suspended login reads no history, not even its own');
+SELECT ok((SELECT qual ~ 'view_reports' AND qual ~ 'id_staff' FROM pg_policies WHERE schemaname = 'public' AND policyname = 'log_staff_read'),
+  'N13 GUARD the history policy still needs view_reports, or the login''s own id_staff');
+
 SELECT * FROM finish();
 ROLLBACK;
