@@ -299,6 +299,50 @@ SELECT pg_temp.pay(:k12u, 2000, 5001, 'cash');
 SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k12u), 'K12 allowed: dollars paid in cash, dinars back in cash');
 SELECT is(atk.drift(), '', 'K12 every cache still matches its rows');
 
+-- K13 (0092): return_items on an open bill removes the reservation_order and leaves reservation.paid.
+-- Fails on the code before 0092, which inserted a refund of reservation.paid − reservation.final_total.
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS k13 \gset
+SELECT atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5000, 1)', :k13)) ->> 'id_reservation_order' AS k13o \gset
+SELECT pg_temp.pay(:k13, 100000, 5000, 'cash');
+SELECT pg_temp.drawer() AS k13d \gset
+SELECT is(atk.val(atk.staff(901, 5003), format($$SELECT public.return_items('dddddddd-0000-4000-8000-0000000000c1', %s,
+  '[{"id_reservation_order": %s, "quantity": 1}]', true, 'cash', 'did not take it')$$, :k13, :k13o)) -> 'money_back' ->> 'refund', '0',
+  'K13 allowed: returning the 1,500 cola on an open bill paid 100,000 gives nothing back');
+SELECT is(pg_temp.bill(:k13, 'paid') || ' / ' || pg_temp.bill(:k13, 'final_total') || ' / ' || pg_temp.bill(:k13, 'is_discharged'),
+  '100000 / 0 / false', 'K13 reservation.paid stays 100,000 and reservation.final_total is 0');
+SELECT is((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k13 AND type = 'refund'), 0::bigint,
+  'K13 no reservation_transaction refund while the bill is open');
+SELECT is(pg_temp.drawer(), :k13d::bigint, 'K13 the 100,000 stays in the drawer');
+SELECT is((SELECT is_deleted FROM public.reservation_order WHERE id_business = 901 AND id = :k13o), true,
+  'K13 the cola reservation_order is deleted');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.return_items('dddddddd-0000-4000-8000-0000000000c1', %s,
+  '[{"id_reservation_order": %s, "quantity": 1}]', true, 'cash', 'did not take it')$$, :k13, :k13o), 'ok',
+  'K13 the same key again changes nothing');
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5001, 1)', :k13),
+  'K13 allowed: a 15,000 dish goes on the same open bill');
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.close_bill(gen_random_uuid(), %s)', :k13),
+  'K13 allowed: close_bill gives back only what is still above the total');
+SELECT is(pg_temp.bill(:k13, 'paid') || ' / ' || pg_temp.bill(:k13, 'final_total'), '15000 / 15000',
+  'K13 the closed bill is balanced at the dish');
+SELECT is((SELECT amount FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k13 AND type = 'refund'),
+  -85000::bigint, 'K13 the refund is 85,000, not the 100,000 deposit');
+SELECT is(pg_temp.drawer(), (:k13d - 85000)::bigint, 'K13 the drawer loses 85,000 only at closing');
+-- a card deposit is not turned into cash by the return
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS k13c \gset
+SELECT atk.val(atk.staff(901, 5003), format('SELECT public.place_order_line(gen_random_uuid(), %s, 5000, 1)', :k13c)) ->> 'id_reservation_order' AS k13co \gset
+SELECT pg_temp.pay(:k13c, 100000, 5000, 'card');
+SELECT pg_temp.drawer() AS k13cd \gset
+SELECT is(atk.val(atk.staff(901, 5003), format($$SELECT public.return_items(gen_random_uuid(), %s,
+  '[{"id_reservation_order": %s, "quantity": 1}]', true, 'cash', 'did not take it')$$, :k13c, :k13co)) -> 'money_back' ->> 'refund', '0',
+  'K13 allowed: a card deposit stays when the cola comes back');
+SELECT is((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :k13c AND type = 'refund'), 0::bigint,
+  'K13 no cash refund row for the card deposit');
+SELECT is(pg_temp.drawer(), :k13cd::bigint, 'K13 the drawer is unchanged');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, p_refund_method => 'card')$$, :k13c),
+  'K13 allowed: at closing the card deposit goes back to the card');
+SELECT is(pg_temp.drawer(), :k13cd::bigint, 'K13 closing the card deposit takes no cash out');
+SELECT is(atk.drift(), '', 'K13 every cache still matches its rows');
+
 -- I09 CLOSED BILL RULE (0089): a closed bill never changes, also when its total would not move (a free line, 100% off,
 -- refunded to 0). Each refusal fails on the code before 0089, where the stock came back and the bill changed.
 CREATE FUNCTION pg_temp.i09_bill(p_product bigint) RETURNS bigint LANGUAGE plpgsql AS $$

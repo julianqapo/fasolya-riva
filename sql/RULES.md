@@ -1249,7 +1249,8 @@ WRITE-FLOW RULE:
     the LOCK BEFORE READ order (bill → business_customer → product → batch), a Log row with
     the staff member, and its rows carry today's date. Money given back is in the base
     currency, the currency the bill is counted in, so it matches the bill exactly.
-    MONEY BACK (return_items, refund_bill, correct_transaction): money back first undoes what
+    MONEY BACK (refund_bill, and return_items and correct_transaction when the bill is already
+    closed): money back first undoes what
     was settled without money, and only the rest is given back as money. Four steps, in this
     order, all in the base currency; each takes the smallest of what is still to go back and
     its own limit, and the next step gets what is left:
@@ -1407,18 +1408,32 @@ WRITE-FLOW RULE:
                                    full menu price of what comes back, not what was paid for
                                    it. Example: 2 burgers at 15,000 with 10,000 off
                                    (reservation.final_total 20,000), paid 20,000; 1 comes back:
-                                   the discount becomes 5,000, the bill 10,000, and 10,000 goes
-                                   back. Before, the discount stayed 10,000, the bill became
-                                   5,000 and 15,000 went back: the kept burger cost 5,000.
-                                   refund_bill saves a complaint as an 'amount' discount, so the
-                                   same held after every complaint: 30,000 paid, 20,000 back for
-                                   a complaint, 1 of 2 burgers returned → 10,000 went back and
-                                   the kept burger cost nothing (now 5,000 goes back).
-                                4. The money back is what was paid above the bill's new
-                                   final_total: on a closed bill, exactly what the final total
-                                   went down by (the shrunk discount is counted). It goes back
-                                   as MONEY BACK says: first off what the customer still owes,
-                                   off write-offs and forgiven debt, the rest by refund_way.
+                                   the discount becomes 5,000, the bill 10,000, and on a closed
+                                   bill 10,000 goes back. Before, the discount stayed 10,000, the
+                                   bill became 5,000 and 15,000 went back: the kept burger cost
+                                   5,000. refund_bill saves a complaint as an 'amount' discount,
+                                   so the same held after every complaint: 30,000 paid, 20,000
+                                   back for a complaint, 1 of 2 burgers returned → 10,000 went
+                                   back and the kept burger cost nothing (now, on a closed bill,
+                                   5,000 goes back). On an open bill the discount still shrinks
+                                   and no money moves (step 4).
+                                4. Money. On an open bill (reservation.is_discharged false) nothing
+                                   is given back. reservation.paid stays, even when it is above
+                                   the new reservation.final_total. close_bill gives that extra
+                                   back when the bill closes (OPEN BILL RULE). Why: a deposit is
+                                   a reservation_transaction of type 'payment'. Example:
+                                   reservation.paid 100,000 and the only reservation_order is a
+                                   drink of 1,500; returning it sets that
+                                   reservation_order.is_deleted and reservation.final_total to 0.
+                                   Giving back paid − final_total here inserted a
+                                   reservation_transaction of type 'refund', amount −100,000, and
+                                   the deposit left the drawer while the guest was still here.
+                                   Now the 100,000 stays until close_bill.
+                                   On a closed bill, the money back is what was paid above the
+                                   bill's new final_total: exactly what the final total went down
+                                   by (the shrunk discount is counted). It goes back as MONEY
+                                   BACK says: first off what the customer still owes, off
+                                   write-offs and forgiven debt, the rest by refund_way.
                                 Prepared products (no batch) only leave the bill.
     refund_bill(id_reservation, amount, refund_way, note)
                               → money back on a closed bill with no item coming back, e.g.
@@ -3813,16 +3828,24 @@ fn_reservation_set_is_paid).
     it back as a refund row in the same call, then closes (close_bill step 2).
     Why: real life passes through "paid more than the bill" on an open bill: a customer pays,
     then a dish is cancelled or a discount added; a payment in dollars is saved before its
-    dinar change (CHANGE GIVEN BACK RULE). Example: table 6 pays 70,000 on a 65,000 bill
+    dinar change (CHANGE GIVEN BACK RULE).     Example: table 6 pays 70,000 on a 65,000 bill
     (reservation.paid 70,000, reservation.final_total 65,000); at closing, close_bill gives
     back 5,000 and the bill closes at paid 65,000.
+    return_items does not give that extra back while the bill is open. It removes the
+    reservation_order and puts the stock back; reservation.paid stays. close_bill is where
+    the extra leaves. Why: a deposit is a reservation_transaction of type 'payment' on that
+    bill. Example: reservation.paid 100,000, one reservation_order of 1,500,
+    reservation.is_discharged false. Returning the drink used to insert a refund of −100,000.
+    Now reservation.paid stays 100,000 until close_bill.
   - CASH BACK RULE (closed decision, owner, 2026-11-24): close_bill gives the extra back in
     cash only up to the cash paid on that bill: its 'payment' and 'refund' rows whose
     payment_method is 'cash', in the base currency (change rows and cancellations included,
     they are cash rows too). Above that it refuses with CASH_BACK_TOO_BIG, and staff choose
     card or transfer: the money goes back the way it came in. Card and transfer payments,
-    deposits, and the change of a cash overpayment work as before. Manager corrections
-    (refund_bill, return_items, correct_transaction, which need 'corrections') are not limited.
+    deposits, and the change of a cash overpayment work as before. Manager corrections on a
+    closed bill (refund_bill, return_items, correct_transaction, which need 'corrections') are
+    not limited. return_items on an open bill gives nothing back (OPEN BILL RULE), so a card
+    deposit is not turned into cash there; close_bill applies this rule when the bill closes.
     Why: the extra was handed back in cash whatever way it came in, and nothing checked that
     cash came in. Example: the bill is 1,500; a waiter types a 100,000 card payment (no card
     is swiped) and closes the bill; the drawer handed out 98,500 cash, and the night count

@@ -6,13 +6,14 @@
 --            whole (its stock goes back to its batches); the units kept are put back on the bill from the same batches
 --            in the same order, one row per batch with that batch's own cost, printed already. Units that came back
 --            used or broken (p_back_to_stock false) are recorded as damaged on the batches they came back to. A fixed
---            ('amount') discount shrinks by the same share as the bill (RETURN DISCOUNT RULE). What was paid above the
---            new total goes back as MONEY BACK says.
+--            ('amount') discount shrinks by the same share as the bill (RETURN DISCOUNT RULE). On a closed bill, what
+--            was paid above the new total goes back as MONEY BACK says. On an open bill nothing is given back:
+--            reservation.paid stays, and close_bill settles it (OPEN BILL RULE).
 -- INPUTS:    p_request_key; the bill; p_items = [{"id_reservation_order": parent line, "quantity": units back}]; whether
 --            the units can be sold again; how money goes back; a note saying why
 -- OUTPUT:    {"id_reservation", "money_back"}
 -- TABLES:    reservation (lock), reservation_order (update, insert), product_finish_movement (insert), reservation_discount
---            (update), reservation_transaction (insert), log
+--            (update), reservation_transaction (insert, only when the bill is closed), log
 -- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE (its total read under that lock); the products
 --            of the returned lines FOR UPDATE in id order, then each line's rows FOR UPDATE; the batches by the movement
 --            triggers (bill → product → batch); the bill's discount row by its UPDATE
@@ -109,7 +110,12 @@ BEGIN
     END IF;
   END IF;
   PERFORM pg_catalog.set_config('app.bill_correction', 'off', true);
-  v_back := public.fn_money_back(l.o_id_business, l.o_id_staff, p_id_reservation, GREATEST(r.paid - r.final_total, 0), p_refund_way, p_note);
+  -- OPEN BILL RULE: a deposit is a payment. Giving back paid − final_total here would hand it out while the guest is still here.
+  IF r.is_discharged THEN
+    v_back := public.fn_money_back(l.o_id_business, l.o_id_staff, p_id_reservation, GREATEST(r.paid - r.final_total, 0), p_refund_way, p_note);
+  ELSE
+    v_back := pg_catalog.jsonb_build_object('debt', 0, 'write_off', 0, 'forgiven', 0, 'refund', 0);
+  END IF;
   PERFORM public.fn_log(l.o_id_business, 'reservation', p_id_reservation, 'update', pg_catalog.jsonb_build_object(
     'return_items', p_items, 'back_to_stock', p_back_to_stock, 'money_back', v_back, 'note', p_note)
     || CASE WHEN v_dsc_new IS NOT NULL THEN pg_catalog.jsonb_build_object('discount',

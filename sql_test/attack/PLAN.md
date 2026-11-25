@@ -89,7 +89,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | close | close_bill [K] | take_payment (+ write_off_bill for a write-off) | settled exactly; debt only on an active customer who joined; takeaway not 'preparing' | CLOSED BILL BALANCE, DEBT FROM JOIN |
 | | cancel a payment | cancel_transaction | cancel_payment | once; change goes with its payment | REVERSAL RULE |
 | | correct a payment | correct_transaction [K] | corrections (+ write_off_bill) | | CORRECTIONS |
-| | return items / refund closed bill | return_items [K], refund_bill [K] | corrections | MONEY BACK order | MONEY BACK |
+| | return items / refund closed bill | return_items [K], refund_bill [K] | corrections | MONEY BACK order; an open bill's return gives no money back | MONEY BACK, OPEN BILL RULE |
 | Customer debt | find / create / update customer | find_or_create_business_customer, find_or_create_app_business_customer (cloud), update_business_customer | manage_customers | app customer only from a join; remove only without debt | DEBT RULE |
 | | pay back | record_debt_payment [K] | take_payment | ≤ open debt of that bill | BILL DEBT RULE |
 | | forgive | write_off_debt [K] | corrections | ≤ open debt of that bill | |
