@@ -16,6 +16,9 @@
 -- -switch_requested_at
 -- -last_applied_queue_id
 -- -last_cleaned_queue_id
+-- -pending_local_server
+-- -pending_requested_by
+-- -pending_requested_at
 -- -created_at
 -- -updated_at
 --
@@ -93,11 +96,21 @@
 --     to cloud read this flag so they do not report or refuse because of it.
 --   -id_local_server                  (uuid, nullable. The id of the business's ONE active local
 --                                      server (ONE ACTIVE SERVER RULE). Written on the cloud copy
---                                      when the owner approves a server in pairing; the LOCAL
+--                                      when the owner approves the waiting PC in pairing; the LOCAL
 --                                      START download copies it to the local server. NULL while
 --                                      no local server was ever paired.)
 --     Why: the cloud must know which server may push. A second server pushing rows with the
 --     same ids would overwrite the first one's bills on the cloud.
+--   -pending_local_server             (uuid, nullable. Cloud copy: a new PC waiting for the owner's approval
+--                                      (SERVER APPROVAL RULE). Any staff member logged in on the new PC asks
+--                                      (request_local_server); only the owner approves it (approve_local_server)
+--                                      or rejects it (reject_local_server). One at a time: a new request
+--                                      replaces the waiting one. NULL when nothing waits; always NULL locally.)
+--     Why: connecting a new PC switches the current one off for good. Example: Ali installs the app at home and
+--     connects his laptop; it only waits, Riva's restaurant PC keeps working, and she rejects it.
+--   -pending_requested_by             (bigint, nullable. The staff member who asked; (id_business,
+--                                      pending_requested_by) → staff. Set with pending_local_server.)
+--   -pending_requested_at             (timestamp, nullable. When they asked. Set with pending_local_server.)
 --   -is_replaced                      (boolean, NOT NULL, default false. Local only. Set true when
 --                                      the cloud refuses this server with SERVER_REPLACED; from
 --                                      then on fn_block_on_lockdown rejects every write on it.)
@@ -126,15 +139,21 @@
 --     again; requeue_after_cloud_restore refuses (SYNC_RESTORE_TOO_OLD) instead of sending later rows over a gap.
 --   -created_at                       (timestamp)
 --   -updated_at                       (timestamp)
--- TRIGGERS:      none
+-- TRIGGERS:      trg_business_sync_server_guard  BEFORE UPDATE OF id_local_server → triggers/fn_business_sync_server_guard.sql
+--                (cloud copy: the active server changes only to the PC that was waiting, or to none, SERVER APPROVAL RULE)
 -- FUNCTIONS:     fn_block_on_lockdown (reads), the pairing, sync worker, SYNC BARRIER and switch
---                functions (write); apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
+--                functions (write); request_local_server, reject_local_server (the waiting PC);
+--                apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
 --                (write the queue ids); get_sync_position, requeue_after_cloud_restore (read them). No staff
 --                function writes it.
 -- RULES:
 --   CHECK switch_requested_to in ('cloud', 'hybrid') or NULL. Why: any other word would leave
 --     the switch screen stuck.
 --   CHECK counters >= 0, and both queue ids >= 0 (0070, NOT VALID: SAFE CONSTRAINT RULE).
+--   CHECK the three pending_ fields are all set or all NULL, and a waiting PC is never the active one (0094, NOT
+--   VALID: SAFE CONSTRAINT RULE; every older row has them NULL). FOREIGN KEY (id_business, pending_requested_by) →
+--   staff (0094, NOT VALID). Why: a half-saved request ("waiting, asked by nobody") or approving the PC that is already
+--   active would leave the owner's screen showing a request that cannot be answered.
 --   Not synced: each server's copy means something different (SYNC BARRIER).
 --   RLS on, no policy: no login reads it directly. Why: the lockdown and the server id are the
 --     sync's own state; the apps learn "server offline / switching" from the local server.
@@ -157,6 +176,9 @@ CREATE TABLE public.business_sync (
   id_local_server               uuid        NULL,
   is_replaced                   boolean     NOT NULL DEFAULT false,
   server_approved_at            timestamptz NULL,
+  pending_local_server          uuid        NULL,
+  pending_requested_by          bigint      NULL,
+  pending_requested_at          timestamptz NULL,
   switch_requested_at           timestamptz NULL,
   last_applied_queue_id         bigint      NULL,
   last_cleaned_queue_id         bigint      NULL,
@@ -174,5 +196,12 @@ CREATE TABLE public.business_sync (
   -- SYNC POSITION RULE (0070): a queue id is never negative
   CONSTRAINT business_sync_queue_ids_check CHECK (
     (last_applied_queue_id IS NULL OR last_applied_queue_id >= 0)
-    AND (last_cleaned_queue_id IS NULL OR last_cleaned_queue_id >= 0))
+    AND (last_cleaned_queue_id IS NULL OR last_cleaned_queue_id >= 0)),
+  -- SERVER APPROVAL RULE (0094): one waiting PC, fully recorded, never the active one
+  CONSTRAINT business_sync_pending_check CHECK (
+    (pending_local_server IS NULL) = (pending_requested_by IS NULL)
+    AND (pending_local_server IS NULL) = (pending_requested_at IS NULL)
+    AND (pending_local_server IS NULL OR pending_local_server IS DISTINCT FROM id_local_server)),
+  CONSTRAINT business_sync_pending_staff_fkey FOREIGN KEY (id_business, pending_requested_by)
+    REFERENCES public.staff (id_business, id)
 );

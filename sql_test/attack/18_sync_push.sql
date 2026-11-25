@@ -97,6 +97,8 @@ SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-0000000009
 SELECT is((SELECT last_applied_queue_id FROM public.business_sync WHERE id_business = 901), NULL::bigint,
   'Q09 the freeze starts the position again (the fresh local database numbers its queue from 1)');
 UPDATE public.business_sync SET last_applied_queue_id = 40 WHERE id_business = 901;
+SELECT atk.allowed(atk.staff(901, 5001), $$SELECT public.request_local_server('dddddddd-0000-4000-8000-000000000901')$$,
+  'Q09 setup: a waiter asks from the new PC');
 SELECT atk.allowed(atk.owner_email(901), $$SELECT public.approve_local_server('dddddddd-0000-4000-8000-000000000901')$$,
   'Q09 allowed: the owner pairs a new server');
 SELECT is((SELECT last_applied_queue_id FROM public.business_sync WHERE id_business = 901), NULL::bigint,

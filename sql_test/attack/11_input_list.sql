@@ -34,6 +34,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('apply_sync_batch', 'p_rows:server', NULL),
   ('answer_debt', 'p_id_business:row p_id_debt_confirmation:row p_confirm:choice', NULL),
   ('approve_local_server', 'p_id_local_server:row', NULL),
+  ('reject_local_server', '', NULL),
+  ('request_local_server', 'p_id_local_server:device', NULL),   -- the new PC's own id, made by the PC at install
   ('approve_online_order_cloud', 'p_order_group:row p_rejected:json', '{id,reason}'),
   ('block_customer', 'p_id_business:row p_id_join_table:row p_id_customer_chat:row', NULL),
   ('cancel_add_take_money', 'p_id:row p_note:text', NULL),

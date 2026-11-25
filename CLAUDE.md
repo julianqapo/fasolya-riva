@@ -470,11 +470,13 @@ owner row, and her sign-up fails.
   RULE): a failed update never stops the business.
 - **Cloud with printers:** install only the Node service. First run opens `/setup`.
 - **Pairing:**
-  1. The owner logs in on the setup page.
-  2. The owner approves the device from their own account, from anywhere. Approving a server
-     makes it the business's one active server and switches an older one off for good; the
-     approve screen first warns that anything the old one has not sent is lost
-     (sql/RULES.md: ONE ACTIVE SERVER RULE).
+  1. Any staff member (or the owner) logs in on the setup page with their normal login. The PC
+     only waits for approval: it is not the server yet, and the current one keeps working
+     (sql/RULES.md: SERVER APPROVAL RULE).
+  2. Only the owner approves it, from their own account, from anywhere, or rejects it.
+     Approving a server makes it the business's one active server and switches an older one
+     off for good; the approve screen first warns that anything the old one has not sent is
+     lost (sql/RULES.md: ONE ACTIVE SERVER RULE).
   3. The cloud's signing function issues the server's device token and sync token; the server
      stores them and connects. The key that signs cloud logins never leaves that one cloud
      function: no app, browser or shop PC holds it (TOKEN SIGNING RULE in the design notes).

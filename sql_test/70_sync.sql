@@ -9,6 +9,7 @@ SELECT current_setting('app.origin') = 'cloud' AS is_cloud \gset
 SELECT id AS adam_owner FROM public.staff WHERE id_business = 2 AND is_admin \gset
 SELECT test.owner_email_login(2);
 SET ROLE authenticated;
+SELECT public.request_local_server('cccccccc-0000-0000-0000-000000000001');   -- SERVER APPROVAL RULE: asked from the PC
 SELECT public.approve_local_server('cccccccc-0000-0000-0000-000000000001');
 RESET ROLE;
 UPDATE public.business SET sync_type = 'hybrid' WHERE id = 2;    -- as SWITCH FROM CLOUD TO HYBRID step 2 does

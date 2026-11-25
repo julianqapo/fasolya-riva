@@ -225,10 +225,15 @@ BEGIN
   PERFORM atk.put('join_c4', (SELECT id::text FROM public.join_table WHERE id_business = 902 AND id_customer = '00000000-0000-4000-8000-0000000000c4'));
 END $$;
 
--- local servers (cloud): 901's active server; a replaced one is any other id
+-- local servers (cloud): 901's active server; a replaced one is any other id. Seeded as the waiting PC first, then made
+-- the server, as request_local_server and approve_local_server do (SERVER APPROVAL RULE: the table refuses a server that
+-- never waited)
 DO $$ BEGIN
   IF to_regclass('public.business_sync') IS NOT NULL THEN
-    UPDATE public.business_sync SET id_local_server = 'bbbbbbbb-0000-4000-8000-000000000901' WHERE id_business = 901;
+    UPDATE public.business_sync SET pending_local_server = 'bbbbbbbb-0000-4000-8000-000000000901', pending_requested_by = 5001,
+           pending_requested_at = now() WHERE id_business = 901;
+    UPDATE public.business_sync SET id_local_server = pending_local_server, pending_local_server = NULL, pending_requested_by = NULL,
+           pending_requested_at = NULL WHERE id_business = 901;
   END IF;
 END $$;
 

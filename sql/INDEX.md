@@ -392,7 +392,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [requeue_after_cloud_restore](rpc/requeue_after_cloud_restore.sql) — (local) after a cloud restore, sends again the sent rows the cloud lost; refuses when they were already deleted here (SYNC POSITION RULE)
 - [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows
 - [fn_sync_checksum](rpc/fn_sync_checksum.sql) — the same checksum text on both servers for a business's rows of a synced table
-- [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner pairs the business's one active local server
+- [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner approves the PC waiting to become the business's one active local server (SERVER APPROVAL RULE)
+- [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC; it waits for the owner (SERVER APPROVAL RULE)
+- [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress
 - [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch; the finish approves waiting orders already on a bill (0078)
@@ -415,6 +417,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_business_customer_block_delete](triggers/fn_business_customer_block_delete.sql) — Refuses every hard DELETE on business_customer (SOFT-DELETE RULE): bills, payments and reports point to these rows
 - [fn_business_customer_debt](triggers/fn_business_customer_debt.sql) — Keeps business_customer.debt (DEBT RULE): + a 'debt' row, − a 'debt_payment' or 'debt_write_off' row; a cancellation row undoes its original by its opposite sign
 - [fn_business_lock_type](triggers/fn_business_lock_type.sql) — A business's type never changes (tables/business.sql, RULES): it picks the screens, words and address
+- [fn_business_sync_server_guard](triggers/fn_business_sync_server_guard.sql) — on the cloud, the active local server changes only to the PC waiting for approval, or to none (SERVER APPROVAL RULE)
 - [fn_business_summary_no_negative_balance](triggers/fn_business_summary_no_negative_balance.sql) — The drawer can never be lowered below 0: a refund, expense or supplier payment bigger than the cash in that currency's drawer is refused
 - [fn_business_summary_no_negative_tips](triggers/fn_business_summary_no_negative_tips.sql) — Nobody can hand out more tip money than customers left (TIP RULE)
 - [fn_business_summary_recompute](triggers/fn_business_summary_recompute.sql) — Adds one row's own change to the business's running totals (business_summary): drawer cash (cash rows only), tips, supplier debt, and customer debt on the base row
@@ -583,3 +586,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0091_undo_waste_and_lock_the_product](migrations/0091_undo_waste_and_lock_the_product.sql) — both: a wasted or broken line's damage can be undone (the line stays cancelled); every stock change locks the product before its batches so two sales cannot abort each other
 - [0092_open_bill_return_gives_no_money](migrations/0092_open_bill_return_gives_no_money.sql) — both: return_items gives money back only when the bill is already closed; on an open bill reservation.paid stays and close_bill settles it (OPEN BILL RULE)
 - [0093_owner_reauth_accepts_email_code](migrations/0093_owner_reauth_accepts_email_code.sql) — cloud: the owner's dangerous actions accept a fresh email login made with the password or with an email code (OWNER REAUTH RULE)
+- [0094_waiting_server_fields](migrations/0094_waiting_server_fields.sql) — both: business_sync holds the one PC waiting for approval, who asked and when; the cloud's active server changes only to it (SERVER APPROVAL RULE)
+- [0095_waiting_server_approval](migrations/0095_waiting_server_approval.sql) — cloud: request_local_server, reject_local_server; approve_local_server approves only the waiting PC (SERVER APPROVAL RULE)

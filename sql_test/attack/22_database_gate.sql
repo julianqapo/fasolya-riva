@@ -200,5 +200,18 @@ SELECT is(pg_temp.direct($$DELETE FROM public.reservation_discount WHERE id_busi
 SELECT is(pg_temp.direct($$INSERT INTO public.reservation_discount (id_business, id_reservation, id_staff, type, value) VALUES (903, 5001, 5003, 'amount', 100)$$),
   'saved', 'T25 allowed: a discount on an open bill');
 
+-- T26 (0094, SERVER APPROVAL RULE): the table itself lets the cloud's active server change only to the PC that waits,
+-- and keeps a waiting request whole and never the active PC
+SELECT is(pg_temp.direct($$UPDATE public.business_sync SET id_local_server = gen_random_uuid() WHERE id_business = 902$$), 'SERVER_NOT_PENDING',
+  'T26 a server written straight into the table, with no waiting PC');
+SELECT is(pg_temp.direct($$UPDATE public.business_sync SET pending_local_server = gen_random_uuid() WHERE id_business = 902$$), '23514',
+  'T26 a waiting PC with nobody who asked');
+SELECT is(pg_temp.direct($$UPDATE public.business_sync SET pending_local_server = id_local_server, pending_requested_by = 5001,
+  pending_requested_at = now() WHERE id_business = 901$$), '23514', 'T26 the waiting PC is the one already active (901 has one)');
+SELECT is(pg_temp.direct($$UPDATE public.business_sync SET pending_local_server = gen_random_uuid(), pending_requested_by = 99999,
+  pending_requested_at = now() WHERE id_business = 902$$), '23503', 'T26 asked by a staff member who does not exist in this business');
+SELECT is(pg_temp.direct($$UPDATE public.business_sync SET id_local_server = NULL WHERE id_business = 902$$), 'saved',
+  'T26 allowed: no server at all (go_back_to_cloud)');
+
 SELECT * FROM finish();
 ROLLBACK;

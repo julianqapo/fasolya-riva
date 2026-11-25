@@ -41,7 +41,7 @@ INSERT INTO gate (fn, g) VALUES
   ('approve_local_server','owner_email'), ('request_mode_switch','owner_email'), ('go_back_to_cloud','owner_email'),
   ('close_business','owner_email'), ('request_email_change','owner_email'),
   ('confirm_email_change','email_proof'),   -- any login; only one proven for the request's new email gets past NOT_FOUND
-  ('set_my_theme','any_staff'),
+  ('set_my_theme','any_staff'), ('request_local_server','any_staff'), ('reject_local_server','owner'),   -- SERVER APPROVAL RULE (0095)
   ('save_push_subscription','customer'), ('remove_push_subscription','customer'),   -- with p_app = 'customer' (args below)
   ('register_customer','customer'), ('update_my_profile','customer'), ('add_contact','customer'), ('remove_contact','customer'),
   ('add_location','customer'), ('remove_location','customer'), ('join_reservation','customer'), ('leave_table','customer'),

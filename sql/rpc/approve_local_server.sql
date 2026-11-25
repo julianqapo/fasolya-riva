@@ -1,7 +1,8 @@
 -- approve_local_server(p_id_local_server uuid) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   Pairing (ONE ACTIVE SERVER RULE): the owner approves a local server; it becomes the business's one active server and any
+-- PURPOSE:   Pairing (ONE ACTIVE SERVER RULE, SERVER APPROVAL RULE): the owner approves the PC waiting for approval (a staff
+--            member asked from it, request_local_server); it becomes the business's one active server and any
 --            older one is switched off for good at its next call (SERVER_REPLACED). The app warns first that anything the old
 --            server has not sent is lost. The cloud's sync position starts again (last_applied_queue_id = NULL, SYNC POSITION
 --            RULE): the new server numbers its queue from 1.
@@ -10,13 +11,14 @@
 -- TABLES:    business_sync (update), business (read), log (insert, cloud mode)
 -- LOCKS:     the business lock (fn_staff_login), then the rows
 -- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (password or email code)
---            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); a server id (INVALID_VALUE)
+--            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); p_id_local_server is the PC waiting right now, the
+--            one the owner was shown (SERVER_NOT_PENDING: none waits, or a newer request replaced it)
 -- RECORD:    a Log row with the old and new server in cloud mode; business_sync.server_approved_at always (0048: a
 --            hybrid business's Log on the cloud is read-only)
 -- CALLED BY: settings (owner)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, REAUTH_NEEDED, INVALID_VALUE
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, REAUTH_NEEDED, SERVER_NOT_PENDING
 
 CREATE FUNCTION public.approve_local_server(p_id_local_server uuid)
 RETURNS jsonb
@@ -24,15 +26,18 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb; v_old_server uuid;
+DECLARE l record; v_old_server uuid; v_pending uuid;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
-  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login, password typed in the last 10 minutes
+  PERFORM public.fn_owner_reauth();   -- OWNER REAUTH RULE: the owner's email login made in the last 10 minutes
 
-  IF p_id_local_server IS NULL THEN PERFORM public.fn_raise('INVALID_VALUE', 'which server?', NULL, NULL); END IF;
-  SELECT id_local_server INTO v_old_server FROM public.business_sync WHERE id_business = l.o_id_business FOR UPDATE;
+  SELECT id_local_server, pending_local_server INTO v_old_server, v_pending FROM public.business_sync WHERE id_business = l.o_id_business FOR UPDATE;
+  -- SERVER APPROVAL RULE: only the PC that is waiting, and the one the owner saw (a newer request replaced it otherwise)
+  IF p_id_local_server IS NULL OR p_id_local_server IS DISTINCT FROM v_pending THEN
+    PERFORM public.fn_raise('SERVER_NOT_PENDING', 'this PC is not the one waiting for approval', 'business_sync', l.o_id_business);
+  END IF;
   UPDATE public.business_sync SET id_local_server = p_id_local_server, server_approved_at = pg_catalog.now(), last_applied_queue_id = NULL,
-         updated_at = pg_catalog.now()
+         pending_local_server = NULL, pending_requested_by = NULL, pending_requested_at = NULL, updated_at = pg_catalog.now()
    WHERE id_business = l.o_id_business;
   -- the record (0048): a Log row where the cloud's Log takes writes (cloud mode); server_approved_at always
   IF EXISTS (SELECT 1 FROM public.business WHERE id = l.o_id_business AND sync_type = 'cloud') THEN

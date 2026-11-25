@@ -57,7 +57,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | Business | sign up | register_business (cloud) | any confirmed Supabase user without staff claims | type from the address, slug format and reserved list, email from the login | BUSINESS REGISTRATION RULE, SLUG RULE |
 | | close for good | close_business (cloud) | owner | cloud mode only | CLOSED BUSINESS RULE |
 | | ask for a mode switch / go back | request_mode_switch, go_back_to_cloud (cloud) | owner | owner POS login set for hybrid | CLOUD FIRST, SWITCH rules |
-| | pair a local server | approve_local_server (cloud) | owner | switches the old server off | ONE ACTIVE SERVER RULE |
+| | ask to connect a new PC / answer it | request_local_server (cloud) / approve_local_server, reject_local_server (cloud) | any staff / owner | the PC only waits; approving switches the old server off | ONE ACTIVE SERVER RULE, SERVER APPROVAL RULE |
 | Staff | add / change / suspend / remove | add_staff, update_staff | owner | owner row never changed (`ADMIN_LOCKED`), username free | OWNER ROW RULE |
 | | give / take a permission | set_staff_permission | grant_permissions | only a permission the caller holds (`PERMISSION_NOT_HELD`); not the owner row | GRANT LIMIT RULE |
 | | owner's POS login | set_owner_pos_login | owner | | LOCAL LOGIN RULE |

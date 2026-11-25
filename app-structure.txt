@@ -12,8 +12,8 @@ all the staff request will go to the local server, not to the cloud.
 -----------
 cloud app:
 the business works from the cloud; a local server is only needed if they want printers.
-if they want printers, they install a small nodejs app server. it opens a setup page where the owner logs in (sign-up already happened on their business type's address, e.g. restaurant.fasolya.com).
-the owner approves this device from his account from anywhere, then the token is sent to the server,
+if they want printers, they install a small nodejs app server. it opens a setup page where any staff member (or the owner) logs in (sign-up already happened on their business type's address, e.g. restaurant.fasolya.com); the PC then waits for approval (SERVER APPROVAL RULE).
+only the owner approves this device from his account from anywhere, then the token is sent to the server,
 they will be connected to the cloud, and list all the printers, then from that page, the only thing they do is assign printers, and the printer will be watching in realtime to get orders as soon as posible,
 after the server sends the requests to the printer queue, it will mark these orders as printed and write that on the cloud table. so it does not print them again.
 

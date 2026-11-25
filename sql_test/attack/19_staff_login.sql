@@ -103,8 +103,10 @@ SELECT atk.refused(c, f, 'REAUTH_NEEDED', 'S07 ' || l || ': ' || f)
 SELECT atk.refused(atk.staff(902, 5003) || '{"email":"owner902@atk.test","amr":[{"method":"password","timestamp":9999999999}]}',
   'SELECT public.close_business()', 'NO_PERMISSION', 'S07 staff with every permission and a fresh password time are still not the owner');
 SELECT atk.refused(atk.owner_email(902) || '{"email":"old@atk.test"}', 'SELECT public.close_business()', 'LOGIN_AGAIN', 'S07 an email login with the old email');
-SELECT atk.allowed(atk.owner_email(902, '9 minutes'), 'SELECT public.approve_local_server(gen_random_uuid())', 'S07 allowed: the owner typed the password 9 minutes ago');
-SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), 'SELECT public.approve_local_server(gen_random_uuid())',
+SELECT atk.allowed(atk.staff(902, 5001), $$SELECT public.request_local_server('eeeeeeee-0000-4000-8000-000000000071')$$, 'S07 setup: a PC waits');
+SELECT atk.allowed(atk.owner_email(902, '9 minutes'), $$SELECT public.approve_local_server('eeeeeeee-0000-4000-8000-000000000071')$$, 'S07 allowed: the owner typed the password 9 minutes ago');
+SELECT atk.allowed(atk.staff(902, 5001), $$SELECT public.request_local_server('eeeeeeee-0000-4000-8000-000000000072')$$, 'S07 setup: another PC waits');
+SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), $$SELECT public.approve_local_server('eeeeeeee-0000-4000-8000-000000000072')$$,
   'S07 allowed: the owner logged in with an email code 9 minutes ago (0093; refused before)');
 
 -- S08 GUARD: every owner-only function calls fn_owner_reauth, or is listed here with its reason, so a new dangerous
@@ -112,10 +114,11 @@ SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), 'SELECT public.appr
 --   runs on both servers, where the local server has only the POS login (owner's decision 2026-11-23: only closing,
 --   pairing and switching modes need the email login): add_currency, update_currency, delete_currency, set_exchange_rate,
 --   add_staff, update_staff, set_owner_pos_login
+--   switches nothing off, so any owner login may do it (SERVER APPROVAL RULE): reject_local_server
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
             AND p.prosrc ~ 'fn_staff_login\(NULL, true\)' AND p.prosrc !~ 'fn_owner_reauth\('
             AND p.proname <> ALL (ARRAY['add_currency', 'update_currency', 'delete_currency', 'set_exchange_rate', 'add_staff',
-                                        'update_staff', 'set_owner_pos_login'])), NULL,
+                                        'update_staff', 'set_owner_pos_login', 'reject_local_server'])), NULL,
   'S08 GUARD every owner-only function asks for the email login or is listed with its reason');
 SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['approve_local_server', 'close_business', 'request_mode_switch', 'go_back_to_cloud',
             'request_email_change']) f WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = f AND prosrc ~ 'fn_owner_reauth\(')), NULL,

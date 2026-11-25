@@ -191,8 +191,9 @@ MODE A — HYBRID (local server is source of truth)
             fasolya_login (LOGIN TRY LIMIT RULE) and, on success, signs
             id_business and id_staff, with iat and exp (at most 12 hours) and
             no email and no amr (STAFF TOKEN RULE, OWNER REAUTH RULE);
-         b. at pairing, after approve_local_server has saved this server as
-            the business's active one: that server's device token
+         b. at pairing, after a staff member asked from this PC and the owner's
+            approve_local_server has saved it as the business's active one
+            (SERVER APPROVAL RULE): that server's device token
             (login_kind 'server') and sync token (login_kind 'sync'), each
             with id_business and id_local_server (ONE ACTIVE SERVER RULE,
             SYNC CREDENTIAL RULE).

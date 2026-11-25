@@ -2528,7 +2528,8 @@ ERROR LAYERS RULE (closed decision):
   (register_business: the login's email is not confirmed yet, BUSINESS REGISTRATION RULE),
   LOGIN_AGAIN (an owner's login whose email is no longer business.email; also a POS token from before the last
   password or username change, suspension or removal, or without a 12-hour lifetime, STAFF TOKEN RULE), CHANGE_NOT_PENDING (confirm_email_change on
-  a request that expired or was replaced), both OWNER EMAIL CHANGE RULE, REAUTH_NEEDED (closing the business, pairing a
+  a request that expired or was replaced), both OWNER EMAIL CHANGE RULE, SERVER_NOT_PENDING (approve_local_server or
+  reject_local_server with no PC waiting, or for a PC a newer request replaced, SERVER APPROVAL RULE), REAUTH_NEEDED (closing the business, pairing a
   server, switching modes or changing the email without the owner's email login made in the last 10 minutes, with the
   password or an email code, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
   STAFF PASSWORD RULE),
@@ -3108,9 +3109,10 @@ cannot exist. The cloud enforces it (ONE ACTIVE SERVER RULE, next).
 
 ONE ACTIVE SERVER RULE (closed decision): the cloud keeps exactly one active local server per
 business and refuses every other one.
-  1. At install, each local server creates a random id for itself. When the owner approves
-     the server in pairing (CLAUDE.md section 2, Installation and pairing), the cloud stores
-     that id in its business_sync.id_local_server, and the LOCAL START download copies it to
+  1. At install, each local server creates a random id for itself. A staff member asks from it
+     and it waits (SERVER APPROVAL RULE); when the owner approves it in pairing (CLAUDE.md
+     section 2, Installation and pairing), the cloud stores that id in its
+     business_sync.id_local_server, and the LOCAL START download copies it to
      the server's own business_sync. From then on this server is the active one, and any
      server paired before it is not. Pairing comes before the download, so an older server
      can no longer push while the new one downloads.
@@ -3131,6 +3133,21 @@ business and refuses every other one.
      off the old server. Anything it has not sent yet will be lost. If you can, connect it
      to the internet first and let it finish."
   In cloud mode (a local server only for printers) the same rule keeps one printer server.
+  SERVER APPROVAL RULE (closed decision, owner, 2026-11-24): any active staff member, or the owner, logged in on a
+  new shop PC asks for it to become the server (request_local_server). The PC only waits, in the cloud's
+  business_sync.pending_local_server with who asked and when (pending_requested_by, pending_requested_at): it is not
+  the server, every call it makes is refused (SERVER_REPLACED, point 2), and the current server keeps working. One
+  request waits at a time; a new one replaces it. ONLY the owner answers: approve_local_server approves exactly the
+  waiting PC the owner was shown (SERVER_NOT_PENDING otherwise: none waits, or a newer request replaced it), with the
+  owner's fresh email login (OWNER REAUTH RULE), and clears the request; reject_local_server says no, with any owner
+  login, because it switches nothing off. The table holds it too (DATABASE IS THE GATE RULE): on the cloud,
+  trg_business_sync_server_guard lets id_local_server change only to the waiting PC or to none, and a CHECK keeps the
+  three fields together and the waiting PC never the active one.
+    Why: approving a PC switches the current one off for good, so only the owner may do it, but the owner should not
+    have to be at the new PC. Example: Riva's cashier sets up the new mini-PC on Monday morning; Riva sees "Ali asked
+    at 09:10" on her phone and approves it. And if Ali connects his own laptop at home instead, it only waits: the
+    restaurant's PC keeps working and Riva rejects it.
+    (Replaced: only the owner could start pairing, logged in on the new PC itself.)
   Every approval leaves a record (0048): business_sync.server_approved_at, and in cloud mode a Log row with the old and
   the new server id (a hybrid business's Log on the cloud is read-only, SYNC LOCK GUARD). Mode-switch requests, going
   back to cloud and closing the business are recorded the same way. Why: pairing switches the shop's PC off; if someone
