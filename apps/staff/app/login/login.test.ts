@@ -1,5 +1,5 @@
 // apps/staff/app/login/login.test.ts — after logging in, the app only ever goes to one of its own pages: a link that
-// says ?next=https://evil.example cannot send a person who just typed their password to another site.
+// says ?next=https://evil.example cannot send a person who just logged in to another site.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextPage } from "./login.next.ts";

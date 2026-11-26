@@ -1766,8 +1766,8 @@ from the address, never from an input (CLAUDE.md section 1).
 OWNER EMAIL CHANGE RULE (closed decision, 2026-11-22): the owner is recognised by business.email (the Supabase login
 only proves that the person can read that inbox; nothing points to the Supabase account). So when the owner changes
 their email, business.email changes, and only after the new inbox is proven:
-  1. The owner types the new email, logged in again just now (a fresh Supabase login with the password or an email
-     code to the current email: the token's amr time must be under 10 minutes old, OWNER REAUTH RULE). request_email_change saves a business_email_change row 'pending', valid 1 hour,
+  1. The owner types the new email, logged in again just now (a fresh Supabase login with an email code to the current
+     email: the token's amr time must be under 10 minutes old, OWNER REAUTH RULE). request_email_change saves a business_email_change row 'pending', valid 1 hour,
      and expires any older open request: only the newest can be confirmed.
   2. The app asks Supabase to send a code to the new email (its email-code login, used only as an inbox check). The
      code is made, stored and checked by Supabase, expires and limits wrong tries there; it never reaches the screen
@@ -1829,9 +1829,9 @@ the same whatever its language setting. No business uses the app yet, so there a
   and "ܪܝܒܐ!123" are accepted.
 
 OWNER REAUTH RULE (closed decision, 2026-11-23): on the cloud, the owner's actions that cannot be undone or that hand
-the business to someone else need the owner's own email login (Supabase Auth) made in the last 10 minutes, with the
-password or with a code sent to the email (both ways of logging in are allowed, owner's decision 2026-11-24; amr method
-'password' or 'otp', 0093): close_business, approve_local_server, request_mode_switch, go_back_to_cloud, and request_email_change
+the business to someone else need the owner's own email login (Supabase Auth) made in the last 10 minutes, with a code
+sent to the email (EMAIL CODE LOGIN RULE; amr method 'otp'. fn_owner_reauth also still accepts 'password' from 0093,
+see pending-issues.md: Password logins still possible through Supabase's own sign-up): close_business, approve_local_server, request_mode_switch, go_back_to_cloud, and request_email_change
 (OWNER EMAIL CHANGE RULE). All five call fn_owner_reauth right after the owner check; it reads the token's amr time,
 which a POS token never has (the login servers never add one), so the owner's POS login is refused with REAUTH_NEEDED.
 The other owner-only functions (staff, currencies, exchange rates, the owner's POS login) run on both servers and
@@ -1839,10 +1839,11 @@ accept the POS login, because the local server has no email login. A guard test 
 either call fn_owner_reauth or be listed with its reason.
   Why: the owner's POS login is reachable from the internet. Example: a waiter watches the owner type the POS password
   on a tablet; at home he pairs his laptop as Riva's server (the real PC is switched off and its unsent sales are lost),
-  or closes the business for good. With this rule he would also need Riva's email password or her mailbox.
-  Why an email code counts too: owners may log in without a password; the code proves the same thing, that the person
-  holds the owner's login right now. Example: Riva logs in with the code from her email and approves her new shop PC.
-  (Replaced: only a password login counted, so an owner who logged in with an email code was refused every time.)
+  or closes the business for good. With this rule he would also need Riva's mailbox.
+  Why the email code: it is how owners log in (EMAIL CODE LOGIN RULE), and it proves the person holds the owner's
+  mailbox right now. Example: Riva logs in with the code from her email and approves her new shop PC.
+  (Replaced: only a password login counted, so an owner who logged in with an email code was refused every time; then
+  "password or email code", replaced by the EMAIL CODE LOGIN RULE.)
 
 OWNER ROW RULE (closed decision): the owner's Staff row is created by registration and no staff
 function can make anyone else the owner or take the owner out. (No manager role exists: only the
@@ -2505,7 +2506,20 @@ migration, like the PASSWORD HASH RULE.
 Why: customers show each other only a nickname, and staff do not need more. Example: Sara used the app once at Riva's,
 as "SunnyS", two years ago; a new waiter read "Sara Ahmed, sara.ahmed@gmail.com" and could write to her privately.
 
-ONE LOGIN TWO APPS RULE (closed decision, owner, 2026-11-23): one email login (password or email code) opens both apps. What the person can
+EMAIL CODE LOGIN RULE (closed decision, owner, 2026-11-26): owners and customers sign up and log in only with their
+email and a 6-digit code sent to it (Supabase email OTP), in both apps. There is no password for them anywhere: no
+password field, no "forgot password", no password sign-up. (Staff and the owner's POS login keep a username and
+password, because the shop's own server checks them without internet: LOCAL LOGIN RULE, STAFF PASSWORD RULE.)
+  1. Logging in never makes an account (shouldCreateUser off); only the sign-up page of each app does.
+  2. The code email is Fasolya's own design (cloud/email-templates/), in Arabic and English, and the code expires after
+     10 minutes; one code a minute per email.
+  3. Every Supabase project has the code in its Magic Link and Confirm signup templates ({{ .Token }}).
+  Why: owners and customers forget passwords, reuse them, and type them on shared devices; a code proves they hold the
+  mailbox right now, and there is nothing to steal or reset. Example: Sara orders from her phone at the table; she
+  types her email, the code arrives, she is in, and no waiter ever sees a password.
+  (Replaced: "both ways of logging in are allowed, password or email code", owner's decision 2026-11-24.)
+
+ONE LOGIN TWO APPS RULE (closed decision, owner, 2026-11-23): one email login (an email code, EMAIL CODE LOGIN RULE) opens both apps. What the person can
 do depends on the app they signed in with, never on what the login also owns: the business app looks up business (by
 business.email), the customer app looks up customer (by the login's id). Not found means the app offers to create it
 (register_business, register_customer).
@@ -2804,8 +2818,8 @@ ERROR LAYERS RULE (closed decision):
   password or username change, suspension or removal, or without a 12-hour lifetime, STAFF TOKEN RULE), CHANGE_NOT_PENDING (confirm_email_change on
   a request that expired or was replaced), both OWNER EMAIL CHANGE RULE, SERVER_NOT_PENDING (approve_local_server or
   reject_local_server with no PC waiting, or for a PC a newer request replaced, SERVER APPROVAL RULE), REAUTH_NEEDED (closing the business, pairing a
-  server, switching modes or changing the email without the owner's email login made in the last 10 minutes, with the
-  password or an email code, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
+  server, switching modes or changing the email without the owner's email login made in the last 10 minutes, with an
+  email code, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
   STAFF PASSWORD RULE),
   NO_PERMISSION (the staff
   member does not hold the permission the action needs, e.g. 'write_off_bill', WRITE-OFF

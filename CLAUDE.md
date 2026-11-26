@@ -165,6 +165,9 @@ see everything that runs in one place; a change for the shop PC never hides amon
     installed from. One address per type means a restaurant installs "Fasolya Restaurant" with a
     restaurant icon and a hotel installs "Fasolya Hotel": each feels like the app made for them.
   - Each type has its own PWA manifest (name, icon, colors), chosen by the address.
+  - **Owners and customers never have a password:** they sign up and log in with their email and a 6-digit code
+    sent to it, in both apps (sql/RULES.md: EMAIL CODE LOGIN RULE). Only staff (and the owner's POS login) use a
+    username and password, checked by the shop's server or the signing function.
   - **Sign-up happens on the type's address, and the address sets the business type.** An owner
     who signs up on `restaurant.fasolya.com` gets a restaurant business; there is no "choose
     your type" step. Why: the owner already chose by coming to that address, and the type can
@@ -227,6 +230,7 @@ shop-pc/                     2. what runs on the shop's computer
   installer/                 builds Setup.exe, the .deb and the .pkg
 cloud/                       3. what runs on the internet
   functions/                 the Supabase Edge Functions (the Supabase CLI is pointed at this folder)
+  email-templates/           the emails Supabase Auth sends (the 6-digit code), pasted into each project
 shared/                      4. code used by two or more of the above (or by two or more pages)
   ui/                        shared presentational components, layout, motion, the Theme type
   services/                  service interfaces + implementations + mocks (section 5)

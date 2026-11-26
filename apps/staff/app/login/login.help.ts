@@ -9,8 +9,10 @@ export const loginHelp: PageHelp = {
   steps: ["help.step.1", "help.step.2", "help.step.3"],
   cannotDo: ["help.cannot_do.1", "help.cannot_do.2"],
   buttons: [
+    { id: "send-code", title: "send_code", summary: "help.send_code.summary", steps: ["help.send_code.step.1"] },
     { id: "log-in", title: "log_in", summary: "help.log_in.summary", steps: ["help.log_in.step.1"],
       warnings: ["help.log_in.warning"] },
-    { id: "show-password", title: "show_password", summary: "help.show.summary", steps: ["help.show.step.1"] },
+    { id: "resend", title: "resend", summary: "help.resend.summary", steps: ["help.resend.step.1"] },
+    { id: "change-email", title: "change_email", summary: "help.change.summary", steps: ["help.change.step.1"] },
   ],
 };

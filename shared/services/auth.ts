@@ -1,7 +1,7 @@
 // shared/services/auth.ts — who is using the staff app: logging in, logging out, and the login being taken away (it
 // expired, the password changed: STAFF TOKEN RULE). The page knows only this interface; services.container.ts picks
-// Supabase or the pretend one. Owners log in with their email (Supabase Auth; the database adds their business,
-// custom_access_token_hook). Staff log in with a username through the signing function (TOKEN SIGNING RULE), added
+// Supabase or the pretend one. Owners log in with their email and a 6-digit code sent to it, never a password (owner,
+// 2026-11-26; Supabase Auth email OTP; the database adds their business, custom_access_token_hook). Staff log in with a username through the signing function (TOKEN SIGNING RULE), added
 // with that function.
 
 /** The signed-in person and their business, read from the login and the database, never from what the app sends. */
@@ -15,9 +15,13 @@ export type StaffSession = {
 export interface AuthService {
   /** The person signed in on this device, or null. */
   current(): Promise<StaffSession | null>;
-  /** The owner's email login. Errors: WRONG_LOGIN, EMAIL_NOT_VERIFIED, NOT_STAFF (an account with no business),
+  /** Sends a 6-digit code to the owner's email. Only an existing account gets one (no account is made here). Errors:
+   *  NOT_STAFF (no account with that email), CODE_TOO_SOON (asked again within a minute), INVALID_VALUE (not an email),
+   *  OFFLINE, TIMEOUT. */
+  sendOwnerCode(email: string): Promise<void>;
+  /** Checks the code and signs in. Errors: WRONG_CODE (wrong or expired), NOT_STAFF (an account with no business),
    *  LOGIN_BLOCKED (too many tries), OFFLINE, TIMEOUT. */
-  signInOwner(email: string, password: string): Promise<StaffSession>;
+  verifyOwnerCode(email: string, code: string): Promise<StaffSession>;
   signOut(): Promise<void>;
   /** Called when the person signs in or out on this device, or their login is taken away. Returns the way to stop. */
   onChange(listener: (session: StaffSession | null) => void): () => void;

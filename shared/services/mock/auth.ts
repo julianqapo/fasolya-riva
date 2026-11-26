@@ -1,5 +1,5 @@
 // shared/services/mock/auth.ts — a pretend login, so the app runs with no database: starts signed in as Riva's
-// owner; signing in takes any email with any password except "wrong" (WRONG_LOGIN), like the real one answers.
+// owner; any email gets a code, and the code is 123456 (anything else: WRONG_CODE), like the real one answers.
 import type { AuthService, StaffSession } from "../auth.ts";
 import { DbError } from "../errors.ts";
 
@@ -11,8 +11,11 @@ export function mockAuth(): AuthService {
   const set = (s: StaffSession | null) => { session = s; listeners.forEach((l) => l(s)); };
   return {
     current: async () => session,
-    async signInOwner(email, password) {
-      if (!email.trim() || password === "wrong") throw new DbError("WRONG_LOGIN");
+    async sendOwnerCode(email) {
+      if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new DbError("INVALID_VALUE");
+    },
+    async verifyOwnerCode(_email, code) {
+      if (code.trim() !== "123456") throw new DbError("WRONG_CODE");
       set(RIVA);
       return RIVA;
     },

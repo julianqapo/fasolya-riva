@@ -9,7 +9,7 @@ export function LoginPhone({ t, rtl, s }: ViewProps) {
     <main className={styles.phone}>
       <Brand t={t} />
       <LoginHeader t={t} rtl={rtl} />
-      <LoginForm t={t} s={s} touch />
+      <LoginForm t={t} s={s} touch rtl={rtl} />
     </main>
   );
 }

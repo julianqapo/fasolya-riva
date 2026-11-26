@@ -8,7 +8,7 @@ export function LoginTablet({ t, rtl, s }: ViewProps) {
   return (
     <main className={styles.tablet}>
       <Brand t={t} />
-      <div className={styles.card}><LoginHeader t={t} rtl={rtl} /><LoginForm t={t} s={s} touch /></div>
+      <div className={styles.card}><LoginHeader t={t} rtl={rtl} /><LoginForm t={t} s={s} touch rtl={rtl} /></div>
     </main>
   );
 }

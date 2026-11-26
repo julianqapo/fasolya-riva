@@ -13,7 +13,7 @@ Add one line per page, under its group, when it is built:
 `- [Page name](staff/(<group>)/<page>/README.md) — what it is for`
 
 Built:
-- [Login](staff/login/README.md) — the owner's email login, the guard of every signed-in page, log out
+- [Login](staff/login/README.md) — the owner's email and 6-digit code (no password), the guard that closes every other page, log out
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
 - [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
   - [Motion](staff/design/motion/README.md) — every animation of the app in one place (rows, statuses, totals, messages, fields, loading, page changes); a preview too

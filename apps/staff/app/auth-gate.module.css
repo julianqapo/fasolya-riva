@@ -1,4 +1,4 @@
-/* apps/staff/app/(shared)/guard.module.css — the guard's waiting and wrong-address screens. */
+/* apps/staff/app/auth-gate.module.css — the guard's waiting screen and the wrong-address screen. */
 .screen { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px;
   text-align: center; color: var(--text-secondary); }
 .screen p { margin: 0; max-width: 40ch; }

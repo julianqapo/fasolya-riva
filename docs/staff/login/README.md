@@ -3,38 +3,48 @@
 What it is for: signing in to the staff app on a device. Outside the business-type groups: every type logs in the
 same way.
 
-- Who: the owner, with the email and password they signed up with (Supabase Auth; the database adds their business
-  and staff row to the login, `custom_access_token_hook`). Staff log in with a username when the signing function is
-  built (TOKEN SIGNING RULE; staff never get Supabase accounts).
-- Every signed-in page sits in `(shared)/layout.tsx`, the guard: until the login is known it shows "Loading…", so no
-  page flashes; a device that is not signed in goes to `/login/?next=<the page>` and comes back after; an account of
-  another business type is told its own address.
-- After logging in: back to the page in `?next=`, only when it is a page of this app (`login.next.ts`, tested: a link
-  with `?next=https://evil.example` goes home instead), else the type's home page (`business-types/restaurant.ts`).
-- Already signed in: the page goes straight on.
+- Who: the owner, with their email and a 6-digit code sent to it; there is no password (sql/RULES.md: EMAIL CODE
+  LOGIN RULE). The database adds their business and staff row to the login (`custom_access_token_hook`). Staff log
+  in with a username and password when the signing function is built (TOKEN SIGNING RULE; staff never get Supabase
+  accounts).
+- The whole app is closed to a device that is not signed in (`app/auth-gate.tsx`, in the root): every address but
+  this page (the previews and a mistyped address included) shows only "Loading…" until the login is known, then goes
+  to `/login/?next=<the address>` and comes back after. `/` goes to the type's home page. Tested
+  (`auth-gate.test.ts`): only `/login` is open.
+- After logging in: back to the page in `?next=`, only when it is a page of this app (`login.next.ts`, tested), else
+  the type's home page (`business-types/restaurant.ts`). Already signed in: the page goes straight on.
+- An account of another business type is told its own address (`(shared)/layout.tsx`).
 - Log out: at the bottom of the menu on every signed-in page (`staff-shell.tsx`), with its help.
-- A login the database stops accepting (LOGIN_AGAIN: expired or password changed, STAFF TOKEN RULE; STAFF_INACTIVE)
-  signs the device out, and the guard sends it here.
+- A login the database stops accepting (LOGIN_AGAIN, STAFF_INACTIVE) signs the device out, and the guard sends it here.
 
-## Buttons
-- Log in (also Enter) — one request at a time, spinner while it runs; the typed email and password stay on failure.
-- The eye — shows or hides the password.
-- The "?" — the page's help.
+## The two steps
+1. Email, then "Send me a code". Logging in never makes an account (sign-up is its own page).
+2. "We sent a 6-digit code to …": the code field (large, spaced digits; the phone offers the code from the email by
+   itself, `one-time-code`); the sixth digit logs in by itself; Log in for a pasted code; "Use another email" goes
+   back; "Send the code again" works once a minute and counts down.
+The step change slides in from the reading direction. Each request runs once (busy and a lock); what was typed stays
+on a failure.
 
 ## Every answer
-WRONG_LOGIN (the same for a wrong email or password), EMAIL_NOT_VERIFIED, NOT_STAFF (a customer's account or an
-email with no business: it is signed out at once), LOGIN_BLOCKED (too many tries), OFFLINE, TIMEOUT, FIELDS_REQUIRED
-(nothing typed: checked before sending), anything else UNKNOWN.
+NOT_STAFF (no account, or an account with no business: signed out at once), CODE_TOO_SOON, INVALID_VALUE (not an
+email), WRONG_CODE (wrong or older than 10 minutes), LOGIN_BLOCKED, OFFLINE, TIMEOUT, FIELDS_REQUIRED and
+CODE_REQUIRED (checked before sending), anything else UNKNOWN.
+
+## The email
+`cloud/email-templates/login-code.html` (Supabase's Magic Link template) and `signup-code.html` (Confirm signup):
+Fasolya's mark, the code large in a tinted box, Arabic then English, "expires in 10 minutes; ignore it if you did not
+ask". Pasted into each Supabase project; see `cloud/email-templates/README.md`.
 
 ## Layouts
 - Desktop: Fasolya and what the app is for on one side, the login card on the other.
 - Tablet: Fasolya above one centred card.
-- Phone: the whole screen is the form, Log in at the bottom under the thumb.
+- Phone: the whole screen is the form, the button at the bottom under the thumb.
 
 ## Files
 `page.tsx`, `login.logic.ts` (`useLogin`), `login.next.ts` and `login.test.ts`, `login.view.desktop.tsx` /
-`.tablet.tsx` / `.phone.tsx`, `login.view.shared.ts`, `login.sections.tsx` (brand, header, form), `login.module.css`,
-`login.help.ts`, `i18n/`.
+`.tablet.tsx` / `.phone.tsx`, `login.view.shared.ts`, `login.sections.tsx` (brand, header, the two steps),
+`login.module.css`, `login.help.ts` (Send me a code, Log in, Send the code again, Use another email), `i18n/`.
 
 ## Services
-`useServices().auth.signInOwner` (`shared/services/auth.ts`); the session from `app/session.tsx`.
+`useServices().auth.sendOwnerCode` and `verifyOwnerCode` (`shared/services/auth.ts`); the session from
+`app/session.tsx`.

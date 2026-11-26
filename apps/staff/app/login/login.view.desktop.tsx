@@ -9,7 +9,7 @@ export function LoginDesktop({ t, rtl, s }: ViewProps) {
     <main className={styles.desktop}>
       <section className={styles.side}><Brand t={t} /></section>
       <section className={styles.cardWrap}>
-        <div className={styles.card}><LoginHeader t={t} rtl={rtl} /><LoginForm t={t} s={s} touch={false} /></div>
+        <div className={styles.card}><LoginHeader t={t} rtl={rtl} /><LoginForm t={t} s={s} touch={false} rtl={rtl} /></div>
       </section>
     </main>
   );

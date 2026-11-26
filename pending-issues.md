@@ -86,3 +86,26 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   Bartella, Alqosh, Tel Keppe, Duhok, Erbil, Mosul, Baghdad, …); one migration fills city.name_syr for those rows.
   Al Qūsh (Alqosh) is not on the list yet, because GeoNames gives it no population: the same migration adds it.
 - **What it changes:** one migration on the city table (cloud), its line in sql/INDEX.md. No function changes.
+
+---
+
+## Password logins still possible through Supabase's own sign-up (owner and customer)
+
+- **Problem:** the apps never show a password (EMAIL CODE LOGIN RULE), but Supabase's public sign-up address still
+  accepts an email with a password. Someone who calls it directly gets an account that logs in with a password, and
+  the database still accepts a password login: `fn_owner_reauth` takes amr 'password' (0093), and the customer
+  functions take any Supabase login.
+- **Example:** someone signs up as a customer through Supabase's address with "sara@…" and a password, without ever
+  opening the app; they never prove they hold the mailbox, and can order as that customer.
+- **Proposed fix (database, one migration):** a login made with a password gets nothing: `custom_access_token_hook`
+  adds no business claims to it, `fn_owner_reauth` accepts only 'otp', and `fn_customer_uid` refuses it
+  (NO_PERMISSION), with attack tests for each; plus, in every Supabase project, password sign-up switched off where
+  the dashboard allows it.
+
+## The code emails need Fasolya's own email sender before launch
+
+- **Problem:** Supabase's built-in email sends only a few emails an hour and only to the project's own team members.
+  Fine for testing on the development project; on production, owners and customers would not get their login code.
+- **Example:** on opening day, 20 customers try to log in within an hour; after the first few, nobody gets a code.
+- **Proposed fix:** an email service (e.g. Resend or Amazon SES) set as the production project's SMTP, sending from
+  an address on fasolya.com (its DNS records added at Cloudflare). Decide which service and the sender address.

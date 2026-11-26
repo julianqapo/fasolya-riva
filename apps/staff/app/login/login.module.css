@@ -27,14 +27,19 @@
 
 .form { display: grid; gap: 14px; }
 .phone .form { flex: 1; align-content: start; }
-.passwordRow { display: flex; gap: 8px; align-items: stretch; }
-.password { flex: 1; }
-.show { flex: none; width: 52px; border-radius: 12px; border: 1px solid var(--border-input); background: var(--bg-canvas);
-  color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; box-shadow: var(--elev-1);
-  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
-@media (hover: hover) { .show:hover { transform: translateY(-1px); box-shadow: var(--elev-2); } }
-.show:active { transform: scale(0.95); }
-.show:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* the code: six large digits, spaced, so it is read and typed at a glance */
+.code input { font-size: 30px; font-weight: 600; letter-spacing: 0.45em; text-align: center; font-variant-numeric: tabular-nums;
+  padding-inline-start: calc(12px + 0.45em); }
+.sent { display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--text-secondary); }
+.sent p { margin: 0; }
+.sent strong { color: var(--text-primary); overflow-wrap: anywhere; }
+.sentIcon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--accent-secondary-tint); color: var(--accent-secondary-text); box-shadow: var(--elev-1); }
+.link { justify-self: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--accent-primary-text); font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .link:hover:not(:disabled) { background: var(--accent-primary-tint); } }
+.link:disabled { color: var(--text-muted); cursor: default; }
+.link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
 .submit { width: 100%; min-height: 52px; font-size: 17px; }
 /* phone: Log in sits at the bottom of the screen, under the thumb */

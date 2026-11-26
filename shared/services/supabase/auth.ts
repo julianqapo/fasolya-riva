@@ -1,4 +1,5 @@
-// shared/services/supabase/auth.ts — the staff app's login on the cloud (Supabase). The owner signs in with their email;
+// shared/services/supabase/auth.ts — the staff app's login on the cloud (Supabase). The owner signs in with their email
+// and a 6-digit code sent to it (email OTP, no password);
 // the database's access token hook adds their business and staff row to the login (custom_access_token_hook). The
 // session is built from the login's own claims and the rows the database lets this login read, never from the app.
 import type { SupabaseClient, Session } from "@supabase/supabase-js";
@@ -34,13 +35,23 @@ export function supabaseAuth(client: SupabaseClient): AuthService {
       return load(data.session);
     },
 
-    async signInOwner(email, password) {
-      const { data, error } = await withTimeout(client.auth.signInWithPassword({ email: email.trim(), password }));
+    async sendOwnerCode(email) {
+      // shouldCreateUser false: logging in never makes an account; sign-up is its own page
+      const { error } = await withTimeout(client.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } }));
       if (error) {
         const msg = error.message.toLowerCase();
+        if (error.status === 429 || msg.includes("security purposes") || msg.includes("rate limit")) throw new DbError("CODE_TOO_SOON", error.message);
+        if (msg.includes("signups not allowed") || msg.includes("not found")) throw new DbError("NOT_STAFF", error.message);
+        if (msg.includes("invalid") && msg.includes("email")) throw new DbError("INVALID_VALUE", error.message);
+        throw toDbError(error);
+      }
+    },
+
+    async verifyOwnerCode(email, code) {
+      const { data, error } = await withTimeout(client.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: "email" }));
+      if (error) {
         if (error.status === 429) throw new DbError("LOGIN_BLOCKED", error.message);
-        if (msg.includes("not confirmed")) throw new DbError("EMAIL_NOT_VERIFIED", error.message);
-        if (msg.includes("invalid login")) throw new DbError("WRONG_LOGIN", error.message);
+        if (/expired|invalid|token/i.test(error.message)) throw new DbError("WRONG_CODE", error.message);
         throw toDbError(error);
       }
       const s = await load(data.session);
