@@ -709,6 +709,11 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 7. Cloud-mode Realtime relay.
 8. Installer and device pairing.
 
+Restaurant first (owner's decision, 2026-11-25): steps 3 and 4 build the `(restaurant)` group and the
+shared pages for a restaurant only; hotel, clinic and retailer come later, each as its own group and
+`business-types/<type>.ts` (Business types, top of this file). Why: one type finished end to end
+shows what the shared pages really need before the other types depend on them.
+
 ### Known risks
 
 - The release signing key can make every shop PC install anything. It lives only as a GitHub Actions secret behind the
