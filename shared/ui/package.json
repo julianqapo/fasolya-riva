@@ -17,7 +17,8 @@
     "./help": "./help.ts",
     "./components/*": "./components/*.tsx",
     "./monogram": "./monogram.ts",
-    "./stored": "./stored.ts"
+    "./stored": "./stored.ts",
+    "./reduce-motion": "./reduce-motion.tsx"
   },
   "peerDependencies": {
     "react": "^19.3.0",

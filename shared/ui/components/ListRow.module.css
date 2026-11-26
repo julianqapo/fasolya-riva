@@ -1,0 +1,4 @@
+/* shared/ui/components/ListRow.module.css — a moving row; a new one glows in --accent-primary-tint, then fades. */
+.row { border-radius: 10px; }
+.fresh { animation: fresh 2s var(--ease-out); }
+@keyframes fresh { from { background-color: var(--accent-primary-tint); } to { background-color: transparent; } }

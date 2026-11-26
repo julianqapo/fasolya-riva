@@ -3,14 +3,22 @@
 // Desktop: the 288px sidebar (monogram, navigation, Appearance card) and the main canvas. Tablet: the same; in
 // portrait the sidebar narrows to icons and the menu opens as a sheet. Phone: a top bar with the monogram, the page
 // title and a menu button; the page's main actions sit in a bar at the bottom, within thumb reach.
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+// Moving between pages (section 6, Page changes): the active item's highlight slides to the new item, the old page
+// fades and moves 12px away, and the new one comes in from 12px, overlapping by 50ms; mirrored in right-to-left.
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { m } from "motion/react";
 import { Menu, type LucideIcon } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
 import { MonogramBadge } from "./MonogramBadge.tsx";
 import { AppearanceCard } from "./AppearanceCard.tsx";
 import { useLayoutClass } from "../useLayoutClass.ts";
+import { useLanguage } from "../language.tsx";
+import { LANGUAGES } from "../i18n.ts";
+import { duration, easing } from "../motion.ts";
+import { reduceMotionNow } from "../reduce-motion.tsx";
 import styles from "./AppShell.module.css";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; active?: boolean };
@@ -35,12 +43,31 @@ export function AppShell({ businessName, nav, title, t, headerActions, phoneActi
   const layout = useLayoutClass();
   const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const away = LANGUAGES[useLanguage().language].dir === "rtl" ? 12 : -12;   // "back" in the reading direction
+  const router = useRouter();
+  const pathname = usePathname();
+  const [leaving, setLeaving] = useState(false);
+  const safety = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(safety.current), []);
+
+  // a click on another page's link: the page starts leaving, and the next one is asked for 50ms before it is gone
+  const go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
+    setMenuOpen(false);
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || href === pathname || reduceMotionNow()) return;
+    e.preventDefault();
+    setLeaving(true);
+    setTimeout(() => router.push(href), duration.fast - 50);
+    // if the page does not change (offline, same page), show it again instead of leaving it faded out
+    safety.current = setTimeout(() => setLeaving(false), 1500);
+  };
   const links = (compact: boolean) => (
     <nav className={styles.nav} aria-label={businessName}>
       {nav.map((n) => (
         <Link key={`${n.href}|${n.label}`} href={n.href} className={[styles.link, n.active && styles.active].filter(Boolean).join(" ")}
-          aria-current={n.active ? "page" : undefined} title={compact ? n.label : undefined} onClick={() => setMenuOpen(false)}>
-          <Icon icon={n.icon} label={compact ? n.label : undefined} />{!compact && n.label}
+          aria-current={n.active ? "page" : undefined} title={compact ? n.label : undefined} onClick={(e) => go(e, n.href)}>
+          {n.active && <m.span layoutId={`nav-active-${compact ? "rail" : "list"}`} className={styles.indicator}
+            transition={{ duration: duration.base / 1000, ease: easing.inOut }} aria-hidden />}
+          <span className={styles.linkInside}><Icon icon={n.icon} label={compact ? n.label : undefined} />{!compact && n.label}</span>
         </Link>
       ))}
     </nav>
@@ -52,12 +79,15 @@ export function AppShell({ businessName, nav, title, t, headerActions, phoneActi
     </Modal>
   );
   const page = (
-    <div className={width === "reading" ? styles.reading : undefined}>
+    <m.div className={width === "reading" ? styles.reading : undefined}
+      initial={{ opacity: 0, x: -away }}
+      animate={leaving ? { opacity: 0, x: away, transition: { duration: duration.fast / 1000, ease: easing.in } }
+        : { opacity: 1, x: 0, transition: { duration: duration.base / 1000, ease: easing.out } }}>
       {layout !== "phone" && (
         <div className={styles.pageHeader}><h1 className={styles.pageTitle}>{title}</h1>{headerActions}</div>
       )}
       {children}
-    </div>
+    </m.div>
   );
 
   if (layout === "phone") {

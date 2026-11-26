@@ -1029,7 +1029,23 @@ raises.
   user uploads and needs: product photos in the menu; and Fasolya's own logo on the website, login
   and the app icon. Icons: Lucide, `1.8px` stroke. Full spec: `ui-instructions.txt` sections 1–3.
   Why: a premium feel that stays comfortable for a whole shift.
-- Three layouts, each designed as if it were its own app — not one layout scaled down:
+- **THREE APPS, ONE PER SCREEN — strict, non-negotiable, followed literally (owner, 2026-11-26).** Every
+  screen of every app is designed three times, as if Fasolya were three apps, each made only for its
+  screen: one for the phone, one for the tablet, one for the large screen. Never one design stretched,
+  squeezed or stacked to fit; each layout gets its own arrangement, sizes, navigation and placement of
+  actions, chosen for how that device is held and used, and must give the best possible experience on it.
+  - Every screen has animation, hover effects (on devices with a pointer), smooth transitions on every
+    change, and depth in 3D: things tilt, rise and sit in front of or behind each other with
+    `perspective` and 3D transforms (`rotateX/Y`, `translateZ`, scale), never with drop shadows or
+    gradients, which the MacBook look forbids. Phones and tablets, which have no hover, get the same
+    life from touch: press depth, tilt and movement under the finger.
+  - A screen without them, or one that only works on one size, is not done; it is a bug, like a
+    wrong total.
+  - Why: the owner sells a premium product; a waiter, a cook and an owner each judge the app on their own
+    device, and a phone page that is just the desktop page shrunk feels cheap and slows them down.
+    Example: a bill with four columns of buttons on a phone forces sideways scrolling in a rush; the phone
+    version puts "Send" under the thumb and the lines in one column.
+- The three layouts:
   - **Desktop:** the two-column MacBook shell: a sidebar (monogram badge, navigation, the Appearance
     card with the themes) and the main canvas; dense tables, hover states, keyboard shortcuts.
   - **Tablet:** the same shell; in portrait the sidebar narrows to icons and opens over the page;
@@ -1043,7 +1059,8 @@ raises.
   scroll, in LTR and RTL. Check all three layouts before calling a page done.
 - Motion is smooth and premium, like a high-graphics game: every state change (open, close,
   add, remove, reorder, page change, theme change) animates with a smooth transition — nothing
-  jumps or pops. Use the shared motion tokens only. Animate only `transform` and `opacity`, and
+  jumps or pops; hover and 3D depth as in THREE APPS, ONE PER SCREEN above. Use the shared motion
+  tokens only. Animate only `transform` and `opacity`, and
   stay at 60fps on low-end tablets. Respect `prefers-reduced-motion` and the in-app
   "reduce animations" setting. Full spec: `ui-instructions.txt` section 6.
 - Modal animation (shared `Modal`, every modal): it starts as a tiny point of light, stretches
@@ -1263,7 +1280,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       (BUSINESS ISOLATION, rule 9).
 - [ ] Logic, view and style are still in separate files; views have no data access.
 - [ ] Services used only through interfaces + `useServices()`.
-- [ ] Desktop, tablet and phone views all updated and checked; LTR and RTL both work.
+- [ ] Desktop, tablet and phone views all updated and checked; LTR and RTL both work. Each is designed
+      for its own device (THREE APPS, ONE PER SCREEN), with animation, hover, smooth transitions and 3D depth.
 - [ ] Every button has a help entry; help text and all strings exist in en, ar, syr, ku.
 - [ ] Only the shared `Modal` and `Table` are used; tables keep column reordering.
 - [ ] The page is in the right business-type group, and what each type sees is decided only in

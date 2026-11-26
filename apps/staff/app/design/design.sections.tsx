@@ -2,6 +2,9 @@
 // file arranges them for its screen. Props in, callbacks out; no data access.
 import { Button } from "@fasolya/ui/components/Button";
 import { Modal } from "@fasolya/ui/components/Modal";
+import { Input } from "@fasolya/ui/components/Input";
+import { Tilt } from "@fasolya/ui/components/Tilt";
+import { StatusPill, type Tone } from "@fasolya/ui/components/StatusPill";
 import { formatMoney, type Language } from "@fasolya/ui/i18n";
 import type { DesignState } from "./design.logic.ts";
 import styles from "./design.module.css";
@@ -12,14 +15,15 @@ export function Stats({ t, language, columns }: { t: T; language: Language; colu
   const cls = [styles.stats, columns === 2 && styles.statsTwo, columns === 1 && styles.statsOne].filter(Boolean).join(" ");
   return (
     <div className={cls}>
-      <div className={styles.card}><p className={styles.muted}>{t("open_bills")}</p><p className={`numeric ${styles.big}`}>12</p></div>
-      <div className={styles.card}><p className={styles.muted}>{t("today")}</p><p className={`numeric ${styles.big}`}>{formatMoney(1845000, "IQD", 0, language)}</p></div>
-      <div className={styles.card}><p className={styles.muted}>{t("waiting")}</p><p className={`numeric ${styles.big}`}>04:27</p></div>
+      <Tilt className={styles.card}><p className={styles.muted}>{t("open_bills")}</p><p className={`numeric ${styles.big}`}>12</p></Tilt>
+      <Tilt className={styles.card}><p className={styles.muted}>{t("today")}</p><p className={`numeric ${styles.big}`}>{formatMoney(1845000, "IQD", 0, language)}</p></Tilt>
+      <Tilt className={styles.card}><p className={styles.muted}>{t("waiting")}</p><p className={`numeric ${styles.big}`}>04:27</p></Tilt>
     </div>
   );
 }
 
 const LINES = [["grilled_chicken", 2, "done", 30000], ["lemon_mint", 3, "waiting", 9000], ["burger", 1, "out", 12000], ["tea", 1, "new", 1500]] as const;
+const TONE: Record<(typeof LINES)[number][2], Tone> = { done: "secondary", waiting: "highlight", out: "danger", new: "primary" };
 
 export function Bill({ t, language }: { t: T; language: Language }) {
   return (
@@ -29,7 +33,7 @@ export function Bill({ t, language }: { t: T; language: Language }) {
         {LINES.map(([name, qty, status, price]) => (
           <div key={name} style={{ display: "contents" }}>
             <span>{t(name)} <span className={styles.secondary}>× {qty}</span></span>
-            <span className={`${styles.pill} ${styles[status]}`}><span className={styles.dot} aria-hidden />{t(`status.${status}`)}</span>
+            <span><StatusPill tone={TONE[status]} label={t(`status.${status}`)} /></span>
             <span className="numeric">{formatMoney(price, "IQD", 0, language)}</span>
           </div>
         ))}
@@ -43,7 +47,7 @@ export function Actions({ t, s, touch }: { t: T; s: DesignState; touch: boolean 
   return (
     <div className={styles.card}>
       <div className={styles.row}>
-        <input className={styles.input} placeholder={t("search")} aria-label={t("search")} />
+        <Input className={styles.input} label={t("search")} touch={touch} />
         <Button variant="primary" touch={touch} data-help="send">{t("send")}</Button>
         <Button touch={touch} data-help="split">{t("split")}</Button>
         <Button variant="danger" touch={touch} loading={s.deleting} onClick={s.pretendDelete} data-help="delete">{t("delete")}</Button>

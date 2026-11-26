@@ -132,6 +132,12 @@ Contrast (measured 2026-11-26; every text pair on canvas, surface, card and its 
   in dark mode (CLAUDE.md section 6).
 
 ## 2. Layout: the MacBook shell on every screen size
+**STRICT RULE, non-negotiable, followed literally (owner, 2026-11-26): three apps, one per screen.** Design every
+screen three times, as if there were three apps, each made only for its own device: the phone, the tablet and the
+large screen. Never one design stretched, squeezed or stacked to fit. Each one must give the best possible
+experience on its device: its own arrangement, sizes, navigation and place for the main actions. Every screen has
+animation, hover effects, smooth transitions and 3D depth (section 6, Depth and 3D). A screen that lacks them, or
+works well on only one size, is not finished. (CLAUDE.md section 6, THREE APPS, ONE PER SCREEN.)
 - Three layout classes: large (desktop), tablet, phone. One mechanism (a `useLayoutClass()` hook plus layout
   components); pages contain no breakpoint logic.
 - **Large (desktop): the two-column MacBook shell.**
@@ -223,6 +229,14 @@ Define all motion in one file (`motion.ts` plus CSS variables). Nothing may use 
 - `--ease-spring`: a light spring (stiffness about 260, damping about 26), used sparingly for toggles and badges.
 
 **How each part of the app moves:**
+- **Depth and 3D (strict, owner 2026-11-26):** every screen has depth. Cards, tiles and rows sit in 3D space with
+  `perspective` and 3D transforms: a stat card or menu tile tilts toward the pointer (at most 4 degrees) and returns
+  smoothly when it leaves; a pressed card sinks back (`translateZ` / scale 0.98); sheets and modals come forward from
+  behind; covered layers move back. Depth comes only from transforms, tone steps and hairline borders, never from
+  drop shadows or gradients (section 1). On phones and tablets, which have no hover, touch gives the same feel:
+  press depth and movement under the finger. Reduced motion turns the tilt and depth off.
+- **Hover (devices with a pointer):** every clickable thing answers the pointer within `--dur-fast`: a color step,
+  a border, a tilt or a slide. Nothing clickable is ever still under the mouse.
 - **Buttons:** on hover, the color moves to its hover token; no lift, no glow (section 1: no shadows). On press, they scale to 0.97 in 90ms. While loading, a small spinner replaces the label without changing the button's size, so the layout doesn't jump.
 - **Inputs:** the resting border is `--border-input`, so the field edge stays visible (3:1, see section 1). On focus, the border color blends from `--border-input` to `--accent-primary` and a `2px` ring in `--accent-primary-tint` expands outward. The label floats up smoothly.
 - **Page changes:** the outgoing page fades and moves 12px away, then the new page fades in and moves in from 12px, with a 50ms overlap so there is no blank flash. Direction follows RTL or LTR. The navigation indicator (the active-tab highlight) slides between items instead of jumping.

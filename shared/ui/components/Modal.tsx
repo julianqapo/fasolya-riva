@@ -6,12 +6,13 @@
 // Reduced motion: a plain 120ms fade. (ui-instructions.txt section 5; timings from motion.ts.)
 import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, m, useIsPresent, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useIsPresent } from "motion/react";
 import { X } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { modalStack } from "./modal-stack.ts";
 import { duration, easing } from "../motion.ts";
 import { useLayoutClass } from "../useLayoutClass.ts";
+import { useReduceMotion } from "../reduce-motion.tsx";
 import styles from "./Modal.module.css";
 
 type Props = {
@@ -36,7 +37,7 @@ export function Modal(props: Props) {
 function ModalLayer({ onClose, title, closeLabel, origin, footer, children }: Props) {
   const id = useId();
   const cardRef = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion() || (typeof document !== "undefined" && document.documentElement.hasAttribute("data-reduce-motion"));
+  const reduce = useReduceMotion();
   const phone = useLayoutClass() === "phone";
   const stack = useSyncExternalStore(modalStack.subscribe, modalStack.snapshot, modalStack.snapshot);
   const covered = stack.includes(id) && stack[stack.length - 1] !== id;

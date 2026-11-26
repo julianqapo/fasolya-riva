@@ -2,10 +2,12 @@
 // shared/ui/components/HelpButton.tsx — the "?" in the same place on every page's header (CLAUDE.md section 7). Tapped,
 // the icon turns, then the help modal opens from it: what the page is for, what you can and cannot do, how, and every
 // button; each button opens its own explanation on top (a sub-modal), with a red warning if it cannot be undone.
+// Until its help has been opened once on this device, the "?" gently pulses (ui-instructions.txt section 6).
 import { useRef, useState } from "react";
 import { m } from "motion/react";
 import { CircleHelp, ChevronRight, ChevronLeft, TriangleAlert } from "lucide-react";
 import { Icon } from "./Icon.tsx";
+import { useStored } from "../stored.ts";
 import { Modal } from "./Modal.tsx";
 import type { HelpEntry, PageHelp } from "../help.ts";
 import { duration, easing } from "../motion.ts";
@@ -17,14 +19,15 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState(0);
+  const [seen, setSeen] = useStored(`fasolya:help-seen:${help.page}`, "0");
   const [entry, setEntry] = useState<{ e: HelpEntry; from: DOMRect } | null>(null);
   const Next = rtl ? ChevronLeft : ChevronRight;   // points the reading direction
 
   return (
     <>
-      <m.button ref={ref} type="button" className={styles.button} aria-label={t(help.title)} data-help="page-help"
+      <m.button ref={ref} type="button" className={[styles.button, seen !== "1" && styles.pulse].filter(Boolean).join(" ")} aria-label={t(help.title)} data-help="page-help"
         animate={{ rotate: turns * 180 }} transition={{ duration: duration.base / 1000, ease: easing.out }}
-        onClick={() => { setTurns((n) => n + 1); setOpen(true); }}>
+        onClick={() => { setTurns((n) => n + 1); setOpen(true); setSeen("1"); }}>
         <Icon icon={CircleHelp} />
       </m.button>
 

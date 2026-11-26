@@ -1,11 +1,11 @@
 // shared/ui/boot.ts — the tiny script that runs in <head> before the first frame is drawn: it puts the remembered
-// theme and language on <html>, so the page never flashes the wrong colors or direction (CLAUDE.md section 6: "Before
+// theme, language and "Reduce animations" on <html>, so the page never flashes the wrong colors or direction (CLAUDE.md section 6: "Before
 // login ... the device uses the theme it showed last"). After login the user's saved choice replaces it.
 import type { ThemeList } from "./theme.ts";
 import { LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
 
 /** Where the device remembers the last appearance and language (this browser only; the account keeps the real one). */
-export const STORAGE = { appearance: "fasolya:appearance", language: "fasolya:language" } as const;
+export const STORAGE = { appearance: "fasolya:appearance", language: "fasolya:language", reduceMotion: "fasolya:reduce-motion" } as const;
 
 /** The remembered appearance: a theme id, or "automatic". */
 export type SavedAppearance = { theme: string };
@@ -17,7 +17,8 @@ export function bootScript(list: ThemeList): string {
   const rtl = Object.entries(LANGUAGES).filter(([, v]) => v.dir === "rtl").map(([k]) => k);
   return `(function(){var d=document.documentElement,ids=${JSON.stringify(ids)},rtl=${JSON.stringify(rtl)},t=null,l=${JSON.stringify(DEFAULT_LANGUAGE)};` +
     `try{var a=JSON.parse(localStorage.getItem(${JSON.stringify(STORAGE.appearance)})||"null");if(a&&ids.indexOf(a.theme)>=0)t=a.theme;` +
-    `var s=localStorage.getItem(${JSON.stringify(STORAGE.language)});if(s&&${JSON.stringify(Object.keys(LANGUAGES))}.indexOf(s)>=0)l=s}catch(e){}` +
+    `var s=localStorage.getItem(${JSON.stringify(STORAGE.language)});if(s&&${JSON.stringify(Object.keys(LANGUAGES))}.indexOf(s)>=0)l=s;` +
+    `if(localStorage.getItem(${JSON.stringify(STORAGE.reduceMotion)})==="1")d.setAttribute("data-reduce-motion","")}catch(e){}` +
     `if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?${JSON.stringify(list.defaultDark.id)}:${JSON.stringify(list.defaultLight.id)};` +
     `d.setAttribute("data-theme",t);d.lang=l;d.dir=rtl.indexOf(l)>=0?"rtl":"ltr"})()`;
 }

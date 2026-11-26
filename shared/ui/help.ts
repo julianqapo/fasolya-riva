@@ -14,6 +14,7 @@ export type HelpEntry = {
 
 /** A whole page's help: what the page is for, what you can and cannot do here, how, and every button. */
 export type PageHelp = {
+  page: string;               // the page's path ("design", "design/motion"): remembers on this device that its help was opened
   title: string;
   purpose: string;
   canDo: string[];

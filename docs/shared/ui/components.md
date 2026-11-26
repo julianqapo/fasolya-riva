@@ -13,6 +13,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `stored.ts` — a remembered value read without a hydration mismatch (the built page and the first frame use the
   fallback; `boot.ts` already drew the remembered theme and language before the first frame).
 - `useLayoutClass.ts` — phone, tablet or desktop, live; only `page.tsx` files use it to pick their view.
+- `reduce-motion.tsx` — `ReduceMotionProvider` and the "Reduce animations" switch (in the Appearance card): remembered on
+  the device, drawn before the first frame by `boot.ts` (`data-reduce-motion` on `<html>`), so base.css shortens every
+  CSS animation and Framer Motion keeps only its fades. `useReduceMotion()` is true when the switch or the device's
+  setting is on. Why: low-end tablets stay smooth, and people who get dizzy from movement can turn it off.
 
 ## Components
 - `Icon` — Lucide icons at a 1.8px stroke; decorative unless given a label.
@@ -24,7 +28,22 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   (monogram, title, help, menu) and the page's main actions in a bar at the bottom. `width="reading"` centers a reading
   page at 896px; working pages use the full width. The page header holds the help button in the same place everywhere.
 - `AppearanceCard` — one button per theme of the business's list (8px dot in its accent), "Automatic" (a hollow ring),
-  and the language.
+  "Reduce animations" (a switch), and the language.
+- Moving between pages (`AppShell`): the active item's highlight slides to the new item; the old page fades and moves
+  12px away, the new one comes in from 12px, overlapping by 50ms, mirrored in right-to-left. If the page does not
+  change (offline), the old page comes back after 1.5s instead of staying faded.
+- `Input` — the text field: its edge always visible, the border blends to the accent and a 2px ring grows on focus,
+  the label floats up (it never disappears like a placeholder).
+- `StatusPill` — a status: dot and word on the accent's tint, never color alone; a change cross-fades its colors and
+  pulses once. With `onClick` it is a button.
+- `AnimatedNumber` — a total or counter that counts to its new value in 300ms, in tabular digits.
+- `ListRow` — a row that slides in (with a 2s tint glow), leaves while the rows below slide up, and moves when the
+  order changes; rows loaded together arrive 20ms apart (at most 10 steps). Inside `AnimatePresence mode="popLayout"`.
+- `Toast` — `ToastProvider` and `useToast()(text)`: short messages, from the top on large screens and from the bottom
+  on phones (above the action bar), 4 seconds with a line showing the time left, tap to close, at most three.
+- `Skeleton` and `Loading` — solid pulsing placeholders the shape of what is coming, then the content fades in.
+- `Tilt` — 3D depth for a card or tile (CLAUDE.md section 6, THREE APPS, ONE PER SCREEN): it tilts toward the mouse
+  (at most 4 degrees) and sinks back a little when pressed, by mouse or finger; transforms only, never a shadow.
 - `Modal` — every modal, sheet and confirm dialog. Opening: a point of light at the button that opened it, a line,
   then the card; content fades in. Closing: the content fades in 0.1s and the card collapses in 0.3s; the moment
   closing starts, the modal stops catching taps and gives back focus and scrolling (a waiter taps again at once).
@@ -32,9 +51,14 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   inside; phones get a sheet from the bottom. Reduced motion: a plain fade. (`modal-stack.ts` keeps the order.)
 - `HelpButton` — the "?" of every page: turns, then opens the page's help (what it is for, what you can and cannot
   do, how, every button); each button opens its own explanation on top, with a red warning when it cannot be undone.
-  The help's shape is `PageHelp` / `HelpEntry` in `help.ts`; every text is a translation key.
+  The help's shape is `PageHelp` / `HelpEntry` in `help.ts`; every text is a translation key. Until its help has been
+  opened once on the device, the "?" gently pulses (remembered per page, `PageHelp.page`).
 
 ## Checked
+- 2026-11-26, the motion page (`docs/staff/design/motion/README.md`): rows added one and eight at a time, removed,
+  sorted; statuses changed; the total counting; the message at the top (desktop) and above the action bar (phone);
+  loading placeholders; moving between Design and Motion; "Reduce animations" on and off; desktop, tablet portrait
+  and phone; Arabic and English; no console errors.
 - `npm run check`: types, and the tests of `theme.ts`, `boot.ts`, `layout-class.ts`, `monogram.ts`, `savedFields`.
 - In the browser (the design page, below), 2026-11-26: desktop, tablet portrait and phone; Arabic right to left and
   English left to right; the three themes and Automatic; the modal's light opening from its button, a modal on top,

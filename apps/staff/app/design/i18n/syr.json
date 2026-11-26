@@ -1,5 +1,7 @@
 {
   "title": "ܨܘܪܬܐ",
+  "nav.design": "ܨܘܪܬܐ",
+  "nav.motion": "ܙܘܥܐ",
   "nav.floor": "ܕܝܘܐܢ",
   "nav.kitchen": "ܒܝܬ ܛܒܚܐ",
   "nav.menu": "ܪܫܝܡܬܐ",
@@ -39,6 +41,8 @@
   "help.open_modal.step.1": "ܕܘܫܝܗܝ؛ ܐܚܘܕ ܒܐܚܘܕ ܐܘ Escape.",
   "help.open_sub_modal.summary": "ܦܬܚ ܟܘܬܐ ܬܪܬܝܢܝܬܐ ܥܠ ܩܕܡܝܬܐ.",
   "help.open_sub_modal.step.1": "ܦܬܚ ܩܕܡܝܬܐ، ܘܕܘܫ ܗܢܐ ܒܓܘܗ.",
+  "help.split.summary": "ܩܘܦܐ ܦܫܝܛܐ، ܠܥܒܕ̈ܐ ܕܠܐ ܐܢܘܢ ܪ̈ܫܝܐ.",
+  "help.split.step.1": "ܕܘܫ ܥܠܘܗܝ: ܙܥܘܪ ܩܠܝܠ ܟܕ ܕܝܫ.",
   "help.send.summary": "ܥܒܕܐ ܪܝܫܝܐ ܕܦܐܬܐ.",
   "help.send.step.1": "ܒܛܠܦܘܢ ܐܝܬܘܗܝ ܠܬܚܬ.",
   "help.delete.summary": "ܥܒܕܐ ܕܠܐ ܗܦܟ، ܒܣܘܡܩܐ.",

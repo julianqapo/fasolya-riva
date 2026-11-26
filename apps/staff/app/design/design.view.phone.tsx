@@ -10,7 +10,7 @@ import styles from "./design.module.css";
 
 export function DesignPhone({ t, language, rtl, s }: ViewProps) {
   return (
-    <AppShell businessName="Riva Restaurant" nav={designNav(t)} title={t("title")} t={t}
+    <AppShell businessName="Riva Restaurant" nav={designNav(t, "design")} title={t("title")} t={t}
       headerActions={<HelpButton help={designHelp} t={t} rtl={rtl} />}
       phoneActions={<>
         <Button touch data-help="open-modal" onClick={(e) => s.openModal(e.currentTarget.getBoundingClientRect())}>{t("open_modal")}</Button>

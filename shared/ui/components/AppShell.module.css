@@ -6,11 +6,14 @@
 .rail { width: 76px; padding: 16px 12px; align-items: center; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; font-weight: 600; letter-spacing: -0.02em; color: var(--text-primary); }
 .nav { display: grid; gap: 2px; }
-.link { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid transparent;
+.link { position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid transparent;
   color: var(--text-secondary); text-decoration: none; font-weight: 500; min-height: 40px; }
 .link:hover { color: var(--text-primary); }
 .link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.active { background: var(--bg-card); border-color: var(--border-hairline); color: var(--text-primary); }
+.active { color: var(--text-primary); }
+/* the active item's highlight: one element that slides from item to item */
+.indicator { position: absolute; inset: -1px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-hairline); }
+.linkInside { position: relative; display: flex; align-items: center; gap: 10px; }
 .rail .link { justify-content: center; padding: 10px; }
 .bottom { margin-top: auto; padding-top: 16px; }
 .main { flex: 1; min-width: 0; padding: 40px; }
@@ -40,4 +43,15 @@
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 /* "Automatic": a hollow ring (no gradient, ui-instructions.txt section 1) */
 .auto { background: transparent; border: 1.5px solid var(--text-primary); }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 8px 10px;
+  border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-canvas); color: var(--text-primary);
+  cursor: pointer; font-weight: 500; text-align: start; }
+.switch:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.track { position: relative; flex: none; width: 36px; height: 22px; border-radius: 999px; background: var(--bg-surface);
+  border: 1px solid var(--border-input); }
+.thumb { position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--text-secondary); transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) ease; }
+.on .track { background: var(--accent-primary); border-color: var(--accent-primary); }
+.on .thumb { background: var(--on-accent-primary); transform: translateX(14px); }
+:global([dir="rtl"]) .on .thumb { transform: translateX(-14px); }
 .language { min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border-input); background: var(--bg-canvas); color: var(--text-primary); }

@@ -9,7 +9,7 @@ import styles from "./design.module.css";
 
 export function DesignDesktop({ t, language, rtl, s }: ViewProps) {
   return (
-    <AppShell businessName="Riva Restaurant" nav={designNav(t)} title={t("title")} t={t}
+    <AppShell businessName="Riva Restaurant" nav={designNav(t, "design")} title={t("title")} t={t}
       headerActions={<HelpButton help={designHelp} t={t} rtl={rtl} />}>
       <div className={styles.stack}>
         <Stats t={t} language={language} columns={3} />

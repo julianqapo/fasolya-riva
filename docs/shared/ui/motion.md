@@ -10,6 +10,8 @@ and every page starts from the same font, page colors and 0.25s theme change (se
 - `base.css`: the Apple font stack ending with Noto Sans Arabic and Noto Sans Syriac (Apple's fonts have no Syriac
   letters, and Windows and Android have no SF fonts), font smoothing, `body` on `--bg-canvas` with `--text-primary`,
   the 0.25s color change on every element, headings at 600 with -0.02em, `.numeric` for numbers that change
-  (tabular digits), and "reduce animations" (the device's setting, or `data-reduce-motion` on `<html>`).
+  (tabular digits), and "reduce animations" (the device's setting, or `data-reduce-motion` on `<html>`, set by the
+  app's switch, `reduce-motion.tsx`). With it on, every CSS animation runs once and at once: a looping one (spinner,
+  pulse) at 0.01ms would otherwise flicker.
 - Checked by `shared/ui/motion.test.ts`: the CSS and JavaScript values are the same, and base.css uses the theme
   duration.

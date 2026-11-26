@@ -14,6 +14,7 @@ Add one line per page, under its group, when it is built:
 
 Built:
 - [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
+  - [Motion](staff/design/motion/README.md) — every animation of the app in one place (rows, statuses, totals, messages, fields, loading, page changes); a preview too
 
 **Planned: the restaurant (owner's list, 2026-11-26; the restaurant is built first, CLAUDE.md Build order).**
 Each line becomes a link to its README when the page is built.
@@ -67,7 +68,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 - [Themes](shared/ui/themes.md) — the Theme type, each app's themes/ folder, which theme is shown, the contrast check
 - [Motion tokens and base styles](shared/ui/motion.md) — every duration and easing, the font, page colors and the 0.25s theme change
 - [Languages and direction](shared/ui/i18n.md) — the four languages, right to left, the translate function with type words, money and dates, the key check
-- [Components and providers](shared/ui/components.md) — the MacBook shell, Appearance card, Modal (light opening, modals on top), Help button, Button, Icon, Monogram badge; appearance, language and screen-size providers
+- [Components and providers](shared/ui/components.md) — the MacBook shell, Appearance card, Modal (light opening, modals on top), Help button, Button, Icon, Monogram badge, Input, StatusPill, AnimatedNumber, ListRow, Toast, Skeleton, Tilt; appearance, language, reduce-animations and screen-size providers
 
 ## Services (`shared/services/`)
 

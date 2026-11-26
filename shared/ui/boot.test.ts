@@ -15,7 +15,7 @@ function boot(stored: Record<string, string>, deviceDark: boolean) {
     matchMedia: () => ({ matches: deviceDark }),
     JSON,
   });
-  return { theme: attrs["data-theme"], lang: html.lang, dir: html.dir };
+  return { theme: attrs["data-theme"], lang: html.lang, dir: html.dir, ...("data-reduce-motion" in attrs ? { reduce: true } : {}) };
 }
 
 test("nothing remembered: Automatic and Arabic, right to left", () => {
@@ -30,6 +30,10 @@ test("a removed theme, a broken memory or an unknown language fall back safely",
   assert.equal(boot({ [STORAGE.appearance]: '{"theme":"sapphire-champagne"}' }, false).theme, "macbook-light");
   assert.equal(boot({ [STORAGE.appearance]: "{broken" }, false).theme, "macbook-light");
   assert.equal(boot({ [STORAGE.language]: "fr" }, false).lang, "ar");
+});
+test("the device's Reduce animations switch is drawn first too", () => {
+  assert.equal(boot({ [STORAGE.reduceMotion]: "1" }, false).reduce, true);
+  assert.equal(boot({ [STORAGE.reduceMotion]: "0" }, false).reduce, undefined);
 });
 test("breakpoints: phone below 768, tablet below 1200, desktop from 1200", () => {
   assert.deepEqual([375, 767, 768, 1199, 1200, 1920].map(layoutClassFor), ["phone", "phone", "tablet", "tablet", "desktop", "desktop"]);

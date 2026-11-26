@@ -1,6 +1,8 @@
 /* shared/ui/components/Help.module.css — the help button and help modal (ui-instructions.txt section 7). */
 .button { width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; }
+.pulse { animation: helpPulse 2.4s var(--ease-in-out) infinite; }
+@keyframes helpPulse { 50% { background-color: var(--accent-primary-tint); border-color: var(--accent-primary); } }
 .button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .section { margin: 0 0 16px; }
 .section h3 { margin: 0 0 6px; font-size: 15px; }
