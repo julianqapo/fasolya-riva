@@ -2,7 +2,7 @@
 --
 -- RUNS ON:  cloud only
 -- PURPOSE:  DATABASE IS THE GATE RULE for the SUBSCRIPTION RULE: business.subscribed_until always equals the end of the
---           business's latest month in business_subscription. Any other value is refused, whoever writes it, so the paid
+--           business's latest month in business_subscription that is not reversed (0121). Any other value is refused, whoever writes it, so the paid
 --           time can only grow through a real row (a payment or the free month).
 --           Example: a future settings function that copies a whole business row by mistake, or a hand-typed UPDATE,
 --           sets Riva's paid time to 2030; without this, the cloud would serve her for free for years.
@@ -21,7 +21,8 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  IF NEW.subscribed_until IS DISTINCT FROM (SELECT pg_catalog.max(expire_at) FROM public.business_subscription WHERE id_business = NEW.id) THEN
+  IF NEW.subscribed_until IS DISTINCT FROM (SELECT pg_catalog.max(expire_at) FROM public.business_subscription
+                                             WHERE id_business = NEW.id AND reversed_at IS NULL) THEN
     PERFORM public.fn_raise('SUBSCRIPTION_LOCKED',
       pg_catalog.format('business %s: the paid time changes only with a subscription row', NEW.id), 'business', NEW.id);
   END IF;

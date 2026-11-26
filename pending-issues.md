@@ -8,18 +8,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
-## Chargeback on a subscription payment
-
-- **What goes wrong:** Fasolya gives no refunds (SUBSCRIPTION RULE point 8, owner's decision 2026-11-25), but a card
-  owner's bank can still take a payment back (a chargeback); no policy can stop that. business_subscription rows are
-  append-only, so the business keeps the month it no longer paid for.
-- **Example:** Adam pays on 3 March; on 5 March his bank reverses the card payment; his café keeps using the cloud until
-  3 April for free.
-- **Proposed fix:** on Stripe's "dispute lost" message, the billing Edge Function adds a reversal row for that payment
-  (the receipts stay append-only), so the paid time ends early. Or leave it: chargebacks are rare and the loss is one
-  month.
-- **What it changes:** business_subscription (a reversal column or a second table), the period trigger and the
-  subscribed_until copy, one function, its attack tests.
 ## Iraqi cards declined by Stripe
 
 - **What goes wrong:** the subscription is paid only through Stripe, on the owner's account in Canada (SUBSCRIPTION

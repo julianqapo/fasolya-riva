@@ -52,7 +52,8 @@ BEGIN
   ALTER TABLE public.business_subscription DISABLE TRIGGER trg_business_subscription_immutable;
   UPDATE public.business_subscription SET starts_at = starts_at - v_shift, expire_at = expire_at - v_shift WHERE id_business = p_b;
   ALTER TABLE public.business_subscription ENABLE TRIGGER trg_business_subscription_immutable;
-  UPDATE public.business SET subscribed_until = (SELECT max(expire_at) FROM public.business_subscription WHERE id_business = p_b)
+  UPDATE public.business SET subscribed_until = (SELECT max(expire_at) FROM public.business_subscription
+                                                  WHERE id_business = p_b AND reversed_at IS NULL)
    WHERE id = p_b;
 END $$;
 CREATE FUNCTION pg_temp.pay(p_b bigint, p_ref text) RETURNS text LANGUAGE sql AS $$
@@ -314,6 +315,56 @@ SELECT is((SELECT string_agg(x, ', ' ORDER BY x) FROM unnest(ARRAY['reservation'
           NULL, 'S20 the eight blocked tables still have their subscription trigger, switched on');
 
 SELECT is(atk.drift(), '', 'S21 every cache still matches its rows');
+
+-- ---------------------------------------------------------------- S21-S26 (0121): a lost chargeback ends its month
+-- Adam's hotel (904): its paid time ran out, he pays, his bank takes the money back, Stripe closes the dispute as lost.
+-- Fails on 0114-0120, where nothing could take a paid month away.
+SELECT pg_temp.expire(904);
+SELECT is(pg_temp.pay(904, 'cb_904_a'), 'ok', 'S21 setup: Adam pays after his time ran out');
+SELECT atk.allowed(atk.staff(904, 5001), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'S21 setup: paid, the hotel opens a bill');
+SELECT pg_temp.bill_refused('SELECT public.reverse_subscription_payment(''no_such_payment'', ''dp_1'')', 'NOT_FOUND', 'S21 a payment that does not exist');
+SELECT pg_temp.bill_refused('SELECT public.reverse_subscription_payment(''cb_904_a'', ''  '')', 'INVALID_VALUE', 'S21 an empty dispute id');
+SELECT pg_temp.bill_refused('SELECT public.reverse_subscription_payment(NULL, ''dp_1'')', 'INVALID_VALUE', 'S21 no payment id');
+SELECT pg_temp.bill_refused(format('SELECT public.reverse_subscription_payment(''cb_904_a'', %L)', repeat('x', 256)), 'INVALID_VALUE', 'S21 a dispute id longer than 255');
+SELECT atk.refused(atk.owner_email(901), 'SELECT public.reverse_subscription_payment(''cb_904_a'', ''dp_1'')', '42501',
+  'S21 no login may take a paid month away (not even another business''s owner)');
+SELECT atk.refused(atk.owner(904), 'SELECT public.reverse_subscription_payment(''cb_904_a'', ''dp_1'')', '42501', 'S21 nor the business''s own owner');
+
+SELECT is(pg_temp.bill('SELECT public.reverse_subscription_payment(''cb_904_a'', ''dp_1'')'), 'ok', 'S22 allowed: the billing role records the lost chargeback');
+SELECT ok((SELECT reversed_at IS NOT NULL AND reversal_ref = 'dp_1' FROM public.business_subscription WHERE payment_ref = 'cb_904_a'),
+  'S22 the month is marked reversed, with the dispute id');
+SELECT ok((SELECT subscribed_until < now() FROM public.business WHERE id = 904), 'S22 the paid time moved back: it is over');
+SELECT atk.refused(atk.staff(904, 5001), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'SUBSCRIPTION_EXPIRED',
+  'S22 so the hotel opens no new bill until it pays again');
+SELECT reversed_at AS rev904 FROM public.business_subscription WHERE payment_ref = 'cb_904_a' \gset
+SELECT is(pg_temp.bill('SELECT public.reverse_subscription_payment(''cb_904_a'', ''dp_1'')'), 'ok', 'S23 Stripe sends the same message again');
+SELECT is((SELECT reversed_at FROM public.business_subscription WHERE payment_ref = 'cb_904_a'), :'rev904'::timestamptz, 'S23 ... and nothing changes');
+
+SELECT is(pg_temp.pay(904, 'cb_904_b'), 'ok', 'S24 Adam pays again');
+SELECT ok((SELECT starts_at = created_at FROM public.business_subscription WHERE payment_ref = 'cb_904_b'),
+  'S24 the new month starts now, inside the reversed month''s old dates');
+SELECT ok((SELECT subscribed_until > now() + interval '27 days' FROM public.business WHERE id = 904), 'S24 and the paid time is one month from now');
+SELECT atk.allowed(atk.staff(904, 5001), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'S24 the hotel works again');
+SELECT pg_temp.bill_refused('SELECT public.reverse_subscription_payment(''cb_904_b'', ''dp_1'')', 'INVALID_VALUE',
+  'S25 a dispute id already used for another payment');
+
+-- S26: the table itself, past every function (DATABASE IS THE GATE RULE)
+SELECT is(pg_temp.direct($$UPDATE public.business_subscription SET reversed_at = NULL, reversal_ref = NULL WHERE payment_ref = 'cb_904_a'$$),
+  'APPEND_ONLY', 'S26 a reversal is never undone');
+SELECT is(pg_temp.direct($$UPDATE public.business_subscription SET expire_at = expire_at + interval '1 year' WHERE payment_ref = 'cb_904_b'$$),
+  'APPEND_ONLY', 'S26 a month''s dates never change');
+SELECT is(pg_temp.direct($$UPDATE public.business_subscription SET reversed_at = now(), reversal_ref = 'dp_x', fee = 0 WHERE payment_ref = 'cb_904_b'$$),
+  'APPEND_ONLY', 'S26 a reversal that also changes the receipt');
+SELECT is(pg_temp.direct($$DELETE FROM public.business_subscription WHERE payment_ref = 'cb_904_a'$$), 'APPEND_ONLY', 'S26 a receipt is never deleted');
+SELECT is(pg_temp.direct($$UPDATE public.business_subscription SET reversed_at = now(), reversal_ref = 'dp_free' WHERE id_business = 904 AND payment_ref IS NULL$$),
+  '23514', 'S26 the free month cannot be reversed');
+SELECT is(pg_temp.direct($$UPDATE public.business_subscription SET reversed_at = now() WHERE payment_ref = 'cb_904_b'$$), '23514',
+  'S26 a reversal with no dispute id');
+SELECT is(pg_temp.direct($$UPDATE public.business_subscription SET reversed_at = now(), reversal_ref = 'dp_1' WHERE payment_ref = 'cb_904_b'$$), '23505',
+  'S26 one dispute id reverses one payment');
+-- the free month's end: its value is a real month's end, but not the latest one still standing
+SELECT is(pg_temp.direct($$UPDATE public.business SET subscribed_until = (SELECT expire_at FROM public.business_subscription WHERE id_business = 904 AND payment_ref IS NULL) WHERE id = 904$$),
+  'SUBSCRIPTION_LOCKED', 'S26 the paid time is always the end of the latest month not reversed');
 
 SELECT * FROM finish();
 ROLLBACK;

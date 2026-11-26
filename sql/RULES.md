@@ -1545,8 +1545,9 @@ after one free month. The local version (a hybrid business's shop PC) is free an
      → it starts now. A month is one calendar month: Postgres counts 31 Jan + 1 month = 28 Feb, and the next month counts
      from 28 Feb, so a business that starts on the 31st renews on the 28th from then on (it loses a few days once, then
      never again: owner's decision, simpler than keeping a renewal day). The months are append-only receipts; each
-     copies the plan and the price it was paid at, so it is also the price history (no separate history table).
-     The end of the newest month is copied to business.subscribed_until (trg_business_subscription_apply; held by
+     copies the plan and the price it was paid at, so it is also the price history (no separate history table); the
+     one change allowed is marking a paid month reversed (point 8). The end of the newest month not reversed is copied
+     to business.subscribed_until (trg_business_subscription_apply; held by
      trg_business_subscribed_until_guard), which every check reads. One payment id buys one month: the same "paid"
      message sent twice returns the first month (UNIQUE payment_ref). A payment whose amount or currency is not exactly
      the plan's price buys nothing (PAYMENT_MISMATCH).
@@ -1590,9 +1591,19 @@ after one free month. The local version (a hybrid business's shop PC) is free an
      backup to anyone who starts a switch and cancels it, then comes back to the free local version. Example: Riva used
      the free local version from March to June; to close in June she pays one month, her shop's rows reach the cloud,
      the business switches to cloud, and she closes it. The close screen says so before she starts.
-  8. NO REFUNDS (owner's decision, 2026-11-25): a paid month is never refunded, so no payment ever ends its month early.
-     Open: a chargeback (the card owner's bank takes the money back, which no policy can stop) still keeps its month
-     (pending-issues.md).
+  8. NO REFUNDS, BUT A LOST CHARGEBACK ENDS ITS MONTH (owner's decisions, 2026-11-25; 0121): a paid month is never
+     refunded. A card owner's bank can still take a payment back (a chargeback), which no policy can stop. When Stripe
+     closes that dispute as lost, the billing Edge Function calls reverse_subscription_payment: the month is marked
+     reversed (reversed_at, reversal_ref), and business.subscribed_until moves back to the end of the latest month not
+     reversed, usually already past, so the cloud takes no new orders until the business pays again; the next payment
+     starts at once (a reversed month is left out of the no-overlap rule). The same message twice reverses once; a
+     reversal is never undone; the free month cannot be reversed. The table holds all of it
+     (fn_business_subscription_reversal_only, the CHECK and UNIQUE on the reversal columns).
+     Why: Adam pays on 3 March and his bank takes it back; without this his café keeps the cloud until 3 April for free.
+     Why at "lost" and not when the dispute opens: Stripe can still decide for us; a month taken away and then given
+     back would confuse the owner.
+     Shortcut: a business that paid two months ahead and loses a chargeback on the first keeps the second (its paid
+     time does not move back); it costs at most one month, and needs a payment ahead plus a chargeback.
 
 SLUG RULE (closed decision): the database itself checks every organization_slug, not only the
 sign-up screen.
