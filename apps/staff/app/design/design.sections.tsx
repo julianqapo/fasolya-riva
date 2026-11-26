@@ -28,7 +28,7 @@ const TONE: Record<(typeof LINES)[number][2], Tone> = { done: "secondary", waiti
 
 export function Bill({ t, language }: { t: T; language: Language }) {
   return (
-    <Panel page="design" id="bill" title={t("table_5")} t={t} grow>
+    <Panel page="design" id="bill" title={t("table_5")} t={t} size={3}>
       <div className={styles.lines}>
         {LINES.map(([name, qty, status, price]) => (
           <div key={name} style={{ display: "contents" }}>

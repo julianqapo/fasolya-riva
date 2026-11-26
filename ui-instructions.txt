@@ -140,7 +140,8 @@ animation, hover effects, smooth transitions and 3D depth (section 6, Depth and 
 works well on only one size, is not finished. (CLAUDE.md section 6, THREE APPS, ONE PER SCREEN.)
 **STRICT RULE, non-negotiable, followed literally (owner, 2026-11-26): fits the screen, scrolls inside, collapses to
 focus.** On the tablet and the large screen the page fits the screen exactly and never scrolls as a whole; each part
-(list, bill, form, panel, sidebar) scrolls inside itself. Every part that can be collapsed has a collapse button: it
+(list, bill, form, panel, sidebar) has its own fixed space and scrolls inside itself; what is inside one part never
+changes the size or place of another. Every part that can be collapsed has a collapse button: it
 shrinks to its title bar (the sidebar to its icons), the other parts grow into the space, and it expands back when
 tapped again; remembered on the device, animated smoothly. Built once in the shared `Panel` and `AppShell`. The
 phone scrolls as one column, and its parts still collapse. (CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE,

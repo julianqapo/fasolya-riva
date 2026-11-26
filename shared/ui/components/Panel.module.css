@@ -1,8 +1,11 @@
 /* shared/ui/components/Panel.module.css — a page part: a card that scrolls inside itself and collapses to its title. */
-.panel { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: hidden;
+/* every part has its own share of the height (its --size, set by the page) and scrolls inside itself: what is inside
+   one part never changes the size or place of another. Only collapsing changes the shares: a collapsed part keeps its
+   title bar and the others grow into the space. Never smaller than the title bar. */
+.panel { display: flex; flex-direction: column; flex: var(--size, 1) 1 0; min-height: 62px; overflow: hidden;
   background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px;
   transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-theme) ease; }
-.grow { flex: 1 1 0; }
+.collapsed { flex: 0 0 auto; }
 @media (hover: hover) { .panel:hover { border-color: var(--border-input); } }
 .header { flex: none; display: flex; align-items: center; gap: 10px; padding-block: 12px; padding-inline: 20px 12px; min-height: 60px; }
 .title { margin: 0; flex: 1; min-width: 0; font-size: 18px; }

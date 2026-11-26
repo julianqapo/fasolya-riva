@@ -23,7 +23,9 @@
 .rail .link { justify-content: center; padding: 10px; }
 .bottom { margin-top: auto; padding-top: 16px; }
 .main { flex: 1; min-width: 0; padding: 32px 40px 40px; }
-.fit .main { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+/* the page fits the screen and never scrolls; only on a screen too short even for its parts' title bars does it scroll,
+   as a last resort, so nothing is ever cut off */
+.fit .main { height: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
 .tabletMain { padding: 24px 32px 32px; }
 .page { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
 .content { display: flex; flex-direction: column; flex: 1; min-height: 0; }

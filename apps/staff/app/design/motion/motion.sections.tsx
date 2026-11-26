@@ -20,11 +20,11 @@ type P = { t: T; language: Language; s: MotionState; touch: boolean };
 const TONE: Record<Status, Tone> = { new: "primary", waiting: "highlight", done: "secondary" };
 
 /** The bill: rows that slide in, leave, reorder; statuses that cross-fade; the total that counts. On tablet and
- *  desktop it takes the free height and its rows scroll inside it, while its buttons stay in view below them. */
+ *  desktop it has its own space and its rows scroll inside it, while its buttons stay in view below them. */
 export function Lines({ t, language, s, touch, withButtons = true }: P & { withButtons?: boolean }) {
   const money = (n: number) => formatMoney(n, "IQD", 0, language);
   return (
-    <Panel page="design/motion" id="lines" title={t("lines.title")} t={t} grow
+    <Panel page="design/motion" id="lines" title={t("lines.title")} t={t} size={3}
       actions={<span className={styles.total}>{t("total")} <AnimatedNumber value={s.total} format={money} /></span>}
       footer={withButtons && <>
         <Button variant="primary" touch={touch} onClick={s.add} data-help="add">{t("add")}</Button>

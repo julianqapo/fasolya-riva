@@ -8,7 +8,11 @@
 .fill > * { flex: none; }
 .cols { flex: 1 1 0 !important; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
 .col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
-.column { flex: 1 1 0 !important; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+/* tablet: the bill above the buttons held upright, beside them held sideways */
+.tabletCols { flex: 1 1 0 !important; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.tabletCols > * { display: contents; }
+@media (orientation: landscape) { .tabletCols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .tabletCols > * { display: flex; } }
 .card { background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px; padding: 20px; }
 @media (hover: hover) { .card:hover { border-color: var(--border-input); } }
 .muted { color: var(--text-muted); margin: 0; }

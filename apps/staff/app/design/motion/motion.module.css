@@ -2,7 +2,11 @@
 /* tablet and desktop: the page fills the screen; the bill takes the free height and its rows scroll inside it */
 .grid { flex: 1; min-height: 0; display: grid; gap: 16px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
-.column { flex: 1; }
+/* tablet: one column held upright, two side by side when held sideways */
+.tabletGrid { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.tabletGrid > * { display: contents; }
+@media (orientation: landscape) { .tabletGrid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .tabletGrid > * { display: flex; } }
 .stack { display: grid; gap: 16px; }
 .total { color: var(--text-secondary); white-space: nowrap; }
 .lines { display: grid; gap: 2px; }

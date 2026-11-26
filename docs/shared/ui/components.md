@@ -36,7 +36,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `Panel` — every part of a page: a card with its title, an optional total next to it, the content that scrolls
   inside itself, and an optional footer whose buttons stay in view. The arrow collapses it to its title bar and the
   other panels grow into the space; remembered per page and panel on the device (`fasolya:panel:<page>/<id>`).
-  `grow` panels share the free height; the others take what they need. Pages list `panelHelp` with their buttons.
+  Each panel has its own share of the height (`size`, default 1) and scrolls inside itself: what is inside one panel
+  never changes the size or place of another; only collapsing hands its space to the others. A panel never shrinks
+  below its title bar; on a screen too short even for the title bars the page scrolls as a last resort. Tablets start with the sidebar as icons. Pages list `panelHelp` with their buttons.
 - Moving between pages (`AppShell`): the active item's highlight slides to the new item; the old page fades and moves
   12px away, the new one comes in from 12px, overlapping by 50ms, mirrored in right-to-left. If the page does not
   change (offline), the old page comes back after 1.5s instead of staying faded.

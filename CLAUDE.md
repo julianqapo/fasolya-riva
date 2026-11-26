@@ -1047,8 +1047,9 @@ raises.
     version puts "Send" under the thumb and the lines in one column.
 - **FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS — strict, non-negotiable, followed literally (owner,
   2026-11-26).** On the tablet and the large screen, a page always fits the screen exactly: the page itself
-  never scrolls. Each part of it (a list, a bill, a form, a panel, the sidebar) scrolls inside itself when its
-  content is longer than its space. Every part that can be collapsed has a collapse button: collapsed, it
+  never scrolls. Each part of it (a list, a bill, a form, a panel, the sidebar) has its own fixed space and
+  scrolls inside itself when its content is longer: what is inside one part never changes the size or place
+  of another. Every part that can be collapsed has a collapse button: collapsed, it
   shrinks to its title bar (the sidebar to its icons) and the other parts grow into the space; tapped again,
   it expands back. The choice is remembered on that device. Collapsing and expanding animate smoothly. All of
   it is built once, in the shared `Panel` and `AppShell`, never per page. The phone keeps one column that

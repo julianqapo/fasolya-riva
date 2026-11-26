@@ -54,7 +54,8 @@ export function AppShell({ businessName, nav, title, t, headerActions, phoneActi
   const [menuOpen, setMenuOpen] = useState(false);
   const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
   const away = rtl ? 12 : -12;   // "back" in the reading direction
-  const [sidebar, storeSidebar] = useStored("fasolya:sidebar", "open");
+  // a tablet starts with the sidebar as icons (its screen is narrow), a computer with it open; the user's choice wins
+  const [sidebar, storeSidebar] = useStored("fasolya:sidebar", layout === "tablet" ? "closed" : "open");
   const router = useRouter();
   const pathname = usePathname();
   const [leaving, setLeaving] = useState(false);
