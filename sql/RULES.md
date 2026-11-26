@@ -236,13 +236,14 @@ WRITE-FLOW RULE:
     1. Every table that belongs to a business has an id_business column. The ONE list of
        tables without one (scripts/check-consistency.py reads the next line and refuses any
        other sql/tables/ file that has no id_business column):
-         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription, login_attempt, subscription_plan
+         NO ID_BUSINESS: business_type, access_list, business, customer, customer_contact, customer_location, customer_block, schema_migration, customer_push_subscription, login_attempt, subscription_plan, country, city
        business_type and access_list are fixed lists shared by every business; Business is
        the business itself; the four customer tables belong to the customer's own account,
        not to a business; schema_migration is the server's own list of migrations it ran;
        customer_push_subscription belongs to the customer's account; login_attempt is saved
        before anyone is logged in, often for a link name no business has, and the address
-       limit counts tries against every business together (LOGIN TRY LIMIT RULE).
+       limit counts tries against every business together (LOGIN TRY LIMIT RULE). country and city are
+       fixed lists shared by every business and customer (CITY LIST RULE).
     2. Every link between two business tables is a two-column foreign key:
        (id_business, id_<table>) REFERENCES <table>(id_business, id). The database itself then
        refuses a row of business A that points to a row of business B, even when a function
@@ -1612,6 +1613,20 @@ fn_business_today(p_id_business bigint) RETURNS date
   SELECT (now() AT TIME ZONE timezone)::date FROM Business WHERE id = p_id_business;
   -- Every rule that means "today for this business" uses this, never
   -- CURRENT_DATE (see Business.timezone for why).
+
+CITY LIST RULE (closed decision, owner, 2026-11-25; 0116): a business's location and a customer's delivery address pick
+their city from one fixed list, never typed text.
+  - Two read-only tables, cloud only: country (Iraq, Saudi Arabia, Canada) and city (every town of at least 1,000 people
+    and every province or district seat in those countries), each with its name in en, ar, syr and ku where known, its
+    province, and its map point. The city gives the country.
+  - Built from GeoNames (geonames.org, CC BY 4.0). The license asks for credit: the customer app and the staff app show
+    "City data: GeoNames" on their About page.
+  - A name missing in the user's language shows the English one. GeoNames has almost no Syriac names; they are added by
+    a migration, checked by a Syriac speaker (pending-issues.md).
+  - A missing town or a new country is added only by a numbered migration (SQL FIRST RULE); no login and no function
+    writes these tables. The ids are GeoNames' own, so a later import keeps every saved city pointing to the same town.
+  Why: one city is written many ways ("Erbil", "Hawler", "أربيل", "ھەولێر"). With typed text, a customer searching
+  "Erbil" never finds a shop whose owner typed "أربيل", and "near me" has no map point to measure from.
 
 TIME RULE (closed decision):
   - Every time field in this document (created_at, updated_at, changed_at, booked_for,

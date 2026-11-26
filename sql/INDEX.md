@@ -93,6 +93,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        - subscription_plan, business_subscription   (what a business pays for the cloud and the
                               months it paid; the payment provider talks only to the cloud,
                               and the local version is free: SUBSCRIPTION RULE)
+       - country, city       (the fixed lists a business location and a customer address pick
+                              from; search runs only on the cloud: CITY LIST RULE)
 
   4. LOCAL ONLY — created only on the local server:
        - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
@@ -233,6 +235,8 @@ says which ones it uses.
 - [customer_push_subscription](tables/customer_push_subscription.sql) — where to send push notifications to customer devices
 - [subscription_plan](tables/subscription_plan.sql) — the plans a business can pay for on the cloud and their monthly price (regular: 15 USD); read only, changed only by a migration (SUBSCRIPTION RULE)
 - [business_subscription](tables/business_subscription.sql) — one row per month a business may use the cloud: the free month, then one per payment; append-only receipts and price history (SUBSCRIPTION RULE)
+- [country](tables/country.sql) — the fixed list of countries (Iraq, Saudi Arabia, Canada), names in 4 languages; read only (CITY LIST RULE)
+- [city](tables/city.sql) — the fixed list of towns in those countries, names in 4 languages, province and map point; read only (CITY LIST RULE)
 
 ### Local only
 
@@ -621,3 +625,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0113_subscription_gate](migrations/0113_subscription_gate.sql) — both: business.subscribed_until, fn_require_subscription and the triggers on reservation, booking, supplier, invoice and product (SUBSCRIPTION RULE)
 - [0114_subscriptions](migrations/0114_subscriptions.sql) — cloud: subscription_plan (placeholder price, replaced by 0115), business_subscription, record_subscription_payment, the free month at sign-up and for every existing business, the triggers on app orders, joins and chat requests; unpaid sync pushes and approvals refused (SUBSCRIPTION RULE)
 - [0115_subscription_price](migrations/0115_subscription_price.sql) — cloud: the plan 'regular' costs 15 US dollars a month (fee 1500 cents), the owner's real price (SUBSCRIPTION RULE)
+- [0116_country_city_list](migrations/0116_country_city_list.sql) — cloud: the country and city lists (Iraq, Saudi Arabia, Canada; 1,996 towns) from GeoNames, read by every signed-in login (CITY LIST RULE)
