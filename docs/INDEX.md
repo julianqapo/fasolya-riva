@@ -9,13 +9,43 @@ Groups: `(shared)` for every business type, or `(restaurant)`, `(hotel)`, `(clin
 
 ## Staff app pages (`apps/staff/`)
 
-_None yet._ Add one line per page, under its group:
+_None built yet._ Add one line per page, under its group, when it is built:
 `- [Page name](staff/(<group>)/<page>/README.md) — what it is for`
+
+**Planned: the restaurant (owner's list, 2026-11-26; the restaurant is built first, CLAUDE.md Build order).**
+Each line becomes a link to its README when the page is built.
+- `login/` — username and password (outside the groups: every type logs in the same way)
+- `(restaurant)/floor/` — all tables; tap one to open or continue its bill; takeaway and delivery
+- `(restaurant)/bill/` — add items and send them, cancel an item, discount, payment in any currency, close, put on debt
+- `(restaurant)/kitchen/` — the items to cook; tap "Done"
+- `(restaurant)/bookings/` — reserve a table for a time
+- `(shared)/online-orders/` — approve or reject app orders, delivery status
+- `(shared)/menu/` — sections, products, prices, photos, shortcuts
+- `(shared)/inventory/` — stock and batches, damage, write-off, expiry
+- `(shared)/suppliers/` — suppliers and invoices: receive stock, pay suppliers
+- `(shared)/expenses/` — expenses and the cash drawer: money in and out
+- `(shared)/customers/` — customers and debts: who owes what, confirmed or denied
+- `(shared)/corrections/` — refund, returned items, fix a wrong payment, write off a debt
+- `(shared)/reports/` — daily and monthly
+- `(shared)/staff/` — staff and their permissions
+- `(shared)/printers/` — which printer prints which menu section
+- `(shared)/settings/` — currencies and rates, business location, theme, subscription and Pay, local server, mode, closing
 
 ## Customer app pages (`apps/customer/`)
 
-_None yet._ Add one line per page, under its group:
+_None built yet._ Add one line per page, under its group, when it is built:
 `- [Page name](customer/[slug]/(<group>)/<page>/README.md) — what it is for`
+
+**Planned: the restaurant (owner's list, 2026-11-26).** The top-level pages use only names already on the reserved
+list (sql/RULES.md: SLUG RULE: login, account, orders), so no business link can hide them.
+- `page.tsx` (go.fasolya.com) — login and install; signed in: search, favourites, near me
+- `login/` — sign in
+- `orders/` — my orders: status, "ready", cancel
+- `account/` — profile: name, phones, addresses, theme, delete account; `account/debts/` — confirm or deny a debt
+- `[slug]/(restaurant)/menu/` — the restaurant's page and menu, open before signing in
+- `[slug]/(restaurant)/cart/` — cart and checkout: at the table, takeaway or delivery
+- `[slug]/(restaurant)/my-bill/` — my bill at the table, after scanning its QR code
+- `[slug]/(restaurant)/people/` — people here: gift wishes and chat
 
 ## Website pages (`apps/website/`)
 
