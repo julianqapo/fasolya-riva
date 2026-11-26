@@ -57,6 +57,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `Skeleton` and `Loading` — solid pulsing placeholders the shape of what is coming, then the content fades in.
 - `Tilt` — 3D depth for a card or tile (CLAUDE.md section 6, THREE APPS, ONE PER SCREEN): it tilts toward the mouse
   (at most 4 degrees) and sinks back a little when pressed, by mouse or finger; transforms only, never a shadow.
+- Clear headers (CLAUDE.md section 6, CLEAR HEADERS): `AppShell` takes a required `subtitle` and draws the page's
+  header band (the open menu item's icon, title, subtitle, help); `Modal` takes a required `icon` and `context` (and
+  `tone="danger"`, `back`) and draws its header band and footer band; `Panel` draws a line under an open part's title.
 - `Modal` — every modal, sheet and confirm dialog. Opening: a point of light at the button that opened it, a line,
   then the card; content fades in. Closing: the content fades in 0.1s and the card collapses in 0.3s; the moment
   closing starts, the modal stops catching taps and gives back focus and scrolling (a waiter taps again at once).

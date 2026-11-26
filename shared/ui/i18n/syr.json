@@ -30,5 +30,8 @@
   "error.UNKNOWN": "ܡܕܡ ܠܐ ܦܠܚ. ܢܣܝ ܬܘܒ.",
   "error.NO_PERMISSION": "ܠܝܬ ܠܟ ܦܣܩܐ ܠܗܕܐ. ܫܐܠ ܠܡܪܐ.",
   "error.SUBSCRIPTION_EXPIRED": "ܙܒܢܐ ܦܪܝܥܐ ܕܥܒܕܐ ܫܠܡ. ܡܪܐ ܡܨܐ ܦܪܥ ܒܛܘܝܒ̈ܐ.",
-  "error.STAFF_INACTIVE": "ܚܘܫܒܢܟ ܡܛܦܝܐ. ܫܐܠ ܠܡܪܐ."
+  "error.STAFF_INACTIVE": "ܚܘܫܒܢܟ ܡܛܦܝܐ. ܫܐܠ ܠܡܪܐ.",
+  "back": "ܗܦܘܟ",
+  "menu.context": "ܙܠ ܠܦܐܬܐ ܐܚܪܬܐ، ܐܘ ܫܚܠܦ ܚܙܘܐ",
+  "help.context": "ܐܝܟܢ ܦܠܚ ܗܢܐ ܦܐܬܐ. ܩܪܝܢܐ ܠܐ ܡܫܚܠܦ ܡܕܡ."
 }

@@ -173,6 +173,12 @@ COLLAPSES TO FOCUS.)
   reach. Why both: the top bar keeps the MacBook look; a waiter holding the phone in one hand still reaches "Send"
   with the thumb.
 
+**STRICT RULE, non-negotiable, followed literally (owner, 2026-11-26): clear headers.** Every page and window has a
+header band set off by tone and a line. Page: its icon, title, one line saying what it is for, and help. Window: an
+icon for its kind (red for something that cannot be undone), title, one line saying where you are, Back when it was
+opened from another window, Close; its buttons in a footer band. Panel: its title bar over a line. The page subtitle
+and the window icon and context are required props. (CLAUDE.md section 6, CLEAR HEADERS.)
+
 ## 3. Shared component system
 - One shared library used by every page: Button, IconButton, Input, Select, Table, Card, Modal, Sheet, Toast, Tabs,
   Badge, Pill, StatusDot, MonogramBadge, EmptyState, HelpButton, Tooltip, AppShell (the sidebar or top bar), and

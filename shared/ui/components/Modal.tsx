@@ -4,21 +4,30 @@
 // blooms into the card; the content fades in. Closing plays it back, faster. On phones it is a sheet from the bottom
 // edge. A modal opened from a modal sits on top; the one under it moves back. Escape, focus trap, scroll lock.
 // Reduced motion: a plain 120ms fade. (ui-instructions.txt section 5; timings from motion.ts.)
+// Every window has a clear header band (CLAUDE.md section 6, CLEAR HEADERS): an icon for what kind of window it is, the
+// title, one line saying where you are, Back when it was opened from another window, and Close. icon and context are
+// required, so a window without them does not compile.
 import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m, useIsPresent } from "motion/react";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, type LucideIcon } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { modalStack } from "./modal-stack.ts";
 import { duration, easing } from "../motion.ts";
 import { useLayoutClass } from "../useLayoutClass.ts";
 import { useReduceMotion } from "../reduce-motion.tsx";
+import { useLanguage } from "../language.tsx";
+import { LANGUAGES } from "../i18n.ts";
 import styles from "./Modal.module.css";
 
 type Props = {
   open: boolean;
   onClose: () => void;
   title: string;
+  icon: LucideIcon;                // what kind of window: help, warning, an order…
+  context: string;                 // where you are: the page, or the window this one was opened from
+  tone?: "accent" | "danger";      // danger: the window leads to something that cannot be undone
+  back?: { label: string; onBack: () => void };   // opened from another window: goes back to it
   closeLabel: string;              // the translated "Close" (views pass t("close"))
   origin?: DOMRect | null;         // the button that opened it: where the point of light appears
   footer?: ReactNode;
@@ -34,7 +43,8 @@ export function Modal(props: Props) {
   return mounted ? createPortal(<AnimatePresence>{props.open && <ModalLayer {...props} />}</AnimatePresence>, document.body) : null;
 }
 
-function ModalLayer({ onClose, title, closeLabel, origin, footer, children }: Props) {
+function ModalLayer({ onClose, title, icon, context, tone = "accent", back, closeLabel, origin, footer, children }: Props) {
+  const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
   const id = useId();
   const cardRef = useRef<HTMLDivElement>(null);
   const reduce = useReduceMotion();
@@ -112,7 +122,16 @@ function ModalLayer({ onClose, title, closeLabel, origin, footer, children }: Pr
         variants={{ hidden: {}, shown: { transition: { delayChildren: reduce ? 0 : phone ? 0.12 : open + 0.08, staggerChildren: 0.04 } } }}
       >
         <Part reduce={reduce} className={styles.header}>
-          <h2 id={`${id}-title`} className={styles.title}>{title}</h2>
+          {back && (
+            <button type="button" className={styles.back} onClick={back.onBack}>
+              <Icon icon={rtl ? ChevronRight : ChevronLeft} />{back.label}
+            </button>
+          )}
+          <span className={[styles.badge, tone === "danger" && styles.badgeDanger].filter(Boolean).join(" ")}><Icon icon={icon} /></span>
+          <div className={styles.heading}>
+            <h2 id={`${id}-title`} className={styles.title}>{title}</h2>
+            <p className={styles.context}>{context}</p>
+          </div>
           <button type="button" className={styles.close} onClick={onClose} aria-label={closeLabel}><Icon icon={X} /></button>
         </Part>
         <Part reduce={reduce} className={styles.body}>{children}</Part>

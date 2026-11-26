@@ -12,7 +12,7 @@ import styles from "./motion.module.css";
 export function MotionPhone({ t, language, rtl, s }: ViewProps) {
   const p = { t, language, s, touch: true };
   return (
-    <AppShell businessName="Riva Restaurant" nav={designNav(t, "motion")} title={t("title")} t={t}
+    <AppShell businessName="Riva Restaurant" nav={designNav(t, "motion")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={motionHelp} t={t} rtl={rtl} />}
       phoneActions={<>
         <Button touch onClick={s.sort} data-help="sort">{t("sort")}</Button>

@@ -12,7 +12,7 @@ import styles from "./motion.module.css";
 export function MotionTablet({ t, language, rtl, s }: ViewProps) {
   const p = { t, language, s, touch: true };
   return (
-    <AppShell businessName="Riva Restaurant" nav={designNav(t, "motion")} title={t("title")} t={t}
+    <AppShell businessName="Riva Restaurant" nav={designNav(t, "motion")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={motionHelp} t={t} rtl={rtl} />}>
       <div className={styles.tabletGrid}>
         <div className={styles.col}><Lines {...p} /></div>

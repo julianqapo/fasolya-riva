@@ -1058,6 +1058,20 @@ raises.
     in a rush, and a waiter loses their place. Example: on the bill screen, the menu list scrolls in its own
     panel while the bill and "Send" stay in view; collapsing the sidebar and the table's details gives the
     menu the whole screen.
+- **CLEAR HEADERS — strict, non-negotiable, followed literally (owner, 2026-11-26).** Nothing on screen may
+  leave a user wondering what they are looking at, where they are, or how to go back. Every page and every window
+  has a clear header band, set apart from its content by tone and a line:
+  - a page: its icon (the same as in the menu), its title, and one short line saying what the page is for, then
+    its help button; on the phone the top bar shows the title with that line under it;
+  - a window (modal or sheet): an icon for what kind of window it is (help, a warning, an order…), with a red one
+    when it leads to something that cannot be undone, its title, one line saying where you are (the page, or the
+    window it was opened from), Back when it was opened from another window, and Close; its buttons sit in a
+    footer band of their own;
+  - a part of a page (Panel): its title bar, set off from its content by a line.
+  It is built once in the shared `AppShell`, `Modal` and `Panel`, and the page's subtitle and the window's icon and
+  context are required props: a page or window without them does not compile.
+  - Why: a title alone in plain text does not look like a header. Example: a waiter taps "?" and then "Approve"; a
+    window titled only "Approve" opens, and they cannot tell whether they approved something or are reading help.
 - The three layouts:
   - **Desktop:** the two-column MacBook shell: a sidebar (monogram badge, navigation, the Appearance
     card with the themes) and the main canvas; dense tables, hover states, keyboard shortcuts.
@@ -1301,6 +1315,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Services used only through interfaces + `useServices()`.
 - [ ] Desktop, tablet and phone views all updated and checked; LTR and RTL both work. Each is designed
       for its own device (THREE APPS, ONE PER SCREEN), with animation, hover, smooth transitions and 3D depth.
+- [ ] Every page, window and part has its clear header: icon, title, what it is or where you are, Back for a
+      window opened from a window (CLEAR HEADERS).
 - [ ] On tablet and desktop the page fits the screen with no page scroll; each part scrolls inside itself, and
       every part that can collapse does (FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
 - [ ] Every button has a help entry; help text and all strings exist in en, ar, syr, ku.

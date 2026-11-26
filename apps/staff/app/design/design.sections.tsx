@@ -1,5 +1,6 @@
 // apps/staff/app/design/design.sections.tsx — the design page's parts, drawn the same way in every layout; each view
 // file arranges them for its screen. Props in, callbacks out; no data access.
+import { Receipt, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { Input } from "@fasolya/ui/components/Input";
@@ -60,14 +61,16 @@ export function Actions({ t, s, touch }: { t: T; s: DesignState; touch: boolean 
 export function Modals({ t, s }: { t: T; s: DesignState }) {
   return (
     <>
-      <Modal open={s.modal !== null} onClose={s.closeModal} title={t("modal.title")} closeLabel={t("close")} origin={s.modal?.from}
+      <Modal open={s.modal !== null} onClose={s.closeModal} title={t("modal.title")} icon={Receipt} context={t("title")}
+        closeLabel={t("close")} origin={s.modal?.from}
         footer={<>
           <Button onClick={s.closeModal} data-help="close-modal">{t("close")}</Button>
           <Button variant="primary" data-help="open-sub-modal" onClick={(e) => s.openSubModal(e.currentTarget.getBoundingClientRect())}>{t("open_sub_modal")}</Button>
         </>}>
         <p>{t("modal.text")}</p>
       </Modal>
-      <Modal open={s.subModal !== null} onClose={s.closeSubModal} title={t("sub.title")} closeLabel={t("close")} origin={s.subModal?.from}
+      <Modal open={s.subModal !== null} onClose={s.closeSubModal} title={t("sub.title")} icon={TriangleAlert} tone="danger"
+        context={t("modal.title")} back={{ label: t("back"), onBack: s.closeSubModal }} closeLabel={t("close")} origin={s.subModal?.from}
         footer={<Button variant="primary" onClick={s.closeSubModal} data-help="close-modal">{t("close")}</Button>}>
         <p>{t("sub.text")}</p>
       </Modal>

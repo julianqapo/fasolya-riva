@@ -30,5 +30,8 @@
   "error.UNKNOWN": "Something went wrong. Try again.",
   "error.NO_PERMISSION": "You do not have permission for this. Ask the owner.",
   "error.SUBSCRIPTION_EXPIRED": "The business's paid time has ended. The owner can pay in Settings.",
-  "error.STAFF_INACTIVE": "Your account is switched off. Ask the owner."
+  "error.STAFF_INACTIVE": "Your account is switched off. Ask the owner.",
+  "back": "Back",
+  "menu.context": "Go to another page, or change the look",
+  "help.context": "How this page works. Reading it changes nothing."
 }

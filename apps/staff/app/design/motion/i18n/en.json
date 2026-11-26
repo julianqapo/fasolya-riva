@@ -55,5 +55,6 @@
   "help.message.summary": "Shows a short message.",
   "help.message.step.1": "It closes by itself after 4 seconds, or tap it to close it.",
   "help.reload.summary": "Loads the numbers again.",
-  "help.reload.step.1": "Tap it: grey shapes show until the numbers are back."
+  "help.reload.step.1": "Tap it: grey shapes show until the numbers are back.",
+  "subtitle": "See how the app moves when things change"
 }

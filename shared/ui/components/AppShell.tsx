@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, typ
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { m } from "motion/react";
-import { Menu, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon } from "lucide-react";
+import { Menu, LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
 import { MonogramBadge } from "./MonogramBadge.tsx";
@@ -32,6 +32,7 @@ type Props = {
   businessName: string;
   nav: NavItem[];
   title: string;              // the page's title (phone top bar, page header)
+  subtitle: string;           // one line: what the page is for (CLEAR HEADERS), under the title
   t: (key: string) => string;
   headerActions?: ReactNode;  // e.g. the HelpButton: same place on every page
   phoneActions?: ReactNode;   // the page's main actions, at the bottom on phones
@@ -44,10 +45,11 @@ const portraitStore = {
   get: () => window.innerHeight > window.innerWidth,
 };
 
-export function AppShell({ businessName, nav, title, t, headerActions, phoneActions, width = "full", children }: Props) {
+export function AppShell({ businessName, nav, title, subtitle, t, headerActions, phoneActions, width = "full", children }: Props) {
   const layout = useLayoutClass();
   const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const pageIcon = nav.find((n) => n.active)?.icon ?? LayoutGrid;
   const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
   const away = rtl ? 12 : -12;   // "back" in the reading direction
   // a tablet starts with the sidebar as icons (its screen is narrow), a computer with it open; the user's choice wins
@@ -81,7 +83,8 @@ export function AppShell({ businessName, nav, title, t, headerActions, phoneActi
     </nav>
   );
   const menu = (
-    <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={businessName} closeLabel={t("close")}>
+    <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={businessName} icon={Menu} context={t("menu.context")}
+      closeLabel={t("close")}>
       {links(false)}
       <div className={styles.bottom}><AppearanceCard t={t} /></div>
     </Modal>
@@ -92,7 +95,15 @@ export function AppShell({ businessName, nav, title, t, headerActions, phoneActi
       animate={leaving ? { opacity: 0, x: away, transition: { duration: duration.fast / 1000, ease: easing.in } }
         : { opacity: 1, x: 0, transition: { duration: duration.base / 1000, ease: easing.out } }}>
       {layout !== "phone" && (
-        <div className={styles.pageHeader}><h1 className={styles.pageTitle}>{title}</h1>{headerActions}</div>
+        // the page's header band: its icon (the same as in the menu), its title, what it is for, and its help
+        <header className={styles.pageHeader}>
+          <span className={styles.pageIcon}><Icon icon={pageIcon} /></span>
+          <div className={styles.pageHeading}>
+            <h1 className={styles.pageTitle}>{title}</h1>
+            <p className={styles.pageSubtitle}>{subtitle}</p>
+          </div>
+          {headerActions}
+        </header>
       )}
       <div className={styles.content}>{children}</div>
     </m.div>
@@ -103,7 +114,10 @@ export function AppShell({ businessName, nav, title, t, headerActions, phoneActi
       <div className={`${styles.shell} ${styles.phone}`}>
         <header className={styles.topbar}>
           <MonogramBadge name={businessName} />
-          <h1 className={styles.topbarTitle}>{title}</h1>
+          <div className={styles.topbarHeading}>
+            <h1 className={styles.topbarTitle}>{title}</h1>
+            <p className={styles.topbarSubtitle}>{subtitle}</p>
+          </div>
           {headerActions}
           <button type="button" className={styles.iconButton} aria-label={t("menu")} aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}><Icon icon={Menu} /></button>

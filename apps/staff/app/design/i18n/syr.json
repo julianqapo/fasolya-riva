@@ -43,5 +43,6 @@
   "help.delete.warning": "ܒܬܘܟܠܐ ܫܪܝܪܐ ܗܢܐ ܠܐ ܗܦܟ.",
   "actions.title": "ܢܣܝ ܩܘܦ̈ܐ",
   "help.close_modal.summary": "ܚܪܡ ܟܘܬܐ ܘܗܦܟ.",
-  "help.close_modal.step.1": "Escape ܐܘ ܕܘܫܐ ܠܒܪ ܡܢ ܟܘܬܐ ܥܒܕ ܗܕܐ."
+  "help.close_modal.step.1": "Escape ܐܘ ܕܘܫܐ ܠܒܪ ܡܢ ܟܘܬܐ ܥܒܕ ܗܕܐ.",
+  "subtitle": "ܒܨܝ ܚܙܘܐ ܕܬܘܟܠܐ: ܓܘܢ̈ܐ، ܩܘܦ̈ܐ، ܟܘ̈ܐ ܘܥܘܕܪܢܐ"
 }

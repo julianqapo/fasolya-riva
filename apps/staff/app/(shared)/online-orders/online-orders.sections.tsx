@@ -34,6 +34,8 @@ function TimeLeft({ t, s, o }: { t: T; s: OnlineOrdersState; o: WaitingOrder }) 
 }
 
 /** The waiting orders, oldest first. Tapping one opens it. */
+export const typeIcon = (type: OrderType) => TYPE_ICON[type];
+
 export function OrderList({ t, language, s, current }: P & { current: string | null }) {
   const m = money(s, language);
   return (
@@ -166,7 +168,7 @@ export function RejectModal({ t, s, touch }: Omit<P, "language">) {
   const o = s.orders.find((x) => x.orderGroup === s.rejecting?.group);
   return (
     <Modal open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: o?.customerName ?? "" })}
-      closeLabel={t("close")} origin={s.rejecting?.from}
+      icon={TriangleAlert} tone="danger" context={t("title")} closeLabel={t("close")} origin={s.rejecting?.from}
       footer={<>
         <Button touch={touch} onClick={s.closeReject} data-help="reject-cancel">{t("cancel")}</Button>
         <Button variant="danger" touch={touch} loading={s.busy === s.rejecting?.group} disabled={!s.rejectReason.trim()}

@@ -31,8 +31,8 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
         <Icon icon={CircleHelp} />
       </m.button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={t(help.title)} closeLabel={t("close")}
-        origin={ref.current?.getBoundingClientRect()}>
+      <Modal open={open} onClose={() => setOpen(false)} title={t(help.title)} icon={CircleHelp} context={t("help.context")}
+        closeLabel={t("close")} origin={ref.current?.getBoundingClientRect()}>
         <div className={styles.section}><p>{t(help.purpose)}</p></div>
         <Section title={t("help.can_do")} items={help.canDo.map(t)} />
         <Section title={t("help.how")} items={help.steps.map(t)} ordered />
@@ -51,7 +51,8 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
         </div>
       </Modal>
 
-      <Modal open={entry !== null} onClose={() => setEntry(null)} title={entry ? t(entry.e.title) : ""} closeLabel={t("close")}
+      <Modal open={entry !== null} onClose={() => setEntry(null)} title={entry ? t(entry.e.title) : ""} icon={CircleHelp}
+        context={t(help.title)} back={{ label: t("back"), onBack: () => setEntry(null) }} closeLabel={t("close")}
         origin={entry?.from}>
         {entry && (
           <>

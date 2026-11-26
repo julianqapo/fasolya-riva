@@ -78,5 +78,7 @@
   "help.retry.step.1": "Check the internet, then tap it.",
   "call": "Call {phone}",
   "help.reject_cancel.summary": "Closes the window without rejecting. What you typed stays.",
-  "help.reject_cancel.step.1": "The order stays waiting."
+  "help.reject_cancel.step.1": "The order stays waiting.",
+  "subtitle": "Answer the orders customers send from the app",
+  "sheet.context": "Online order, {type}"
 }

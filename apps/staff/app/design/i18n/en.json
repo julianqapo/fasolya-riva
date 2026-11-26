@@ -43,5 +43,6 @@
   "help.delete.warning": "In the real app this cannot be undone.",
   "actions.title": "Try the buttons",
   "help.close_modal.summary": "Closes the window and goes back.",
-  "help.close_modal.step.1": "Escape or a tap outside the window does the same."
+  "help.close_modal.step.1": "Escape or a tap outside the window does the same.",
+  "subtitle": "Check the app's look: themes, buttons, windows and help"
 }

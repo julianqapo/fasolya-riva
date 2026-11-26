@@ -78,5 +78,7 @@
   "help.retry.step.1": "تحقق من الإنترنت، ثم اضغطه.",
   "call": "اتصل بـ {phone}",
   "help.reject_cancel.summary": "يغلق النافذة دون رفض. يبقى ما كتبته.",
-  "help.reject_cancel.step.1": "يبقى الطلب بالانتظار."
+  "help.reject_cancel.step.1": "يبقى الطلب بالانتظار.",
+  "subtitle": "أجب على الطلبات التي يرسلها الزبائن من التطبيق",
+  "sheet.context": "طلب من التطبيق، {type}"
 }

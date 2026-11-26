@@ -10,7 +10,7 @@ import styles from "./design.module.css";
 
 export function DesignTablet({ t, language, rtl, s }: ViewProps) {
   return (
-    <AppShell businessName="Riva Restaurant" nav={designNav(t, "design")} title={t("title")} t={t}
+    <AppShell businessName="Riva Restaurant" nav={designNav(t, "design")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={designHelp} t={t} rtl={rtl} />}>
       <div className={styles.fill}>
         <Stats t={t} language={language} columns={2} />

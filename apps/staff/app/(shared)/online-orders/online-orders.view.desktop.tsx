@@ -11,7 +11,7 @@ import styles from "./online-orders.module.css";
 
 export function OnlineOrdersDesktop({ t, language, rtl, s }: ViewProps) {
   return (
-    <AppShell businessName="Riva Restaurant" nav={staffNav(t, "/online-orders/")} title={t("title")} t={t}
+    <AppShell businessName="Riva Restaurant" nav={staffNav(t, "/online-orders/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={onlineOrdersHelp} t={t} rtl={rtl} />}>
       <div className={styles.split}>
         <div className={styles.col}><OrderList t={t} language={language} s={s} touch={false} current={currentGroup(s)} /></div>

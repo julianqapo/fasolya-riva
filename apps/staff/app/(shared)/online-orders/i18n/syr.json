@@ -78,5 +78,7 @@
   "help.retry.step.1": "ܒܨܝ ܐܝܢܬܪܢܝܬ، ܘܒܬܪܟܢ ܕܘܫ ܥܠܘܗܝ.",
   "call": "ܩܪܝ ܠ{phone}",
   "help.reject_cancel.summary": "ܚܪܡ ܟܘܬܐ ܕܠܐ ܣܠܝܐ. ܡܐ ܕܟܬܒܬ ܦܐܫ.",
-  "help.reject_cancel.step.1": "ܦܘܩܕܢܐ ܦܐܫ ܡܣܟܐ."
+  "help.reject_cancel.step.1": "ܦܘܩܕܢܐ ܦܐܫ ܡܣܟܐ.",
+  "subtitle": "ܦܢܝ ܠܦܘܩܕ̈ܢܐ ܕܙܒܘܢ̈ܐ ܫܕܪܝܢ ܡܢ ܬܘܟܠܐ",
+  "sheet.context": "ܦܘܩܕܢܐ ܡܢ ܬܘܟܠܐ، {type}"
 }

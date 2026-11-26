@@ -11,7 +11,7 @@ import styles from "./motion.module.css";
 export function MotionDesktop({ t, language, rtl, s }: ViewProps) {
   const p = { t, language, s, touch: false };
   return (
-    <AppShell businessName="Riva Restaurant" nav={designNav(t, "motion")} title={t("title")} t={t}
+    <AppShell businessName="Riva Restaurant" nav={designNav(t, "motion")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={motionHelp} t={t} rtl={rtl} />}>
       <div className={styles.grid}>
         <div className={styles.col}><Lines {...p} /></div>
