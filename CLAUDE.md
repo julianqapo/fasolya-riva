@@ -693,7 +693,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
    needs internet, so during an outage (exactly when hybrid matters) tablets could not find the
    server. Answering locally also avoids routers that block public names pointing to local
    addresses (DNS rebinding protection).
-6. **Router, set once during install** (by the installer, never on each tablet):
+6. **Router, set once during install** (by the installer, never on each tablet; under review, the owner does not
+   want the router touched: pending-issues.md, Finding the shop PC during a long internet outage):
    - a fixed LAN IP for the local server (DHCP reservation), so the router's DNS setting below
      always points to it;
    - DNS servers handed to devices: first the local server, second a public DNS (e.g.

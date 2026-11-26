@@ -40,6 +40,22 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** send_order and a new migration (both servers), one attack test (a send whose 3rd item has
   a long note points to item 3), one line in the SEND ORDER RULE. No table change.
 
+## Finding the shop PC during a long internet outage (hybrid, owner: later, 2026-11-25)
+
+- **What goes wrong:** tablets find the shop PC by its name (`<organization_slug>.local.fasolya.com`), which they look up
+  on the internet. During a long outage they cannot look it up, so they lose the shop PC although it is on the same
+  network. A short outage is fine (tablets remember the answer for a while). Cloud businesses are not affected.
+- **Example:** Riva's internet drops on Friday night for 3 hours; her tablets show "server offline" and nobody can take
+  orders, although the shop PC is running.
+- **Today's design:** CLAUDE.md section 2, Local address and HTTPS, step 6: the router is set once (a fixed address for
+  the PC, and the PC as the network's name server). The owner does not want anyone to touch the router.
+- **Options to choose from:** (a) the shop PC makes its own staff Wi-Fi ("Riva POS") and answers the name itself; solid
+  on the Linux mini-PC, unproven on Windows, about one room of range; (b) a small Wi-Fi box we set up before shipping;
+  (c) an emergency address: during an outage the app opens `http://<PC address>` in the browser; no setup, but staff log
+  in again and passwords travel without the padlock over the shop's Wi-Fi.
+- **What it changes:** CLAUDE.md section 2 (Local address and HTTPS) and the installer; option (c) also the shared app
+  shell and the local server. No database change.
+
 ## Syriac city names
 
 - **What goes wrong:** the city list (CITY LIST RULE, 0116) comes from GeoNames, which has a Syriac name for only one
