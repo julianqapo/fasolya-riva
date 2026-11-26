@@ -17,7 +17,10 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   declines it. Her cloud stops taking online orders and new bills, and nothing offers her another way to pay.
 - **Proposed fix:** a second way to pay, e.g. a local payment service, or a payment the owner of Fasolya records after a
   bank transfer. Each goes through record_subscription_payment like Stripe, with its own payment reference, so one
-  payment still adds exactly one month. To settle first: which local service, and who may record a manual payment.
+  payment still adds exactly one month.
+- **Why it waits (owner, 2026-11-25):** launch with Stripe only and see how many Iraqi cards are really declined. The
+  owner has people in Iraq who will collect payments by hand; when that starts, a payment they collected is recorded
+  the same way (one payment = one month). To settle then: who may record such a payment, and how it is proven.
 - **What it changes:** the billing Edge Function (or a second one), possibly a second database role allowed to call
   record_subscription_payment, its attack tests, and the SUBSCRIPTION RULE. Saudi and Canadian cards are not affected.
 
