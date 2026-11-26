@@ -1590,7 +1590,9 @@ after one free month. The local version (a hybrid business's shop PC) is free an
      backup to anyone who starts a switch and cancels it, then comes back to the free local version. Example: Riva used
      the free local version from March to June; to close in June she pays one month, her shop's rows reach the cloud,
      the business switches to cloud, and she closes it. The close screen says so before she starts.
-  Open: a refunded payment cannot end its month yet (pending-issues.md).
+  8. NO REFUNDS (owner's decision, 2026-11-25): a paid month is never refunded, so no payment ever ends its month early.
+     Open: a chargeback (the card owner's bank takes the money back, which no policy can stop) still keeps its month
+     (pending-issues.md).
 
 SLUG RULE (closed decision): the database itself checks every organization_slug, not only the
 sign-up screen.

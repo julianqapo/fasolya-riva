@@ -48,8 +48,8 @@
 --   CHECK expire_at > starts_at.
 --   EXCLUDE no two months of one business overlap (btree_gist): the months follow one another; with an overlap, a
 --     payment would buy days the business already had.
---   Append-only (fn_raise_immutable): a receipt is never changed or deleted. A refunded payment cannot be undone yet
---     (pending-issues.md: Refunded subscription payment).
+--   Append-only (fn_raise_immutable): a receipt is never changed or deleted. There are no refunds (SUBSCRIPTION RULE
+--     point 8); a bank chargeback cannot end its month yet (pending-issues.md: Chargeback on a subscription payment).
 --   Logins never write it (RPC ONLY RULE). The owner, and staff with view_reports, read their own business's rows
 --     (FINANCE READ RULE, fn_rls_staff_business_with).
 
