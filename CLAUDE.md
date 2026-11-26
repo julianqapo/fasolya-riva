@@ -1023,7 +1023,8 @@ raises.
 - **The MacBook look (owner's decision, 2026-11-26):** minimal, calm and image-free, like a MacBook:
   Apple-style typography, generous whitespace, solid surfaces told apart by tone and `1px` hairline
   borders, no drop shadows, no gradients, no decorative images. The one image allowed is content the
-  user uploads and needs: product photos in the menu. Full spec: `ui-instructions.txt` sections 1–3.
+  user uploads and needs: product photos in the menu; and Fasolya's own logo on the website, login
+  and the app icon. Icons: Lucide, `1.8px` stroke. Full spec: `ui-instructions.txt` sections 1–3.
   Why: a premium feel that stays comfortable for a whole shift.
 - Three layouts, each designed as if it were its own app — not one layout scaled down:
   - **Desktop:** the two-column MacBook shell: a sidebar (monogram badge, navigation, the Appearance
