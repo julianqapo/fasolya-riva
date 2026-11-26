@@ -168,6 +168,10 @@ see everything that runs in one place; a change for the shop PC never hides amon
   - **Owners and customers never have a password:** they sign up and log in with their email and a 6-digit code
     sent to it, in both apps (sql/RULES.md: EMAIL CODE LOGIN RULE). Only staff (and the owner's POS login) use a
     username and password, checked by the shop's server or the signing function.
+  - **Sign-up is the login page's Owner tab:** a new email gets its code, then "Create your business" (name, link
+    name, base currency, time zone) on the same page (sql/RULES.md: EMAIL CODE LOGIN RULE point 1). While
+    developing, open the staff app as `http://restaurant.localhost:3100`, so the address picks the type as
+    `restaurant.fasolya.com` does.
   - **Sign-up happens on the type's address, and the address sets the business type.** An owner
     who signs up on `restaurant.fasolya.com` gets a restaurant business; there is no "choose
     your type" step. Why: the owner already chose by coming to that address, and the type can

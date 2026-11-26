@@ -1,12 +1,14 @@
 // apps/staff/app/login/login.sections.tsx — the login page's parts, the same in every layout; each view arranges them.
 // Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { Eye, EyeOff, LogIn, MailCheck, TriangleAlert, UserRound, Store } from "lucide-react";
+import { Eye, EyeOff, LogIn, MailCheck, TriangleAlert, UserRound, Store, Building2, Info } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
+import { Select } from "@fasolya/ui/components/Select";
+import { CURRENCIES, TIME_ZONES } from "./login.business.ts";
 import { loginHelp } from "./login.help.ts";
 import type { LoginState } from "./login.logic.ts";
 import styles from "./login.module.css";
@@ -86,6 +88,7 @@ function StaffForm({ t, s, touch }: { t: T; s: LoginState; touch: boolean }) {
 
 /** The owner's two steps: the email, then the 6-digit code sent to it. Enter sends each; the sixth digit sends the code. */
 function OwnerForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; rtl: boolean }) {
+  if (s.step === "business") return <BusinessStep t={t} s={s} touch={touch} rtl={rtl} />;
   const enter = rtl ? -24 : 24;   // the next step comes in from the reading direction
   return (
     <>
@@ -115,6 +118,37 @@ function OwnerForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; 
         </m.form>
       )}
     </>
+  );
+}
+
+/** A new owner's last step (BUSINESS REGISTRATION RULE): the business's name, its link name (suggested from the name),
+ *  the base currency (never chosen for them; "Create my business" stays off until they choose, with the reason shown:
+ *  BASE CURRENCY IS A REQUIRED SIGN-UP STEP) and the time zone (the device's own). The business type is this address. */
+function BusinessStep({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; rtl: boolean }) {
+  const zones = [...new Set([s.timezone, ...TIME_ZONES])];
+  return (
+    <m.form key="business" className={styles.form} onSubmit={s.createBusiness} noValidate
+      initial={{ opacity: 0, x: rtl ? -24 : 24 }} animate={{ opacity: 1, x: 0 }}>
+      <div className={styles.sent}>
+        <span className={styles.sentIcon}><Icon icon={Building2} /></span>
+        <p><strong>{t("business.title")}</strong></p>
+        <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>
+        <button type="button" className={styles.link} data-help="leave-sign-up" onClick={s.leaveSignUp}>{t("change_email")}</button>
+      </div>
+      <Input label={t("business.name")} touch={touch} value={s.bizName} maxLength={120} onChange={(e) => s.setBizName(e.target.value)} />
+      <Input label={t("business.slug")} touch={touch} dir="ltr" autoCapitalize="none" spellCheck={false} maxLength={40}
+        value={s.bizSlug} onChange={(e) => s.setBizSlug(e.target.value)} />
+      <p className={styles.hint} dir="ltr">go.fasolya.com/<strong>{s.bizSlug || "…"}</strong></p>
+      <Select label={t("business.currency")} touch={touch} placeholder={t("business.choose")} value={s.currency}
+        onChange={(e) => s.setCurrency(e.target.value)}
+        options={CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${t(`currency.${c.code}`)}` }))} />
+      <p className={styles.explain}><Icon icon={Info} /><span>{t("business.currency_why")}</span></p>
+      <Select label={t("business.timezone")} touch={touch} value={s.timezone} onChange={(e) => s.setTimezone(e.target.value)}
+        options={zones.map((z) => ({ value: z, label: z.replace("_", " ") }))} />
+      <Problem t={t} error={s.error} />
+      <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} disabled={!s.currency}
+        data-help="create-business">{t("business.create")}</Button>
+    </m.form>
   );
 }
 

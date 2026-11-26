@@ -104,6 +104,19 @@ SELECT is((SELECT bt.name FROM public.business b JOIN public.business_type bt ON
   'restaurant', 'C12 the type comes from the address, not an input');
 SELECT atk.refused(atk.cust(atk.c(6)), $$SELECT public.register_business('Y', 'atk-new2', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$, 'EMAIL_TAKEN',
   'C12 the same email registers a second business');
+-- C12 the type's address (0122): https://<type>.fasolya.com, or a developer's http://<type>.localhost; nothing else
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (atk.c(8), 'c8@atk.test', now());
+SELECT ok(atk.run(atk.cust(atk.c(8)), $$SELECT public.register_business('Z', 'atk-new3', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$) = 'INVALID_VALUE',
+  'C12 a wrong address: ' || o)
+  FROM unnest(ARRAY['http://restaurant.fasolya.com', 'https://restaurant.fasolya.com.evil.example', 'https://evil.example',
+                    'https://restaurant.localhost', 'http://restaurant.localhost.evil.example', 'http://localhost:3100',
+                    'http://shop.localhost:3100', '']) o,
+       LATERAL set_config('request.headers', jsonb_build_object('origin', o)::text, true);
+SELECT set_config('request.headers', '{"origin":"http://hotel.localhost:3100"}', true);
+SELECT atk.allowed(atk.cust(atk.c(8)), $$SELECT public.register_business('Z', 'atk-new3', 'Asia/Baghdad', 'IQD', 'IQD', 0)$$,
+  'C12 allowed: sign-up from a developer''s http://hotel.localhost');
+SELECT is((SELECT bt.name FROM public.business b JOIN public.business_type bt ON bt.id = b.id_business_type WHERE b.organization_slug = 'atk-new3'),
+  'hotel', 'C12 the type comes from the localhost address too');
 
 -- C14, C15: server logins
 SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), 'SELECT public.apply_sync_batch(''[]'')', 'NO_PERMISSION',

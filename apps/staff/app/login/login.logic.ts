@@ -1,5 +1,6 @@
 // apps/staff/app/login/login.logic.ts — the login page's state, for its two ways in: the owner (email, then the 6-digit
-// code sent to it, no password: EMAIL CODE LOGIN RULE) and staff (the business's link name, username and password,
+// code sent to it, no password: EMAIL CODE LOGIN RULE; a new email then creates its business, which is how owners sign
+// up: BUSINESS REGISTRATION RULE) and staff (the business's link name, username and password,
 // checked by the signing function). Which way was used last, and the link name, are remembered on the device, since a
 // tablet stays at one business. Sending once, sending the code again after a minute, the answer, and where to go
 // after (the page that sent the person here, or the business type's home page). Data only through useServices().
@@ -12,9 +13,11 @@ import { useStored } from "@fasolya/ui/stored";
 import { useSession } from "../session.tsx";
 import { restaurant } from "../../business-types/restaurant.ts";
 import { nextPage } from "./login.next.ts";
+import { CURRENCIES, slugOk, suggestSlug } from "./login.business.ts";
 
-const KNOWN = ["NOT_STAFF", "CODE_TOO_SOON", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "TIMEOUT",
-  "FIELDS_REQUIRED", "CODE_REQUIRED", "WRONG_LOGIN", "BUSINESS_CLOSED", "STAFF_INACTIVE", "LOGIN_UNAVAILABLE", "STAFF_FIELDS_REQUIRED"];
+const KNOWN = ["CODE_TOO_SOON", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "TIMEOUT",
+  "FIELDS_REQUIRED", "CODE_REQUIRED", "WRONG_LOGIN", "BUSINESS_CLOSED", "STAFF_INACTIVE", "LOGIN_UNAVAILABLE", "STAFF_FIELDS_REQUIRED",
+  "SLUG_TAKEN", "EMAIL_TAKEN", "EMAIL_NOT_VERIFIED", "NAME_REQUIRED", "SLUG_INVALID", "CURRENCY_REQUIRED"];
 export const loginErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 const RESEND_AFTER = 60;   // Supabase sends one code a minute per email
 
@@ -29,7 +32,13 @@ export function useLogin() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [blockedMinutes, setBlockedMinutes] = useState(0);
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [step, setStep] = useState<"email" | "code" | "business">("email");
+  // the new business (only for an email that has none yet)
+  const [bizName, setBizNameValue] = useState("");
+  const [bizSlug, setBizSlugValue] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [currency, setCurrency] = useState("");   // never chosen for the owner (BASE CURRENCY IS A REQUIRED SIGN-UP STEP)
+  const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Baghdad");
   const [email, setEmail] = useState("");
   const [code, setCodeValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,6 +49,10 @@ export function useLogin() {
 
   // already signed in on this device: straight on
   useEffect(() => { if (ready && session) go(); }, [ready, session, go]);
+  // signed in by email but with no business yet (the browser was closed during sign-up): straight to creating it
+  useEffect(() => {
+    void auth.pendingOwner().then((p) => { if (p) { setMode("owner"); setEmail(p.email); setStep("business"); } }, () => {});
+  }, [auth]);   // once, when the page opens
   // the minute before the code can be sent again counts down by itself
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -74,7 +87,10 @@ export function useLogin() {
 
   const verify = useCallback((value: string) => {
     if (!/^\d{6}$/.test(value)) { setError(loginErrorKey("CODE_REQUIRED")); return; }
-    void run(async () => { await auth.verifyOwnerCode(email, value); go(); });
+    void run(async () => {
+      const s = await auth.verifyOwnerCode(email, value);
+      if (s) go(); else setStep("business");   // a new owner: create the business
+    });
   }, [auth, email, run, go]);
 
   // digits only, six at most; the sixth digit sends it, so nobody has to find the button
@@ -90,7 +106,24 @@ export function useLogin() {
     void run(async () => { await auth.signInStaff(slug, username, password); go(); });
   }, [auth, slug, username, password, run, go]);
 
+  const createBusiness = useCallback((e?: FormEvent) => {
+    e?.preventDefault();
+    if (!bizName.trim()) { setError(loginErrorKey("NAME_REQUIRED")); return; }
+    if (!slugOk(bizSlug)) { setError(loginErrorKey("SLUG_INVALID")); return; }
+    const c = CURRENCIES.find((x) => x.code === currency);
+    if (!c) { setError(loginErrorKey("CURRENCY_REQUIRED")); return; }
+    void run(async () => {
+      await auth.registerBusiness({ name: bizName, slug: bizSlug, timezone, currency: { code: c.code, symbol: c.symbol, decimals: c.decimals } });
+      go();
+    });
+  }, [auth, bizName, bizSlug, currency, timezone, run, go]);
+
   return {
+    bizName, bizSlug, currency, timezone, setCurrency, setTimezone, createBusiness, slugValid: slugOk(bizSlug),
+    setBizName: (v: string) => { setBizNameValue(v); if (!slugEdited) setBizSlugValue(suggestSlug(v)); },
+    setBizSlug: (v: string) => { setSlugEdited(true); setBizSlugValue(v.toLowerCase().replace(/\s+/g, "-")); },
+    // leave sign-up: log out of this email and start again with another
+    leaveSignUp: () => { void auth.signOut(); setStep("email"); setCodeValue(""); setError(null); },
     mode, setMode: (m: "owner" | "staff") => { setMode(m); setError(null); },
     slug, setSlug, username, setUsername, password, setPassword, showPassword, toggleShow: () => setShowPassword((v) => !v),
     signInStaff, blockedMinutes,

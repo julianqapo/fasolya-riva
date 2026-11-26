@@ -1714,8 +1714,10 @@ TIME RULE (closed decision):
 
 BUSINESS REGISTRATION RULE (closed decision): a business is created ONLY by the cloud function
 register_business(p_name, p_organization_slug, p_timezone, p_base_currency),
-called by the sign-up page on <type>.fasolya.com, in ONE transaction. The business type comes
-from the address, never from an input (CLAUDE.md section 1).
+called by the sign-up step of <type>.fasolya.com's login page (EMAIL CODE LOGIN RULE point 1), in ONE transaction. The
+business type comes from the address, never from an input (CLAUDE.md section 1); on a developer's computer the address
+http://<type>.localhost counts the same (0122): the Origin is only trusted to pick the caller's own new business's type,
+so a forged or local one can do nothing more.
   0. The owner first creates their Supabase Auth account and confirms its email. Business.email
      is then taken from that login (auth.jwt() ->> 'email'), never from a typed value; a login
      whose email is not confirmed yet is refused with EMAIL_NOT_VERIFIED and nothing is saved.
@@ -2510,7 +2512,11 @@ EMAIL CODE LOGIN RULE (closed decision, owner, 2026-11-26): owners and customers
 email and a 6-digit code sent to it (Supabase email OTP), in both apps. There is no password for them anywhere: no
 password field, no "forgot password", no password sign-up. (Staff and the owner's POS login keep a username and
 password, because the shop's own server checks them without internet: LOCAL LOGIN RULE, STAFF PASSWORD RULE.)
-  1. Logging in never makes an account (shouldCreateUser off); only the sign-up page of each app does.
+  1. In the staff app, logging in IS signing up (owner, 2026-11-26): an email with no account gets its code and an
+     account at once; after the code, an email with no business is asked for the business on the same page ("Create
+     your business": name, link name, base currency, time zone; BUSINESS REGISTRATION RULE), and an owner who closed
+     the browser in between lands on that step again. The customer app's sign-up is decided when it is built.
+     (Replaced: "logging in never makes an account; only the sign-up page of each app does.")
   2. The code email is Fasolya's own design (cloud/email-templates/), in Arabic and English, and the code expires after
      10 minutes; one code a minute per email.
   3. Every Supabase project has the code in its Magic Link and Confirm signup templates ({{ .Token }}).

@@ -20,6 +20,12 @@ export function mockAuth(): AuthService {
       set(RIVA);
       return RIVA;
     },
+    async pendingOwner() { return null; },
+    async registerBusiness(b) {
+      const s = { ...RIVA, business: { ...RIVA.business, name: b.name, slug: b.slug } };
+      set(s);
+      return s;
+    },
     async signInStaff(slug, username, password) {
       if (slug.trim() !== "riva" || username.trim() !== "sara" || password !== "Sara#2026") throw new DbError("WRONG_LOGIN");
       const s = { ...RIVA, idStaff: 2, isOwner: false };

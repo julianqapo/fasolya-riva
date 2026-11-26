@@ -20,6 +20,19 @@ same way.
 - Log out: at the bottom of the menu on every signed-in page (`staff-shell.tsx`), with its help.
 - A login the database stops accepting (LOGIN_AGAIN, STAFF_INACTIVE) signs the device out, and the guard sends it here.
 
+## A new owner (sign-up)
+The Owner tab is also how owners sign up (EMAIL CODE LOGIN RULE point 1): an email with no account gets its code and an
+account at once; after the code, an email with no business sees "Create your business":
+- the business's name; its link name for customers (suggested from the name, shown as `go.fasolya.com/<link>`,
+  checked as the database does: `login.business.ts`, tested); the base currency, never chosen for them, with the reason
+  shown, and "Create my business" off until it is chosen (BASE CURRENCY IS A REQUIRED SIGN-UP STEP); the time zone (the
+  device's own first);
+- "Use another email" logs out of that email and starts again;
+- the business type is the address (register_business); while developing, open `http://restaurant.localhost:3100`;
+- an owner who closed the browser after the code lands on this step again (`pendingOwner`).
+Answers: NAME_REQUIRED, SLUG_INVALID, CURRENCY_REQUIRED (before sending), SLUG_TAKEN, EMAIL_TAKEN, EMAIL_NOT_VERIFIED,
+LOGIN_UNAVAILABLE (the business was made but the login could not load it: the access token hook is off).
+
 ## Staff answers
 WRONG_LOGIN (the same for a wrong link name, username or password), LOGIN_BLOCKED ("try again in N min", from the
 database's time), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE (the function is not set up or failed),

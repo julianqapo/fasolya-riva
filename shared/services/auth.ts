@@ -13,16 +13,26 @@ export type StaffSession = {
   business: { name: string; slug: string; type: string };
 };
 
+/** What the owner types to create their business. The base currency's decimals: IQD 0, USD 2, KWD 3. */
+export type NewBusiness = { name: string; slug: string; timezone: string; currency: { code: string; symbol: string; decimals: number } };
+
 export interface AuthService {
   /** The person signed in on this device, or null. */
   current(): Promise<StaffSession | null>;
-  /** Sends a 6-digit code to the owner's email. Only an existing account gets one (no account is made here). Errors:
-   *  NOT_STAFF (no account with that email), CODE_TOO_SOON (asked again within a minute), INVALID_VALUE (not an email),
+  /** Sends a 6-digit code to the owner's email; an email with no account gets one made (this is how owners sign up:
+   *  EMAIL CODE LOGIN RULE). Errors: CODE_TOO_SOON (asked again within a minute), INVALID_VALUE (not an email),
    *  OFFLINE, TIMEOUT. */
   sendOwnerCode(email: string): Promise<void>;
-  /** Checks the code and signs in. Errors: WRONG_CODE (wrong or expired), NOT_STAFF (an account with no business),
-   *  LOGIN_BLOCKED (too many tries), OFFLINE, TIMEOUT. */
-  verifyOwnerCode(email: string, code: string): Promise<StaffSession>;
+  /** Checks the code and signs in. The session, or null when this email has no business yet (a new owner, or a
+   *  customer's account): the page then asks for the business (registerBusiness). Errors: WRONG_CODE (wrong or
+   *  expired), LOGIN_BLOCKED (too many tries), OFFLINE, TIMEOUT. */
+  verifyOwnerCode(email: string, code: string): Promise<StaffSession | null>;
+  /** Signed in by email but with no business yet: that email, so the page can go straight to creating the business. */
+  pendingOwner(): Promise<{ email: string } | null>;
+  /** Creates the business of the signed-in email (register_business: the type from the address, the email from the
+   *  login, the base currency chosen; BUSINESS REGISTRATION RULE) and opens it. Errors: SLUG_TAKEN, EMAIL_TAKEN,
+   *  INVALID_VALUE, EMAIL_NOT_VERIFIED, NO_PERMISSION, LOGIN_UNAVAILABLE, OFFLINE, TIMEOUT. */
+  registerBusiness(input: NewBusiness): Promise<StaffSession>;
   /** Staff and the owner's POS login: link name, username, password, checked by the signing function. Errors:
    *  WRONG_LOGIN (the same for a wrong link name, username or password), LOGIN_BLOCKED (too many wrong tries from this
    *  device; retryAt on the error), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE, OFFLINE, TIMEOUT. */

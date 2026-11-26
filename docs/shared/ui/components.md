@@ -52,6 +52,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   field or part that comes and goes (its parent's gap included); `SmoothHeight` glides a box to its new height when
   its content changes (the login card when the form switches). Used for every error box, the reason field under a
   left-out item, and the login forms.
+- `Select` — the dropdown, matching `Input` (label always shown, the ring on focus); `placeholder` for a choice the
+  person must make themselves (the base currency at sign-up).
 - `Input` — the text field: its edge always visible, the border blends to the accent and a 2px ring grows on focus,
   the label floats up (it never disappears like a placeholder).
 - `StatusPill` — a status: dot and word on the accent's tint, never color alone; a change cross-fades its colors and

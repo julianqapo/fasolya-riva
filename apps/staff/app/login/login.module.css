@@ -61,3 +61,9 @@
 .submit { width: 100%; min-height: 52px; font-size: 17px; }
 /* phone: Log in sits at the bottom of the screen, under the thumb */
 .phone .submit { margin-top: auto; }
+.hint { margin: -6px 0 0; padding-inline: 4px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.hint strong { color: var(--accent-primary-text); }
+/* why the base currency must be chosen now (BASE CURRENCY IS A REQUIRED SIGN-UP STEP) */
+.explain { display: flex; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--accent-primary-tint);
+  color: var(--accent-primary-text); font-size: 14px; line-height: 1.55; }
+.explain > :first-child { flex: none; margin-top: 2px; }

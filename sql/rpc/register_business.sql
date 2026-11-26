@@ -5,7 +5,8 @@
 -- PURPOSE:   Sign-up (BUSINESS REGISTRATION RULE, CLOUD FIRST RULE): creates the business in cloud mode and its base currency
 --            in one transaction; triggers add the owner's staff row, the invoice counter, the sync row and the drawer
 --            row; and the free first month on the default plan (SUBSCRIPTION RULE, 0114). The email is the confirmed login's own; the business type is the address the page was opened on
---            (the request's Origin, <type>.fasolya.com), never an input. A forged Origin can only change the
+--            (the request's Origin, <type>.fasolya.com, or <type>.localhost on a developer's computer: 0122), never an
+--            input. A forged Origin can only change the
 --            caller's own new business.
 -- INPUTS:    the business's name, link name (slug), time zone (IANA), and the base currency (code, symbol, decimals)
 -- OUTPUT:    {"id_business": id}
@@ -33,7 +34,9 @@ BEGIN
   IF v_email IS NULL OR v_ok IS NULL THEN PERFORM public.fn_raise('EMAIL_NOT_VERIFIED', 'confirm your email first', NULL, NULL); END IF;
   v_origin := COALESCE(NULLIF(pg_catalog.current_setting('request.headers', true), ''), '{}')::jsonb ->> 'origin';
   SELECT id INTO v_type FROM public.business_type
-   WHERE name = pg_catalog.substring(COALESCE(v_origin, ''), '^https://([a-z]+)\.fasolya\.com$');
+   WHERE name = COALESCE(pg_catalog.substring(COALESCE(v_origin, ''), '^https://([a-z]+)\.fasolya\.com$'),
+                         -- the developer's own computer (0122): <type>.localhost, which browsers send only from that machine
+                         pg_catalog.substring(COALESCE(v_origin, ''), '^http://([a-z]+)\.localhost(:[0-9]{1,5})?$'));
   IF v_type IS NULL THEN PERFORM public.fn_raise('INVALID_VALUE', 'sign up on your business type''s address', NULL, NULL); END IF;
   IF COALESCE(p_organization_slug, '') !~ '^[a-z][a-z0-9-]{1,38}[a-z0-9]$'
      OR p_organization_slug IN ('login', 'logout', 'signup', 'account', 'orders', 'settings', 'help', 'offline') THEN

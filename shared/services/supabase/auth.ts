@@ -53,8 +53,8 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     },
 
     async sendOwnerCode(email) {
-      // shouldCreateUser false: logging in never makes an account; sign-up is its own page
-      const { error } = await withTimeout(authClient.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } }));
+      // an email with no account gets one: owners sign up with the same code they log in with (EMAIL CODE LOGIN RULE)
+      const { error } = await withTimeout(authClient.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } }));
       if (error) {
         const msg = error.message.toLowerCase();
         if (error.status === 429 || msg.includes("security purposes") || msg.includes("rate limit")) throw new DbError("CODE_TOO_SOON", error.message);
@@ -72,12 +72,28 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
         throw toDbError(error);
       }
       staffToken.clear();   // one login per device
+      // null: signed in, but no business yet (a new owner, or a customer's account): the page asks for the business
+      return ownerSession(data.session);
+    },
+
+    async pendingOwner() {
+      if (staffToken.get()) return null;
+      const { data } = await authClient.auth.getSession();
+      const c = claimsOf(data.session?.access_token);
+      return data.session && c && !c.id_business ? { email: String(c.email ?? data.session.user.email ?? "") } : null;
+    },
+
+    async registerBusiness(b) {
+      const { error } = await withTimeout(Promise.resolve(dataClient.rpc("register_business", {
+        p_name: b.name.trim(), p_organization_slug: b.slug.trim().toLowerCase(), p_timezone: b.timezone,
+        p_base_code: b.currency.code, p_base_symbol: b.currency.symbol, p_base_decimal_places: b.currency.decimals })));
+      if (error) throw toDbError(error);
+      // a fresh login, now with the business in it (custom_access_token_hook)
+      const { data, error: refreshError } = await withTimeout(authClient.auth.refreshSession());
+      if (refreshError) throw toDbError(refreshError);
       const s = await ownerSession(data.session);
-      if (!s) {
-        // a customer's account, or an email that owns no business: it must not stay signed in on the staff app
-        await authClient.auth.signOut();
-        throw new DbError("NOT_STAFF");
-      }
+      if (!s) throw new DbError("LOGIN_UNAVAILABLE");   // the access token hook is not switched on in this project
+      tell(s);
       return s;
     },
 
