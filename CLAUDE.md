@@ -605,7 +605,14 @@ owner row, and her sign-up fails.
 - **Shop PC:** checks `releases.json` every hour and downloads a new version in the background. It deletes its old
   version only after the new one has started and works. Why: a broken download that already deleted the old version
   would leave the shop with no server. The staff app files come in the same package, so tablets always get exactly the
-  version of their own server. (When it installs and checking the file is ours: pending-issues.md.)
+  version of their own server. (Checking the file is ours: pending-issues.md.)
+- **When the shop PC installs:** it downloads any time, but installs at 4 am in the business's own time zone, or at
+  once when the owner taps "Update now" in settings. A PC that was off at 4 am installs at the next 4 am. Installing
+  restarts only our server program (the computer and PostgreSQL keep running): it finishes the tickets it is printing,
+  runs the new migrations, and starts the new version, usually in a few seconds. Tablets show "server offline" for
+  those seconds and reconnect by themselves.
+  Why 4 am: a few seconds offline then harms nobody; the same seconds at 9 pm on a Friday stop the kitchen's tickets.
+  Why not "only when no bill is open": a hotel always has guests checked in, so it would never update.
 - **Phones, tablets, laptops:** the installed app (both apps) compares its own version with the `version.json` of the
   address it was opened from, when it opens and every 30 minutes. A new one shows "New version ready" with Refresh; it
   never refreshes by itself. Why: a refresh in the middle of an order loses what the waiter typed.
