@@ -416,6 +416,11 @@ owner row, and her sign-up fails.
 | Sync worker and SYNC BARRIER | yes | no |
 | Erase deleted customers' delivery data (sql/RULES.md: CUSTOMER ACCOUNT DELETION RULE) | yes | no (the cloud erases its own) |
 
+- **Which printers (owner's decision, 2026-11-25):** receipt printers that speak ESC/POS, connected
+  either way: network printers (cable or Wi-Fi to the router, so the kitchen and the bar can be far
+  from the PC) first, then USB printers plugged into the shop PC (e.g. the cashier's). No Bluetooth:
+  it drops the connection and reaches only a few metres. Both kinds appear in the printer list at
+  pairing (step 4) and are assigned to a section the same way.
 - **Printing:** print first, then set `is_printed = true` only after the printer accepts the
   ticket. Why: marking it first loses the ticket when the print fails (paper out, printer
   off), so the dish is billed but never cooked.
