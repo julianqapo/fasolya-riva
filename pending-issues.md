@@ -21,6 +21,19 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** business_subscription (a reversal column or a second table), the period trigger and the
   subscribed_until copy, one function, its attack tests.
 
+## Iraqi cards declined by Stripe
+
+- **What goes wrong:** the subscription is paid only through Stripe, on the owner's account in Canada (SUBSCRIPTION
+  RULE). Many cards issued in Iraq are declined for foreign online payments, or cannot pay online at all, so a business
+  in Iraq may have no way to pay.
+- **Example:** Riva's restaurant in Erbil reaches the end of its free month and taps "Pay" with a Qi Card; Stripe
+  declines it. Her cloud stops taking online orders and new bills, and nothing offers her another way to pay.
+- **Proposed fix:** a second way to pay, e.g. a local payment service, or a payment the owner of Fasolya records after a
+  bank transfer. Each goes through record_subscription_payment like Stripe, with its own payment reference, so one
+  payment still adds exactly one month. To settle first: which local service, and who may record a manual payment.
+- **What it changes:** the billing Edge Function (or a second one), possibly a second database role allowed to call
+  record_subscription_payment, its attack tests, and the SUBSCRIPTION RULE. Saudi and Canadian cards are not affected.
+
 ## A refused "Send" does not say which item was wrong (note or shape)
 
 - **What goes wrong:** send_order refuses the whole send when one item's note is longer than 500 characters or an
