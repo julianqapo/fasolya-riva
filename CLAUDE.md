@@ -563,6 +563,13 @@ owner row, and her sign-up fails.
 
 ### Installation and pairing
 
+- **The installer (closed decision, owner 2026-11-25):** one file per system, no Electron: a
+  `Setup.exe` for Windows, a `.deb` for the Linux mini-PC, a `.pkg` for macOS. Windows and Linux are
+  built first (most shops use Windows; the Linux mini-PC is the recommended one); macOS later. Each
+  sets up PostgreSQL and our server program as services that start with the computer, then opens the
+  browser at `/setup`.
+  Why not Electron: it runs only while its window is open, so a closed window would stop every tablet,
+  and it carries a whole browser that low-RAM PCs cannot spare.
 - **Hybrid:** one installer bundles PostgreSQL and the Node service, both registered as OS services
   with auto-restart. First run: create the database and roles, run all migrations, open `/setup`.
   Every app update runs any new migrations before the server starts. If one fails, it is rolled
@@ -629,6 +636,17 @@ owner row, and her sign-up fails.
 - **Phones, tablets, laptops:** the installed app (both apps) compares its own version with the `version.json` of the
   address it was opened from, when it opens and every 30 minutes. A new one shows "New version ready" with Refresh; it
   never refreshes by itself. Why: a refresh in the middle of an order loses what the waiter typed.
+- **Upgrading PostgreSQL itself on the shop PC:**
+  - A small update (e.g. 17.2 → 17.3, security fixes) comes inside a normal release: PostgreSQL's files are replaced
+    and it restarts at 4 am, in seconds.
+  - A big upgrade (e.g. 17 → 18) never comes inside a normal update. It is its own release, every few years: the shop
+    PC first saves a full copy of the database on its own disk, then upgrades into a new data folder and leaves the old
+    one untouched. If anything fails, it starts again on the old version and reports it, as a failed migration does
+    (SCHEMA DEPLOYMENT RULE).
+    Why: a big upgrade converts the whole database folder. Example: support for PostgreSQL 17 ends in 2029, so shops
+    must move; an upgrade that failed halfway with no copy would open the shop on Friday with no database.
+  - Supabase upgrades the cloud's PostgreSQL itself, so every release passes `sql_test/` on both the shops' version
+    and the cloud's version.
 - **Going back:**
   - Going back to an older version changes only the program and the screens, never the database: a migration is
     never undone. A bug in a database function is fixed going forward, by a new migration in a new release.

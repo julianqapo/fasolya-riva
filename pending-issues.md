@@ -50,12 +50,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** send_order and a new migration (both servers), one attack test (a send whose 3rd item has
   a long note points to item 3), one line in the SEND ORDER RULE. No table change.
 
-## Updates still to settle: the installer (owner: later, 2026-11-25)
-
-How a release is made and reaches each piece is decided (CLAUDE.md section 2, Releases and updates). Still open:
-- **The installer itself:** a normal installer per system (no Electron), and how PostgreSQL's own major version is
-  upgraded.
-
 ## Syriac city names
 
 - **What goes wrong:** the city list (CITY LIST RULE, 0116) comes from GeoNames, which has a Syriac name for only one
