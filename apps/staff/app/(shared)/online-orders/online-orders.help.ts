@@ -1,8 +1,6 @@
 // apps/staff/app/(shared)/online-orders/online-orders.help.ts — the help of the Online orders page and of every button
 // on it (CLAUDE.md section 7). Rejecting cannot be undone, so it carries a warning.
-import type { PageHelp } from "@fasolya/ui/help";
-import { panelHelp } from "@fasolya/ui/components/Panel";
-import { sidebarHelp } from "@fasolya/ui/components/AppShell";
+import { panelHelp, sidebarHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const onlineOrdersHelp: PageHelp = {
   page: "online-orders",
@@ -22,6 +20,7 @@ export const onlineOrdersHelp: PageHelp = {
     { id: "quick-reason", title: "help.quick.title", summary: "help.quick.summary", steps: ["help.quick.step.1"] },
     { id: "reject-confirm", title: "help.reject_confirm.title", summary: "help.reject_confirm.summary",
       steps: ["help.reject_confirm.step.1"], warnings: ["help.reject.warning"] },
+    { id: "reject-cancel", title: "cancel", summary: "help.reject_cancel.summary", steps: ["help.reject_cancel.step.1"] },
     { id: "call", title: "help.call.title", summary: "help.call.summary", steps: ["help.call.step.1"] },
     { id: "retry", title: "try_again", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     panelHelp,

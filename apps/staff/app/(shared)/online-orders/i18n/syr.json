@@ -76,5 +76,7 @@
   "help.call.step.1": "ܕܘܫ ܥܠܘܗܝ ܒܬܠܝܦܘܢ. ܒܚܫܘܒܬܐ ܦܬܚ ܬܘܟܠܐ ܕܩܪܝܬܐ.",
   "help.retry.summary": "ܛܥܢ ܦܘܩܕ̈ܢܐ ܬܘܒ ܒܬܪ ܥܩܬܐ.",
   "help.retry.step.1": "ܒܨܝ ܐܝܢܬܪܢܝܬ، ܘܒܬܪܟܢ ܕܘܫ ܥܠܘܗܝ.",
-  "call": "ܩܪܝ ܠ{phone}"
+  "call": "ܩܪܝ ܠ{phone}",
+  "help.reject_cancel.summary": "ܚܪܡ ܟܘܬܐ ܕܠܐ ܣܠܝܐ. ܡܐ ܕܟܬܒܬ ܦܐܫ.",
+  "help.reject_cancel.step.1": "ܦܘܩܕܢܐ ܦܐܫ ܡܣܟܐ."
 }

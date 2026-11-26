@@ -168,7 +168,7 @@ export function RejectModal({ t, s, touch }: Omit<P, "language">) {
     <Modal open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: o?.customerName ?? "" })}
       closeLabel={t("close")} origin={s.rejecting?.from}
       footer={<>
-        <Button touch={touch} onClick={s.closeReject}>{t("cancel")}</Button>
+        <Button touch={touch} onClick={s.closeReject} data-help="reject-cancel">{t("cancel")}</Button>
         <Button variant="danger" touch={touch} loading={s.busy === s.rejecting?.group} disabled={!s.rejectReason.trim()}
           data-help="reject-confirm" onClick={s.rejectAll}>{t("reject")}</Button>
       </>}>

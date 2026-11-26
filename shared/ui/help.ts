@@ -28,3 +28,10 @@ export function helpKeys(help: PageHelp): string[] {
   return [help.title, help.purpose, ...help.canDo, ...help.steps, ...help.cannotDo,
     ...help.buttons.flatMap((b) => [b.title, b.summary, ...b.steps, ...(b.warnings ?? [])])];
 }
+
+/** Help for the buttons the shared parts put on every page; each page lists the ones it shows with its own buttons
+ *  (words in shared/ui/i18n). help-check.test.ts makes sure it does. */
+export const panelHelp: HelpEntry = { id: "panel-toggle", title: "help.panel.title", summary: "help.panel.summary",
+  steps: ["help.panel.step.1", "help.panel.step.2"] };
+export const sidebarHelp: HelpEntry = { id: "sidebar-toggle", title: "help.sidebar.title", summary: "help.sidebar.summary",
+  steps: ["help.sidebar.step.1"] };

@@ -1,0 +1,65 @@
+// shared/ui/help-check.test.ts — the help-coverage check (ui-instructions.txt section 7; CLAUDE.md section 7). For every
+// page (a folder with a <page>.help.ts): every button in its view files carries a data-help id that its help explains;
+// every help entry belongs to a button that still exists; a page with collapsible parts or the sidebar lists their
+// help too; and every help text exists in all four languages. Finds every page by itself, so a new page is covered
+// without editing this file.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { findButtons } from "./help-check.ts";
+import { helpKeys, panelHelp, sidebarHelp, type PageHelp } from "./help.ts";
+import { LANGUAGES } from "./i18n.ts";
+
+const SHARED_WORDS = Object.fromEntries(Object.keys(LANGUAGES).map((l) =>
+  [l, JSON.parse(readFileSync(`shared/ui/i18n/${l}.json`, "utf8")) as Record<string, string>]));
+
+const pages = globSync("apps/*/app/**/*.help.ts");
+
+test("pages with help are found", () => assert.ok(pages.length >= 3));
+
+for (const helpFile of pages) {
+  const dir = dirname(helpFile);
+  test(`${dir}: every button is explained, in every language`, async () => {
+    const mod = await import(pathToFileURL(resolve(helpFile)).href) as Record<string, unknown>;
+    const help = Object.values(mod).find((v): v is PageHelp => typeof v === "object" && v !== null && "buttons" in v);
+    assert.ok(help, `${helpFile} exports no PageHelp`);
+    const ids = new Set(help.buttons.map((b) => b.id));
+    assert.equal(ids.size, help.buttons.length, `${helpFile}: a help id is listed twice`);
+
+    const views = globSync(`${dir}/*.tsx`);
+    const used = new Set<string>();
+    for (const view of views) {
+      const source = readFileSync(view, "utf8");
+      for (const b of findButtons(source, view)) {
+        assert.ok(b.help, `${view}:${b.line} <${b.tag}> has no data-help: add one and its entry in ${helpFile}`);
+        assert.ok(ids.has(b.help), `${view}:${b.line} <${b.tag}> data-help="${b.help}" is not in ${helpFile}`);
+        used.add(b.help);
+      }
+      if (/<Panel\b/.test(source)) used.add(panelHelp.id), assert.ok(ids.has(panelHelp.id), `${view} uses Panel: list panelHelp in ${helpFile}`);
+      if (/<AppShell\b/.test(source)) used.add(sidebarHelp.id), assert.ok(ids.has(sidebarHelp.id), `${view} uses AppShell: list sidebarHelp in ${helpFile}`);
+    }
+    for (const id of ids) assert.ok(used.has(id), `${helpFile}: "${id}" explains a button that no view of this page has`);
+
+    for (const lang of Object.keys(LANGUAGES)) {
+      const page = JSON.parse(readFileSync(`${dir}/i18n/${lang}.json`, "utf8")) as Record<string, string>;
+      for (const key of helpKeys(help))
+        assert.ok(key in page || key in SHARED_WORDS[lang], `${helpFile}: "${key}" has no ${lang} text (${dir}/i18n/${lang}.json)`);
+    }
+  });
+}
+
+test("the check finds buttons however they are written, and refuses one without help", () => {
+  const found = findButtons(`
+    <div>
+      <Button variant="primary" data-help="send"
+        onClick={() => go(x => x)}>Send</Button>
+      <button type="button" onClick={close}>×</button>
+      <a href="tel:1" data-help={panelHelp.id}>call</a>
+      <StatusPill label="New" onClick={next} data-help="status" />
+      <span>not a button</span>
+    </div>`);
+  assert.deepEqual(found.map((b) => [b.tag, b.help]),
+    [["Button", "send"], ["button", null], ["a", "panel-toggle"], ["StatusPill", "status"]]);
+});

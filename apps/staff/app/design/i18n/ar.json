@@ -41,5 +41,7 @@
   "help.delete.summary": "إجراء لا يمكن التراجع عنه، باللون الأحمر.",
   "help.delete.step.1": "اضغطه: يُظهر مؤشر تحميل ولا يمكن الضغط عليه مرتين.",
   "help.delete.warning": "في التطبيق الحقيقي لا يمكن التراجع عن هذا.",
-  "actions.title": "جرّب الأزرار"
+  "actions.title": "جرّب الأزرار",
+  "help.close_modal.summary": "يغلق النافذة ويرجع.",
+  "help.close_modal.step.1": "زر Escape أو الضغط خارج النافذة يفعل الشيء نفسه."
 }

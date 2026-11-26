@@ -12,7 +12,7 @@ import { useStored } from "../stored.ts";
 import { useLanguage } from "../language.tsx";
 import { LANGUAGES } from "../i18n.ts";
 import { duration, easing } from "../motion.ts";
-import type { HelpEntry } from "../help.ts";
+import { panelHelp } from "../help.ts";
 import styles from "./Panel.module.css";
 
 type Props = {
@@ -27,10 +27,6 @@ type Props = {
   className?: string;
   children: ReactNode;
 };
-
-/** The help of every panel's collapse button; each page lists it with its own buttons (words in shared/ui/i18n). */
-export const panelHelp: HelpEntry = { id: "panel-toggle", title: "help.panel.title", summary: "help.panel.summary",
-  steps: ["help.panel.step.1", "help.panel.step.2"] };
 
 const move = { duration: duration.base / 1000, ease: easing.inOut };
 

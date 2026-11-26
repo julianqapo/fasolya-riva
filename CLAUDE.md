@@ -1167,6 +1167,12 @@ Goal: anyone can understand any page in a few seconds, with no training.
 - Help content lives in `<page>.help.ts` (structure) and the page's `i18n/` files (text), in
   all four languages. Short, simple sentences for a non-technical person.
 - Adding, removing or changing a button means updating its help entry in the same change.
+- Checked before every commit (`npm run check`, `shared/ui/help-check.test.ts`): every button, link and tappable
+  thing in a page's view files carries a `data-help` id its `<page>.help.ts` explains; no help entry is left for a
+  button that is gone; a page that uses the shared `Panel` or `AppShell` lists their help (`panelHelp`, `sidebarHelp`
+  in `shared/ui/help.ts`); and every help text exists in en, ar, syr and ku. The buttons the shared parts draw for
+  themselves (a modal's ×, the "?", the theme swatches) are explained once in their own place.
+  Why: a button added without help is found at commit time, not by a waiter who cannot tell what it does.
 
 ## 8. Push notifications
 

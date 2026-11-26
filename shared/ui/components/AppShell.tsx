@@ -23,7 +23,7 @@ import { LANGUAGES } from "../i18n.ts";
 import { duration, easing } from "../motion.ts";
 import { reduceMotionNow } from "../reduce-motion.tsx";
 import { useStored } from "../stored.ts";
-import type { HelpEntry } from "../help.ts";
+import { sidebarHelp } from "../help.ts";
 import styles from "./AppShell.module.css";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; active?: boolean };
@@ -38,10 +38,6 @@ type Props = {
   width?: "reading" | "full"; // reading pages center at 896px; working pages use the full width
   children: ReactNode;
 };
-
-/** The help of the sidebar's collapse button; each page lists it with its own buttons (words in shared/ui/i18n). */
-export const sidebarHelp: HelpEntry = { id: "sidebar-toggle", title: "help.sidebar.title", summary: "help.sidebar.summary",
-  steps: ["help.sidebar.step.1"] };
 
 const portraitStore = {
   subscribe: (cb: () => void) => { window.addEventListener("resize", cb); return () => window.removeEventListener("resize", cb); },

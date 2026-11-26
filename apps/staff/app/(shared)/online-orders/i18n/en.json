@@ -76,5 +76,7 @@
   "help.call.step.1": "Tap it on a phone. On a computer it opens your calling app.",
   "help.retry.summary": "Loads the orders again after a problem.",
   "help.retry.step.1": "Check the internet, then tap it.",
-  "call": "Call {phone}"
+  "call": "Call {phone}",
+  "help.reject_cancel.summary": "Closes the window without rejecting. What you typed stays.",
+  "help.reject_cancel.step.1": "The order stays waiting."
 }

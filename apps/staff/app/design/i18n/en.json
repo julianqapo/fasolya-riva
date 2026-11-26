@@ -41,5 +41,7 @@
   "help.delete.summary": "An action that cannot be undone, in red.",
   "help.delete.step.1": "Tap it: it shows a spinner and cannot be tapped twice.",
   "help.delete.warning": "In the real app this cannot be undone.",
-  "actions.title": "Try the buttons"
+  "actions.title": "Try the buttons",
+  "help.close_modal.summary": "Closes the window and goes back.",
+  "help.close_modal.step.1": "Escape or a tap outside the window does the same."
 }

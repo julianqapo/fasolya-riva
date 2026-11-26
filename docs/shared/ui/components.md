@@ -66,6 +66,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   do, how, every button); each button opens its own explanation on top, with a red warning when it cannot be undone.
   The help's shape is `PageHelp` / `HelpEntry` in `help.ts`; every text is a translation key. Until its help has been
   opened once on the device, the "?" gently pulses (remembered per page, `PageHelp.page`).
+- The help check (`help-check.ts`, `help-check.test.ts`): reads each page's view files with the TypeScript parser and
+  fails the commit when a button has no `data-help`, its id is not in the page's help, a help entry has no button
+  left, a page using `Panel` or `AppShell` does not list `panelHelp` / `sidebarHelp` (`help.ts`), or a help text is
+  missing in a language.
 
 ## Checked
 - 2026-11-26, the motion page (`docs/staff/design/motion/README.md`): rows added one and eight at a time, removed,

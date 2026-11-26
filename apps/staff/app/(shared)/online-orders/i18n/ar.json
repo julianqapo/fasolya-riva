@@ -76,5 +76,7 @@
   "help.call.step.1": "اضغطه في الهاتف. في الحاسوب يفتح تطبيق الاتصال.",
   "help.retry.summary": "يحمّل الطلبات من جديد بعد مشكلة.",
   "help.retry.step.1": "تحقق من الإنترنت، ثم اضغطه.",
-  "call": "اتصل بـ {phone}"
+  "call": "اتصل بـ {phone}",
+  "help.reject_cancel.summary": "يغلق النافذة دون رفض. يبقى ما كتبته.",
+  "help.reject_cancel.step.1": "يبقى الطلب بالانتظار."
 }

@@ -276,7 +276,7 @@ Goal: anyone can use the app with no training.
 - Inside it, each specific action opens a sub-modal with a detailed explanation.
 - **Every button on every screen must be explained.** Each button gets a short plain-language label, a tooltip or long-press hint that says what it does, and an entry in the page's help. Buttons that cannot be undone (delete, void, refund, close day) show a clear warning before they run.
 - Use a `HelpEntry` content structure, typed in TypeScript, with fields `id`, `title`, `summary`, `steps[]`, `warnings[]` and `relatedActions[]`. Each button references a `HelpEntry` id.
-- Add a build-time check (a script or test) that fails if any button lacks a help entry, or if any help entry is missing a translation in any of the four languages.
+- Add a build-time check (a script or test) that fails if any button lacks a help entry, or if any help entry is missing a translation in any of the four languages. (Built: `shared/ui/help-check.test.ts`, run by `npm run check` before every commit; CLAUDE.md section 7.)
 - All help text uses short, simple sentences, written for a non-technical person.
 - Build one reusable `HelpModal` driven by this data. Help content lives in translation files, separate from the components.
 

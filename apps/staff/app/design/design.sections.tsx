@@ -62,13 +62,13 @@ export function Modals({ t, s }: { t: T; s: DesignState }) {
     <>
       <Modal open={s.modal !== null} onClose={s.closeModal} title={t("modal.title")} closeLabel={t("close")} origin={s.modal?.from}
         footer={<>
-          <Button onClick={s.closeModal}>{t("close")}</Button>
+          <Button onClick={s.closeModal} data-help="close-modal">{t("close")}</Button>
           <Button variant="primary" data-help="open-sub-modal" onClick={(e) => s.openSubModal(e.currentTarget.getBoundingClientRect())}>{t("open_sub_modal")}</Button>
         </>}>
         <p>{t("modal.text")}</p>
       </Modal>
       <Modal open={s.subModal !== null} onClose={s.closeSubModal} title={t("sub.title")} closeLabel={t("close")} origin={s.subModal?.from}
-        footer={<Button variant="primary" onClick={s.closeSubModal}>{t("close")}</Button>}>
+        footer={<Button variant="primary" onClick={s.closeSubModal} data-help="close-modal">{t("close")}</Button>}>
         <p>{t("sub.text")}</p>
       </Modal>
     </>
