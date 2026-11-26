@@ -306,7 +306,8 @@ Goal: anyone can use the app with no training.
 6. A motion demo page showing every animation from section 6, so I can review them.
 7. One example page (Orders) built for all three layout classes, with every button explained, in all four languages.
 8. The help-coverage check from section 7.
-9. A test checklist: themes, layouts, languages and RTL, animation performance, accessibility.
+9. A test checklist: themes, layouts, languages and RTL, animation performance, accessibility. (Built:
+   docs/shared/ui/test-checklist.md.)
 
 # Rules
 - Explain step by step in short, concrete wording.

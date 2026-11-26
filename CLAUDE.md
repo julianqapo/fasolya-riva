@@ -1333,4 +1333,6 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       guard test when the mistake could come back elsewhere (section 0, point 9). All tests pass.
 - [ ] Every new or changed table and function has attack tests, and every function input is on the
       input list with its kind (sql/RULES.md: ATTACK TEST RULE).
+- [ ] For a screen: the design test checklist passes (docs/shared/ui/test-checklist.md), and its "Last run" says
+      what was checked and what was not.
 - [ ] Nothing contradicts anything else. Report anything you could not check.

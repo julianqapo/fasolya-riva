@@ -1,0 +1,77 @@
+# Design test checklist
+
+What it is for: the checks every screen must pass before it is called done (ui-instructions.txt deliverable 9;
+CLAUDE.md sections 6, 7, 9 and 12). Part of it runs by itself before every commit; the rest is done by hand, on real
+devices, before a page is shown to a business. Why by hand too: a test can prove every button has help, but only a
+person on a cheap tablet can feel a modal stutter, or see that Syriac letters came out as empty boxes.
+
+Tick each line for the page you changed. A line that fails is a bug, not a note.
+
+## 1. Runs by itself before every commit (`npm run check`, the git hook)
+- [ ] Every theme fills every colour, and every text pair passes contrast (4.5:1 text, 3:1 input borders).
+- [ ] Every translation folder has en, ar, syr and ku with the same keys, none empty.
+- [ ] Every button, link and tappable thing has help, explained in all four languages; no help left for a gone button.
+- [ ] Every page has a subtitle and every window an icon and a "where you are" line (the type check refuses otherwise).
+- [ ] The pretend data answers like the database (same checks, same error codes).
+- [ ] The repo check passes (`scripts/check-consistency.py`).
+
+## 2. Themes
+- [ ] Light, Space Gray and Amber: every screen readable, nothing invisible (borders of fields, muted text, pills).
+- [ ] Automatic: switch the device between light and dark while the app is open; the app follows within a second.
+- [ ] Reload on each theme: no flash of another theme or of white.
+- [ ] Status is never colour alone: every pill has its word and dot; the time bar is backed by the minutes shown.
+
+## 3. Layouts (THREE APPS, ONE PER SCREEN; FITS THE SCREEN, SCROLLS INSIDE)
+Sizes: phone 375×812, 390×844, 430×932; tablet upright 768×1024, 820×1180; tablet sideways 1024×768, 1180×820;
+computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
+- [ ] Each layout looks designed for its device: the phone is not the desktop shrunk.
+- [ ] No sideways scrolling anywhere, no cut-off text, in LTR and RTL.
+- [ ] Tablet and computer: the page itself never scrolls; each part scrolls inside itself; adding rows to one part
+      never moves another.
+- [ ] Every part collapses to its title and opens again; the others take the space; the choice is remembered.
+- [ ] The sidebar collapses to icons and back; a tablet starts with icons; upright it always shows icons.
+- [ ] Phone: the main actions sit in the bottom bar or the sheet's footer, reachable with the thumb.
+- [ ] Touch targets at least 48px on phone and tablet.
+
+## 4. Languages and direction
+- [ ] Switch to each language while on a page: the text changes and the layout mirrors with no reload and no flash.
+- [ ] Arabic, Syriac, Kurdish: the sidebar is on the right, arrows and "Back" point the right way, the time bar
+      fills from the right.
+- [ ] Numbers and money in Western digits (0–9), money always with its currency.
+- [ ] Mixed text keeps its order: an English dish name or a phone number inside an Arabic line.
+- [ ] Syriac and Kurdish letters render (no empty boxes) on an iPad, an Android tablet and a Windows PC.
+- [ ] Long words (Kurdish, German-length names) wrap without breaking the layout.
+- [ ] A native speaker has read the Syriac and Kurdish texts (pending: not yet done).
+
+## 5. Animation and speed
+On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance with the CPU slowed 4×:
+- [ ] The modal's light opening, a modal on top, the phone sheet: smooth, no dropped frames you can see.
+- [ ] Adding 8 rows at once, removing one, sorting: rows glide, nothing jumps.
+- [ ] Page change and the sliding menu highlight: smooth; a tap during a transition answers at once.
+- [ ] Theme change: colours fade in 0.25s, nothing moves.
+- [ ] A tap shows a response within 0.1s (press, spinner); no animation delays a tap.
+- [ ] "Reduce animations" on, and the device's own reduced-motion setting on: only short fades, no tilt, no
+      flicker of spinners or pulses, the toast's time line hidden.
+
+## 6. Accessibility
+- [ ] Keyboard only: Tab reaches every control in a sensible order, each with a visible focus ring.
+- [ ] Escape closes only the top window; focus returns to the button that opened it; Tab stays inside a window.
+- [ ] Screen reader (VoiceOver on iPhone and Mac, TalkBack on Android): every icon button says what it does
+      ("Collapse: Waiting", "Call 0750…"); a window is announced with its title; toasts are read; statuses are words.
+- [ ] Browser zoom 200% and the device's large text: nothing overlaps or is cut off.
+- [ ] The help ("?") explains the page and every button; buttons that cannot be undone carry a red warning.
+
+## 7. Failures (CLAUDE.md section 9)
+- [ ] Offline (DevTools > Network > Offline): a clear message with Try again; it recovers by itself when back.
+- [ ] A slow server (DevTools > Slow 3G): every request ends within 10 seconds with a message, never an endless
+      spinner; what the user typed stays.
+- [ ] Double tap on every sending button: one request only.
+
+## Last run
+2026-11-26, in the app's built-in browser (Chrome engine), on the Design, Motion and Online orders pages:
+- Done and passing: section 1; section 2 except a live device dark-mode switch; section 3 at 375×812, 820×1180,
+  1024×768, 1180×820, 1400×900, 1440×900 and 1000×540; section 4 in English and Arabic; the reduce-animations switch;
+  Escape and focus return; keyboard Tab with a visible focus ring; every button, link and field has a name (a scan of
+  Online orders found none without one); double tap; the error messages of Online orders on pretend data.
+- Not done yet (needs real devices or people): Syriac and Kurdish on real devices and by a native speaker; a low-end
+  tablet; screen readers; 200% zoom; offline and slow network (they need the real database adapter).
