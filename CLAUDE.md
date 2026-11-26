@@ -303,6 +303,8 @@ owner row, and her sign-up fails.
 - Unpaid, the cloud refuses only what starts something new: new bills and bookings, new suppliers, invoices and
   products, online orders, customers joining a table or asking to chat, and sync. What is already open is finished
   as usual. The sync rows wait on the shop PC and are sent after payment; until then the business has no cloud backup.
+  The cloud copy is the only backup: no local backup, no export or import (closed decision, sql/RULES.md: NO BACKUP WITHOUT
+  A SUBSCRIPTION RULE).
   The tables themselves refuse it (DATABASE IS THE GATE), on the cloud only.
 - The customer app shows "not taking orders right now"; the staff app on the cloud shows a "Pay" button.
 

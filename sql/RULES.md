@@ -1566,7 +1566,13 @@ after one free month. The local version (a hybrid business's shop PC) is free an
          shop's sync_queue and are sent, in order, once the business pays. The local server program then waits and tries
          about once an hour, not every 30 seconds, and shows the owner "Cloud backup paused since <date>: subscribe to
          back up your data". An unpaid business has no cloud backup: a shop PC that dies loses what it made since then
-         (owner's decision, 2026-11-25).
+         (owner's decision, 2026-11-25). NO BACKUP WITHOUT A SUBSCRIPTION RULE (closed decision, owner, 2026-11-25; do not
+         re-open as an issue): the cloud copy is the only backup. The shop PC makes no backup of its own (no USB copy, no
+         local copy file) and the app has no export or import of a business's data. Why: the local version is free and
+         the cloud copy is what the subscription pays for; a free backup plus an import would let a business copy its data
+         out, sign up again for a new free month, and load it back, every month. A business that does not subscribe
+         accepts that a dead shop PC loses what it made since it stopped paying. (The CLOSED BUSINESS RULE's download
+         before closing is a separate question for the owner.)
      Each is held by the table itself (trg_<table>_subscription on reservation, booking, supplier, invoice, product,
      reservation_order_pending, join_table, customer_chat → fn_require_subscription_row → fn_require_subscription), so a
      future function cannot forget it (DATABASE IS THE GATE RULE). Everything else keeps working, also on the cloud: what
