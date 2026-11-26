@@ -761,6 +761,48 @@ raises.
   - When the network drops, the app still opens and shows a clear "server offline" screen,
     and recovers by itself when the connection returns.
 
+- **Install guide (both apps): installing takes one tap where the browser allows it, and a short
+  guide for this exact browser where it does not.** It is one shared component in `shared/ui/`
+  (`InstallGuide`, shown in the shared `Modal`), never built per page or per app.
+  Why: browsers install PWAs in different ways, and some have no install button at all. A
+  waiter told "install the app" on an iPhone looks for a button that Safari does not have and
+  gives up, and that tablet then never gets push for new orders.
+  - Where it shows:
+    - an "Install app" item that is always in the menu (staff: the side menu; customers: the
+      account menu), with its help entry (section 7);
+    - one small banner, after the user's first action in the app (staff: after login;
+      customers: after opening a business), never on the first screen they land on.
+      "Not now" hides the banner for 30 days on that device (`localStorage`); the menu item
+      stays. Why: a banner before the user has seen anything is closed without reading.
+  - Never shown when the app is already installed (opened as the installed app: display mode
+    `standalone`, or `navigator.standalone` on iPhone/iPad), and the banner hides itself right
+    after the install finishes (`appinstalled` event).
+  - How it decides what to show: first by what the browser can do, then by which browser it is.
+    Why: the browser's name text (user agent) can be wrong; the install event is exact.
+    | Browser | What the user sees |
+    |---|---|
+    | Any browser that offers the install event (`beforeinstallprompt`): Chrome and Edge on Windows, Mac, Linux and ChromeOS; Chrome, Edge and Samsung Internet on Android | One "Install" button. It opens the browser's own install window. |
+    | Safari on iPhone / iPad | Steps with pictures of the real icons: tap Share (square with an arrow) → "Add to Home Screen" → "Add". |
+    | Chrome, Edge or Firefox on iPhone / iPad | Same steps from that browser's Share icon. If "Add to Home Screen" is not in the list (older iOS), it says: "Open this page in Safari" with a "Copy link" button. |
+    | Safari on Mac (macOS 14 or newer) | Steps: File menu → "Add to Dock". On older macOS: "Open this page in Chrome or Edge" with "Copy link". |
+    | Firefox on Android | Steps: menu (⋮) → "Install" (or "Add to Home screen"). |
+    | Firefox on a computer | "Firefox on computers cannot install apps. Open this page in Chrome or Edge" with "Copy link". |
+    | An app's built-in browser (WhatsApp, Instagram, Facebook, Telegram, …) | "Open this page in your phone's browser": the steps to that app's "Open in browser" item, and "Copy link". Why: customers often tap the business's link inside WhatsApp or Instagram, and those built-in browsers can never install anything. |
+    | Anything else | "Open this page in Chrome, Edge or Safari" with "Copy link". |
+  - An iPad in Safari reports itself as a Mac. The guide treats "Mac + touch screen"
+    (`navigator.maxTouchPoints > 1`) as an iPad. Why: otherwise an iPad user gets the Mac's
+    "File menu" steps, and an iPad has no File menu.
+  - Staff app, where to install from: on a hybrid business's `<type>.fasolya.com` (view only,
+    section 2) the guide first says: "At your business, install from
+    `<organization_slug>.local.fasolya.com` to take orders. The app installed from here can only
+    view." Why: a waiter who installs from the cloud address gets an app where every button that
+    takes an order is disabled.
+  - After installing on iPhone / iPad, the guide reminds the user to open the app from the home
+    screen icon to turn on notifications (section 8). Why: on iPhone, push works only in the app
+    opened from the home screen, never in the Safari tab.
+  - All text in en, ar, syr, ku; RTL mirrors the steps but never the browser's own icons. The
+    guide is checked in all three layouts like any page.
+
 - Three layouts, each designed as if it were its own app — not one layout scaled down:
   - **Desktop:** sidebar, multi-pane, dense tables, hover states, keyboard shortcuts.
   - **Tablet:** side rail, list + detail split view, touch-first, portrait and landscape.
@@ -881,8 +923,9 @@ know without watching the screen.
   trigger will NOT fire for them. How push is triggered for synced rows must be agreed with the
   owner before it is built.
 - Notification text is translated into the receiver's language, and tapping it opens the order.
-- iPhone / iPad only receive push when the app is added to the home screen (iOS 16.4+). The app
-  must show a short guide to do that when push is turned on from an iPhone or iPad.
+- iPhone / iPad only receive push when the app is added to the home screen (iOS 16.4+). When push
+  is turned on from an iPhone or iPad in the browser, the app opens the shared install guide
+  (section 6, Install guide).
 - Push is a bonus, not the only signal: the order also appears on screen in realtime.
   Why: push can be late, blocked or turned off by the user.
 
