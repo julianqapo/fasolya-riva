@@ -18,7 +18,7 @@ export const DEFAULT_LANGUAGE: Language = "ar";
 export type Dictionary = Record<string, string>;
 
 /** The locale each language formats numbers, money and dates with. Every language writes Western digits (0-9), the
- *  digits of prices, receipts and phone numbers in the shops (owner can change it here: one line per language).
+ *  digits of prices, receipts and phone numbers in the shops (owner's decision, 2026-11-26; one line per language).
  *  Kurdish Sorani is ckb; Syriac has no locale of its own in browsers, so it formats like Arabic (Iraq). */
 const LOCALE: Record<Language, string> = { ar: "ar-IQ-u-nu-latn", en: "en-IQ", syr: "ar-IQ-u-nu-latn", ku: "ckb-IQ-u-nu-latn" };
 

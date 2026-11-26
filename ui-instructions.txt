@@ -180,7 +180,7 @@ Contrast (measured 2026-11-26; every text pair on canvas, surface, card and its 
 - Mirror directional icons, navigation and animations in RTL.
 - Fonts: the font stack of section 1 ends with Noto Sans Arabic and Noto Sans Syriac, which cover each script; verify that each renders correctly on an iPad, an Android tablet and Windows.
 - All text lives in translation files, with no hardcoded strings. Show how to add a fifth language.
-- Format numbers, dates and currency by locale. Handle mixed RTL/LTR text such as product names and prices correctly.
+- Format numbers, dates and currency by locale, always with Western digits (0-9) in every language (owner's decision, 2026-11-26). Handle mixed RTL/LTR text such as product names and prices correctly.
 - Language can be switched at runtime without a reload.
 
 ## 5. Modal animation (sci-fi "AI" style)
