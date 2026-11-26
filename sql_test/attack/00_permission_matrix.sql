@@ -48,8 +48,9 @@ INSERT INTO gate (fn, g) VALUES
   ('checkout_order','customer'), ('cancel_pending_order','customer'), ('create_gift_wish','customer'), ('list_gift_wishes','customer'),
   ('gift_wish','customer'), ('list_people_here','customer'), ('request_chat','customer'), ('answer_chat','customer'),
   ('send_chat_message','customer'), ('block_customer','customer'), ('unblock_customer','customer'), ('list_my_blocks','customer'),
-  ('delete_customer_account','customer'), ('get_business','customer'), ('get_menu','customer'), ('get_my_bill','customer'), ('get_my_profile','customer'),
+  ('delete_customer_account','customer'), ('get_business','public'), ('get_menu','public'), ('get_my_bill','customer'), ('get_my_profile','customer'),
   ('list_my_orders','customer'), ('list_my_debts','customer'), ('answer_debt','customer'),
+  ('search_businesses','customer'), ('add_favourite_business','customer'), ('remove_favourite_business','customer'),
   ('register_business','signup'),
   ('apply_sync_batch','sync'),
   ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('list_deleted_customers','server'),
@@ -99,6 +100,8 @@ SELECT w.w, g.fn, g.g,
                                   unnest(p.proargtypes) WITH ORDINALITY u(t, o)
                             WHERE n.nspname = 'public' AND p.proname = g.fn), ''))) AS got,
        CASE
+         -- BUSINESS DIRECTORY RULE (0119): a visitor who is not signed in, or any customer, may look at a business
+         WHEN g.g = 'public' THEN CASE WHEN w.w IN ('anon', 'customer', 'owner_email') THEN 'pass' ELSE 'NO_PERMISSION' END
          WHEN w.w = 'anon' THEN '42501'
          WHEN g.g = 'rls' THEN 'pass'
          WHEN g.g = 'email_proof' THEN 'NOT_FOUND'   -- none of these logins read the new inbox (OWNER EMAIL CHANGE RULE)

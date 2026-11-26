@@ -141,7 +141,8 @@ changed and deployed without risking the other.
 | `https://fasolya.com` | Product website only (not one of the two apps). It links to each business type's address; nobody signs up here. |
 | `https://<type>.fasolya.com` — `restaurant.`, `hotel.`, `clinic.`, `retailer.fasolya.com` | The staff app (`apps/staff/`), for owners and staff, one address per business type. Logged out: that type's product page and sign-up. Logged in: that type's app. |
 | `https://business.fasolya.com` | Login door only: you log in and are sent to your type's address. For staff who do not know which address is theirs. |
-| `https://go.fasolya.com/<organization_slug>` | The customer app (`apps/customer/`). One link per business, e.g. `go.fasolya.com/riva`. |
+| `https://go.fasolya.com` | The customer app (`apps/customer/`), one app for every business: the customer's login page and the place to install it. Signed in: every business of every type, with search (name, type, city, near me) and pinned favourites first (sql/RULES.md: BUSINESS DIRECTORY RULE). |
+| `https://go.fasolya.com/<organization_slug>` | One business's own link, e.g. `go.fasolya.com/riva` (QR codes, shared links). Opens that business at once, even before signing in; an account is needed only to order. Extra details for the screen (e.g. which table) go in the query. |
 
 - **One staff app on several addresses, not several apps.** The same `apps/staff/` code is served
   on every `<type>.fasolya.com`. The app reads the address it was opened on and shows that type's
@@ -193,6 +194,7 @@ apps/
     services.container.ts    picks the service implementations for this app (section 5)
   customer/                  the customer app
     app/
+      page.tsx               go.fasolya.com: login and install; signed in, the home list and search
       [slug]/                go.fasolya.com/<organization_slug>
         page.tsx             reads the business type, sends the customer to that type's home page
         (restaurant)/menu/   go.fasolya.com/riva/menu
@@ -775,9 +777,13 @@ raises.
 
 ## 6. UI: three layouts, smooth motion
 
-- **Customers use their own separate app (`apps/customer/`) as a Progressive Web App (PWA)**: they open the business's link (`go.fasolya.com/<organization_slug>`)
-  and can install it on their phone's home screen like a normal app, with its own icon, opening
-  full screen, and receiving push notifications (section 8).
+- **Customers use their own separate app (`apps/customer/`) as a Progressive Web App (PWA)**: they open
+  `go.fasolya.com` or a business's own link (`go.fasolya.com/<organization_slug>`) and can install it on
+  their phone's home screen like a normal app, with its own icon, opening full screen, and receiving push
+  notifications (section 8).
+  - It is one general app for every business, named "Fasolya", with one icon. Its manifest always starts at
+    `go.fasolya.com/`, wherever it was installed from. Why: a customer who installs it on Riva's page must
+    still reach every other business; a "Riva" app would trap them there.
   - The customer PWA talks **only to the cloud** (Supabase adapter), never to a business's
     local server. Why: customers order from anywhere (delivery), not only inside the business network.
   - Customers mostly use phones, so the phone layout is the most important one for customer

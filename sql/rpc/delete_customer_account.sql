@@ -8,7 +8,8 @@
 --            (list_deleted_customers, erase_customer_delivery_data).
 -- INPUTS:    none
 -- OUTPUT:    {"deleted": true, "delete_login": true | false}
--- TABLES:    customer (lock, update), customer_contact, customer_location, customer_block, customer_push_subscription (delete),
+-- TABLES:    customer (lock, update), customer_contact, customer_location, customer_favourite_business, customer_block,
+--            customer_push_subscription (delete),
 --            join_table and chats (fn_discharge_join_row), reservation_order_pending (update), customer_order_tracking, business (read)
 -- LOCKS:     the caller's customer row FOR UPDATE (the same lock request_chat and block_customer take)
 -- CHECKS:    an account (NOT_FOUND); no unfinished order: every delivery / takeaway delivered, picked up or cancelled
@@ -57,6 +58,7 @@ BEGIN
    WHERE id_customer = v_me AND (delivery_phone IS NOT NULL OR delivery_address IS NOT NULL);
   DELETE FROM public.customer_contact WHERE id_customer = v_me;
   DELETE FROM public.customer_location WHERE id_customer = v_me;
+  DELETE FROM public.customer_favourite_business WHERE id_customer = v_me;   -- BUSINESS DIRECTORY RULE (0119)
   DELETE FROM public.customer_block WHERE v_me IN (id_customer_blocker, id_customer_blocked);
   DELETE FROM public.customer_push_subscription WHERE id_customer = v_me;
   UPDATE public.customer SET name = NULL, email = NULL, nickname = NULL, theme_id = NULL, is_deleted = true, deleted_at = pg_catalog.now()

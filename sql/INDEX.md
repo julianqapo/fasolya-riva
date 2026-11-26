@@ -97,6 +97,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               from; search runs only on the cloud: CITY LIST RULE)
        - business_location   (BUSINESS DIRECTORY RULE: where a shop is. The apps that read it and
                               search run only on the cloud, and it is set there in both modes)
+       - customer_favourite_business   (BUSINESS DIRECTORY RULE: a customer's own pins, read only
+                              by search, which runs on the cloud)
 
   4. LOCAL ONLY — created only on the local server:
        - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
@@ -240,6 +242,7 @@ says which ones it uses.
 - [country](tables/country.sql) — the fixed list of countries (Iraq, Saudi Arabia, Canada), names in 4 languages; read only (CITY LIST RULE)
 - [city](tables/city.sql) — the fixed list of towns in those countries, names in 4 languages, province and map point; read only (CITY LIST RULE)
 - [business_location](tables/business_location.sql) — where a business is: city, street, unit, directions, map point; set by the owner (BUSINESS DIRECTORY RULE)
+- [customer_favourite_business](tables/customer_favourite_business.sql) — the businesses a customer pinned; first in their home list and search (BUSINESS DIRECTORY RULE)
 
 ### Local only
 
@@ -370,10 +373,13 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [unblock_customer](rpc/unblock_customer.sql) — (cloud) the blocker removes a block (hard delete on the SOFT-DELETE RULE's list)
 - [list_my_blocks](rpc/list_my_blocks.sql) — (cloud) the people the caller blocked, by nickname only, so they can unblock
 - [delete_customer_account](rpc/delete_customer_account.sql) — (cloud) the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE): personal data erased everywhere it is theirs, money history kept; keeps the login when it owns a business (delete_login, 0080)
-- [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type, whether it is closed, whether it takes orders now (SUBSCRIPTION RULE), and where it is (BUSINESS DIRECTORY RULE)
+- [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type, whether it is closed, whether it takes orders now (SUBSCRIPTION RULE), and where it is (BUSINESS DIRECTORY RULE); a visitor who is not signed in may call it (0119)
 - [set_business_location](rpc/set_business_location.sql) — (cloud) the owner sets where the business is: city from the list, street, unit, directions, map point; both modes (BUSINESS DIRECTORY RULE)
 - [fn_business_location_json](rpc/fn_business_location_json.sql) — (cloud) where one business is, with city and country names, as the customer app shows it (internal)
-- [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos
+- [search_businesses](rpc/search_businesses.sql) — (cloud) signed-in customers find open businesses by name, type, city and near me; pinned first; 30 a page (BUSINESS DIRECTORY RULE)
+- [add_favourite_business](rpc/add_favourite_business.sql) — (cloud) the customer pins a business (a second pin changes nothing)
+- [remove_favourite_business](rpc/remove_favourite_business.sql) — (cloud) the customer unpins a business (hard delete on the SOFT-DELETE RULE's list)
+- [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos; a visitor who is not signed in may call it (0119)
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and theme (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
 - [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE); only the current account's (0082)
@@ -633,3 +639,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0116_country_city_list](migrations/0116_country_city_list.sql) — cloud: the country and city lists (Iraq, Saudi Arabia, Canada; 1,996 towns) from GeoNames, read by every signed-in login (CITY LIST RULE)
 - [0117_business_location](migrations/0117_business_location.sql) — cloud: business_location, set_business_location (owner only, both modes), get_business shows where the business is (BUSINESS DIRECTORY RULE)
 - [0118_customer_address_city_list](migrations/0118_customer_address_city_list.sql) — cloud: a customer's delivery address picks its city from the list (customer_location.id_city, required on new addresses), add_location takes it, checkout copies the city and country names (CITY LIST RULE)
+- [0119_business_search_favourites](migrations/0119_business_search_favourites.sql) — cloud: search_businesses (name, type, city, near me; pinned first), customer_favourite_business with add / remove, pins deleted with the account, and get_business / get_menu open to visitors who are not signed in (BUSINESS DIRECTORY RULE)

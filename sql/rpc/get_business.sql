@@ -11,9 +11,10 @@
 --                       street, unit_number, directions, latitude, longitude} or NULL
 -- TABLES:    business, business_type, business_location, city, country (read)
 -- LOCKS:     none (a read)
--- CHECKS:    a customer login
--- CALLED BY: the customer app
--- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
+-- CHECKS:    a customer login, or a visitor who is not signed in (anon: look before signing in, BUSINESS DIRECTORY RULE,
+--            0119); a POS staff login or the shop PC is refused (NO_PERMISSION)
+-- CALLED BY: the customer app, also before the customer signs in (a QR code or a shared link opens the business)
+-- ACCESS:    granted to logins (authenticated) and to visitors (anon, 0119). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
 -- ERRORS:    NO_PERMISSION
 
@@ -25,7 +26,9 @@ SET search_path = ''
 AS $$
 DECLARE v_me uuid; v_id bigint; v_prev jsonb;
 BEGIN
-  v_me := public.fn_customer_login();
+  -- BUSINESS DIRECTORY RULE (0119): a visitor who is not signed in may look at a business by its link; any signed-in
+  -- login must be a customer (a POS staff login or the shop PC is still refused)
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'anon' THEN v_me := public.fn_customer_login(); END IF;
 
   RETURN (SELECT pg_catalog.jsonb_build_object('id', b.id, 'name', b.name, 'type', t.name, 'is_closed', b.closed_at IS NOT NULL,
                                             'takes_orders', b.closed_at IS NULL AND COALESCE(b.subscribed_until > pg_catalog.now(), false),
@@ -35,4 +38,4 @@ END
 $$;
 ALTER FUNCTION public.get_business(text) OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.get_business(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_business(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_business(text) TO authenticated, anon;

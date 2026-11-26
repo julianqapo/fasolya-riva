@@ -292,6 +292,7 @@ SELECT is((SELECT name::text FROM public.supplier WHERE id_business = 902 AND id
 --   the subscription itself (paying must work unpaid): subscription_plan, business_subscription
 --   fixed lists written only by migrations, no business's rows: country, city (CITY LIST RULE)
 --   where the business is, a setting that starts nothing: business_location (BUSINESS DIRECTORY RULE)
+--   a customer's own pins (an unpaid business can still be pinned, and shows "not taking orders"): customer_favourite_business
 SELECT is((SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c
             WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
               AND NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'trg_' || c.relname || '_subscription'
@@ -304,7 +305,7 @@ SELECT is((SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c
                 'monthly_business_summary_snapshot', 'daily_job_run', 'business', 'business_type', 'access_list', 'business_sync',
                 'schema_migration', 'request_key', 'login_attempt', 'system_error_log', 'sync_queue', 'business_email_change', 'customer',
                 'customer_contact', 'customer_location', 'customer_block', 'customer_chat_message', 'debt_confirmation',
-                'customer_push_subscription', 'staff_push_subscription', 'subscription_plan', 'business_subscription', 'country', 'city', 'business_location'])),
+                'customer_push_subscription', 'staff_push_subscription', 'subscription_plan', 'business_subscription', 'country', 'city', 'business_location', 'customer_favourite_business'])),
           NULL, 'S20 every table refuses an unpaid business''s new rows or is listed with its reason');
 SELECT is((SELECT string_agg(x, ', ' ORDER BY x) FROM unnest(ARRAY['reservation', 'booking', 'supplier', 'invoice', 'product',
             'reservation_order_pending', 'join_table', 'customer_chat']) x

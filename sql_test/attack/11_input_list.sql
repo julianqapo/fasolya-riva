@@ -27,6 +27,9 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('add_contact', 'p_phone_number:text', NULL),
   ('add_currency', 'p_code:text p_symbol:text p_decimal_places:choice', NULL),
   ('set_business_location', 'p_id_city:row p_street:text p_unit_number:text p_directions:text p_latitude:device p_longitude:device', NULL),   -- the point is what the owner's device knows
+  ('search_businesses', 'p_text:text p_type:choice p_id_city:row p_latitude:device p_longitude:device p_offset:count', NULL),   -- the phone's point, for this search only
+  ('add_favourite_business', 'p_id_business:row', NULL),
+  ('remove_favourite_business', 'p_id_business:row', NULL),
   ('add_location', 'p_id_city:row p_street:text p_unit_number:text', NULL),
   ('add_product_image', 'p_id_product:row p_is_main:choice', NULL),
   ('add_shortcut_order', 'p_shortcut:text', NULL),

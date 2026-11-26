@@ -1,7 +1,9 @@
 -- sql_test/attack/25_business_directory.sql — BUSINESS DIRECTORY RULE (cloud). Part 1 (0117): only the owner sets where
 -- the business is, in both modes, for their own business only; every bad value is refused by the function and by the
--- table itself; the business page shows it. Categories A (another business), C (permission), E (direct writes),
--- F (bad values), G (table rules), M (modes).
+-- table itself; the business page shows it. Part 2 (0119): search by name, type, city and "near me", pinned businesses
+-- first, closed ones never, pages of 30; pins are each customer's own, idempotent, deleted with the account; a visitor
+-- who is not signed in may look at a business by its link, and do nothing else. Categories A (another business or
+-- customer), C (permission), D (anonymous), E (direct writes), F (bad values), G (table rules), M (modes).
 BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
@@ -103,6 +105,140 @@ SELECT is(pg_temp.direct(x), c, 'B10 the table refuses: ' || x) FROM (VALUES
   (format('INSERT INTO public.business_location (id_business, id_city, street, id_staff) VALUES (424242, %s, ''X'', 5001)', :erbil), '23503'),
   (format('INSERT INTO public.business_location (id_business, id_city, street, id_staff) VALUES (901, %s, ''X'', 5001)', :erbil), '23505'),
   (format('INSERT INTO public.business_location (id_business, id_city, street, id_staff) VALUES (903, %s, ''Allowed'', 5001)', :erbil), 'saved')) v(x, c);
+
+-- ---------------------------------------------------------------- D01-D15 (0119): search, pins, look before signing in
+SELECT id AS toronto FROM public.city WHERE name_en = 'Toronto' \gset
+UPDATE public.business SET name = v.n FROM (VALUES (901, 'Riva Grill'), (902, 'Riva Clinic'), (903, 'Corner Shop'), (904, 'Lake Hotel')) v(b, n)
+ WHERE id = v.b;
+UPDATE public.business SET sync_type = 'cloud' WHERE id = 904;
+UPDATE public.business SET closed_at = now() WHERE id NOT BETWEEN 901 AND 904;   -- only this file's four businesses are open
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.set_business_location(%s, '100 Street', NULL, NULL, 36.191170, 44.009430)$$, :erbil), 'D00 setup: Riva Grill in Erbil');
+SELECT atk.allowed(atk.owner(902), format($$SELECT public.set_business_location(%s, 'Clinic Street', NULL, NULL, 36.867, 42.988)$$, :duhok), 'D00 setup: Riva Clinic in Duhok');
+SELECT atk.allowed(atk.owner(904), format($$SELECT public.set_business_location(%s, 'Lake Road', NULL, NULL, 43.6533, -79.3839)$$, :toronto), 'D00 setup: Lake Hotel in Toronto');
+-- 903 Corner Shop has no location
+CREATE FUNCTION pg_temp.names(p_claims jsonb, p_sql text) RETURNS text LANGUAGE sql AS
+  $$ SELECT string_agg(r ->> 'name', ', ' ORDER BY o) FROM jsonb_array_elements(atk.val(p_claims, p_sql) -> 'results') WITH ORDINALITY x(r, o) $$;
+SELECT atk.c(1) AS c1, atk.c(2) AS c2 \gset
+
+SELECT is(pg_temp.names(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 0)'),
+  'Corner Shop, Lake Hotel, Riva Clinic, Riva Grill', 'D01 the home list: every open business of every type, by name');
+SELECT is(pg_temp.names(atk.cust(:'c1'), $$SELECT public.search_businesses('riva', NULL, NULL, NULL, NULL, 0)$$), 'Riva Clinic, Riva Grill',
+  'D02 by part of the name, any letter case');
+SELECT is(pg_temp.names(atk.cust(:'c1'), $$SELECT public.search_businesses('atk-sh', NULL, NULL, NULL, NULL, 0)$$), 'Corner Shop',
+  'D02 by part of the link name');
+SELECT is(pg_temp.names(atk.cust(:'c1'), $$SELECT public.search_businesses('%', NULL, NULL, NULL, NULL, 0)$$), NULL,
+  'D02 a typed % is a plain character, not "everything"');
+SELECT is(pg_temp.names(atk.cust(:'c1'), $$SELECT public.search_businesses(NULL, 'clinic', NULL, NULL, NULL, 0)$$), 'Riva Clinic',
+  'D03 by business type');
+SELECT is(pg_temp.names(atk.cust(:'c1'), format('SELECT public.search_businesses(NULL, NULL, %s, NULL, NULL, 0)', :erbil)), 'Riva Grill',
+  'D04 by city');
+SELECT is(pg_temp.names(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL, NULL, 36.19, 44.01, 0)'),
+  'Riva Grill, Riva Clinic, Lake Hotel', 'D05 near me: nearest first; a business without a map point is left out');
+SELECT is(atk.val(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL, NULL, 36.19, 44.01, 0) -> ''results'' -> 0 -> ''distance_km'''),
+  '0.1'::jsonb, 'D05 with the distance in km, rounded to 0.1');
+SELECT ok((atk.val(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL, NULL, 36.19, 44.01, 0) -> ''results'' -> 1 -> ''distance_km''') #>> '{}')::numeric
+  BETWEEN 110 AND 130, 'D05 Duhok is about 120 km from Erbil in a straight line');
+SELECT is(pg_temp.names(atk.cust(:'c1'), $$SELECT public.search_businesses('riva', 'restaurant', NULL, NULL, NULL, 0)$$), 'Riva Grill',
+  'D05 filters combine');
+
+-- D06: pins come first, for that customer only
+SELECT atk.allowed(atk.cust(:'c1'), 'SELECT public.add_favourite_business(904)', 'D06 allowed: c1 pins Lake Hotel');
+SELECT atk.allowed(atk.cust(:'c1'), 'SELECT public.add_favourite_business(904)', 'D06 pinning it again (a double tap) is fine');
+SELECT is((SELECT count(*) FROM public.customer_favourite_business WHERE id_customer = :'c1'), 1::bigint, 'D06 still one pin');
+SELECT is(pg_temp.names(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 0)'),
+  'Lake Hotel, Corner Shop, Riva Clinic, Riva Grill', 'D06 the pinned business comes first in the home list');
+SELECT is(pg_temp.names(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL, NULL, 36.19, 44.01, 0)'),
+  'Lake Hotel, Riva Grill, Riva Clinic', 'D06 and first in "near me", even far away');
+SELECT is(atk.val(atk.cust(:'c1'), 'SELECT public.search_businesses(''lake'', NULL, NULL, NULL, NULL, 0) -> ''results'' -> 0 -> ''is_favourite'''),
+  'true'::jsonb, 'D06 marked as pinned');
+SELECT is(pg_temp.names(atk.cust(:'c2'), 'SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 0)'),
+  'Corner Shop, Lake Hotel, Riva Clinic, Riva Grill', 'D06 (A) another customer does not get c1''s pins');
+
+-- D07: closed businesses
+UPDATE public.business SET closed_at = now() WHERE id = 903;
+SELECT is(pg_temp.names(atk.cust(:'c1'), $$SELECT public.search_businesses('corner', NULL, NULL, NULL, NULL, 0)$$), NULL, 'D07 a closed business never appears');
+SELECT atk.refused(atk.cust(:'c1'), 'SELECT public.add_favourite_business(903)', 'BUSINESS_CLOSED', 'D07 a closed business cannot be pinned');
+UPDATE public.business SET closed_at = now() WHERE id = 904;
+SELECT is(pg_temp.names(atk.cust(:'c1'), $$SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 0)$$), 'Riva Clinic, Riva Grill',
+  'D07 a pinned business that closes disappears from the list');
+SELECT is((SELECT count(*) FROM public.customer_favourite_business WHERE id_customer = :'c1' AND id_business = 904), 1::bigint,
+  'D07 but the pin stays, so the customer can still unpin it');
+SELECT atk.allowed(atk.cust(:'c1'), 'SELECT public.remove_favourite_business(904)', 'D07 allowed: unpinning a closed business');
+UPDATE public.business SET closed_at = NULL WHERE id IN (903, 904);
+
+-- D08: an unpaid business still appears, marked as not taking orders (SUBSCRIPTION RULE)
+ALTER TABLE public.business_subscription DISABLE TRIGGER trg_business_subscription_immutable;
+UPDATE public.business_subscription SET starts_at = now() - interval '2 months', expire_at = now() - interval '1 month' WHERE id_business = 902;
+ALTER TABLE public.business_subscription ENABLE TRIGGER trg_business_subscription_immutable;
+UPDATE public.business SET subscribed_until = now() - interval '1 month' WHERE id = 902;
+SELECT is(atk.val(atk.cust(:'c1'), $$SELECT public.search_businesses('clinic', NULL, NULL, NULL, NULL, 0) -> 'results' -> 0 -> 'takes_orders'$$),
+  'false'::jsonb, 'D08 an unpaid business appears with "not taking orders"');
+SELECT is(atk.val(atk.cust(:'c1'), $$SELECT public.search_businesses('grill', NULL, NULL, NULL, NULL, 0) -> 'results' -> 0 -> 'takes_orders'$$),
+  'true'::jsonb, 'D08 a paid one takes orders');
+
+-- D09: who may search, and bad values
+SELECT atk.refused(atk.anon(), 'SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 0)', '42501', 'D09 a visitor who is not signed in cannot search');
+SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 0)', 'NO_PERMISSION', 'D09 a POS staff login');
+SELECT atk.refused(atk.cust(:'c1'), x, c, 'D09 refused: ' || x) FROM (VALUES
+  ('SELECT public.search_businesses(repeat(''x'', 101), NULL, NULL, NULL, NULL, 0)', 'INVALID_VALUE'),
+  ('SELECT public.search_businesses(NULL, ''bank'', NULL, NULL, NULL, 0)', 'INVALID_VALUE'),
+  ('SELECT public.search_businesses(NULL, NULL, 424242, NULL, NULL, 0)', 'NOT_FOUND'),
+  ('SELECT public.search_businesses(NULL, NULL, NULL, 36.19, NULL, 0)', 'INVALID_VALUE'),
+  ('SELECT public.search_businesses(NULL, NULL, NULL, 95, 44, 0)', 'INVALID_VALUE'),
+  ('SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, -1)', 'INVALID_VALUE'),
+  ('SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 10001)', 'INVALID_VALUE')) v(x, c);
+
+-- D10: pages of 30
+INSERT INTO public.business (id, organization_slug, email, name, id_business_type, timezone, sync_type)
+SELECT 950 + i, 'atk-page-' || i, 'page' || i || '@atk.test', 'Zz Page ' || lpad(i::text, 2, '0'), 3, 'Asia/Baghdad', 'cloud'
+  FROM generate_series(1, 31) i;
+SELECT is(jsonb_array_length(atk.val(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 0)') -> 'results'), 30,
+  'D10 the first page has 30');
+SELECT is(atk.val(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 0) -> ''has_more'''), 'true'::jsonb, 'D10 and says more follow');
+SELECT is(pg_temp.names(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 30)'), 'Zz Page 27, Zz Page 28, Zz Page 29, Zz Page 30, Zz Page 31',
+  'D10 the second page continues in the same order');
+SELECT is(atk.val(atk.cust(:'c1'), 'SELECT public.search_businesses(NULL, NULL, NULL, NULL, NULL, 30) -> ''has_more'''), 'false'::jsonb, 'D10 and is the last');
+
+-- D11 (A): pins are private: no business and no other customer reads them; no login writes them straight
+SELECT atk.allowed(atk.cust(:'c1'), 'SELECT public.add_favourite_business(901)', 'D11 setup: c1 pins Riva Grill');
+SELECT is(atk.run(atk.owner(901), 'SELECT count(*) FROM public.customer_favourite_business'), '42501', 'D11 the business cannot see who pinned it');
+SELECT is(atk.run(atk.cust(:'c1'), 'SELECT count(*) FROM public.customer_favourite_business'), '42501', 'D11 the customer reads pins only through search');
+SELECT is(atk.run(atk.cust(:'c2'), format($$INSERT INTO public.customer_favourite_business (id_customer, id_business) VALUES (%L, 902)$$, :'c1')), '42501',
+  'D11 a customer cannot write a pin straight (not even someone else''s)');
+SELECT is(atk.run(atk.cust(:'c1'), 'DELETE FROM public.customer_favourite_business'), '42501', 'D11 nor delete one straight');
+
+-- D12: unpinning is the caller's own row only
+SELECT atk.refused(atk.cust(:'c2'), 'SELECT public.remove_favourite_business(901)', 'NOT_FOUND', 'D12 c2 cannot unpin c1''s pin');
+SELECT atk.allowed(atk.cust(:'c1'), 'SELECT public.remove_favourite_business(901)', 'D12 allowed: c1 unpins');
+SELECT atk.refused(atk.cust(:'c1'), 'SELECT public.remove_favourite_business(901)', 'NOT_FOUND', 'D12 unpinning twice (another phone already did)');
+SELECT atk.refused(atk.cust(:'c1'), 'SELECT public.add_favourite_business(424242)', 'NOT_FOUND', 'D12 pinning a business that does not exist');
+SELECT atk.refused(atk.anon(), 'SELECT public.add_favourite_business(901)', '42501', 'D12 a visitor who is not signed in cannot pin');
+SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.add_favourite_business(901)', 'NO_PERMISSION', 'D12 a POS staff login cannot pin');
+
+-- D13: deleting the account deletes the pins (CUSTOMER ACCOUNT DELETION RULE)
+SELECT 'dddddddd-0000-4000-8000-0000000000f1'::uuid AS cf \gset
+SELECT atk.allowed(atk.cust(:'cf'), $$SELECT public.register_customer('Lana', NULL)$$, 'D13 setup: Lana signs up');
+SELECT atk.allowed(atk.cust(:'cf'), 'SELECT public.add_favourite_business(902)', 'D13 setup: Lana pins Riva Clinic');
+SELECT atk.allowed(atk.cust(:'cf'), 'SELECT public.delete_customer_account()', 'D13 Lana deletes her account');
+SELECT is((SELECT count(*) FROM public.customer_favourite_business WHERE id_customer = :'cf'), 0::bigint, 'D13 her pins are gone');
+SELECT atk.refused(atk.cust(:'cf'), 'SELECT public.add_favourite_business(902)', 'CUSTOMER_INACTIVE', 'D13 a deleted account cannot pin again');
+
+-- D14: the table refuses bad rows written past the functions
+SELECT is(pg_temp.direct(x), c, 'D14 the table refuses: ' || x) FROM (VALUES
+  ('INSERT INTO public.customer_favourite_business (id_customer, id_business) VALUES (''dddddddd-0000-4000-8000-00000000ffff'', 901)', '23503'),
+  (format('INSERT INTO public.customer_favourite_business (id_customer, id_business) VALUES (%L, 424242)', :'c1'), '23503'),
+  (format('INSERT INTO public.customer_favourite_business (id_customer, id_business) VALUES (%L, 901), (%L, 901)', :'c1', :'c1'), '23505'),
+  (format('INSERT INTO public.customer_favourite_business (id_customer, id_business) VALUES (%L, 901)', :'c1'), 'saved')) v(x, c);
+
+-- D15 (D): a visitor who is not signed in looks at a business by its link, and sees its menu
+SELECT is(atk.val(atk.anon(), $$SELECT public.get_business('atk-rest') -> 'name'$$), '"Riva Grill"'::jsonb, 'D15 allowed: a visitor opens a link');
+SELECT is(atk.val(atk.anon(), $$SELECT public.get_business('atk-rest') -> 'location' -> 'city' -> 'name_en'$$), '"Erbil"'::jsonb,
+  'D15 with where it is');
+SELECT ok(jsonb_array_length(atk.val(atk.anon(), 'SELECT public.get_menu(901)')) >= 1, 'D15 and its menu, before signing in');
+SELECT is(atk.run(atk.anon(), 'SELECT count(*) FROM public.product'), '42501', 'D15 but no table');
+SELECT atk.refused(atk.anon(), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'takeaway')$$, '42501',
+  'D15 and ordering still needs an account');
+SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.get_business('atk-rest')$$, 'NO_PERMISSION', 'D15 a POS staff login is still not a customer');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -5,8 +5,10 @@ BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
 
--- D01, P02: no function runs for PUBLIC or anon; logins only on the granted list (00_permission_matrix)
-SELECT is(has_function_privilege('anon', p.oid, 'EXECUTE'), false, 'D01 anon cannot call ' || p.proname)
+-- D01, P02: no function runs for PUBLIC or anon; logins only on the granted list (00_permission_matrix). The one
+-- exception (BUSINESS DIRECTORY RULE, 0119): a visitor who is not signed in may look at a business by its link.
+SELECT is(has_function_privilege('anon', p.oid, 'EXECUTE'), p.proname IN ('get_business', 'get_menu'),
+          'D01 anon calls ' || p.proname || ' only if it is get_business or get_menu')
   FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace ORDER BY p.proname;
 SELECT is((SELECT count(*) FROM pg_proc p, aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
             WHERE p.pronamespace = 'public'::regnamespace AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'), 0::bigint,
@@ -46,7 +48,7 @@ SELECT is(atk.run(atk.owner(901), 'SET LOCAL session_replication_role = replica'
 -- E04: the functions' owner may hard-delete only the tables on the SOFT-DELETE RULE's list
 SELECT is(has_table_privilege('fasolya_api', c.oid, 'DELETE'),
           c.relname = ANY (ARRAY['currency', 'customer_block', 'customer_chat', 'customer_chat_message', 'customer_contact', 'customer_location',
-            'customer_push_subscription', 'invoice_discount', 'login_attempt', 'menu_printer', 'product_finish', 'product_img', 'request_key',
+            'customer_favourite_business', 'customer_push_subscription', 'invoice_discount', 'login_attempt', 'menu_printer', 'product_finish', 'product_img', 'request_key',
             'reservation_discount', 'shortcut_order', 'staff_push_subscription', 'sync_queue']),
           'E04 fasolya_api DELETE on ' || c.relname || ' only if it is on the may-be-hard-deleted list')
   FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' ORDER BY c.relname;
@@ -88,8 +90,9 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --   customer functions (RPC ONLY RULE exception: they write only cloud-only tables, which keep their own record):
 --     add_contact, add_location, answer_chat, answer_debt, block_customer, cancel_pending_order, checkout_order, create_gift_wish,
 --     delete_customer_account, gift_wish, join_reservation, leave_table, register_customer, remove_contact,
---     remove_location, request_chat, send_chat_message, unblock_customer, update_my_profile
---   reads only: get_business, get_menu, get_my_bill, list_gift_wishes, list_my_blocks, list_my_debts, list_my_orders, list_people_here,
+--     remove_location, request_chat, send_chat_message, unblock_customer, update_my_profile, add_favourite_business,
+--     remove_favourite_business
+--   reads only: get_business, get_menu, search_businesses, get_my_bill, list_gift_wishes, list_my_blocks, list_my_debts, list_my_orders, list_people_here,
 --     list_deleted_customers, read_bill_joins, get_sync_position, read_costs
 --   local server steps (the owner's request is recorded, 0048): apply_sync_batch (saves pushed rows as they are),
 --     switch_step, set_pending_order_status, mark_lines_printed_cloud, push_system_errors
@@ -105,7 +108,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'record_return_to_supplier', 'record_consumption', 'add_contact', 'add_location', 'answer_chat', 'answer_debt', 'block_customer',
                 'cancel_pending_order', 'checkout_order', 'create_gift_wish', 'delete_customer_account', 'gift_wish', 'join_reservation',
                 'leave_table', 'register_customer', 'remove_contact', 'remove_location', 'request_chat', 'send_chat_message',
-                'unblock_customer', 'update_my_profile', 'get_business', 'get_menu', 'get_my_bill', 'list_gift_wishes', 'list_my_blocks',
+                'unblock_customer', 'update_my_profile', 'add_favourite_business', 'remove_favourite_business', 'get_business', 'get_menu', 'get_my_bill', 'list_gift_wishes', 'list_my_blocks',
                 'list_my_debts', 'list_my_orders', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'get_sync_position', 'read_costs', 'apply_sync_batch', 'switch_step',
                 'set_pending_order_status', 'mark_lines_printed_cloud', 'push_system_errors', 'save_push_subscription',
                 'remove_push_subscription', 'mark_product_image_uploaded', 'register_business', 'set_business_location'])),

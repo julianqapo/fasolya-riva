@@ -168,7 +168,8 @@ WRITE-FLOW RULE:
     How the database enforces it (one migration, RUNS ON: both):
       1. Table rights: the login roles have no INSERT, UPDATE, DELETE or TRUNCATE privilege
          on any table, and default privileges give every new table the same. The login role
-         is named authenticated on both servers (plus anon on the cloud): the local server
+         is named authenticated on both servers (plus anon on the cloud, a visitor who is not
+         signed in: it may call only get_business and get_menu, BUSINESS DIRECTORY RULE): the local server
          creates it at install and runs every staff request as it, with the staff member's
          claims set by its JWT claims shim, so the same grants work on both.
          PASSWORD HASH RULE (closed decision): on Staff the login roles get SELECT only on a
@@ -858,7 +859,8 @@ WRITE-FLOW RULE:
       customer (cloud): register_customer, update_my_profile, add_contact / remove_contact,
         add_location / remove_location, answer_chat, unblock_customer, list_my_blocks,
         get_business, get_menu, get_my_bill, list_my_orders
-      business directory (cloud, BUSINESS DIRECTORY RULE): set_business_location (owner only, both modes)
+      business directory (cloud, BUSINESS DIRECTORY RULE): set_business_location (owner only, both modes),
+        search_businesses, add_favourite_business / remove_favourite_business (customers)
       push (cloud): save_push_subscription / remove_push_subscription
     Every function in this list: one transaction, the staff permission check first (the
     permission function next to access_permission), locks in the LOCK BEFORE READ order, a
@@ -1632,8 +1634,8 @@ their city from one fixed list, never typed text.
   Why: one city is written many ways ("Erbil", "Hawler", "أربيل", "ھەولێر"). With typed text, a customer searching
   "Erbil" never finds a shop whose owner typed "أربيل", and "near me" has no map point to measure from.
 
-BUSINESS DIRECTORY RULE (closed decision, owner, 2026-11-25; 0117): customers find businesses by name, type, city and
-"near me", and see where each one is.
+BUSINESS DIRECTORY RULE (closed decision, owner, 2026-11-25; 0117, 0119): customers find businesses by name, type, city
+and "near me", pin their favourites, and may look at a business before they sign in.
   1. WHERE A BUSINESS IS (0117): business_location, cloud only, one row per business: its city from the city list
      (CITY LIST RULE), street, building or unit, a directions note, and its exact map point. Only the owner sets it, with
      set_business_location, from the settings page of <type>.fasolya.com; the point comes from the owner's device ("Use
@@ -1647,8 +1649,27 @@ BUSINESS DIRECTORY RULE (closed decision, owner, 2026-11-25; 0117): customers fi
        off. An unpaid business may set it (SUBSCRIPTION RULE: it starts nothing new); a closed one may not.
      - Without a point the business is still found by name and city, only not by "near me".
      - get_business shows it on the business's page; every staff member of the business may read it (it is public).
+  2. SEARCH (0119): search_businesses, for signed-in customers only. go.fasolya.com is the customer's login page and the
+     place to install the app; once signed in, the home list is every open business of every type, and the customer
+     filters it by any mix of part of the name (or link name), business type, city, and "near me".
+     - "Near me" sends the phone's own point for that one search; it is never saved. It shows only businesses with a
+       map point, nearest first, with the distance in km.
+     - Order: the customer's pinned businesses first, then the nearest ("near me") or by name. 30 a page.
+     - A closed business never appears (CLOSED BUSINESS RULE). An unpaid one appears, marked "not taking orders right
+       now" (SUBSCRIPTION RULE).
+  3. FAVOURITES (0119): customer_favourite_business, cloud only, the customer's own pins. add_favourite_business pins
+     (pinning one already pinned changes nothing, so a double tap is safe; a closed business cannot be pinned);
+     remove_favourite_business unpins (hard delete, SOFT-DELETE RULE list), also for a business that closed since.
+     No business and no other customer sees who pinned what; the customer reads their pins only through search.
+     Deleting the account deletes them (CUSTOMER ACCOUNT DELETION RULE).
+  4. LOOK BEFORE SIGNING IN (0119): a business's own link, go.fasolya.com/<organization_slug> (a QR code, a shared
+     link), opens its page and menu without an account: get_business and get_menu are the only functions a visitor
+     (Supabase's anon role) may call, on the cloud only. Ordering, joining a table, chat, gift wishes, search and pins
+     still need an account. A POS staff login or the shop PC is still refused, as before.
+     Why: a customer who scans the QR on table 5 only to see the menu leaves if they must make an account first.
   Why: a customer in Erbil opens the app, taps "near me", and Riva's restaurant appears 2 km away with its street and
-  "next to the big mosque". Without a location table the app could only search by name.
+  "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
+  search by name.
 
 TIME RULE (closed decision):
   - Every time field in this document (created_at, updated_at, changed_at, booked_for,
@@ -2498,7 +2519,8 @@ their personal data erased everywhere; the money history stays correct.
      request_chat and block_customer take).
        - Customer row: name, email, nickname, theme_id set to NULL; is_deleted = true,
          deleted_at = now(). The row stays: bills and order lines point to its id.
-       - customer_contact and customer_location rows of the customer: hard-deleted.
+       - customer_contact, customer_location and customer_favourite_business rows of the customer:
+         hard-deleted.
        - Every open join of the customer: ended with fn_discharge_join_row (LEAVING RULE), so
          their chats are deleted and their open gift wish expires.
        - Their waiting orders (reservation_order_pending, status 'pending'): set 'cancelled'.
@@ -2856,6 +2878,10 @@ ERROR LAYERS RULE (closed decision):
                                login from there (LOGIN TRY LIMIT RULE). Why safe: they are
                                only a counter of wrong tries, and an IP address is personal
                                data, so it is kept no longer than a block needs.
+        customer_favourite_business
+                               when the customer unpins a business, or deletes their account
+                               (BUSINESS DIRECTORY RULE). Why safe: it is the customer's own
+                               setting; nothing points to it.
         customer_contact, customer_location
                                when the customer removes a saved phone / address, or deletes
                                their account (CUSTOMER ACCOUNT DELETION RULE). Why safe: orders

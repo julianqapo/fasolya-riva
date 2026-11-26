@@ -112,8 +112,9 @@ view_reports, grant_permissions`. The owner holds all of them.
 | Action | Function | Conditions |
 |---|---|---|
 | account | register_customer, update_my_profile, delete_customer_account | delete refused with an unfinished delivery/takeaway (`ORDER_ACTIVE`) |
-| saved phone / address | add_contact, remove_contact, add_location, remove_location | own rows only |
-| find a business, menu | get_business, get_menu | any customer |
+| saved phone / address | add_contact, remove_contact, add_location, remove_location | own rows only; the address's city from the city list |
+| find a business, menu | get_business, get_menu | any customer, and a visitor who is not signed in (anon, 0119) |
+| search, pins | search_businesses, add_favourite_business, remove_favourite_business | signed-in customers; open businesses only; own pins only (25_business_directory.sql) |
 | join / leave a table | join_reservation, leave_table | right join token, bill open |
 | own bill | get_my_bill | open join on an open bill |
 | order | checkout_order [K] | on_site needs an open join (`NOT_SEATED`); own phone/address; active products |

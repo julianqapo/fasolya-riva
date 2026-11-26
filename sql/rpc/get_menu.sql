@@ -7,9 +7,9 @@
 -- OUTPUT:    [{id, id_menu, name, unit, price, photos}]
 -- TABLES:    business, menu, product, product_price, product_img (read)
 -- LOCKS:     none (a read)
--- CHECKS:    a customer login; the business exists (NOT_FOUND) and is not closed (BUSINESS_CLOSED, 0085: CLOSED BUSINESS RULE)
--- CALLED BY: the customer app
--- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
+-- CHECKS:    a customer login, or a visitor who is not signed in (anon, 0119: look before signing in, BUSINESS DIRECTORY RULE); the business exists (NOT_FOUND) and is not closed (BUSINESS_CLOSED, 0085: CLOSED BUSINESS RULE)
+-- CALLED BY: the customer app, also before the customer signs in
+-- ACCESS:    granted to logins (authenticated) and to visitors (anon, 0119). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
 -- ERRORS:    NO_PERMISSION, NOT_FOUND, BUSINESS_CLOSED
 
@@ -21,7 +21,9 @@ SET search_path = ''
 AS $$
 DECLARE v_me uuid; v_id bigint; v_prev jsonb;
 BEGIN
-  v_me := public.fn_customer_login();
+  -- BUSINESS DIRECTORY RULE (0119): a visitor who is not signed in may look at a business by its link; any signed-in
+  -- login must be a customer (a POS staff login or the shop PC is still refused)
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'anon' THEN v_me := public.fn_customer_login(); END IF;
   -- CLOSED BUSINESS RULE (0085): the link of a closed business shows "This business is closed", never its menu
   IF NOT EXISTS (SELECT 1 FROM public.business WHERE id = p_id_business) THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('business %s not found', p_id_business), 'business', p_id_business);
@@ -41,4 +43,4 @@ END
 $$;
 ALTER FUNCTION public.get_menu(bigint) OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.get_menu(bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_menu(bigint) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_menu(bigint) TO authenticated, anon;
