@@ -383,6 +383,9 @@ owner row, and her sign-up fails.
   function would reach the staff app's translations and be forgotten in a second repo's customer app.
 - **Shared code:** the repo uses workspaces (npm or pnpm), and each app imports `shared/` as a
   package. Vercel includes files outside the Root Directory by default; keep that on.
+- **Production only through the release workflow** (Releases and updates, below): automatic
+  production deploys from git are off, so screens never go live before the cloud database has what
+  they call; every push still builds preview links.
 - **Only what changed is rebuilt:** each project has "Skip deployments when there are no changes to
   the root directory or its dependencies" turned on. A change in `apps/customer/` does not redeploy
   the staff app; a change in `shared/` redeploys both. Why: a customer-app fix must never put a new
@@ -581,6 +584,30 @@ owner row, and her sign-up fails.
   4. The server lists detected printers; staff assign each one to a section (`menu_printer`).
 - Tablets and phones open `https://<organization_slug>.local.fasolya.com` and install the staff
   PWA. A small Linux mini-PC is recommended for low-RAM sites.
+
+### Releases and updates (closed decision, owner 2026-11-25)
+
+- **One GitHub Actions workflow makes every release, always in this order:**
+  1. run the new migrations on the development database and pass `sql_test/` (DEVELOPMENT DATABASE RULE);
+  2. run them on the production cloud database (SCHEMA DEPLOYMENT RULE: the cloud first);
+  3. only then publish the two apps to Vercel production; production is published only by this workflow, never by a
+     plain push (preview links still build on every push, against the development database);
+  4. upload the shop PC package (the local server, the staff app's files and the migrations) to Supabase Storage under
+     its version number, and add it to `releases.json` there: every version with its file name and checksum. Every
+     version is kept.
+  Why this order: new screens must never reach anyone before the database they call. Example: release 1.9 adds
+  search; if Vercel published the customer app on the push while the cloud was still on 1.8, every customer who
+  opened search would get an error until the migration ran.
+- **No release table:** the installed apps and shop PCs learn about a new version from files (`version.json`,
+  `releases.json`), not from the database. Why: only the workflow writes them and only the apps and shop PCs read
+  them; the database never acts on a version, because the cloud is always updated first.
+- **Shop PC:** checks `releases.json` every hour and downloads a new version in the background. It deletes its old
+  version only after the new one has started and works. Why: a broken download that already deleted the old version
+  would leave the shop with no server. The staff app files come in the same package, so tablets always get exactly the
+  version of their own server. (When it installs, going back, and checking the file is ours: pending-issues.md.)
+- **Phones, tablets, laptops:** the installed app (both apps) compares its own version with the `version.json` of the
+  address it was opened from, when it opens and every 30 minutes. A new one shows "New version ready" with Refresh; it
+  never refreshes by itself. Why: a refresh in the middle of an order loses what the waiter typed.
 
 ### Local address and HTTPS (closed decision)
 

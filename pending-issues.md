@@ -50,35 +50,20 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** send_order and a new migration (both servers), one attack test (a send whose 3rd item has
   a long note points to item 3), one line in the SEND ORDER RULE. No table change.
 
-## How updates reach each piece of the app (owner: later, 2026-11-25)
+## Updates still to settle: going back, install time, signing, the installer (owner: later, 2026-11-25)
 
-- **What goes wrong:** nothing says where updates come from. Only the shop PC program (local server, the staff
-  app files it serves, the migrations) is installed from a file and can download a release; the installed staff
-  and customer apps (PWAs) load from their address and update through the browser, never from a downloaded file.
-  Nothing tells a tablet that its server was updated.
-- **Example:** Riva's shop PC updates to 1.8 overnight; Sara's tablet still has 1.7's screens open from
-  yesterday, taps "Send" for table 5, and gets an error it does not understand while the customer waits.
-- **Owner's plan (2026-11-25):** a GitHub Actions workflow builds and publishes each release; every release is
-  kept in Supabase Storage; when the shop PC updates, it deletes its old version and installs the new one.
-- **Proposed fix (to settle with that plan):** the shop PC checks Storage for a new release and downloads it in
-  the background; the staff app files are part of that release, so tablets always match their own server; every
-  installed app checks for a new version when it opens and every 30 minutes and shows "New version ready" with
-  Refresh, never refreshing by itself (no lost typing); a tablet too old for its server shows only "Update
-  needed" with Refresh. To settle first: if the PC deletes its old version, going back to it needs internet to
-  download it again from Storage.
-- **What it changes:** CLAUDE.md section 2 (Installation and pairing) and section 6 (the two PWA parts), the
-  local server and the shared app shell. No database change.
-- **Also to settle with it (owner skipped for now, 2026-11-25):**
-  - Going back to an old release changes only the program and screens, never the database: a bug in a
-    database function (e.g. close_bill in 1.9) stays after going back to 1.8 and is fixed by a new migration.
-    Going back is safe only if a release never removes or renames a function input the previous release sends
-    (e.g. 1.9 renames send_order's p_note; a shop back on 1.8 can no longer send any order).
-  - When an update installs: restarting the shop PC during service stops printing and every tablet.
-  - Making sure a downloaded update is really ours: the shop PC runs it with full power over the shop's
-    database, so a changed file in Storage would reach every shop. Each release needs a signature the
-    shop PC checks, plus Windows and Apple code signing.
-  - The installer itself: a normal installer per system (no Electron), and how PostgreSQL's own major
-    version is upgraded.
+How a release is made and reaches each piece is decided (CLAUDE.md section 2, Releases and updates). Still open:
+- **Going back changes only the program and screens, never the database.** Example: a bug in close_bill in 1.9 stays
+  after going back to 1.8, and is fixed by a new migration. Going back is safe only if a release never removes or
+  renames a function input the previous release sends (e.g. 1.9 renames send_order's p_note; a shop back on 1.8 can no
+  longer send any order). To settle: who decides to go back, and the rule on function inputs.
+- **When an update installs:** restarting the shop PC during service stops printing and every tablet. Example: an
+  update installs at 9 pm on a Friday and every tablet shows "server offline" for a minute.
+- **Making sure a downloaded update is really ours:** the shop PC runs it with full power over the shop's database, so a
+  changed file in Storage would reach every shop. Each release needs a signature the shop PC checks, plus Windows and
+  Apple code signing.
+- **The installer itself:** a normal installer per system (no Electron), and how PostgreSQL's own major version is
+  upgraded.
 
 ## Syriac city names
 
