@@ -3566,6 +3566,13 @@ RULE 4 — THE CLOUD SCHEMA IS ALWAYS THE SAME AS OR NEWER THAN ANY LOCAL SERVER
       stop a push. Example: the cloud gets "a phone has 11 digits"
       first; Riva's shop, not updated yet, saves a 10-digit phone; the
       cloud refuses that row, and her whole sync waits behind it.
+    - Going back to an older app version never undoes a migration: a bug in a
+      function is fixed by a new migration. So a release never removes or
+      renames a function input the version before it sends, and a new input
+      always has a default; the older version then still works on the newer
+      database (CLAUDE.md section 2, Releases and updates, Going back).
+      Example: 1.9 renames send_order's p_note; a shop back on 1.8 still
+      sends p_note, and every "Send" fails.
     - A migration that fails on a local server is rolled back (each
       runs in one transaction); the server starts on the version it
       already had and writes MIGRATION_FAILED to system_error_log

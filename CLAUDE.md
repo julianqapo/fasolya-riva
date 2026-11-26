@@ -471,7 +471,8 @@ owner row, and her sign-up fails.
 
 ### Database rules
 
-1. Schema changes are additive only (add, never remove or rename).
+1. Schema changes are additive only (add, never remove or rename). The same holds for function inputs
+   from one release to the next (Releases and updates, Going back).
 2. Every schema change is applied to the **cloud first**, then each local server pulls and applies
    it (sql/RULES.md: SCHEMA DEPLOYMENT RULE). Why: a local server can then never push a column the
    cloud does not have.
@@ -604,10 +605,23 @@ owner row, and her sign-up fails.
 - **Shop PC:** checks `releases.json` every hour and downloads a new version in the background. It deletes its old
   version only after the new one has started and works. Why: a broken download that already deleted the old version
   would leave the shop with no server. The staff app files come in the same package, so tablets always get exactly the
-  version of their own server. (When it installs, going back, and checking the file is ours: pending-issues.md.)
+  version of their own server. (When it installs and checking the file is ours: pending-issues.md.)
 - **Phones, tablets, laptops:** the installed app (both apps) compares its own version with the `version.json` of the
   address it was opened from, when it opens and every 30 minutes. A new one shows "New version ready" with Refresh; it
   never refreshes by itself. Why: a refresh in the middle of an order loses what the waiter typed.
+- **Going back:**
+  - Going back to an older version changes only the program and the screens, never the database: a migration is
+    never undone. A bug in a database function is fixed going forward, by a new migration in a new release.
+    Example: 1.9 breaks close_bill; a shop PC back on 1.8 still has 1.9's close_bill, because it lives in its database.
+  - Going back one version is always safe: a release never removes or renames a function input that the version
+    before it sends, and a new input always has a default. The release workflow refuses a release that breaks this,
+    by comparing the input list test (sql_test/attack/11_input_list.sql) with the previous release's. Example: 1.9
+    renames send_order's p_note; a shop back on 1.8 still sends p_note, and every "Send" fails.
+  - Only the owner of Fasolya decides to go back: they mark the version "withdrawn" in `releases.json`, and every shop
+    PC on it goes back to the version before by itself (downloading it again from Storage). Business owners never
+    choose versions. Why: an owner cannot tell which version is safe, and a shop alone on its own version is hard to
+    help.
+  - The two apps on Vercel go back with Vercel's "Instant Rollback" to the deployment before.
 
 ### Local address and HTTPS (closed decision)
 

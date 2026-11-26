@@ -50,13 +50,9 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** send_order and a new migration (both servers), one attack test (a send whose 3rd item has
   a long note points to item 3), one line in the SEND ORDER RULE. No table change.
 
-## Updates still to settle: going back, install time, signing, the installer (owner: later, 2026-11-25)
+## Updates still to settle: install time, signing, the installer (owner: later, 2026-11-25)
 
 How a release is made and reaches each piece is decided (CLAUDE.md section 2, Releases and updates). Still open:
-- **Going back changes only the program and screens, never the database.** Example: a bug in close_bill in 1.9 stays
-  after going back to 1.8, and is fixed by a new migration. Going back is safe only if a release never removes or
-  renames a function input the previous release sends (e.g. 1.9 renames send_order's p_note; a shop back on 1.8 can no
-  longer send any order). To settle: who decides to go back, and the rule on function inputs.
 - **When an update installs:** restarting the shop PC during service stops printing and every tablet. Example: an
   update installs at 9 pm on a Friday and every tablet shows "server offline" for a minute.
 - **Making sure a downloaded update is really ours:** the shop PC runs it with full power over the shop's database, so a
