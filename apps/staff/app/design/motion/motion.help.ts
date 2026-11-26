@@ -1,6 +1,8 @@
 // apps/staff/app/design/motion/motion.help.ts — the help of the motion page and of every button on it (CLAUDE.md
 // section 7).
 import type { PageHelp } from "@fasolya/ui/help";
+import { panelHelp } from "@fasolya/ui/components/Panel";
+import { sidebarHelp } from "@fasolya/ui/components/AppShell";
 
 export const motionHelp: PageHelp = {
   page: "design/motion",
@@ -17,5 +19,7 @@ export const motionHelp: PageHelp = {
     { id: "remove", title: "remove", summary: "help.remove.summary", steps: ["help.remove.step.1"] },
     { id: "message", title: "show_message", summary: "help.message.summary", steps: ["help.message.step.1"] },
     { id: "reload", title: "reload", summary: "help.reload.summary", steps: ["help.reload.step.1"] },
+    panelHelp,
+    sidebarHelp,
   ],
 };

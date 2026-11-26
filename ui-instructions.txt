@@ -138,6 +138,13 @@ large screen. Never one design stretched, squeezed or stacked to fit. Each one m
 experience on its device: its own arrangement, sizes, navigation and place for the main actions. Every screen has
 animation, hover effects, smooth transitions and 3D depth (section 6, Depth and 3D). A screen that lacks them, or
 works well on only one size, is not finished. (CLAUDE.md section 6, THREE APPS, ONE PER SCREEN.)
+**STRICT RULE, non-negotiable, followed literally (owner, 2026-11-26): fits the screen, scrolls inside, collapses to
+focus.** On the tablet and the large screen the page fits the screen exactly and never scrolls as a whole; each part
+(list, bill, form, panel, sidebar) scrolls inside itself. Every part that can be collapsed has a collapse button: it
+shrinks to its title bar (the sidebar to its icons), the other parts grow into the space, and it expands back when
+tapped again; remembered on the device, animated smoothly. Built once in the shared `Panel` and `AppShell`. The
+phone scrolls as one column, and its parts still collapse. (CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE,
+COLLAPSES TO FOCUS.)
 - Three layout classes: large (desktop), tablet, phone. One mechanism (a `useLayoutClass()` hook plus layout
   components); pages contain no breakpoint logic.
 - **Large (desktop): the two-column MacBook shell.**

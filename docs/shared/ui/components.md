@@ -29,6 +29,14 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   page at 896px; working pages use the full width. The page header holds the help button in the same place everywhere.
 - `AppearanceCard` — one button per theme of the business's list (8px dot in its accent), "Automatic" (a hollow ring),
   "Reduce animations" (a switch), and the language.
+- Fitting the screen (`AppShell`, CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS): on tablet
+  and desktop the shell is exactly the screen's height and the page never scrolls; the sidebar scrolls inside itself,
+  and its button at the top collapses it to its icons (remembered on the device, `fasolya:sidebar`; a tablet held
+  upright always shows the icons). The phone scrolls as a whole. Pages list `sidebarHelp` with their buttons.
+- `Panel` — every part of a page: a card with its title, an optional total next to it, the content that scrolls
+  inside itself, and an optional footer whose buttons stay in view. The arrow collapses it to its title bar and the
+  other panels grow into the space; remembered per page and panel on the device (`fasolya:panel:<page>/<id>`).
+  `grow` panels share the free height; the others take what they need. Pages list `panelHelp` with their buttons.
 - Moving between pages (`AppShell`): the active item's highlight slides to the new item; the old page fades and moves
   12px away, the new one comes in from 12px, overlapping by 50ms, mirrored in right-to-left. If the page does not
   change (offline), the old page comes back after 1.5s instead of staying faded.

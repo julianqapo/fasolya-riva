@@ -1,13 +1,13 @@
 /* apps/staff/app/design/motion/motion.module.css — the motion page's own layout. Tokens only, logical properties only. */
-.grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+/* tablet and desktop: the page fills the screen; the bill takes the free height and its rows scroll inside it */
+.grid { flex: 1; min-height: 0; display: grid; gap: 16px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.column { flex: 1; }
 .stack { display: grid; gap: 16px; }
-.card { background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px; padding: 20px; display: grid; gap: 14px; }
-.head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
-.cardTitle { margin: 0; font-size: 18px; }
-.total { color: var(--text-secondary); }
+.total { color: var(--text-secondary); white-space: nowrap; }
 .lines { display: grid; gap: 2px; }
 .line { transition: background-color var(--dur-fast) var(--ease-out); display: grid; grid-template-columns: minmax(0, 1fr) auto 7.5rem 40px; align-items: center; gap: 12px; padding: 4px 6px; }
-@media (hover: hover) { .line:hover { background-color: var(--bg-canvas); } .card:hover { border-color: var(--border-input); } }
+@media (hover: hover) { .line:hover { background-color: var(--bg-canvas); } }
 .name { min-width: 0; overflow-wrap: anywhere; }
 .price { text-align: end; }
 .secondary { color: var(--text-secondary); }

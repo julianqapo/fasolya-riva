@@ -47,5 +47,6 @@
   "help.send.step.1": "On a phone it sits at the bottom, within thumb reach.",
   "help.delete.summary": "An action that cannot be undone, in red.",
   "help.delete.step.1": "Tap it: it shows a spinner and cannot be tapped twice.",
-  "help.delete.warning": "In the real app this cannot be undone."
+  "help.delete.warning": "In the real app this cannot be undone.",
+  "actions.title": "Try the buttons"
 }

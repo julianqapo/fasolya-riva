@@ -10,6 +10,7 @@ import { StatusPill, type Tone } from "@fasolya/ui/components/StatusPill";
 import { AnimatedNumber } from "@fasolya/ui/components/AnimatedNumber";
 import { Loading, Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Tilt } from "@fasolya/ui/components/Tilt";
+import { Panel } from "@fasolya/ui/components/Panel";
 import { formatMoney, type Language } from "@fasolya/ui/i18n";
 import type { MotionState, Status } from "./motion.logic.ts";
 import styles from "./motion.module.css";
@@ -18,15 +19,18 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: MotionState; touch: boolean };
 const TONE: Record<Status, Tone> = { new: "primary", waiting: "highlight", done: "secondary" };
 
-/** The bill: rows that slide in, leave, reorder; statuses that cross-fade; the total that counts. */
+/** The bill: rows that slide in, leave, reorder; statuses that cross-fade; the total that counts. On tablet and
+ *  desktop it takes the free height and its rows scroll inside it, while its buttons stay in view below them. */
 export function Lines({ t, language, s, touch, withButtons = true }: P & { withButtons?: boolean }) {
   const money = (n: number) => formatMoney(n, "IQD", 0, language);
   return (
-    <div className={styles.card}>
-      <div className={styles.head}>
-        <h2 className={styles.cardTitle}>{t("lines.title")}</h2>
-        <span className={styles.total}>{t("total")} <AnimatedNumber value={s.total} format={money} /></span>
-      </div>
+    <Panel page="design/motion" id="lines" title={t("lines.title")} t={t} grow
+      actions={<span className={styles.total}>{t("total")} <AnimatedNumber value={s.total} format={money} /></span>}
+      footer={withButtons && <>
+        <Button variant="primary" touch={touch} onClick={s.add} data-help="add">{t("add")}</Button>
+        <Button touch={touch} onClick={s.addMany} data-help="add-many">{t("add_many")}</Button>
+        <Button touch={touch} onClick={s.sort} data-help="sort">{t("sort")}</Button>
+      </>}>
       <div className={styles.lines}>
         <AnimatePresence mode="popLayout" initial={false}>
           {s.lines.map((l) => (
@@ -42,27 +46,19 @@ export function Lines({ t, language, s, touch, withButtons = true }: P & { withB
         </AnimatePresence>
         {s.lines.length === 0 && <p className={styles.muted}>{t("empty")}</p>}
       </div>
-      {withButtons && (
-        <div className={styles.row}>
-          <Button variant="primary" touch={touch} onClick={s.add} data-help="add">{t("add")}</Button>
-          <Button touch={touch} onClick={s.addMany} data-help="add-many">{t("add_many")}</Button>
-          <Button touch={touch} onClick={s.sort} data-help="sort">{t("sort")}</Button>
-        </div>
-      )}
-    </div>
+    </Panel>
   );
 }
 
 /** A message (toast) and a text field with its floating label. */
 export function Messages({ t, s, touch }: P) {
   return (
-    <div className={styles.card}>
-      <h2 className={styles.cardTitle}>{t("messages.title")}</h2>
+    <Panel page="design/motion" id="messages" title={t("messages.title")} t={t}>
       <div className={styles.stack}>
         <Input label={t("note")} touch={touch} />
         <div className={styles.row}><Button touch={touch} onClick={s.showMessage} data-help="message">{t("show_message")}</Button></div>
       </div>
-    </div>
+    </Panel>
   );
 }
 
@@ -77,12 +73,11 @@ export function Reload({ t, language, s, touch }: P) {
     </div>
   );
   return (
-    <div className={styles.card}>
-      <h2 className={styles.cardTitle}>{t("loading.title")}</h2>
+    <Panel page="design/motion" id="loading" title={t("loading.title")} t={t}>
       <Loading loading={s.loading} label={t("loading.label")} placeholder={placeholder}>
         <div className={styles.stats}>{stat(t("open_bills"), "12")}{stat(t("today"), formatMoney(1845000, "IQD", 0, language))}</div>
       </Loading>
-      <div className={styles.row}><Button touch={touch} onClick={s.reload} loading={s.loading} data-help="reload">{t("reload")}</Button></div>
-    </div>
+      <div className={styles.row} style={{ marginTop: 14 }}><Button touch={touch} onClick={s.reload} loading={s.loading} data-help="reload">{t("reload")}</Button></div>
+    </Panel>
   );
 }

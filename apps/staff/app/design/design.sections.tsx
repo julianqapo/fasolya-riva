@@ -4,6 +4,7 @@ import { Button } from "@fasolya/ui/components/Button";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { Input } from "@fasolya/ui/components/Input";
 import { Tilt } from "@fasolya/ui/components/Tilt";
+import { Panel } from "@fasolya/ui/components/Panel";
 import { StatusPill, type Tone } from "@fasolya/ui/components/StatusPill";
 import { formatMoney, type Language } from "@fasolya/ui/i18n";
 import type { DesignState } from "./design.logic.ts";
@@ -27,8 +28,7 @@ const TONE: Record<(typeof LINES)[number][2], Tone> = { done: "secondary", waiti
 
 export function Bill({ t, language }: { t: T; language: Language }) {
   return (
-    <div className={styles.card}>
-      <h2 className={styles.cardTitle}>{t("table_5")}</h2>
+    <Panel page="design" id="bill" title={t("table_5")} t={t} grow>
       <div className={styles.lines}>
         {LINES.map(([name, qty, status, price]) => (
           <div key={name} style={{ display: "contents" }}>
@@ -39,13 +39,13 @@ export function Bill({ t, language }: { t: T; language: Language }) {
         ))}
       </div>
       <p className={styles.muted} style={{ marginTop: 14 }}>{t("waiter")}</p>
-    </div>
+    </Panel>
   );
 }
 
 export function Actions({ t, s, touch }: { t: T; s: DesignState; touch: boolean }) {
   return (
-    <div className={styles.card}>
+    <Panel page="design" id="actions" title={t("actions.title")} t={t}>
       <div className={styles.row}>
         <Input className={styles.input} label={t("search")} touch={touch} />
         <Button variant="primary" touch={touch} data-help="send">{t("send")}</Button>
@@ -53,7 +53,7 @@ export function Actions({ t, s, touch }: { t: T; s: DesignState; touch: boolean 
         <Button variant="danger" touch={touch} loading={s.deleting} onClick={s.pretendDelete} data-help="delete">{t("delete")}</Button>
         <Button touch={touch} data-help="open-modal" onClick={(e) => s.openModal(e.currentTarget.getBoundingClientRect())}>{t("open_modal")}</Button>
       </div>
-    </div>
+    </Panel>
   );
 }
 

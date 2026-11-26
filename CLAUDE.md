@@ -1045,6 +1045,18 @@ raises.
     device, and a phone page that is just the desktop page shrunk feels cheap and slows them down.
     Example: a bill with four columns of buttons on a phone forces sideways scrolling in a rush; the phone
     version puts "Send" under the thumb and the lines in one column.
+- **FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS — strict, non-negotiable, followed literally (owner,
+  2026-11-26).** On the tablet and the large screen, a page always fits the screen exactly: the page itself
+  never scrolls. Each part of it (a list, a bill, a form, a panel, the sidebar) scrolls inside itself when its
+  content is longer than its space. Every part that can be collapsed has a collapse button: collapsed, it
+  shrinks to its title bar (the sidebar to its icons) and the other parts grow into the space; tapped again,
+  it expands back. The choice is remembered on that device. Collapsing and expanding animate smoothly. All of
+  it is built once, in the shared `Panel` and `AppShell`, never per page. The phone keeps one column that
+  scrolls as a whole, and its parts still collapse.
+  - Why: scrolling the whole page up and down to reach the bill, then back to the menu, is slow and annoying
+    in a rush, and a waiter loses their place. Example: on the bill screen, the menu list scrolls in its own
+    panel while the bill and "Send" stay in view; collapsing the sidebar and the table's details gives the
+    menu the whole screen.
 - The three layouts:
   - **Desktop:** the two-column MacBook shell: a sidebar (monogram badge, navigation, the Appearance
     card with the themes) and the main canvas; dense tables, hover states, keyboard shortcuts.
@@ -1282,6 +1294,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Services used only through interfaces + `useServices()`.
 - [ ] Desktop, tablet and phone views all updated and checked; LTR and RTL both work. Each is designed
       for its own device (THREE APPS, ONE PER SCREEN), with animation, hover, smooth transitions and 3D depth.
+- [ ] On tablet and desktop the page fits the screen with no page scroll; each part scrolls inside itself, and
+      every part that can collapse does (FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
 - [ ] Every button has a help entry; help text and all strings exist in en, ar, syr, ku.
 - [ ] Only the shared `Modal` and `Table` are used; tables keep column reordering.
 - [ ] The page is in the right business-type group, and what each type sees is decided only in

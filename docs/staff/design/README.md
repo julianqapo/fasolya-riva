@@ -22,6 +22,8 @@ before real pages use it (ui-instructions.txt deliverables 5 and 6). It saves no
 - Files: `page.tsx` (picks the view), `design.logic.ts` (which modal is open, the pretend delete),
   `design.view.desktop.tsx` / `.tablet.tsx` / `.phone.tsx`, `design.sections.tsx` and `design.view.shared.tsx` (the
   parts each view arranges), `design.module.css`, `design.help.ts`, `i18n/`.
-- Layouts: desktop — sidebar, three numbers in a row; tablet — the same shell (icons only in portrait), two per row,
-  48px buttons; phone — top bar, one column, "Open a modal" and "Send" at the bottom.
+- Collapse buttons: the arrow on each part (the bill, the buttons) and the sidebar's button; both in the help.
+- Layouts: desktop — sidebar, three numbers in a row, then the bill (taking the free height, scrolling inside) beside
+  the buttons, the page never scrolling; tablet — the same shell (icons only in portrait), two per row,
+  48px buttons, the bill taking the free height; phone — top bar, one column, "Open a modal" and "Send" at the bottom.
 - Services, RPCs, tables: none.

@@ -11,5 +11,16 @@
   "help.cannot_do": "What you cannot do here",
   "help.buttons": "Every button on this page",
   "menu": "Menu",
-  "reduce_motion": "Reduce animations"
+  "reduce_motion": "Reduce animations",
+  "collapse": "Collapse",
+  "expand": "Expand",
+  "collapse_sidebar": "Collapse the sidebar",
+  "expand_sidebar": "Expand the sidebar",
+  "help.panel.title": "Collapse or expand a part",
+  "help.panel.summary": "Folds a part of the page to its title, so the other parts get more space.",
+  "help.panel.step.1": "Tap the arrow at the end of the part's title.",
+  "help.panel.step.2": "Tap it again to open the part. This device remembers your choice.",
+  "help.sidebar.title": "Collapse or expand the sidebar",
+  "help.sidebar.summary": "Narrows the sidebar to its icons, so the page gets more space.",
+  "help.sidebar.step.1": "Tap the button at the top of the sidebar. Tap it again to open it. This device remembers your choice."
 }

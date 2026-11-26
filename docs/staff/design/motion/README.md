@@ -21,8 +21,10 @@ between Design and Motion is itself the demo of the page change and the sliding 
 - Files: `page.tsx`, `motion.logic.ts` (the pretend bill, the reload, the message), `motion.view.desktop.tsx` /
   `.tablet.tsx` / `.phone.tsx`, `motion.view.shared.tsx`, `motion.sections.tsx`, `motion.module.css`,
   `motion.help.ts`, `i18n/`.
-- Layouts: desktop — the bill on the left, the message and loading cards beside it; tablet — one column, 48px
-  buttons; phone — one column, each price under its item's name, "Add item" and "Sort" in the bottom bar.
+- Collapse buttons: the arrow on each part and the sidebar's button; both in the help.
+- Layouts (the page never scrolls on tablet and desktop; the bill's rows scroll inside it, its buttons stay in view):
+  desktop — the bill on the left, the message and loading parts beside it; tablet — one column, the bill taking the
+  free height, 48px buttons; phone — one column, each price under its item's name, "Add item" and "Sort" in the bottom bar.
 - Services, RPCs, tables: none.
 - Not built yet (ui-instructions.txt section 6): the automatic "lite" mode when frames drop (the "Reduce animations"
   switch covers slow devices for now).

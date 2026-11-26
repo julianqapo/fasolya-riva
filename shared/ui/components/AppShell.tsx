@@ -5,11 +5,14 @@
 // title and a menu button; the page's main actions sit in a bar at the bottom, within thumb reach.
 // Moving between pages (section 6, Page changes): the active item's highlight slides to the new item, the old page
 // fades and moves 12px away, and the new one comes in from 12px, overlapping by 50ms; mirrored in right-to-left.
+// On tablet and desktop the shell is exactly the screen's height: the page never scrolls, its parts (Panel) and the
+// sidebar scroll inside themselves, and the sidebar collapses to its icons to give the page more space, remembered on
+// the device (CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS). The phone scrolls as a whole.
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { m } from "motion/react";
-import { Menu, type LucideIcon } from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
 import { MonogramBadge } from "./MonogramBadge.tsx";
@@ -19,6 +22,8 @@ import { useLanguage } from "../language.tsx";
 import { LANGUAGES } from "../i18n.ts";
 import { duration, easing } from "../motion.ts";
 import { reduceMotionNow } from "../reduce-motion.tsx";
+import { useStored } from "../stored.ts";
+import type { HelpEntry } from "../help.ts";
 import styles from "./AppShell.module.css";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; active?: boolean };
@@ -34,6 +39,10 @@ type Props = {
   children: ReactNode;
 };
 
+/** The help of the sidebar's collapse button; each page lists it with its own buttons (words in shared/ui/i18n). */
+export const sidebarHelp: HelpEntry = { id: "sidebar-toggle", title: "help.sidebar.title", summary: "help.sidebar.summary",
+  steps: ["help.sidebar.step.1"] };
+
 const portraitStore = {
   subscribe: (cb: () => void) => { window.addEventListener("resize", cb); return () => window.removeEventListener("resize", cb); },
   get: () => window.innerHeight > window.innerWidth,
@@ -43,7 +52,9 @@ export function AppShell({ businessName, nav, title, t, headerActions, phoneActi
   const layout = useLayoutClass();
   const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const away = LANGUAGES[useLanguage().language].dir === "rtl" ? 12 : -12;   // "back" in the reading direction
+  const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
+  const away = rtl ? 12 : -12;   // "back" in the reading direction
+  const [sidebar, storeSidebar] = useStored("fasolya:sidebar", "open");
   const router = useRouter();
   const pathname = usePathname();
   const [leaving, setLeaving] = useState(false);
@@ -79,14 +90,14 @@ export function AppShell({ businessName, nav, title, t, headerActions, phoneActi
     </Modal>
   );
   const page = (
-    <m.div className={width === "reading" ? styles.reading : undefined}
+    <m.div className={[styles.page, width === "reading" && styles.reading].filter(Boolean).join(" ")}
       initial={{ opacity: 0, x: -away }}
       animate={leaving ? { opacity: 0, x: away, transition: { duration: duration.fast / 1000, ease: easing.in } }
         : { opacity: 1, x: 0, transition: { duration: duration.base / 1000, ease: easing.out } }}>
       {layout !== "phone" && (
         <div className={styles.pageHeader}><h1 className={styles.pageTitle}>{title}</h1>{headerActions}</div>
       )}
-      {children}
+      <div className={styles.content}>{children}</div>
     </m.div>
   );
 
@@ -107,18 +118,31 @@ export function AppShell({ businessName, nav, title, t, headerActions, phoneActi
     );
   }
 
-  const rail = layout === "tablet" && portrait;
+  // a tablet held upright always shows the icons only; elsewhere the user chooses
+  const forced = layout === "tablet" && portrait;
+  const rail = forced || sidebar === "closed";
+  const Toggle = rail ? (rtl ? PanelRightOpen : PanelLeftOpen) : (rtl ? PanelRightClose : PanelLeftClose);
+  const move = { duration: duration.base / 1000, ease: easing.inOut };
   return (
-    <div className={styles.shell}>
-      <aside className={[styles.sidebar, rail && styles.rail].filter(Boolean).join(" ")}>
-        <div className={styles.brand}><MonogramBadge name={businessName} />{!rail && businessName}</div>
-        {links(rail)}
-        <div className={styles.bottom}>
-          {rail
-            ? <button type="button" className={styles.iconButton} aria-label={t("menu")} onClick={() => setMenuOpen(true)}><Icon icon={Menu} /></button>
-            : <AppearanceCard t={t} />}
-        </div>
-      </aside>
+    <div className={`${styles.shell} ${styles.fit}`}>
+      <m.aside layout transition={move} className={[styles.sidebar, rail && styles.rail].filter(Boolean).join(" ")}>
+        <m.div layout="position" transition={move} className={styles.sideInner}>
+          <div className={styles.brand}>
+            <MonogramBadge name={businessName} />{!rail && <span className={styles.brandName}>{businessName}</span>}
+            {!forced && (
+              <button type="button" className={styles.iconButton} data-help={sidebarHelp.id} aria-expanded={!rail}
+                aria-label={t(rail ? "expand_sidebar" : "collapse_sidebar")} title={t(rail ? "expand_sidebar" : "collapse_sidebar")}
+                onClick={() => storeSidebar(rail ? "open" : "closed")}><Icon icon={Toggle} /></button>
+            )}
+          </div>
+          {links(rail)}
+          <div className={styles.bottom}>
+            {rail
+              ? <button type="button" className={styles.iconButton} aria-label={t("menu")} onClick={() => setMenuOpen(true)}><Icon icon={Menu} /></button>
+              : <AppearanceCard t={t} />}
+          </div>
+        </m.div>
+      </m.aside>
       <main className={[styles.main, layout === "tablet" && styles.tabletMain].filter(Boolean).join(" ")}>{page}</main>
       {rail && menu}
     </div>

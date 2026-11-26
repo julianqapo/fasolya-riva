@@ -1,0 +1,19 @@
+/* shared/ui/components/Panel.module.css — a page part: a card that scrolls inside itself and collapses to its title. */
+.panel { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: hidden;
+  background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-theme) ease; }
+.grow { flex: 1 1 0; }
+@media (hover: hover) { .panel:hover { border-color: var(--border-input); } }
+.header { flex: none; display: flex; align-items: center; gap: 10px; padding-block: 12px; padding-inline: 20px 12px; min-height: 60px; }
+.title { margin: 0; flex: 1; min-width: 0; font-size: 18px; }
+.toggle { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid transparent; background: transparent;
+  color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .toggle:hover { border-color: var(--border-hairline); color: var(--text-primary); } }
+.toggle:active { transform: scale(0.94); }
+.toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.chevron { display: grid; }
+/* scrolls inside itself; a scroll that reaches the end does not move the page behind */
+.body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 20px 20px; }
+.footer { flex: none; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 20px 20px;
+  border-top: 1px solid var(--border-hairline); }
