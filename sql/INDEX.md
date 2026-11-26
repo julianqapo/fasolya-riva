@@ -231,7 +231,7 @@ says which ones it uses.
 - [customer_block](tables/customer_block.sql) — who blocked whom from chat, in every restaurant
 - [staff_push_subscription](tables/staff_push_subscription.sql) — where to send push notifications to staff devices
 - [customer_push_subscription](tables/customer_push_subscription.sql) — where to send push notifications to customer devices
-- [subscription_plan](tables/subscription_plan.sql) — the plans a business can pay for on the cloud and their monthly price; read only, changed only by a migration (SUBSCRIPTION RULE)
+- [subscription_plan](tables/subscription_plan.sql) — the plans a business can pay for on the cloud and their monthly price (regular: 15 USD); read only, changed only by a migration (SUBSCRIPTION RULE)
 - [business_subscription](tables/business_subscription.sql) — one row per month a business may use the cloud: the free month, then one per payment; append-only receipts and price history (SUBSCRIPTION RULE)
 
 ### Local only
@@ -619,4 +619,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0111_bill_close_locks_its_people](migrations/0111_bill_close_locks_its_people.sql) — cloud: a bill close locks the accounts of everyone seated at it first, so it never deadlocks with a scan at another business (LOCK BEFORE READ RULE)
 - [0112_send_order_item_limit](migrations/0112_send_order_item_limit.sql) — both: send_order refuses more than 1,000 different items in one send, so one request cannot freeze the shop (INPUT SIZE RULE)
 - [0113_subscription_gate](migrations/0113_subscription_gate.sql) — both: business.subscribed_until, fn_require_subscription and the triggers on reservation, booking, supplier, invoice and product (SUBSCRIPTION RULE)
-- [0114_subscriptions](migrations/0114_subscriptions.sql) — cloud: subscription_plan (placeholder price), business_subscription, record_subscription_payment, the free month at sign-up and for every existing business, the triggers on app orders, joins and chat requests; unpaid sync pushes and approvals refused (SUBSCRIPTION RULE)
+- [0114_subscriptions](migrations/0114_subscriptions.sql) — cloud: subscription_plan (placeholder price, replaced by 0115), business_subscription, record_subscription_payment, the free month at sign-up and for every existing business, the triggers on app orders, joins and chat requests; unpaid sync pushes and approvals refused (SUBSCRIPTION RULE)
+- [0115_subscription_price](migrations/0115_subscription_price.sql) — cloud: the plan 'regular' costs 15 US dollars a month (fee 1500 cents), the owner's real price (SUBSCRIPTION RULE)

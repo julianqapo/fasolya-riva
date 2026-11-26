@@ -1547,7 +1547,8 @@ after one free month. The local version (a hybrid business's shop PC) is free an
      the plan's price buys nothing (PAYMENT_MISMATCH).
      Why the fee is checked in the function and not taken from the provider: the provider's message says what was
      charged; if our checkout were ever built with a wrong price, a month would be sold for 1 dinar.
-  2. PLANS. subscription_plan is read only (a plan or price changes only by a migration). One plan today, 'regular'.
+  2. PLANS. subscription_plan is read only (a plan or price changes only by a migration). One plan today, 'regular':
+     15 US dollars a month (fee 1500 cents, 0115; owner's decision 2026-11-25).
      Every month names its plan, so a later feature limit is one check in fn_require_subscription (the plan of the
      business's current month), with nothing to change in old rows.
   3. UNPAID (business.subscribed_until is NULL or past). On the cloud, only what STARTS something new is refused, with
@@ -1584,8 +1585,7 @@ after one free month. The local version (a hybrid business's shop PC) is free an
      backup to anyone who starts a switch and cancels it, then comes back to the free local version. Example: Riva used
      the free local version from March to June; to close in June she pays one month, her shop's rows reach the cloud,
      the business switches to cloud, and she closes it. The close screen says so before she starts.
-  Open: a refunded payment cannot end its month yet (pending-issues.md); the real price is a placeholder until the owner
-  gives it (pending-issues.md).
+  Open: a refunded payment cannot end its month yet (pending-issues.md).
 
 SLUG RULE (closed decision): the database itself checks every organization_slug, not only the
 sign-up screen.

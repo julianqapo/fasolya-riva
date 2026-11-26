@@ -61,6 +61,9 @@ CREATE FUNCTION pg_temp.pay(p_b bigint, p_ref text) RETURNS text LANGUAGE sql AS
     FROM public.subscription_plan sp WHERE sp.is_default $$;
 SELECT id AS plan, fee, currency_code AS cur FROM public.subscription_plan WHERE is_default \gset
 
+-- S00 the owner's price (0115): 15 US dollars a month, counted in cents like every money amount. Fails on 0114's placeholder.
+SELECT is(:fee || ' ' || :'cur', '1500 USD', 'S00 the plan costs 15 US dollars a month (1500 cents)');
+
 -- S01 every business has its free month: one row, free, one calendar month, copied to business.subscribed_until
 SELECT is((SELECT count(*) FROM public.business_subscription WHERE id_business = 903 AND fee = 0 AND payment_ref IS NULL), 1::bigint,
   'S01 the business has exactly one free month');
@@ -93,7 +96,8 @@ SELECT pg_temp.bill_refused(format('SELECT public.record_subscription_payment(90
   'PAYMENT_MISMATCH', 'S04 a payment below the price buys no month');
 SELECT pg_temp.bill_refused(format('SELECT public.record_subscription_payment(903, %s, %L, %s, %L)', :plan, 'pay_903_b', :fee + 1, :'cur'),
   'PAYMENT_MISMATCH', 'S04 a payment above the price buys no month (the provider charged something else)');
-SELECT pg_temp.bill_refused(format('SELECT public.record_subscription_payment(903, %s, %L, %s, %L)', :plan, 'pay_903_b', :fee, 'USD'),
+SELECT pg_temp.bill_refused(format('SELECT public.record_subscription_payment(903, %s, %L, %s, %L)', :plan, 'pay_903_b', :fee,
+  CASE :'cur' WHEN 'USD' THEN 'IQD' ELSE 'USD' END),
   'PAYMENT_MISMATCH', 'S04 the price''s number in another currency buys no month');
 SELECT pg_temp.bill_refused(format('SELECT public.record_subscription_payment(903, %s, %L, NULL, NULL)', :plan, 'pay_903_b'),
   'PAYMENT_MISMATCH', 'S04 a payment with no amount');

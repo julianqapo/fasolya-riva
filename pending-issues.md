@@ -8,16 +8,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
-## Subscription price is a placeholder
-
-- **What goes wrong:** the plan 'regular' was created by 0114 at 25,000 IQD a month, a number chosen only so the
-  tables could be built. If it reaches production unchanged, businesses pay that price, not the owner's.
-- **Example:** the owner means to charge 50,000 IQD; the first owners pay 25,000 and each receipt keeps that price.
-- **Proposed fix:** the owner gives the real monthly fee (and confirms IQD); a new migration sets
-  `subscription_plan.fee` before the first business pays. Also check that the chosen payment provider can charge in
-  IQD (not confirmed for Stripe); if not, the plan's currency becomes USD in the same migration.
-- **What it changes:** one migration (one row); nothing else, since every payment reads the price from that row.
-
 ## Refunded subscription payment
 
 - **What goes wrong:** `business_subscription` rows are append-only, and nothing can end a month early. If the

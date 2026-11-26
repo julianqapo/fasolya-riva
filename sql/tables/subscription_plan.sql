@@ -8,8 +8,9 @@
 --
 -- EXISTS ON:     cloud only
 -- PURPOSE:       The plans a business can pay for on the cloud, with their monthly price (SUBSCRIPTION RULE). Today one
---                plan, 'regular'. Read only: no login and no function writes it; a new plan or a new price comes only as a
---                numbered migration (SQL FIRST RULE). Each payment row copies the plan and the price it was paid at
+--                plan, 'regular': 15 US dollars a month (fee 1500, USD; 0115, owner's decision 2026-11-25). Read
+--                only: no login and no function writes it; a new plan or a new price comes only as a numbered migration
+--                (SQL FIRST RULE). Each payment row copies the plan and the price it was paid at
 --                (business_subscription.fee), so a price change never rewrites what someone already paid, and that table
 --                is the price history (no separate history table: owner's decision, 2026-11-25).
 --                Why plans at all: later a plan may open or close features; every paid row already names its plan, so a
@@ -20,8 +21,9 @@
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id             (bigint) the plan
 --   name           (varchar 40) the plan's fixed name, e.g. 'regular'; the apps translate it. Unique.
---   fee            (bigint) the price of one month, in whole units of currency_code (dinars for IQD)
---   currency_code  (char 3) the ISO code of the price, e.g. 'IQD'. A global price, so not a business's own currency row.
+--   fee            (bigint) the price of one month, in the smallest unit of currency_code (cents for USD), like every
+--                  money amount (CURRENCY RULE); the payment provider counts it the same way
+--   currency_code  (char 3) the ISO code of the price, e.g. 'USD'. A global price, so not a business's own currency row.
 --   is_default     (boolean) the plan a new business gets its free month on (exactly one plan)
 --   created_at     (timestamptz)
 -- TRIGGERS:      none
