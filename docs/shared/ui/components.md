@@ -27,6 +27,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   Tablet: the same; in portrait the sidebar narrows to icons and its menu opens as a sheet. Phone: a top bar
   (monogram, title, help, menu) and the page's main actions in a bar at the bottom. `width="reading"` centers a reading
   page at 896px; working pages use the full width. The page header holds the help button in the same place everywhere.
+- `AppShell` `account` — on signed-in pages, who is signed in and Log out at the bottom of the menu (an icon on the
+  rail). The staff app passes it through `apps/staff/app/staff-shell.tsx` (`StaffShell`), so no page forgets it;
+  its help is `signOutHelp` (`help.ts`), required by the help check on every page that uses `StaffShell`.
 - `AppearanceCard` — three short rows: a round swatch per theme of the business's list (its card colour with its accent
   in the middle, the chosen one ringed and named) plus "Automatic" (sun and moon); "Reduce animations" (a switch); the
   language. Why short: it is on every page, and the navigation needs the sidebar.

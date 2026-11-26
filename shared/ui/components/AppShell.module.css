@@ -22,7 +22,16 @@
   box-shadow: var(--elev-1); }
 .linkInside { position: relative; display: flex; align-items: center; gap: 10px; }
 .rail .link { justify-content: center; padding: 10px; }
-.bottom { margin-top: auto; padding-top: 16px; }
+.bottom { margin-top: auto; padding-top: 16px; display: grid; gap: 10px; }
+.account { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 4px; }
+.accountCompact { justify-content: center; padding: 0; }
+.accountLabel { min-width: 0; font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signOut { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font-weight: 500; cursor: pointer;
+  box-shadow: var(--elev-1); transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .signOut:hover { transform: translateY(-1px); box-shadow: var(--elev-2); } }
+.signOut:active { transform: scale(0.96); box-shadow: var(--elev-0); }
+.signOut:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .main { flex: 1; min-width: 0; padding: 32px 40px 40px; }
 /* the page fits the screen and never scrolls; only on a screen too short even for its parts' title bars does it scroll,
    as a last resort, so nothing is ever cut off */

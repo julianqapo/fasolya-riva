@@ -1,0 +1,13 @@
+// shared/services/supabase/errors.test.ts — the database's error codes reach the page as codes, never as raw text.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { toDbError } from "./errors.ts";
+
+test("fn_raise's code is read from the error's detail", () => {
+  assert.equal(toDbError({ message: "x", details: '{"code":"PRICE_CHANGED","table":null,"id":null}' }).code, "PRICE_CHANGED");
+});
+test("a request that never reached the server is OFFLINE; anything else UNKNOWN", () => {
+  assert.equal(toDbError({ message: "TypeError: Failed to fetch" }).code, "OFFLINE");
+  assert.equal(toDbError({ message: "boom", details: "not json" }).code, "UNKNOWN");
+  assert.equal(toDbError(null).code, "UNKNOWN");
+});

@@ -33,5 +33,7 @@ export function helpKeys(help: PageHelp): string[] {
  *  (words in shared/ui/i18n). help-check.test.ts makes sure it does. */
 export const panelHelp: HelpEntry = { id: "panel-toggle", title: "help.panel.title", summary: "help.panel.summary",
   steps: ["help.panel.step.1", "help.panel.step.2"] };
+export const signOutHelp: HelpEntry = { id: "sign-out", title: "sign_out", summary: "help.sign_out.summary",
+  steps: ["help.sign_out.step.1"] };
 export const sidebarHelp: HelpEntry = { id: "sidebar-toggle", title: "help.sidebar.title", summary: "help.sidebar.summary",
   steps: ["help.sidebar.step.1"] };

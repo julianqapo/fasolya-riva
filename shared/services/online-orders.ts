@@ -5,8 +5,11 @@
 /** How the bill reaches the customer (ORDER TYPE RULE): at the table, picked up, or delivered. */
 export type OrderType = "on_site" | "takeaway" | "delivery";
 
-/** One line of a waiting order, at the price the customer was shown (SHOWN PRICE RULE), in the currency's smallest unit. */
-export type WaitingLine = { id: number; product: string; quantity: number; priceShown: number; note: string | null };
+import type { LocalText } from "./text.ts";
+
+/** One line of a waiting order, at the price the customer was shown (SHOWN PRICE RULE), in the currency's smallest unit;
+ *  the product's name in the business's languages. */
+export type WaitingLine = { id: number; product: LocalText; quantity: number; priceShown: number; note: string | null };
 
 /** One checkout, waiting for staff (one order_group). Phone and address only for a delivery; table only at a table. */
 export type WaitingOrder = {

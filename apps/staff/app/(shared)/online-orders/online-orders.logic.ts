@@ -12,7 +12,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for; anything else shows the general message (error.UNKNOWN). */
 const KNOWN = ["ORDER_NOT_PENDING", "PRICE_CHANGED", "NOTE_REQUIRED", "PRODUCT_UNAVAILABLE", "INSUFFICIENT_STOCK",
-  "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT"];
+  "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 const MINUTE = 60_000;

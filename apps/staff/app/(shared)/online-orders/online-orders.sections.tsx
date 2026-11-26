@@ -13,6 +13,7 @@ import { StatusPill } from "@fasolya/ui/components/StatusPill";
 import { AnimatedNumber } from "@fasolya/ui/components/AnimatedNumber";
 import { formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
 import type { OrderType, WaitingOrder } from "@fasolya/services/online-orders";
+import { pickText } from "@fasolya/services/text";
 import { errorKey, type OnlineOrdersState } from "./online-orders.logic.ts";
 import styles from "./online-orders.module.css";
 
@@ -112,10 +113,10 @@ export function OrderInfo({ t, language, s, o, touch, withHead = false }: P & { 
           return (
             <div key={l.id} className={[styles.line, !ticked && styles.off].filter(Boolean).join(" ")}>
               <button type="button" className={styles.tick} aria-pressed={ticked} data-help="line"
-                aria-label={t(ticked ? "untick" : "tick", { item: l.product })} onClick={() => s.toggleLine(o.orderGroup, l.id)}>
+                aria-label={t(ticked ? "untick" : "tick", { item: pickText(l.product, language) })} onClick={() => s.toggleLine(o.orderGroup, l.id)}>
                 <span className={styles.box}>{ticked && <Icon icon={Check} />}</span>
                 <span className={styles.lineText}>
-                  <span><strong className={styles.qty}>{formatNumber(l.quantity, language)}×</strong> {isolate(l.product)}</span>
+                  <span><strong className={styles.qty}>{formatNumber(l.quantity, language)}×</strong> {isolate(pickText(l.product, language))}</span>
                   {l.note && <span className={styles.note}>{isolate(l.note)}</span>}
                 </span>
                 <span className={`numeric ${styles.price}`}>{m(l.priceShown * l.quantity)}</span>

@@ -33,5 +33,13 @@
   "error.STAFF_INACTIVE": "Your account is switched off. Ask the owner.",
   "back": "Back",
   "menu.context": "Go to another page, or change the look",
-  "help.context": "How this page works. Reading it changes nothing."
+  "help.context": "How this page works. Reading it changes nothing.",
+  "loading": "Loading…",
+  "wrong_type": "This account is for another kind of business. Open {address} to use it.",
+  "sign_out": "Log out",
+  "account.owner": "Signed in as the owner",
+  "account.staff": "Signed in as staff",
+  "help.sign_out.summary": "Logs you out of this device.",
+  "help.sign_out.step.1": "Tap it at the bottom of the menu. To use the app again, log in.",
+  "error.OFFLINE": "No internet connection. Check it and try again."
 }

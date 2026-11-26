@@ -3,9 +3,8 @@
 // services.container.ts builds them once and puts them in <ServicesProvider>; a logic hook calls useServices(). Views
 // never touch services.
 import { createContext, useContext, type ReactNode } from "react";
-import type { Db } from "./db.ts";
-
-export type Services = { db: Db };
+import type { Services } from "./db.ts";
+export type { Services };
 
 const ServicesContext = createContext<Services | null>(null);
 

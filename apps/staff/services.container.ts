@@ -2,10 +2,17 @@
 // section 5). Switching a service = changing this file; no page changes.
 import type { Services } from "@fasolya/services/services";
 import { mockOnlineOrders } from "@fasolya/services/mock/online-orders";
+import { mockAuth } from "@fasolya/services/mock/auth";
+import { supabaseServices } from "@fasolya/services/supabase/services";
 
-// shortcut: pretend data until login and the Supabase adapter are built (CLAUDE.md Build order, step 3); then this picks
-// SupabaseAdapter or LocalServerAdapter from the address the page was opened on, with keys from the environment
-// (DEVELOPMENT DATABASE RULE)
+// The Supabase project comes from the environment, set when the files are built (CLAUDE.md section 2, Keys per
+// environment): development and preview builds get the development project only (DEVELOPMENT DATABASE RULE).
+// With no project set, the app runs on pretend data.
+// shortcut: always the cloud (SupabaseAdapter); the local server's address (<slug>.local.fasolya.com → LocalServerAdapter)
+// is added with the local server (Build order, step 5)
 export function createServices(): Services {
-  return { db: { onlineOrders: mockOnlineOrders() } };
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (url && key) return supabaseServices(url, key);
+  return { auth: mockAuth(), db: { onlineOrders: mockOnlineOrders() } };
 }

@@ -7,10 +7,14 @@
     "./errors": "./errors.ts",
     "./db": "./db.ts",
     "./online-orders": "./online-orders.ts",
+    "./auth": "./auth.ts",
+    "./text": "./text.ts",
+    "./supabase/*": "./supabase/*.ts",
     "./services": "./services.tsx",
     "./mock/*": "./mock/*.ts"
   },
   "peerDependencies": {
-    "react": "^19.3.0"
+    "react": "^19.3.0",
+    "@supabase/supabase-js": "^2.119.0"
   }
 }

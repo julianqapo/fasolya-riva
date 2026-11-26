@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, typ
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { m } from "motion/react";
-import { Menu, LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon } from "lucide-react";
+import { Menu, LayoutGrid, LogOut, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
 import { MonogramBadge } from "./MonogramBadge.tsx";
@@ -23,12 +23,17 @@ import { LANGUAGES } from "../i18n.ts";
 import { duration, easing } from "../motion.ts";
 import { reduceMotionNow } from "../reduce-motion.tsx";
 import { useStored } from "../stored.ts";
-import { sidebarHelp } from "../help.ts";
+import { sidebarHelp, signOutHelp } from "../help.ts";
 import styles from "./AppShell.module.css";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; active?: boolean };
 
+/** Who is signed in, and how to sign out: shown at the bottom of the menu on every signed-in page. */
+export type Account = { label: string; onSignOut: () => void; signOutLabel: string };
+
+export type AppShellProps = Props;
 type Props = {
+  account?: Account;          // signed-in pages: the person and Log out
   businessName: string;
   nav: NavItem[];
   title: string;              // the page's title (phone top bar, page header)
@@ -45,7 +50,7 @@ const portraitStore = {
   get: () => window.innerHeight > window.innerWidth,
 };
 
-export function AppShell({ businessName, nav, title, subtitle, t, headerActions, phoneActions, width = "full", children }: Props) {
+export function AppShell({ businessName, nav, title, subtitle, t, headerActions, phoneActions, width = "full", account, children }: Props) {
   const layout = useLayoutClass();
   const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -82,11 +87,21 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
       ))}
     </nav>
   );
+  // the signed-in person and Log out, under the Appearance card (as an icon on the narrow rail)
+  const accountRow = (compact: boolean) => account && (
+    <div className={[styles.account, compact && styles.accountCompact].filter(Boolean).join(" ")}>
+      {!compact && <span className={styles.accountLabel}>{account.label}</span>}
+      <button type="button" className={styles.signOut} data-help={signOutHelp.id} onClick={account.onSignOut}
+        aria-label={account.signOutLabel} title={account.signOutLabel}>
+        <Icon icon={LogOut} />{!compact && account.signOutLabel}
+      </button>
+    </div>
+  );
   const menu = (
     <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={businessName} icon={Menu} context={t("menu.context")}
       closeLabel={t("close")}>
       {links(false)}
-      <div className={styles.bottom}><AppearanceCard t={t} /></div>
+      <div className={styles.bottom}><AppearanceCard t={t} />{account && accountRow(false)}</div>
     </Modal>
   );
   const page = (
@@ -151,6 +166,7 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
             {rail
               ? <button type="button" className={styles.iconButton} aria-label={t("menu")} onClick={() => setMenuOpen(true)}><Icon icon={Menu} /></button>
               : <AppearanceCard t={t} />}
+            {account && accountRow(rail)}
           </div>
         </m.div>
       </m.aside>

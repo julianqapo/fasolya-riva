@@ -13,13 +13,14 @@ Add one line per page, under its group, when it is built:
 `- [Page name](staff/(<group>)/<page>/README.md) — what it is for`
 
 Built:
-- [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason (on pretend data until login)
+- [Login](staff/login/README.md) — the owner's email login, the guard of every signed-in page, log out
+- [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
 - [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
   - [Motion](staff/design/motion/README.md) — every animation of the app in one place (rows, statuses, totals, messages, fields, loading, page changes); a preview too
 
 **Planned: the restaurant (owner's list, 2026-11-26; the restaurant is built first, CLAUDE.md Build order).**
 Each line becomes a link to its README when the page is built.
-- `login/` — username and password (outside the groups: every type logs in the same way)
+- `login/` — built (above); still to add: the staff username login (the signing function)
 - `(restaurant)/floor/` — all tables; tap one to open or continue its bill; takeaway and delivery
 - `(restaurant)/bill/` — add items and send them, cancel an item, discount, payment in any currency, close, put on debt
 - `(restaurant)/kitchen/` — the items to cook; tap "Done"
@@ -76,7 +77,8 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 
 Add one line per service interface: `- [Name](shared/services/<service>.md) — what it does, which implementations exist`
 - [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
-- [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; pretend version now
+- [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase and pretend versions
+- [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
 
 ## Database
 

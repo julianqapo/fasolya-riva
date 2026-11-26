@@ -15,15 +15,15 @@ export function mockOnlineOrders({ delayMs = 450, newOrderAfterMs = 25_000, now 
   let orders: WaitingOrder[] = [
     order({ orderGroup: "a1", orderType: "delivery", customerName: "Sara Youssef", phone: "0750 123 4567",
       address: "Iraq, Erbil, Erbil (أربيل), 100m Street, building 4, floor 2", table: null, createdAt: at(12),
-      lines: [{ id: 11, product: "Grilled chicken", quantity: 2, priceShown: 15000, note: "No onions" },
-              { id: 12, product: "Lemon mint", quantity: 2, priceShown: 3000, note: null },
-              { id: 13, product: "Hummus", quantity: 1, priceShown: 5000, note: null }] }),
+      lines: [{ id: 11, product: { en: "Grilled chicken", ar: "دجاج مشوي" }, quantity: 2, priceShown: 15000, note: "No onions" },
+              { id: 12, product: { en: "Lemon mint", ar: "ليمون ونعناع" }, quantity: 2, priceShown: 3000, note: null },
+              { id: 13, product: { en: "Hummus", ar: "حمص" }, quantity: 1, priceShown: 5000, note: null }] }),
     order({ orderGroup: "b2", orderType: "takeaway", customerName: "Adam Karim", phone: null, address: null, table: null,
-      createdAt: at(6), lines: [{ id: 21, product: "Burger", quantity: 1, priceShown: 12000, note: "Well done" },
-                                 { id: 22, product: "Tea", quantity: 2, priceShown: 1500, note: null }] }),
+      createdAt: at(6), lines: [{ id: 21, product: { en: "Burger", ar: "برغر" }, quantity: 1, priceShown: 12000, note: "Well done" },
+                                 { id: 22, product: { en: "Tea", ar: "شاي" }, quantity: 2, priceShown: 1500, note: null }] }),
     // the owner raised the kebab's price after Rami ordered: approval refuses (SHOWN PRICE RULE)
     order({ orderGroup: "c3", orderType: "on_site", customerName: "Rami Toma", phone: null, address: null, table: "7",
-      createdAt: at(3), lines: [{ id: 31, product: "Kebab", quantity: 3, priceShown: 14000, note: null }] }),
+      createdAt: at(3), lines: [{ id: 31, product: { en: "Kebab", ar: "كباب" }, quantity: 3, priceShown: 14000, note: null }] }),
   ];
   const changedPrice = new Set([31]);
   const listeners = new Set<() => void>();
@@ -36,8 +36,8 @@ export function mockOnlineOrders({ delayMs = 450, newOrderAfterMs = 25_000, now 
     arrived = true;
     orders = [...orders, order({ orderGroup: "d4", orderType: "delivery", customerName: "Lina Hanna", phone: "0770 987 6543",
       address: "Iraq, Erbil, Ankawa (عنكاوا), Main Street, house 12", table: null, createdAt: new Date(now()),
-      lines: [{ id: 41, product: "Falafel", quantity: 4, priceShown: 4000, note: null },
-              { id: 42, product: "Ayran", quantity: 4, priceShown: 1500, note: "Cold, please" }] })];
+      lines: [{ id: 41, product: { en: "Falafel", ar: "فلافل" }, quantity: 4, priceShown: 4000, note: null },
+              { id: 42, product: { en: "Ayran", ar: "لبن عيران" }, quantity: 4, priceShown: 1500, note: "Cold, please" }] })];
     listeners.forEach((l) => l());
   };
 

@@ -10,5 +10,9 @@ What it is for: what the Online orders page needs from the database, and nothing
   ORDER_NOT_PENDING, PRICE_CHANGED, NOTE_REQUIRED, NO_PERMISSION, SUBSCRIPTION_EXPIRED, PRODUCT_UNAVAILABLE,
   INSUFFICIENT_STOCK, and TIMEOUT from the app.
 - `watch(onChange)` — tells the page when an order arrives, is cancelled or expires (Supabase Realtime on the cloud).
+- The Supabase one (`supabase/online-orders.ts`): reads the waiting lines with their product names and the bill's table
+  (RLS: online_orders or the owner, gift wishes excluded), the customers' names (customer_staff_read), and the base
+  currency; groups the lines by order; approves through `approve_online_order_cloud`; hears changes through
+  Realtime (the table is in the supabase_realtime publication). LOGIN_AGAIN or STAFF_INACTIVE signs the device out.
 - Implementations: the pretend one (`mock/online-orders.ts`: three orders, one with a changed price, a fourth that
   arrives 25 seconds after the page opens; tested in `mock/online-orders.test.ts`). The Supabase one comes with login.
