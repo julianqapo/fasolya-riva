@@ -25,6 +25,23 @@
 .title { margin: 0; font-size: 22px; }
 .subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
 
+/* Owner | Staff: a segmented control; the chosen one is a raised card (DEPTH AND SHADOWS) */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg-surface);
+  border: 1px solid var(--border-hairline); }
+.tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid transparent;
+  border-radius: 10px; background: transparent; color: var(--text-secondary); font-weight: 600; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .tab:hover { color: var(--text-primary); } }
+.tab[aria-selected="true"] { background: var(--bg-card); color: var(--text-primary); border-color: var(--border-hairline); box-shadow: var(--elev-1); }
+.tab:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.passwordRow { display: flex; gap: 8px; align-items: stretch; }
+.password { flex: 1; }
+.show { flex: none; width: 52px; border-radius: 12px; border: 1px solid var(--border-input); background: var(--bg-canvas);
+  color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; box-shadow: var(--elev-1);
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .show:hover { transform: translateY(-1px); box-shadow: var(--elev-2); } }
+.show:active { transform: scale(0.95); }
+.show:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .form { display: grid; gap: 14px; }
 .phone .form { flex: 1; align-content: start; }
 /* the code: six large digits, spaced, so it is read and typed at a glance */

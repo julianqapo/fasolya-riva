@@ -167,8 +167,7 @@ MODE A — HYBRID (local server is source of truth)
     - Staff ALWAYS log in this way, through the server, in both modes: they
       never have a Supabase Auth account (owner's decision, 2026-11-22). Only
       customers and the owner use Supabase Auth. On the cloud the server that
-      checks the login is the signing function (TOKEN SIGNING RULE, not built
-      yet), whether or not the business has a local server. (Replaced
+      checks the login is the signing function (TOKEN SIGNING RULE; built: cloud/functions/staff-login), whether or not the business has a local server. (Replaced
       2026-11-23: "the staff app's own Next.js server" checked and signed
       cloud logins, which would have put the cloud key in a big web app.)
       Why: one login that works the same in hybrid and cloud mode, and
@@ -197,6 +196,10 @@ MODE A — HYBRID (local server is source of truth)
             (login_kind 'server') and sync token (login_kind 'sync'), each
             with id_business and id_local_server (ONE ACTIVE SERVER RULE,
             SYNC CREDENTIAL RULE).
+       Built as cloud/functions/staff-login: the key is its secret FASOLYA_JWT_SECRET (the project's
+       JWT key, set by the owner in the dashboard, never in the repo); it reaches the database with the
+       project's own database login and switches to the role fasolya_login for the check (that login is a
+       member of fasolya_login, 0061). Point b (pairing) is added with the local server.
        If the cloud key ever leaks, it is replaced in the Supabase project:
        every staff device then logs in again and every local server is
        approved again.

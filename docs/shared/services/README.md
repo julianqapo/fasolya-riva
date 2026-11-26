@@ -20,6 +20,6 @@ PC or pretend data (CLAUDE.md section 5).
   (`apps/staff/.env.local`, the development project only; `.env.example` lists the two values), else the pretend
   ones. The local server's adapter comes with the local server (`shortcut:` comment there).
 - Test data for the development database: `scripts/dev-seed.sql` (a test business for an owner account made in the
-  dev dashboard, eight dishes, three test customers, three waiting orders) and `scripts/dev-new-order.sql` (one more
+  dev dashboard, its staff logins for the Staff tab, eight dishes, three test customers, three waiting orders) and `scripts/dev-new-order.sql` (one more
   order, to watch it arrive live). Every row is made through the database's functions with the person's login
   simulated, as the tests do. Never on production.

@@ -5,6 +5,7 @@ import { Check, Clock, MapPin, Phone, ShoppingBag, Truck, UtensilsCrossed, Inbox
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
+import { Reveal } from "@fasolya/ui/components/Reveal";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { Panel } from "@fasolya/ui/components/Panel";
@@ -121,18 +122,18 @@ export function OrderInfo({ t, language, s, o, touch, withHead = false }: P & { 
                 </span>
                 <span className={`numeric ${styles.price}`}>{m(l.priceShown * l.quantity)}</span>
               </button>
-              {!ticked && (
+              <Reveal show={!ticked} gap={8}>
                 <Input className={styles.reason} touch={touch} label={t("line_reason")} value={s.linesOf(o)[l.id] ?? ""}
                   maxLength={500} onChange={(e) => s.setLineReason(o.orderGroup, l.id, e.target.value)} />
-              )}
+              </Reveal>
             </div>
           );
         })}
       </div>
-      {problem && (
+      <Reveal show={!!problem} gap={16}>
         <div className={styles.problem} role="alert"><Icon icon={TriangleAlert} />
-          <span>{t(errorKey(problem))}{problem === "PRICE_CHANGED" && <> {t("price_changed_hint")}</>}</span></div>
-      )}
+          <span>{problem && t(errorKey(problem))}{problem === "PRICE_CHANGED" && <> {t("price_changed_hint")}</>}</span></div>
+      </Reveal>
     </div>
   );
 }
@@ -184,7 +185,9 @@ export function RejectModal({ t, s, touch }: Omit<P, "language">) {
       </div>
       <Input label={t("reject.reason")} touch={touch} value={s.rejectReason} maxLength={500}
         onChange={(e) => s.setRejectReason(e.target.value)} />
-      {s.problem && s.problem.group === s.rejecting?.group && <p className={styles.problemText} role="alert">{t(errorKey(s.problem.code))}</p>}
+      <Reveal show={!!s.problem && s.problem.group === s.rejecting?.group}>
+        <p className={styles.problemText} role="alert">{s.problem && t(errorKey(s.problem.code))}</p>
+      </Reveal>
     </Modal>
   );
 }

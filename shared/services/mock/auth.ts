@@ -1,5 +1,6 @@
 // shared/services/mock/auth.ts — a pretend login, so the app runs with no database: starts signed in as Riva's
-// owner; any email gets a code, and the code is 123456 (anything else: WRONG_CODE), like the real one answers.
+// owner; any email gets a code, and the code is 123456 (anything else: WRONG_CODE); staff: riva / sara / Sara#2026
+// (anything else: WRONG_LOGIN), like the real ones answer.
 import type { AuthService, StaffSession } from "../auth.ts";
 import { DbError } from "../errors.ts";
 
@@ -18,6 +19,12 @@ export function mockAuth(): AuthService {
       if (code.trim() !== "123456") throw new DbError("WRONG_CODE");
       set(RIVA);
       return RIVA;
+    },
+    async signInStaff(slug, username, password) {
+      if (slug.trim() !== "riva" || username.trim() !== "sara" || password !== "Sara#2026") throw new DbError("WRONG_LOGIN");
+      const s = { ...RIVA, idStaff: 2, isOwner: false };
+      set(s);
+      return s;
     },
     async signOut() { set(null); },
     onChange(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },

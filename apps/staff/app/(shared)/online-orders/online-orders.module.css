@@ -66,7 +66,7 @@
 .qty { font-weight: 700; font-variant-numeric: tabular-nums; margin-inline-end: 2px; }
 .note { color: var(--accent-highlight-text); font-size: 14px; }
 .price { white-space: nowrap; }
-.reason { margin: 0 6px 6px; }
+.reason { margin: 0 6px 6px; padding-top: 2px; }
 .problem { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
 .problemText { color: var(--danger-text); margin: 12px 0 0; }
 

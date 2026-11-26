@@ -48,6 +48,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - Moving between pages (`AppShell`): the active item's highlight slides to the new item; the old page fades and moves
   12px away, the new one comes in from 12px, overlapping by 50ms, mirrored in right-to-left. If the page does not
   change (offline), the old page comes back after 1.5s instead of staying faded.
+- `Reveal` and `SmoothHeight` (`Reveal.tsx`) — nothing changes size at once: `Reveal` opens and closes a message,
+  field or part that comes and goes (its parent's gap included); `SmoothHeight` glides a box to its new height when
+  its content changes (the login card when the form switches). Used for every error box, the reason field under a
+  left-out item, and the login forms.
 - `Input` — the text field: its edge always visible, the border blends to the accent and a 2px ring grows on focus,
   the label floats up (it never disappears like a placeholder).
 - `StatusPill` — a status: dot and word on the accent's tint, never color alone; a change cross-fades its colors and

@@ -13,14 +13,13 @@ Add one line per page, under its group, when it is built:
 `- [Page name](staff/(<group>)/<page>/README.md) — what it is for`
 
 Built:
-- [Login](staff/login/README.md) — the owner's email and 6-digit code (no password), the guard that closes every other page, log out
+- [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password), the guard that closes every other page, log out
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
 - [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
   - [Motion](staff/design/motion/README.md) — every animation of the app in one place (rows, statuses, totals, messages, fields, loading, page changes); a preview too
 
 **Planned: the restaurant (owner's list, 2026-11-26; the restaurant is built first, CLAUDE.md Build order).**
 Each line becomes a link to its README when the page is built.
-- `login/` — built (above); still to add: the staff username login (the signing function)
 - `(restaurant)/floor/` — all tables; tap one to open or continue its bill; takeaway and delivery
 - `(restaurant)/bill/` — add items and send them, cancel an item, discount, payment in any currency, close, put on debt
 - `(restaurant)/kitchen/` — the items to cook; tap "Done"
@@ -79,6 +78,11 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
 - [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase and pretend versions
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
+
+## Cloud functions (`cloud/functions/`)
+
+- [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins
+- [Email templates](../cloud/email-templates/README.md) — the 6-digit code emails
 
 ## Database
 

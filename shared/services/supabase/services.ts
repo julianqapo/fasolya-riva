@@ -1,14 +1,21 @@
 // shared/services/supabase/services.ts — every service of the staff app on the cloud (Supabase), built from the
-// project's address and its public key (both from the environment: DEVELOPMENT DATABASE RULE).
+// project's address and its public key (both from the environment: DEVELOPMENT DATABASE RULE). Two clients: one for
+// the owner's email login (Supabase Auth), and one for every read and write, which sends whichever login this device
+// holds: the staff login from the signing function, else the owner's.
 import { createClient } from "@supabase/supabase-js";
 import type { Services } from "../db.ts";
 import { supabaseAuth } from "./auth.ts";
 import { supabaseOnlineOrders } from "./online-orders.ts";
+import { browserStaffToken } from "./staff-token.ts";
 
 export function supabaseServices(url: string, publishableKey: string): Services {
-  const client = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
-  const auth = supabaseAuth(client);
+  const authClient = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  const staffToken = browserStaffToken();
+  const dataClient = createClient(url, publishableKey, {
+    accessToken: async () => staffToken.get()?.token ?? (await authClient.auth.getSession()).data.session?.access_token ?? null,
+  });
+  const auth = supabaseAuth(authClient, dataClient, staffToken, `${url}/functions/v1`, publishableKey);
   // a login the database no longer accepts: sign out here too, so the app goes to the login page
   const loginGone = () => { void auth.signOut(); };
-  return { auth, db: { onlineOrders: supabaseOnlineOrders(client, loginGone) } };
+  return { auth, db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone) } };
 }

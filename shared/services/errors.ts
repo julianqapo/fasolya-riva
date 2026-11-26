@@ -4,6 +4,8 @@
 
 export class DbError extends Error {
   readonly code: string;
+  /** When a refusal says how long to wait (LOGIN_BLOCKED): the time it may be tried again. */
+  retryAt?: Date;
   constructor(code: string, message = code) { super(message); this.name = "DbError"; this.code = code; }
 }
 

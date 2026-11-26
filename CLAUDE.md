@@ -1106,7 +1106,11 @@ raises.
   scroll, in LTR and RTL. Check all three layouts before calling a page done.
 - Motion is smooth and premium, like a high-graphics game: every state change (open, close,
   add, remove, reorder, page change, theme change) animates with a smooth transition — nothing
-  jumps or pops; hover and 3D depth as in THREE APPS, ONE PER SCREEN above. Use the shared motion
+  jumps or pops. Strict, literally: nothing on screen ever appears, disappears, grows, shrinks,
+  expands, collapses or switches at once — a message or field that comes and goes uses the shared
+  `Reveal`, a box whose content changes height uses `SmoothHeight`, a form or step that switches
+  slides and fades (`shared/ui/components/Reveal.tsx`); a plain `{condition && …}` that makes
+  something pop in is a bug (owner, 2026-11-26, repeated); hover and 3D depth as in THREE APPS, ONE PER SCREEN above. Use the shared motion
   tokens only. Animate only `transform` and `opacity`, and
   stay at 60fps on low-end tablets. Respect `prefers-reduced-motion` and the in-app
   "reduce animations" setting. Full spec: `ui-instructions.txt` section 6.

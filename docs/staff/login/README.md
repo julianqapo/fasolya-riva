@@ -3,10 +3,13 @@
 What it is for: signing in to the staff app on a device. Outside the business-type groups: every type logs in the
 same way.
 
-- Who: the owner, with their email and a 6-digit code sent to it; there is no password (sql/RULES.md: EMAIL CODE
-  LOGIN RULE). The database adds their business and staff row to the login (`custom_access_token_hook`). Staff log
-  in with a username and password when the signing function is built (TOKEN SIGNING RULE; staff never get Supabase
-  accounts).
+- Two tabs, Owner and Staff (the last one used is remembered on the device):
+  - Owner: their email and a 6-digit code sent to it; there is no password (sql/RULES.md: EMAIL CODE LOGIN RULE).
+    The database adds their business and staff row to the login (`custom_access_token_hook`).
+  - Staff (and the owner's POS login): the business's link name (remembered on the device: a tablet stays at one
+    business), username and password, with the eye to show it. Checked by the signing function
+    (`cloud/functions/staff-login`, TOKEN SIGNING RULE; staff never get Supabase accounts); the login lasts 12 hours
+    (STAFF TOKEN RULE) and the device goes back here when it ends.
 - The whole app is closed to a device that is not signed in (`app/auth-gate.tsx`, in the root): every address but
   this page (the previews and a mistyped address included) shows only "Loading…" until the login is known, then goes
   to `/login/?next=<the address>` and comes back after. `/` goes to the type's home page. Tested
@@ -17,7 +20,12 @@ same way.
 - Log out: at the bottom of the menu on every signed-in page (`staff-shell.tsx`), with its help.
 - A login the database stops accepting (LOGIN_AGAIN, STAFF_INACTIVE) signs the device out, and the guard sends it here.
 
-## The two steps
+## Staff answers
+WRONG_LOGIN (the same for a wrong link name, username or password), LOGIN_BLOCKED ("try again in N min", from the
+database's time), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE (the function is not set up or failed),
+STAFF_FIELDS_REQUIRED (checked before sending), OFFLINE, TIMEOUT.
+
+## The owner's two steps
 1. Email, then "Send me a code". Logging in never makes an account (sign-up is its own page).
 2. "We sent a 6-digit code to …": the code field (large, spaced digits; the phone offers the code from the email by
    itself, `one-time-code`); the sixth digit logs in by itself; Log in for a pasted code; "Use another email" goes
@@ -43,8 +51,9 @@ ask". Pasted into each Supabase project; see `cloud/email-templates/README.md`.
 ## Files
 `page.tsx`, `login.logic.ts` (`useLogin`), `login.next.ts` and `login.test.ts`, `login.view.desktop.tsx` /
 `.tablet.tsx` / `.phone.tsx`, `login.view.shared.ts`, `login.sections.tsx` (brand, header, the two steps),
-`login.module.css`, `login.help.ts` (Send me a code, Log in, Send the code again, Use another email), `i18n/`.
+`login.module.css`, `login.help.ts` (the two tabs, Log in for staff, the eye, Send me a code, Log in, Send the code
+again, Use another email), `i18n/`.
 
 ## Services
-`useServices().auth.sendOwnerCode` and `verifyOwnerCode` (`shared/services/auth.ts`); the session from
-`app/session.tsx`.
+`useServices().auth.sendOwnerCode`, `verifyOwnerCode` and `signInStaff` (`shared/services/auth.ts`); the session
+from `app/session.tsx`.

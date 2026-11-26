@@ -9,11 +9,17 @@ What it is for: who is using the staff app on this device.
   makes an account. Answers: NOT_STAFF (no account), CODE_TOO_SOON, INVALID_VALUE, OFFLINE, TIMEOUT.
 - `verifyOwnerCode(email, code)` — checks it and signs in. Answers: WRONG_CODE, NOT_STAFF (an account with no business
   claims: it is signed out at once), LOGIN_BLOCKED, OFFLINE, TIMEOUT.
+- `signInStaff(slug, username, password)` — staff and the owner's POS login, through the signing function
+  (`cloud/functions/staff-login`). Its 12-hour login is kept on the device (`supabase/staff-token.ts`, tested) and
+  sent with every read and write; when it ends the device is signed out by itself. Answers: WRONG_LOGIN,
+  LOGIN_BLOCKED (with the time it may try again), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE, OFFLINE,
+  TIMEOUT. One login per device: an owner login replaces a staff one and the other way round.
 - `signOut()`, `onChange(listener)` — log out; hear sign-in, sign-out and a login taken away.
-- Implementations: Supabase (`supabase/auth.ts`), and the pretend one (`mock/auth.ts`: starts signed in as Riva's
+- Implementations: Supabase (`supabase/auth.ts`: two clients, one for the owner's Supabase Auth and one for data,
+  which sends whichever login the device holds), and the pretend one (`mock/auth.ts`: starts signed in as Riva's
   owner; any email gets a code, and the code is 123456).
 - Needs, in each Supabase project: the Custom Access Token hook switched on and pointing to
   `public.custom_access_token_hook` (Authentication > Hooks), or no owner login carries a business.
 - Needs too: the code in the Magic Link and Confirm signup templates (`cloud/email-templates/`), and Email OTP
   expiration 600 seconds.
-- Not yet: the staff username login (`signInStaff`), through the signing function (TOKEN SIGNING RULE).
+- The pretend one's staff login: riva / sara / Sara#2026.

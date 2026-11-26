@@ -4,7 +4,9 @@
 --   the business "Riva Test Restaurant" (link riva-test, IQD), as sign-up does (register_business);
 --   two menu sections and eight dishes with prices;
 --   three test customers (no login accounts: customer rows only) with a phone and an address;
---   three app orders waiting for staff: two deliveries and a takeaway.
+--   three app orders waiting for staff: two deliveries and a takeaway;
+--   two staff logins for the Staff tab (made-up test values, dev only): the owner's POS login riva / Riva#2026, and the
+--   waiter sara / Sara#2026 with the online_orders permission. Link name: riva-test.
 -- Every row is made through the database's own functions, as the person who would make it (the owner, a customer),
 -- with their login simulated here, exactly as the tests do: nothing is written straight into a table (RPC ONLY RULE).
 -- It refuses to run twice (the link riva-test is taken).
@@ -48,6 +50,13 @@ BEGIN
   SELECT id INTO v_staff FROM public.staff WHERE id_business = v_b AND is_admin;
   -- the owner's login as the access token hook makes it (custom_access_token_hook)
   v_owner := jsonb_build_object('sub', v_uid, 'role', 'authenticated', 'email', v_email, 'id_business', v_b, 'id_staff', v_staff);
+
+  -- the owner's POS login, and a waiter who may answer app orders (STAFF PASSWORD RULE: 8+ characters, a letter, a
+  -- number and a special character)
+  PERFORM pg_temp.as_login(v_owner, $q$SELECT public.set_owner_pos_login('riva', 'Riva#2026')$q$);
+  v_p := (pg_temp.as_login(v_owner, $q$SELECT public.add_staff('sara', 'Sara#2026')$q$) ->> 'id')::bigint;
+  PERFORM pg_temp.as_login(v_owner, format('SELECT public.set_staff_permission(%s, %s, true)', v_p,
+    (SELECT id FROM public.access_list WHERE code = 'online_orders')));
 
   v_kitchen := (pg_temp.as_login(v_owner, $q$SELECT public.create_menu(gen_random_uuid(),
     '{"en":"Kitchen","ar":"المطبخ","syr":"ܒܝܬ ܛܒܚܐ","ku":"چێشتخانە"}')$q$) ->> 'id')::bigint;

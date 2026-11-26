@@ -1,18 +1,20 @@
-// apps/staff/app/login/login.logic.ts — the login page's state: the owner's email, then the 6-digit code sent to it (no
-// password, owner 2026-11-26); sending once, sending again after a minute, going back to change the email, the answer,
-// and where to go after (the page that sent the person here, or the business type's home page). Data only through
-// useServices(). No JSX.
+// apps/staff/app/login/login.logic.ts — the login page's state, for its two ways in: the owner (email, then the 6-digit
+// code sent to it, no password: EMAIL CODE LOGIN RULE) and staff (the business's link name, username and password,
+// checked by the signing function). Which way was used last, and the link name, are remembered on the device, since a
+// tablet stays at one business. Sending once, sending the code again after a minute, the answer, and where to go
+// after (the page that sent the person here, or the business type's home page). Data only through useServices().
 "use client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode } from "@fasolya/services/errors";
+import { DbError, errorCode } from "@fasolya/services/errors";
+import { useStored } from "@fasolya/ui/stored";
 import { useSession } from "../session.tsx";
 import { restaurant } from "../../business-types/restaurant.ts";
 import { nextPage } from "./login.next.ts";
 
 const KNOWN = ["NOT_STAFF", "CODE_TOO_SOON", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "TIMEOUT",
-  "FIELDS_REQUIRED", "CODE_REQUIRED"];
+  "FIELDS_REQUIRED", "CODE_REQUIRED", "WRONG_LOGIN", "BUSINESS_CLOSED", "STAFF_INACTIVE", "LOGIN_UNAVAILABLE", "STAFF_FIELDS_REQUIRED"];
 export const loginErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 const RESEND_AFTER = 60;   // Supabase sends one code a minute per email
 
@@ -20,6 +22,13 @@ export function useLogin() {
   const { auth } = useServices();
   const { session, ready } = useSession();
   const router = useRouter();
+  const [storedMode, setMode] = useStored("fasolya:login-mode", "owner");
+  const mode: "owner" | "staff" = storedMode === "staff" ? "staff" : "owner";
+  const [slug, setSlug] = useStored("fasolya:login-slug", "");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [blockedMinutes, setBlockedMinutes] = useState(0);
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCodeValue] = useState("");
@@ -43,7 +52,11 @@ export function useLogin() {
     sending.current = true;
     setBusy(true);
     setError(null);
-    try { await work(); } catch (err) { setError(loginErrorKey(errorCode(err))); }   // what was typed stays
+    try { await work(); } catch (err) {
+      setError(loginErrorKey(errorCode(err)));   // what was typed stays
+      const at = err instanceof DbError ? err.retryAt : undefined;
+      setBlockedMinutes(at ? Math.max(1, Math.ceil((at.getTime() - Date.now()) / 60_000)) : 0);
+    }
     finally { sending.current = false; setBusy(false); }
   }, []);
 
@@ -71,7 +84,16 @@ export function useLogin() {
     if (digits.length === 6) verify(digits);
   }, [verify]);
 
+  const signInStaff = useCallback((e?: FormEvent) => {
+    e?.preventDefault();
+    if (!slug.trim() || !username.trim() || !password) { setError(loginErrorKey("STAFF_FIELDS_REQUIRED")); return; }
+    void run(async () => { await auth.signInStaff(slug, username, password); go(); });
+  }, [auth, slug, username, password, run, go]);
+
   return {
+    mode, setMode: (m: "owner" | "staff") => { setMode(m); setError(null); },
+    slug, setSlug, username, setUsername, password, setPassword, showPassword, toggleShow: () => setShowPassword((v) => !v),
+    signInStaff, blockedMinutes,
     step, email, setEmail, code, setCode, busy, error, resendIn,
     sendCode,
     submitCode: (e?: FormEvent) => { e?.preventDefault(); verify(code); },
