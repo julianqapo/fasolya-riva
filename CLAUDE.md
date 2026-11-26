@@ -688,7 +688,9 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 2. **Certificate:** after pairing, the local server requests a Let's Encrypt certificate for its
    name. The private key is created on the local server and never leaves it. Let's Encrypt asks
    for proof that we own the name (a DNS TXT record); the local server asks the cloud, with its
-   device token, to create that record. Only the cloud holds the DNS provider's key, and it only
+   device token, to create that record. The DNS provider is Cloudflare (owner's decision, 2026-11-26; the domain
+   stays registered at Namecheap, whose DNS cannot be changed by our cloud functions). Only the cloud holds the
+   DNS provider's key (a Cloudflare token limited to fasolya.com's records), and it only
    creates records for that device's own business name.
    Why: the same idea as the SYNC CREDENTIAL RULE: the local PC never holds a key that could
    change other businesses' records.

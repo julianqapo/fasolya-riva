@@ -61,6 +61,21 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** CLAUDE.md section 2 (Local address and HTTPS) and the installer; option (c) also the shared app
   shell and the local server. No database change.
 
+## Move fasolya.com's DNS to Cloudflare (owner: last phase, 2026-11-26)
+
+- **Where it stands:** Cloudflare is chosen (CLAUDE.md section 2, Local address and HTTPS). fasolya.com was added to
+  the Cloudflare account support@fasolya.com on the Free plan (zone f066e611e4c23e124d87190428bd56ae), with the 10
+  records Namecheap answered on 2026-11-26 copied by hand and checked: the website (fasolya.com and www, Firebase) and
+  Microsoft 365 email (MX, SPF, autodiscover, DKIM selector1 and selector2, and the MS, hosting-site and Google
+  verification TXT records). Cloudflare's nameservers: aisha.ns.cloudflare.com, ashton.ns.cloudflare.com.
+- **What is left:** at Namecheap, set the domain's nameservers to those two. The domain is not in the Namecheap
+  account julianqapo (its invoice is): it was moved to another account, and must be found first.
+- **Example of what goes wrong if forgotten:** no shop PC can get its secure address (riva.local.fasolya.com), so no
+  tablet can install or open the staff app in hybrid mode.
+- **Before switching:** compare Namecheap's Advanced DNS page with Cloudflare's records again (a record added at
+  Namecheap since 2026-11-26 would be lost, e.g. email stops). If Cloudflare removed the zone for not being
+  activated, add it again and copy the records again.
+
 ## Syriac city names
 
 - **What goes wrong:** the city list (CITY LIST RULE, 0116) comes from GeoNames, which has a Syriac name for only one
