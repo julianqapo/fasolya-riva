@@ -95,6 +95,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
                               and the local version is free: SUBSCRIPTION RULE)
        - country, city       (the fixed lists a business location and a customer address pick
                               from; search runs only on the cloud: CITY LIST RULE)
+       - business_location   (BUSINESS DIRECTORY RULE: where a shop is. The apps that read it and
+                              search run only on the cloud, and it is set there in both modes)
 
   4. LOCAL ONLY — created only on the local server:
        - sync_queue          (the queue itself. In cloud mode nothing is queued: there is no
@@ -237,6 +239,7 @@ says which ones it uses.
 - [business_subscription](tables/business_subscription.sql) — one row per month a business may use the cloud: the free month, then one per payment; append-only receipts and price history (SUBSCRIPTION RULE)
 - [country](tables/country.sql) — the fixed list of countries (Iraq, Saudi Arabia, Canada), names in 4 languages; read only (CITY LIST RULE)
 - [city](tables/city.sql) — the fixed list of towns in those countries, names in 4 languages, province and map point; read only (CITY LIST RULE)
+- [business_location](tables/business_location.sql) — where a business is: city, street, unit, directions, map point; set by the owner (BUSINESS DIRECTORY RULE)
 
 ### Local only
 
@@ -367,7 +370,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [unblock_customer](rpc/unblock_customer.sql) — (cloud) the blocker removes a block (hard delete on the SOFT-DELETE RULE's list)
 - [list_my_blocks](rpc/list_my_blocks.sql) — (cloud) the people the caller blocked, by nickname only, so they can unblock
 - [delete_customer_account](rpc/delete_customer_account.sql) — (cloud) the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE): personal data erased everywhere it is theirs, money history kept; keeps the login when it owns a business (delete_login, 0080)
-- [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type, whether it is closed, and whether it takes orders now (SUBSCRIPTION RULE)
+- [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type, whether it is closed, whether it takes orders now (SUBSCRIPTION RULE), and where it is (BUSINESS DIRECTORY RULE)
+- [set_business_location](rpc/set_business_location.sql) — (cloud) the owner sets where the business is: city from the list, street, unit, directions, map point; both modes (BUSINESS DIRECTORY RULE)
+- [fn_business_location_json](rpc/fn_business_location_json.sql) — (cloud) where one business is, with city and country names, as the customer app shows it (internal)
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and theme (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
@@ -626,3 +631,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0114_subscriptions](migrations/0114_subscriptions.sql) — cloud: subscription_plan (placeholder price, replaced by 0115), business_subscription, record_subscription_payment, the free month at sign-up and for every existing business, the triggers on app orders, joins and chat requests; unpaid sync pushes and approvals refused (SUBSCRIPTION RULE)
 - [0115_subscription_price](migrations/0115_subscription_price.sql) — cloud: the plan 'regular' costs 15 US dollars a month (fee 1500 cents), the owner's real price (SUBSCRIPTION RULE)
 - [0116_country_city_list](migrations/0116_country_city_list.sql) — cloud: the country and city lists (Iraq, Saudi Arabia, Canada; 1,996 towns) from GeoNames, read by every signed-in login (CITY LIST RULE)
+- [0117_business_location](migrations/0117_business_location.sql) — cloud: business_location, set_business_location (owner only, both modes), get_business shows where the business is (BUSINESS DIRECTORY RULE)

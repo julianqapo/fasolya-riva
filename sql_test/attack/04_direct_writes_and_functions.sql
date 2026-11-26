@@ -96,6 +96,8 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --   device and upload state, not a person's change: save_push_subscription, remove_push_subscription,
 --     mark_product_image_uploaded (add_product_image logs the photo)
 --   sign-up: register_business (the business row and its created_at are the record; no staff exists before it)
+--   cloud-only owner setting that also runs for hybrid businesses, whose cloud Log is read-only (SYNC LOCK GUARD): set_business_location
+--     (business_location keeps who set it, id_staff, and when, updated_at)
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND p.provolatile = 'v'
               AND has_function_privilege('authenticated', p.oid, 'EXECUTE') AND p.prosrc !~ 'fn_log\('
@@ -106,7 +108,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'unblock_customer', 'update_my_profile', 'get_business', 'get_menu', 'get_my_bill', 'list_gift_wishes', 'list_my_blocks',
                 'list_my_debts', 'list_my_orders', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'get_sync_position', 'read_costs', 'apply_sync_batch', 'switch_step',
                 'set_pending_order_status', 'mark_lines_printed_cloud', 'push_system_errors', 'save_push_subscription',
-                'remove_push_subscription', 'mark_product_image_uploaded', 'register_business'])),
+                'remove_push_subscription', 'mark_product_image_uploaded', 'register_business', 'set_business_location'])),
           NULL, 'P10 every login function that writes calls fn_log or is listed with its reason (add a Log row, or list it here)');
 SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
             AND proname IN ('approve_online_order', 'update_staff', 'fn_record_movement') AND prosrc !~ 'fn_log\('),

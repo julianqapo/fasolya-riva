@@ -858,6 +858,7 @@ WRITE-FLOW RULE:
       customer (cloud): register_customer, update_my_profile, add_contact / remove_contact,
         add_location / remove_location, answer_chat, unblock_customer, list_my_blocks,
         get_business, get_menu, get_my_bill, list_my_orders
+      business directory (cloud, BUSINESS DIRECTORY RULE): set_business_location (owner only, both modes)
       push (cloud): save_push_subscription / remove_push_subscription
     Every function in this list: one transaction, the staff permission check first (the
     permission function next to access_permission), locks in the LOCK BEFORE READ order, a
@@ -1627,6 +1628,24 @@ their city from one fixed list, never typed text.
     writes these tables. The ids are GeoNames' own, so a later import keeps every saved city pointing to the same town.
   Why: one city is written many ways ("Erbil", "Hawler", "أربيل", "ھەولێر"). With typed text, a customer searching
   "Erbil" never finds a shop whose owner typed "أربيل", and "near me" has no map point to measure from.
+
+BUSINESS DIRECTORY RULE (closed decision, owner, 2026-11-25; 0117): customers find businesses by name, type, city and
+"near me", and see where each one is.
+  1. WHERE A BUSINESS IS (0117): business_location, cloud only, one row per business: its city from the city list
+     (CITY LIST RULE), street, building or unit, a directions note, and its exact map point. Only the owner sets it, with
+     set_business_location, from the settings page of <type>.fasolya.com; the point comes from the owner's device ("Use
+     my current location" while standing at the business), so no map service is needed.
+     - Both modes. A hybrid business sets it on the cloud too: it is the one setting that is not view only on a hybrid
+       business's <type>.fasolya.com (CLAUDE.md section 2, Hybrid view-only mode). Why: search runs only on the cloud,
+       so the location only needs to live there, and the cloud copy of a hybrid business accepts no other write.
+     - No Log row, because a hybrid business's Log on the cloud is read-only (SYNC LOCK GUARD); the row keeps who set
+       it last (id_staff) and when (updated_at).
+     - Any owner login may set it (no fresh password, OWNER REAUTH RULE): it is a public address and switches nothing
+       off. An unpaid business may set it (SUBSCRIPTION RULE: it starts nothing new); a closed one may not.
+     - Without a point the business is still found by name and city, only not by "near me".
+     - get_business shows it on the business's page; every staff member of the business may read it (it is public).
+  Why: a customer in Erbil opens the app, taps "near me", and Riva's restaurant appears 2 km away with its street and
+  "next to the big mosque". Without a location table the app could only search by name.
 
 TIME RULE (closed decision):
   - Every time field in this document (created_at, updated_at, changed_at, booked_for,

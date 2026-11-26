@@ -314,6 +314,9 @@ owner row, and her sign-up fails.
   read-only: every button that changes data is disabled, and its help says changes are made on the
   business's local network. Why: the cloud copy of a hybrid business rejects writes (SYNC LOCK
   GUARD), and the data shown is a few seconds behind the local server.
+  Two exceptions stay enabled, because they exist only on the cloud: the "Pay" button
+  (SUBSCRIPTION RULE) and the owner's business location setting (sql/RULES.md: BUSINESS DIRECTORY
+  RULE), which search uses.
 - **Which adapter (section 5):** the staff app's container picks it from the address it was opened
   from — `<organization_slug>.local.fasolya.com` → `LocalServerAdapter`; `<type>.fasolya.com` → `SupabaseAdapter`
   (read-only for hybrid businesses). The customer app always uses `SupabaseAdapter`:

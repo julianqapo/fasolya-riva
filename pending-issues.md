@@ -66,3 +66,14 @@ Other open issues kept in `sql/` or the design notes themselves: none.
     shop PC checks, plus Windows and Apple code signing.
   - The installer itself: a normal installer per system (no Electron), and how PostgreSQL's own major
     version is upgraded.
+
+## Syriac city names
+
+- **What goes wrong:** the city list (CITY LIST RULE, 0116) comes from GeoNames, which has a Syriac name for only one
+  town (Zakho). Every other town shows its English name to a user who chose Syriac.
+- **Example:** a customer using the app in Syriac picks her delivery city and sees "Ankawa" in Latin letters instead of
+  its Syriac name.
+- **Proposed fix:** a Syriac speaker writes the Syriac names of the Iraqi towns that need them (Ankawa, Qaraqosh,
+  Bartella, Alqosh, Tel Keppe, Duhok, Erbil, Mosul, Baghdad, …); one migration fills city.name_syr for those rows.
+  Al Qūsh (Alqosh) is not on the list yet, because GeoNames gives it no population: the same migration adds it.
+- **What it changes:** one migration on the city table (cloud), its line in sql/INDEX.md. No function changes.
