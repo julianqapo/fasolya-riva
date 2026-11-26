@@ -1525,8 +1525,10 @@ CLOSED BUSINESS RULE (closed decision): a business is never deleted; it is CLOSE
        (0058, 0059). Why: a cashier let go and still logged in could otherwise download the customer list;
      - the slug stays taken (the row is kept), so a new business can never take over the old
        link and receive its customers.
-  3. All data is kept: bills, payments and invoices are accounting records the business may
-     need later, e.g. for tax. Before closing, the owner can download their data.
+  3. All data is kept on the cloud: bills, payments and invoices are accounting records the
+     business may need later, e.g. for tax. The owner cannot download it, before or after closing
+     (owner's decision, 2026-11-25: NO BACKUP WITHOUT A SUBSCRIPTION RULE, no export at all).
+     (Replaced: "Before closing, the owner can download their data.")
   4. A full erase is done only by the developer, on the owner's written request, with a
      documented manual procedure (written before the first such request). Never a button in
      the app. Why: one wrong tap would erase years of records for good.
@@ -1571,8 +1573,8 @@ after one free month. The local version (a hybrid business's shop PC) is free an
          local copy file) and the app has no export or import of a business's data. Why: the local version is free and
          the cloud copy is what the subscription pays for; a free backup plus an import would let a business copy its data
          out, sign up again for a new free month, and load it back, every month. A business that does not subscribe
-         accepts that a dead shop PC loses what it made since it stopped paying. (The CLOSED BUSINESS RULE's download
-         before closing is a separate question for the owner.)
+         accepts that a dead shop PC loses what it made since it stopped paying. This includes closing: a closing
+         business downloads nothing either (CLOSED BUSINESS RULE point 3).
      Each is held by the table itself (trg_<table>_subscription on reservation, booking, supplier, invoice, product,
      reservation_order_pending, join_table, customer_chat → fn_require_subscription_row → fn_require_subscription), so a
      future function cannot forget it (DATABASE IS THE GATE RULE). Everything else keeps working, also on the cloud: what
