@@ -23,6 +23,9 @@ const TYPE_ICON: Record<OrderType, typeof Truck> = { delivery: Truck, takeaway: 
 
 const money = (s: OnlineOrdersState, language: Language) => (n: number) => formatMoney(n, s.currency.code, s.currency.decimals, language);
 
+/** The urgency colour of an order: calm, then orange in its last 10 minutes, red in its last 5. */
+const tone = (left: number) => (left > 10 ? "calm" : left > 5 ? "soon" : "late");
+
 /** The time pill: calm while there is time, orange in the last 10 minutes, red in the last 5 (it expires at 30). */
 function TimeLeft({ t, s, o }: { t: T; s: OnlineOrdersState; o: WaitingOrder }) {
   const left = s.minutesLeft(o);
@@ -62,6 +65,9 @@ export function OrderList({ t, language, s, current }: P & { current: string | n
                     </span>
                   </span>
                   <TimeLeft t={t} s={s} o={o} />
+                  {/* how much of its 30 minutes it has used: fills and turns orange, then red, so the oldest stands out */}
+                  <span className={`${styles.timeBar} ${styles[tone(s.minutesLeft(o))]}`} aria-hidden
+                    style={{ transform: `scaleX(${s.usedShare(o)})` }} />
                 </button>
               </ListRow>
             );
@@ -72,24 +78,32 @@ export function OrderList({ t, language, s, current }: P & { current: string | n
   );
 }
 
-/** One order: how it reaches the customer, who and where, and its lines; a line can be unticked with a reason. */
-export function OrderInfo({ t, language, s, o, touch }: P & { o: WaitingOrder }) {
+/** Next to the customer's name: how the order reaches them (and the table), and a button to call them. */
+export function OrderHead({ t, o }: { t: T; o: WaitingOrder }) {
+  return (
+    <span className={styles.head}>
+      <StatusPill tone="primary" label={o.table ? `${t(`type.${o.orderType}`)}, ${t("table", { place: t("place"), n: o.table })}` : t(`type.${o.orderType}`)} />
+      {o.phone && (
+        <a className={styles.call} href={`tel:${o.phone.replace(/\s/g, "")}`} data-help="call" aria-label={t("call", { phone: o.phone })}>
+          <Icon icon={Phone} /><span dir="ltr">{o.phone}</span>
+        </a>
+      )}
+    </span>
+  );
+}
+
+/** One order: when it expires, where it goes, and its lines; a line can be unticked with a reason. On the phone the
+ *  sheet's title holds only the name, so the order's head comes first here (withHead). */
+export function OrderInfo({ t, language, s, o, touch, withHead = false }: P & { o: WaitingOrder; withHead?: boolean }) {
   const m = money(s, language);
   const problem = s.problem?.group === o.orderGroup ? s.problem.code : null;
   return (
     <div className={styles.detail}>
       <div className={styles.pills}>
-        <StatusPill tone="primary" label={t(`type.${o.orderType}`)} />
-        {o.table && <span className={styles.meta}>{t("table", { place: t("place"), n: o.table })}</span>}
+        {withHead && <OrderHead t={t} o={o} />}
         <TimeLeft t={t} s={s} o={o} />
       </div>
-      {(o.phone || o.address) && (
-        <div className={styles.contact}>
-          {o.phone && <a className={styles.call} href={`tel:${o.phone.replace(/\s/g, "")}`} data-help="call">
-            <Icon icon={Phone} /><span dir="ltr">{o.phone}</span></a>}
-          {o.address && <p className={styles.address}><Icon icon={MapPin} />{isolate(o.address)}</p>}
-        </div>
-      )}
+      {o.address && <p className={styles.address}><Icon icon={MapPin} />{isolate(o.address)}</p>}
       <div className={styles.lines}>
         {o.lines.map((l) => {
           const ticked = s.isTicked(o, l.id);
@@ -99,7 +113,7 @@ export function OrderInfo({ t, language, s, o, touch }: P & { o: WaitingOrder })
                 aria-label={t(ticked ? "untick" : "tick", { item: l.product })} onClick={() => s.toggleLine(o.orderGroup, l.id)}>
                 <span className={styles.box}>{ticked && <Icon icon={Check} />}</span>
                 <span className={styles.lineText}>
-                  <span>{isolate(l.product)} <span className={styles.qty}>× {formatNumber(l.quantity, language)}</span></span>
+                  <span><strong className={styles.qty}>{formatNumber(l.quantity, language)}×</strong> {isolate(l.product)}</span>
                   {l.note && <span className={styles.note}>{isolate(l.note)}</span>}
                 </span>
                 <span className={`numeric ${styles.price}`}>{m(l.priceShown * l.quantity)}</span>
@@ -120,7 +134,8 @@ export function OrderInfo({ t, language, s, o, touch }: P & { o: WaitingOrder })
   );
 }
 
-/** The order's answer: the total of the ticked lines, Reject (asks for a reason) and Approve. */
+/** The order's answer: the total of the ticked items, large like the bottom of a bill; then Approve, wide and plain to
+ *  see, and Reject, quiet and set apart, so a tap in a rush never rejects by mistake (it also asks for a reason first). */
 export function OrderActions({ t, language, s, o, touch }: P & { o: WaitingOrder }) {
   const m = money(s, language);
   const busy = s.busy === o.orderGroup;
@@ -128,11 +143,15 @@ export function OrderActions({ t, language, s, o, touch }: P & { o: WaitingOrder
   const some = !none && o.lines.some((l) => !s.isTicked(o, l.id));
   return (
     <div className={styles.actions}>
-      <span className={styles.total}>{t("total")} <AnimatedNumber value={s.totalOf(o)} format={m} /></span>
-      <div className={styles.buttons}>
-        <Button variant="danger" touch={touch} disabled={busy} data-help="reject"
+      <div className={styles.totalRow}>
+        <span className={styles.totalLabel}>{t("total")}<small>{t("items", { n: formatNumber(s.countOf(o), language) })}</small></span>
+        <span className={styles.totalBig}><AnimatedNumber value={s.totalOf(o)} format={m} /></span>
+      </div>
+      <div className={styles.answer}>
+        <Button variant="quietDanger" touch={touch} disabled={busy} data-help="reject"
           onClick={(e) => s.openReject(o.orderGroup, e.currentTarget.getBoundingClientRect())}>{t("reject")}</Button>
-        <Button variant={none ? "danger" : "primary"} touch={touch} loading={busy} data-help="approve" onClick={() => s.approve(o)}>
+        <Button variant={none ? "danger" : "primary"} touch className={styles.approve} loading={busy} data-help="approve"
+          onClick={() => s.approve(o)}>
           {none ? t("reject_unticked") : some ? t("approve_some") : t("approve")}
         </Button>
       </div>

@@ -54,16 +54,19 @@ export function useOnlineOrders(t: T) {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => db.onlineOrders.watch(() => { void load(true); }), [db, load]);
   // the minutes waiting and left move on by themselves; an order past its 30 minutes leaves the list
-  useEffect(() => { const h = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(h); }, []);
+  useEffect(() => { const h = setInterval(() => setNow(Date.now()), 5_000); return () => clearInterval(h); }, []);
 
   const orders = useMemo(() => (data?.orders ?? []).filter((o) => o.expiresAt.getTime() > now), [data, now]);
   const selectedOrder = orders.find((o) => o.orderGroup === selected) ?? null;
 
   const minutesWaiting = (o: WaitingOrder) => Math.max(0, Math.floor((now - o.createdAt.getTime()) / MINUTE));
   const minutesLeft = (o: WaitingOrder) => Math.max(0, Math.ceil((o.expiresAt.getTime() - now) / MINUTE));
+  // how much of its 30 minutes the order has used, 0 to 1: the time bar under it in the list
+  const usedShare = (o: WaitingOrder) => Math.min(1, Math.max(0, (now - o.createdAt.getTime()) / (o.expiresAt.getTime() - o.createdAt.getTime())));
   const linesOf = (o: WaitingOrder) => unticked[o.orderGroup] ?? {};
   const isTicked = (o: WaitingOrder, id: number) => !(id in linesOf(o));
   const totalOf = (o: WaitingOrder) => o.lines.filter((l) => isTicked(o, l.id)).reduce((s, l) => s + l.priceShown * l.quantity, 0);
+  const countOf = (o: WaitingOrder) => o.lines.filter((l) => isTicked(o, l.id)).reduce((n, l) => n + l.quantity, 0);
   const allUnticked = (o: WaitingOrder) => o.lines.every((l) => !isTicked(o, l.id));
   const missingReason = (o: WaitingOrder) => Object.values(linesOf(o)).some((r) => !r.trim());
 
@@ -126,7 +129,7 @@ export function useOnlineOrders(t: T) {
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(),
     currency: data?.currency ?? { code: "IQD", decimals: 0 }, orders, selected, selectedOrder, pick, fresh,
-    minutesWaiting, minutesLeft, isTicked, totalOf, allUnticked, linesOf, toggleLine, setLineReason,
+    minutesWaiting, minutesLeft, usedShare, isTicked, totalOf, countOf, allUnticked, linesOf, toggleLine, setLineReason,
     busy, problem, approve, openReject, closeReject, rejecting, rejectReason, setRejectReason, rejectAll,
   };
 }

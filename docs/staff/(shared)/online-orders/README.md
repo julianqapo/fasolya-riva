@@ -14,12 +14,18 @@ even when the shop is offline; nothing touches money or stock until someone insi
 
 ## What staff see and do
 - **The list (Waiting):** every waiting order, oldest first: how it reaches the customer (delivery, takeaway, at the
-  table, as an icon), the customer's name, the number of items and the total, and how long it has waited. In its last
+  table, as an icon), the customer's name, the number of items and the total, and how long it has waited. A thin
+  time bar along the bottom of each order fills over its 30 minutes, green, then orange, then red, so the most urgent
+  order stands out at a glance. In its last
   10 minutes the time turns orange ("Expires in 8 min"), in the last 5 red; at 30 minutes the cloud expires it and it
   leaves the list by itself (WAITING ORDER TIMEOUT RULE). A new order slides in, glows, and a message says "A new order
   arrived" (Realtime).
-- **The open order:** type and table, the phone (tap to call) and the address for a delivery, and each item with its
-  quantity, note and price at what the customer was shown (SHOWN PRICE RULE).
+- **The open order:** next to the customer's name, how it reaches them (and the table) and a Call button with the
+  phone; the address for a delivery; each item with its quantity first in bold ("2× Grilled chicken", the way kitchens
+  read), its note, and its price at what the customer was shown (SHOWN PRICE RULE).
+- **The bottom of the order:** the total of the ticked items, large like the bottom of a bill, with the item count;
+  Approve wide and plain to see; Reject quiet (red words) and at the other end. Why: in a rush, a tap must never hit
+  Reject by mistake.
 - **Leave an item out:** tap it; it turns red, crossed out, and asks "Why not?" (the customer sees it). Approving with
   a left-out item but no reason is stopped before sending (NOTE_REQUIRED). Leaving every item out turns Approve into
   "Reject the order".

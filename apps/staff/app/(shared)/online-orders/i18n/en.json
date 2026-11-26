@@ -75,5 +75,6 @@
   "help.call.summary": "Calls the customer.",
   "help.call.step.1": "Tap it on a phone. On a computer it opens your calling app.",
   "help.retry.summary": "Loads the orders again after a problem.",
-  "help.retry.step.1": "Check the internet, then tap it."
+  "help.retry.step.1": "Check the internet, then tap it.",
+  "call": "Call {phone}"
 }

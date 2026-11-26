@@ -154,8 +154,12 @@ COLLAPSES TO FOCUS.)
     - a typographic monogram badge: `36px`, radius `12px`, background `--accent-primary-tint`, the business's
       initials in `--accent-primary-text`;
     - the navigation links: radius `12px`, weight `500`; the active link has `--bg-card` and a `1px` hairline border;
-    - at the bottom, the **Appearance** card: one stacked button per theme of the app, each with an `8px` dot in that
-      theme's accent color, plus "Automatic".
+    - at the bottom, the **Appearance** card, in three short rows (owner, 2026-11-26): one row of `40px` round
+      swatches, one per theme of the app (the theme's card color with a dot of its accent in the middle; the chosen
+      one ringed in `--accent-primary`, its name shown above the row) plus "Automatic" (a sun-and-moon icon); the
+      "Reduce animations" switch; the language. Why short: the card is on every page, and six stacked rows took a
+      third of the sidebar from the navigation.
+    (Replaced: one stacked button per theme with an `8px` dot, plus "Automatic".)
   - Main canvas: the rest of the width, `--bg-canvas`, padding `40px`.
   - Reading pages (settings, reports, help, the product website) center their content at most `896px` wide.
     Working pages (floor, bill, kitchen, tables of stock or orders) use the full width. Why: a floor of 30 tables or

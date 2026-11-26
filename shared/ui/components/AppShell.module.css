@@ -49,15 +49,19 @@
   padding-bottom: max(12px, env(safe-area-inset-bottom)); background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
 .actionBar > * { flex: 1; }
 /* the Appearance card */
-.appearance { display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline); }
-.appearanceTitle { font-size: 13px; color: var(--text-muted); font-weight: 500; padding: 0 4px 2px; }
-.choice { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 10px; border-radius: 10px; text-align: start;
-  border: 1px solid var(--border-hairline); background: var(--bg-canvas); color: var(--text-primary); cursor: pointer; font-weight: 500; }
-.choice:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.chosen { border-color: var(--accent-primary); }
-.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-/* "Automatic": a hollow ring (no gradient, ui-instructions.txt section 1) */
-.auto { background: transparent; border: 1.5px solid var(--text-primary); }
+.appearance { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline); }
+.appearanceHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
+.appearanceTitle { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+.chosenName { font-size: 13px; color: var(--text-primary); font-weight: 600; }
+.swatches { display: flex; gap: 10px; }
+/* a swatch shows the theme itself (its card colour and accent), so it is read without its name */
+.swatch { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid; display: grid; place-items: center;
+  cursor: pointer; padding: 0; transition: transform var(--dur-instant) var(--ease-out); }
+@media (hover: hover) { .swatch:hover { transform: scale(1.06); } }
+.swatch:active { transform: scale(0.94); }
+.swatch:focus-visible, .swatch[aria-pressed="true"] { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.swatchDot { width: 14px; height: 14px; border-radius: 50%; }
+.autoSwatch { background: var(--bg-canvas); border-color: var(--border-input); color: var(--text-primary); }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 8px 10px;
   border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-canvas); color: var(--text-primary);
   cursor: pointer; font-weight: 500; text-align: start; }

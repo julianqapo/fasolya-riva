@@ -3,7 +3,7 @@
 import type { Language } from "@fasolya/ui/i18n";
 import { Panel } from "@fasolya/ui/components/Panel";
 import type { OnlineOrdersState } from "./online-orders.logic.ts";
-import { OrderActions, OrderInfo } from "./online-orders.sections.tsx";
+import { OrderActions, OrderHead, OrderInfo } from "./online-orders.sections.tsx";
 import styles from "./online-orders.module.css";
 
 export type ViewProps = { t: (key: string, vars?: Record<string, string | number>) => string; language: Language; rtl: boolean; s: OnlineOrdersState };
@@ -13,6 +13,7 @@ export function DetailPanel({ t, language, s, touch, size }: Omit<ViewProps, "rt
   const o = s.selectedOrder ?? s.orders[0] ?? null;
   return (
     <Panel page="online-orders" id="detail" t={t} size={size} title={o ? o.customerName : t("detail.none_title")}
+      actions={o && <OrderHead t={t} o={o} />}
       footer={o && <OrderActions t={t} language={language} s={s} o={o} touch={touch} />}>
       {o ? <OrderInfo t={t} language={language} s={s} o={o} touch={touch} />
         : <p className={styles.muted}>{s.loading ? "" : t("detail.none")}</p>}

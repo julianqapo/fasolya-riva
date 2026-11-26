@@ -17,7 +17,7 @@ export function OnlineOrdersPhone({ t, language, rtl, s }: ViewProps) {
       <OrderList t={t} language={language} s={s} touch current={s.selected} />
       <Modal open={o !== null} onClose={() => s.pick(null)} title={o?.customerName ?? ""} closeLabel={t("close")}
         footer={o && <OrderActions t={t} language={language} s={s} o={o} touch />}>
-        {o && <OrderInfo t={t} language={language} s={s} o={o} touch />}
+        {o && <OrderInfo t={t} language={language} s={s} o={o} touch withHead />}
       </Modal>
       <RejectModal t={t} s={s} touch />
     </AppShell>

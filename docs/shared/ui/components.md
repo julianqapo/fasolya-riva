@@ -27,8 +27,11 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   Tablet: the same; in portrait the sidebar narrows to icons and its menu opens as a sheet. Phone: a top bar
   (monogram, title, help, menu) and the page's main actions in a bar at the bottom. `width="reading"` centers a reading
   page at 896px; working pages use the full width. The page header holds the help button in the same place everywhere.
-- `AppearanceCard` — one button per theme of the business's list (8px dot in its accent), "Automatic" (a hollow ring),
-  "Reduce animations" (a switch), and the language.
+- `AppearanceCard` — three short rows: a round swatch per theme of the business's list (its card colour with its accent
+  in the middle, the chosen one ringed and named) plus "Automatic" (sun and moon); "Reduce animations" (a switch); the
+  language. Why short: it is on every page, and the navigation needs the sidebar.
+- `Button` variant `quietDanger` — red words on a plain button, for an action that cannot be undone next to the main
+  one (Reject next to Approve), so it never looks like the main action.
 - Fitting the screen (`AppShell`, CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS): on tablet
   and desktop the shell is exactly the screen's height and the page never scrolls; the sidebar scrolls inside itself,
   and its button at the top collapses it to its icons (remembered on the device, `fasolya:sidebar`; a tablet held
