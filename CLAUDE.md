@@ -741,14 +741,20 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 ### Build order
 
 1. SQL, tested on native Postgres and on Supabase, with two businesses that use the same ids
-   (rule 9: with one business, a missing `id_business` never shows).
-2. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast.
-3. Staff app, with `LocalServerAdapter` and `SupabaseAdapter` (including hybrid view-only mode).
+   (rule 9: with one business, a missing `id_business` never shows). Done.
+2. The shared design (`shared/ui/`): the `Theme` type and its build checks, the three themes, the
+   MacBook shell, the shared components, the shared `Modal`, help, the four languages and RTL.
+3. Staff app in cloud mode, with `SupabaseAdapter` (including hybrid view-only mode).
 4. Customer app.
-5. Printer service with duplicate-print protection.
-6. Sync worker and SYNC BARRIER (hybrid).
-7. Cloud-mode Realtime relay.
-8. Installer and device pairing.
+5. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast; the staff app's
+   `LocalServerAdapter`.
+6. Printer service with duplicate-print protection.
+7. Sync worker and SYNC BARRIER (hybrid).
+8. Cloud-mode Realtime relay.
+9. Installer and device pairing.
+(Owner's decision, 2026-11-26: the screens come before the shop PC. Why: the owner sees and tries
+real screens early, with nothing to install, and the shop PC part is then built against screens
+that already work. Replaced: the local server came second, before the staff app.)
 
 Restaurant first (owner's decision, 2026-11-25): steps 3 and 4 build the `(restaurant)` group and the
 shared pages for a restaurant only; hotel, clinic and retailer come later, each as its own group and
