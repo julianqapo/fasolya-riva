@@ -17,5 +17,6 @@ export default {
     "accent-highlight": "#FF9F0A", "accent-highlight-tint": "#3B2C16", "accent-highlight-text": "#FF9F0A",
     "danger": "#FF453A", "danger-tint": "#3D1F1D", "danger-text": "#FF675E", "danger-solid": "#FF453A", "on-danger": "#0B1220",
     "glow": "#2997FF",
+    "shadow": "#000000",
   },
 } satisfies Theme;

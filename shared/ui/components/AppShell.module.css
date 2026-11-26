@@ -18,7 +18,8 @@
 .link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .active { color: var(--text-primary); }
 /* the active item's highlight: one element that slides from item to item */
-.indicator { position: absolute; inset: -1px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-hairline); }
+.indicator { position: absolute; inset: -1px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-hairline);
+  box-shadow: var(--elev-1); }
 .linkInside { position: relative; display: flex; align-items: center; gap: 10px; }
 .rail .link { justify-content: center; padding: 10px; }
 .bottom { margin-top: auto; padding-top: 16px; }
@@ -35,7 +36,7 @@
 .pageHeader { flex: none; display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 18px;
   border-bottom: 1px solid var(--border-hairline); }
 .pageIcon { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
-  background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); box-shadow: var(--elev-1); }
 .pageHeading { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .pageTitle { margin: 0; font-size: 26px; line-height: 1.2; }
 .pageSubtitle { margin: 0; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -57,15 +58,17 @@
   padding-bottom: max(12px, env(safe-area-inset-bottom)); background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
 .actionBar > * { flex: 1; }
 /* the Appearance card */
-.appearance { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline); }
+.appearance { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline);
+  box-shadow: var(--elev-1); }
 .appearanceHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
 .appearanceTitle { font-size: 13px; color: var(--text-muted); font-weight: 500; }
 .chosenName { font-size: 13px; color: var(--text-primary); font-weight: 600; }
 .swatches { display: flex; gap: 10px; }
 /* a swatch shows the theme itself (its card colour and accent), so it is read without its name */
 .swatch { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid; display: grid; place-items: center;
-  cursor: pointer; padding: 0; transition: transform var(--dur-instant) var(--ease-out); }
-@media (hover: hover) { .swatch:hover { transform: scale(1.06); } }
+  cursor: pointer; padding: 0; box-shadow: var(--elev-1);
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .swatch:hover { transform: translateY(-2px) scale(1.06); box-shadow: var(--elev-2); } }
 .swatch:active { transform: scale(0.94); }
 .swatch:focus-visible, .swatch[aria-pressed="true"] { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .swatchDot { width: 14px; height: 14px; border-radius: 50%; }

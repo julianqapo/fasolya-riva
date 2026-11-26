@@ -30,6 +30,21 @@ h1, h2, h3, h4 {
   color: var(--text-primary);
 }
 
+/* DEPTH AND SHADOWS (CLAUDE.md section 6): the four heights, the only shadows in the app. Each is two soft layers (a
+   close one for the edge, a wide one for the height), made from the theme's shadow colour; dark themes multiply them
+   (--shadow-strength, from theme.ts). Components use var(--elev-N), never a shadow of their own. */
+:root {
+  --elev-0: 0 0 0 0 transparent;
+  --elev-1: 0 1px 2px color-mix(in srgb, var(--shadow) calc(7% * var(--shadow-strength, 1)), transparent),
+            0 3px 10px color-mix(in srgb, var(--shadow) calc(5% * var(--shadow-strength, 1)), transparent);
+  --elev-2: 0 2px 4px color-mix(in srgb, var(--shadow) calc(8% * var(--shadow-strength, 1)), transparent),
+            0 10px 24px color-mix(in srgb, var(--shadow) calc(10% * var(--shadow-strength, 1)), transparent);
+  --elev-3: 0 4px 10px color-mix(in srgb, var(--shadow) calc(10% * var(--shadow-strength, 1)), transparent),
+            0 18px 40px color-mix(in srgb, var(--shadow) calc(14% * var(--shadow-strength, 1)), transparent);
+  --elev-4: 0 10px 24px color-mix(in srgb, var(--shadow) calc(14% * var(--shadow-strength, 1)), transparent),
+            0 32px 80px color-mix(in srgb, var(--shadow) calc(22% * var(--shadow-strength, 1)), transparent);
+}
+
 /* Numbers that change (totals, counters, timers) keep each digit's width, so they never jiggle. */
 .numeric {
   font-weight: 600;

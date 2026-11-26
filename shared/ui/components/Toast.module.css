@@ -1,10 +1,10 @@
-/* shared/ui/components/Toast.module.css — the toasts: a card with a hairline border (no shadow), a progress line at the
+/* shared/ui/components/Toast.module.css — the toasts: a card with a hairline border, floating (--elev-3), a progress line at the
    bottom that shrinks with the time left. */
 .stack { position: fixed; inset-inline: 0; z-index: 200; display: grid; justify-items: center; gap: 8px; padding: 0 16px; pointer-events: none; }
 .top { top: 20px; }
 .bottom { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .toast { position: relative; overflow: hidden; pointer-events: auto; max-width: min(420px, 100%); min-height: 48px;
-  padding: 12px 18px; border-radius: 14px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+  padding: 12px 18px; border-radius: 14px; border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-3);
   color: var(--text-primary); font: inherit; font-weight: 500; text-align: start; cursor: pointer; }
 .toast:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .danger { background: var(--danger-tint); color: var(--danger-text); }

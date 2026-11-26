@@ -13,8 +13,10 @@
 .tabletCols > * { display: contents; }
 @media (orientation: landscape) { .tabletCols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .tabletCols > * { display: flex; } }
-.card { background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px; padding: 20px; }
-@media (hover: hover) { .card:hover { border-color: var(--border-input); } }
+.card { background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px; padding: 20px;
+  box-shadow: var(--elev-1); transition: box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+/* a tilting number card lifts toward the pointer: its shadow grows with it (DEPTH AND SHADOWS) */
+@media (hover: hover) { .card:hover { border-color: var(--border-input); box-shadow: var(--elev-3); } }
 .muted { color: var(--text-muted); margin: 0; }
 .big { font-size: 30px; margin: 2px 0 0; }
 .cardTitle { margin: 0 0 12px; font-size: 18px; }

@@ -1,11 +1,12 @@
-/* shared/ui/components/Modal.module.css — the one modal and sheet of every app (ui-instructions.txt section 5). No
-   shadow: the open modal is a plain card (section 1). Only transform, opacity and the backdrop's blur move. */
+/* shared/ui/components/Modal.module.css — the one modal and sheet of every app (ui-instructions.txt section 5). The
+   open modal sits at the top height, --elev-4 (DEPTH AND SHADOWS). Only transform, opacity and the backdrop's blur move. */
 .layer { position: fixed; inset: 0; display: grid; place-items: center; z-index: 100; padding: 16px; }
 .backdrop { position: absolute; inset: 0; background: var(--bg-canvas); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .light { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 3px;
   background: var(--glow); pointer-events: none; }
 .card { position: relative; width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column;
-  background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px; overflow: hidden; }
+  background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px; overflow: hidden;
+  box-shadow: var(--elev-4); }
 .card:focus { outline: none; }
 /* the header band: what kind of window, its title, where you are; set apart from the content by tone and a line */
 .header { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 14px; padding-inline: 20px 16px;

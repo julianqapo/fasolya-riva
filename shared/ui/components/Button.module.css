@@ -4,9 +4,13 @@
   min-height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent;
   font-weight: 500; cursor: pointer; white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-theme) ease, transform var(--dur-instant) var(--ease-out);
+    color var(--dur-theme) ease, transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  box-shadow: var(--elev-1);
 }
-.button:active:not(:disabled) { transform: scale(0.97); }
+/* DEPTH AND SHADOWS: it rises under the pointer and sinks when pressed, its shadow following */
+@media (hover: hover) { .button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--elev-2); } }
+.button:active:not(:disabled) { transform: translateY(0) scale(0.97); box-shadow: var(--elev-0); transition-duration: var(--dur-instant); }
+.button:disabled { box-shadow: none; }
 .button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .button:disabled { opacity: 0.5; cursor: not-allowed; }
 .primary { background: var(--accent-primary); color: var(--on-accent-primary); }

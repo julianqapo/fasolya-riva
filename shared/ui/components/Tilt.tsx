@@ -1,8 +1,8 @@
 "use client";
 // shared/ui/components/Tilt.tsx — 3D depth for a card or tile (ui-instructions.txt section 6, Depth and 3D; CLAUDE.md
 // section 6, THREE APPS, ONE PER SCREEN): with a mouse it tilts toward the pointer (at most `max` degrees) and settles
-// back when the pointer leaves; pressed (mouse or finger) it sinks back a little. Depth from transforms only, never a
-// shadow. Off with reduced motion.
+// back when the pointer leaves; pressed (mouse or finger) it sinks back a little. The card's own CSS gives it its
+// shadow (DEPTH AND SHADOWS: --elev-1, rising to --elev-3 under the pointer). Off with reduced motion.
 import type { PointerEvent, ReactNode } from "react";
 import { m, useSpring } from "motion/react";
 import { spring } from "../motion.ts";

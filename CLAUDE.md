@@ -1024,8 +1024,8 @@ raises.
     guide is checked in all three layouts like any page.
 
 - **The MacBook look (owner's decision, 2026-11-26):** minimal, calm and image-free, like a MacBook:
-  Apple-style typography, generous whitespace, solid surfaces told apart by tone and `1px` hairline
-  borders, no drop shadows, no gradients, no decorative images. The one image allowed is content the
+  Apple-style typography, generous whitespace, solid surfaces told apart by tone, `1px` hairline borders
+  and soft real shadows (DEPTH AND SHADOWS, below), no gradients, no decorative images. The one image allowed is content the
   user uploads and needs: product photos in the menu; and Fasolya's own logo on the website, login
   and the app icon. Icons: Lucide, `1.8px` stroke. Full spec: `ui-instructions.txt` sections 1–3.
   Why: a premium feel that stays comfortable for a whole shift.
@@ -1036,9 +1036,25 @@ raises.
   actions, chosen for how that device is held and used, and must give the best possible experience on it.
   - Every screen has animation, hover effects (on devices with a pointer), smooth transitions on every
     change, and depth in 3D: things tilt, rise and sit in front of or behind each other with
-    `perspective` and 3D transforms (`rotateX/Y`, `translateZ`, scale), never with drop shadows or
-    gradients, which the MacBook look forbids. Phones and tablets, which have no hover, get the same
+    `perspective` and 3D transforms (`rotateX/Y`, `translateZ`, scale) together with their shadows
+    (DEPTH AND SHADOWS, below); never gradients. Phones and tablets, which have no hover, get the same
     life from touch: press depth, tilt and movement under the finger.
+- **DEPTH AND SHADOWS — strict, non-negotiable, followed literally (owner, 2026-11-26).** Every component is
+  built as a real object in 3D: it has a soft, layered shadow that says how high it sits, and the shadow
+  moves with it. Every agent designing anything applies this before it starts.
+  - Four heights, the only shadows allowed (CSS variables in `shared/ui/base.css`, made from each theme's
+    `shadow` token, stronger in dark themes): `--elev-1` resting (cards, panels, buttons, tiles), `--elev-2`
+    lifted (hover, the selected row, a dragged item), `--elev-3` floating (toasts, menus, tooltips),
+    `--elev-4` on top of everything (modals, sheets). Never a raw shadow value in a page.
+  - It moves: on hover (pointer) a card or button rises a little (`translateY(-2px)` or a tilt) and its
+    shadow grows to the next height; pressed (mouse or finger) it sinks back and its shadow shrinks.
+    Shadow and transform change together, with the motion tokens.
+  - A shadow is always paired with the `1px` hairline border, so edges stay sharp in every theme; never a
+    coloured glow (except the focus ring), never on text, never a gradient.
+  - Why: depth tells a person at a glance what is on top and what can be pressed; flat cards with no
+    shadow read as flat paper. Example: an open window with no shadow blends into the page under it, and a
+    waiter taps the page behind it by mistake.
+  (Replaced 2026-11-26, owner's decision: "no drop shadows; depth only from transforms and tone".)
   - A screen without them, or one that only works on one size, is not done; it is a bug, like a
     wrong total.
   - Why: the owner sells a premium product; a waiter, a cook and an owner each judge the app on their own

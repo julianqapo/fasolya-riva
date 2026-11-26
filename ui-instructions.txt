@@ -27,7 +27,11 @@ borders, rounded corners of `12px` to `14px`.
 - **The one exception is content the user uploads and needs:** product photos (product_img) in the menu, in both
   apps. Why: a customer picks a dish by its photo, and a waiter finds "the big burger" faster by picture. They sit
   inside a card with the same radius and hairline border, never as a background or banner.
-- **No drop shadows.** Sections are told apart only by the tonal steps canvas → surface → card, and hairline borders.
+- **Soft real shadows (owner, 2026-11-26; replaced "no drop shadows").** Every component is a real object with a
+  soft, layered shadow that says how high it sits: four heights only, `--elev-1` resting (cards, panels, buttons),
+  `--elev-2` lifted (hover, selected, dragged), `--elev-3` floating (toasts, menus), `--elev-4` on top (modals,
+  sheets). They are made from each theme's `shadow` token (stronger in dark themes) and always come with the `1px`
+  hairline border. Never a coloured glow except focus, never on text. (CLAUDE.md section 6, DEPTH AND SHADOWS.)
 - **No gradients.** Every surface is one solid color. Why: calm screens, and text is equally readable everywhere.
 - Never pure `#000000` text. `body` always sets `background-color: var(--bg-canvas)` and `color: var(--text-primary)`,
   so text never loses contrast.
@@ -66,6 +70,7 @@ names are fixed by the `Theme` type in `shared/ui/` (CLAUDE.md section 6, Themes
 | `--danger` / `-tint` / `-text` | delete, cancel, errors, "out of stock" (red): the dot and the outline |
 | `--danger-solid` / `--on-danger` | the delete button and its text |
 | `--glow` | the light of the modal animation (section 5) |
+| `--shadow` | the colour of the soft shadows (`--elev-1` to `--elev-4`, DEPTH AND SHADOWS); not a text colour |
 Why a separate `-text` and `on-` token for each accent: an accent bright enough to look good as a fill is often too
 faint as text. Example: white on Amber's orange button measures 2.4:1, and a waiter cannot read "Pay" in a bright room.
 
@@ -87,6 +92,7 @@ passes WCAG AA (measured 2026-11-26).
 | `--accent-highlight` / `-tint` / `-text` | `#FF9F0A` / `#FFF4E5` / `#965B00` |
 | `--danger` / `-tint` / `-text` / `--danger-solid` / `--on-danger` | `#FF3B30` / `#FDECEA` / `#D30B00` / `#D30B00` / `#FFFFFF` |
 | `--glow` | `#0071E3` |
+| `--shadow` | `#1D2433` |
 
 **MacBook Space Gray** (`macbook-space-gray`, scheme dark, the default dark theme)
 | Token | Value |
@@ -99,6 +105,7 @@ passes WCAG AA (measured 2026-11-26).
 | `--accent-highlight` / `-tint` / `-text` | `#FF9F0A` / `#3B2C16` / `#FF9F0A` |
 | `--danger` / `-tint` / `-text` / `--danger-solid` / `--on-danger` | `#FF453A` / `#3D1F1D` / `#FF675E` / `#FF453A` / `#0B1220` |
 | `--glow` | `#2997FF` |
+| `--shadow` | `#000000` (shadows are 2.4× stronger in a dark theme) |
 
 **MacBook Amber** (`macbook-amber`, scheme light: off-white with a warm orange accent)
 | Token | Value |
@@ -111,6 +118,7 @@ passes WCAG AA (measured 2026-11-26).
 | `--accent-highlight` / `-tint` / `-text` | `#D97706` / `#FEF3C7` / `#A45A05` |
 | `--danger` / `-tint` / `-text` / `--danger-solid` / `--on-danger` | `#E5484D` / `#FDECEC` / `#D31E24` / `#D31E24` / `#FFFFFF` |
 | `--glow` | `#FF8500` |
+| `--shadow` | `#4A3520` (a warm shadow for a warm theme) |
 
 Contrast (measured 2026-11-26; every text pair on canvas, surface, card and its own tint):
 - Main text 12.1 to 16.8:1; secondary 5.8 to 7.8:1; muted at least 4.6:1; every `-text` at least 4.6:1; text on a main
@@ -183,8 +191,8 @@ and the window icon and context are required props. (CLAUDE.md section 6, CLEAR 
 - One shared library used by every page: Button, IconButton, Input, Select, Table, Card, Modal, Sheet, Toast, Tabs,
   Badge, Pill, StatusDot, MonogramBadge, EmptyState, HelpButton, Tooltip, AppShell (the sidebar or top bar), and
   others as needed. No page styles its own buttons, inputs or modals.
-- **Cards:** `border-radius: 14px`, `background: var(--bg-card)`, `border: 1px solid var(--border-hairline)`. Never a
-  shadow.
+- **Cards:** `border-radius: 14px`, `background: var(--bg-card)`, `border: 1px solid var(--border-hairline)`,
+  `box-shadow: var(--elev-1)`; on hover they rise and take `--elev-2`.
 - **Primary button:** `background: var(--accent-primary)`, text `--on-accent-primary`, radius `12px`, weight `500`;
   hover `--accent-primary-hover`.
 - **Delete / cancel button:** `background: var(--danger-solid)`, text `--on-danger`, same shape.
@@ -213,7 +221,7 @@ Every modal, sheet and sub-modal uses one shared `Modal` component with this seq
 **Opening (about 520ms total):**
 1. 0-120ms, spark: a tiny point of light (6px, color `--glow`, the theme's accent) appears at the trigger's position, or at the screen center if there is none. It fades in with a soft radial glow, and the backdrop dims and blurs slightly (opacity 0 to 0.55, blur 0 to 6px).
 2. 120-260ms, stretch: the point stretches into a thin horizontal line of light, like a scanner beam, and brightens.
-3. 260-520ms, bloom: the line expands vertically into the full modal rectangle (scale and clip-path from the line to the full shape). The blur sharpens from 8px to 0, and the glow fades from a bright outline to the card's `1px` hairline border. Once open, the modal is a plain card with no shadow (section 1).
+3. 260-520ms, bloom: the line expands vertically into the full modal rectangle (scale and clip-path from the line to the full shape). The blur sharpens from 8px to 0, and the glow fades from a bright outline to the card's `1px` hairline border. Once open, the modal is a card at the top height, `--elev-4` (section 1).
 4. After the shape forms (+80ms): the header, content and buttons fade in and slide up 8px, staggered by 40ms each.
 
 **Closing (about 300ms):** play the sequence in reverse, faster. The content fades out first, then the shape collapses to a line, then to a point, and the point fades. The backdrop clears at the end.
@@ -250,12 +258,13 @@ Define all motion in one file (`motion.ts` plus CSS variables). Nothing may use 
 - **Depth and 3D (strict, owner 2026-11-26):** every screen has depth. Cards, tiles and rows sit in 3D space with
   `perspective` and 3D transforms: a stat card or menu tile tilts toward the pointer (at most 4 degrees) and returns
   smoothly when it leaves; a pressed card sinks back (`translateZ` / scale 0.98); sheets and modals come forward from
-  behind; covered layers move back. Depth comes only from transforms, tone steps and hairline borders, never from
-  drop shadows or gradients (section 1). On phones and tablets, which have no hover, touch gives the same feel:
+  behind; covered layers move back. Depth comes from transforms together with the shadows of section 1 (a lifted
+  thing's shadow grows, a pressed one's shrinks), never from gradients. On phones and tablets, which have no hover, touch gives the same feel:
   press depth and movement under the finger. Reduced motion turns the tilt and depth off.
 - **Hover (devices with a pointer):** every clickable thing answers the pointer within `--dur-fast`: a color step,
   a border, a tilt or a slide. Nothing clickable is ever still under the mouse.
-- **Buttons:** on hover, the color moves to its hover token; no lift, no glow (section 1: no shadows). On press, they scale to 0.97 in 90ms. While loading, a small spinner replaces the label without changing the button's size, so the layout doesn't jump.
+- **Buttons:** at rest `--elev-1`; on hover the color moves to its hover token and the button rises 1px with
+  `--elev-2`; on press it sinks back, scales to 0.97 in 90ms and its shadow shrinks. Never a coloured glow. While loading, a small spinner replaces the label without changing the button's size, so the layout doesn't jump.
 - **Inputs:** the resting border is `--border-input`, so the field edge stays visible (3:1, see section 1). On focus, the border color blends from `--border-input` to `--accent-primary` and a `2px` ring in `--accent-primary-tint` expands outward. The label floats up smoothly.
 - **Page changes:** the outgoing page fades and moves 12px away, then the new page fades in and moves in from 12px, with a 50ms overlap so there is no blank flash. Direction follows RTL or LTR. The navigation indicator (the active-tab highlight) slides between items instead of jumping.
 - **Lists and tables:** new rows slide in and fade, with a brief highlight in `--accent-primary-tint` that fades out. Removed rows fade, collapse in height, and the rows below slide up to fill the gap. When data reorders, rows move to their new positions (a layout animation). When many rows load at once, stagger them by 20ms, capped at 10 items.

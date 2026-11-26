@@ -14,6 +14,7 @@ export const TOKEN_NAMES = [
   "accent-highlight", "accent-highlight-tint", "accent-highlight-text",
   "danger", "danger-tint", "danger-text", "danger-solid", "on-danger",
   "glow",
+  "shadow",   // the colour of the soft shadows (DEPTH AND SHADOWS); base.css mixes it into the four heights
 ] as const;
 
 export type TokenName = (typeof TOKEN_NAMES)[number];
@@ -50,10 +51,11 @@ export function resolveTheme(list: ThemeList, themeId: string | null | undefined
 }
 
 /** The CSS for all of an app's themes: one rule per theme, applied by data-theme="<id>" on <html>. Written into the
- *  page before it is first drawn, so there is no flash of the wrong colors (CLAUDE.md section 6). */
+ *  page before it is first drawn, so there is no flash of the wrong colors (CLAUDE.md section 6). A dark theme's
+ *  shadows are stronger (--shadow-strength), or they would vanish on a dark page. */
 export function themesCss(list: ThemeList): string {
   return list.themes
-    .map((t) => `:root[data-theme="${t.id}"]{color-scheme:${t.scheme};` +
+    .map((t) => `:root[data-theme="${t.id}"]{color-scheme:${t.scheme};--shadow-strength:${t.scheme === "dark" ? 2.4 : 1};` +
       TOKEN_NAMES.map((n) => `--${n}:${t.tokens[n]};`).join("") + "}")
     .join("\n");
 }
