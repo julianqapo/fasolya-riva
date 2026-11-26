@@ -27,8 +27,9 @@
    as a last resort, so nothing is ever cut off */
 .fit .main { height: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
 .tabletMain { padding: 24px 32px 32px; }
-.page { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
-.content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* only tablet and desktop fill the screen; on the phone the page is one column that scrolls, each part at its own height */
+.fit .page { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
+.fit .content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .reading { max-width: 896px; margin-inline: auto; }
 .pageHeader { flex: none; display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .pageTitle { margin: 0; flex: 1; font-size: 26px; }

@@ -1,0 +1,133 @@
+// apps/staff/app/(shared)/online-orders/online-orders.logic.ts — the Online orders page's state and actions: the app
+// orders waiting for staff, which one is open, the lines staff unticked with their reasons, approving and rejecting.
+// Data only through useServices() (CLAUDE.md section 5). No JSX.
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useServices } from "@fasolya/services/services";
+import { errorCode, withTimeout } from "@fasolya/services/errors";
+import type { RejectedLine, WaitingOrder, WaitingOrders } from "@fasolya/services/online-orders";
+import { useToast } from "@fasolya/ui/components/Toast";
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+/** Codes this page has its own words for; anything else shows the general message (error.UNKNOWN). */
+const KNOWN = ["ORDER_NOT_PENDING", "PRICE_CHANGED", "NOTE_REQUIRED", "PRODUCT_UNAVAILABLE", "INSUFFICIENT_STOCK",
+  "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT"];
+export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+
+const MINUTE = 60_000;
+
+export function useOnlineOrders(t: T) {
+  const { db } = useServices();
+  const toast = useToast();
+  const [data, setData] = useState<WaitingOrders | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  // the lines staff unticked, with their reasons, per order: kept when they look at another order and come back, and
+  // when a request fails (CLAUDE.md section 9: never lose what the user typed)
+  const [unticked, setUnticked] = useState<Record<string, Record<number, string>>>({});
+  const [busy, setBusy] = useState<string | null>(null);              // the order being answered: one tap = one request
+  const [problem, setProblem] = useState<{ group: string; code: string } | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());          // arrived while the page was open: they glow
+  const [rejecting, setRejecting] = useState<{ group: string; from: DOMRect | null } | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  const known = useRef<Set<string> | null>(null);
+
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) { setLoadError(null); setData(null); }
+    try {
+      const next = await withTimeout(db.onlineOrders.listWaiting());
+      const groups = next.orders.map((o) => o.orderGroup);
+      if (known.current) {
+        const arrived = groups.filter((g) => !known.current!.has(g));
+        if (arrived.length) { setFresh((f) => new Set([...f, ...arrived])); toast(t("toast.new_order")); }
+      }
+      known.current = new Set(groups);
+      setData(next);
+      setLoadError(null);
+    } catch (e) {
+      if (!quiet) setLoadError(errorKey(errorCode(e)));   // a failed quiet refresh keeps the list on screen
+    }
+  }, [db, toast, t]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => db.onlineOrders.watch(() => { void load(true); }), [db, load]);
+  // the minutes waiting and left move on by themselves; an order past its 30 minutes leaves the list
+  useEffect(() => { const h = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(h); }, []);
+
+  const orders = useMemo(() => (data?.orders ?? []).filter((o) => o.expiresAt.getTime() > now), [data, now]);
+  const selectedOrder = orders.find((o) => o.orderGroup === selected) ?? null;
+
+  const minutesWaiting = (o: WaitingOrder) => Math.max(0, Math.floor((now - o.createdAt.getTime()) / MINUTE));
+  const minutesLeft = (o: WaitingOrder) => Math.max(0, Math.ceil((o.expiresAt.getTime() - now) / MINUTE));
+  const linesOf = (o: WaitingOrder) => unticked[o.orderGroup] ?? {};
+  const isTicked = (o: WaitingOrder, id: number) => !(id in linesOf(o));
+  const totalOf = (o: WaitingOrder) => o.lines.filter((l) => isTicked(o, l.id)).reduce((s, l) => s + l.priceShown * l.quantity, 0);
+  const allUnticked = (o: WaitingOrder) => o.lines.every((l) => !isTicked(o, l.id));
+  const missingReason = (o: WaitingOrder) => Object.values(linesOf(o)).some((r) => !r.trim());
+
+  const toggleLine = useCallback((group: string, id: number) => setUnticked((u) => {
+    const lines = { ...(u[group] ?? {}) };
+    if (id in lines) delete lines[id]; else lines[id] = "";
+    return { ...u, [group]: lines };
+  }), []);
+  const setLineReason = useCallback((group: string, id: number, reason: string) =>
+    setUnticked((u) => ({ ...u, [group]: { ...(u[group] ?? {}), [id]: reason } })), []);
+
+  // sends the answer; on success the order leaves the list, on failure everything typed stays
+  const answer = useCallback(async (o: WaitingOrder, rejected: RejectedLine[]) => {
+    setBusy(o.orderGroup);
+    setProblem(null);
+    try {
+      const r = await withTimeout(db.onlineOrders.approve(o.orderGroup, rejected));
+      toast(t(r.idReservation === null ? "toast.rejected" : rejected.length ? "toast.approved_some" : "toast.approved",
+        { name: o.customerName }));
+      setData((d) => d && { ...d, orders: d.orders.filter((x) => x.orderGroup !== o.orderGroup) });
+      setUnticked((u) => { const { [o.orderGroup]: _gone, ...rest } = u; return rest; });
+      setSelected((s) => (s === o.orderGroup ? null : s));
+      setRejecting(null);
+      setRejectReason("");
+      return true;
+    } catch (e) {
+      const code = errorCode(e);
+      if (code === "ORDER_NOT_PENDING") {
+        // another tablet answered it, the customer cancelled it, or it expired: say so and refresh the list
+        toast(t("error.ORDER_NOT_PENDING"), "danger");
+        setRejecting(null);
+        void load(true);
+      } else {
+        setProblem({ group: o.orderGroup, code });
+      }
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }, [db, toast, t, load]);
+
+  const approve = useCallback((o: WaitingOrder) => {
+    if (missingReason(o)) { setProblem({ group: o.orderGroup, code: "NOTE_REQUIRED" }); return; }
+    void answer(o, Object.entries(linesOf(o)).map(([id, reason]) => ({ id: Number(id), reason: reason.trim() })));
+  }, [answer, unticked]);   // linesOf reads unticked
+
+  const openReject = useCallback((group: string, from: DOMRect | null) => { setRejecting({ group, from }); setProblem(null); }, []);
+  const closeReject = useCallback(() => setRejecting(null), []);
+  const rejectAll = useCallback(() => {
+    const o = orders.find((x) => x.orderGroup === rejecting?.group);
+    if (!o || !rejectReason.trim()) return;
+    void answer(o, o.lines.map((l) => ({ id: l.id, reason: rejectReason.trim() })));
+  }, [orders, rejecting, rejectReason, answer]);
+
+  const pick = useCallback((group: string | null) => {
+    setSelected(group);
+    if (group) setFresh((f) => { const n = new Set(f); n.delete(group); return n; });
+  }, []);
+
+  return {
+    loading: data === null && loadError === null, loadError, retry: () => void load(),
+    currency: data?.currency ?? { code: "IQD", decimals: 0 }, orders, selected, selectedOrder, pick, fresh,
+    minutesWaiting, minutesLeft, isTicked, totalOf, allUnticked, linesOf, toggleLine, setLineReason,
+    busy, problem, approve, openReject, closeReject, rejecting, rejectReason, setRejectReason, rejectAll,
+  };
+}
+export type OnlineOrdersState = ReturnType<typeof useOnlineOrders>;

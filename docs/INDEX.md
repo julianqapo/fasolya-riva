@@ -13,6 +13,7 @@ Add one line per page, under its group, when it is built:
 `- [Page name](staff/(<group>)/<page>/README.md) — what it is for`
 
 Built:
+- [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason (on pretend data until login)
 - [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
   - [Motion](staff/design/motion/README.md) — every animation of the app in one place (rows, statuses, totals, messages, fields, loading, page changes); a preview too
 
@@ -23,7 +24,7 @@ Each line becomes a link to its README when the page is built.
 - `(restaurant)/bill/` — add items and send them, cancel an item, discount, payment in any currency, close, put on debt
 - `(restaurant)/kitchen/` — the items to cook; tap "Done"
 - `(restaurant)/bookings/` — reserve a table for a time
-- `(shared)/online-orders/` — approve or reject app orders, delivery status
+- `(shared)/online-orders/` — built (above); still to add: delivery status after approval
 - `(shared)/menu/` — sections, products, prices, photos, shortcuts
 - `(shared)/inventory/` — stock and batches, damage, write-off, expiry
 - `(shared)/suppliers/` — suppliers and invoices: receive stock, pay suppliers
@@ -58,8 +59,8 @@ _None yet._ The product website fasolya.com. Add one line per page:
 
 ## Business types
 
-_None yet._ One line per type file in each app:
-`- [restaurant](staff/business-types/restaurant.md) — its menu, home page, and which shared pages it shows`
+One line per type file in each app:
+- [restaurant](staff/business-types/restaurant.md) — its menu and home page (staff app)
 
 ## Shared components (`shared/ui/`)
 
@@ -72,7 +73,9 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 
 ## Services (`shared/services/`)
 
-_None yet._ Add one line per service interface: `- [Name](shared/services/<service>.md) — what it does, which implementations exist`
+Add one line per service interface: `- [Name](shared/services/<service>.md) — what it does, which implementations exist`
+- [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
+- [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; pretend version now
 
 ## Database
 

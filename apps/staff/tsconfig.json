@@ -32,6 +32,8 @@
     ".next/types/**/*.ts",
     "../../shared/ui/**/*.ts",
     "../../shared/ui/**/*.tsx",
+    "../../shared/services/**/*.ts",
+    "../../shared/services/**/*.tsx",
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [

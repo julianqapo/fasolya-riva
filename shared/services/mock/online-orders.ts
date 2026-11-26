@@ -1,0 +1,67 @@
+// shared/services/mock/online-orders.ts — pretend app orders, so the Online orders page can be built and tested with no
+// database (CLAUDE.md section 5: every interface has a mock). It answers like approve_online_order_cloud: the same
+// checks, the same error codes. One order has a price that changed (PRICE_CHANGED), and a new order arrives a while
+// after the page opens, so every state of the page can be seen.
+import { DbError } from "../errors.ts";
+import type { OnlineOrdersDb, RejectedLine, WaitingOrder } from "../online-orders.ts";
+
+type Options = { delayMs?: number; newOrderAfterMs?: number; now?: () => number };
+
+const MIN = 60_000;
+
+export function mockOnlineOrders({ delayMs = 450, newOrderAfterMs = 25_000, now = Date.now }: Options = {}): OnlineOrdersDb {
+  const at = (minutesAgo: number) => new Date(now() - minutesAgo * MIN);
+  const order = (o: Omit<WaitingOrder, "expiresAt">): WaitingOrder => ({ ...o, expiresAt: new Date(o.createdAt.getTime() + 30 * MIN) });
+  let orders: WaitingOrder[] = [
+    order({ orderGroup: "a1", orderType: "delivery", customerName: "Sara Youssef", phone: "0750 123 4567",
+      address: "Iraq, Erbil, Erbil (أربيل), 100m Street, building 4, floor 2", table: null, createdAt: at(12),
+      lines: [{ id: 11, product: "Grilled chicken", quantity: 2, priceShown: 15000, note: "No onions" },
+              { id: 12, product: "Lemon mint", quantity: 2, priceShown: 3000, note: null },
+              { id: 13, product: "Hummus", quantity: 1, priceShown: 5000, note: null }] }),
+    order({ orderGroup: "b2", orderType: "takeaway", customerName: "Adam Karim", phone: null, address: null, table: null,
+      createdAt: at(6), lines: [{ id: 21, product: "Burger", quantity: 1, priceShown: 12000, note: "Well done" },
+                                 { id: 22, product: "Tea", quantity: 2, priceShown: 1500, note: null }] }),
+    // the owner raised the kebab's price after Rami ordered: approval refuses (SHOWN PRICE RULE)
+    order({ orderGroup: "c3", orderType: "on_site", customerName: "Rami Toma", phone: null, address: null, table: "7",
+      createdAt: at(3), lines: [{ id: 31, product: "Kebab", quantity: 3, priceShown: 14000, note: null }] }),
+  ];
+  const changedPrice = new Set([31]);
+  const listeners = new Set<() => void>();
+  const wait = <T,>(value: () => T) => new Promise<T>((resolve, reject) =>
+    setTimeout(() => { try { resolve(value()); } catch (e) { reject(e); } }, delayMs));
+
+  let arrived = false;
+  const arrive = () => {
+    if (arrived) return;
+    arrived = true;
+    orders = [...orders, order({ orderGroup: "d4", orderType: "delivery", customerName: "Lina Hanna", phone: "0770 987 6543",
+      address: "Iraq, Erbil, Ankawa (عنكاوا), Main Street, house 12", table: null, createdAt: new Date(now()),
+      lines: [{ id: 41, product: "Falafel", quantity: 4, priceShown: 4000, note: null },
+              { id: 42, product: "Ayran", quantity: 4, priceShown: 1500, note: "Cold, please" }] })];
+    listeners.forEach((l) => l());
+  };
+
+  return {
+    listWaiting: () => wait(() => ({
+      currency: { code: "IQD", decimals: 0 },
+      orders: orders.filter((o) => o.expiresAt.getTime() > now()).map((o) => ({ ...o, lines: [...o.lines] })),
+    })),
+
+    approve: (orderGroup: string, rejected: RejectedLine[]) => wait(() => {
+      const o = orders.find((x) => x.orderGroup === orderGroup);
+      if (!o || o.expiresAt.getTime() <= now()) throw new DbError("ORDER_NOT_PENDING");
+      if (rejected.some((r) => !o.lines.some((l) => l.id === r.id))) throw new DbError("INVALID_VALUE");
+      if (rejected.some((r) => !r.reason.trim())) throw new DbError("NOTE_REQUIRED");
+      const approved = o.lines.filter((l) => !rejected.some((r) => r.id === l.id));
+      if (approved.some((l) => changedPrice.has(l.id))) throw new DbError("PRICE_CHANGED");
+      orders = orders.filter((x) => x !== o);
+      return { idReservation: approved.length ? 400 + Math.floor(Math.random() * 100) : null };
+    }),
+
+    watch(onChange) {
+      listeners.add(onChange);
+      const timer = setTimeout(arrive, newOrderAfterMs);
+      return () => { listeners.delete(onChange); clearTimeout(timer); };
+    },
+  };
+}

@@ -1,0 +1,16 @@
+// apps/staff/business-types/nav.ts — the side menu every staff page shows: the business type's pages
+// (business-types/<type>.ts), with the one open marked.
+import { Palette, Sparkles } from "lucide-react";
+import type { NavItem } from "@fasolya/ui/components/AppShell";
+import { restaurant, type TypePage } from "./restaurant.ts";
+
+// shortcut: the design previews sit in the menu while the design is reviewed; remove these two before launch
+const PREVIEWS: TypePage[] = [
+  { href: "/design/", label: "nav.design", icon: Palette },
+  { href: "/design/motion/", label: "nav.motion", icon: Sparkles },
+];
+
+/** The menu for the page at `current` (its path, e.g. "/online-orders/"). */
+export function staffNav(t: (key: string) => string, current: string): NavItem[] {
+  return [...restaurant.pages, ...PREVIEWS].map((p) => ({ href: p.href, label: t(p.label), icon: p.icon, active: p.href === current }));
+}

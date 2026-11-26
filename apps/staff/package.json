@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@fasolya/services": "*",
     "@fasolya/ui": "*",
     "lucide-react": "^1.80.0",
     "motion": "^14.14.0",

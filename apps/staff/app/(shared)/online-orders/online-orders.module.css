@@ -1,0 +1,68 @@
+/* apps/staff/app/(shared)/online-orders/online-orders.module.css — the Online orders page's own layout. Tokens only,
+   logical properties only. */
+/* desktop: the list beside the open order; each scrolls inside itself */
+.split { flex: 1; min-height: 0; display: grid; gap: 16px; grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); }
+.col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+/* tablet: above each other held upright (the wrappers step aside so each part has its share), beside held sideways */
+.tabletSplit { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.tabletSplit > * { display: contents; }
+@media (orientation: landscape) { .tabletSplit { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); }
+  .tabletSplit > * { display: flex; } }
+
+.count { min-width: 28px; height: 24px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-weight: 600; font-size: 13px; }
+.rows { display: grid; gap: 6px; }
+.order { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; text-align: start;
+  border: 1px solid transparent; background: transparent; color: var(--text-primary); cursor: pointer; min-height: 64px;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+@media (hover: hover) { .order:hover { background: var(--bg-canvas); border-color: var(--border-hairline); } }
+.order:active { transform: scale(0.985); }
+.order:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.order[aria-pressed="true"] { background: var(--accent-primary-tint); border-color: var(--accent-primary); }
+.typeIcon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--bg-surface); color: var(--accent-primary-text); }
+.orderText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.orderText strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 14px; white-space: nowrap; }
+.empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
+.empty p { margin: 0; }
+.muted { color: var(--text-muted); margin: 0 0 12px; }
+
+.detail { display: grid; gap: 16px; }
+.pills { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.contact { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--bg-canvas); border: 1px solid var(--border-hairline); }
+.call { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: var(--accent-primary-text); font-weight: 600;
+  text-decoration: none; justify-self: start; }
+.call:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 8px; }
+.address { display: flex; gap: 8px; margin: 0; color: var(--text-secondary); }
+.lines { display: grid; gap: 8px; }
+.line { display: grid; gap: 8px; border-radius: 12px; border: 1px solid var(--border-hairline); padding: 4px;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.off { background: var(--danger-tint); border-color: var(--danger); }
+.tick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; min-height: 52px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text-primary); text-align: start; cursor: pointer; transition: transform var(--dur-instant) var(--ease-out); }
+.tick:active { transform: scale(0.985); }
+.tick:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.box { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+  border: 1.5px solid var(--border-input); background: var(--bg-card); }
+.tick[aria-pressed="true"] .box { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--on-accent-primary); }
+.lineText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.off .lineText { text-decoration: line-through; color: var(--danger-text); }
+.qty { color: var(--text-secondary); }
+.note { color: var(--accent-highlight-text); font-size: 14px; }
+.price { white-space: nowrap; }
+.reason { margin: 0 6px 6px; }
+.problem { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
+.problemText { color: var(--danger-text); margin: 12px 0 0; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; }
+.total { flex: 1; color: var(--text-secondary); white-space: nowrap; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-hairline); background: var(--bg-canvas);
+  color: var(--text-primary); cursor: pointer; font-weight: 500;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+@media (hover: hover) { .chip:hover { border-color: var(--border-input); } }
+.chip:active { transform: scale(0.96); }
+.chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.chip[aria-pressed="true"] { background: var(--accent-primary-tint); border-color: var(--accent-primary); color: var(--accent-primary-text); }

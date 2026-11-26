@@ -1,0 +1,13 @@
+// apps/staff/business-types/restaurant.ts — everything a restaurant sees that other business types may not: its menu of
+// pages and its home page (CLAUDE.md section 1, Business types: the only place that decides what a type sees). A page
+// joins the menu here when it is built (docs/INDEX.md lists the planned ones).
+import { ShoppingBag, type LucideIcon } from "lucide-react";
+
+export type TypePage = { href: string; label: string; icon: LucideIcon };   // label: a translation key (shared/ui/i18n)
+
+export const restaurant = {
+  home: "/online-orders/",
+  pages: [
+    { href: "/online-orders/", label: "nav.online_orders", icon: ShoppingBag },
+  ] satisfies TypePage[],
+};

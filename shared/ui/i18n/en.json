@@ -22,5 +22,13 @@
   "help.panel.step.2": "Tap it again to open the part. This device remembers your choice.",
   "help.sidebar.title": "Collapse or expand the sidebar",
   "help.sidebar.summary": "Narrows the sidebar to its icons, so the page gets more space.",
-  "help.sidebar.step.1": "Tap the button at the top of the sidebar. Tap it again to open it. This device remembers your choice."
+  "help.sidebar.step.1": "Tap the button at the top of the sidebar. Tap it again to open it. This device remembers your choice.",
+  "nav.online_orders": "Online orders",
+  "nav.design": "Design",
+  "nav.motion": "Motion",
+  "error.TIMEOUT": "No answer from the server. Check the internet and try again.",
+  "error.UNKNOWN": "Something went wrong. Try again.",
+  "error.NO_PERMISSION": "You do not have permission for this. Ask the owner.",
+  "error.SUBSCRIPTION_EXPIRED": "The business's paid time has ended. The owner can pay in Settings.",
+  "error.STAFF_INACTIVE": "Your account is switched off. Ask the owner."
 }

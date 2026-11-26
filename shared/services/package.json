@@ -1,0 +1,16 @@
+{
+  "name": "@fasolya/services",
+  "private": true,
+  "description": "Every outside dependency of the apps as an interface, with its implementations and pretend versions (CLAUDE.md section 5).",
+  "type": "module",
+  "exports": {
+    "./errors": "./errors.ts",
+    "./db": "./db.ts",
+    "./online-orders": "./online-orders.ts",
+    "./services": "./services.tsx",
+    "./mock/*": "./mock/*.ts"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  }
+}

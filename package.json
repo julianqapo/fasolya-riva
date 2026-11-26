@@ -4,6 +4,7 @@
   "description": "Fasolya: the staff, customer and website apps, the shop PC program and the cloud functions (CLAUDE.md section 1).",
   "workspaces": [
     "shared/ui",
+    "shared/services",
     "apps/staff"
   ],
   "type": "module",
