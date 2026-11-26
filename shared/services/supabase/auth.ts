@@ -54,7 +54,10 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
 
     async sendOwnerCode(email) {
       // an email with no account gets one: owners sign up with the same code they log in with (EMAIL CODE LOGIN RULE)
-      const { error } = await withTimeout(authClient.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } }));
+      // the email also has a button that logs in on the device where it is opened: it comes back to this login page
+      const back = typeof window === "undefined" ? undefined : `${window.location.origin}/login/`;
+      const { error } = await withTimeout(authClient.auth.signInWithOtp({ email: email.trim().toLowerCase(),
+        options: { shouldCreateUser: true, emailRedirectTo: back } }));
       if (error) {
         const msg = error.message.toLowerCase();
         if (error.status === 429 || msg.includes("security purposes") || msg.includes("rate limit")) throw new DbError("CODE_TOO_SOON", error.message);

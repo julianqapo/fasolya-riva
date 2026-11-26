@@ -9,8 +9,10 @@ Supabase project (development, production) gets exactly the same email; a change
 | `signup-code.html` | Confirm signup | `رمز التسجيل {{ .Token }} · Your Fasolya sign-up code` |
 
 A new owner's first code comes in the Confirm signup email (their account is made with it); every later code in the
-Magic Link email. Each shows the 6-digit code (`{{ .Token }}`), never a link, so a code typed on a tablet works even when the email was
-opened on a phone.
+Magic Link email. Each shows the 6-digit code (`{{ .Token }}`), to type on any device (the email opened on a phone, the login on the PC),
+and a button (`{{ .ConfirmationURL }}`) that logs in on the device where the email is opened. The button returns to
+the login page it was asked from, so every address the app runs on must be allowed in Authentication > URL
+Configuration > Redirect URLs: `https://*.fasolya.com/**` on production, `http://*.localhost:3100/**` on development.
 
 Settings to set in every project (Authentication > Providers > Email): Email OTP expiration 600 seconds (10 minutes),
 Email OTP length 6.

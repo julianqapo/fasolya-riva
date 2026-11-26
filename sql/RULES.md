@@ -2517,9 +2517,11 @@ password, because the shop's own server checks them without internet: LOCAL LOGI
      your business": name, link name, base currency, time zone; BUSINESS REGISTRATION RULE), and an owner who closed
      the browser in between lands on that step again. The customer app's sign-up is decided when it is built.
      (Replaced: "logging in never makes an account; only the sign-up page of each app does.")
-  2. The code email is Fasolya's own design (cloud/email-templates/), in Arabic and English, and the code expires after
-     10 minutes; one code a minute per email.
-  3. Every Supabase project has the code in its Magic Link and Confirm signup templates ({{ .Token }}).
+  2. The code email is Fasolya's own design (cloud/email-templates/), in Arabic and English: the 6-digit code to type on
+     any device, and a button that logs in on the device where the email is opened (owner, 2026-11-26: the email is
+     often read on the phone while the owner logs in on the PC). Both expire after 10 minutes; one email a minute.
+  3. Every Supabase project has these in its Magic Link and Confirm signup templates ({{ .Token }} and
+     {{ .ConfirmationURL }}), and allows the app's addresses as redirect URLs (the button returns to the login page).
   Why: owners and customers forget passwords, reuse them, and type them on shared devices; a code proves they hold the
   mailbox right now, and there is nothing to steal or reset. Example: Sara orders from her phone at the table; she
   types her email, the code arrives, she is in, and no waiter ever sees a password.

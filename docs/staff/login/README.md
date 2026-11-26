@@ -51,10 +51,11 @@ NOT_STAFF (no account, or an account with no business: signed out at once), CODE
 email), WRONG_CODE (wrong or older than 10 minutes), LOGIN_BLOCKED, OFFLINE, TIMEOUT, FIELDS_REQUIRED and
 CODE_REQUIRED (checked before sending), anything else UNKNOWN.
 
-## The email
+## The email (the code and a button)
 `cloud/email-templates/login-code.html` (Supabase's Magic Link template) and `signup-code.html` (Confirm signup):
-Fasolya's mark, the code large in a tinted box, Arabic then English, "expires in 10 minutes; ignore it if you did not
-ask". Pasted into each Supabase project; see `cloud/email-templates/README.md`.
+Fasolya's mark, the code large in a tinted box (to type on any device), then a button that logs in on the device where
+the email is opened (it returns to this login page, which goes on as after a typed code), Arabic then English, "expires
+in 10 minutes; ignore it if you did not ask". Pasted into each Supabase project; see `cloud/email-templates/README.md`.
 
 ## Layouts
 - Desktop: Fasolya and what the app is for on one side, the login card on the other.
