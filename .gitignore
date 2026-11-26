@@ -3,3 +3,11 @@
 .env
 .env.*
 !.env.example
+
+# Installed packages and build output: made by npm and the builds, never committed.
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+# macOS folder settings files
+.DS_Store

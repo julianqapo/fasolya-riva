@@ -233,7 +233,8 @@ sql/                         5. database source of truth (section 4)
 sql_test/                    database tests: attacks that must fail, two businesses with the same ids
 docs/                        6. documentation. Mirrors apps/ exactly (section 3)
 scripts/check-consistency.py the automatic repo check run before every commit (section 0)
-.githooks/pre-commit         runs that check (turn on once: git config core.hooksPath .githooks)
+.githooks/pre-commit         runs that check and npm run check (turn on once: git config core.hooksPath .githooks)
+package.json, tsconfig.json  the npm workspace and the type check (npm install once, then npm run check)
 .github/workflows/           the release workflow (section 2, Releases and updates)
 ```
 
@@ -1085,8 +1086,8 @@ raises.
     `ui-instructions.txt` section 1), shared by every app. A theme that misses a token fails the
     build. Why TypeScript and not JSON: the build catches a missing or misspelled color before
     anyone sees a broken screen.
-  - A build check also computes the contrast of every theme's text pairs and input borders, and
-    fails if any is below WCAG AA (4.5:1 for text, 3:1 for input borders). Why: a new theme can
+  - A build check (`npm run check`, also run before every commit) computes the contrast of every
+    theme's text pairs and input borders, and fails if any is below WCAG AA (4.5:1 for text, 3:1 for input borders). Why: a new theme can
     never make text unreadable. Example: Amber's orange button with white text measured 2.4:1,
     so Amber uses dark text on it.
   - The chosen theme's colors are written as CSS variables on the page (`data-theme`) before it is

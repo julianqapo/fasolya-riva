@@ -1,0 +1,49 @@
+/* shared/ui/base.css — the page-wide base every app loads once: the font, the smoothing, the page colors and the
+   0.25s theme change (ui-instructions.txt section 1). The colors come from the theme on <html data-theme>, the
+   motion tokens from motion.ts (both written into the page before it is first drawn). No raw color here. */
+
+html {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial,
+    "Noto Sans Arabic", "Noto Sans Syriac", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+/* Switching theme only changes the variables; every element follows within 0.25s, with no white flash. */
+*, *::before, *::after {
+  box-sizing: border-box;
+  transition: background-color var(--dur-theme) ease, color var(--dur-theme) ease, border-color var(--dur-theme) ease;
+}
+
+h1, h2, h3, h4 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+/* Numbers that change (totals, counters, timers) keep each digit's width, so they never jiggle. */
+.numeric {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+button, input, select, textarea { font: inherit; }
+button, label, nav a { font-weight: 500; }
+
+/* Respect the device's and the app's "reduce animations" setting (ui-instructions.txt section 6). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+:root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after {
+  transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;
+}

@@ -1,0 +1,32 @@
+# Themes (`shared/ui/theme.ts`, `shared/ui/theme-check.ts`, `apps/<app>/themes/`)
+
+What it is for: every color on every screen comes from the user's chosen theme, and any theme can be added or
+removed without touching a page (CLAUDE.md section 6, Themes; ui-instructions.txt section 1).
+
+## How it fits together
+- `shared/ui/theme.ts` holds the **one `Theme` type** (the 25 token names every theme fills), `resolveTheme` (which
+  theme to show) and `themesCss` (the CSS written into the page before it is first drawn).
+  Why shared: every app's components use the same `var(--token)` names, so one component works with every theme.
+- Each app keeps **its own themes** in `apps/<app>/themes/`: one file per theme, named after its id, plus `index.ts`
+  listing them and naming the default light and the default dark theme (owner's decision, 2026-11-26).
+  Today the staff app has `macbook-light` (default), `macbook-space-gray` (default dark) and `macbook-amber`. The
+  customer app and the website get their own `themes/` folder when they are built.
+- **Add a theme:** copy a theme file, give it a new id (= its file name), change the colors, add one line to
+  `index.ts`. **Remove one:** delete its file and its line. Anyone who had chosen it gets "Automatic".
+- **Which theme is shown** (`resolveTheme`): the user's saved `theme_id` and `color_mode` (Staff or Customer row).
+  `color_mode` 'system' = "Automatic": the default light theme, or the default dark one when the device is dark.
+  An id this app does not have also falls back to "Automatic". Why: a removed theme must never leave a broken screen.
+
+## The checks (run by `npm run check`, and before every commit)
+- Type check: a theme missing a token, or with a misspelled one, does not compile.
+- `shared/ui/theme-check.test.ts`, for every `apps/*/themes/index.ts` it finds: every text pair reaches 4.5:1 and
+  every input border 3:1 on canvas, surface and card (and each accent's text on its own tint, button text on its
+  button); every token is a 6-digit color; ids are unique; every theme file is listed; the defaults have the right
+  scheme; every theme has its name in en, ar, syr and ku.
+  Why: a new theme can never make text unreadable. Example: Amber's orange button with white text measured 2.4:1,
+  so the check would refuse it; Amber uses dark text there.
+- `shared/ui/theme.test.ts`: a chosen theme wins, "Automatic" follows the device, an unknown id falls back, the CSS
+  has every token of every theme.
+
+## Open
+- The Syriac and Kurdish names of the themes are a first draft; a native speaker checks them with the other texts.

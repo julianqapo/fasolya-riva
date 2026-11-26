@@ -59,7 +59,10 @@ _None yet._ One line per type file in each app:
 
 ## Shared components (`shared/ui/`)
 
-_None yet._ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does`
+Add one line per component: `- [Name](shared/ui/<component>.md) — what it does`
+
+- [Themes](shared/ui/themes.md) — the Theme type, each app's themes/ folder, which theme is shown, the contrast check
+- [Motion tokens and base styles](shared/ui/motion.md) — every duration and easing, the font, page colors and the 0.25s theme change
 
 ## Services (`shared/services/`)
 

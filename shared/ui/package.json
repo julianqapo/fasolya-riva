@@ -1,0 +1,12 @@
+{
+  "name": "@fasolya/ui",
+  "private": true,
+  "description": "The shared design of every Fasolya app: the Theme type and its checks, motion tokens, base styles, the shared components (CLAUDE.md sections 1 and 6).",
+  "type": "module",
+  "exports": {
+    "./theme": "./theme.ts",
+    "./theme-check": "./theme-check.ts",
+    "./motion": "./motion.ts",
+    "./base.css": "./base.css"
+  }
+}

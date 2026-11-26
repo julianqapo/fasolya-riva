@@ -1,3 +1,8 @@
 #!/bin/sh
-# Runs the repo consistency check before every commit (CLAUDE.md section 0). Never skip it.
-exec python3 "$(git rev-parse --show-toplevel)/scripts/check-consistency.py"
+# Runs the repo checks before every commit (CLAUDE.md section 0). Never skip them.
+# 1. The consistency check of the whole repo.
+python3 "$(git rev-parse --show-toplevel)/scripts/check-consistency.py" || exit 1
+# 2. The type check and the tests of the shared code and the apps (themes, motion: CLAUDE.md section 6), once the
+#    packages are installed (npm install). Why: a theme with a missing or unreadable color must never be committed.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if [ -d node_modules ]; then npm run --silent check > /dev/null || { echo "npm run check failed: run it to see why."; exit 1; }; fi

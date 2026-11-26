@@ -1,0 +1,17 @@
+{
+  "name": "fasolya",
+  "private": true,
+  "description": "Fasolya: the staff, customer and website apps, the shop PC program and the cloud functions (CLAUDE.md section 1).",
+  "workspaces": ["shared/ui"],
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test \"shared/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

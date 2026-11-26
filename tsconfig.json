@@ -1,0 +1,17 @@
+{
+  // Type check for the shared code and the apps' theme files (CLAUDE.md section 6, Themes: a theme that misses a
+  // token fails here). Each Next.js app adds its own tsconfig when it is built.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["shared/**/*.ts", "apps/*/themes/**/*.ts"]
+}
