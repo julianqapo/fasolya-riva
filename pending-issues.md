@@ -50,12 +50,9 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **What it changes:** send_order and a new migration (both servers), one attack test (a send whose 3rd item has
   a long note points to item 3), one line in the SEND ORDER RULE. No table change.
 
-## Updates still to settle: signing, the installer (owner: later, 2026-11-25)
+## Updates still to settle: the installer (owner: later, 2026-11-25)
 
 How a release is made and reaches each piece is decided (CLAUDE.md section 2, Releases and updates). Still open:
-- **Making sure a downloaded update is really ours:** the shop PC runs it with full power over the shop's database, so a
-  changed file in Storage would reach every shop. Each release needs a signature the shop PC checks, plus Windows and
-  Apple code signing.
 - **The installer itself:** a normal installer per system (no Electron), and how PostgreSQL's own major version is
   upgraded.
 

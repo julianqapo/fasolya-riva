@@ -605,7 +605,7 @@ owner row, and her sign-up fails.
 - **Shop PC:** checks `releases.json` every hour and downloads a new version in the background. It deletes its old
   version only after the new one has started and works. Why: a broken download that already deleted the old version
   would leave the shop with no server. The staff app files come in the same package, so tablets always get exactly the
-  version of their own server. (Checking the file is ours: pending-issues.md.)
+  version of their own server.
 - **When the shop PC installs:** it downloads any time, but installs at 4 am in the business's own time zone, or at
   once when the owner taps "Update now" in settings. A PC that was off at 4 am installs at the next 4 am. Installing
   restarts only our server program (the computer and PostgreSQL keep running): it finishes the tickets it is printing,
@@ -613,6 +613,19 @@ owner row, and her sign-up fails.
   those seconds and reconnect by themselves.
   Why 4 am: a few seconds offline then harms nobody; the same seconds at 9 pm on a Friday stop the kitchen's tickets.
   Why not "only when no bill is open": a hotel always has guests checked in, so it would never update.
+- **Every release is signed, and the shop PC checks it:**
+  - The workflow signs each shop PC package and `releases.json` with a private signing key. The shop PC holds the
+    matching public key from its install and refuses any package or list whose signature does not match.
+  - It refuses a version older than its own unless the signed `releases.json` marks the newer one "withdrawn" (Going
+    back, below). Why: otherwise someone could push an old version with a known bug.
+  - The signing key is a GitHub Actions secret, never in Storage, Supabase or any shop PC, and the release job waits
+    for the owner of Fasolya's approval (a GitHub environment with them as the required reviewer).
+  - Only the workflow writes the release files in Storage; shop PCs only read them.
+  - The installer and the server program are code-signed for Windows (a code-signing certificate) and macOS (an Apple
+    Developer account, with notarization), so the system never shows "unknown publisher" or blocks them.
+  Why: the shop PC runs the package with full power over the shop's database and keys. Example: a Supabase key leaks
+  and someone uploads a fake "1.9" that copies every shop's bills; without the signature, every shop would install it
+  at 4 am. A checksum alone does not help: whoever changes the package changes the checksum too.
 - **Phones, tablets, laptops:** the installed app (both apps) compares its own version with the `version.json` of the
   address it was opened from, when it opens and every 30 minutes. A new one shows "New version ready" with Refresh; it
   never refreshes by itself. Why: a refresh in the middle of an order loses what the waiter typed.
@@ -680,6 +693,9 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 
 ### Known risks
 
+- The release signing key can make every shop PC install anything. It lives only as a GitHub Actions secret behind the
+  owner's approval (Releases and updates); if it ever leaks, a new key needs a new install on every shop PC, since the
+  old public key is the one they trust.
 - The local JWT claims must use exactly Supabase's claim names, or RLS behaves differently.
 - A router that cannot be set up (locked by the internet provider) leaves the local name
   answered only by public DNS: staff tablets may not reach the server during a long internet
