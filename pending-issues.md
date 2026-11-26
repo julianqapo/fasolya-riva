@@ -36,3 +36,22 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   ("item 3 of 8") in the error, so the tablet can highlight it; same code (INVALID_VALUE).
 - **What it changes:** send_order and a new migration (both servers), one attack test (a send whose 3rd item has
   a long note points to item 3), one line in the SEND ORDER RULE. No table change.
+
+## How updates reach each piece of the app (owner: later, 2026-11-25)
+
+- **What goes wrong:** nothing says where updates come from. Only the shop PC program (local server, the staff
+  app files it serves, the migrations) is installed from a file and can download a release; the installed staff
+  and customer apps (PWAs) load from their address and update through the browser, never from a downloaded file.
+  Nothing tells a tablet that its server was updated.
+- **Example:** Riva's shop PC updates to 1.8 overnight; Sara's tablet still has 1.7's screens open from
+  yesterday, taps "Send" for table 5, and gets an error it does not understand while the customer waits.
+- **Owner's plan (2026-11-25):** a GitHub Actions workflow builds and publishes each release; every release is
+  kept in Supabase Storage; when the shop PC updates, it deletes its old version and installs the new one.
+- **Proposed fix (to settle with that plan):** the shop PC checks Storage for a new release and downloads it in
+  the background; the staff app files are part of that release, so tablets always match their own server; every
+  installed app checks for a new version when it opens and every 30 minutes and shows "New version ready" with
+  Refresh, never refreshing by itself (no lost typing); a tablet too old for its server shows only "Update
+  needed" with Refresh. To settle first: if the PC deletes its old version, going back to it needs internet to
+  download it again from Storage.
+- **What it changes:** CLAUDE.md section 2 (Installation and pairing) and section 6 (the two PWA parts), the
+  local server and the shared app shell. No database change.
