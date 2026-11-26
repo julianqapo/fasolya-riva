@@ -575,6 +575,13 @@ owner row, and her sign-up fails.
   browser at `/setup`.
   Why not Electron: it runs only while its window is open, so a closed window would stop every tablet,
   and it carries a whole browser that low-RAM PCs cannot spare.
+- **The minimum shop PC (owner's decision, 2026-11-25; a starting point until measured):** 4 GB of
+  memory, 64 GB of storage on an SSD (not an old hard disk), Windows 10 or 11, or Linux. The installer
+  checks the PC first and warns "This PC is too weak" before installing. Once the server program is
+  built, it is measured on a cheap mini-PC with 6 tablets and 3 printers working at once, and this
+  line is updated to the real number.
+  Why: a PC that runs out of memory at the busiest hour slows every order. Example: on a 2 GB PC on a
+  Friday night, with 6 tablets, 3 printers and the sync running, orders take 10 seconds to send.
 - **Hybrid:** one installer bundles PostgreSQL and the Node service, both registered as OS services
   with auto-restart. First run: create the database and roles, run all migrations, open `/setup`.
   Every app update runs any new migrations before the server starts. If one fails, it is rolled
@@ -736,7 +743,8 @@ shows what the shared pages really need before the other types depend on them.
   replaced, and every staff device logs in again and every local server is approved again.
 - The local server is a single point of failure for staff on it. Use a mini-PC with auto-restart
   services and a UPS (uninterruptible power supply).
-- Memory savings from not using Docker have not been measured. Test on the target hardware.
+- Memory savings from not using Docker have not been measured. Test on the target hardware (the minimum
+  shop PC above is a starting point until then).
 
 ## 3. Documentation (docs/)
 
