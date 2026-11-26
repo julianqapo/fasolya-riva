@@ -215,8 +215,10 @@ BEGIN
   END LOOP;
   INSERT INTO public.customer_contact (id, id_customer, phone_number) VALUES (5000, '00000000-0000-4000-8000-0000000000c5', '07711111111'),
                                                                             (5001, '00000000-0000-4000-8000-0000000000c1', '07722222222');
-  INSERT INTO public.customer_location (id, id_customer, city, street) VALUES (5000, '00000000-0000-4000-8000-0000000000c5', 'Erbil', 'Street 5'),
-                                                                             (5001, '00000000-0000-4000-8000-0000000000c1', 'Erbil', 'Street 1');
+  -- CITY LIST RULE (0118): an address picks its city from the list
+  INSERT INTO public.customer_location (id, id_customer, id_city, street)
+  SELECT v.id, v.c::uuid, (SELECT id FROM public.city WHERE name_en = 'Erbil'), v.s
+    FROM (VALUES (5000, '00000000-0000-4000-8000-0000000000c5', 'Street 5'), (5001, '00000000-0000-4000-8000-0000000000c1', 'Street 1')) v(id, c, s);
   PERFORM atk.val(atk.cust('00000000-0000-4000-8000-0000000000c1'), format('SELECT public.join_reservation(901, 5000, %L)',
     (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = 5000)));
   PERFORM atk.val(atk.cust('00000000-0000-4000-8000-0000000000c2'), format('SELECT public.join_reservation(901, 5001, %L)',

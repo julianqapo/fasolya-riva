@@ -62,5 +62,43 @@ SELECT is(pg_temp.direct($$DELETE FROM public.country WHERE code = 'IQ'$$), '235
 SELECT is(pg_temp.direct($$INSERT INTO public.city (id, id_country, name_en, latitude, longitude) VALUES (1, 99237, 'Allowed', 36.19, 44.01)$$),
   'saved', 'K04 allowed: a good town (what a later migration adds)');
 
+-- ---------------------------------------------------------------- K05-K08 (0118): a customer's delivery address uses the list
+SELECT id AS erbil FROM public.city WHERE name_en = 'Erbil' \gset
+SELECT (atk.val(atk.cust(atk.c(1)), format($$SELECT public.add_location(%s, ' 100 Street ', 'Building 4')$$, :erbil)) ->> 'id')::bigint AS addr \gset
+SELECT is((SELECT row(id_customer, id_city, city, province, street, unit_number)::text FROM public.customer_location WHERE id = :addr),
+  row(atk.c(1), :erbil::bigint, NULL::text, NULL::text, '100 Street', 'Building 4')::text,
+  'K05 allowed: the customer saves an address with a listed city; no typed city or province is kept');
+SELECT atk.refused(atk.cust(atk.c(1)), x, c, 'K06 refused: ' || x) FROM (VALUES
+  ('SELECT public.add_location(424242, ''Street'', NULL)', 'NOT_FOUND'),
+  ('SELECT public.add_location(NULL, ''Street'', NULL)', 'NOT_FOUND'),
+  (format('SELECT public.add_location(%s, ''  '', NULL)', :erbil), 'INVALID_VALUE'),
+  (format('SELECT public.add_location(%s, repeat(''x'', 201), NULL)', :erbil), 'INVALID_VALUE'),
+  (format('SELECT public.add_location(%s, ''Street'', repeat(''x'', 201))', :erbil), 'INVALID_VALUE')) v(x, c);
+SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.add_location(%s, ''Street'', NULL)', :erbil), 'NO_PERMISSION', 'K06 a staff login');
+SELECT atk.refused(atk.anon(), format('SELECT public.add_location(%s, ''Street'', NULL)', :erbil), '42501', 'K06 a visitor who is not signed in');
+SELECT is(atk.run(atk.cust(atk.c(1)), 'SELECT public.add_location(''Erbil'', ''Erbil'', ''Street'', NULL)'), '42883',
+  'K06 the old typed-city form no longer exists (0118)');
+-- K07: the table itself refuses a new address without a listed city, written past the function
+SELECT is(pg_temp.direct(format($$INSERT INTO public.customer_location (id_customer, city, street) VALUES (%L, 'Erbil', 'S')$$, atk.c(1))),
+  '23514', 'K07 a new address with only a typed city');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.customer_location (id_customer, id_city, street) VALUES (%L, 424242, 'S')$$, atk.c(1))),
+  '23503', 'K07 a new address with a city that is not on the list');
+SELECT is(pg_temp.direct(format($$UPDATE public.customer_location SET id_city = NULL WHERE id = %s$$, :addr)), '23514',
+  'K07 a saved address cannot lose its city');
+-- K08: checkout copies the address with the country, province and city names (CHECKOUT RULE)
+SELECT atk.val(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'delivery', 5000, 5000)$$)
+  ->> 'order_group' AS grp \gset
+SELECT is((SELECT DISTINCT delivery_address FROM public.reservation_order_pending WHERE order_group = :'grp'),
+  'Iraq, Erbil Governorate, Erbil (أربيل), Street 5', 'K08 the order carries the listed names, so staff read the same city whoever typed it');
+-- an address saved before 0118 (typed city): copied as it was typed. The old row is made the only way one can exist now:
+-- with the new rule switched off, as before 0118, inside this test's rolled-back transaction.
+ALTER TABLE public.customer_location DROP CONSTRAINT customer_location_city_check;
+INSERT INTO public.customer_location (id, id_customer, province, city, street) VALUES (5999, atk.c(5), 'Nineveh', 'Bakhdida', 'Old Street');
+ALTER TABLE public.customer_location ADD CONSTRAINT customer_location_city_check CHECK (id_city IS NOT NULL) NOT VALID;
+SELECT atk.val(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'delivery', 5000, 5999)$$)
+  ->> 'order_group' AS grp_old \gset
+SELECT is((SELECT DISTINCT delivery_address FROM public.reservation_order_pending WHERE order_group = :'grp_old'),
+  'Nineveh, Bakhdida, Old Street', 'K08 an older address is still copied as it was typed');
+
 SELECT * FROM finish();
 ROLLBACK;

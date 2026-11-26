@@ -1624,6 +1624,9 @@ their city from one fixed list, never typed text.
     "City data: GeoNames" on their About page.
   - A name missing in the user's language shows the English one. GeoNames has almost no Syriac names; they are added by
     a migration, checked by a Syriac speaker (pending-issues.md).
+  - Where it is used: business_location.id_city (BUSINESS DIRECTORY RULE) and customer_location.id_city (0118: a
+    delivery address picks its city; every new address must have one, by the table itself; an address saved before
+    keeps its typed city and province, NOT VALID, SAFE CONSTRAINT RULE). checkout_order copies the names onto the order.
   - A missing town or a new country is added only by a numbered migration (SQL FIRST RULE); no login and no function
     writes these tables. The ids are GeoNames' own, so a later import keeps every saved city pointing to the same town.
   Why: one city is written many ways ("Erbil", "Hawler", "أربيل", "ھەولێر"). With typed text, a customer searching
@@ -1990,7 +1993,8 @@ of the checkout, in ONE transaction, and returns the order_group.
       For 'takeaway' and 'delivery' the bill stays empty (approval creates it);
     - order_group: gen_random_uuid(), one per call, the same on every line;
     - delivery_phone and delivery_address: copied from the chosen customer_contact and
-      customer_location.
+      customer_location. The address is copied as "country, province, city (its Arabic name), street,
+      unit" from the city list (CITY LIST RULE, 0118); an address saved before 0118 as it was typed.
   It refuses, and saves nothing:
     - a closed business (BUSINESS_CLOSED, CLOSED BUSINESS RULE);
     - a phone or address that is not the caller's own (id_customer = auth.uid()): NOT_FOUND,

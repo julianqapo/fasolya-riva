@@ -4,11 +4,12 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   A customer places an order (CHECKOUT RULE): every line of the checkout in one call, sharing one order_group the
 --            function makes. The customer, the bill (on-site: the caller's own open join here) and the delivery phone
---            and address (copied from the caller's own saved rows) are found by the function, never sent.
+--            and address (copied from the caller's own saved rows, the address with its city and country names, CITY LIST
+--            RULE) are found by the function, never sent.
 -- INPUTS:    p_request_key; the business; [{id_product, quantity, note}]; on_site, takeaway or delivery; for delivery the saved
 --            phone and address chosen
 -- OUTPUT:    {"order_group": uuid}
--- TABLES:    customer_contact, customer_location, join_table, reservation, product, menu (read), reservation_order_pending (insert; its
+-- TABLES:    customer_contact, customer_location, city, country, join_table, reservation, product, menu (read), reservation_order_pending (insert; its
 --            trigger saves each line's current price as price_shown, SHOWN PRICE RULE; a product with no price: PRICE_MISSING)
 -- LOCKS:     the business lock, request_key
 -- CHECKS:    a customer with an account (NOT_FOUND); an open business (BUSINESS_CLOSED); lines given
@@ -52,8 +53,14 @@ BEGIN
     IF v_bill IS NULL THEN PERFORM public.fn_raise('NOT_SEATED', 'scan your table''s code first', NULL, NULL); END IF;
   ELSIF p_order_type = 'delivery' THEN
     SELECT phone_number INTO v_phone FROM public.customer_contact WHERE id = p_id_contact AND id_customer = v_me;
-    SELECT pg_catalog.concat_ws(', ', NULLIF(province, ''), city, street, NULLIF(unit_number, '')) INTO v_addr
-      FROM public.customer_location WHERE id = p_id_customer_location AND id_customer = v_me;
+    -- CITY LIST RULE (0118): country, province, city (English, with the Arabic name when there is one), street, unit; an
+    -- address saved before 0118 is copied as it was typed
+    SELECT pg_catalog.concat_ws(', ', k.name_en, COALESCE(c.province_en, NULLIF(l.province, '')),
+             COALESCE(c.name_en || COALESCE(' (' || c.name_ar || ')', ''), l.city), l.street, NULLIF(l.unit_number, '')) INTO v_addr
+      FROM public.customer_location l
+      LEFT JOIN public.city c ON c.id = l.id_city
+      LEFT JOIN public.country k ON k.id = c.id_country
+     WHERE l.id = p_id_customer_location AND l.id_customer = v_me;
     IF v_phone IS NULL OR v_addr IS NULL THEN PERFORM public.fn_raise('NOT_FOUND', 'choose your phone and address', NULL, NULL); END IF;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_lines) x

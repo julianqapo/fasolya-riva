@@ -95,8 +95,8 @@
 --                       checkout_order when the order is placed. Required when
 --                       order_type = 'delivery'. The customer app never sends the text itself.)
 --     '[erased]' after the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE).
---   -delivery_address  (text, nullable. The address as one text (province, city, street, unit
---                       number), copied from customer_location by checkout_order
+--   -delivery_address  (text, nullable. The address as one text (country, province, city with its
+--                       Arabic name, street, unit number: CITY LIST RULE, 0118), copied from customer_location by checkout_order
 --                       when the order is placed. Required when order_type = 'delivery'.)
 --     Why copied at checkout and not looked up at approval: (1) approval then needs ONE
 --     read (the pending rows) instead of three; (2) if the customer edits or deletes that

@@ -210,7 +210,7 @@ SELECT is(atk.drift(), '', 'M03 no cache differs from its rows after this file''
 SELECT 'dddddddd-0000-4000-8000-0000000000a7'::uuid AS l12c \gset
 SELECT atk.allowed(atk.cust(:'l12c'), $q$SELECT public.register_customer('Noor', NULL)$q$, 'L12 setup: Noor signs up');
 SELECT (atk.val(atk.cust(:'l12c'), $q$SELECT public.add_contact('07733333333')$q$) ->> 'id')::bigint AS l12ph \gset
-SELECT (atk.val(atk.cust(:'l12c'), $q$SELECT public.add_location(NULL, 'Erbil', 'Street 7', NULL)$q$) ->> 'id')::bigint AS l12ad \gset
+SELECT (atk.val(atk.cust(:'l12c'), format($q$SELECT public.add_location(%s, 'Street 7', NULL)$q$, (SELECT id FROM public.city WHERE name_en = 'Erbil'))) ->> 'id')::bigint AS l12ad \gset
 SELECT atk.val(atk.cust(:'l12c'), format($q$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product": 5001, "quantity": 2}]', 'delivery', %s, %s)$q$,
   :l12ph, :l12ad)) ->> 'order_group' AS l12g \gset
 SELECT atk.val(atk.owner(901), format($q$SELECT public.approve_online_order_cloud(%L, '[]')$q$, :'l12g')) ->> 'id_reservation' AS l12b \gset

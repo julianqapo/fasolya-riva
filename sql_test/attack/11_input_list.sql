@@ -27,7 +27,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('add_contact', 'p_phone_number:text', NULL),
   ('add_currency', 'p_code:text p_symbol:text p_decimal_places:choice', NULL),
   ('set_business_location', 'p_id_city:row p_street:text p_unit_number:text p_directions:text p_latitude:device p_longitude:device', NULL),   -- the point is what the owner's device knows
-  ('add_location', 'p_province:text p_city:text p_street:text p_unit_number:text', NULL),
+  ('add_location', 'p_id_city:row p_street:text p_unit_number:text', NULL),
   ('add_product_image', 'p_id_product:row p_is_main:choice', NULL),
   ('add_shortcut_order', 'p_shortcut:text', NULL),
   ('add_staff', 'p_username:text p_password:text p_theme_id:choice', NULL),

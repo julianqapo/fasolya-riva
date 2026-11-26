@@ -353,7 +353,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [update_my_profile](rpc/update_my_profile.sql) — (cloud) the customer changes their own name, nickname, theme and light / dark mode
 - [add_contact](rpc/add_contact.sql) — (cloud) the customer saves a phone for delivery orders
 - [remove_contact](rpc/remove_contact.sql) — (cloud) the customer removes a saved phone (hard delete on the SOFT-DELETE RULE's list; orders keep their own copy)
-- [add_location](rpc/add_location.sql) — (cloud) the customer saves a delivery address for delivery orders
+- [add_location](rpc/add_location.sql) — (cloud) the customer saves a delivery address for delivery orders: city from the city list, street, unit (CITY LIST RULE)
 - [remove_location](rpc/remove_location.sql) — (cloud) the customer removes a saved address (hard delete on the SOFT-DELETE RULE's list; orders keep their own copy)
 - [join_reservation](rpc/join_reservation.sql) — (cloud) a customer joins a bill by scanning its QR code (HOW A CUSTOMER JOINS A BILL); locks the customer's own row first, so one account is seated in one place only (ONE PLACE RULE)
 - [leave_table](rpc/leave_table.sql) — (cloud) the customer taps "Leave table": ends their own open join at this business (chats deleted, open wish expired)
@@ -632,3 +632,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0115_subscription_price](migrations/0115_subscription_price.sql) — cloud: the plan 'regular' costs 15 US dollars a month (fee 1500 cents), the owner's real price (SUBSCRIPTION RULE)
 - [0116_country_city_list](migrations/0116_country_city_list.sql) — cloud: the country and city lists (Iraq, Saudi Arabia, Canada; 1,996 towns) from GeoNames, read by every signed-in login (CITY LIST RULE)
 - [0117_business_location](migrations/0117_business_location.sql) — cloud: business_location, set_business_location (owner only, both modes), get_business shows where the business is (BUSINESS DIRECTORY RULE)
+- [0118_customer_address_city_list](migrations/0118_customer_address_city_list.sql) — cloud: a customer's delivery address picks its city from the list (customer_location.id_city, required on new addresses), add_location takes it, checkout copies the city and country names (CITY LIST RULE)
