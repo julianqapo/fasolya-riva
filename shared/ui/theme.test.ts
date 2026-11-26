@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveTheme, themesCss, TOKEN_NAMES } from "./theme.ts";
-import staff from "../../apps/staff/themes/index.ts";
+import staff from "../../apps/staff/themes/restaurant/index.ts";
 
 test("a chosen theme is shown, whatever the device says", () => {
   assert.equal(resolveTheme(staff, "macbook-amber", "light", true).id, "macbook-amber");

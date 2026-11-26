@@ -9,7 +9,10 @@ removed without touching a page (CLAUDE.md section 6, Themes; ui-instructions.tx
   Why shared: every app's components use the same `var(--token)` names, so one component works with every theme.
 - Each app keeps **its own themes** in `apps/<app>/themes/`: one file per theme, named after its id, plus `index.ts`
   listing them and naming the default light and the default dark theme (owner's decision, 2026-11-26).
-  Today the staff app has `macbook-light` (default), `macbook-space-gray` (default dark) and `macbook-amber`. The
+- In the **staff app, each business type has its own folder** (`apps/staff/themes/restaurant/`, later `hotel/`,
+  `clinic/`, `retailer/`), named exactly like `business_type.name`; `apps/staff/themes/index.ts` lists them, and a
+  business sees only its own type's themes. Why: each type's app looks completely different (owner, 2026-11-26).
+  Today the restaurant has `macbook-light` (default), `macbook-space-gray` (default dark) and `macbook-amber`. The
   customer app and the website get their own `themes/` folder when they are built.
 - **Add a theme:** copy a theme file, give it a new id (= its file name), change the colors, add one line to
   `index.ts`. **Remove one:** delete its file and its line. Anyone who had chosen it gets "Automatic".
@@ -19,7 +22,9 @@ removed without touching a page (CLAUDE.md section 6, Themes; ui-instructions.tx
 
 ## The checks (run by `npm run check`, and before every commit)
 - Type check: a theme missing a token, or with a misspelled one, does not compile.
-- `shared/ui/theme-check.test.ts`, for every `apps/*/themes/index.ts` it finds: every text pair reaches 4.5:1 and
+- `shared/ui/theme-check.test.ts`, for every theme list it finds (`apps/*/themes/index.ts`, and each
+  `apps/staff/themes/<type>/index.ts`): every type folder is listed in `apps/staff/themes/index.ts` and is a business
+  type name; and every text pair reaches 4.5:1 and
   every input border 3:1 on canvas, surface and card (and each accent's text on its own tint, button text on its
   button); every token is a 6-digit color; ids are unique; every theme file is listed; the defaults have the right
   scheme; every theme has its name in en, ar, syr and ku.

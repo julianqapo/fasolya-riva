@@ -70,7 +70,9 @@ Why a separate `-text` and `on-` token for each accent: an accent bright enough 
 faint as text. Example: white on Amber's orange button measures 2.4:1, and a waiter cannot read "Pay" in a bright room.
 
 ### The three themes
-Each theme is one file in each app's `themes/` folder (CLAUDE.md section 6). Values are the owner's palette; the
+Each theme is one file in a `themes/` folder (CLAUDE.md section 6). In the staff app each business type has its own
+folder of themes, so each type looks like its own app; these three are the restaurant's
+(`apps/staff/themes/restaurant/`), and each other type gets its own when it is built. Values are the owner's palette; the
 `-text`, `on-`, `--border-input`, `--text-muted` (Light, Amber) and danger values were added or adjusted so every pair
 passes WCAG AA (measured 2026-11-26).
 

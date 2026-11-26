@@ -1,7 +1,7 @@
-// apps/staff/themes/macbook-amber.ts — MacBook Amber / Sunset: off-white with a warm orange accent.
-// Part of: the staff app's themes (CLAUDE.md section 6, Themes). Values: ui-instructions.txt section 1; dark text on
+// apps/staff/themes/restaurant/macbook-amber.ts — MacBook Amber / Sunset: off-white with a warm orange accent.
+// Part of: the restaurant's themes in the staff app (CLAUDE.md section 6, Themes). Values: ui-instructions.txt section 1; dark text on
 // the orange button (white measures 2.4:1), and darker orange, green and grey when they are text.
-import type { Theme } from "../../../shared/ui/theme.ts";
+import type { Theme } from "../../../../shared/ui/theme.ts";
 
 export default {
   id: "macbook-amber",

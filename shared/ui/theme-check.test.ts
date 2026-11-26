@@ -1,6 +1,7 @@
 // shared/ui/theme-check.test.ts — every theme of every app is complete, readable and listed (CLAUDE.md section 6,
-// Themes: the build check). Finds each apps/<app>/themes/index.ts by itself, so a new app or theme is covered
-// without editing this file.
+// Themes: the build check). Finds every theme list by itself: apps/<app>/themes/index.ts (one list), and in the staff
+// app apps/staff/themes/<type>/index.ts (one list per business type), so a new app, type or theme is covered without
+// editing this file.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { globSync } from "node:fs";
@@ -9,10 +10,15 @@ import { pathToFileURL } from "node:url";
 import { TOKEN_NAMES, type ThemeList } from "./theme.ts";
 import { contrast, themeProblems } from "./theme-check.ts";
 
-const lists = globSync("apps/*/themes/index.ts");
+const BUSINESS_TYPES = ["restaurant", "hotel", "clinic", "retailer"];   // business_type.name (CLAUDE.md, Business types)
+const lists = globSync("apps/*/themes/**/index.ts").filter((f) => f !== "apps/staff/themes/index.ts");
 
-test("every app with screens has a themes/index.ts", () => {
-  assert.ok(lists.includes("apps/staff/themes/index.ts"), "the staff app's themes are found");
+test("the staff app has one theme folder per business type, each listed in apps/staff/themes/index.ts", async () => {
+  const byType: Record<string, ThemeList> = (await import(pathToFileURL("apps/staff/themes/index.ts").href)).default;
+  const folders = globSync("apps/staff/themes/*/index.ts").map((f) => f.split("/")[3]);
+  assert.ok(folders.includes("restaurant"), "the restaurant's themes are found");
+  assert.deepEqual(Object.keys(byType).sort(), folders.sort(), "every type folder is listed, and only those");
+  for (const t of folders) assert.ok(BUSINESS_TYPES.includes(t), `${t} is a business type name`);
 });
 
 for (const file of lists) {

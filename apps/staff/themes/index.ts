@@ -1,13 +1,10 @@
-// apps/staff/themes/index.ts — the staff app's themes, and its defaults for "Automatic" (CLAUDE.md section 6, Themes).
-// Adding a theme = one new file in this folder + one line below. Removing one = delete its file and its line;
-// anyone who had chosen it gets "Automatic" (resolveTheme in shared/ui/theme.ts).
+// apps/staff/themes/index.ts — each business type's themes in the staff app (owner's decision, 2026-11-26: each type
+// looks completely different, so each has its own folder of themes). The app shows the list of the business's own
+// type; business-types/<type>.ts is the only place that says which list a type uses (CLAUDE.md, Business types).
+// Adding a business type adds its folder here and one line below.
 import type { ThemeList } from "../../../shared/ui/theme.ts";
-import macbookLight from "./macbook-light.ts";
-import macbookSpaceGray from "./macbook-space-gray.ts";
-import macbookAmber from "./macbook-amber.ts";
+import restaurant from "./restaurant/index.ts";
 
 export default {
-  themes: [macbookLight, macbookSpaceGray, macbookAmber],
-  defaultLight: macbookLight,
-  defaultDark: macbookSpaceGray,
-} satisfies ThemeList;
+  restaurant,
+} satisfies Record<string, ThemeList>;

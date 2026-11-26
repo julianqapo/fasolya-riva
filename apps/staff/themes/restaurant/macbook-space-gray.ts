@@ -1,7 +1,7 @@
-// apps/staff/themes/macbook-space-gray.ts — MacBook Space Gray (macOS dark mode): the staff app's default dark theme.
-// Part of: the staff app's themes (CLAUDE.md section 6, Themes). Values: ui-instructions.txt section 1; dark text on
+// apps/staff/themes/restaurant/macbook-space-gray.ts — MacBook Space Gray (macOS dark mode): the restaurant staff app's default dark theme.
+// Part of: the restaurant's themes in the staff app (CLAUDE.md section 6, Themes). Values: ui-instructions.txt section 1; dark text on
 // the blue button and on the red delete button, because white on them measures only 3.0:1 and 3.4:1.
-import type { Theme } from "../../../shared/ui/theme.ts";
+import type { Theme } from "../../../../shared/ui/theme.ts";
 
 export default {
   id: "macbook-space-gray",

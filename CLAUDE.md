@@ -36,7 +36,8 @@ and any business that sells products and manages inventory. The type is stored p
   addresses). The address picks the type before login (product page, PWA name and icon); after
   login the business's real type is checked and a mismatch is sent to the right address.
 - Adding a new business type = one new group folder, one new `business-types/<type>.ts`, its
-  translations, in each app, plus its staff subdomain and PWA manifest. No existing page changes.
+  translations, in each app, plus its staff subdomain, PWA manifest and its own themes folder in the
+  staff app (`apps/staff/themes/<type>/`, section 6, Themes). No existing page changes.
 
 ---
 
@@ -203,7 +204,8 @@ apps/                        1. what people open in the browser
       (clinic)/              layout.tsx guard + clinic-only pages, e.g. appointments/  patients/
       (retailer)/            layout.tsx guard + retailer-only pages, e.g. checkout/
     business-types/          restaurant.ts  hotel.ts  clinic.ts  retailer.ts
-    themes/                  one file per color theme + index.ts that lists them (section 6, Themes)
+    themes/                  one folder per business type (restaurant/, …), each with one file per theme
+                             + index.ts; themes/index.ts lists the types (section 6, Themes)
     services.container.ts    picks the service implementations for this app (section 5)
   customer/                  the customer app
     app/
@@ -1064,10 +1066,14 @@ raises.
 - Styling: **CSS Modules** + CSS variable tokens, not Tailwind.
   Why: Tailwind puts styles inside the view code, which breaks the "style in its own file" rule.
 - Colors come only from theme tokens (CSS variables). Never a raw hex value in a page.
-- **Themes are plug-in files. The app is never tied to one theme.** (Owner's decision, 2026-11-26: each app
-  keeps its own themes.)
-  - Each app has a `themes/` folder (`apps/staff/themes/`, `apps/customer/themes/`,
-    `apps/website/themes/`) with one file per theme, e.g. `apps/staff/themes/macbook-light.ts`:
+- **Themes are plug-in files. The app is never tied to one theme.** (Owner's decisions, 2026-11-26: each app
+  keeps its own themes, and in the staff app each business type has its own themes, so a restaurant's app
+  looks completely different from a hotel's.)
+  - Each app has a `themes/` folder (`apps/customer/themes/`, `apps/website/themes/`) with one file per
+    theme. The staff app has one folder per business type inside it (`apps/staff/themes/restaurant/`,
+    later `hotel/`, `clinic/`, `retailer/`), named exactly like `business_type.name`, and
+    `apps/staff/themes/index.ts` lists them; a business sees only its own type's themes. Example theme
+    file, `apps/staff/themes/restaurant/macbook-light.ts`:
     ```ts
     // MacBook Light: macOS daylight; the default theme.
     export default {
@@ -1077,10 +1083,10 @@ raises.
       tokens: { "bg-canvas": "#F5F5F7", "bg-card": "#FFFFFF", "text-primary": "#1D1D1F", /* every token */ },
     } satisfies Theme;
     ```
-  - Each app's `themes/index.ts` lists its themes and names its default light theme and its default
+  - Each theme folder's `index.ts` lists its themes and names its default light theme and its default
     dark theme.
-  - **Adding a theme = add one file + one line in `index.ts`. Removing one = delete the file and its
-    line.** No component, page or style file changes. Why: components only use the token names
+  - **Adding a theme = add one file + one line in its folder's `index.ts`. Removing one = delete the
+    file and its line.** No component, page or style file changes. Why: components only use the token names
     (`var(--accent-primary)`), never colors, so any theme that fills every token works everywhere.
   - The token names are fixed by the one `Theme` type in `shared/ui/` (the full list is in
     `ui-instructions.txt` section 1), shared by every app. A theme that misses a token fails the
@@ -1093,9 +1099,9 @@ raises.
   - The chosen theme's colors are written as CSS variables on the page (`data-theme`) before it is
     first drawn, so there is no flash of the wrong colors. Switching theme only changes those
     variables, with a 0.25s color transition.
-  - The first themes, in every app: **MacBook Light** (the default), **MacBook Space Gray** (the
-    default dark theme) and **MacBook Amber** (`ui-instructions.txt` section 1 has their exact values
-    and checked contrast).
+  - The first themes, for the restaurant (built first): **MacBook Light** (the default), **MacBook
+    Space Gray** (the default dark theme) and **MacBook Amber** (`ui-instructions.txt` section 1 has
+    their exact values and checked contrast). Each other type gets its own when it is built.
   - **Each user chooses their own theme, or "Automatic"**, in the Appearance card. Staff and owners:
     saved on their `Staff` row; customers: on their `Customer` row (`theme_id`, `color_mode`).
     A chosen theme saves its id with `color_mode` 'light' or 'dark' (its scheme); "Automatic" saves
@@ -1104,8 +1110,8 @@ raises.
     when Sara logs in, the tablet switches to Sara's theme, and her choice follows her to any device.
   - Before login (and to draw the first frame without a flash) the device uses the theme it
     showed last, remembered in the browser; with nothing remembered, "Automatic".
-  - A `theme_id` that is not in the app's `index.ts` (a removed theme, or a theme only another app
-    has) falls back to "Automatic". Why: removing a theme file must never leave someone with a
+  - A `theme_id` that is not in the business's list (a removed theme, or a theme only another app or
+    type has) falls back to "Automatic". Why: removing a theme file must never leave someone with a
     broken screen.
 - No hardcoded text in views: every string comes from the page's `i18n/` files. Each page has
   its own translations, and each language is its own file (`i18n/en.json`, `ar.json`, …).
