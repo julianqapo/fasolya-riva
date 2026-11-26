@@ -3,8 +3,8 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   SUBSCRIPTION RULE: saves one paid month after the payment provider confirmed the payment. The cloud's billing
---            Edge Function calls it from the provider's "paid" message (a placeholder until the provider is chosen; probably
---            Stripe). One payment = one month, in one transaction; the month's dates are set by the table itself
+--            Edge Function calls it from Stripe's "paid" message (the owner's Stripe account in Canada, in US dollars,
+--            owner's decision 2026-11-25). One payment = one month, in one transaction; the month's dates are set by the table itself
 --            (trg_business_subscription_period) and copied to business.subscribed_until (trg_business_subscription_apply),
 --            so the cloud works for the business again (sync, online orders, new bills) the moment this returns.
 -- INPUTS:    p_id_business          the business that paid: written into the checkout by our own Edge Function when the

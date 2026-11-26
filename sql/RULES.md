@@ -1539,7 +1539,8 @@ SUBSCRIPTION RULE (closed decision, owner, 2026-11-25; 0113, 0114): each busines
 after one free month. The local version (a hybrid business's shop PC) is free and always works fully.
   1. MONTHS. business_subscription has one row per month: the free month, made by register_business, then one row per
      payment, made only by record_subscription_payment, which the billing Edge Function calls after the payment provider
-     confirms a payment (provider not chosen yet, probably Stripe). The table sets each month's dates itself
+     confirms a payment (Stripe, on the owner's account in Canada, in US dollars: owner's decision, 2026-11-25). The
+     table sets each month's dates itself
      (trg_business_subscription_period): paid before the paid time ends → the month starts where it ends; paid after
      → it starts now. A month is one calendar month: Postgres counts 31 Jan + 1 month = 28 Feb, and the next month counts
      from 28 Feb, so a business that starts on the 31st renews on the 28th from then on (it loses a few days once, then

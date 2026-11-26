@@ -296,8 +296,10 @@ owner row, and her sign-up fails.
   business's shop PC) is free and always works fully. Why: the cloud is what costs money to run; the shop's own
   register does not.
 - One payment = one calendar month (`business_subscription`), added after the old end while time is left, or from the
-  payment day once it ran out. The payment provider (probably Stripe) reaches the database only through one cloud
-  function, called by the billing Edge Function.
+  payment day once it ran out. The payment provider is Stripe, on the owner's Stripe account in Canada (the owner's
+  billing address), charging in US dollars (owner's decision, 2026-11-25). Why Canada: Stripe does not open accounts for
+  businesses based in Iraq. Stripe reaches the database only through one cloud function, called by the billing Edge
+  Function.
 - Unpaid, the cloud refuses only what starts something new: new bills and bookings, new suppliers, invoices and
   products, online orders, customers joining a table or asking to chat, and sync. What is already open is finished
   as usual. The sync rows wait on the shop PC and are sent after payment; until then the business has no cloud backup.
