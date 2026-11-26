@@ -1,6 +1,6 @@
 // apps/staff/app/login/login.sections.tsx — the login page's parts, the same in every layout; each view arranges them.
 // Props in, callbacks out; no data access.
-import { AnimatePresence, m } from "motion/react";
+import { m } from "motion/react";
 import { Eye, EyeOff, LogIn, MailCheck, TriangleAlert, UserRound, Store } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
@@ -53,12 +53,11 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
   const side = (s.mode === "staff" ? 1 : -1) * (rtl ? -24 : 24);
   return (
     <SmoothHeight>
-      <AnimatePresence mode="wait" initial={false}>
-        <m.div key={s.mode} initial={{ opacity: 0, x: side }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -side }}
-          transition={{ duration: 0.18 }}>
-          {s.mode === "staff" ? <StaffForm t={t} s={s} touch={touch} /> : <OwnerForm t={t} s={s} touch={touch} rtl={rtl} />}
-        </m.div>
-      </AnimatePresence>
+      {/* a new key starts the slide-in each time; the card glides to the new height (a waiting exit could get stuck and
+          keep the old form on screen, so the old one simply gives way) */}
+      <m.div key={s.mode} initial={{ opacity: 0, x: side }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22 }}>
+        {s.mode === "staff" ? <StaffForm t={t} s={s} touch={touch} /> : <OwnerForm t={t} s={s} touch={touch} rtl={rtl} />}
+      </m.div>
     </SmoothHeight>
   );
 }
@@ -89,10 +88,10 @@ function StaffForm({ t, s, touch }: { t: T; s: LoginState; touch: boolean }) {
 function OwnerForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; rtl: boolean }) {
   const enter = rtl ? -24 : 24;   // the next step comes in from the reading direction
   return (
-    <AnimatePresence mode="wait" initial={false}>
+    <>
       {s.step === "email" ? (
         <m.form key="email" className={styles.form} onSubmit={s.sendCode} noValidate
-          initial={{ opacity: 0, x: -enter }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -enter }}>
+          initial={{ opacity: 0, x: -enter }} animate={{ opacity: 1, x: 0 }}>
           <Input label={t("email")} type="email" autoComplete="email" inputMode="email" dir="ltr" touch={touch}
             value={s.email} onChange={(e) => s.setEmail(e.target.value)} />
           <Problem t={t} error={s.error} />
@@ -100,7 +99,7 @@ function OwnerForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; 
         </m.form>
       ) : (
         <m.form key="code" className={styles.form} onSubmit={s.submitCode} noValidate
-          initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: enter }}>
+          initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }}>
           <div className={styles.sent}>
             <span className={styles.sentIcon}><Icon icon={MailCheck} /></span>
             <p>{t("code_sent")} <strong dir="ltr">{s.email}</strong></p>
@@ -115,7 +114,7 @@ function OwnerForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; 
           </button>
         </m.form>
       )}
-    </AnimatePresence>
+    </>
   );
 }
 
