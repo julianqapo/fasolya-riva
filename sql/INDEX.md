@@ -376,6 +376,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type, whether it is closed, whether it takes orders now (SUBSCRIPTION RULE), and where it is (BUSINESS DIRECTORY RULE); a visitor who is not signed in may call it (0119)
 - [set_business_location](rpc/set_business_location.sql) — (cloud) the owner sets where the business is: city from the list, street, unit, directions, map point; both modes (BUSINESS DIRECTORY RULE)
 - [fn_business_location_json](rpc/fn_business_location_json.sql) — (cloud) where one business is, with city and country names, as the customer app shows it (internal)
+- [fn_distance_km](rpc/fn_distance_km.sql) — (cloud) the straight-line distance in km between two map points; the one formula for near me and the 50 km check (internal)
 - [search_businesses](rpc/search_businesses.sql) — (cloud) signed-in customers find open businesses by name, type, city and near me; pinned first; 30 a page (BUSINESS DIRECTORY RULE)
 - [add_favourite_business](rpc/add_favourite_business.sql) — (cloud) the customer pins a business (a second pin changes nothing)
 - [remove_favourite_business](rpc/remove_favourite_business.sql) — (cloud) the customer unpins a business (hard delete on the SOFT-DELETE RULE's list)
@@ -512,6 +513,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_staff_admin_update](triggers/fn_staff_admin_update.sql) — is_admin never changes, and the owner's row is never suspended or removed (OWNER ROW RULE)
 - [fn_supplier_create_business_supplier_summary](triggers/fn_supplier_create_business_supplier_summary.sql) — A new supplier gets one zero summary row per currency of the business
 - [fn_supplier_summary_recompute](triggers/fn_supplier_summary_recompute.sql) — Keeps what is owed to a supplier in one currency (business_supplier_summary) equal to the sum of its invoices' final_total − amount_paid, and the same at each invoice's own rate
+- [fn_business_location_near_city](triggers/fn_business_location_near_city.sql) — (cloud) a business's map point is at most 50 km from the city it chose (LOCATION_TOO_FAR, BUSINESS DIRECTORY RULE)
 - [fn_sync_enqueue](triggers/fn_sync_enqueue.sql) — Hybrid mode: every change to a synced table on the local server adds a new sync_queue row with the full row, in the same transaction, so it reaches the cloud in commit order (SYNC RULES, NO COALESCING RULE)
 
 ## Migrations (`migrations/`)
@@ -640,3 +642,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0117_business_location](migrations/0117_business_location.sql) — cloud: business_location, set_business_location (owner only, both modes), get_business shows where the business is (BUSINESS DIRECTORY RULE)
 - [0118_customer_address_city_list](migrations/0118_customer_address_city_list.sql) — cloud: a customer's delivery address picks its city from the list (customer_location.id_city, required on new addresses), add_location takes it, checkout copies the city and country names (CITY LIST RULE)
 - [0119_business_search_favourites](migrations/0119_business_search_favourites.sql) — cloud: search_businesses (name, type, city, near me; pinned first), customer_favourite_business with add / remove, pins deleted with the account, and get_business / get_menu open to visitors who are not signed in (BUSINESS DIRECTORY RULE)
+- [0120_business_location_near_city](migrations/0120_business_location_near_city.sql) — cloud: a business's map point is at most 50 km from the city it chose, held by the table (trigger) and set_business_location; one distance formula, fn_distance_km, also for search (BUSINESS DIRECTORY RULE)

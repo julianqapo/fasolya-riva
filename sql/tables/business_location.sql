@@ -32,7 +32,8 @@
 --                but not by "near me".
 --   id_staff     (bigint) who set it last: the owner
 --   updated_at   (timestamptz) when it was set last
--- TRIGGERS:      none
+-- TRIGGERS:      trg_business_location_near_city (fn_business_location_near_city) BEFORE INSERT OR UPDATE: the map point
+--                is at most 50 km from the chosen city's centre (LOCATION_TOO_FAR, 0120)
 -- FUNCTIONS:     rpc/set_business_location.sql (insert or update), rpc/get_business.sql, rpc/search_businesses.sql (read)
 -- RULES:
 --   PRIMARY KEY (id_business): one location per business; set_business_location replaces it.
@@ -42,6 +43,8 @@
 --   CHECK street is not blank; unit_number and directions are NULL or not blank.
 --   CHECK latitude and longitude are both empty or both set, and on the globe: half a point would put the shop on
 --     the equator in "near me".
+--   The point is at most 50 km from the chosen city's centre (trg_business_location_near_city, 0120): otherwise city
+--     search and "near me" would disagree, e.g. an Erbil restaurant whose point was taken at the owner's home in Duhok.
 --   No Log row: in hybrid mode the cloud's Log is read-only (SYNC LOCK GUARD), so id_staff and updated_at are the
 --     record of who changed it (P10 list, 04_direct_writes_and_functions.sql).
 --   Never deleted: a business keeps its location after it closes; search skips a closed business itself.

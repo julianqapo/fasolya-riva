@@ -1649,6 +1649,10 @@ and "near me", pin their favourites, and may look at a business before they sign
      - Any owner login may set it (no fresh password, OWNER REAUTH RULE): it is a public address and switches nothing
        off. An unpaid business may set it (SUBSCRIPTION RULE: it starts nothing new); a closed one may not.
      - Without a point the business is still found by name and city, only not by "near me".
+     - The point is at most 50 km from the centre of the chosen city (0120, owner's decision 2026-11-25): the table's
+       trigger trg_business_location_near_city refuses it (LOCATION_TOO_FAR), and set_business_location checks first.
+       Why: an owner who picks Erbil but taps "Use my current location" at home in Duhok (about 120 km away) would show
+       up as "near me" in Duhok. 50 km leaves room for the edge of a big city.
      - get_business shows it on the business's page; every staff member of the business may read it (it is public).
   2. SEARCH (0119): search_businesses, for signed-in customers only. go.fasolya.com is the customer's login page and the
      place to install the app; once signed in, the home list is every open business of every type, and the customer
@@ -2760,7 +2764,8 @@ ERROR LAYERS RULE (closed decision):
   themselves, GRANT LIMIT RULE), BUSINESS_TYPE_LOCKED (a business's type cannot change,
   trg_business_lock_type),
   STATUS_NOT_ALLOWED (set_order_status asked for 'preparing' or 'cancelled', which only the
-  approval and cancel_online_order set),
+  approval and cancel_online_order set), LOCATION_TOO_FAR (a business's map point more than 50 km from the city it chose,
+  BUSINESS DIRECTORY RULE),
   BUSINESS_CLOSED (the business was closed, CLOSED BUSINESS RULE), SUBSCRIPTION_EXPIRED (on the cloud, a new bill, booking,
   supplier, invoice, product, online order, customer request or sync push of a business with no paid time left),
   SUBSCRIPTION_LOCKED (business.subscribed_until changed without a month row) and PAYMENT_MISMATCH (a payment whose amount or

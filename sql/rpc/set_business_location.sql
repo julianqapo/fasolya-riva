@@ -11,17 +11,17 @@
 --            p_street       the street (required); p_unit_number, p_directions: may be empty
 --            p_latitude, p_longitude  the device's point, both or neither
 -- OUTPUT:    {"id_business": the business}
--- TABLES:    city (read), business_location (insert or update)
+-- TABLES:    city (read), business_location (insert or update; its trigger trg_business_location_near_city checks the 50 km)
 -- LOCKS:     the business lock (fn_staff_login); the row itself by its primary key (one INSERT … ON CONFLICT statement)
 -- CHECKS:    the owner only (fn_staff_login(NULL, true), NO_PERMISSION); a business that is not closed (BUSINESS_CLOSED);
 --            the city is on the list (NOT_FOUND); a street; texts within their lengths; both parts of the point or
---            neither, on the globe (INVALID_VALUE)
+--            neither, on the globe (INVALID_VALUE); the point at most 50 km from the city's centre (LOCATION_TOO_FAR, 0120)
 -- RECORD:    no Log row (the cloud's Log of a hybrid business is read-only, SYNC LOCK GUARD): the row keeps who set it
 --            (id_staff) and when (updated_at)
 -- CALLED BY: the owner's settings page (staff app, on <type>.fasolya.com)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE).
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, BUSINESS_CLOSED, NOT_FOUND, INVALID_VALUE
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, BUSINESS_CLOSED, NOT_FOUND, INVALID_VALUE, LOCATION_TOO_FAR
 
 CREATE FUNCTION public.set_business_location(p_id_city bigint, p_street text, p_unit_number text, p_directions text,
   p_latitude numeric, p_longitude numeric)
@@ -30,7 +30,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record;
+DECLARE l record; v_city_lat numeric; v_city_lon numeric;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
 
@@ -42,8 +42,12 @@ BEGIN
   IF (p_latitude IS NULL) <> (p_longitude IS NULL) OR p_latitude NOT BETWEEN -90 AND 90 OR p_longitude NOT BETWEEN -180 AND 180 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a map point needs both parts, on the globe', 'business_location', l.o_id_business);
   END IF;
-  PERFORM 1 FROM public.city WHERE id = p_id_city;
+  SELECT latitude, longitude INTO v_city_lat, v_city_lon FROM public.city WHERE id = p_id_city;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('city %s is not on the list', p_id_city), 'city', p_id_city); END IF;
+  -- BUSINESS DIRECTORY RULE (0120): the point is at most 50 km from the city's centre (the table's trigger holds it too)
+  IF public.fn_distance_km(v_city_lat, v_city_lon, p_latitude, p_longitude) > 50 THEN
+    PERFORM public.fn_raise('LOCATION_TOO_FAR', 'your location is more than 50 km from the city you picked', 'business_location', l.o_id_business);
+  END IF;
 
   INSERT INTO public.business_location (id_business, id_city, street, unit_number, directions, latitude, longitude, id_staff, updated_at)
   VALUES (l.o_id_business, p_id_city, pg_catalog.btrim(p_street), NULLIF(pg_catalog.btrim(p_unit_number), ''),

@@ -62,11 +62,7 @@ BEGIN
     SELECT b.id, b.organization_slug, b.name, t.name AS type,
            COALESCE(b.subscribed_until > pg_catalog.now(), false) AS takes_orders,
            f.id_business IS NOT NULL AS is_favourite,
-           CASE WHEN p_latitude IS NOT NULL THEN pg_catalog.round((6371 * 2 * pg_catalog.asin(pg_catalog.sqrt(
-               pg_catalog.power(pg_catalog.sin(pg_catalog.radians((l.latitude - p_latitude)::float8) / 2), 2)
-             + pg_catalog.cos(pg_catalog.radians(p_latitude::float8)) * pg_catalog.cos(pg_catalog.radians(l.latitude::float8))
-             * pg_catalog.power(pg_catalog.sin(pg_catalog.radians((l.longitude - p_longitude)::float8) / 2), 2))))::numeric, 1)
-           END AS distance_km   -- the great-circle distance (haversine), in km
+           public.fn_distance_km(p_latitude, p_longitude, l.latitude, l.longitude) AS distance_km   -- NULL without "near me"
       FROM public.business b
       JOIN public.business_type t ON t.id = b.id_business_type
       LEFT JOIN public.business_location l ON l.id_business = b.id

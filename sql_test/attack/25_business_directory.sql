@@ -9,18 +9,20 @@ BEGIN;
 SELECT * FROM no_plan();
 
 CREATE FUNCTION pg_temp.direct(p_sql text) RETURNS text LANGUAGE plpgsql AS $f$
-DECLARE v_state text;
+DECLARE v_state text; v_detail text;
 BEGIN
   BEGIN
     EXECUTE p_sql;
     RAISE EXCEPTION USING ERRCODE = 'P0999';
   EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE;
-    RETURN CASE WHEN v_state = 'P0999' THEN 'saved' ELSE v_state END;
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_detail = PG_EXCEPTION_DETAIL;
+    -- 'saved', a guard trigger's code (ERROR LAYERS RULE), or the SQLSTATE of a CHECK / UNIQUE / FOREIGN KEY
+    RETURN CASE WHEN v_state = 'P0999' THEN 'saved' WHEN v_detail LIKE '{%code%' THEN v_detail::jsonb ->> 'code' ELSE v_state END;
   END;
 END $f$;
 SELECT id AS erbil FROM public.city WHERE name_en = 'Erbil' \gset
 SELECT id AS duhok FROM public.city WHERE name_en = 'Duhok' \gset
+SELECT id AS toronto_b11 FROM public.city WHERE name_en = 'Toronto' \gset
 
 -- ---------------------------------------------------------------- B01-B09: setting the location
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.set_business_location(%s, '100 Street', NULL, NULL, 36.19, 44.01)$$, :erbil),
@@ -105,6 +107,19 @@ SELECT is(pg_temp.direct(x), c, 'B10 the table refuses: ' || x) FROM (VALUES
   (format('INSERT INTO public.business_location (id_business, id_city, street, id_staff) VALUES (424242, %s, ''X'', 5001)', :erbil), '23503'),
   (format('INSERT INTO public.business_location (id_business, id_city, street, id_staff) VALUES (901, %s, ''X'', 5001)', :erbil), '23505'),
   (format('INSERT INTO public.business_location (id_business, id_city, street, id_staff) VALUES (903, %s, ''Allowed'', 5001)', :erbil), 'saved')) v(x, c);
+
+-- ---------------------------------------------------------------- B11 (0120): the point is at most 50 km from the city
+-- Fails on 0117-0119, where an Erbil restaurant could save a point taken in Duhok, about 120 km away.
+SELECT atk.refused(atk.owner(901), format($$SELECT public.set_business_location(%s, '100 Street', NULL, NULL, 36.867, 42.988)$$, :erbil),
+  'LOCATION_TOO_FAR', 'B11 Erbil picked, the point taken in Duhok: refused, nothing saved');
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.set_business_location(%s, '100 Street', NULL, NULL, 36.5, 44.0)$$, :erbil),
+  'B11 allowed: a point about 34 km from Erbil''s centre (the edge of a big city)');
+SELECT is(pg_temp.direct(format('UPDATE public.business_location SET id_city = %s WHERE id_business = 901', :toronto_b11)), 'LOCATION_TOO_FAR',
+  'B11 the table refuses a city changed under the point, written past the function');
+SELECT is(pg_temp.direct('UPDATE public.business_location SET latitude = 36.867, longitude = 42.988 WHERE id_business = 901'), 'LOCATION_TOO_FAR',
+  'B11 the table refuses a point moved 120 km away, written past the function');
+SELECT is(pg_temp.direct(format('UPDATE public.business_location SET id_city = %s, latitude = NULL, longitude = NULL WHERE id_business = 901', :toronto_b11)),
+  'saved', 'B11 allowed: a new city with no point');
 
 -- ---------------------------------------------------------------- D01-D15 (0119): search, pins, look before signing in
 SELECT id AS toronto FROM public.city WHERE name_en = 'Toronto' \gset
