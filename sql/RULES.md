@@ -1504,7 +1504,8 @@ text is in its `sql/tables/` file's header.
 CLOSED BUSINESS RULE (closed decision): a business is never deleted; it is CLOSED.
   1. Only the owner closes it, from settings, after a warning that the app cannot undo it.
      A cloud function sets Business.closed_at = now() on the cloud.
-     A hybrid business is first switched to cloud (SYNC BARRIER), then closed. Why: the
+     A hybrid business is first switched to cloud (SYNC BARRIER), then closed; an unpaid one subscribes first,
+     because the switch needs sync (SUBSCRIPTION RULE point 7). Why: the
      switch already drains every queued row and leaves the local server read-only for good,
      so nothing is lost and no late push can reach the cloud after the close.
   2. Once closed:
@@ -1576,6 +1577,13 @@ after one free month. The local version (a hybrid business's shop PC) is free an
      cloud's push sender, which reads that one column. How it avoids sending one twice is settled when push is built.
   6. WHERE A NEW TABLE STANDS: the guard test S20 (sql_test/attack/23_subscription.sql) lists every table that does not
      refuse an unpaid business's new rows, with its reason; a new table fails it until it is given the trigger or listed.
+  7. CLOSING AN UNPAID HYBRID BUSINESS needs a paid month first (owner's decision, 2026-11-25). Closing a hybrid business
+     first switches it to cloud (CLOSED BUSINESS RULE step 1), and that switch sends the shop's waiting rows through
+     apply_sync_batch, which an unpaid business may not use. There is no exception for the switch, not even "only to
+     close". Why: a switch to cloud can still be cancelled ("Go back to cloud"), so an exception would give a free full
+     backup to anyone who starts a switch and cancels it, then comes back to the free local version. Example: Riva used
+     the free local version from March to June; to close in June she pays one month, her shop's rows reach the cloud,
+     the business switches to cloud, and she closes it. The close screen says so before she starts.
   Open: a refunded payment cannot end its month yet (pending-issues.md); the real price is a placeholder until the owner
   gives it (pending-issues.md).
 
