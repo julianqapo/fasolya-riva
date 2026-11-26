@@ -44,10 +44,11 @@
 --   -is_deleted  (true = removed from the business. Same: refused from the next action on.)
 --     Type: boolean.
 --   -theme_id   (varchar(60), nullable. The color theme this staff member chose, e.g.
---                'sapphire-champagne' (a file id in shared/ui/themes/). NULL or an id that no
---                longer exists = the default theme.)
---   -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'. 'system' follows
---                the device's own light/dark setting.)
+--                'macbook-light' (a file id in apps/staff/themes/, CLAUDE.md section 6). NULL or
+--                an id the app does not have = "Automatic".)
+--   -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'. 'system' =
+--                "Automatic": the app's default light theme, or its default dark theme when the
+--                device is dark; 'light' / 'dark' = the scheme of the chosen theme_id.)
 --     Why on the Staff row: staff share tablets; when someone logs in, the tablet switches to
 --     their theme, and the choice follows them to any device. It syncs like the rest of Staff.
 --   created_at     (timestamptz)

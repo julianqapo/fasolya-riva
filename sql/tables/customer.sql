@@ -43,8 +43,10 @@
 --     phone and address are never shown to other customers; only the nickname and the
 --     table number.
 --   -theme_id   (varchar(60), nullable. The color theme this customer chose (a file id in
---                shared/ui/themes/). NULL or an id that no longer exists = the default theme.)
---   -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'.)
+--                apps/customer/themes/, CLAUDE.md section 6). NULL or an id the app does not
+--                have = "Automatic".)
+--   -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'. 'system' =
+--                "Automatic", following the device; 'light' / 'dark' = the chosen theme's scheme.)
 --     Why on the account: the choice follows the customer to any phone (same rule as Staff).
 --   -is_deleted (boolean, default false. soft-delete: preserves order history, business_customer rows)
 --   -deleted_at (timestamp, nullable. filled when is_deleted → true)

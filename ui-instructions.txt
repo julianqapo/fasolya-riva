@@ -12,106 +12,161 @@ Do not assume. If a requirement is unclear, ask me first, and ask everything in 
 - DECIDED: Kurdish variant is Sorani (Arabic script, RTL).
 - DECIDED: styling is CSS Modules with CSS variable tokens (not Tailwind). See CLAUDE.md section 6.
 - DECIDED: animation is Framer Motion (`motion` package, via LazyMotion); simple hover/press stays in CSS. See CLAUDE.md section 6.
-- Which icon set, and whether a logo or brand name exists.
+- Which line-icon set (`1.8px` stroke, section 1), and whether a logo or brand name exists.
 - Which pages and actions exist. I will provide the list. Do not invent features.
 
 # Requirements
 
-## 1. Themes and exact colors
-Support light and dark mode. Default to the OS preference, and let the user switch. Define every color as a CSS variable token. Components never use raw hex values.
+## 1. Look and themes (MacBook edition, owner's decision 2026-11-26)
+The look: modern, minimalist and calm, made for comfort over a whole shift: low glare, sustained focus, a premium
+feel like a MacBook. Clean Apple-style typography, generous whitespace, calm surface layering with `1px` hairline
+borders, rounded corners of `12px` to `14px`.
+- **No decorative images:** no photographs, illustrations, hero banners or visual clutter. Avatars and icons become
+  typographic badges, `8px` to `10px` colored status dots, or minimal line icons with a `1.8px` stroke.
+- **The one exception is content the user uploads and needs:** product photos (product_img) in the menu, in both
+  apps. Why: a customer picks a dish by its photo, and a waiter finds "the big burger" faster by picture. They sit
+  inside a card with the same radius and hairline border, never as a background or banner.
+- **No drop shadows.** Sections are told apart only by the tonal steps canvas → surface → card, and hairline borders.
+- **No gradients.** Every surface is one solid color. Why: calm screens, and text is equally readable everywhere.
+- Never pure `#000000` text. `body` always sets `background-color: var(--bg-canvas)` and `color: var(--text-primary)`,
+  so text never loses contrast.
 
-DECIDED (owner chose it from three previewed palettes): this is the FIRST theme and the default, light and dark, for both apps and every business type. Themes are plug-in files in `shared/ui/themes/` (CLAUDE.md section 6, Themes); this one becomes `shared/ui/themes/sapphire-champagne.ts`. The token names in the tables below are the fixed list every theme must fill; the values are this theme's.
+### Typography (iPhone / iOS style)
+- Font stack: `-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial,
+  "Noto Sans Arabic", "Noto Sans Syriac", sans-serif;`. The two Noto fonts come after the Apple ones because Apple's
+  system fonts have no Syriac letters, and Windows and Android tablets have no SF fonts: without them, Syriac shows
+  as empty boxes and Arabic falls back to a random font (section 4).
+- Smoothing: `-webkit-font-smoothing: antialiased;` and `-moz-osx-font-smoothing: grayscale;`.
+- Headings and numbers (totals, counters, timers): weight `600`, letter-spacing `-0.02em`, `tabular-nums` (digits keep
+  their width, so a running timer does not jiggle), color `--text-primary`.
+- Buttons, navigation items and labels: weight `500`.
+- Body text: weight `400`, line-height `1.55`.
 
-Brand idea: "Midnight Sapphire & Champagne" (quiet luxury). Warm stone surfaces, deep ink text, sapphire as the signature color, champagne gold as a rare accent, petrol (a blue-leaning teal) as the secondary. Use sapphire for primary actions only, so it stays special. Use gold sparingly (thin borders, small icons, one highlight per screen).
+### Theme tokens
+Every color is a CSS variable token; components never use a raw hex value. Each theme fills every token below; the
+names are fixed by the `Theme` type in `shared/ui/` (CLAUDE.md section 6, Themes).
+| Token | Use |
+|---|---|
+| `--bg-canvas` | the main background (page area) |
+| `--bg-surface` | the sidebar and secondary areas |
+| `--bg-card` | elevated cards, modals, sheets |
+| `--border-hairline` | the `1px` lines around cards, sidebar, dividers (decoration only) |
+| `--border-input` | the border of input fields: at least 3:1 on canvas, surface and card (WCAG 1.4.11) |
+| `--text-primary` | main text, headings, numbers |
+| `--text-secondary` | secondary text |
+| `--text-muted` | captions, hints, timestamps |
+| `--accent-primary` | main buttons, active states, focus ring, links (as a fill) |
+| `--accent-primary-hover` | main button on hover or press |
+| `--accent-primary-tint` | soft background of a primary pill, the monogram badge, a selected row |
+| `--accent-primary-text` | the primary accent when it is text (links, pill text) |
+| `--on-accent-primary` | text on a main button |
+| `--accent-secondary` / `-tint` / `-text` | success, "done", "paid" (green) |
+| `--accent-highlight` / `-tint` / `-text` | warning, "waiting", attention (orange) |
+| `--danger` / `-tint` / `-text` | delete, cancel, errors, "out of stock" (red): the dot and the outline |
+| `--danger-solid` / `--on-danger` | the delete button and its text |
+| `--glow` | the light of the modal animation (section 5) |
+Why a separate `-text` and `on-` token for each accent: an accent bright enough to look good as a fill is often too
+faint as text. Example: white on Amber's orange button measures 2.4:1, and a waiter cannot read "Pay" in a bright room.
 
-### Light mode (porcelain, sapphire and champagne)
-| Token | Hex | Use |
-|---|---|---|
-| `--bg` | #FAF8F4 | App background (warm porcelain) |
-| `--surface` | #FFFFFF | Cards, modals |
-| `--surface-2` | #F1EDE5 | Panels, table stripes, inputs |
-| `--border` | #E0D9CC | Dividers and decorative outlines. Not for input fields: use `--input-border`. |
-| `--input-border` | #8E887E | Input field outlines. Must reach 3:1 on every surface (see the contrast list below). |
-| `--text` | #14181F | Main text (deep ink) |
-| `--text-muted` | #596070 | Secondary text |
-| `--primary` | #2C3E8F | Main buttons, active states (sapphire) |
-| `--on-primary` | #FFFFFF | Text on primary |
-| `--primary-hover` | #223174 | Primary hover or pressed |
-| `--accent-gold` | #B08D4A | Decorative only: borders, icons (not for text) |
-| `--accent-gold-text` | #7C5E1F | Gold when used as text |
-| `--secondary` | #0E6978 | Deep petrol (blue-leaning teal) for secondary actions and info |
-| `--success` | #1F7A4D | Success |
-| `--warning` | #964D09 | Warning (burnt orange, never gold-amber: see the status colors note below) |
-| `--danger` | #B3261E | Danger and delete |
-| `--glow` | #8C9BFF | Light-point and modal glow |
+### The three themes
+Each theme is one file in each app's `themes/` folder (CLAUDE.md section 6). Values are the owner's palette; the
+`-text`, `on-`, `--border-input`, `--text-muted` (Light, Amber) and danger values were added or adjusted so every pair
+passes WCAG AA (measured 2026-11-26).
 
-### Dark mode (ink, periwinkle-sapphire and champagne)
-| Token | Hex | Use |
-|---|---|---|
-| `--bg` | #0B0D12 | App background (ink black) |
-| `--surface` | #14171F | Cards, modals |
-| `--surface-2` | #1C202B | Raised panels, inputs |
-| `--border` | #2B3040 | Dividers and decorative outlines. Not for input fields: use `--input-border`. |
-| `--input-border` | #666A76 | Input field outlines. Must reach 3:1 on every surface (see the contrast list below). |
-| `--text` | #F2EFE8 | Main text (soft warm white) |
-| `--text-muted` | #9BA1B0 | Secondary text |
-| `--primary` | #8FA2FF | Main buttons, active states (soft sapphire glow) |
-| `--on-primary` | #0B1030 | Text on primary |
-| `--primary-hover` | #A9B8FF | Primary hover or pressed |
-| `--accent-gold` | #D9B76E | Decorative gold: borders, icons |
-| `--accent-gold-text` | #D9B76E | Gold when used as text (same value as `--accent-gold`; bright enough on dark) |
-| `--secondary` | #67CFE3 | Light petrol (blue-leaning teal) for secondary actions and info |
-| `--success` | #5BD596 | Success |
-| `--warning` | #FBA355 | Warning (soft orange, never gold-amber: see the status colors note below) |
-| `--danger` | #FF7A72 | Danger and delete |
-| `--glow` | #A9B8FF | Light-point and modal glow |
+**MacBook Light** (`macbook-light`, scheme light, the default)
+| Token | Value |
+|---|---|
+| `--bg-canvas` / `--bg-surface` / `--bg-card` | `#F5F5F7` / `#EBEBEF` / `#FFFFFF` |
+| `--border-hairline` / `--border-input` | `#DCDCE0` / `#848492` |
+| `--text-primary` / `--text-secondary` / `--text-muted` | `#1D1D1F` / `#515154` / `#68686D` |
+| `--accent-primary` / `-hover` / `-tint` / `-text` / `--on-accent-primary` | `#0071E3` / `#005BB5` / `#E8F2FC` / `#0067CE` / `#FFFFFF` |
+| `--accent-secondary` / `-tint` / `-text` | `#28CD41` / `#E6F8E9` / `#187926` |
+| `--accent-highlight` / `-tint` / `-text` | `#FF9F0A` / `#FFF4E5` / `#965B00` |
+| `--danger` / `-tint` / `-text` / `--danger-solid` / `--on-danger` | `#FF3B30` / `#FDECEA` / `#D30B00` / `#D30B00` / `#FFFFFF` |
+| `--glow` | `#0071E3` |
 
-Contrast must meet WCAG AA. I verified these pairs:
-- Light: text on bg 16.8:1, muted on bg 5.9:1, on-primary on primary 9.6:1, primary on bg 9.0:1, secondary on surface 6.3:1, success 5.3:1, warning 6.3:1, danger 6.5:1, gold-text 6.0:1.
-- Dark: text on bg 16.9:1, muted on bg 7.5:1, on-primary on primary 7.8:1, primary on bg 8.1:1, secondary 9.9:1, success 9.7:1, warning 8.9:1, danger 7.1:1, gold and gold-text 9.3:1.
-- Input outlines (`--input-border`) are non-text, so they need 3:1 on every surface they touch (WCAG 1.4.11). Light: on bg 3.31:1, on surface 3.52:1, on surface-2 3.01:1. Dark: on bg 3.60:1, on surface 3.32:1, on surface-2 3.01:1.
-  - Why: `--border` measured only 1.2 to 1.5:1 on these surfaces, so a field's edge fades into the card. Example: a text field on a sunlit kitchen tablet looks like a plain label, and staff tap past it.
-  - `--border` is for dividers and decorative outlines, so it has no 3:1 requirement.
-- Status colors: they must also look different from each other at a glance, not only be readable. Measured as color difference (CIEDE2000; bigger is easier to tell apart):
-  - Warning is orange, never gold-amber, so it cannot be mistaken for the champagne accent. Warning vs gold: light 13.1 (gold-text), dark 14.1. The earlier amber warning scored 5.8 and 6.9: almost the same color as the gold.
-  - Secondary is petrol, never green-teal, so it cannot be mistaken for success. Secondary vs success: light 24.2, dark 27.0. The earlier teal scored 16.8 and 14.4.
-  - Why: staff read a status in a split second, often from across the counter on a cheap tablet. Example: with the earlier colors, a gold "VIP" label next to an amber "Waiting 12 min" badge looked like two warnings, so staff learn to ignore amber; and a teal "Preparing" badge looked like a green "Done" one.
-  - Cost: warning is now closer to danger (light 16.6, dark 22.4; they were 25.7 and 34.6). They are still clearly apart.
-- If you change any color, re-check its contrast and the status color differences above, and tell me.
+**MacBook Space Gray** (`macbook-space-gray`, scheme dark, the default dark theme)
+| Token | Value |
+|---|---|
+| `--bg-canvas` / `--bg-surface` / `--bg-card` | `#1E1E20` / `#262629` / `#303034` |
+| `--border-hairline` / `--border-input` | `#444449` / `#7B7B84` |
+| `--text-primary` / `--text-secondary` / `--text-muted` | `#F5F5F7` / `#C7C7CC` / `#99999F` |
+| `--accent-primary` / `-hover` / `-tint` / `-text` / `--on-accent-primary` | `#2997FF` / `#52ACFF` / `#1B2D40` / `#359DFF` / `#0B1220` |
+| `--accent-secondary` / `-tint` / `-text` | `#32D74B` / `#1B3620` / `#32D74B` |
+| `--accent-highlight` / `-tint` / `-text` | `#FF9F0A` / `#3B2C16` / `#FF9F0A` |
+| `--danger` / `-tint` / `-text` / `--danger-solid` / `--on-danger` | `#FF453A` / `#3D1F1D` / `#FF675E` / `#FF453A` / `#0B1220` |
+| `--glow` | `#2997FF` |
 
-Visual style:
-- Soft, layered, low-opacity shadows in light mode. In dark mode, subtle 1px inner borders and faint sapphire glows instead of heavy shadows.
-- Gradients bring the screens to life, only where they cannot hurt reading or speed. The percentage is how strongly the color is mixed into what is under it.
-  - App background: a sapphire glow from the top start corner and a champagne glow from the bottom end corner (the corners mirror in RTL). Light: sapphire 16%, champagne 20%. Dark: sapphire 18%, champagne 12%. It sits on one fixed layer behind the content, so scrolling never redraws it.
-  - Page headers: a soft wash from sapphire to petrol. Light: 10% to 8%. Dark: 12% to 10%.
-  - The selected item (a table, a room, a menu item): a sapphire wash fading toward its far corner. Light: 16% to 4%. Dark: 20% to 6%.
-  - Summary cards: a thin top bar from `--primary` to `--secondary`. The card itself stays solid.
-  - Primary buttons: light from `--primary` to `--primary-hover`, dark from `--primary-hover` to `--primary`. Both ends keep `--on-primary` above 7:1.
-  - Login, sign-up, the product pages, empty screens and the customer app's business header: the app background glow at double strength (light: sapphire 32%, champagne 40%; dark: sapphire 36%, champagne 24%). Only main text (`--text`) sits directly on it; grey text goes on a solid card. Why: grey text on the double glow measures 3.4:1 (light) and 3.7:1 (dark) and fails.
-  - Charts: the area under a line fades from the line's color at 24% to nothing.
-  - Loading placeholders: the shimmer from section 6, a soft band moved with `transform` only, never by animating the gradient itself.
-- These stay solid, never a gradient:
-  - Tables, order lists, kitchen tickets, forms and receipts. Why: staff read them all shift, and a gradient makes text easier to read at one end than at the other. Example: the same price is harder to read at the dark end of a tinted row.
-  - Status badges, alerts and toasts. Why: their colors are chosen to look different at a glance (the status colors note above). Example: a warning badge fading toward gold looks like the champagne accent again.
-  - Anything that moves across the whole screen. Why: redrawing a full-screen gradient on every frame drops below 60fps on cheap tablets. Example: an animated background makes order entry stutter on a low-end Android tablet.
-- Text on a gradient must pass AA (4.5:1) at the gradient's strongest point, not only at its light end. Why: the strongest point is where text is hardest to read. Example: grey text (`--text-muted`) on a 20% sapphire wash in light mode measures 4.2:1 and fails, and the dark selected item fails at 24% (4.4:1 on a card). The strengths above are the highest that pass with a margin (light grey text on the 16% glow: 4.5:1; dark grey text on the 20% selected item: 4.8:1).
-- Gradients are built only from the theme's color tokens at the strengths above, defined once in `shared/ui/`, and pages use them only through their CSS variables: never a page-made gradient, never a raw color. Why: every theme then gets its gradients automatically, and the theme contrast build check (CLAUDE.md section 6) tests them. Example: a gradient hand-written with the sapphire hex in one page would stay sapphire after the user switches to another theme.
-- The champagne glow in the background is not the screen's one gold highlight.
-- Rounded corners (12-20px), generous spacing, one consistent radius scale.
-- Order status colors always come from the tokens (success, warning, danger, secondary). Never rely on color alone. Add an icon or label too.
-- Keep data areas calm and solid (the "stay solid" list above). Color appears only on actions, status, the gradients above and one gold highlight per screen.
+**MacBook Amber** (`macbook-amber`, scheme light: off-white with a warm orange accent)
+| Token | Value |
+|---|---|
+| `--bg-canvas` / `--bg-surface` / `--bg-card` | `#FAFAF7` / `#F3F1EC` / `#FFFFFF` |
+| `--border-hairline` / `--border-input` | `#E8E4DA` / `#98875E` |
+| `--text-primary` / `--text-secondary` / `--text-muted` | `#2C2825` / `#635D57` / `#716C65` |
+| `--accent-primary` / `-hover` / `-tint` / `-text` / `--on-accent-primary` | `#FF8500` / `#E07300` / `#FFF4E5` / `#A75700` / `#2C2825` |
+| `--accent-secondary` / `-tint` / `-text` | `#2E8B57` / `#E8F4EE` / `#297B4D` |
+| `--accent-highlight` / `-tint` / `-text` | `#D97706` / `#FEF3C7` / `#A45A05` |
+| `--danger` / `-tint` / `-text` / `--danger-solid` / `--on-danger` | `#E5484D` / `#FDECEC` / `#D31E24` / `#D31E24` / `#FFFFFF` |
+| `--glow` | `#FF8500` |
 
-## 2. Responsive, platform-specific design
-- Three layout classes: large (desktop), tablet, phone.
-- Each class is designed as if it were a standalone native app. Do not just scale one layout down.
-  - Phone: bottom navigation, single column, thumb-reachable actions, full-screen sheets, 48px minimum touch targets.
-  - Tablet: side rail and split view (list plus detail), touch-first, works in landscape and portrait.
-  - Large: sidebar, multi-pane layouts, dense tables, keyboard shortcuts and hover states.
-- Use one mechanism (a `useLayoutClass()` hook plus layout components). Pages contain no breakpoint logic.
+Contrast (measured 2026-11-26; every text pair on canvas, surface, card and its own tint):
+- Main text 12.1 to 16.8:1; secondary 5.8 to 7.8:1; muted at least 4.6:1; every `-text` at least 4.6:1; text on a main
+  button: Light 4.7, Space Gray 6.2, Amber 4.6; text on the delete button: Light 5.5, Amber 5.3, Space Gray (dark text)
+  above 5; input borders at least 3.1:1.
+- What failed before the fixes: white on Amber's orange button 2.4:1 and on Space Gray's blue 3.0:1; Amber's orange,
+  grey and green text 2.4, 3.0 and 4.3:1; Light's grey, green and orange text 3.3, 2.1 and 2.1:1; every input border
+  about 1.3:1, so a field looked like plain background.
+- In Amber the main accent and the warning are both orange: a warning never relies on color alone; it always has its
+  icon and its word ("Waiting"), as every status does.
+- If you change any color, re-check its contrast and tell me. The build check (CLAUDE.md section 6) refuses a theme
+  below AA.
+
+### Theme switching
+- The theme is set with `data-theme="<theme id>"` on the page root; every color comes from that theme's variables.
+- Colors change smoothly: `transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;` on
+  the elements, so switching feels effortless, with no white flash.
+- "Automatic" follows the device: the app's default light theme by day, its default dark theme when the device is
+  in dark mode (CLAUDE.md section 6).
+
+## 2. Layout: the MacBook shell on every screen size
+- Three layout classes: large (desktop), tablet, phone. One mechanism (a `useLayoutClass()` hook plus layout
+  components); pages contain no breakpoint logic.
+- **Large (desktop): the two-column MacBook shell.**
+  - Left sidebar, `288px` wide (inline-start, so it moves to the right in RTL), background `--bg-surface`, a `1px`
+    `--border-hairline` on its inner edge. It holds:
+    - a typographic monogram badge: `36px`, radius `12px`, background `--accent-primary-tint`, the business's
+      initials in `--accent-primary-text`;
+    - the navigation links: radius `12px`, weight `500`; the active link has `--bg-card` and a `1px` hairline border;
+    - at the bottom, the **Appearance** card: one stacked button per theme of the app, each with an `8px` dot in that
+      theme's accent color, plus "Automatic".
+  - Main canvas: the rest of the width, `--bg-canvas`, padding `40px`.
+  - Reading pages (settings, reports, help, the product website) center their content at most `896px` wide.
+    Working pages (floor, bill, kitchen, tables of stock or orders) use the full width. Why: a floor of 30 tables or
+    a kitchen board squeezed into 896px wastes most of a big screen.
+  - Dense tables, hover states and keyboard shortcuts.
+- **Tablet:** the same shell. In landscape the sidebar stays; in portrait it narrows to its icons and badges, and
+  opens over the page when tapped. Split views (list plus detail) sit in the main canvas. Padding `32px`. Touch-first.
+- **Phone:** a top bar instead of the sidebar: the monogram badge, the page title, and a menu button that opens the
+  navigation and the Appearance card as a full-screen sheet. Padding `20px`. One column, full-screen sheets, touch
+  targets at least `48px`. The page's main actions ("Send", "Pay", "Add") sit in a bar at the bottom, within thumb
+  reach. Why both: the top bar keeps the MacBook look; a waiter holding the phone in one hand still reaches "Send"
+  with the thumb.
 
 ## 3. Shared component system
-- One shared library used by every page: Button, IconButton, Input, Select, Table, Card, Modal, Sheet, Toast, Tabs, Badge, EmptyState, HelpButton, Tooltip, and others as needed.
-- No page styles its own buttons, inputs or modals.
+- One shared library used by every page: Button, IconButton, Input, Select, Table, Card, Modal, Sheet, Toast, Tabs,
+  Badge, Pill, StatusDot, MonogramBadge, EmptyState, HelpButton, Tooltip, AppShell (the sidebar or top bar), and
+  others as needed. No page styles its own buttons, inputs or modals.
+- **Cards:** `border-radius: 14px`, `background: var(--bg-card)`, `border: 1px solid var(--border-hairline)`. Never a
+  shadow.
+- **Primary button:** `background: var(--accent-primary)`, text `--on-accent-primary`, radius `12px`, weight `500`;
+  hover `--accent-primary-hover`.
+- **Delete / cancel button:** `background: var(--danger-solid)`, text `--on-danger`, same shape.
+- **Subtle buttons and inputs:** `background: var(--bg-canvas)`, `border: 1px solid` (inputs: `--border-input`;
+  subtle buttons: `--border-hairline`), radius `12px`.
+- **Status pills:** small, fully rounded (or radius `6px`), the accent's `-text` color on its `-tint` background, with
+  the status word and its icon or dot. Never color alone.
+- **Status dots:** `8px` to `10px` circles in the accent color, always next to a word.
+- **Icons:** minimal line icons, `1.8px` stroke, one set for the whole app.
 - Document each component's props and states (default, hover, focus, disabled, loading, error).
 - The library is presentational: props and callbacks only.
 
@@ -120,7 +175,7 @@ Visual style:
 - Arabic, Syriac and Kurdish Sorani are RTL. English is LTR.
 - Use CSS logical properties (`margin-inline-start`, never `margin-left`) so layouts mirror automatically.
 - Mirror directional icons, navigation and animations in RTL.
-- Fonts: use fonts that cover each script (for example Noto Sans Arabic and Noto Sans Syriac), and verify that each renders correctly.
+- Fonts: the font stack of section 1 ends with Noto Sans Arabic and Noto Sans Syriac, which cover each script; verify that each renders correctly on an iPad, an Android tablet and Windows.
 - All text lives in translation files, with no hardcoded strings. Show how to add a fifth language.
 - Format numbers, dates and currency by locale. Handle mixed RTL/LTR text such as product names and prices correctly.
 - Language can be switched at runtime without a reload.
@@ -129,9 +184,9 @@ Visual style:
 Every modal, sheet and sub-modal uses one shared `Modal` component with this sequence.
 
 **Opening (about 520ms total):**
-1. 0-120ms, spark: a tiny point of light (6px, color `--glow`) appears at the trigger's position, or at the screen center if there is none. It fades in with a soft radial glow, and the backdrop dims and blurs slightly (opacity 0 to 0.55, blur 0 to 6px).
+1. 0-120ms, spark: a tiny point of light (6px, color `--glow`, the theme's accent) appears at the trigger's position, or at the screen center if there is none. It fades in with a soft radial glow, and the backdrop dims and blurs slightly (opacity 0 to 0.55, blur 0 to 6px).
 2. 120-260ms, stretch: the point stretches into a thin horizontal line of light, like a scanner beam, and brightens.
-3. 260-520ms, bloom: the line expands vertically into the full modal rectangle (scale and clip-path from the line to the full shape). The blur sharpens from 8px to 0, and the glow fades from a bright outline to a subtle border.
+3. 260-520ms, bloom: the line expands vertically into the full modal rectangle (scale and clip-path from the line to the full shape). The blur sharpens from 8px to 0, and the glow fades from a bright outline to the card's `1px` hairline border. Once open, the modal is a plain card with no shadow (section 1).
 4. After the shape forms (+80ms): the header, content and buttons fade in and slide up 8px, staggered by 40ms each.
 
 **Closing (about 300ms):** play the sequence in reverse, faster. The content fades out first, then the shape collapses to a line, then to a point, and the point fades. The backdrop clears at the end.
@@ -165,21 +220,21 @@ Define all motion in one file (`motion.ts` plus CSS variables). Nothing may use 
 - `--ease-spring`: a light spring (stiffness about 260, damping about 26), used sparingly for toggles and badges.
 
 **How each part of the app moves:**
-- **Buttons:** on hover, a gentle lift (translateY -1px) and a soft sapphire glow (`--glow`) that fades in. On press, they scale to 0.97 in 90ms. While loading, a small spinner replaces the label without changing the button's size, so the layout doesn't jump.
-- **Inputs:** the resting border is `--input-border`, so the field edge stays visible (3:1, see section 1). On focus, the border color blends from `--input-border` to `--primary` and a soft ring expands outward. The label floats up smoothly.
+- **Buttons:** on hover, the color moves to its hover token; no lift, no glow (section 1: no shadows). On press, they scale to 0.97 in 90ms. While loading, a small spinner replaces the label without changing the button's size, so the layout doesn't jump.
+- **Inputs:** the resting border is `--border-input`, so the field edge stays visible (3:1, see section 1). On focus, the border color blends from `--border-input` to `--accent-primary` and a `2px` ring in `--accent-primary-tint` expands outward. The label floats up smoothly.
 - **Page changes:** the outgoing page fades and moves 12px away, then the new page fades in and moves in from 12px, with a 50ms overlap so there is no blank flash. Direction follows RTL or LTR. The navigation indicator (the active-tab highlight) slides between items instead of jumping.
-- **Lists and tables:** new rows slide in and fade, with a brief highlight pulse in `--glow`. Removed rows fade, collapse in height, and the rows below slide up to fill the gap. When data reorders, rows move to their new positions (a layout animation). When many rows load at once, stagger them by 20ms, capped at 10 items.
-- **Order status changes:** the badge changes color with a smooth cross-fade, and a short pulse draws the eye. New orders arriving through realtime get a subtle entry glow that fades after 2 seconds.
+- **Lists and tables:** new rows slide in and fade, with a brief highlight in `--accent-primary-tint` that fades out. Removed rows fade, collapse in height, and the rows below slide up to fill the gap. When data reorders, rows move to their new positions (a layout animation). When many rows load at once, stagger them by 20ms, capped at 10 items.
+- **Order status changes:** the badge changes color with a smooth cross-fade, and a short pulse draws the eye. New orders arriving through realtime get a `--accent-primary-tint` background that fades after 2 seconds.
 - **Numbers and totals:** values count up or down smoothly over 300ms, using tabular numerals so the digits don't jitter.
 - **Toasts:** they slide in from the edge (top on large screens, bottom on phones), pause, and slide out. A progress line shows the time remaining.
-- **Theme switching:** colors cross-fade over 300ms across the whole app (transition on the color tokens). There is no white flash and no layout shift.
+- **Theme switching:** colors change over 0.25s across the whole app (section 1, Theme switching). There is no white flash and no layout shift.
 - **Language switching:** text cross-fades over 200ms, and the layout mirrors smoothly between LTR and RTL without a full-screen flash.
-- **Skeletons and loading:** shimmer placeholders with the same shape as the final content, which cross-fade into the real content. Never show a blank screen.
-- **Help button (?):** it has a subtle breathing glow on first visit to a page, and stops once the user has opened it.
+- **Skeletons and loading:** solid placeholders in `--bg-surface` with the same shape as the final content, gently pulsing in opacity (no gradient band, section 1), which cross-fade into the real content. Never show a blank screen.
+- **Help button (?):** on first visit to a page its background gently pulses in `--accent-primary-tint`, and stops once the user has opened it.
 
 **Performance and comfort rules:**
 - Animate only `transform` and `opacity` wherever possible. Do not animate `width`, `height`, `top` or `left`. Use layout animation helpers instead.
-- Stay at 60fps on low-end tablets. If frames drop, automatically switch to a "lite" mode with fewer blurs and glows.
+- Stay at 60fps on low-end tablets. If frames drop, automatically switch to a "lite" mode without the modal's blur and light.
 - Keep animations interruptible. If the user taps during a transition, it responds immediately and never queues up.
 - Respect `prefers-reduced-motion`. Replace movement, scale, blur and glow with simple 120ms fades, and remove the count-up and stagger effects.
 - Never animate during order entry in a way that delays a tap. Visual feedback appears within 100ms.
@@ -198,19 +253,19 @@ Goal: anyone can use the app with no training.
 
 ## 8. Separation of UI and logic
 - Pages and components are presentational. Data and actions come from custom hooks (for example `useOrders()`) that call `Db`.
-- Folders (DECIDED, see CLAUDE.md section 1): there are two separate apps, `apps/staff/` and `apps/customer/`. Each page's logic, views, styles, help and translations live inside that page's own folder in its app's `app/` folder, in separate files. Only shared components (layouts, theme, motion) go in `shared/ui/`, used by both apps. There is no `/features` folder. Views never import services, and logic files never contain JSX or styles.
+- Folders (DECIDED, see CLAUDE.md section 1): three separate apps, `apps/staff/`, `apps/customer/` and `apps/website/`. Each page's logic, views, styles, help and translations live inside that page's own folder in its app's `app/` folder, in separate files. Each app keeps its themes in its own `themes/` folder (CLAUDE.md section 6). Only shared components (layouts, the `Theme` type, motion) go in `shared/ui/`, used by every app. There is no `/features` folder. Views never import services, and logic files never contain JSX or styles.
 - Explain how to change the design (colors, layout, animation) without touching logic, and the reverse.
 - Provide a way to test UI in isolation with a mock `Db` and Storybook (or an equivalent).
 
 ## 9. Accessibility and performance
-- Keyboard navigation and visible focus rings (use `--primary`) on all controls.
+- Keyboard navigation and visible focus rings (use `--accent-primary`) on all controls.
 - Proper ARIA roles for modals, tabs, tables and toasts.
 - The app must run well on low-RAM tablets. Avoid heavy libraries, lazy-load pages, and keep animations on the GPU.
 
 # Deliverables, in order
 1. Clarifying questions (wait for my answers).
 2. Folder structure and architecture explanation.
-3. Design tokens (light and dark, using exactly the colors above) and motion tokens.
+3. Design tokens (the three themes, using exactly the colors above) and motion tokens.
 4. The i18n setup with RTL handling.
 5. The shared `Modal` (light-point animation), `HelpModal`, `HelpButton` and layout components.
 6. A motion demo page showing every animation from section 6, so I can review them.
