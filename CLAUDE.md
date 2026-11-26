@@ -125,20 +125,32 @@ ask the owner before using it.
 
 ## 1. Folder structure
 
-There are **two separate apps**, both Next.js PWAs, that share one design and one set of services:
-- `apps/staff/` — for the owner and staff (orders, tables, inventory, printers, reports, …).
-- `apps/customer/` — for customers (browse, order, track their order). Talks only to the cloud.
+The repo is grouped by **where each part runs** (owner's decision, 2026-11-26):
+
+| Group | Folder | What it is |
+|---|---|---|
+| 1. In the browser | `apps/staff/` | the staff + owner app (orders, tables, inventory, printers, reports, …), a Next.js PWA |
+| | `apps/customer/` | the customer app (browse, order, track their order), a Next.js PWA; talks only to the cloud |
+| | `apps/website/` | the product website `fasolya.com`: plain pages, no login, no database |
+| 2. On the shop's computer | `shop-pc/server/` | the local server program (section 2, Local server jobs) |
+| | `shop-pc/installer/` | builds the one-file installer per system (section 2, Installation and pairing) |
+| 3. On the internet | `cloud/functions/` | the cloud functions on Supabase: login signing, Stripe, push, the customer API, DNS records |
+| 4. Used by several | `shared/` | design, components, themes, translations and services used by more than one of the above |
+| 5. The database | `sql/`, `sql_test/` | the database source of truth and its tests (section 4) |
+| 6. For us | `docs/`, `scripts/`, `.github/` | documentation, the repo check, the release workflow |
+
 - The staff app is built as plain files and the customer app runs as a server on the cloud
   (section 2, How each app is served).
 
-Why separate: customers must never download or see staff code and screens, and each app can be
-changed and deployed without risking the other.
+Why separate apps: customers must never download or see staff code and screens, and each app can be
+changed and deployed without risking the others. Why grouped by where it runs: open one group and you
+see everything that runs in one place; a change for the shop PC never hides among the web apps.
 
 **Web addresses:**
 
 | Address | What it is |
 |---|---|
-| `https://fasolya.com` | Product website only (not one of the two apps). It links to each business type's address; nobody signs up here. |
+| `https://fasolya.com` | Product website only (`apps/website/`, not one of the two PWAs). It links to each business type's address; nobody signs up here. |
 | `https://<type>.fasolya.com` — `restaurant.`, `hotel.`, `clinic.`, `retailer.fasolya.com` | The staff app (`apps/staff/`), for owners and staff, one address per business type. Logged out: that type's product page and sign-up. Logged in: that type's app. |
 | `https://business.fasolya.com` | Login door only: you log in and are sent to your type's address. For staff who do not know which address is theirs. |
 | `https://go.fasolya.com` | The customer app (`apps/customer/`), one app for every business: the customer's login page and the place to install it. Signed in: every business of every type, with search (name, type, city, near me) and pinned favourites first (sql/RULES.md: BUSINESS DIRECTORY RULE). |
@@ -181,7 +193,7 @@ changed and deployed without risking the other.
   page, so its customers could never reach the business.
 
 ```
-apps/
+apps/                        1. what people open in the browser
   staff/                     the staff + owner app
     app/                     Next.js routes. One folder per page.
       (shared)/              pages every business type uses
@@ -203,16 +215,24 @@ apps/
         (retailer)/shop/
     business-types/          restaurant.ts  hotel.ts  clinic.ts  retailer.ts
     services.container.ts
-shared/                      code used by BOTH apps (or by two or more pages)
+  website/                   the product website fasolya.com (plain pages: what Fasolya is, each type, price,
+                             links to <type>.fasolya.com and go.fasolya.com, privacy policy and terms, contact)
+shop-pc/                     2. what runs on the shop's computer
+  server/                    the local server program (Node.js, TypeScript)
+  installer/                 builds Setup.exe, the .deb and the .pkg
+cloud/                       3. what runs on the internet
+  functions/                 the Supabase Edge Functions (the Supabase CLI is pointed at this folder)
+shared/                      4. code used by two or more of the above (or by two or more pages)
   ui/                        shared presentational components, layout, motion
     themes/                  one file per color theme + index.ts that lists them (section 6, Themes)
   services/                  service interfaces + implementations + mocks (section 5)
-docs/                        documentation. Mirrors apps/ exactly (section 3)
-sql/                         database source of truth (section 4)
+sql/                         5. database source of truth (section 4)
   tables/  rpc/  triggers/  migrations/
 sql_test/                    database tests: attacks that must fail, two businesses with the same ids
+docs/                        6. documentation. Mirrors apps/ exactly (section 3)
 scripts/check-consistency.py the automatic repo check run before every commit (section 0)
 .githooks/pre-commit         runs that check (turn on once: git config core.hooksPath .githooks)
+.github/workflows/           the release workflow (section 2, Releases and updates)
 ```
 
 Inside each app's `app/` folder, every page looks like this:
@@ -231,8 +251,9 @@ app/
     <subpage>/               a sub page: same structure, nested inside its parent page
 ```
 
-- The two apps never import from each other. Anything both need goes in `shared/`.
-  Why: one app must never break because the other one changed.
+- The apps never import from each other, nor from `shop-pc/` or `cloud/`. Anything two of them need
+  goes in `shared/`.
+  Why: one app must never break because another one changed.
 
 - Every page is a folder. Every sub page is a folder inside its parent page's folder.
 - Everything that belongs to one page — its logic, views, styles, help and translations — lives
@@ -243,8 +264,8 @@ app/
 - One responsibility per file: logic, view, style, help and text are never mixed in one file.
   Why: changing logic must never break the UI or styles, and the reverse.
 - Shared things go in `shared/ui/` (Button, Modal, Table, HelpButton, …). A page never builds its
-  own button, input or modal. Use the shared ones so the design stays consistent across both apps.
-  Every modal, sheet and confirm dialog in both apps is the one shared `Modal`. If a page needs
+  own button, input or modal. Use the shared ones so the design stays consistent across all the apps.
+  Every modal, sheet and confirm dialog in every app is the one shared `Modal`. If a page needs
   something it cannot do, extend the shared `Modal` — never make a page-only copy.
 
 ## 2. Architecture
@@ -253,10 +274,10 @@ app/
 
 | Layer | Choice |
 |---|---|
-| Apps | Two Next.js + TypeScript PWAs: staff (`apps/staff/`) and customer (`apps/customer/`). The staff app is built as plain files (static export); the customer app runs as a Next.js server on the cloud only (see How each app is served) |
+| Apps | Two Next.js + TypeScript PWAs: staff (`apps/staff/`) and customer (`apps/customer/`), and the product website (`apps/website/`, plain Next.js pages). The staff app is built as plain files (static export); the customer app runs as a Next.js server on the cloud only (see How each app is served) |
 | Cloud | Supabase (Postgres, Auth, Realtime, RLS, Storage) |
 | Local database (hybrid only) | Native PostgreSQL, installed as an OS service. **No Docker.** Why: staff must install it easily on low-RAM machines. |
-| Local server | One Node.js (TypeScript) service, used in both modes |
+| Local server | One Node.js (TypeScript) service, used in both modes (`shop-pc/server/`) |
 | Local HTTPS | A real Let's Encrypt certificate for `<organization_slug>.local.fasolya.com`, with the name answered by the local server itself (see Local address and HTTPS) |
 
 Every table exists on both servers, on the cloud only, or on the local server only. The one list
@@ -372,15 +393,16 @@ owner row, and her sign-up fails.
 
 ### Deploying on Vercel (closed decision, owner 2026-11-25)
 
-- **One repo, two Vercel projects**, both connected to this same GitHub repo. Each builds only its
+- **One repo, three Vercel projects**, all connected to this same GitHub repo. Each builds only its
   own app folder (its Root Directory):
 
   | Vercel project | Root Directory | Domains |
   |---|---|---|
   | `fasolya-staff` | `apps/staff` | `restaurant.fasolya.com`, `hotel.fasolya.com`, `clinic.fasolya.com`, `retailer.fasolya.com`, `business.fasolya.com` |
   | `fasolya-customer` | `apps/customer` | `go.fasolya.com` |
+  | `fasolya-website` | `apps/website` | `fasolya.com`, `www.fasolya.com` (replaces today's Firebase site at the DNS switch) |
 
-  Why not two repos: both apps use the same database, `shared/` code and docs, and one change must
+  Why not several repos: the apps use the same database, `shared/` code and docs, and one change must
   update all of them in one commit (section 11). Example: a new error code added to a database
   function would reach the staff app's translations and be forgotten in a second repo's customer app.
 - **Shared code:** the repo uses workspaces (npm or pnpm), and each app imports `shared/` as a
@@ -612,7 +634,7 @@ owner row, and her sign-up fails.
 - **One GitHub Actions workflow makes every release, always in this order:**
   1. run the new migrations on the development database and pass `sql_test/` (DEVELOPMENT DATABASE RULE);
   2. run them on the production cloud database (SCHEMA DEPLOYMENT RULE: the cloud first);
-  3. only then publish the two apps to Vercel production; production is published only by this workflow, never by a
+  3. only then publish the apps (staff, customer, website) to Vercel production; production is published only by this workflow, never by a
      plain push (preview links still build on every push, against the development database);
   4. upload the shop PC package (the local server, the staff app's files and the migrations) to Supabase Storage under
      its version number, and add it to `releases.json` there: every version with its file name and checksum. Every
@@ -673,7 +695,7 @@ owner row, and her sign-up fails.
     PC on it goes back to the version before by itself (downloading it again from Storage). Business owners never
     choose versions. Why: an owner cannot tell which version is safe, and a shop alone on its own version is hard to
     help.
-  - The two apps on Vercel go back with Vercel's "Instant Rollback" to the deployment before.
+  - The apps on Vercel go back with Vercel's "Instant Rollback" to the deployment before.
 
 ### Local address and HTTPS (closed decision)
 
@@ -752,7 +774,7 @@ shows what the shared pages really need before the other types depend on them.
 
 ## 3. Documentation (docs/)
 
-- `docs/INDEX.md` is the map of both apps: every page, sub page, service, table, RPC and
+- `docs/INDEX.md` is the map of every app: every page, sub page, service, table, RPC and
   trigger, each with one line and a link. Every new thing is added to it in the same change.
 - `docs/` mirrors `apps/` folder for folder, route groups included:
   `apps/staff/app/(hotel)/rooms/` → `docs/staff/(hotel)/rooms/README.md`,

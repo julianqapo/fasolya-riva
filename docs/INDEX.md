@@ -1,6 +1,6 @@
 # Documentation index
 
-The map of both apps. Every page, sub page, shared component, service, table, RPC and trigger is
+The map of every app. Every page, sub page, shared component, service, table, RPC and trigger is
 listed here with one line and a link. Rules: see [CLAUDE.md](../CLAUDE.md) section 3.
 
 `docs/` mirrors `apps/` folder for folder, route groups included:
@@ -16,6 +16,11 @@ _None yet._ Add one line per page, under its group:
 
 _None yet._ Add one line per page, under its group:
 `- [Page name](customer/[slug]/(<group>)/<page>/README.md) — what it is for`
+
+## Website pages (`apps/website/`)
+
+_None yet._ The product website fasolya.com. Add one line per page:
+`- [Page name](website/<page>/README.md) — what it is for`
 
 ## Business types
 
