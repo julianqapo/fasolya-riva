@@ -55,3 +55,14 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   download it again from Storage.
 - **What it changes:** CLAUDE.md section 2 (Installation and pairing) and section 6 (the two PWA parts), the
   local server and the shared app shell. No database change.
+- **Also to settle with it (owner skipped for now, 2026-11-25):**
+  - Going back to an old release changes only the program and screens, never the database: a bug in a
+    database function (e.g. close_bill in 1.9) stays after going back to 1.8 and is fixed by a new migration.
+    Going back is safe only if a release never removes or renames a function input the previous release sends
+    (e.g. 1.9 renames send_order's p_note; a shop back on 1.8 can no longer send any order).
+  - When an update installs: restarting the shop PC during service stops printing and every tablet.
+  - Making sure a downloaded update is really ours: the shop PC runs it with full power over the shop's
+    database, so a changed file in Storage would reach every shop. Each release needs a signature the
+    shop PC checks, plus Windows and Apple code signing.
+  - The installer itself: a normal installer per system (no Electron), and how PostgreSQL's own major
+    version is upgraded.
