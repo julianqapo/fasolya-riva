@@ -1,0 +1,36 @@
+// shared/ui/boot.test.ts — the first-frame script and the breakpoints (CLAUDE.md section 6).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runInNewContext } from "node:vm";
+import { bootScript, STORAGE } from "./boot.ts";
+import { layoutClassFor } from "./layout-class.ts";
+import restaurant from "../../apps/staff/themes/restaurant/index.ts";
+
+function boot(stored: Record<string, string>, deviceDark: boolean) {
+  const attrs: Record<string, string> = {};
+  const html = { lang: "", dir: "", setAttribute(k: string, v: string) { attrs[k] = v; } };
+  runInNewContext(bootScript(restaurant), {
+    document: { documentElement: html },
+    localStorage: { getItem: (k: string) => stored[k] ?? null },
+    matchMedia: () => ({ matches: deviceDark }),
+    JSON,
+  });
+  return { theme: attrs["data-theme"], lang: html.lang, dir: html.dir };
+}
+
+test("nothing remembered: Automatic and Arabic, right to left", () => {
+  assert.deepEqual(boot({}, false), { theme: "macbook-light", lang: "ar", dir: "rtl" });
+  assert.equal(boot({}, true).theme, "macbook-space-gray");
+});
+test("the remembered theme and language are drawn first", () => {
+  assert.deepEqual(boot({ [STORAGE.appearance]: '{"theme":"macbook-amber"}', [STORAGE.language]: "en" }, true),
+    { theme: "macbook-amber", lang: "en", dir: "ltr" });
+});
+test("a removed theme, a broken memory or an unknown language fall back safely", () => {
+  assert.equal(boot({ [STORAGE.appearance]: '{"theme":"sapphire-champagne"}' }, false).theme, "macbook-light");
+  assert.equal(boot({ [STORAGE.appearance]: "{broken" }, false).theme, "macbook-light");
+  assert.equal(boot({ [STORAGE.language]: "fr" }, false).lang, "ar");
+});
+test("breakpoints: phone below 768, tablet below 1200, desktop from 1200", () => {
+  assert.deepEqual([375, 767, 768, 1199, 1200, 1920].map(layoutClassFor), ["phone", "phone", "tablet", "tablet", "desktop", "desktop"]);
+});

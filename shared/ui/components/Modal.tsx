@@ -1,0 +1,158 @@
+"use client";
+// shared/ui/components/Modal.tsx — every modal, sheet and confirm dialog in every app (CLAUDE.md section 1: never a
+// page-only copy). Opening: a point of light appears (at the button that opened it), stretches into a line, then
+// blooms into the card; the content fades in. Closing plays it back, faster. On phones it is a sheet from the bottom
+// edge. A modal opened from a modal sits on top; the one under it moves back. Escape, focus trap, scroll lock.
+// Reduced motion: a plain 120ms fade. (ui-instructions.txt section 5; timings from motion.ts.)
+import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, m, useIsPresent, useReducedMotion } from "motion/react";
+import { X } from "lucide-react";
+import { Icon } from "./Icon.tsx";
+import { modalStack } from "./modal-stack.ts";
+import { duration, easing } from "../motion.ts";
+import { useLayoutClass } from "../useLayoutClass.ts";
+import styles from "./Modal.module.css";
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  closeLabel: string;              // the translated "Close" (views pass t("close"))
+  origin?: DOMRect | null;         // the button that opened it: where the point of light appears
+  footer?: ReactNode;
+  children: ReactNode;
+};
+
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const s = (ms: number) => ms / 1000;
+
+export function Modal(props: Props) {
+  // the portal needs the browser's document; the static build draws nothing here
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
+  return mounted ? createPortal(<AnimatePresence>{props.open && <ModalLayer {...props} />}</AnimatePresence>, document.body) : null;
+}
+
+function ModalLayer({ onClose, title, closeLabel, origin, footer, children }: Props) {
+  const id = useId();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion() || (typeof document !== "undefined" && document.documentElement.hasAttribute("data-reduce-motion"));
+  const phone = useLayoutClass() === "phone";
+  const stack = useSyncExternalStore(modalStack.subscribe, modalStack.snapshot, modalStack.snapshot);
+  const covered = stack.includes(id) && stack[stack.length - 1] !== id;
+
+  // join the stack and lock the page's scroll; leave it the moment closing starts, not when the closing animation ends,
+  // so the next tap, Escape and scroll already reach the page or the modal underneath (a waiter taps again at once)
+  const present = useIsPresent();
+  const before = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    before.current = document.activeElement as HTMLElement | null;
+    modalStack.push(id);
+    document.body.style.overflow = "hidden";
+    cardRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus() ?? cardRef.current?.focus();
+  }, [id]);
+  useLayoutEffect(() => {
+    const leave = () => {
+      if (!modalStack.snapshot().includes(id)) return;
+      modalStack.remove(id);
+      if (modalStack.size() === 0) document.body.style.overflow = "";
+      before.current?.focus?.();
+    };
+    if (!present) leave();
+    return leave;
+  }, [id, present]);
+
+  // Escape closes only the top modal; Tab stays inside it
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!present || !modalStack.isTop(id)) return;
+      if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+      if (e.key !== "Tab" || !cardRef.current) return;
+      const items = [...cardRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      if (items.length === 0) return;
+      const [first, last] = [items[0], items[items.length - 1]];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [id, onClose, present]);
+
+  const open = s(duration.modal);
+  const close = 0.3;
+  const width = typeof window === "undefined" ? 560 : Math.min(560, window.innerWidth - 32);
+  const from = origin && typeof window !== "undefined"
+    ? { x: origin.left + origin.width / 2 - window.innerWidth / 2, y: origin.top + origin.height / 2 - window.innerHeight / 2 }
+    : { x: 0, y: 0 };
+
+  // reduced motion: everything is a short fade
+  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.12 } };
+
+  const card = (
+    <m.div
+      ref={cardRef} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}
+      className={[styles.card, phone && styles.sheet].filter(Boolean).join(" ")}
+      {...(reduce ? fade : phone ? {
+        initial: { y: "100%" }, animate: { y: 0, transition: { duration: s(duration.slow), ease: easing.out } },
+        exit: { y: "100%", transition: { duration: close, ease: easing.in } },
+      } : {
+        // 0-120ms nothing, 120-260ms still a line, 260-520ms the line blooms into the card
+        initial: { opacity: 0, scaleY: 0.012 },
+        animate: { opacity: [0, 0, 1, 1], scaleY: [0.012, 0.012, 0.012, 1],
+          transition: { duration: open, times: [0, 0.46, 0.5, 1], ease: easing.out } },
+        exit: { opacity: [1, 1, 0], scaleY: [1, 0.012, 0.012], transition: { duration: close, times: [0, 0.6, 1], ease: easing.in } },
+      })}
+      style={{ originY: 0.5 }}
+    >
+      {phone && !reduce && <m.div className={styles.sheetLine} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: s(duration.slow) }} />}
+      <m.div
+        style={{ display: "contents" }}
+        initial="hidden" animate="shown" exit="hidden"
+        variants={{ hidden: {}, shown: { transition: { delayChildren: reduce ? 0 : phone ? 0.12 : open + 0.08, staggerChildren: 0.04 } } }}
+      >
+        <Part reduce={reduce} className={styles.header}>
+          <h2 id={`${id}-title`} className={styles.title}>{title}</h2>
+          <button type="button" className={styles.close} onClick={onClose} aria-label={closeLabel}><Icon icon={X} /></button>
+        </Part>
+        <Part reduce={reduce} className={styles.body}>{children}</Part>
+        {footer && <Part reduce={reduce} className={styles.footer}>{footer}</Part>}
+      </m.div>
+    </m.div>
+  );
+
+  return (
+    <m.div
+      className={[styles.layer, phone && styles.sheetLayer].filter(Boolean).join(" ")}
+      style={present ? undefined : { pointerEvents: "none" }}
+      // a modal under another one moves back and dims a little
+      animate={{ scale: covered ? 0.96 : 1, opacity: covered ? 0.7 : 1 }}
+      transition={{ duration: s(duration.base), ease: easing.inOut }}
+    >
+      <m.div className={styles.backdrop} onClick={onClose} aria-hidden
+        initial={{ opacity: 0 }} animate={{ opacity: covered ? 0 : 0.7 }} exit={{ opacity: 0 }}
+        transition={{ duration: reduce ? 0.12 : s(duration.fast) }} />
+      {!reduce && !phone && (
+        <m.div className={styles.light} aria-hidden
+          initial={{ opacity: 0, x: from.x, y: from.y, scaleX: 1 }}
+          animate={{ opacity: [0, 1, 1, 0], x: [from.x, 0, 0, 0], y: [from.y, 0, 0, 0], scaleX: [1, 1, width / 6, width / 6],
+            transition: { duration: open, times: [0, 0.23, 0.5, 0.8], ease: easing.out } }}
+          exit={{ opacity: [0, 1, 0], scaleX: [width / 6, width / 6, 1], transition: { duration: close, times: [0, 0.6, 1] } }}
+        />
+      )}
+      {card}
+    </m.div>
+  );
+}
+
+/** One part of the modal (header, body, footer): fades in and rises 8px after the card has formed. */
+function Part({ reduce, className, children }: { reduce: boolean | null; className: string; children: ReactNode }) {
+  return (
+    <m.div className={className}
+      // leaving: the content fades out first and fast (0.1s), then the card collapses (ui-instructions.txt section 5)
+      variants={reduce ? { hidden: { opacity: 0, transition: { duration: 0.1 } }, shown: { opacity: 1 } }
+        : { hidden: { opacity: 0, y: 8, transition: { duration: 0.1, ease: easing.in } },
+            shown: { opacity: 1, y: 0, transition: { duration: s(duration.base), ease: easing.out } } }}>
+      {children}
+    </m.div>
+  );
+}

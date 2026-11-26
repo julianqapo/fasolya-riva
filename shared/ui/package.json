@@ -8,6 +8,20 @@
     "./theme-check": "./theme-check.ts",
     "./motion": "./motion.ts",
     "./i18n": "./i18n.ts",
-    "./base.css": "./base.css"
+    "./base.css": "./base.css",
+    "./boot": "./boot.ts",
+    "./layout-class": "./layout-class.ts",
+    "./useLayoutClass": "./useLayoutClass.ts",
+    "./appearance": "./appearance.tsx",
+    "./language": "./language.tsx",
+    "./help": "./help.ts",
+    "./components/*": "./components/*.tsx",
+    "./monogram": "./monogram.ts",
+    "./stored": "./stored.ts"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0",
+    "motion": "^14.14.0",
+    "lucide-react": "^1.80.0"
   }
 }

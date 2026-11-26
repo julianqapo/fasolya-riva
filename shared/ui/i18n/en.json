@@ -5,5 +5,10 @@
   "help": "Help",
   "close": "Close",
   "try_again": "Try again",
-  "place.restaurant": "Table"
+  "place.restaurant": "Table",
+  "help.can_do": "What you can do here",
+  "help.how": "How",
+  "help.cannot_do": "What you cannot do here",
+  "help.buttons": "Every button on this page",
+  "menu": "Menu"
 }

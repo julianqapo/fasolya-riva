@@ -9,8 +9,11 @@ Groups: `(shared)` for every business type, or `(restaurant)`, `(hotel)`, `(clin
 
 ## Staff app pages (`apps/staff/`)
 
-_None built yet._ Add one line per page, under its group, when it is built:
+Add one line per page, under its group, when it is built:
 `- [Page name](staff/(<group>)/<page>/README.md) — what it is for`
+
+Built:
+- [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
 
 **Planned: the restaurant (owner's list, 2026-11-26; the restaurant is built first, CLAUDE.md Build order).**
 Each line becomes a link to its README when the page is built.
@@ -64,6 +67,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 - [Themes](shared/ui/themes.md) — the Theme type, each app's themes/ folder, which theme is shown, the contrast check
 - [Motion tokens and base styles](shared/ui/motion.md) — every duration and easing, the font, page colors and the 0.25s theme change
 - [Languages and direction](shared/ui/i18n.md) — the four languages, right to left, the translate function with type words, money and dates, the key check
+- [Components and providers](shared/ui/components.md) — the MacBook shell, Appearance card, Modal (light opening, modals on top), Help button, Button, Icon, Monogram badge; appearance, language and screen-size providers
 
 ## Services (`shared/services/`)
 

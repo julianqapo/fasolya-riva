@@ -1,0 +1,48 @@
+"use client";
+// shared/ui/language.tsx — the user's language while the app runs: switching it at once (lang and dir on <html>, no
+// reload), and the t() function pages use, with the shared words and the business type (CLAUDE.md section 6).
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useStored } from "./stored.ts";
+import { applyLanguage, createTranslator, DEFAULT_LANGUAGE, LANGUAGES, type Dictionary, type Language } from "./i18n.ts";
+import { STORAGE } from "./boot.ts";
+import en from "./i18n/en.json" with { type: "json" };
+import ar from "./i18n/ar.json" with { type: "json" };
+import syr from "./i18n/syr.json" with { type: "json" };
+import ku from "./i18n/ku.json" with { type: "json" };
+
+const SHARED: Record<Language, Dictionary> = { en, ar, syr, ku };
+
+type LanguageValue = { language: Language; businessType?: string; setLanguage: (l: Language) => void };
+const LanguageContext = createContext<LanguageValue | null>(null);
+
+export function LanguageProvider({ businessType, onChoose, children }: {
+  businessType?: string; onChoose?: (l: Language) => void; children: ReactNode;
+}) {
+  const [stored, store] = useStored(STORAGE.language, DEFAULT_LANGUAGE);
+  const language: Language = stored in LANGUAGES ? (stored as Language) : DEFAULT_LANGUAGE;
+  // same as the theme: only once the remembered language is known (boot.ts drew it before the first frame)
+  const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  useEffect(() => { if (hydrated) applyLanguage(document.documentElement, language); }, [hydrated, language]);
+  const value = useMemo<LanguageValue>(() => ({
+    language, businessType,
+    setLanguage(l) {
+      store(l);
+      onChoose?.(l);
+    },
+  }), [language, businessType, onChoose, store]);
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+export function useLanguage(): LanguageValue {
+  const v = useContext(LanguageContext);
+  if (!v) throw new Error("useLanguage needs <LanguageProvider> around the app");
+  return v;
+}
+
+/** t() for one page: the page's own words (its i18n/ folder) first, then the shared words. */
+export function useT(page?: Record<Language, Dictionary>) {
+  const { language, businessType } = useLanguage();
+  return useMemo(() => createTranslator({ ...SHARED[language], ...(page?.[language] ?? {}) }, businessType,
+    (key) => { if (process.env.NODE_ENV !== "production") console.warn(`[i18n] missing "${key}" in ${language}`); }),
+  [language, businessType, page]);
+}

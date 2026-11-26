@@ -57,3 +57,13 @@ export function themesCss(list: ThemeList): string {
       TOKEN_NAMES.map((n) => `--${n}:${t.tokens[n]};`).join("") + "}")
     .join("\n");
 }
+
+/** The Appearance card's choice: "automatic" or a theme id. */
+export type AppearanceChoice = "automatic" | string;
+
+/** What the Staff / Customer row saves for a choice (sql/tables/staff.sql, customer.sql): a theme saves its id and its
+ *  scheme; "Automatic" (or an id this app does not have) saves no theme and color_mode 'system'. */
+export function savedFields(list: ThemeList, choice: AppearanceChoice): { theme_id: string | null; color_mode: ColorMode } {
+  const theme = list.themes.find((t) => t.id === choice);
+  return theme ? { theme_id: theme.id, color_mode: theme.scheme } : { theme_id: null, color_mode: "system" };
+}

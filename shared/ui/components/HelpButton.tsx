@@ -1,0 +1,76 @@
+"use client";
+// shared/ui/components/HelpButton.tsx — the "?" in the same place on every page's header (CLAUDE.md section 7). Tapped,
+// the icon turns, then the help modal opens from it: what the page is for, what you can and cannot do, how, and every
+// button; each button opens its own explanation on top (a sub-modal), with a red warning if it cannot be undone.
+import { useRef, useState } from "react";
+import { m } from "motion/react";
+import { CircleHelp, ChevronRight, ChevronLeft, TriangleAlert } from "lucide-react";
+import { Icon } from "./Icon.tsx";
+import { Modal } from "./Modal.tsx";
+import type { HelpEntry, PageHelp } from "../help.ts";
+import { duration, easing } from "../motion.ts";
+import styles from "./Help.module.css";
+
+type T = (key: string) => string;
+
+export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolean }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [turns, setTurns] = useState(0);
+  const [entry, setEntry] = useState<{ e: HelpEntry; from: DOMRect } | null>(null);
+  const Next = rtl ? ChevronLeft : ChevronRight;   // points the reading direction
+
+  return (
+    <>
+      <m.button ref={ref} type="button" className={styles.button} aria-label={t(help.title)} data-help="page-help"
+        animate={{ rotate: turns * 180 }} transition={{ duration: duration.base / 1000, ease: easing.out }}
+        onClick={() => { setTurns((n) => n + 1); setOpen(true); }}>
+        <Icon icon={CircleHelp} />
+      </m.button>
+
+      <Modal open={open} onClose={() => setOpen(false)} title={t(help.title)} closeLabel={t("close")}
+        origin={ref.current?.getBoundingClientRect()}>
+        <div className={styles.section}><p>{t(help.purpose)}</p></div>
+        <Section title={t("help.can_do")} items={help.canDo.map(t)} />
+        <Section title={t("help.how")} items={help.steps.map(t)} ordered />
+        <Section title={t("help.cannot_do")} items={help.cannotDo.map(t)} className={styles.cannot} />
+        <div className={styles.section}>
+          <h3>{t("help.buttons")}</h3>
+          <div className={styles.buttons}>
+            {help.buttons.map((b) => (
+              <button key={b.id} type="button" className={styles.entry}
+                onClick={(ev) => setEntry({ e: b, from: ev.currentTarget.getBoundingClientRect() })}>
+                <span>{t(b.title)}<small>{t(b.summary)}</small></span>
+                <Icon icon={Next} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={entry !== null} onClose={() => setEntry(null)} title={entry ? t(entry.e.title) : ""} closeLabel={t("close")}
+        origin={entry?.from}>
+        {entry && (
+          <>
+            <div className={styles.section}><p>{t(entry.e.summary)}</p></div>
+            <Section title={t("help.how")} items={entry.e.steps.map(t)} ordered />
+            {(entry.e.warnings ?? []).map((w) => (
+              <div key={w} className={styles.warning} role="note"><Icon icon={TriangleAlert} />{t(w)}</div>
+            ))}
+          </>
+        )}
+      </Modal>
+    </>
+  );
+}
+
+function Section({ title, items, ordered, className }: { title: string; items: string[]; ordered?: boolean; className?: string }) {
+  if (items.length === 0) return null;
+  const List = ordered ? "ol" : "ul";
+  return (
+    <div className={[styles.section, className].filter(Boolean).join(" ")}>
+      <h3>{title}</h3>
+      <List>{items.map((i) => <li key={i}>{i}</li>)}</List>
+    </div>
+  );
+}

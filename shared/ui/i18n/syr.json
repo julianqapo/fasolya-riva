@@ -5,5 +5,10 @@
   "help": "ܥܘܕܪܢܐ",
   "close": "ܐܚܘܕ",
   "try_again": "ܢܣܝ ܬܘܒ",
-  "place.restaurant": "ܦܬܘܪܐ"
+  "place.restaurant": "ܦܬܘܪܐ",
+  "help.can_do": "ܡܐ ܕܡܨܝܬ ܠܡܥܒܕ ܬܢܐ",
+  "help.how": "ܐܝܟܢܐ",
+  "help.cannot_do": "ܡܐ ܕܠܐ ܡܨܝܬ ܠܡܥܒܕ ܬܢܐ",
+  "help.buttons": "ܟܠ ܩܘܦܬܐ ܕܗܢܐ ܦܐܬܐ",
+  "menu": "ܚܘܫܒܢܐ"
 }

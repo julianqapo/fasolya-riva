@@ -1,0 +1,16 @@
+/* shared/ui/components/Help.module.css — the help button and help modal (ui-instructions.txt section 7). */
+.button { width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+  color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; }
+.button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.section { margin: 0 0 16px; }
+.section h3 { margin: 0 0 6px; font-size: 15px; }
+.section p, .section li { margin: 0; color: var(--text-secondary); }
+.section ul, .section ol { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+.cannot li { color: var(--text-muted); }
+.buttons { display: grid; gap: 8px; }
+.entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: start; width: 100%;
+  padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-canvas);
+  color: var(--text-primary); cursor: pointer; font-weight: 500; }
+.entry:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.entry small { display: block; color: var(--text-muted); font-weight: 400; }
+.warning { display: flex; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); margin-top: 12px; }

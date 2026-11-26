@@ -5,5 +5,10 @@
   "help": "یارمەتی",
   "close": "داخستن",
   "try_again": "دووبارە هەوڵ بدەرەوە",
-  "place.restaurant": "مێز"
+  "place.restaurant": "مێز",
+  "help.can_do": "ئەوەی لێرە دەتوانیت بیکەیت",
+  "help.how": "چۆنیەتی",
+  "help.cannot_do": "ئەوەی لێرە ناتوانیت بیکەیت",
+  "help.buttons": "هەموو دوگمەکانی ئەم پەڕەیە",
+  "menu": "لیست"
 }

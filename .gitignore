@@ -11,3 +11,6 @@ out/
 *.tsbuildinfo
 # macOS folder settings files
 .DS_Store
+
+# Made by Next.js on every build
+next-env.d.ts
