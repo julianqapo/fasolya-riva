@@ -63,6 +63,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 
 - [Themes](shared/ui/themes.md) — the Theme type, each app's themes/ folder, which theme is shown, the contrast check
 - [Motion tokens and base styles](shared/ui/motion.md) — every duration and easing, the font, page colors and the 0.25s theme change
+- [Languages and direction](shared/ui/i18n.md) — the four languages, right to left, the translate function with type words, money and dates, the key check
 
 ## Services (`shared/services/`)
 
