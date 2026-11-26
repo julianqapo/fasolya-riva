@@ -139,7 +139,7 @@ SELECT atk.allowed(:'omar', $$SELECT public.register_customer('Omar', 'omar')$$,
 SELECT is((SELECT email FROM public.customer WHERE id = '00000000-0000-4000-8000-0000000000e1'), (SELECT email FROM public.business WHERE id = 901),
   'L10 the customer account has the same email as the business');
 SELECT atk.allowed(:'omar', $$SELECT public.add_contact('07700000077')$$, 'L10 allowed: and acts as a customer (adds a phone)');
-SELECT atk.allowed(:'omar', $$SELECT public.set_my_theme('sapphire-champagne', 'dark')$$, 'L10 allowed: the same login still acts as the owner');
+SELECT atk.allowed(:'omar', $$SELECT public.set_my_theme('macbook-space-gray', 'dark')$$, 'L10 allowed: the same login still acts as the owner');
 SELECT atk.refused(atk.owner(901), $$SELECT public.register_customer('Boss', NULL)$$, 'NO_PERMISSION', 'L10 the owner''s POS login (no email) is never a customer');
 SELECT atk.refused(atk.staff(901, 5003), $$SELECT public.add_contact('07700000078')$$, 'NO_PERMISSION', 'L10 a staff POS login is never a customer');
 SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), $$SELECT public.register_customer('PC', NULL)$$, 'NO_PERMISSION',
@@ -165,7 +165,7 @@ SELECT is((SELECT count(*) FROM public.staff_push_subscription WHERE endpoint = 
 SELECT is(atk.val(:'omar', 'SELECT public.delete_customer_account()') ->> 'delete_login', 'false',
   'L10 the owner deletes the customer account: the cloud API is told to keep the login');
 SELECT ok((SELECT is_deleted AND email IS NULL FROM public.customer WHERE id = '00000000-0000-4000-8000-0000000000e1'), 'L10 the customer data is erased');
-SELECT atk.allowed(:'omar', $$SELECT public.set_my_theme('sapphire-champagne', 'light')$$, 'L10 allowed: the owner still works in the business app');
+SELECT atk.allowed(:'omar', $$SELECT public.set_my_theme('macbook-light', 'light')$$, 'L10 allowed: the owner still works in the business app');
 -- L11 (0081, 0082): the kept login opens a new, empty customer account; the old account's history never shows.
 -- Example: Omar deleted his customer account in March, kept his bakery, and orders again in April.
 SELECT atk.refused(:'omar', $$SELECT public.add_contact('07700000079')$$, 'CUSTOMER_INACTIVE', 'L11 the deleted customer account still does nothing');
