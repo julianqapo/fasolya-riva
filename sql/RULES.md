@@ -1580,7 +1580,7 @@ after one free month. The local version (a hybrid business's shop PC) is free an
   4. LOCAL SERVER: fn_require_subscription does nothing there (app.origin = 'local'), and business.subscribed_until stays
      NULL and is never read. The shop PC never asks the cloud whether it may sell. Why: the local version is free.
   5. REMINDERS: the owner gets a push 7, 3 and 1 days before business.subscribed_until (CLAUDE.md section 8), sent by the
-     cloud's push sender, which reads that one column. How it avoids sending one twice is settled when push is built.
+     cloud's push sender, which reads that one column; each reminder is sent once (PUSH RULE).
   6. WHERE A NEW TABLE STANDS: the guard test S20 (sql_test/attack/23_subscription.sql) lists every table that does not
      refuse an unpaid business's new rows, with its reason; a new table fails it until it is given the trigger or listed.
   7. CLOSING AN UNPAID HYBRID BUSINESS needs a paid month first (owner's decision, 2026-11-25). Closing a hybrid business
@@ -2336,6 +2336,25 @@ scans Riva's table 5 on her phone and Adam's table 2 on her tablet in the same s
 could order at both.
   Hybrid: join_table is cloud only, so "Leave table" needs internet on the customer's phone,
   like joining does.
+
+PUSH RULE (closed decision, owner, 2026-11-25): every push of CLAUDE.md section 8 is sent from the cloud, in both
+modes, through one queue. Not built yet: it is built together with push sending.
+  1. push_outbox (cloud only): one row per notification waiting to be sent (who gets it, which event, which row).
+  2. Cloud triggers fill it, one per event of section 8 (a new online order, an order done or cancelled, a debt question,
+     a debt denied), and the nightly job adds the subscription reminders. The order_status trigger also runs for sync
+     pushes, like the debt question trigger (DEBT CONFIRMATION RULE): it writes only push_outbox, a cloud-only table, so
+     the pushed rows are still saved exactly as sent and sync never stops.
+  3. Each event makes one row at most (UNIQUE on the event and its row), so a retried sync push or a second nightly run
+     never sends twice.
+  4. A status change that reaches the cloud more than 30 minutes after it happened makes no push. The customer still
+     sees it in the app.
+  5. One cloud Edge Function sends the waiting rows and marks each one sent with a compare-and-set (UPDATE … WHERE
+     sent_at IS NULL), so two runs never send the same one. Sent rows older than 7 days are hard-deleted; push_outbox
+     joins the SOFT-DELETE RULE's list when it is built.
+  Why: in hybrid mode the kitchen's "Done" is saved on the shop PC and reaches the cloud through sync, where the cloud's
+  triggers skip (SYNC PUSH SESSION RULE), so a normal trigger would send nothing. Example: Riva's (hybrid) kitchen taps
+  "Done" on Sara's takeaway; without this Sara gets no "Your order is ready" and waits at home. And after a 3-hour
+  internet outage, lunch's "Done" rows all sync at 4 pm: without point 4, Sara would get "ready" for her 1 pm lunch.
 
 REALTIME RULE (closed decision, 2026-11-22): on the cloud, these tables are in Supabase's
 publication supabase_realtime, so their changes are sent live (0037):

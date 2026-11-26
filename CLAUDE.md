@@ -1082,10 +1082,14 @@ know without watching the screen.
 - Push subscriptions are stored in `staff_push_subscription` and `customer_push_subscription`
   (cloud only), defined in `sql/` first (section 4).
 - Sent from the cloud. Why: `reservation_order_pending` exists only on the cloud, and customers
-  only talk to the cloud. Careful: in hybrid mode, `order_status` rows reach the cloud through
-  sync, during which the cloud's triggers skip (sql/RULES.md: SYNC PUSH SESSION RULE). A normal cloud
-  trigger will NOT fire for them. How push is triggered for synced rows must be agreed with the
-  owner before it is built.
+  only talk to the cloud.
+- Hybrid businesses too (owner's decision, 2026-11-25; sql/RULES.md: PUSH RULE): in hybrid mode the
+  kitchen's "Done" or a cancel is saved on the shop PC and reaches the cloud through sync, where the
+  cloud's normal triggers skip. The cloud's push triggers are the exception: they also run for synced
+  rows, so the customer still gets "Your order is ready". A status that reaches the cloud more than
+  30 minutes after it happened (the shop was offline) sends no push; the customer still sees it in
+  the app. Example: Riva's (hybrid) kitchen taps "Done" on Sara's takeaway; the shop PC syncs it,
+  and Sara's phone shows "Your order is ready". Without this, Sara would wait at home not knowing.
 - Notification text is translated into the receiver's language, and tapping it opens the order.
 - iPhone / iPad only receive push when the app is added to the home screen (iOS 16.4+). When push
   is turned on from an iPhone or iPad in the browser, the app opens the shared install guide
