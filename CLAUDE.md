@@ -366,6 +366,37 @@ owner row, and her sign-up fails.
   to check before. Why: one copied snippet breaks the staff app's build without anyone noticing
   until release day.
 
+### Deploying on Vercel (closed decision, owner 2026-11-25)
+
+- **One repo, two Vercel projects**, both connected to this same GitHub repo. Each builds only its
+  own app folder (its Root Directory):
+
+  | Vercel project | Root Directory | Domains |
+  |---|---|---|
+  | `fasolya-staff` | `apps/staff` | `restaurant.fasolya.com`, `hotel.fasolya.com`, `clinic.fasolya.com`, `retailer.fasolya.com`, `business.fasolya.com` |
+  | `fasolya-customer` | `apps/customer` | `go.fasolya.com` |
+
+  Why not two repos: both apps use the same database, `shared/` code and docs, and one change must
+  update all of them in one commit (section 11). Example: a new error code added to a database
+  function would reach the staff app's translations and be forgotten in a second repo's customer app.
+- **Shared code:** the repo uses workspaces (npm or pnpm), and each app imports `shared/` as a
+  package. Vercel includes files outside the Root Directory by default; keep that on.
+- **Only what changed is rebuilt:** each project has "Skip deployments when there are no changes to
+  the root directory or its dependencies" turned on. A change in `apps/customer/` does not redeploy
+  the staff app; a change in `shared/` redeploys both. Why: a customer-app fix must never put a new
+  staff-app build in front of a restaurant in the middle of service.
+- **App name and icon per address:** the staff project's `vercel.json` serves each type's
+  `/manifest.webmanifest` by the address it was opened on (host-based rewrites), since the staff app
+  is plain files (How each app is served).
+- **Keys per environment:** each project holds the development Supabase address and keys in its
+  Preview and Development environments, and the production ones only in Production. Every preview
+  link reaches only the development database (DEVELOPMENT DATABASE RULE, section 4). The staff app's
+  values are set when its files are built, so a preview build and a production build are two
+  different builds, never one build moved between them.
+- **Not on Vercel:** `<organization_slug>.local.fasolya.com` points to each shop's own PC (Local
+  address and HTTPS). The shop PC serves the staff app files from its own release, not from Vercel
+  (pending-issues.md: how updates reach each piece of the app).
+
 ### Local server jobs
 
 | Job | Hybrid | Cloud (only if installed) |
