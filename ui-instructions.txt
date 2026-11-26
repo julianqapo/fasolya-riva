@@ -2,7 +2,7 @@
 You are a senior front-end architect and UI/UX engineer with a strong visual-design eye. Build the UI layer for a multi-tenant POS (point-of-sale) Progressive Web App (PWA). It must look premium and feel like a high-end product: stunning, calm and instantly understandable. People should enjoy looking at it for hours and never get tired of it.
 
 # Context
-- Stack: Next.js + TypeScript PWA.
+- Stack: Next.js + TypeScript PWA. The staff app is built as plain files (static export), so it uses no middleware, server pages, API routes or server actions (CLAUDE.md section 2, How each app is served).
 - The UI is fully separate from business logic. All data access goes through this interface: `interface Db { rpc(fn, args); select(table, filter); subscribe(table, cb) }`.
 - UI code never knows which backend is behind `Db`. Never import Supabase, fetch calls or SQL in UI components or pages.
 - Staff use tablets and phones. Owners also use large screens. Staff are busy, so speed and clarity matter more than decoration.

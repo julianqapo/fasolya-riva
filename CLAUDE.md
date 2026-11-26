@@ -128,6 +128,8 @@ ask the owner before using it.
 There are **two separate apps**, both Next.js PWAs, that share one design and one set of services:
 - `apps/staff/` — for the owner and staff (orders, tables, inventory, printers, reports, …).
 - `apps/customer/` — for customers (browse, order, track their order). Talks only to the cloud.
+- The staff app is built as plain files and the customer app runs as a server on the cloud
+  (section 2, How each app is served).
 
 Why separate: customers must never download or see staff code and screens, and each app can be
 changed and deployed without risking the other.
@@ -249,7 +251,7 @@ app/
 
 | Layer | Choice |
 |---|---|
-| Apps | Two Next.js + TypeScript PWAs: staff (`apps/staff/`) and customer (`apps/customer/`) |
+| Apps | Two Next.js + TypeScript PWAs: staff (`apps/staff/`) and customer (`apps/customer/`). The staff app is built as plain files (static export); the customer app runs as a Next.js server on the cloud only (see How each app is served) |
 | Cloud | Supabase (Postgres, Auth, Realtime, RLS, Storage) |
 | Local database (hybrid only) | Native PostgreSQL, installed as an OS service. **No Docker.** Why: staff must install it easily on low-RAM machines. |
 | Local server | One Node.js (TypeScript) service, used in both modes |
@@ -325,11 +327,45 @@ owner row, and her sign-up fails.
   write, so they wait for the server.
 - Customers never talk to a local server.
 
+### How each app is served (closed decision, owner 2026-11-25)
+
+- **The staff app is built into one folder of plain files** (Next.js static export:
+  `output: 'export'`). Nothing of it runs on a server: the browser draws every screen and calls
+  the database through its adapter (section 5). The same folder is served on every
+  `<type>.fasolya.com` and by the local server on `<organization_slug>.local.fasolya.com`.
+  Why: the shop PC then runs one program (our Node service) instead of two. Example: on a 4 GB
+  mini-PC running PostgreSQL, the Node service and a Next.js server, the Next.js server runs out
+  of memory at 9 pm on a Friday; printing still works but no tablet can open the staff app. Also,
+  what works on the cloud address is exactly what runs in the shop.
+- So the staff app never uses server-only Next.js features, and does this instead:
+  - no middleware: the login check and the wrong-type redirect run in the browser, in each type
+    group's `layout.tsx` guard (Business types, top of this file), which shows a loading screen
+    until it knows the business type, so no other type's page flashes;
+  - no server pages, API routes or server actions: every write already goes through a database
+    function (local server's `/rpc`, or Supabase), and logins through the signing function
+    (TOKEN SIGNING RULE in the design notes);
+  - no path parts that change per row (`/invoices/412`): the id goes in the query string
+    (`/invoices?id=412`). Why: plain files must exist when the app is built, and bill 412 does
+    not exist yet then;
+  - the type's PWA manifest (name, icon, colors) is not chosen by Next.js: each server serves
+    `/manifest.webmanifest` for its type, the cloud by the address it was opened on, the local
+    server by its business's type (section 6);
+  - product photos are resized by Supabase Storage, not by Next.js's image optimizer.
+- **The customer app runs as a normal Next.js server, on the cloud only.** It never runs on a
+  shop PC. Why: its business pages (`go.fasolya.com/riva`) cannot be built ahead of time, since
+  businesses sign up every day; and a link shared on WhatsApp shows the business's name and logo
+  only if a server builds that page. Its writes still go through the cloud API (Who talks to what).
+- The commit check will refuse server-only code in `apps/staff/` (a middleware file, an API
+  route, a server action, `output` other than `'export'`); it is added to
+  `scripts/check-consistency.py` together with the first staff app code, since there is nothing
+  to check before. Why: one copied snippet breaks the staff app's build without anyone noticing
+  until release day.
+
 ### Local server jobs
 
 | Job | Hybrid | Cloud (only if installed) |
 |---|---|---|
-| Serve the staff PWA on the LAN | yes | yes |
+| Serve the staff PWA on the LAN: hands out the staff app's plain files and the business type's PWA manifest (see How each app is served) | yes | yes |
 | Detect printers, route print jobs by section (the line's `id_menu` → `menu_printer`) | yes | yes |
 | Print, then mark printed (see Printing below) | yes | yes |
 | Broadcast live changes to staff devices (WebSocket or SSE) | from `LISTEN/NOTIFY` | from **one** Supabase Realtime subscription per business, not one per device |
@@ -728,6 +764,10 @@ raises.
   The customer container only ever uses cloud implementations (never `LocalServerAdapter`).
 - Logic hooks get services through `useServices()`. They never import an implementation,
   Supabase, `fetch`, or SQL directly. Views never touch services at all.
+- In the staff app every service call runs in the browser, because the staff app has no server
+  code (section 2, How each app is served). Its `services.container.ts` picks the adapter from
+  the address the page was opened on, and the development or production cloud address is set
+  when the files are built, from the environment.
 - Every interface has a mock implementation so pages can be tested without a real backend.
 
 ## 6. UI: three layouts, smooth motion
