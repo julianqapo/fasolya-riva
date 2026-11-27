@@ -1,13 +1,14 @@
 // apps/staff/app/login/login.sections.tsx — the login page's parts, the same in every layout; each view arranges them.
 // Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { Eye, EyeOff, MailCheck, TriangleAlert, UserRound, Store, Building2, Info } from "lucide-react";
+import { Eye, EyeOff, MailCheck, TriangleAlert, UserRound, Store, Coins, ArrowLeftRight, Lock, RotateCcw, CircleCheck, ChevronDown } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Select } from "@fasolya/ui/components/Select";
+import { useStored } from "@fasolya/ui/stored";
 import { CURRENCIES, TIME_ZONES } from "./login.business.ts";
 import { loginHelp } from "./login.help.ts";
 import type { LoginState } from "./login.logic.ts";
@@ -15,25 +16,46 @@ import styles from "./login.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
-/** Fasolya and what the app is for: the first thing a person sees before logging in. */
-export function Brand({ t }: { t: T }) {
+/** Fasolya and what the app is for: the first thing a person sees before logging in. `compact` (creating the business,
+ *  which needs the height): the mark beside the name, smaller, without the line; it glides there (layout animation:
+ *  only transforms), so nothing jumps. */
+export function Brand({ t, compact = false }: { t: T; compact?: boolean }) {
   return (
-    <div className={styles.brand}>
-      <span className={styles.mark} aria-hidden>F</span>
-      <h1 className={styles.brandTitle}>{t("brand.title")}</h1>
-      <p className={styles.brandLine}>{t("brand.line")}</p>
-    </div>
+    <m.div layout className={`${styles.brand} ${compact ? styles.brandCompact : ""}`} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
+      <m.span layout className={styles.mark} aria-hidden>F</m.span>
+      <m.h1 layout className={styles.brandTitle}>{t("brand.title")}</m.h1>
+      <Reveal show={!compact}><p className={styles.brandLine}>{t("brand.line")}</p></Reveal>
+    </m.div>
   );
 }
 
-/** The login's header (CLEAR HEADERS): what this page is and for whom, centred; its help sits in the screen's corner. */
-export function LoginHeader({ t, rtl }: { t: T; rtl: boolean }) {
+/** True while a new owner creates their business: the card then is that step alone, wider where the screen allows. */
+export const creatingBusiness = (s: LoginState) => s.mode === "owner" && s.step === "business";
+
+/** The login's header (CLEAR HEADERS): what this page is and for whom, centred; its help sits in the screen's corner.
+ *  While a new owner creates their business it says so instead, and the words cross-fade. */
+export function LoginHeader({ t, rtl, s }: { t: T; rtl: boolean; s: LoginState }) {
+  const biz = creatingBusiness(s);
   return (
     <header className={styles.header}>
-      <h2 className={styles.title}>{t("title")}</h2>
-      <p className={styles.subtitle}>{t("subtitle")}</p>
+      <m.div key={biz ? "business" : "login"} className={styles.headerText} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.24 }}>
+        <h2 className={styles.title}>{t(biz ? "business.title" : "title")}</h2>
+        <p className={styles.subtitle}>{t(biz ? "business.subtitle" : "subtitle")}</p>
+      </m.div>
       <HelpButton help={loginHelp} t={t} rtl={rtl} />
     </header>
+  );
+}
+
+/** Owner | Staff and the line on how each works; they close smoothly while a new owner creates their business (they
+ *  are already signed in, so the choice means nothing there) and open again if they go back. */
+export function LoginChoice({ t, s }: { t: T; s: LoginState }) {
+  return (
+    <Reveal show={!creatingBusiness(s)} gap={14} className={styles.choice}>
+      <LoginTabs t={t} s={s} />
+      <ModeHint t={t} s={s} />
+    </Reveal>
   );
 }
 
@@ -60,14 +82,15 @@ export function LoginTabs({ t, s }: { t: T; s: LoginState }) {
 
 /** The form of the chosen way in. Switching tabs slides the other form in from its side, and the card glides to the
  *  new form's height (nothing changes at once). */
-export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; rtl: boolean }) {
+/** `compact`: a phone, where the currency card folds to its title so the step fits the screen. */
+export function LoginForm({ t, s, touch, rtl, compact = false }: { t: T; s: LoginState; touch: boolean; rtl: boolean; compact?: boolean }) {
   const side = (s.mode === "staff" ? 1 : -1) * (rtl ? -24 : 24);
   return (
     <SmoothHeight>
       {/* a new key starts the slide-in each time; the card glides to the new height (a waiting exit could get stuck and
           keep the old form on screen, so the old one simply gives way) */}
       <m.div key={s.mode} initial={{ opacity: 0, x: side }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22 }}>
-        {s.mode === "staff" ? <StaffForm t={t} s={s} touch={touch} /> : <OwnerForm t={t} s={s} touch={touch} rtl={rtl} />}
+        {s.mode === "staff" ? <StaffForm t={t} s={s} touch={touch} /> : <OwnerForm t={t} s={s} touch={touch} rtl={rtl} compact={compact} />}
       </m.div>
     </SmoothHeight>
   );
@@ -96,8 +119,8 @@ function StaffForm({ t, s, touch }: { t: T; s: LoginState; touch: boolean }) {
 }
 
 /** The owner's two steps: the email, then the 6-digit code sent to it. Enter sends each; the sixth digit sends the code. */
-function OwnerForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; rtl: boolean }) {
-  if (s.step === "business") return <BusinessStep t={t} s={s} touch={touch} rtl={rtl} />;
+function OwnerForm({ t, s, touch, rtl, compact }: { t: T; s: LoginState; touch: boolean; rtl: boolean; compact: boolean }) {
+  if (s.step === "business") return <BusinessStep t={t} s={s} touch={touch} rtl={rtl} compact={compact} />;
   const enter = rtl ? -24 : 24;   // the next step comes in from the reading direction
   return (
     <>
@@ -133,31 +156,79 @@ function OwnerForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; 
 /** A new owner's last step (BUSINESS REGISTRATION RULE): the business's name, its link name (suggested from the name),
  *  the base currency (never chosen for them; "Create my business" stays off until they choose, with the reason shown:
  *  BASE CURRENCY IS A REQUIRED SIGN-UP STEP) and the time zone (the device's own). The business type is this address. */
-function BusinessStep({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; rtl: boolean }) {
+function BusinessStep({ t, s, touch, rtl, compact }: { t: T; s: LoginState; touch: boolean; rtl: boolean; compact: boolean }) {
   const zones = [...new Set([s.timezone, ...TIME_ZONES])];
   return (
-    <m.form key="business" className={styles.form} onSubmit={s.createBusiness} noValidate
+    <m.form key="business" className={`${styles.form} ${styles.business}`} onSubmit={s.createBusiness} noValidate
       initial={{ opacity: 0, x: rtl ? -24 : 24 }} animate={{ opacity: 1, x: 0 }}>
-      <div className={styles.sent}>
-        <span className={styles.sentIcon}><Icon icon={Building2} /></span>
-        <p><strong>{t("business.title")}</strong></p>
+      <div className={styles.who}>
         <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>
         <button type="button" className={styles.link} data-help="leave-sign-up" onClick={s.leaveSignUp}>{t("change_email")}</button>
       </div>
-      <Input label={t("business.name")} touch={touch} value={s.bizName} maxLength={120} onChange={(e) => s.setBizName(e.target.value)} />
-      <Input label={t("business.slug")} touch={touch} dir="ltr" autoCapitalize="none" spellCheck={false} maxLength={40}
-        value={s.bizSlug} onChange={(e) => s.setBizSlug(e.target.value)} />
-      <p className={styles.hint} dir="ltr">go.fasolya.com/<strong>{s.bizSlug || "…"}</strong></p>
-      <Select label={t("business.currency")} touch={touch} placeholder={t("business.choose")} value={s.currency}
-        onChange={(e) => s.setCurrency(e.target.value)}
-        options={CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${t(`currency.${c.code}`)}` }))} />
-      <p className={styles.explain}><Icon icon={Info} /><span>{t("business.currency_why")}</span></p>
-      <Select label={t("business.timezone")} touch={touch} value={s.timezone} onChange={(e) => s.setTimezone(e.target.value)}
-        options={zones.map((z) => ({ value: z, label: z.replace("_", " ") }))} />
-      <Problem t={t} error={s.error} />
-      <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} disabled={!s.currency}
-        data-help="create-business">{t("business.create")}</Button>
+      <div className={styles.fields}>
+        <Input label={t("business.name")} touch={touch} value={s.bizName} maxLength={120} onChange={(e) => s.setBizName(e.target.value)} />
+        <Input label={t("business.slug")} touch={touch} dir="ltr" autoCapitalize="none" spellCheck={false} maxLength={40}
+          value={s.bizSlug} onChange={(e) => s.setBizSlug(e.target.value)} />
+        <p className={styles.hint} dir="ltr">go.fasolya.com/<strong>{s.bizSlug || "…"}</strong></p>
+        <div className={styles.pair}>
+          <Select label={t("business.currency")} touch={touch} placeholder={t("business.choose")} value={s.currency}
+            onChange={(e) => s.setCurrency(e.target.value)}
+            options={CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${t(`currency.${c.code}`)}` }))} />
+          <Select label={t("business.timezone")} touch={touch} value={s.timezone} onChange={(e) => s.setTimezone(e.target.value)}
+            options={zones.map((z) => ({ value: z, label: zoneCity(z) }))} />
+        </div>
+      </div>
+      <CurrencyWhy t={t} collapsible={compact} />
+      <div className={styles.finish}>
+        <Problem t={t} error={s.error} />
+        <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} disabled={!s.currency}
+          data-help="create-business">{t("business.create")}</Button>
+      </div>
     </m.form>
+  );
+}
+
+/** A time zone shown by its city ("Asia/Baghdad" → "Baghdad"): short enough for the field beside the currency, and
+ *  never cut in the middle in a right-to-left language. */
+const zoneCity = (zone: string) => (zone.split("/").pop() ?? zone).replaceAll("_", " ");
+
+/** Why the base currency must be chosen now (BUSINESS REGISTRATION RULE), as its own card: a header band, then one
+ *  short line per fact with its icon, and the advice at the end set apart. Beside the form on a wide screen, under it on
+ *  a narrow one. On a phone it folds to its header (COLLAPSES TO FOCUS), so the step fits the screen: the header is then
+ *  a button that opens it smoothly, and the choice is remembered on the device. */
+function CurrencyWhy({ t, collapsible }: { t: T; collapsible: boolean }) {
+  const [stored, setStored] = useStored("fasolya:panel:login/currency-why", "closed");
+  const open = !collapsible || stored === "open";
+  const points = [[Coins, "why.counted"], [ArrowLeftRight, "why.converted"], [Lock, "why.fixed"], [RotateCcw, "why.prices"]] as const;
+  const head = (
+    <>
+      <span className={styles.whyIcon}><Icon icon={Coins} /></span>
+      <strong className={styles.whyTitle}>{t("why.title")}</strong>
+    </>
+  );
+  return (
+    <aside className={`${styles.why} ${open ? "" : styles.whyClosed}`}>
+      {collapsible ? (
+        <button type="button" className={`${styles.whyHead} ${styles.whyToggle}`} aria-expanded={open} data-help="currency-why"
+          onClick={(e) => {
+            setStored(open ? "closed" : "open");
+            // opened: once it has glided open, bring it into view inside the card (the card scrolls, never the page)
+            const card = e.currentTarget.closest("aside");
+            if (!open) setTimeout(() => card?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 280);
+          }}>
+          {head}<m.span className={styles.whyChevron} animate={{ rotate: open ? 180 : 0 }}><Icon icon={ChevronDown} /></m.span>
+        </button>
+      ) : <div className={styles.whyHead}>{head}</div>}
+      <Reveal show={open} gap={12}>
+        <div className={styles.whyBody}>
+          <p className={styles.whyRequired}>{t("why.required")}</p>
+          <ul className={styles.whyList}>
+            {points.map(([icon, key]) => <li key={key}><Icon icon={icon} size={18} /><span>{t(key)}</span></li>)}
+          </ul>
+          <p className={styles.whyChoose}><Icon icon={CircleCheck} size={18} />{t("why.choose")}</p>
+        </div>
+      </Reveal>
+    </aside>
   );
 }
 

@@ -16,6 +16,7 @@ export const loginHelp: PageHelp = {
     { id: "show-password", title: "show_password", summary: "help.show.summary", steps: ["help.show.step.1"] },
     { id: "create-business", title: "business.create", summary: "help.create.summary", steps: ["help.create.step.1", "help.create.step.2"],
       warnings: ["help.create.warning"] },
+    { id: "currency-why", title: "why.title", summary: "help.why.summary", steps: ["help.why.step.1"] },
     { id: "leave-sign-up", title: "change_email", summary: "help.leave.summary", steps: ["help.leave.step.1"] },
     { id: "send-code", title: "send_code", summary: "help.send_code.summary", steps: ["help.send_code.step.1"] },
     { id: "log-in", title: "log_in", summary: "help.log_in.summary", steps: ["help.log_in.step.1"],

@@ -30,6 +30,20 @@ account at once; after the code, an email with no business sees "Create your bus
 - "Use another email" logs out of that email and starts again;
 - the business type is the address (register_business); while developing, open `http://restaurant.localhost:3100`;
 - an owner who closed the browser after the code lands on this step again (`pendingOwner`).
+
+How it looks (owner, 2026-11-27: "use the space"; every size measured with no page scroll):
+- The card's header says "Create your business" (title and subtitle cross-fade from "Log in"); Owner | Staff and its
+  line close smoothly (they mean nothing once signed in); Fasolya's mark glides beside its name in a slim top row, level
+  with the help button.
+- The card widens (desktop 960px, tablet 900px, either way up) and the step sits in two columns, by a container query
+  on the card: the form (who is signed in, name, link, currency and time zone side by side, the button) and the "Your
+  base currency" card: a header band, one short line per fact with its icon, and the advice "Choose the currency you
+  keep your accounts in" set apart. Why: the old single paragraph in a 440px card was a wall of text and pushed the
+  button off the screen.
+- Phone: one column; the currency card folds to its header (tap to open, remembered on the phone, its help
+  `currency-why`), so the whole step fits a 390×844 phone. On a smaller phone (375×667, 360×600) the card scrolls inside
+  itself; the page never scrolls.
+- The time zone shows its city ("Asia/Baghdad" → "Baghdad"), so it is never cut in the middle in Arabic.
 Answers: NAME_REQUIRED, SLUG_INVALID, CURRENCY_REQUIRED (before sending), SLUG_TAKEN, EMAIL_TAKEN, EMAIL_NOT_VERIFIED,
 LOGIN_UNAVAILABLE (the business was made but the login could not load it: the access token hook is off).
 

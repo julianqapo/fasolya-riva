@@ -61,7 +61,7 @@
   "business.name": "Business name",
   "business.slug": "Link name for your customers",
   "business.currency": "Base currency",
-  "business.choose": "Choose your currency…",
+  "business.choose": "Choose…",
   "business.timezone": "Time zone",
   "business.create": "Create my business",
   "error.SLUG_TAKEN": "Another business uses this link name. Choose another.",
@@ -76,7 +76,6 @@
   "help.create.warning": "The base currency cannot change after your first payment, invoice or exchange rate.",
   "help.leave.summary": "Logs out of this email and starts again.",
   "help.leave.step.1": "Tap it if this is not the email you want for your business.",
-  "business.currency_why": "This is the currency your whole business is counted in: prices, totals, profit and every report. Even if you only ever use one currency, you must choose it now. Every sale, payment and cost is saved in this currency; if you later accept another currency (for example US dollars), the app converts it into your base currency, so all your numbers always add up. You can correct it until your first payment, invoice or exchange rate is saved; after that it can never change, because all your money is counted in it. If you correct it after entering prices, enter your prices again: they are saved as numbers in this currency. Choose the currency you keep your accounts in.",
   "currency.IQD": "Iraqi dinar",
   "currency.USD": "US dollar",
   "currency.EUR": "Euro",
@@ -90,5 +89,15 @@
   "error.EMAIL_LIMIT": "Too many code emails were sent in the last hour, so none can go out now. Try again later.",
   "error.SIGNUPS_CLOSED": "New accounts are switched off right now, so this email cannot get a code. Ask Fasolya's support.",
   "hint.owner": "We email you a 6-digit code. No password.",
-  "hint.staff": "Use the username and password your owner gave you."
+  "hint.staff": "Use the username and password your owner gave you.",
+  "business.subtitle": "One last step before you start",
+  "why.title": "Your base currency",
+  "why.required": "Required, even if you only ever use one currency.",
+  "why.counted": "Every price, total, profit and report is counted in it.",
+  "why.converted": "Another currency you accept later (for example US dollars) is converted into it, so your numbers always add up.",
+  "why.fixed": "You can correct it until your first payment, invoice or exchange rate. After that it never changes.",
+  "why.prices": "If you correct it after entering prices, enter your prices again.",
+  "why.choose": "Choose the currency you keep your accounts in.",
+  "help.why.summary": "Opens or folds the explanation of the base currency.",
+  "help.why.step.1": "Tap it to read why the base currency must be chosen now; tap again to fold it. This phone remembers your choice."
 }
