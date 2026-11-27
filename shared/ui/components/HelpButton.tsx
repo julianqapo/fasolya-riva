@@ -4,7 +4,11 @@
 // the icon turns, then the help modal opens from it: what the page is for, what you can and cannot do, how, and every
 // button; each button opens its own explanation on top (a sub-modal), with a red warning if it cannot be undone.
 // Until its help has been opened once on this device, the "?" gently pulses (ui-instructions.txt section 6).
-import { useRef, useState } from "react";
+// The button is drawn straight on the page's body (a portal), not where the page puts it. Why: a fixed button inside a
+// part that moves (a page sliding in, a card settling) is fixed to that part instead of the screen, so the "?" rode
+// along with every page change and jumped back when it ended.
+import { useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { m } from "motion/react";
 import { CircleHelp, ChevronRight, ChevronLeft, TriangleAlert } from "lucide-react";
 import { Icon } from "./Icon.tsx";
@@ -24,13 +28,16 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
   const [entry, setEntry] = useState<{ e: HelpEntry; from: DOMRect } | null>(null);
   const Next = rtl ? ChevronLeft : ChevronRight;   // points the reading direction
 
+  // the portal needs the browser's document; the static build draws the button on the first frame in the browser
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
+
   return (
     <>
-      <m.button ref={ref} type="button" className={[styles.button, seen !== "1" && styles.pulse].filter(Boolean).join(" ")} aria-label={t(help.title)} data-help="page-help"
+      {mounted && createPortal(<m.button ref={ref} type="button" className={[styles.button, seen !== "1" && styles.pulse].filter(Boolean).join(" ")} aria-label={t(help.title)} data-help="page-help"
         animate={{ rotate: turns * 180 }} transition={{ duration: duration.base / 1000, ease: easing.out }}
         onClick={() => { setTurns((n) => n + 1); setOpen(true); setSeen("1"); }}>
         <Icon icon={CircleHelp} />
-      </m.button>
+      </m.button>, document.body)}
 
       <Modal open={open} onClose={() => setOpen(false)} title={t(help.title)} icon={CircleHelp} context={t("help.context")}
         closeLabel={t("close")} origin={ref.current?.getBoundingClientRect()}>

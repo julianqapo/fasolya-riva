@@ -88,6 +88,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   do, how, every button); each button opens its own explanation on top, with a red warning when it cannot be undone.
   The help's shape is `PageHelp` / `HelpEntry` in `help.ts`; every text is a translation key. Until its help has been
   opened once on the device, the "?" gently pulses (remembered per page, `PageHelp.page`).
+  It is drawn on the page's body (a portal), not inside the page. Why: a fixed button inside a part that moves (a page
+  sliding in, a card settling) is fixed to that part, so the "?" rode along with every page change and jumped back.
 - The error check (`error-messages.test.ts`, CLEAR ERRORS): every code the services and cloud functions can answer is
   handled by a page or has a shared message, and every code a page handles has its words in all four languages.
 - The help check (`help-check.ts`, `help-check.test.ts`): reads each page's view files with the TypeScript parser and

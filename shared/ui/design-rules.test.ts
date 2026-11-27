@@ -73,3 +73,10 @@ for (const file of wordFiles) {
     }
   });
 }
+
+// HELP IN THE CORNER: the "?" is drawn on the body through a portal; inside a moving part (a page sliding in) a fixed
+// button follows that part and leaves the corner for the length of the animation (owner found it, 2026-11-27).
+test("the help button is drawn through a portal, so page animations never move it", () => {
+  const source = readFileSync("shared/ui/components/HelpButton.tsx", "utf8");
+  assert.match(source, /createPortal\(<m\.button/, "HelpButton must render its button with createPortal(…, document.body)");
+});
