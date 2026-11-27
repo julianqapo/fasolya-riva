@@ -1,0 +1,851 @@
+<!doctype html>
+<!-- parked/apple-design/index.html — the redesign preview page: every look on one page. Drawn here and clickable: Fasolya, Mono, Graphite, Apple-like and Apple-like + Blanc menu (the owner's favourite: exactly Apple-like, only the side menu from Blanc). Live from signature.html in a frame: Saffron, Bento, Maison, Trio, Navy x orange, Navy x yellow, Blanc. Not decided yet. Open through a local server; jakarta.woff2 must sit next to it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fasolya — design preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{ --f:system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --blue:#007AFF; --green:#34C759; --orange:#FF9500; --red:#FF3B30;
+  --label:#000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
+  --sep:rgba(60,60,67,.18); --fill:rgba(120,120,128,.12);
+  --bg:#fff; --bg-grouped:#F2F2F7; --bg2:#fff; --sidebar:rgba(236,236,240,.82);
+  --toolbar:rgba(250,250,252,.82);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.dark{
+  --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+  --sep:rgba(84,84,88,.55); --fill:rgba(118,118,128,.24);
+  --bg:#1C1C1E; --bg-grouped:#000; --bg2:#1C1C1E; --sidebar:rgba(40,40,44,.86);
+  --toolbar:rgba(36,36,38,.86); --blue:#0A84FF;
+}
+/* ===== Fasolya look: same layout, our own font, colours and controls (no Apple signatures) ===== */
+@font-face{font-family:"Jakarta";src:url(jakarta.woff2) format("woff2");font-weight:200 800}
+.device{font-family:var(--f)}
+.own .device{--f:"Jakarta",system-ui,sans-serif;--blue:#5B4BDB;--green:#1FA971;--orange:#FF9F43;--red:#EF4C5B;
+  --label:#1F1B3D;--label2:#67637F;--label3:#A39FC2;--sep:#E3E0F6;--fill:#ECEAFB;
+  --bg:#fff;--bg-grouped:#F4F3FD;--bg2:#fff;--sidebar:#fff;--toolbar:#fff}
+.own .device.dark{--blue:#9C8FFF;--label:#F4F3FD;--label2:#A39FC2;--label3:#6E6A92;--sep:#37335A;--fill:#2D2858;
+  --bg:#1C1A36;--bg-grouped:#14122A;--bg2:#252242;--sidebar:#1C1A36;--toolbar:#1C1A36}
+.own .device.dark .btn-p,.own .device.dark .chip.on,.own .device.dark .mseg span.on,.own .device.dark .billbar .qty{color:#14122A}
+.own .lights{display:none}
+.own .mac .side::before{content:"F";display:grid;place-items:center;width:32px;height:32px;border-radius:10px;margin:4px 6px 10px;
+  background:var(--blue);color:#fff;font:800 17px var(--f)}
+.own .nav.on,.own .ipad .nav.on{background:var(--fill);color:var(--blue);font-weight:700}
+.own .ipad .nav.on svg,.own .ipad .nav.on .ct{color:var(--blue)}
+.own .nav svg{color:var(--label2)}.own .nav.on svg{color:var(--blue)}
+.own .mseg{background:none;gap:4px;padding:0}
+.own .mseg span{border-radius:99px;border:1px solid var(--sep);background:var(--bg2)}
+.own .mseg span.on{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:none}
+.own .chip{border:1px solid var(--sep);background:var(--bg2)}.own .chip.on{border-color:var(--blue)}
+.own .mlist tr.sel td,.own .inset .row.sel{background:var(--fill);color:var(--label)}
+.own .mlist tr.sel td .sub,.own .inset .row.sel .sub{color:var(--label2)}
+.own tr.sel .bar,.own .inset .row.sel .bar{background:var(--sep)}.own tr.sel .bar i,.own .inset .row.sel .bar i{background:var(--blue)}
+.own .mlist tr.sel td:first-child{box-shadow:inset 3px 0 var(--blue)}
+.own .prod,.own .tbl,.own .tk,.own .inset{border:1px solid var(--sep);border-radius:14px;box-shadow:0 1px 2px rgba(60,47,158,.06)}
+.own .lt,.own .insp .head b,.own .navbar .t{font-weight:800;letter-spacing:-.02em}
+.own .btn{border-radius:10px}
+.own .tab.on svg{background:var(--fill);border-radius:99px;padding:3px 16px;box-sizing:content-box}
+.own .tabs,.own .tb{backdrop-filter:none}
+.own .search,.own .sfield{background:var(--bg-grouped);border:1px solid var(--sep)}
+/* --- stronger identity: deep violet menu rail, orange brand mark, underline filters, pill buttons, floating phone dock --- */
+.own .device{--rail:#221C4A;--rail-t:#D6D2F0;--rail-mute:#8F89BD}
+.own .device.dark{--rail:#0D0B1E}
+.own .device .side{background:var(--rail)!important;border:0}
+.own .device .side h6{color:var(--rail-mute)}
+.own .device .side .nav{color:var(--rail-t);font-weight:500}.own .device .side .nav svg{color:var(--rail-mute)}
+.own .device .side .nav .ct{color:var(--rail-mute)}
+.own .device .side .nav.on{background:var(--blue);color:#fff;font-weight:700}
+.own .device .side .nav.on svg,.own .device .side .nav.on .ct{color:#fff}
+.own .device.dark .side .nav.on,.own .device.dark .side .nav.on svg,.own .device.dark .side .nav.on .ct{color:#14122A}
+.own .device .side .lt,.own .device .side .me{color:#fff}.own .device .side .me .sub{color:var(--rail-mute)}
+.own .mac .side::before{background:#FF9F43;color:#221C4A}
+.own .ipad .side .lt::before{content:"F";display:inline-grid;place-items:center;width:34px;height:34px;border-radius:11px;margin-inline-end:10px;
+  background:#FF9F43;color:#221C4A;font:800 19px var(--f);vertical-align:middle}
+.own .mseg{gap:18px}
+.own .mseg span,.own .device.dark .mseg span.on{border:0;border-radius:0;background:none;padding:4px 0;border-bottom:2px solid transparent;color:var(--label2);font-weight:600}
+.own .mseg span.on,.own .device.dark .mseg span.on{color:var(--blue);border-bottom-color:var(--blue);background:none;box-shadow:none}
+.own .btn{border-radius:99px}
+.own .tbl{border-inline-start-width:4px}
+.own .tbl:has(.s-open){border-inline-start-color:var(--blue)}.own .tbl:has(.s-free){border-inline-start-color:var(--green)}
+.own .tbl:has(.s-bill){border-inline-start-color:var(--orange)}.own .tbl:has(.s-res){border-inline-start-color:#B66BE0}
+.own .tk.late{border-color:var(--orange)}
+.own .iphone .tabs{margin:0 12px 24px;height:62px;border-radius:24px;background:var(--rail);border:0;padding:0 6px;align-items:center;
+  box-shadow:0 10px 28px rgba(31,27,61,.35)}
+.own .iphone .tab{color:var(--rail-mute)}.own .iphone .tab.on{color:#fff}
+.own .iphone .tab.on svg{background:var(--blue);color:#fff;padding:4px 14px}
+.own .device.dark .iphone .tab.on svg,.own .iphone.dark .tab.on svg{color:#14122A}
+/* ===== Mono look (Apple x X x Grok): Apple layout, monochrome high contrast, hairlines, pill everything, black/white primary ===== */
+.own.mono .device{--blue:#0F1419;--on:#fff;--label:#0F1419;--label2:#536471;--label3:#8B98A5;--sep:#EFF3F4;--fill:#EFF3F4;
+  --bg:#fff;--bg-grouped:#F7F9F9;--bg2:#fff;--sidebar:#fff;--toolbar:#fff;--green:#00BA7C;--orange:#F59E0B;--red:#F4212E;
+  --rail:#fff;--rail-t:#0F1419;--rail-mute:#536471}
+.own.mono .device.dark{--blue:#E7E9EA;--on:#000;--label:#E7E9EA;--label2:#71767B;--label3:#4A4E52;--sep:#2F3336;--fill:#202327;
+  --bg:#000;--bg-grouped:#000;--bg2:#16181C;--sidebar:#000;--toolbar:#000;--rail:#000;--rail-t:#E7E9EA;--rail-mute:#71767B}
+.own.mono .device .side{border-inline-end:1px solid var(--sep)}
+.own.mono .device .side .nav{font-size:14px;border-radius:99px}
+.own.mono .device .side .nav.on,.own.mono .device.dark .side .nav.on{background:var(--fill);color:var(--label);font-weight:800}
+.own.mono .device .side .nav.on svg,.own.mono .device .side .nav.on .ct,.own.mono .device.dark .side .nav.on svg,.own.mono .device.dark .side .nav.on .ct{color:var(--label)}
+.own.mono .device .side .lt,.own.mono .device .side .me{color:var(--label)}
+.own.mono .mac .side::before,.own.mono .ipad .side .lt::before{background:var(--blue);color:var(--on);border-radius:50%}
+.own.mono .device .btn-p,.own.mono .device.dark .btn-p,.own.mono .device .chip.on,.own.mono .device.dark .chip.on,
+.own.mono .device .billbar .qty,.own.mono .device.dark .billbar .qty{background:var(--blue);color:var(--on);border-color:var(--blue)}
+.own.mono .btn-s{background:none;border:1px solid var(--sep);color:var(--label)}
+.own.mono .mseg span.on,.own.mono .device.dark .mseg span.on{color:var(--label);font-weight:800;border-bottom-width:3px}
+.own.mono .prod,.own.mono .tbl,.own.mono .tk,.own.mono .inset{box-shadow:none;border-radius:18px}
+.own.mono .tbl{border-inline-start-width:1px}
+.own.mono .tbl .st{font-weight:600}
+.own.mono .tbl:has(.s-bill),.own.mono .tk.late{border-color:var(--orange)}
+.own.mono .ph{background:var(--bg-grouped);border-radius:14px}
+.own.mono .search,.own.mono .sfield{border-radius:99px;background:var(--fill);border-color:transparent}
+.own.mono .mlist tr.sel td:first-child{box-shadow:inset 3px 0 var(--label)}
+.own.mono tr.sel .bar i,.own.mono .inset .row.sel .bar i{background:var(--label)}
+.own.mono .s-open{color:var(--label)}.own.mono .s-open .dot{background:var(--label)}
+.own.mono .billbar .qty{color:var(--on)!important;background:var(--blue)!important}
+.own.mono .iphone .tabs{background:var(--blue);box-shadow:0 10px 28px rgba(0,0,0,.25)}
+.own.mono .iphone .tab{color:var(--label3)}.own.mono .device.dark .iphone .tab,.own.mono .iphone.dark .tab{color:#536471}
+.own.mono .iphone .tab.on{color:var(--on)}
+.own.mono .iphone .tab.on svg,.own.mono .iphone.dark .tab.on svg{background:var(--on);color:var(--blue)}
+.own.mono .device.dark .iphone .tabs,.own.mono .iphone.dark .tabs{background:#16181C;border:1px solid #2F3336}
+.own.mono .iphone.dark .tab.on svg{background:#E7E9EA;color:#000}.own.mono .iphone.dark .tab.on{color:#E7E9EA}
+/* ===== Graphite look: a tool built for the pass. Ink menu, lime signal, square corners, receipt dashes, monospace numbers ===== */
+.own.graph .device{--mono:ui-monospace,"Cascadia Mono","Roboto Mono","DejaVu Sans Mono",monospace;
+  --blue:#3F6212;--lime:#C6F432;--on:#18181B;--label:#18181B;--label2:#6B6B70;--label3:#A1A1A6;--sep:#E4E2DB;--fill:#EFEDE7;
+  --bg:#fff;--bg-grouped:#F6F5F1;--bg2:#fff;--sidebar:#18181B;--toolbar:#fff;--rail:#18181B;--rail-t:#D4D4D8;--rail-mute:#71717A;
+  --green:#16A34A;--orange:#EA580C;--red:#DC2626}
+.own.graph .device.dark{--blue:#D4FF3A;--lime:#D4FF3A;--label:#F4F4F5;--label2:#A1A1AA;--label3:#5B5B63;--sep:#2A2A2E;--fill:#232326;
+  --bg:#141416;--bg-grouped:#0C0C0E;--bg2:#18181B;--toolbar:#141416;--rail:#09090B}
+.own.graph .prod,.own.graph .tbl,.own.graph .tk,.own.graph .inset,.own.graph .btn,.own.graph .chip,.own.graph .search,.own.graph .sfield,
+.own.graph .billbar,.own.graph .nav,.own.graph .device .side .nav{border-radius:6px;box-shadow:none}
+.own.graph .ph{border-radius:4px;background:var(--bg-grouped)}
+.own.graph .qty,.own.graph .badge{border-radius:3px}
+.own.graph .badge{font:700 10px var(--mono);text-transform:uppercase;letter-spacing:.04em}
+.own.graph .amt,.own.graph .tbl .n,.own.graph .qty,.own.graph .pp,.own.graph .dish b,.own.graph .tk .th .sub{font-family:var(--mono)}
+.own.graph .tot .big{font-weight:800}
+.own.graph .sec,.own.graph .area,.own.graph .device .side h6,.own.graph .mlist th,.own.graph .legend{font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;font-size:10px}
+.own.graph .row,.own.graph .dish{border-bottom:1px dashed var(--sep)}
+.own.graph .tot{border-top:2px dashed var(--label3)}
+.own.graph .device .side .nav.on,.own.graph .device.dark .side .nav.on{background:var(--lime);color:var(--on);font-weight:800}
+.own.graph .device .side .nav.on svg,.own.graph .device .side .nav.on .ct,.own.graph .device.dark .side .nav.on svg,.own.graph .device.dark .side .nav.on .ct{color:var(--on)}
+.own.graph .mac .side::before,.own.graph .ipad .side .lt::before{background:var(--lime);color:#18181B;border-radius:6px}
+.own.graph .mseg{gap:0;border:1px solid var(--sep);border-radius:6px;padding:2px;background:var(--bg2)}
+.own.graph .mseg span,.own.graph .device.dark .mseg span{border:0;border-radius:4px;padding:3px 10px;color:var(--label2);font-weight:600}
+.own.graph .mseg span.on,.own.graph .device.dark .mseg span.on{background:var(--lime);color:var(--on);font-weight:800}
+.own.graph .device .btn{text-transform:uppercase;letter-spacing:.06em;font-weight:800}
+.own.graph .device .btn-p,.own.graph .device.dark .btn-p,.own.graph .device .chip.on,.own.graph .device.dark .chip.on{background:var(--lime);color:#18181B;border-color:var(--lime)}
+.own.graph .btn-s{background:none;border:1px solid var(--sep);color:var(--label)}
+.own.graph .chip{border-color:var(--sep)}
+.own.graph .billbar .qty{background:var(--lime)!important;color:#18181B!important}
+.own.graph .billbar{border:1px solid var(--sep)}
+.own.graph .mlist tr.sel td,.own.graph .inset .row.sel{background:var(--fill);color:var(--label)}
+.own.graph .mlist tr.sel td:first-child{box-shadow:inset 4px 0 var(--lime)}
+.own.graph .inset .row.sel{box-shadow:inset 4px 0 var(--lime)}
+.own.graph tr.sel .bar i,.own.graph .inset .row.sel .bar i{background:var(--green)}
+.own.graph .tbl,.own.graph .tbl:has(.s-open),.own.graph .tbl:has(.s-free),.own.graph .tbl:has(.s-bill),.own.graph .tbl:has(.s-res){border:1px solid var(--sep);border-top-width:4px}
+.own.graph .tbl:has(.s-open){border-top-color:var(--lime)}.own.graph .tbl:has(.s-free){border-top-color:var(--green)}
+.own.graph .tbl:has(.s-bill){border-top-color:var(--orange)}.own.graph .tbl:has(.s-res){border-top-color:#8B5CF6}
+.own.graph .tbl.sel{box-shadow:0 0 0 2px var(--label)}
+.own.graph .s-open{color:var(--label)}.own.graph .s-open .dot{background:var(--lime);box-shadow:0 0 0 1px #65A30D}
+.own.graph .tk.late{border-color:var(--orange)}
+.own.graph .tk.late .th,.own.graph .device.dark .tk.late .th{background:var(--orange);color:#fff}
+.own.graph .tk.late .th .sub,.own.graph .device.dark .tk.late .th .sub{color:#fff}
+.own.graph .dish.done .circ{background:var(--lime);border-color:#65A30D}
+.own.graph .circ{border-radius:4px}
+.own.graph .lt{letter-spacing:-.03em}
+.own.graph .iphone .tabs,.own.graph .iphone.dark .tabs{margin:0;border-radius:0;height:83px;background:var(--rail);box-shadow:none;border:0;align-items:flex-start;padding:8px 0 0}
+.own.graph .iphone .tab,.own.graph .iphone.dark .tab{color:var(--rail-mute)}
+.own.graph .iphone .tab.on,.own.graph .iphone.dark .tab.on{color:var(--lime)}
+.own.graph .iphone .tab.on svg,.own.graph .iphone.dark .tab.on svg{background:none;padding:0;color:var(--lime)}
+.own.graph .home{background:#fff}
+
+/* ===== Apple-like + Blanc side menu: the Apple-like screens, with Blanc's white side menu and its premium orange as the one accent ===== */
+.abrand{display:none}
+body.ab .device{--blue:#CC4B0B}
+body.ab .device.dark{--blue:#FF7A2E}
+body.ab .device.dark .btn-p,body.ab .device.dark .chip.on,body.ab .device.dark .mlist tr.sel td,body.ab .device.dark .billbar .qty{color:#120F0C!important}
+body.ab .device .side{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;border-inline-end:1px solid rgba(20,18,16,.08);padding:14px 10px 12px}
+body.ab .device.dark .side{background:#161412;border-inline-end-color:rgba(245,241,236,.08)}
+body.ab .lights,body.ab .ipad .side .lt{display:none}
+body.ab .abrand{display:flex;align-items:center;gap:10px;padding:4px 6px 14px}
+body.ab .abrand i{font-style:normal;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#CC4B0B;color:#fff;font:800 18px var(--f);
+  box-shadow:0 8px 18px -8px rgba(242,107,29,.8);flex:none}
+body.ab .abrand b{display:block;font:800 15px var(--f);letter-spacing:-.02em;color:var(--label)}
+body.ab .abrand small{font:500 11.5px var(--f);color:#6F6A64}
+body.ab .device.dark .abrand i{background:#FF7A2E;color:#120F0C}body.ab .device.dark .abrand small{color:#A39C93}
+body.ab .side h6{font:700 10.5px var(--f);letter-spacing:.08em;text-transform:uppercase;color:#ABA59E;padding:12px 8px 6px}
+body.ab .device .nav{height:38px;padding:0 8px;gap:10px;border-radius:11px;font:600 13.5px var(--f);color:#6F6A64}
+body.ab .device .nav svg{width:28px;height:28px;padding:6px;border-radius:9px;background:#F6F4F1;color:#6F6A64;box-sizing:border-box;font-size:inherit}
+body.ab .device .nav.on{background:#FFF0E6;color:#B8440A}
+body.ab .device .nav.on svg{background:#CC4B0B;color:#fff}
+body.ab .device .nav .ct{font:700 11px var(--f);padding:2px 7px;border-radius:99px;background:#CC4B0B;color:#fff}
+body.ab .device.dark .nav{color:#A39C93}body.ab .device.dark .nav svg{background:#221F1B;color:#A39C93}
+body.ab .device.dark .nav.on{background:#3A2214;color:#FF9A5C}body.ab .device.dark .nav.on svg{background:#FF7A2E;color:#120F0C}
+body.ab .device.dark .nav .ct{background:#FF7A2E;color:#120F0C}
+body.ab .ipad .side{padding-top:30px}
+body.ab .ipad .nav{height:44px;font-size:15px}
+body.ab .ipad .nav.on .ct{color:#fff}body.ab .ipad.dark .nav.on .ct{color:#120F0C}
+body.ab .device .me{background:#F6F4F1;border-radius:12px;padding:10px 8px;margin-top:auto}
+body.ab .device.dark .me{background:#221F1B}
+body.ab .device .av{background:#C2643A}
+body.ab .tab.on{color:#B8440A}body.ab .device.dark .tab.on{color:#FF9A5C}
+body.ab .tab.on svg{background:#CC4B0B;color:#fff;border-radius:99px;padding:3px 14px;box-sizing:content-box}
+body.ab .device.dark .tab.on svg{background:#FF7A2E;color:#120F0C}
+/* orange now means open or press here, so "wants bill" turns raspberry as in Blanc */
+body.ab .s-bill{color:#B83A63}body.ab .s-bill .dot{background:#B83A63}
+body.ab .device.dark .s-bill{color:#E8679A}body.ab .device.dark .s-bill .dot{background:#E8679A}
+*{box-sizing:border-box;margin:0}
+body{background:#d9dbe0;min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:18px;padding:18px}
+body.dk{background:#2a2b2f}
+.pick{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
+.seg{display:flex;flex-wrap:wrap;justify-content:center;background:rgba(118,118,128,.2);border-radius:9px;padding:2px}
+.seg button{white-space:nowrap;border:0;background:none;font:500 13px var(--f);padding:6px 16px;border-radius:7px;color:#000;cursor:pointer}
+body.dk .seg button{color:#fff}
+.seg button.on{background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+body.dk .seg button.on{background:#636366}
+.note{font:13px var(--f);color:#555;max-width:900px;text-align:center}
+body.dk .note{color:#aaa}
+.stage{display:flex;justify-content:center;align-items:flex-start;width:100%}
+.device{display:none;flex:none;transform-origin:top center}
+.device.on{display:block}.mac.on{display:grid}
+svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- shared bits ---------- */
+.prod{background:var(--bg2);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:transform .15s}
+.prod:active{transform:scale(.97)}
+.ph{border-radius:7px;aspect-ratio:4/3;background:var(--fill);display:grid;place-items:center;font-size:26px}
+.pn{font:600 13px var(--f);color:var(--label)}
+.pp{font:12px var(--f);color:var(--label2)}
+.row{display:flex;align-items:center;gap:10px;padding:0 14px;min-height:44px;border-bottom:.5px solid var(--sep);color:var(--label);font:14px var(--f)}
+.row:last-child{border-bottom:0}
+.qty{min-width:26px;height:22px;border-radius:6px;background:var(--fill);display:grid;place-items:center;font:600 12px var(--f)}
+.grow{flex:1;min-width:0}
+.sub{font:12px var(--f);color:var(--label2)}
+.amt{font-variant-numeric:tabular-nums}
+.badge{font:600 11px var(--f);padding:2px 7px;border-radius:99px}
+.b-g{background:rgba(52,199,89,.16);color:#248A3D}.b-o{background:rgba(255,149,0,.16);color:#C93400}
+.btn{border:0;border-radius:8px;font:600 13px var(--f);padding:7px 14px;cursor:pointer}
+.btn-p{background:var(--blue);color:#fff}.btn-s{background:var(--fill);color:var(--blue)}
+
+/* ---------- macOS ---------- */
+.mac{width:1280px;height:800px;grid-template-rows:100%;border-radius:12px;overflow:hidden;background:var(--bg);grid-template-columns:220px 1fr 340px;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 30px 80px rgba(0,0,0,.35)}
+.mac .side{background:var(--sidebar);backdrop-filter:blur(30px);border-inline-end:.5px solid var(--sep);display:flex;flex-direction:column;padding:12px 10px}
+.lights{display:flex;gap:8px;padding:2px 6px 18px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.side h6{font:600 11px var(--f);color:var(--label3);padding:10px 8px 4px}
+.nav{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;font:13px var(--f);color:var(--label);cursor:default}
+.nav svg{color:var(--blue);font-size:16px}
+.nav.on{background:rgba(0,0,0,.08)}.dark .nav.on{background:rgba(255,255,255,.1)}
+.nav .ct{margin-inline-start:auto;font-size:12px;color:var(--label2)}
+.side .me{margin-top:auto;display:flex;gap:8px;align-items:center;padding:8px;font:13px var(--f);color:var(--label)}
+.av{width:26px;height:26px;border-radius:50%;background:linear-gradient(#a0a7b4,#858c99);color:#fff;display:grid;place-items:center;font:600 11px var(--f)}
+.mac .main{display:flex;flex-direction:column;min-width:0}
+.tb{height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:.5px solid var(--sep);background:var(--toolbar);backdrop-filter:blur(20px)}
+.tb .t{font:700 15px var(--f);color:var(--label)}.tb .s{font:12px var(--f);color:var(--label2)}
+.tool{width:30px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--label2);font-size:17px}
+.tool:hover{background:var(--fill)}
+.search{margin-inline-start:auto;width:220px;height:28px;border-radius:7px;background:var(--fill);display:flex;align-items:center;gap:6px;padding:0 8px;font:13px var(--f);color:var(--label2)}
+.mac .chips{display:flex;gap:6px;padding:10px 14px;border-bottom:.5px solid var(--sep)}
+.chip{font:500 12px var(--f);padding:4px 11px;border-radius:99px;background:var(--fill);color:var(--label)}
+.chip.on{background:var(--blue);color:#fff}
+.mac .grid{flex:1;overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;align-content:start;grid-auto-rows:max-content;background:var(--bg-grouped)}
+.mac .insp{border-inline-start:.5px solid var(--sep);display:flex;flex-direction:column;background:var(--bg)}
+.insp .head{padding:14px 16px 10px;border-bottom:.5px solid var(--sep)}
+.insp .head b{font:700 20px var(--f);color:var(--label)}
+.insp .lines{flex:1;overflow:auto}
+.sec{font:600 11px var(--f);color:var(--label2);text-transform:uppercase;padding:14px 16px 6px;letter-spacing:.02em}
+.tot{border-top:.5px solid var(--sep);padding:12px 16px;display:flex;flex-direction:column;gap:6px;font:13px var(--f);color:var(--label2)}
+.tot div{display:flex;justify-content:space-between}
+.tot .big{font:700 22px var(--f);color:var(--label)}
+.acts{display:flex;gap:8px;padding:0 16px 16px}.acts .btn{flex:1;padding:9px}
+
+/* ---------- iPad ---------- */
+.ipad{width:1180px;height:820px;border-radius:38px;padding:18px;background:#1b1b1d;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.ipad .scr{width:100%;height:100%;border-radius:22px;overflow:hidden;display:grid;grid-template-columns:300px 1fr 360px;grid-template-rows:100%;background:var(--bg-grouped);position:relative}
+.sbar{position:absolute;inset:0 0 auto 0;height:24px;display:flex;justify-content:space-between;padding:6px 22px 0;font:600 13px var(--f);color:var(--label);z-index:2;pointer-events:none}
+.ipad .side{background:var(--bg-grouped);padding:30px 16px 16px;display:flex;flex-direction:column;border-inline-end:.5px solid var(--sep)}
+.lt{font:700 30px var(--f);color:var(--label);padding:8px 4px 12px}
+.ipad .nav{padding:10px 12px;border-radius:10px;font-size:16px;gap:12px}
+.ipad .nav svg{font-size:20px}
+.ipad .nav.on{background:var(--blue);color:#fff}.ipad .nav.on svg,.ipad .nav.on .ct{color:#fff}
+.ipad .col{display:flex;flex-direction:column;min-width:0;padding-top:24px}
+.navbar{height:50px;display:flex;align-items:center;gap:12px;padding:0 18px;flex:none}
+.navbar .t{font:700 22px var(--f);color:var(--label)}
+.navbar .r{margin-inline-start:auto;display:flex;gap:16px;color:var(--blue);font-size:21px}
+.ipad .chips{display:flex;gap:8px;padding:2px 18px 12px}
+.ipad .chip{font-size:14px;padding:7px 14px}
+.ipad .grid{flex:1;overflow:auto;padding:0 18px 18px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-content:start}
+.ipad .pn{font-size:15px}.ipad .pp{font-size:14px}
+.ipad .billc{background:var(--bg);border-inline-start:.5px solid var(--sep);display:flex;flex-direction:column;padding-top:24px}
+.ipad .row{min-height:50px;font-size:16px}
+.ipad .acts .btn{font-size:16px;padding:13px;border-radius:12px}
+.ipad .tot{font-size:15px}
+
+/* ---------- iPhone ---------- */
+.iphone{width:393px;height:852px;border-radius:56px;padding:12px;background:#1b1b1d;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.iphone .scr{width:100%;height:100%;border-radius:46px;overflow:hidden;background:var(--bg-grouped);display:flex;flex-direction:column;position:relative}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:3}
+.iphone .sbar{height:50px;padding:16px 30px 0;font-size:15px}
+.iphone .top{padding-top:50px;flex:none}
+.iphone .nb{display:flex;justify-content:space-between;align-items:center;padding:4px 16px;color:var(--blue);font:17px var(--f)}
+.iphone .lt{font-size:32px;padding:2px 16px 6px}
+.iphone .chips{display:flex;gap:8px;padding:4px 16px 10px;overflow:auto}
+.iphone .chip{font-size:14px;padding:6px 13px;white-space:nowrap}
+.iphone .body{flex:1;overflow:auto;padding:0 16px 10px}
+.iphone .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.iphone .ph{aspect-ratio:16/10}
+.billbar{flex:none;margin:0 10px 8px;border-radius:16px;background:var(--bg);display:flex;align-items:center;gap:10px;padding:10px 12px;
+  box-shadow:0 6px 20px rgba(0,0,0,.12),0 0 0 .5px var(--sep)}
+.billbar .grow b{display:block;font:600 15px var(--f);color:var(--label)}
+.billbar .btn{padding:10px 18px;font-size:15px;border-radius:12px}
+.tabs{flex:none;height:83px;display:flex;justify-content:space-around;padding-top:7px;background:var(--toolbar);backdrop-filter:blur(20px);border-top:.5px solid var(--sep)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font:500 10px var(--f);color:var(--label2);width:70px}
+.tab svg{font-size:25px}.tab.on{color:var(--blue)}
+.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--label)}
+
+/* ---------- Floor screen ---------- */
+.mseg{display:flex;background:var(--fill);border-radius:7px;padding:2px}
+.mseg span{font:500 12px var(--f);padding:3px 12px;border-radius:5px;color:var(--label)}
+.mseg span.on{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.dark .mseg span.on{background:#636366}
+.tables{flex:1;overflow:auto;padding:4px 14px 14px;background:var(--bg-grouped)}
+.area{font:600 11px var(--f);color:var(--label2);text-transform:uppercase;letter-spacing:.02em;padding:12px 2px 8px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.tbl{background:var(--bg2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-height:92px;cursor:pointer;transition:transform .15s}
+.tbl:active{transform:scale(.97)}
+.tbl.sel{box-shadow:0 0 0 2px var(--blue)}
+.tbl .n{display:flex;justify-content:space-between;align-items:center;font:700 20px var(--f);color:var(--label)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.st{font:500 12px var(--f);display:flex;align-items:center;gap:5px}
+.tbl .m{margin-top:auto;font:600 13px var(--f);color:var(--label)}
+.s-free{color:#248A3D}.s-free .dot{background:var(--green)}
+.s-open{color:var(--blue)}.s-open .dot{background:var(--blue)}
+.s-bill{color:#C93400}.s-bill .dot{background:var(--orange)}
+.s-res{color:#8944AB}.s-res .dot{background:#AF52DE}
+.dark .s-free{color:#30D158}.dark .s-bill{color:#FF9F0A}.dark .s-res{color:#BF5AF2}
+.legend{display:flex;gap:14px;padding:10px 14px;border-top:.5px solid var(--sep);font:12px var(--f);color:var(--label2);background:var(--bg)}
+.kv .row{font-size:14px}.kv .row .sub{margin-inline-start:auto;font-size:14px}
+.ipad .tables{padding:0 18px 18px;background:none}
+.ipad .tgrid{grid-template-columns:repeat(4,1fr);gap:12px}
+.ipad .tbl{min-height:104px}
+.iphone .tgrid{grid-template-columns:repeat(3,1fr);gap:8px}
+.iphone .tbl{min-height:84px;padding:9px 10px}.iphone .tbl .n{font-size:18px}
+.iphone .tables{padding:0 16px 10px;background:none}
+/* ---------- Inventory screen ---------- */
+.tb>*{flex:none;white-space:nowrap}.mseg span{white-space:nowrap}
+.mlist{flex:1;overflow:auto;background:var(--bg)}
+.mlist table{width:100%;border-collapse:collapse;font:13px var(--f);color:var(--label)}
+.mlist th{position:sticky;top:0;background:var(--bg);text-align:start;font-weight:500;color:var(--label2);font-size:12px;padding:6px 10px;border-bottom:.5px solid var(--sep)}
+.mlist td{padding:6px 10px;white-space:nowrap}
+.mlist tr:nth-child(even) td{background:rgba(0,0,0,.03)}.dark .mlist tr:nth-child(even) td{background:rgba(255,255,255,.04)}
+.mlist tr.sel td{background:var(--blue);color:#fff}.mlist tr.sel td .sub{color:rgba(255,255,255,.75)}
+.mlist td.r,.mlist th.r{text-align:end}
+.bar{height:5px;border-radius:3px;background:var(--fill);overflow:hidden;width:70px;display:inline-block;vertical-align:middle}
+.bar i{display:block;height:100%;background:var(--green);border-radius:3px}
+.bar.low i{background:var(--orange)}.bar.out i{background:var(--red)}
+tr.sel .bar{background:rgba(255,255,255,.3)}tr.sel .bar i{background:#fff}
+.b-r{background:rgba(255,59,48,.14);color:#D70015}.b-p{background:rgba(175,82,222,.14);color:#8944AB}
+.batch{padding:10px 16px;border-bottom:.5px solid var(--sep);display:flex;flex-direction:column;gap:5px;font:13px var(--f);color:var(--label)}
+.batch .top2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.batch .bar{width:100%}
+.ins-tools{display:flex;gap:8px;padding:10px 16px;border-bottom:.5px solid var(--sep)}
+.ins-tools .btn{flex:1;font-size:12px;padding:6px}
+.plist{flex:1;overflow:auto;padding:0 18px 18px}
+.inset{background:var(--bg2);border-radius:12px;overflow:hidden}
+.inset .row{min-height:52px}
+.inset .row.sel{background:var(--blue);color:#fff}.inset .row.sel .sub{color:rgba(255,255,255,.8)}
+.inset .row.sel .bar{background:rgba(255,255,255,.3)}.inset .row.sel .bar i{background:#fff}
+.chev{color:var(--label3);font-size:14px}
+.sfield{margin:0 18px 10px;height:36px;border-radius:10px;background:var(--fill);display:flex;align-items:center;gap:6px;padding:0 10px;font:15px var(--f);color:var(--label2)}
+.iphone .sfield{margin:2px 16px 8px}
+.iphone .plist{padding:0 16px 10px}
+/* ---------- Kitchen screen ---------- */
+.kgrid{flex:1;overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;align-content:start;grid-auto-rows:max-content;background:var(--bg-grouped)}
+.tk{background:var(--bg2);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.tk .th{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:.5px solid var(--sep);font:700 15px var(--f);color:var(--label)}
+.tk .th .sub{font-weight:600}
+.tk.late .th{background:rgba(255,149,0,.16)}.tk.late .th .sub{color:#C93400}.dark .tk.late .th .sub{color:#FF9F0A}
+.dish{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-bottom:.5px solid var(--sep);font:14px var(--f);color:var(--label);cursor:pointer}
+.dish b{font-weight:700;min-width:22px}
+.circ{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--label3);flex:none;margin-top:1px}
+.dish.done{color:var(--label3)}.dish.done .circ{background:var(--green);border-color:var(--green)}
+.tk .allr{margin:10px 12px;padding:8px}
+.ipad .kgrid{grid-template-columns:repeat(4,1fr);padding:0 18px 18px;background:none}
+.ipad .dish{font-size:16px;padding:12px}.ipad .circ{width:24px;height:24px}
+.iphone .kgrid{grid-template-columns:1fr;padding:0 16px 10px;background:none}
+.iphone .dish{font-size:16px;padding:11px 12px}
+.iphone .mseg{margin:2px 16px 4px}.iphone .mseg span{flex:1;text-align:center;font-size:13px;padding:5px 0}
+</style>
+</head>
+<body class="own">
+<div class="pick">
+  <div class="seg" id="look"><button class="on" data-l="own">Fasolya look</button><button data-l="mono">Mono (Apple × X × Grok)</button><button data-l="graph">Graphite (my pick)</button><button data-l="apple">Apple-like</button><button data-l="ab">Apple-like + Blanc menu</button><button data-l="saffron">Saffron (live)</button><button data-l="bento">Bento (live)</button><button data-l="maison">Maison (live)</button><button data-l="trio">Trio: Bento × Mono × Apple (live)</button><button data-l="navy">Navy × orange (live)</button><button data-l="navyy">Navy × yellow (live)</button><button data-l="blanc">Blanc: white × orange (live)</button></div>
+  <div class="seg" id="scr"><button class="on" data-s="">Bill</button><button data-s="F">Floor</button><button data-s="I">Inventory</button><button data-s="K">Kitchen</button></div>
+  <div class="seg" id="dev">
+    <button class="on" data-d="mac">MacBook</button><button data-d="ipad">iPad</button><button data-d="iphone">iPhone</button>
+  </div>
+  <div class="seg" id="mode"><button class="on" data-m="light">Light</button><button data-m="dark">Dark</button></div>
+</div>
+<p class="note" id="note"></p>
+<iframe id="live" hidden title="Live design" style="width:100%;border:0;background:transparent;flex:none"></iframe>
+<div class="stage" id="stage">
+
+<!-- ================= MacBook ================= -->
+<div class="device mac on" id="mac">
+  <aside class="side">
+    <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+    <h6>Service</h6><div id="mnav1"></div>
+    <h6>Business</h6><div id="mnav2"></div>
+    <div class="me"><div class="av">SA</div><div>Sara<div class="sub">Waiter · Riva</div></div></div>
+  </aside>
+  <section class="main">
+    <div class="tb">
+      <div class="tool" data-i="sidebar"></div><div class="tool" data-i="back"></div>
+      <div><div class="t">Table 5 · Menu</div><div class="s">Tap a dish to add it to the bill</div></div>
+      <div class="search"><span data-i="search"></span>Search dishes</div>
+      <div class="tool" data-i="help"></div>
+    </div>
+    <div class="chips" id="mchips"></div>
+    <div class="grid" id="mgrid"></div>
+  </section>
+  <aside class="insp">
+    <div class="head"><div class="sub">Open since 19:42 · 4 guests</div><b>Bill — Table 5</b></div>
+    <div class="lines" id="mbill"></div>
+    <div class="tot" id="mtot"></div>
+    <div class="acts"><button class="btn btn-s">Pay</button><button class="btn btn-p">Send to kitchen</button></div>
+  </aside>
+</div>
+
+<!-- ================= iPad ================= -->
+<div class="device ipad" id="ipad"><div class="scr">
+  <div class="sbar"><span>9:41  Thu 26 Nov</span><span>Wi‑Fi  100%</span></div>
+  <aside class="side"><div class="lt">Riva</div><div id="inav"></div></aside>
+  <section class="col">
+    <div class="navbar"><span style="color:var(--blue);font-size:22px" data-i="back"></span><span class="t">Table 5</span>
+      <span class="r"><span data-i="search"></span><span data-i="help"></span></span></div>
+    <div class="chips" id="ichips"></div>
+    <div class="grid" id="igrid"></div>
+  </section>
+  <aside class="billc">
+    <div class="navbar"><span class="t">Bill</span><span class="r" style="font-size:16px">4 guests</span></div>
+    <div class="lines" id="ibill" style="flex:1;overflow:auto"></div>
+    <div class="tot" id="itot"></div>
+    <div class="acts"><button class="btn btn-s">Pay</button><button class="btn btn-p">Send</button></div>
+  </aside>
+</div></div>
+
+<!-- ================= iPhone ================= -->
+<div class="device iphone" id="iphone"><div class="scr">
+  <div class="island"></div>
+  <div class="sbar"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top">
+    <div class="nb"><span><span data-i="back"></span> Floor</span><span data-i="help"></span></div>
+    <div class="lt">Table 5</div>
+    <div class="chips" id="pchips"></div>
+  </div>
+  <div class="body"><div class="grid" id="pgrid"></div></div>
+  <div class="billbar"><div class="qty" style="background:var(--blue);color:#fff">7</div>
+    <div class="grow"><b class="amt">64,000 IQD</b><span class="sub">3 not sent · tap to see bill</span></div>
+    <button class="btn btn-p">Send</button></div>
+  <nav class="tabs" id="ptabs"></nav>
+  <div class="home"></div>
+</div></div>
+
+<!-- ================= Floor: MacBook ================= -->
+<div class="device mac" id="macF">
+  <aside class="side">
+    <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+    <h6>Service</h6><div class="fnav1"></div>
+    <h6>Business</h6><div class="fnav2"></div>
+    <div class="me"><div class="av">SA</div><div>Sara<div class="sub">Waiter · Riva</div></div></div>
+  </aside>
+  <section class="main">
+    <div class="tb">
+      <div class="tool" data-i="sidebar"></div>
+      <div><div class="t">Floor</div><div class="s">Tap a table to open its bill</div></div>
+      <div class="mseg" style="margin-inline-start:auto"><span class="on">All 16</span><span>Open 7</span><span>Free 6</span><span>Wants bill 2</span></div>
+      <div class="tool" data-i="search"></div><div class="tool" data-i="help"></div>
+    </div>
+    <div class="tables fl"></div>
+    <div class="legend fleg"></div>
+  </section>
+  <aside class="insp">
+    <div class="head"><div class="sub">Inside · Sara</div><b>Table 5</b></div>
+    <div class="lines kv fkv"></div>
+    <div class="tot"><div><span>Not sent yet</span><span>3 items</span></div><div class="big"><span>Total</span><span class="amt">61,750 IQD</span></div></div>
+    <div class="acts"><button class="btn btn-s">Move</button><button class="btn btn-p">Open bill</button></div>
+  </aside>
+</div>
+
+<!-- ================= Floor: iPad ================= -->
+<div class="device ipad" id="ipadF"><div class="scr">
+  <div class="sbar"><span>9:41  Thu 26 Nov</span><span>Wi‑Fi  100%</span></div>
+  <aside class="side"><div class="lt">Riva</div><div class="fnavAll"></div></aside>
+  <section class="col">
+    <div class="navbar"><span class="t">Floor</span><span class="r"><span data-i="search"></span><span data-i="help"></span></span></div>
+    <div class="mseg" style="margin:0 18px 6px;align-self:flex-start"><span class="on">All 16</span><span>Open 7</span><span>Free 6</span><span>Wants bill 2</span></div>
+    <div class="tables fl"></div>
+  </section>
+  <aside class="billc">
+    <div class="navbar"><span class="t">Table 5</span><span class="r" style="font-size:16px">Inside</span></div>
+    <div class="lines kv fkv" style="flex:1;overflow:auto"></div>
+    <div class="tot"><div><span>Not sent yet</span><span>3 items</span></div><div class="big"><span>Total</span><span class="amt">61,750 IQD</span></div></div>
+    <div class="acts"><button class="btn btn-s">Move</button><button class="btn btn-p">Open bill</button></div>
+  </aside>
+</div></div>
+
+<!-- ================= Floor: iPhone ================= -->
+<div class="device iphone" id="iphoneF"><div class="scr">
+  <div class="island"></div>
+  <div class="sbar"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top">
+    <div class="nb"><span></span><span><span data-i="search"></span>&nbsp;&nbsp;<span data-i="help"></span></span></div>
+    <div class="lt">Floor</div>
+    <div class="mseg"><span class="on">All</span><span>Open</span><span>Free</span><span>Bill</span></div>
+  </div>
+  <div class="tables fl"></div>
+  <nav class="tabs ftabs"></nav>
+  <div class="home"></div>
+</div></div>
+
+<!-- ================= Inventory: MacBook ================= -->
+<div class="device mac" id="macI">
+  <aside class="side">
+    <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+    <h6>Service</h6><div class="inav1"></div>
+    <h6>Business</h6><div class="inav2"></div>
+    <div class="me"><div class="av">SA</div><div>Sara<div class="sub">Waiter · Riva</div></div></div>
+  </aside>
+  <section class="main">
+    <div class="tb">
+      <div class="tool" data-i="sidebar"></div>
+      <div><div class="t">Inventory</div><div class="s">Stock, batch by batch</div></div>
+      <div class="mseg" style="margin-inline-start:auto"><span class="on">All 10</span><span>In stock 9</span><span>Out 1</span></div>
+      <div class="search" style="margin-inline-start:0;width:150px"><span data-i="search"></span>Search products</div>
+      <button class="btn btn-s" style="padding:5px 10px">+ Made here</button>
+      <div class="tool" data-i="help"></div>
+    </div>
+    <div class="mlist"><table class="itab"></table></div>
+    <div class="legend"><span>10 products · 23 batches</span><span style="margin-inline-start:auto">Stock value: 1,412,500 IQD</span></div>
+  </section>
+  <aside class="insp">
+    <div class="head"><div class="sub">Grills · kept in kg</div><b>Chicken breast</b>
+      <div style="font:600 13px var(--f);color:var(--label);margin-top:4px">18.5 kg left · 166,500 IQD</div></div>
+    <div class="ins-tools"><button class="btn btn-s">Stock out</button><button class="btn btn-s">Correct</button><button class="btn btn-s" style="color:var(--red)">Delete</button></div>
+    <div class="lines ibat"></div>
+  </aside>
+</div>
+
+<!-- ================= Inventory: iPad ================= -->
+<div class="device ipad" id="ipadI"><div class="scr">
+  <div class="sbar"><span>9:41  Thu 26 Nov</span><span>Wi‑Fi  100%</span></div>
+  <aside class="side"><div class="lt">Riva</div><div class="inavAll"></div></aside>
+  <section class="col">
+    <div class="navbar"><span class="t">Inventory</span><span class="r"><span style="font-size:16px">+ Made here</span><span data-i="help"></span></span></div>
+    <div class="sfield"><span data-i="search"></span>Search products</div>
+    <div class="mseg" style="margin:0 18px 10px;align-self:flex-start"><span class="on">All 10</span><span>In stock 9</span><span>Out 1</span></div>
+    <div class="plist"><div class="inset ilist"></div></div>
+  </section>
+  <aside class="billc">
+    <div class="navbar"><span class="t">Chicken breast</span><span class="r" style="font-size:16px">18.5 kg</span></div>
+    <div class="ins-tools"><button class="btn btn-s" style="font-size:15px;padding:10px">Stock out</button><button class="btn btn-s" style="font-size:15px;padding:10px">Correct</button></div>
+    <div class="lines ibat" style="flex:1;overflow:auto"></div>
+  </aside>
+</div></div>
+
+<!-- ================= Inventory: iPhone ================= -->
+<div class="device iphone" id="iphoneI"><div class="scr">
+  <div class="island"></div>
+  <div class="sbar"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top">
+    <div class="nb"><span><span data-i="back"></span> More</span><span>＋&nbsp;&nbsp;<span data-i="help"></span></span></div>
+    <div class="lt">Inventory</div>
+    <div class="sfield"><span data-i="search"></span>Search products</div>
+    <div class="mseg"><span class="on">All</span><span>In stock</span><span>Out</span></div>
+  </div>
+  <div class="plist" style="padding-top:8px"><div class="inset ilistP"></div></div>
+  <nav class="tabs itabs"></nav>
+  <div class="home"></div>
+</div></div>
+
+<!-- ================= Kitchen: MacBook ================= -->
+<div class="device mac" id="macK" style="grid-template-columns:220px 1fr">
+  <aside class="side">
+    <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+    <h6>Service</h6><div class="knav1"></div>
+    <h6>Business</h6><div class="knav2"></div>
+    <div class="me"><div class="av">AH</div><div>Ahmad<div class="sub">Cook · Riva</div></div></div>
+  </aside>
+  <section class="main">
+    <div class="tb">
+      <div class="tool" data-i="sidebar"></div>
+      <div><div class="t">Kitchen</div><div class="s">Dishes to cook, oldest first</div></div>
+      <div class="mseg" style="margin-inline-start:auto"><span class="on">All 6</span><span>Tables 4</span><span>Takeaway 2</span></div>
+      <div class="tool" data-i="help"></div>
+    </div>
+    <div class="kgrid ktk"></div>
+    <div class="legend"><span>6 tickets · 17 dishes to cook</span><span class="st s-bill" style="margin-inline-start:auto"><i class="dot"></i>Waiting 15 min or more</span></div>
+  </section>
+</div>
+
+<!-- ================= Kitchen: iPad (sidebar hidden, full width for tickets) ================= -->
+<div class="device ipad" id="ipadK"><div class="scr" style="grid-template-columns:1fr">
+  <div class="sbar"><span>9:41  Thu 26 Nov</span><span>Wi‑Fi  100%</span></div>
+  <section class="col">
+    <div class="navbar"><span style="color:var(--blue);font-size:22px" data-i="sidebar"></span><span class="t">Kitchen</span>
+      <div class="mseg" style="margin-inline-start:16px"><span class="on">All 6</span><span>Tables 4</span><span>Takeaway 2</span></div>
+      <span class="r"><span data-i="help"></span></span></div>
+    <div class="kgrid ktk"></div>
+  </section>
+</div></div>
+
+<!-- ================= Kitchen: iPhone ================= -->
+<div class="device iphone" id="iphoneK"><div class="scr">
+  <div class="island"></div>
+  <div class="sbar"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top">
+    <div class="nb"><span></span><span data-i="help"></span></div>
+    <div class="lt">Kitchen</div>
+    <div class="mseg"><span class="on">All 6</span><span>Tables 4</span><span>Takeaway 2</span></div>
+  </div>
+  <div class="kgrid ktk" style="padding-top:8px"></div>
+  <nav class="tabs ktabs"></nav>
+  <div class="home"></div>
+</div></div>
+
+</div>
+<script>
+const P={ // tiny icon set (Lucide-style paths)
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+ chef:'<path d="M6 13.9A4 4 0 0 1 7.5 6a5 5 0 0 1 9 0A4 4 0 0 1 18 13.9V20H6z"/><path d="M6 17h12"/>',
+ bag:'<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+ fork:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+ truck:'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.6a1 1 0 0 0-.2-.6l-3.5-4.4A1 1 0 0 0 17.5 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+ box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+ receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M16 8H8M16 12H8M13 16H8"/>',
+ cog:'<circle cx="10" cy="7" r="4"/><path d="M10.3 15H7a4 4 0 0 0-4 4v2"/><circle cx="18" cy="18" r="3"/><path d="m21.7 21.7-1.5-1.5M15.8 15.8l-1.5-1.5"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ help:'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+ back:'<path d="m15 18-6-6 6-6"/>',
+ sidebar:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+ more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'
+};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24">${P[n]}</svg>`;
+document.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',ic(e.dataset.i)));
+
+const service=[['grid','Floor',''],['chef','Kitchen','6'],['bag','Online orders','2']];
+const business=[['fork','Menu'],['users','Customers'],['truck','Suppliers'],['box','Inventory'],['receipt','Expenses'],['cog','Staff']];
+const navHtml=(l,on)=>l.map(([i,t,c])=>`<div class="nav ${t===on?'on':''}">${ic(i)}${t}${c?`<span class="ct">${c}</span>`:''}</div>`).join('');
+mnav1.innerHTML=navHtml(service,'Floor'); mnav2.innerHTML=navHtml(business);
+inav.innerHTML=navHtml([...service,...business],'Floor');
+
+const secs=['All','Grills','Salads','Mezze','Drinks','Desserts'];
+const chips=secs.map((s,i)=>`<span class="chip ${i?'':'on'}">${s}</span>`).join('');
+mchips.innerHTML=ichips.innerHTML=pchips.innerHTML=chips;
+const food=[['🍢','Mixed grill',15000],['🍗','Chicken tikka',11000],['🥩','Lamb chops',18000],['🥙','Shawarma plate',9000],
+ ['🥗','Fattoush',5000],['🥬','Tabbouleh',4500],['🧆','Falafel',4000],['🫓','Hummus',3500],['🍚','Rice & beans',6000],
+ ['🥤','Ayran',1500],['🍋','Lemon mint',2500],['☕','Turkish coffee',2000],['🍮','Kunafa',5500],['🍨','Ice cream',3000],['🍰','Baklava',4000]];
+const f=n=>n.toLocaleString('en')+' IQD';
+const prods=food.map(([e,n,p])=>`<div class="prod"><div class="ph">${e}</div><div class="pn">${n}</div><div class="pp amt">${f(p)}</div></div>`).join('');
+mgrid.innerHTML=igrid.innerHTML=pgrid.innerHTML=prods;
+
+const sent=[[2,'Mixed grill','',30000],[1,'Fattoush','no onion',5000],[1,'Ayran','',1500]];
+const fresh=[[2,'Lemon mint','',5000],[1,'Kunafa','',5500],[1,'Lamb chops','well done',18000]];
+const line=([q,n,note,p],b)=>`<div class="row"><span class="qty">${q}</span><div class="grow">${n}${note?`<div class="sub">${note}</div>`:''}</div>${b}<span class="amt">${f(p)}</span></div>`;
+const bill=`<div class="sec">Not sent yet</div>${fresh.map(l=>line(l,'<span class="badge b-o">New</span>')).join('')}
+ <div class="sec">In the kitchen</div>${sent.map(l=>line(l,'<span class="badge b-g">Sent</span>')).join('')}`;
+mbill.innerHTML=ibill.innerHTML=bill;
+const tot=`<div><span>Subtotal</span><span class="amt">${f(65000)}</span></div><div><span>Discount 5%</span><span class="amt">−${f(3250)}</span></div>
+ <div class="big"><span>Total</span><span class="amt">${f(61750)}</span></div>`;
+mtot.innerHTML=itot.innerHTML=tot;
+ptabs.innerHTML=[['grid','Floor',1],['chef','Kitchen'],['bag','Online'],['fork','Menu'],['more','More']]
+ .map(([i,t,on])=>`<div class="tab ${on?'on':''}">${ic(i)}${t}</div>`).join('');
+
+// ---- Floor data
+const $$=(s,h)=>document.querySelectorAll(s).forEach(e=>e.innerHTML=h);
+$$('.fnav1',navHtml(service,'Floor'));$$('.fnav2',navHtml(business));$$('.fnavAll',navHtml([...service,...business],'Floor'));
+const T={free:['s-free','Free'],open:['s-open',''],bill:['s-bill','Wants bill'],res:['s-res','']};
+const inside=[[1,'open','25 min',18500],[2,'free'],[3,'bill','1 h 10',47000],[4,'free'],[5,'open','38 min',61750],[6,'open','12 min',9000],
+ [7,'res','21:00'],[8,'free'],[9,'open','55 min',33500],[10,'free']];
+const terrace=[[11,'open','5 min',4000],[12,'bill','48 min',26500],[13,'free'],[14,'open','20 min',15000],[15,'res','21:30'],[16,'free']];
+const tile=([n,s,t,m])=>`<div class="tbl ${n===5?'sel':''}"><div class="n">${n}<span class="sub">${s==='free'||s==='res'?'':'4 👤'}</span></div>
+ <span class="st ${T[s][0]}"><i class="dot"></i>${s==='res'?'Reserved '+t:s==='open'?t:T[s][1]}</span>
+ ${m?`<span class="m amt">${f(m)}</span>`:''}</div>`;
+$$('.fl',`<div class="area">Inside · 10 tables</div><div class="tgrid">${inside.map(tile).join('')}</div>
+ <div class="area">Terrace · 6 tables</div><div class="tgrid">${terrace.map(tile).join('')}</div>`);
+$$('.fleg',[['s-open','Open'],['s-free','Free'],['s-bill','Wants bill'],['s-res','Reserved']].map(([c,t])=>`<span class="st ${c}"><i class="dot"></i>${t}</span>`).join('')+
+ '<span style="margin-inline-start:auto">Open bills: 215,250 IQD</span>');
+$$('.fkv',`<div class="sec">Now</div>${[['Guests','4'],['Opened','19:42 · 38 min'],['Waiter','Sara'],['Items','9 · 3 not sent']]
+ .map(([k,v])=>`<div class="row">${k}<span class="sub">${v}</span></div>`).join('')}
+ <div class="sec">Kitchen</div><div class="row"><span class="badge b-o">Cooking</span><span class="grow">Lamb chops, Kunafa</span></div>
+ <div class="row"><span class="badge b-g">Ready</span><span class="grow">Mixed grill ×2</span></div>`);
+$$('.ftabs',ptabs.innerHTML);
+document.querySelectorAll('[data-i]').forEach(e=>{if(!e.querySelector('svg'))e.insertAdjacentHTML('afterbegin',ic(e.dataset.i))});
+
+// ---- Inventory data: name, section, left, unit, unit cost, fill %, soonest expiry
+$$('.inav1',navHtml(service));$$('.inav2',navHtml(business,'Inventory'));$$('.inavAll',navHtml([...service,...business],'Inventory'));
+const inv=[['Chicken breast','Grills',18.5,'kg',9000,62,'28 Nov'],['Lamb','Grills',6.2,'kg',22000,31,'27 Nov'],
+ ['Rice','Mains',42,'kg',1800,84,''],['Tomatoes','Salads',3,'kg',1500,12,'27 Nov'],['Lemons','Drinks',0,'kg',2000,0,''],
+ ['Chickpeas','Mezze',12,'kg',2500,60,''],['Olive oil','Kitchen',7.5,'L',8000,50,''],['Garlic sauce','Made here',2.5,'L',3000,45,'29 Nov'],
+ ['Ayran','Drinks',48,'bottles',600,80,'12 Dec'],['Flour','Kitchen',25,'kg',1000,70,'']];
+const bar=p=>`<span class="bar ${p===0?'out':p<25?'low':''}"><i style="width:${p}%"></i></span>`;
+const stateB=([, ,l,,,p])=>l===0?'<span class="badge b-r">Out</span>':p<25?'<span class="badge b-o">Low</span>':'';
+$$('.itab',`<tr><th>Product</th><th>Section</th><th class="r">Left</th><th></th><th class="r">Cost each</th><th class="r">Value</th><th>Soonest expiry</th><th></th></tr>`+
+ inv.map((r,i)=>{const [n,s,l,u,c,p,e]=r;return `<tr class="${i?'':'sel'}"><td><b style="font-weight:600">${n}</b></td><td class="sub">${s}</td>
+ <td class="r amt">${l} ${u}</td><td>${bar(p)}</td><td class="r amt">${f(c)}</td><td class="r amt">${f(l*c)}</td><td>${e||'—'}</td><td>${stateB(r)}</td></tr>`}).join(''));
+const prow=(r,i,sel)=>{const [n,s,l,u,,p]=r;return `<div class="row ${sel&&!i?'sel':''}"><div class="grow">${n}<div class="sub">${s}</div></div>
+ ${stateB(r)}${bar(p)}<span class="amt" style="min-width:74px;text-align:end">${l} ${u}</span><span class="chev">${ic('back').replace('class="i"','class="i" style="transform:scaleX(-1)"')}</span></div>`};
+$$('.ilist',inv.map((r,i)=>prow(r,i,1)).join(''));$$('.ilistP',inv.map((r,i)=>prow(r,i,0)).join(''));
+const bat=[['Invoice 214 · Al-Noor Farms','26 Nov','12 of 20 kg','9,000 IQD each','28 Nov',60],
+ ['Invoice 209 · Al-Noor Farms','23 Nov','6.5 of 25 kg','8,800 IQD each','27 Nov',26],['Invoice 201 · Baghdad Poultry','19 Nov','0 of 15 kg','8,500 IQD each','',0]];
+$$('.ibat',`<div class="sec">Batches, newest first</div>`+bat.map(([w,d,o,c,e,p])=>`<div class="batch"><div class="top2"><b style="font-weight:600">${w}</b><span class="sub">${d}</span></div>
+ ${bar(p)}<div class="top2"><span>${o}</span><span class="sub">${c}${e?' · expires '+e:''}</span></div></div>`).join('')+
+ `<div class="sec">Stock out</div><div class="row"><span class="badge b-r">Damaged</span><span class="grow">1.5 kg · fell on the floor</span><span class="sub">25 Nov</span></div>
+ <div class="row"><span class="badge b-p">Expired</span><span class="grow">2 kg</span><span class="sub">22 Nov</span></div>`);
+$$('.itabs',[['grid','Floor'],['chef','Kitchen'],['bag','Online'],['fork','Menu'],['more','More',1]].map(([i,t,on])=>`<div class="tab ${on?'on':''}">${ic(i)}${t}</div>`).join(''));
+document.querySelectorAll('[data-i]').forEach(e=>{if(!e.querySelector('svg'))e.insertAdjacentHTML('afterbegin',ic(e.dataset.i))});
+const notesI={
+ mac:'Inventory on MacBook: one dense list with sortable columns, the stock bar shows what is left. The chosen product\'s batches and stock-outs on the right, with Stock out / Correct / Delete.',
+ ipad:'Inventory on iPad: product list with stock bars in the middle, the chosen product\'s batches on the right. "+ Made here" in the top bar.',
+ iphone:'Inventory on iPhone (opened from More): search, filter, one list with Low/Out badges. A tap pushes the product\'s batches as the next screen.'
+};
+// ---- Kitchen data: name, minutes waiting, dishes [qty, name, note, done]
+$$('.knav1',navHtml(service,'Kitchen'));$$('.knav2',navHtml(business));
+const tks=[['Table 5',18,[[1,'Lamb chops','well done'],[1,'Kunafa',''],[2,'Lemon mint','',1]]],
+ ['Takeaway 12',16,[[2,'Shawarma plate',''],[1,'Hummus','extra bread']]],
+ ['Table 3',11,[[2,'Mixed grill',''],[1,'Fattoush','no onion'],[1,'Tabbouleh','']]],
+ ['Table 9',7,[[3,'Chicken tikka','1 spicy']]],
+ ['Table 11',4,[[1,'Falafel',''],[2,'Hummus',''],[1,'Rice & beans','']]],
+ ['Takeaway 14',1,[[1,'Mixed grill',''],[2,'Rice & beans',''],[1,'Baklava','']]]];
+$$('.ktk',tks.map(([n,m,ds])=>`<div class="tk ${m>=15?'late':''}"><div class="th">${n}<span class="sub">${m} min</span></div>
+ ${ds.map(([q,d,no,done])=>`<div class="dish ${done?'done':''}"><span class="circ"></span><b>${q}×</b><div class="grow">${d}${no?`<div class="sub">${no}</div>`:''}</div></div>`).join('')}
+ <button class="btn btn-s allr">All ready</button></div>`).join(''));
+$$('.ktabs',[['grid','Floor'],['chef','Kitchen',1],['bag','Online'],['fork','Menu'],['more','More']].map(([i,t,on])=>`<div class="tab ${on?'on':''}">${ic(i)}${t}</div>`).join(''));
+document.querySelectorAll('[data-i]').forEach(e=>{if(!e.querySelector('svg'))e.insertAdjacentHTML('afterbegin',ic(e.dataset.i))});
+const notesK={
+ mac:'Kitchen on MacBook: no right column, the whole window is tickets, oldest first. Orange = waiting 15 min or more. Tap a dish when it is ready, or "All ready" for the whole ticket.',
+ ipad:'Kitchen on iPad: the sidebar hides (button top-left brings it back) so 4 tickets fit side by side. Big tap targets for wet or gloved hands.',
+ iphone:'Kitchen on iPhone: one ticket under the other, oldest at the top, filter under the large title.'
+};
+document.querySelectorAll('.mac .side,.ipad .side').forEach(e=>e.insertAdjacentHTML('afterbegin','<div class="abrand"><i>F</i><div><b>Riva</b><small>Restaurant · Erbil</small></div></div>'));
+const notesF={
+ mac:'Floor on MacBook: every table visible at once, grouped by area, colour = state. Click a table to see it on the right without leaving the floor; "Open bill" goes to the Bill.',
+ ipad:'Floor on iPad: 4 tables per row by area, the chosen table in the right column with Move and Open bill under the thumb.',
+ iphone:'Floor on iPhone: 3 tables per row, segmented filter under the large title. A tap opens the bill directly.'
+};
+let D='mac',S='';
+const show=()=>{document.querySelectorAll('.device').forEach(x=>x.classList.toggle('on',x.id===D+S));note.textContent=({'':notes,F:notesF,I:notesI,K:notesK})[S][D];fit();};
+const notes={
+ mac:'MacBook: window edge to edge. Sidebar, one slim toolbar (title + search + ?), menu fills the middle, bill is the right inspector. No header band, no gaps around cards.',
+ ipad:'iPad (landscape): Sidebar with large title, the menu in the middle, the bill as the third column. Touch-sized rows, blue selected item.',
+ iphone:'iPhone: large title that shrinks on scroll, section chips, two-column menu, a floating bill bar with Send above the tab bar. Tap the bar to open the bill as a sheet.'
+};
+function fit(){const d=document.querySelector('.device.on');d.style.transform='';const w=d.offsetWidth,h=d.offsetHeight;
+ const s=Math.min(1,(innerWidth-36)/w,(innerHeight-stage.offsetTop-18)/h);d.style.transform=`scale(${s})`;stage.style.height=h*s+'px';}
+dev.onclick=e=>{const b=e.target.closest('button');if(!b)return;dev.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ D=b.dataset.d;show();};
+scr.onclick=e=>{const b=e.target.closest('button');if(!b)return;scr.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));S=b.dataset.s;show();};
+mode.onclick=e=>{const b=e.target.closest('button');if(!b)return;mode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ const dk=b.dataset.m==='dark';document.querySelectorAll('.device').forEach(x=>x.classList.toggle('dark',dk));document.body.classList.toggle('dk',dk);};
+look.onclick=e=>{const b=e.target.closest('button');if(!b)return;look.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));document.body.classList.toggle('own',!['apple','ab'].includes(b.dataset.l));document.body.classList.toggle('ab',b.dataset.l==='ab');document.body.classList.toggle('mono',b.dataset.l==='mono');document.body.classList.toggle('graph',b.dataset.l==='graph');};
+note.textContent=notes.mac;addEventListener('resize',fit);fit();
+
+// Live designs (Saffron, Bento) run in signature.html inside the frame; this page's switches drive it.
+let L='own';const SCR={'':'bill',F:'floor',I:'inv',K:'kitchen'};
+function sync(){const on=['saffron','bento','maison','trio','navy','navyy','blanc'].includes(L);live.hidden=!on;stage.style.display=on?'none':'';note.style.display=on?'none':'';if(!on)return fit();
+ live.style.height=Math.max(400,innerHeight-live.getBoundingClientRect().top-8)+'px';
+ const msg={screen:SCR[S],dev:D,mode:document.body.classList.contains('dk')?'dark':'light',skin:L};
+ if(live.dataset.ready)live.contentWindow.postMessage(msg,'*');else{live.onload=()=>{live.dataset.ready=1;live.contentWindow.postMessage(msg,'*')};if(!live.getAttribute('src'))live.src='signature.html?embed=1'}}
+look.addEventListener('click',e=>{const b=e.target.closest('button');if(b)L=b.dataset.l;setTimeout(sync)});
+['scr','dev','mode'].forEach(id=>document.getElementById(id).addEventListener('click',()=>setTimeout(sync)));
+addEventListener('resize',()=>setTimeout(sync));
+</script>
+<script>
+/* Interactive layer for the drawn looks (Apple-like, Apple-like + Blanc menu, Fasolya, Mono, Graphite).
+   It changes nothing in how they look: same markup and classes as before, now redrawn from state when you click. */
+(()=>{
+document.head.insertAdjacentHTML('beforeend','<style>.device .prod,.device .tbl,.device .dish,.device [data-prod],.device [data-rm],.device .nav,.device .tab,.device .mseg span,.device .chip,.device .btn,.device [data-i="back"],.device .nb>span:first-child{cursor:pointer}</style>');
+const secOf=i=>i<4?1:i<6?2:i<9?3:i<12?4:5;
+const St={sec:0,tsel:5,tf:0,kf:0,psel:0,pf:0,
+ lines:[...fresh.map(([q,n,no,p])=>({q,n,no,p:p/q,s:0})),...sent.map(([q,n,no,p])=>({q,n,no,p:p/q,s:1}))],
+ tk:tks.map(([n,m,ds])=>({n,m,ds:ds.map(([q,d,no,done])=>({q,d,no,done:!!done}))}))};
+const TB=[...inside.map(([n,s,t,m])=>({n,s,t,m,a:'Inside'})),...terrace.map(([n,s,t,m])=>({n,s,t,m,a:'Terrace'}))];
+const sub=()=>St.lines.reduce((a,l)=>a+l.q*l.p,0),disc=()=>Math.round(sub()*.05),total=()=>sub()-disc();
+const items=()=>St.lines.reduce((a,l)=>a+l.q,0),notSent=()=>St.lines.filter(l=>!l.s).reduce((a,l)=>a+l.q,0);
+const go=k=>scr.querySelector(`[data-s="${k}"]`).click();
+const segOn=(sel,i,texts)=>document.querySelectorAll(sel).forEach(m=>[...m.children].forEach((x,j)=>{x.classList.toggle('on',j===i);if(texts&&texts[j]!=null)x.textContent=texts[j]}));
+
+function bill(){
+ $$('#mchips,#ichips,#pchips',secs.map((x,i)=>`<span class="chip ${i===St.sec?'on':''}">${x}</span>`).join(''));
+ $$('#mgrid,#igrid,#pgrid',food.map(([e,n,p],i)=>St.sec&&secOf(i)!==St.sec?'':`<div class="prod" data-add="${i}"><div class="ph">${e}</div><div class="pn">${n}</div><div class="pp amt">${f(p)}</div></div>`).join(''));
+ const row=(l,i)=>`<div class="row" ${l.s?'':`data-rm="${i}"`}><span class="qty">${l.q}</span><div class="grow">${l.n}${l.no?`<div class="sub">${l.no}</div>`:''}</div>${l.s?'<span class="badge b-g">Sent</span>':'<span class="badge b-o">New</span>'}<span class="amt">${f(l.q*l.p)}</span></div>`;
+ const nw=St.lines.map((l,i)=>[l,i]).filter(([l])=>!l.s),sn=St.lines.map((l,i)=>[l,i]).filter(([l])=>l.s);
+ $$('#mbill,#ibill',(nw.length?`<div class="sec">Not sent yet</div>${nw.map(([l,i])=>row(l,i)).join('')}`:'')+`<div class="sec">In the kitchen</div>${sn.map(([l,i])=>row(l,i)).join('')}`);
+ $$('#mtot,#itot',`<div><span>Subtotal</span><span class="amt">${f(sub())}</span></div><div><span>Discount 5%</span><span class="amt">−${f(disc())}</span></div>
+  <div class="big"><span>Total</span><span class="amt">${f(total())}</span></div>`);
+ const bb=document.querySelector('#iphone .billbar');bb.querySelector('.qty').textContent=items();bb.querySelector('.grow b').textContent=f(total());
+ bb.querySelector('.grow .sub').textContent=notSent()?`${notSent()} not sent · tap to see bill`:'All sent · tap to see bill';
+}
+function floor(){
+ const amt=o=>o.n===5?total():o.m,ok=o=>!St.tf||o.s===['','open','free','bill'][St.tf];
+ const tl=o=>`<div class="tbl ${o.n===St.tsel?'sel':''}" data-tbl="${o.n}"><div class="n">${o.n}<span class="sub">${o.s==='free'||o.s==='res'?'':'4 👤'}</span></div>
+  <span class="st ${T[o.s][0]}"><i class="dot"></i>${o.s==='res'?'Reserved '+o.t:o.s==='open'?o.t:T[o.s][1]}</span>${amt(o)?`<span class="m amt">${f(amt(o))}</span>`:''}</div>`;
+ $$('.fl',`<div class="area">Inside · 10 tables</div><div class="tgrid">${TB.filter(o=>o.a==='Inside'&&ok(o)).map(tl).join('')}</div>
+  <div class="area">Terrace · 6 tables</div><div class="tgrid">${TB.filter(o=>o.a==='Terrace'&&ok(o)).map(tl).join('')}</div>`);
+ segOn('#macF .mseg,#ipadF .mseg,#iphoneF .mseg',St.tf);
+ const open=TB.filter(o=>o.s==='open'||o.s==='bill').reduce((a,o)=>a+amt(o),0);
+ $$('.fleg',[['s-open','Open'],['s-free','Free'],['s-bill','Wants bill'],['s-res','Reserved']].map(([c,t])=>`<span class="st ${c}"><i class="dot"></i>${t}</span>`).join('')+`<span style="margin-inline-start:auto">Open bills: ${f(open)}</span>`);
+ const o=TB.find(x=>x.n===St.tsel),busy=o.s==='open'||o.s==='bill';
+ document.querySelector('#macF .insp .head').innerHTML=`<div class="sub">${o.a} · ${busy?'Sara':o.s==='res'?'Reserved':'Free'}</div><b>Table ${o.n}</b>`;
+ document.querySelector('#ipadF .billc .navbar .t').textContent=`Table ${o.n}`;document.querySelector('#ipadF .billc .navbar .r').textContent=o.a;
+ const kv=rows=>rows.map(([k,v])=>`<div class="row">${k}<span class="sub">${v}</span></div>`).join('');
+ $$('.fkv',busy?`<div class="sec">Now</div>${kv([['Guests','4'],['Opened',o.n===5?'19:42 · 38 min':o.t],['Waiter','Sara'],['Items',o.n===5?`${items()} · ${notSent()} not sent`:'—']])}`+
+  (o.n===5?`<div class="sec">Kitchen</div><div class="row"><span class="badge b-o">Cooking</span><span class="grow">Lamb chops, Kunafa</span></div><div class="row"><span class="badge b-g">Ready</span><span class="grow">Mixed grill ×2</span></div>`:'')
+  :`<div class="sec">Now</div>${kv(o.s==='res'?[['Reserved',o.t],['Guests','6']]:[['Free','Seat guests to open a bill']])}`);
+ $$('#macF .insp .tot,#ipadF .billc .tot',`<div><span>Not sent yet</span><span>${o.n===5?notSent():0} items</span></div><div class="big"><span>Total</span><span class="amt">${busy?f(amt(o)):'—'}</span></div>`);
+}
+function kitchen(){
+ const isT=t=>t.n.startsWith('Table'),ok=t=>!St.kf||(St.kf===1)===isT(t);
+ const list=St.tk.map((t,ti)=>[t,ti]).filter(([t])=>ok(t));
+ $$('.ktk',list.length?list.map(([t,ti])=>`<div class="tk ${t.m>=15?'late':''}"><div class="th">${t.n}<span class="sub">${t.m} min</span></div>
+  ${t.ds.map((d,di)=>`<div class="dish ${d.done?'done':''}" data-kd="${ti}:${di}"><span class="circ"></span><b>${d.q}×</b><div class="grow">${d.d}${d.no?`<div class="sub">${d.no}</div>`:''}</div></div>`).join('')}
+  <button class="btn btn-s allr" data-allr="${ti}">All ready</button></div>`).join(''):'<div class="area">Nothing to cook right now.</div>');
+ const nt=St.tk.filter(isT).length;
+ segOn('#macK .mseg,#ipadK .mseg,#iphoneK .mseg',St.kf,[`All ${St.tk.length}`,`Tables ${nt}`,`Takeaway ${St.tk.length-nt}`]);
+ const left=St.tk.reduce((a,t)=>a+t.ds.filter(d=>!d.done).reduce((b,d)=>b+d.q,0),0);
+ document.querySelector('#macK .legend span').textContent=`${St.tk.length} tickets · ${left} dishes to cook`;
+}
+function finish(t){if(t.ds.every(d=>d.done))setTimeout(()=>{const i=St.tk.indexOf(t);if(i>=0&&t.ds.every(d=>d.done)){St.tk.splice(i,1);kitchen()}},450)}
+function inventory(){
+ const ok=r=>!St.pf||(St.pf===1?r[2]>0:r[2]===0);
+ $$('.itab',`<tr><th>Product</th><th>Section</th><th class="r">Left</th><th></th><th class="r">Cost each</th><th class="r">Value</th><th>Soonest expiry</th><th></th></tr>`+
+  inv.map((r,i)=>{if(!ok(r))return '';const [n,s,l,u,c,p,e]=r;return `<tr class="${i===St.psel?'sel':''}" data-prod="${i}"><td><b style="font-weight:600">${n}</b></td><td class="sub">${s}</td>
+  <td class="r amt">${l} ${u}</td><td>${bar(p)}</td><td class="r amt">${f(c)}</td><td class="r amt">${f(l*c)}</td><td>${e||'—'}</td><td>${stateB(r)}</td></tr>`}).join(''));
+ const pr=(r,i,sel)=>{if(!ok(r))return '';const [n,s,l,u,,p]=r;return `<div class="row ${sel&&i===St.psel?'sel':''}" data-prod="${i}"><div class="grow">${n}<div class="sub">${s}</div></div>
+  ${stateB(r)}${bar(p)}<span class="amt" style="min-width:74px;text-align:end">${l} ${u}</span><span class="chev">${ic('back').replace('class="i"','class="i" style="transform:scaleX(-1)"')}</span></div>`};
+ $$('.ilist',inv.map((r,i)=>pr(r,i,1)).join(''));$$('.ilistP',inv.map((r,i)=>pr(r,i,0)).join(''));
+ segOn('#macI .mseg,#ipadI .mseg,#iphoneI .mseg',St.pf);
+ const [n,s,l,u,c]=inv[St.psel];
+ document.querySelector('#macI .insp .head').innerHTML=`<div class="sub">${s} · kept in ${u}</div><b>${n}</b>
+  <div style="font:600 13px var(--f);color:var(--label);margin-top:4px">${l} ${u} left · ${f(Math.round(l*c))}</div>`;
+ document.querySelector('#ipadI .billc .navbar .t').textContent=n;document.querySelector('#ipadI .billc .navbar .r').textContent=`${l} ${u}`;
+}
+stage.addEventListener('click',e=>{const t=e.target,dev=t.closest('.device');if(!dev)return;const id=dev.id,bills=['mac','ipad','iphone'].includes(id);let el;
+ if(el=t.closest('[data-add]')){const [,n,p]=food[+el.dataset.add];const l=St.lines.find(x=>!x.s&&x.n===n&&!x.no);if(l)l.q++;else St.lines.unshift({q:1,n,no:'',p,s:0});bill();floor();return}
+ if(el=t.closest('[data-rm]')){const i=+el.dataset.rm;if(--St.lines[i].q<=0)St.lines.splice(i,1);bill();floor();return}
+ if(el=t.closest('.chip')){St.sec=[...el.parentNode.children].indexOf(el);bill();return}
+ if(el=t.closest('[data-kd]')){const [a,b]=el.dataset.kd.split(':').map(Number),tk=St.tk[a];tk.ds[b].done=!tk.ds[b].done;kitchen();finish(tk);return}
+ if(el=t.closest('[data-allr]')){const tk=St.tk[+el.dataset.allr];tk.ds.forEach(d=>d.done=true);kitchen();finish(tk);return}
+ if(el=t.closest('.btn-p')){if(bills){St.lines.forEach(l=>l.s=1);bill();floor()}else if(id==='macF'||id==='ipadF')go('');return}
+ if(el=t.closest('[data-tbl]')){St.tsel=+el.dataset.tbl;floor();if(id==='iphoneF'&&St.tsel===5)go('');return}
+ if(el=t.closest('.mseg span')){const i=[...el.parentNode.children].indexOf(el);if(id.endsWith('F')){St.tf=i;floor()}else if(id.endsWith('K')){St.kf=i;kitchen()}else if(id.endsWith('I')){St.pf=i;inventory()}return}
+ if(el=t.closest('[data-prod]')){St.psel=+el.dataset.prod;inventory();return}
+ if(el=t.closest('.nav,.tab')){const k={Floor:'F',Kitchen:'K',Inventory:'I',More:'I'}[el.textContent.replace(/\d+$/,'').trim()];if(k)go(k);return}
+ if(bills&&(t.closest('[data-i="back"]')||t.closest('.nb>span:first-child')))go('F');
+});
+bill();floor();kitchen();inventory();
+})();
+</script>
+</body>
+</html>

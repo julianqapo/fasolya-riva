@@ -1,0 +1,884 @@
+<!doctype html>
+<!-- parked/apple-design/signature.html — the live designs (Saffron; Bento, Maison, Trio, Navy, Navy x yellow, Blanc and ab (Apple-like + Blanc menu) as skins): Bill, Floor, Kitchen, Inventory on MacBook, iPad, iPhone, light/dark, clickable. Opened inside index.html (?embed=1) or on its own. Not decided yet. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fasolya — Saffron, the signature design</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:"Jakarta";src:url(jakarta.woff2) format("woff2");font-weight:200 800}
+/* ================= Saffron tokens ================= */
+.light{
+  --canvas:#F4EFE8; --surface:#FFFFFF; --raised:#FFFCF8; --sunk:#F1EBE3;
+  --ink:#1E1915; --ink2:#6D635A; --ink3:#A3988E; --line:rgba(40,25,10,.09); --line2:rgba(40,25,10,.16);
+  --accent:#F4A41C; --on-accent:#1E1915; --accent-text:#A15C00; --accent-tint:#FDF0D8;
+  --ok:#2E9E5B; --ok-tint:#E3F4E9; --warn:#E5760F; --warn-tint:#FDEBD9; --bad:#D9443A; --bad-tint:#FBE4E1; --res:#8A5CD6; --res-tint:#EFE7FB;
+  --e1:0 1px 0 rgba(255,255,255,.9) inset,0 1px 2px rgba(60,35,10,.06),0 2px 8px -2px rgba(60,35,10,.08);
+  --e2:0 1px 0 rgba(255,255,255,.9) inset,0 4px 10px -2px rgba(60,35,10,.10),0 14px 30px -12px rgba(60,35,10,.22);
+  --e3:0 18px 50px -12px rgba(60,35,10,.35),0 4px 12px rgba(60,35,10,.10);
+  --glass:rgba(255,252,248,.78);
+}
+.dark{
+  --canvas:#120F0D; --surface:#1B1714; --raised:#231E1A; --sunk:#16120F;
+  --ink:#F6EFE7; --ink2:#AD9F92; --ink3:#6E6158; --line:rgba(255,235,215,.08); --line2:rgba(255,235,215,.15);
+  --accent:#FFB52E; --on-accent:#1E1915; --accent-text:#FFC25A; --accent-tint:#3A2A12;
+  --ok:#4CC27E; --ok-tint:#173324; --warn:#FF9A3D; --warn-tint:#3B2414; --bad:#FF6B5E; --bad-tint:#3D1B18; --res:#B08CFF; --res-tint:#2A2140;
+  --e1:0 1px 0 rgba(255,240,225,.05) inset,0 1px 2px rgba(0,0,0,.4),0 2px 8px -2px rgba(0,0,0,.45);
+  --e2:0 1px 0 rgba(255,240,225,.06) inset,0 6px 14px -4px rgba(0,0,0,.55),0 16px 34px -14px rgba(0,0,0,.7);
+  --e3:0 20px 60px -10px rgba(0,0,0,.8),0 4px 14px rgba(0,0,0,.5);
+  --glass:rgba(27,23,20,.78);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d8d4cf;min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px;font-family:"Jakarta",system-ui,sans-serif}
+body.dk{background:#262320}
+.pick{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.seg{display:flex;background:rgba(0,0,0,.08);border-radius:10px;padding:3px}
+body.dk .seg{background:rgba(255,255,255,.08)}
+.seg button{border:0;background:none;font:600 13px "Jakarta";padding:6px 14px;border-radius:7px;color:#3a332d;cursor:pointer}
+body.dk .seg button{color:#d9d0c7}
+.seg button.on,body.dk .seg button.on{background:#fff;color:#1E1915;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.note{font:13px "Jakarta";color:#6b625a;max-width:960px;text-align:center;line-height:1.45}
+body.dk .note{color:#a89c90}
+.stage{width:100%;display:flex;justify-content:center}
+.frame{flex:none;transform-origin:top center}
+
+/* ================= device frames ================= */
+.f-mac{width:1280px;height:800px;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 40px 90px -20px rgba(0,0,0,.55)}
+.f-ipad{width:1180px;height:820px;border-radius:40px;padding:16px;background:#151312;box-shadow:0 40px 90px -20px rgba(0,0,0,.55)}
+.f-ipad>.app{border-radius:26px}
+.f-iphone{width:393px;height:852px;border-radius:58px;padding:11px;background:#151312;box-shadow:0 40px 90px -20px rgba(0,0,0,.55)}
+.f-iphone>.app{border-radius:48px}
+.app{width:100%;height:100%;overflow:hidden;position:relative;background:var(--canvas);color:var(--ink);font-family:"Jakarta",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+
+/* ================= shell: large screens ================= */
+.shell{display:grid;height:100%;grid-template-rows:100%}
+.mac .shell{grid-template-columns:236px 1fr}
+.ipad .shell{grid-template-columns:88px 1fr}
+.side{display:flex;flex-direction:column;padding:14px 10px 12px;gap:2px;min-height:0}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.mark{width:34px;height:34px;border-radius:11px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:800 18px "Jakarta";
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 6px 14px -6px rgba(200,120,0,.7)}
+.brand b{font:800 15px "Jakarta";letter-spacing:-.02em;display:block}
+.brand small{font:500 11.5px "Jakarta";color:var(--ink2)}
+.grp{font:700 10.5px "Jakarta";letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);padding:12px 10px 6px}
+.nav{display:flex;align-items:center;gap:10px;height:38px;padding:0 8px;border-radius:11px;font:600 13.5px "Jakarta";color:var(--ink2);
+  transition:background .2s,color .2s,box-shadow .2s,transform .2s}
+.nav:hover{background:var(--sunk);color:var(--ink)}
+.nav .ic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:var(--surface);box-shadow:var(--e1);transition:background .2s,color .2s}
+.nav.on{background:var(--surface);color:var(--ink);box-shadow:var(--e1)}
+.nav.on .ic{background:var(--accent);color:var(--on-accent);box-shadow:0 4px 10px -4px rgba(200,120,0,.8)}
+.nav .ct{margin-inline-start:auto;font:700 11px "Jakarta";padding:2px 7px;border-radius:99px;background:var(--accent-tint);color:var(--accent-text)}
+.nav .kbd{margin-inline-start:auto;font:600 10.5px ui-monospace,monospace;color:var(--ink3);border:1px solid var(--line2);border-radius:5px;padding:0 5px;line-height:17px}
+.ipad .side{padding:14px 8px;align-items:center;gap:4px}
+.ipad .brand{padding:6px 0 14px}.ipad .brand div:not(.mark){display:none}
+.ipad .nav{flex-direction:column;height:auto;padding:7px 2px 6px;gap:4px;width:72px;font-size:11px;text-align:center;position:relative}
+.ipad .nav .ic{width:40px;height:34px;border-radius:11px;font-size:18px}
+.ipad .nav.on{background:none;box-shadow:none}
+.ipad .nav .ct{position:absolute;top:2px;inset-inline-end:6px;margin:0;padding:1px 6px;font-size:10px;background:var(--bad);color:#fff}
+.ipad .grp{display:none}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px 8px;border-radius:12px;background:var(--surface);box-shadow:var(--e1)}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:800 12px "Jakarta";color:#fff;background:#C2643A;position:relative;flex:none}
+.av::after{content:"";position:absolute;bottom:-1px;inset-inline-end:-1px;width:10px;height:10px;border-radius:50%;background:var(--ok);border:2px solid var(--surface)}
+.me b{font:700 13px "Jakarta";display:block}.me small{font:500 11.5px "Jakarta";color:var(--ink2)}
+.ipad .me{background:none;box-shadow:none;padding:6px 0}.ipad .me div{display:none}
+
+.sheet{margin:8px 8px 8px 0;border-radius:16px;background:var(--surface);box-shadow:var(--e2);display:grid;grid-template-rows:auto 1fr;min-height:0;overflow:hidden}
+.ipad .sheet{margin:8px 8px 8px 0}
+.sheet.with-insp{grid-template-columns:1fr 360px}
+.ipad .sheet.with-insp{grid-template-columns:1fr 340px}
+.tb{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line);min-width:0}
+.tb h1{font:800 19px "Jakarta";letter-spacing:-.025em;white-space:nowrap}
+.tb .sub{font:500 12px "Jakarta";color:var(--ink2);white-space:nowrap}
+.tb .sp{flex:1}
+.cmd{display:flex;align-items:center;gap:8px;height:34px;width:230px;padding:0 10px;border-radius:10px;background:var(--sunk);color:var(--ink3);font:500 13px "Jakarta";
+  box-shadow:0 1px 0 var(--line) inset}
+.cmd .kbd{margin-inline-start:auto;font:600 10.5px ui-monospace,monospace;border:1px solid var(--line2);border-radius:5px;padding:0 5px;line-height:17px}
+.iconbtn{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:17px;color:var(--ink2);background:var(--raised);box-shadow:var(--e1);transition:transform .15s}
+.iconbtn:hover{transform:translateY(-1px)}
+.main{min-height:0;overflow:auto;background:var(--canvas)}
+.insp{min-height:0;display:flex;flex-direction:column;border-inline-start:1px solid var(--line);background:var(--surface)}
+
+/* ================= shared parts ================= */
+.tabs{display:flex;gap:2px;padding:3px;border-radius:11px;background:var(--sunk);box-shadow:0 1px 0 var(--line) inset}
+.tabs button{height:28px;padding:0 12px;border-radius:8px;font:600 12.5px "Jakarta";color:var(--ink2);white-space:nowrap;display:flex;align-items:center;gap:6px;transition:all .2s}
+.tabs button .n{font:700 11px "Jakarta";color:var(--ink3)}
+.tabs button.on{background:var(--surface);color:var(--ink);box-shadow:var(--e1)}
+.tabs button.on .n{color:var(--accent-text)}
+.chips{display:flex;gap:8px;padding:12px 16px 4px;overflow:auto;scrollbar-width:none}
+.chip{display:flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:99px;background:var(--surface);box-shadow:var(--e1);font:600 13px "Jakarta";color:var(--ink2);white-space:nowrap;transition:all .2s}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--h,var(--ink3))}
+.chip.on{background:var(--ink);color:var(--canvas)}
+.btn{height:44px;padding:0 18px;border-radius:13px;font:700 14px "Jakarta";display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s,box-shadow .2s}
+.btn:active{transform:scale(.97)}
+.btn.p{background:var(--accent);color:var(--on-accent);box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 8px 18px -8px rgba(210,120,0,.8)}
+.btn.p:hover{transform:translateY(-1px)}
+.btn.s{background:var(--raised);color:var(--ink);box-shadow:var(--e1)}
+.btn .badge{background:var(--on-accent);color:var(--accent);border-radius:99px;padding:1px 7px;font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:99px;font:700 11px "Jakarta";white-space:nowrap}
+.pill.ok{background:var(--ok-tint);color:var(--ok)}.pill.warn{background:var(--warn-tint);color:var(--warn)}
+.pill.bad{background:var(--bad-tint);color:var(--bad)}.pill.acc{background:var(--accent-tint);color:var(--accent-text)}.pill.res{background:var(--res-tint);color:var(--res)}
+.lbl{font:700 10.5px "Jakarta";letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.muted{color:var(--ink2)}
+
+/* dish tiles */
+.dishes{display:grid;gap:12px;padding:12px 16px 18px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-content:start}
+.dish{position:relative;text-align:start;border-radius:16px;background:var(--raised);box-shadow:var(--e1);padding:8px 8px 10px;display:flex;flex-direction:column;gap:8px;
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.dish:hover{transform:translateY(-3px);box-shadow:var(--e2)}
+.dish:active{transform:scale(.96)}
+.art{height:84px;border-radius:11px;display:grid;place-items:center;font-size:40px;background:color-mix(in srgb,var(--h) 15%,var(--raised));position:relative;overflow:hidden}
+.art span{filter:drop-shadow(0 8px 8px rgba(0,0,0,.22));transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.dish:hover .art span{transform:scale(1.1) rotate(-4deg)}
+.dish .nm{font:700 13.5px "Jakarta";letter-spacing:-.01em;padding:0 4px}
+.dish .pr{font:600 12.5px "Jakarta";color:var(--ink2);padding:0 4px;display:flex;justify-content:space-between;align-items:center}
+.dish .plus{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;background:var(--sunk);color:var(--ink);font-size:14px}
+.qb{position:absolute;top:12px;inset-inline-end:12px;min-width:26px;height:26px;padding:0 7px;border-radius:99px;background:var(--accent);color:var(--on-accent);
+  font:800 12.5px "Jakarta";display:grid;place-items:center;box-shadow:0 6px 12px -4px rgba(200,110,0,.7);z-index:1}
+.bump{animation:bump .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes bump{0%{transform:scale(.4)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+
+/* bill */
+.ihead{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.ihead h2{font:800 22px "Jakarta";letter-spacing:-.03em;display:flex;align-items:center;gap:10px}
+.ihead .meta{display:flex;gap:12px;margin-top:6px;font:500 12.5px "Jakarta";color:var(--ink2)}
+.ihead .meta span{display:flex;align-items:center;gap:5px}
+.lines{flex:1;overflow:auto;padding:6px 0}
+.ghead{display:flex;align-items:center;gap:8px;padding:12px 18px 6px}
+.ghead .dot{width:7px;height:7px;border-radius:50%}
+.line{display:flex;align-items:center;gap:10px;padding:8px 18px;position:relative}
+.line.new::before{content:"";position:absolute;inset-inline-start:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.line .nm{flex:1;min-width:0;font:600 14px "Jakarta"}
+.line .nt{font:500 12px "Jakarta";color:var(--ink2)}
+.line .pr{font:700 13.5px "Jakarta"}
+.step{display:flex;align-items:center;border-radius:10px;background:var(--sunk);box-shadow:0 1px 0 var(--line) inset;height:30px}
+.step button{width:26px;height:30px;display:grid;place-items:center;color:var(--ink2);font-size:13px}
+.step b{min-width:18px;text-align:center;font:800 13px "Jakarta"}
+.qx{min-width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font:800 13px "Jakarta";background:var(--sunk);color:var(--ink2)}
+.slidein{animation:slidein .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes slidein{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.foot{border-top:1px solid var(--line);padding:12px 18px 16px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.foot .r{display:flex;justify-content:space-between;font:500 13px "Jakarta";color:var(--ink2)}
+.foot .tot{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0 8px}
+.foot .tot b{font:800 28px "Jakarta";letter-spacing:-.03em}
+.foot .tot small{font:700 13px "Jakarta";color:var(--ink2);margin-inline-start:4px}
+.foot .acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}
+
+/* floor */
+.areas{padding:14px 16px 18px;display:flex;flex-direction:column;gap:16px}
+.area-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.area-h b{font:800 14px "Jakarta";letter-spacing:-.01em}
+.tables{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.tbl{position:relative;text-align:start;border-radius:16px;background:var(--surface);box-shadow:var(--e1);padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s;min-height:118px}
+.tbl:hover{transform:translateY(-3px);box-shadow:var(--e2)}
+.tbl.sel{box-shadow:0 0 0 2px var(--accent),var(--e2)}
+.tbl .top{display:flex;justify-content:space-between;align-items:flex-start}
+.tbl .no{font:800 24px "Jakarta";letter-spacing:-.04em;line-height:1}
+.tbl .glyph{width:44px;height:34px}
+.tbl .st{font:600 12px "Jakarta";display:flex;align-items:center;gap:6px}
+.tbl .amt{font:800 14px "Jakarta";margin-top:auto}
+.tbl .timer{height:4px;border-radius:2px;background:var(--sunk);overflow:hidden}
+.tbl .timer i{display:block;height:100%;border-radius:2px;background:var(--c)}
+.tbl.free{background:color-mix(in srgb,var(--surface) 70%,var(--canvas));box-shadow:0 0 0 1px var(--line) inset}
+.summary{display:flex;gap:8px}
+.timeline{padding:4px 18px 10px;position:relative}
+.tl{display:flex;gap:12px;padding:8px 0;position:relative}
+.tl::before{content:"";position:absolute;inset-inline-start:5px;top:22px;bottom:-8px;width:2px;background:var(--line2)}
+.tl:last-child::before{display:none}
+.tl i{width:12px;height:12px;border-radius:50%;margin-top:3px;flex:none;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+.tl b{font:600 13.5px "Jakarta";display:block}.tl small{font:500 12px "Jakarta";color:var(--ink2)}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 18px}
+.fact{border-radius:12px;background:var(--raised);box-shadow:var(--e1);padding:10px}
+.fact small{font:600 11px "Jakarta";color:var(--ink2);display:block}.fact b{font:800 17px "Jakarta";letter-spacing:-.02em}
+
+/* kitchen */
+.tickets{display:grid;gap:14px;padding:14px 16px 18px;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));align-content:start;grid-auto-rows:max-content}
+.tk{border-radius:16px;background:var(--surface);box-shadow:var(--e1);overflow:hidden;display:flex;flex-direction:column;transition:transform .35s,opacity .35s}
+.tk.leaving{transform:scale(.9) translateY(10px);opacity:0}
+.tk .th{display:flex;align-items:center;gap:8px;padding:11px 12px 9px}
+.tk .th b{font:800 15px "Jakarta";letter-spacing:-.02em}
+.tk .th .ty{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--sunk);color:var(--ink2);font-size:14px}
+.tk .th .clock{margin-inline-start:auto}
+.tk .bar{height:4px;margin:0 12px 6px;border-radius:2px;background:var(--sunk);overflow:hidden}
+.tk .bar i{display:block;height:100%;border-radius:2px;background:var(--c)}
+.tk.late{box-shadow:0 0 0 2px var(--warn),var(--e1)}
+.kd{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border-top:1px solid var(--line);text-align:start;width:100%;transition:background .2s}
+.kd:hover{background:var(--sunk)}
+.kd .bx{width:22px;height:22px;border-radius:7px;flex:none;display:grid;place-items:center;box-shadow:0 0 0 1.5px var(--line2) inset;color:transparent;font-size:13px;transition:all .2s}
+.kd b{font:800 14px "Jakarta";min-width:22px}
+.kd .nm{font:600 14px "Jakarta"}.kd .nt{font:600 12px "Jakarta";color:var(--warn)}
+.kd.done .bx{background:var(--ok);box-shadow:none;color:#fff}
+.kd.done .nm,.kd.done b{color:var(--ink3);text-decoration:line-through}
+.tk .go{margin:8px 10px 10px;height:38px}
+
+/* inventory */
+.ilist{padding:8px 10px 14px}
+.irow{display:grid;grid-template-columns:36px 1.6fr 1fr 110px 1fr 1fr 80px;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;width:100%;text-align:start;transition:background .2s}
+.irow:hover{background:var(--surface)}
+.irow.sel{background:var(--surface);box-shadow:var(--e1)}
+.irow.h{white-space:nowrap;font:700 10.5px "Jakarta";letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);padding-top:4px}
+.irow.h:hover{background:none}
+.ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:19px;background:color-mix(in srgb,var(--h) 16%,var(--surface))}
+.irow .nm{font:700 13.5px "Jakarta"}.irow .sc{font:500 12px "Jakarta";color:var(--ink2)}
+.irow .q{font:800 14px "Jakarta"}
+.irow .r{text-align:end;font:600 13px "Jakarta"}
+.sbar{height:6px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.sbar i{display:block;height:100%;border-radius:3px;background:var(--c,var(--ok))}
+.gauge{display:flex;align-items:center;gap:16px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.gauge svg{width:84px;height:84px;transform:rotate(-90deg)}
+.gauge b{font:800 26px "Jakarta";letter-spacing:-.03em;display:block}
+.ibtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.ibtns .btn{height:38px;font-size:13px;padding:0}
+
+/* ================= phone ================= */
+.ph-status{position:absolute;top:0;inset-inline:0;height:50px;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0;font:700 15px "Jakarta";z-index:5}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:6}
+.ph{display:flex;flex-direction:column;height:100%}
+.ph-head{padding:54px 18px 6px;flex:none}
+.ph-head .row{display:flex;align-items:center;justify-content:space-between;height:36px}
+.ph-head .ctx{display:flex;align-items:center;gap:4px;font:600 15px "Jakarta";color:var(--accent-text)}
+.ph-head h1{font:800 32px "Jakarta";letter-spacing:-.035em;line-height:1.1}
+.ph-head .sub{font:500 13px "Jakarta";color:var(--ink2);margin-top:2px}
+.ph .chips,.ph .tabs-wrap{padding:10px 18px 4px}
+.ph .tabs{width:100%}.ph .tabs button{flex:1;justify-content:center;height:32px;padding:0 6px;gap:4px}
+.ph-body{flex:1;overflow:auto;min-height:0}
+.ph .dishes{grid-template-columns:1fr 1fr;padding:10px 18px 120px;gap:10px}
+.ph .art{height:74px}
+.ph .tables{grid-template-columns:repeat(3,1fr);gap:8px}
+.ph .tbl{min-height:96px;padding:9px 10px}
+.ph .tbl .no{font-size:20px}.ph .tbl .glyph{width:32px;height:26px}
+.ph .tickets{grid-template-columns:1fr;padding:10px 18px 110px}
+.ph .areas{padding:10px 18px 110px}
+.ph .ilist{padding:6px 12px 110px}
+.ph-bar{position:absolute;inset-inline:12px;bottom:96px;border-radius:20px;background:var(--glass);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);
+  box-shadow:var(--e3),0 0 0 1px var(--line) inset;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;z-index:4}
+.ph-bar .qb{position:static;box-shadow:none}
+.ph-bar .t{flex:1}.ph-bar .t b{font:800 17px "Jakarta";letter-spacing:-.02em;display:block}.ph-bar .t small{font:500 12px "Jakarta";color:var(--ink2)}
+.ph-tabs{position:absolute;inset-inline:0;bottom:0;height:86px;display:flex;justify-content:space-around;padding:8px 8px 0;background:var(--glass);
+  backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);border-top:1px solid var(--line);z-index:4}
+.ph-tab{display:flex;flex-direction:column;align-items:center;gap:4px;font:700 10.5px "Jakarta";color:var(--ink3);width:64px}
+.ph-tab .ic{width:52px;height:30px;border-radius:99px;display:grid;place-items:center;font-size:21px;transition:all .25s}
+.ph-tab.on{color:var(--ink)}.ph-tab.on .ic{background:var(--accent);color:var(--on-accent);box-shadow:0 6px 14px -6px rgba(200,110,0,.8)}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--ink);z-index:6}
+.ph .irow{grid-template-columns:36px 1fr 70px 72px;padding:8px 6px}
+.ph .irow .hide{display:none}
+
+/* toast */
+.toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 16px 10px 12px;border-radius:99px;
+  background:var(--ink);color:var(--canvas);font:700 13px "Jakarta";box-shadow:var(--e3);z-index:9;animation:toast 2.4s cubic-bezier(.2,.8,.2,1) forwards;white-space:nowrap}
+.toast i{width:22px;height:22px;border-radius:50%;background:var(--ok);display:grid;place-items:center;color:#fff;font-size:12px;font-style:normal}
+.f-iphone .toast{bottom:190px}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,14px) scale(.95)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,6px)}}
+
+/* ================= Bento skin: bold colour blocks, big type, flat tiles with generous corners ================= */
+html.embed,html.embed body{background:transparent!important}html.embed body{padding:0 0 8px}html.embed .pick{display:none}
+.app.bento.light{--canvas:#E9EBF1;--surface:#FFFFFF;--raised:#FFFFFF;--sunk:#F1F2F6;--ink:#0B0B12;--ink2:#5F6170;--ink3:#9A9CAB;--line:rgba(11,11,18,.07);--line2:rgba(11,11,18,.14);
+  --accent:#3D5AFE;--on-accent:#fff;--accent-text:#2B44E0;--accent-tint:#E3E8FF;--e1:none;--e2:none;--e3:0 20px 50px -16px rgba(20,20,40,.35);--glass:rgba(255,255,255,.86)}
+.app.bento.dark{--canvas:#08080C;--surface:#15151D;--raised:#1B1B25;--sunk:#22222D;--ink:#F3F3F8;--ink2:#9C9CB0;--ink3:#626277;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.14);
+  --accent:#8291FF;--on-accent:#08080C;--accent-text:#A3AEFF;--accent-tint:#23264A;--e1:none;--e2:none;--e3:0 20px 50px -10px rgba(0,0,0,.8);--glass:rgba(21,21,29,.86)}
+.bento .shell{gap:8px;padding:8px}
+.bento .side{background:var(--surface);border-radius:24px;padding:14px 10px}
+.bento .mark{background:var(--ink);color:var(--canvas);border-radius:14px;box-shadow:none}
+.bento .nav{border-radius:14px}.bento .nav .ic{box-shadow:none;background:var(--sunk);border-radius:10px}
+.bento .nav.on{background:var(--ink);color:var(--canvas);box-shadow:none}.bento .nav.on .ic{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.bento.ipad .nav.on{background:none;color:var(--ink)}
+.bento .nav .ct{background:var(--accent);color:var(--on-accent)}
+.bento .me{box-shadow:none;background:var(--sunk);border-radius:18px}.bento.ipad .me{background:none}
+.bento .sheet{margin:0;background:none;box-shadow:none;border-radius:0;gap:8px;overflow:visible}
+.bento .tb{border-radius:24px;background:var(--surface);border:0}
+.bento .tb h1{font-size:24px;letter-spacing:-.04em}
+.bento .main{border-radius:24px;background:var(--surface)}
+.bento .insp{border-radius:24px;border:0;overflow:hidden}
+.bento .iconbtn,.bento .cmd{box-shadow:none;background:var(--sunk);border-radius:12px}
+.bento .chip{box-shadow:none;background:var(--sunk);height:34px;border-radius:12px}.bento .chip.on{background:var(--ink);color:var(--canvas)}
+.bento .tabs{border-radius:14px;box-shadow:none}.bento .tabs button{border-radius:10px}
+.bento .tabs button.on{box-shadow:none;background:var(--ink);color:var(--canvas)}.bento .tabs button.on .n{color:var(--canvas);opacity:.65}
+.bento .btn{border-radius:16px;height:50px;box-shadow:none}.bento .btn.p{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.bento .btn.s{background:var(--sunk);box-shadow:none}.bento .btn .badge{background:var(--on-accent);color:var(--accent)}
+.bento .dishes{gap:10px}
+.bento .dish{background:color-mix(in srgb,var(--h) 24%,var(--surface));box-shadow:none;border-radius:22px;padding:14px;min-height:148px;overflow:hidden;justify-content:flex-start}
+.bento .dish:hover{box-shadow:none;transform:translateY(-3px) rotate(-.8deg)}
+.bento .art{position:absolute;inset-inline-end:-4px;bottom:-10px;height:auto;background:none;font-size:66px}
+.bento .dish .nm{font:800 16px "Jakarta";letter-spacing:-.025em;padding:0;max-width:75%}
+.bento .dish .pr{padding:0;justify-content:flex-start}.bento .dish .pr .num{font:800 19px "Jakarta";color:var(--ink);letter-spacing:-.03em}
+.bento .dish .plus{display:none}
+.bento .qb{background:var(--ink);color:var(--canvas);box-shadow:none;top:12px}
+.bento.ph .dish,.bento .ph .dish{min-height:128px}.bento .ph .art{font-size:54px}
+.bento .ihead h2{font-size:26px;letter-spacing:-.04em}
+.bento .step{border-radius:12px;box-shadow:none}.bento .qx{border-radius:12px}
+.bento .foot{background:var(--sunk);margin:8px;border-radius:20px;border:0}
+.bento .foot .tot b{font-size:40px;letter-spacing:-.05em}
+.bento .tbl{border-radius:22px;box-shadow:none;background:var(--sunk);min-height:132px}
+.bento .tbl.free{background:var(--surface);box-shadow:0 0 0 1.5px var(--line2) inset}
+.bento .tbl:has(.st[style*="accent"]){background:color-mix(in srgb,var(--accent) 15%,var(--surface))}
+.bento .tbl:has(.st[style*="res"]){background:color-mix(in srgb,var(--res) 16%,var(--surface))}
+.bento .tbl:has(.st[style*="warn"]){background:var(--warn);color:#fff}
+.bento .tbl:has(.st[style*="warn"]) .st,.bento .tbl:has(.st[style*="warn"]) .amt small{color:#fff!important}
+.bento .tbl:has(.st[style*="warn"]) .timer{background:rgba(255,255,255,.3)}.bento .tbl:has(.st[style*="warn"]) .timer i{background:#fff}
+.bento .tbl:has(.st[style*="warn"]) .glyph *{fill:#fff}
+.bento .tbl .no{font-size:30px}.bento .ph .tbl .no{font-size:22px}
+.bento .tbl.sel{box-shadow:0 0 0 3px var(--ink)}
+.bento .fact{box-shadow:none;background:var(--sunk);border-radius:16px}.bento .fact b{font-size:22px}
+.bento .tk{border-radius:24px;box-shadow:none;background:var(--sunk)}
+.bento .tk.late{background:color-mix(in srgb,var(--warn) 20%,var(--surface));box-shadow:none}
+.bento .tk .th b{font-size:17px;white-space:nowrap}.bento .tk .clock{height:28px;padding:0 10px;font-size:13px;white-space:nowrap}
+.bento .tk .ty{background:var(--surface)}.bento .kd .bx{border-radius:8px}
+.bento .irow.sel{box-shadow:none;background:var(--sunk)}.bento .ico{border-radius:14px}
+.bento .gauge b{font-size:34px;letter-spacing:-.05em}
+.bento .ph-head h1{font-size:36px;letter-spacing:-.05em}
+.bento .ph-tabs{inset-inline:10px;bottom:16px;height:68px;border-radius:26px;border:0;align-items:center;padding:0 6px;background:var(--ink);backdrop-filter:none}
+.bento .ph-tab{color:color-mix(in srgb,var(--canvas) 50%,var(--ink))}.bento .ph-tab.on{color:var(--canvas)}
+.bento .ph-tab.on .ic{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.bento .ph-bar{bottom:94px;border-radius:24px}.bento .homebar{bottom:5px}
+.bento .toast{background:var(--accent);color:var(--on-accent)}
+
+/* ================= Maison skin: a fine-dining menu card. Serif titles, cream paper, deep green and brass, hairlines not boxes ================= */
+.app.maison{--serif:Georgia,"Times New Roman",serif}
+.app.maison.light{--canvas:#F3EEE3;--surface:#FAF7F0;--raised:#FFFFFF;--sunk:#ECE5D7;--ink:#1C1B17;--ink2:#6B665A;--ink3:#A39D8E;--line:rgba(28,27,23,.12);--line2:rgba(28,27,23,.24);
+  --accent:#1F4A33;--on-accent:#F5F1E8;--accent-text:#1F4A33;--accent-tint:#E1E9DF;--brass:#9A7536;
+  --ok:#3F7A4F;--ok-tint:#E2EDE3;--warn:#B5562B;--warn-tint:#F5E3D8;--bad:#A33A2E;--bad-tint:#F3DEDB;--res:#6E5A8A;--res-tint:#E9E3F0;
+  --e1:none;--e2:0 1px 0 rgba(28,27,23,.06);--e3:0 18px 40px -14px rgba(28,27,23,.35);--glass:rgba(250,247,240,.9)}
+.app.maison.dark{--canvas:#0D1410;--surface:#121B16;--raised:#17221C;--sunk:#1C2922;--ink:#EFE9DC;--ink2:#A59F8F;--ink3:#5F6A60;--line:rgba(239,233,220,.10);--line2:rgba(239,233,220,.22);
+  --accent:#C9A86A;--on-accent:#0D1410;--accent-text:#D8BB80;--accent-tint:#2B2A1C;--brass:#C9A86A;
+  --ok:#7DB98B;--ok-tint:#1B2E22;--warn:#E08A5E;--warn-tint:#33231A;--bad:#E07A6E;--bad-tint:#331C1A;--res:#B4A0D8;--res-tint:#26213A;
+  --e1:none;--e2:none;--e3:0 18px 40px -10px rgba(0,0,0,.8);--glass:rgba(18,27,22,.9)}
+.maison .tb h1,.maison .ihead h2,.maison .ph-head h1,.maison .brand b,.maison .tbl .no,.maison .foot .tot b,.maison .tk .th b,.maison .gauge b,.maison .fact b,
+.maison .area-h b,.maison .dish .nm,.maison .dish .pr .num,.maison .irow .nm,.maison .line .nm,.maison .tl b{font-family:var(--serif);font-weight:400;letter-spacing:0}
+.maison .tb h1{font-size:24px}.maison .ihead h2{font-size:26px}.maison .ph-head h1{font-size:36px}
+.maison .tb .sub,.maison .ph-head .sub,.maison .ihead .meta,.maison .brand small{font-family:var(--serif);font-style:italic;font-size:13.5px}
+.maison .lbl,.maison .grp,.maison .irow.h{color:var(--brass);letter-spacing:.16em;font-size:10px}
+.maison .mark{background:none;border:1px solid var(--brass);color:var(--accent);border-radius:50%;box-shadow:none;font:italic 400 20px var(--serif)}
+.maison .side{padding-top:18px}
+.maison .nav{border-radius:0;font-weight:500}
+.maison .nav .ic{border-radius:50%;box-shadow:none;background:none;border:1px solid var(--line)}
+.maison .nav.on{background:none;box-shadow:none;color:var(--accent);font-weight:700}
+.maison .nav.on .ic{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:none}
+.maison .nav .ct{background:none;color:var(--brass);border:1px solid var(--brass)}
+.maison.ipad .nav .ct{background:var(--accent);color:var(--on-accent);border:0}
+.maison .me{background:none;box-shadow:none;border-top:1px solid var(--line);border-radius:0}
+.maison .av{background:var(--accent);color:var(--on-accent)}
+.maison .sheet{border-radius:6px;box-shadow:0 0 0 1px var(--line)}
+.maison .main{background:var(--surface)}
+.maison .iconbtn,.maison .cmd{box-shadow:none;background:none;border:1px solid var(--line);border-radius:99px}
+.maison .chips{gap:20px;padding:14px 28px 4px}
+.maison .chip{background:none;box-shadow:none;border-radius:0;padding:0 1px;height:30px;font:italic 400 15.5px var(--serif);color:var(--ink2);border-bottom:1.5px solid transparent}
+.maison .chip.on{background:none;color:var(--ink);border-bottom-color:var(--accent)}
+.maison .tabs{background:none;box-shadow:none;gap:16px;padding:0}
+.maison .tabs button{border-radius:0;padding:0 1px;font:italic 400 15px var(--serif);border-bottom:1.5px solid transparent}
+.maison .tabs button.on{background:none;box-shadow:none;border-bottom-color:var(--accent)}
+.maison .btn{border-radius:2px;text-transform:uppercase;letter-spacing:.14em;font-size:11.5px;font-weight:700}
+.maison .btn.p{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.maison .btn.s{background:none;box-shadow:0 0 0 1px var(--line2) inset}
+.maison .btn .badge{background:var(--on-accent);color:var(--accent)}
+/* the menu reads like a printed menu card: name, dotted leader, price */
+.maison .dishes{grid-template-columns:repeat(2,1fr);gap:0 36px;padding:6px 28px 24px}
+.maison .dish{flex-direction:row;align-items:center;gap:14px;padding:13px 0;border-radius:0;box-shadow:none;background:none;border-bottom:1px solid var(--line)}
+.maison .dish:hover{transform:none;box-shadow:none;background:color-mix(in srgb,var(--accent) 4%,transparent)}
+.maison .art{width:46px;height:46px;flex:none;border-radius:50%;font-size:23px;background:color-mix(in srgb,var(--h) 13%,var(--surface))}
+.maison .dish .nm{font-size:18px;padding:0;white-space:nowrap}
+.maison .dish .pr{flex:1;padding:0;display:flex;align-items:baseline;gap:8px}
+.maison .dish .pr::before{content:"";flex:1;border-bottom:1.5px dotted var(--line2);transform:translateY(-4px)}
+.maison .dish .pr .num{font-size:17px;color:var(--ink);order:2}
+.maison .dish .plus{display:none}
+.maison .qb{position:static;order:5;background:var(--accent);color:var(--on-accent);box-shadow:none;font-family:var(--serif)}
+.maison .ph .dishes{grid-template-columns:1fr;padding:4px 20px 120px}
+.maison .ph .art{height:40px;width:40px}
+.maison .line.new::before{background:var(--brass)}
+.maison .step,.maison .qx{border-radius:99px;box-shadow:none;background:none;border:1px solid var(--line)}
+.maison .foot{border-top:3px double var(--line2);background:var(--surface)}
+.maison .foot .tot b{font-size:34px}
+.maison .pill{border-radius:2px;text-transform:uppercase;letter-spacing:.1em;font-size:9.5px}
+.maison .tbl{border-radius:4px;box-shadow:none;background:var(--raised);border:1px solid var(--line)}
+.maison .tbl:hover{box-shadow:0 10px 24px -14px rgba(28,27,23,.35)}
+.maison .tbl.free{background:none;box-shadow:none;border-style:dashed}
+.maison .tbl.sel{box-shadow:0 0 0 1.5px var(--accent)}
+.maison .tbl .no{font-size:30px}
+.maison .tbl .st{font-family:var(--serif);font-style:italic;font-weight:400;font-size:13.5px}
+.maison .tbl:has(.st[style*="warn"]){border-color:var(--warn);border-top-width:3px}
+.maison .fact{box-shadow:none;background:none;border:1px solid var(--line);border-radius:4px}
+.maison .tk{border-radius:2px;box-shadow:none;border:1px solid var(--line);border-top:3px solid var(--ink);background:var(--raised)}
+.maison .tk.late{border-top-color:var(--warn);box-shadow:none}
+.maison .tk .ty{border-radius:50%;background:none;border:1px solid var(--line)}
+.maison .kd .bx{border-radius:50%}
+.maison .tk .th b{font-size:18px}
+.maison .irow{border-radius:0;border-bottom:1px solid var(--line)}
+.maison .irow.sel{background:color-mix(in srgb,var(--accent) 6%,transparent);box-shadow:inset 3px 0 var(--accent)}
+.maison .irow .nm{font-size:16px}
+.maison .ico{border-radius:50%}
+.maison .gauge b{font-size:32px}
+.maison .ph-tabs{background:var(--glass);border-top:1px solid var(--line2)}
+.maison .ph-tab{font-family:var(--serif);font-style:italic;font-weight:400;font-size:11.5px}
+.maison .ph-tab.on .ic{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.maison .ph-bar{border-radius:6px}.maison .ph-bar .qb{order:0}
+.maison .toast{background:var(--accent);color:var(--on-accent);border-radius:2px;font-family:var(--serif);font-weight:400;font-size:14px}
+
+/* ================= Trio skin = Bento tiles x Mono black-and-white x Apple glass and controls (runs on top of .bento) ================= */
+.app.trio.light{--canvas:#F2F2F5;--surface:#FFFFFF;--raised:#FFFFFF;--sunk:#F2F2F7;--ink:#000;--ink2:#6E6E73;--ink3:#AEAEB2;--line:rgba(0,0,0,.08);--line2:rgba(0,0,0,.15);
+  --accent:#000;--on-accent:#fff;--accent-text:#000;--accent-tint:#ECECEF;
+  --ok:#2BA84A;--ok-tint:#E4F5E8;--warn:#F28C00;--warn-tint:#FFF0DC;--bad:#FF3B30;--bad-tint:#FFE5E3;--res:#AF52DE;--res-tint:#F5E9FB;
+  --e1:0 0 0 .5px rgba(0,0,0,.06),0 1px 3px rgba(0,0,0,.05);--glass:rgba(255,255,255,.72)}
+.app.trio.dark{--canvas:#000;--surface:#1C1C1E;--raised:#232325;--sunk:#2C2C2E;--ink:#fff;--ink2:#98989D;--ink3:#636366;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);
+  --accent:#fff;--on-accent:#000;--accent-text:#fff;--accent-tint:#2C2C2E;
+  --ok:#32D74B;--ok-tint:#16301C;--warn:#FF9F0A;--warn-tint:#3A2508;--bad:#FF453A;--bad-tint:#3A1513;--res:#BF5AF2;--res-tint:#2E1A3A;
+  --e1:0 0 0 .5px rgba(255,255,255,.06);--glass:rgba(28,28,30,.72)}
+.trio .side{background:var(--glass);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);box-shadow:var(--e1)}
+.trio .tb,.trio .main,.trio .insp{box-shadow:var(--e1)}
+.trio .nav.on .ic{background:var(--canvas);color:var(--ink)}
+.trio.ipad .nav.on .ic{background:var(--ink);color:var(--canvas)}
+.trio .nav .ct{background:var(--bad);color:#fff}
+.trio .tabs{background:var(--sunk);padding:2px;border-radius:10px}
+.trio .tabs button{border-radius:8px}
+.trio .tabs button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.04)}
+.trio.dark .tabs button.on{background:#636366}
+.trio .tabs button.on .n{color:var(--ink2);opacity:1}
+.trio .dish{background:color-mix(in srgb,var(--h) 17%,var(--surface))}
+.trio.dark .dish{background:color-mix(in srgb,var(--h) 22%,var(--surface))}
+.trio .btn.p{background:var(--ink);color:var(--canvas)}.trio .btn .badge{background:var(--canvas);color:var(--ink)}
+.trio .tbl:has(.st[style*="accent"]){background:var(--sunk)}
+.trio .tbl:has(.st[style*="accent"]) .st{color:var(--ink)!important}
+.trio .ph-tabs{inset-inline:0;bottom:0;height:86px;border-radius:0;background:var(--glass);backdrop-filter:blur(20px) saturate(1.8);-webkit-backdrop-filter:blur(20px) saturate(1.8);
+  border-top:.5px solid var(--line2);align-items:flex-start;padding:8px 8px 0}
+.trio .ph-tab{color:var(--ink3)}.trio .ph-tab.on{color:var(--ink)}
+.trio .ph-tab.on .ic{background:var(--ink);color:var(--canvas)}
+.trio .ph-bar{bottom:96px;border-radius:22px;box-shadow:var(--e3),0 0 0 .5px var(--line2) inset}
+.trio .homebar{bottom:8px}
+.trio .toast{background:var(--ink);color:var(--canvas)}
+.trio .mark{border-radius:12px}
+.trio.dark .tbl:has(.st[style*="warn"]),.trio.dark .tbl:has(.st[style*="warn"]) .st,.trio.dark .tbl:has(.st[style*="warn"]) .amt small{color:#000!important}
+.trio.dark .tbl:has(.st[style*="warn"]) .glyph *{fill:#000}.trio.dark .tbl:has(.st[style*="warn"]) .timer i{background:#000}
+
+/* ================= Navy skin = Trio + deep navy and a premium orange (navy text on orange for contrast), for a premium feel (runs on top of .bento .trio) ================= */
+.app.navy{--gold:#F26B1D;--navy:#0F2A52;--navy-deep:#0B1F3F}
+.app.navy.light{--canvas:#EDF0F5;--surface:#FFFFFF;--raised:#FFFFFF;--sunk:#F2F4F8;--ink:#0B1B33;--ink2:#5A6780;--ink3:#9AA5B8;--line:rgba(11,27,51,.08);--line2:rgba(11,27,51,.16);
+  --accent:#0F2A52;--on-accent:#fff;--accent-text:#0F2A52;--accent-tint:#E4EAF4;
+  --ok:#2E9E6A;--ok-tint:#E2F3EA;--warn:#D9467A;--warn-tint:#FBE3EC;--bad:#E5484D;--bad-tint:#FCE5E6;--res:#7B61D9;--res-tint:#EEEAFB;
+  --e1:0 0 0 .5px rgba(11,27,51,.06),0 2px 6px -2px rgba(11,27,51,.10);--e3:0 22px 50px -14px rgba(11,27,51,.45);--glass:rgba(255,255,255,.78)}
+.app.navy.dark{--navy:#13264A;--navy-deep:#07122A;--canvas:#040A15;--surface:#0B1527;--raised:#101C33;--sunk:#13213B;--ink:#EAF0FA;--ink2:#8C9BB5;--ink3:#4E5D78;
+  --line:rgba(234,240,250,.08);--line2:rgba(234,240,250,.15);--accent:#FF7A2E;--on-accent:#07122A;--accent-text:#FF9A5C;--accent-tint:#3A2214;--gold:#FF7A2E;
+  --ok:#45C98A;--ok-tint:#10291E;--warn:#F0679A;--warn-tint:#3A1626;--bad:#F2686C;--bad-tint:#371719;--res:#A08CF0;--res-tint:#221C40;
+  --e1:0 0 0 .5px rgba(234,240,250,.06);--e3:0 22px 50px -10px rgba(0,0,0,.85);--glass:rgba(11,21,39,.8)}
+.navy .side{background:var(--navy-deep);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.navy .side .grp{color:#F7894A}
+.navy .side .brand b{color:#fff}.navy .side .brand small{color:rgba(255,255,255,.55)}
+.navy .mark{background:var(--gold);color:var(--navy-deep);box-shadow:0 6px 16px -6px rgba(242,107,29,.75)}
+.navy .side .nav{color:rgba(255,255,255,.66)}
+.navy .side .nav:hover{background:rgba(255,255,255,.06);color:#fff}
+.navy .side .nav .ic{background:rgba(255,255,255,.08);color:rgba(255,255,255,.85)}
+.navy .side .nav.on,.navy.ipad .side .nav.on{background:rgba(255,255,255,.10);color:#fff}
+.navy.ipad .side .nav.on{background:none}
+.navy .side .nav.on .ic,.navy.ipad .side .nav.on .ic{background:var(--gold);color:var(--navy-deep)}
+.navy .side .nav .ct{background:var(--gold);color:var(--navy-deep)}
+.navy .side .nav .kbd{color:rgba(255,255,255,.45);border-color:rgba(255,255,255,.18)}
+.navy .side .me{background:rgba(255,255,255,.07)}.navy .side .me b{color:#fff}.navy .side .me small{color:rgba(255,255,255,.55)}
+.navy .av::after{border-color:var(--navy-deep)}
+.navy .btn.p{background:var(--accent);color:var(--on-accent)}
+.navy .btn .badge{background:var(--gold);color:var(--navy-deep)}
+.navy.dark .btn.p .badge{background:var(--navy-deep);color:var(--gold)}
+.navy .chip.on,.navy .qb{background:var(--accent);color:var(--on-accent)}
+.navy .dish{background:color-mix(in srgb,var(--h) 12%,var(--surface))}
+.navy.dark .dish{background:color-mix(in srgb,var(--h) 16%,var(--surface))}
+.navy .tbl:has(.st[style*="accent"]){background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.navy .tbl.sel{box-shadow:0 0 0 2.5px var(--accent)}
+.navy.dark .tabs button.on{background:#1E3358}
+.navy .line.new::before{background:var(--gold)}
+/* the money box: navy with gold, like a private-bank card */
+.navy .foot{background:var(--navy);color:#fff}
+.navy .foot .r,.navy .foot .tot small{color:rgba(255,255,255,.62)}
+.navy .foot .lbl{color:var(--gold)}.navy .foot .tot b{color:#fff}
+.navy .foot .btn.s{background:rgba(255,255,255,.10);color:#fff}
+.navy .foot .btn.p,.navy.dark .foot .btn.p{background:var(--gold);color:var(--navy-deep)}
+.navy .foot .btn .badge,.navy.dark .foot .btn .badge{background:var(--navy-deep);color:var(--gold)}
+.navy .ph-tabs{background:rgba(11,31,63,.94);border-top:0;backdrop-filter:blur(20px)}
+.navy.dark .ph-tabs{background:rgba(7,18,42,.94);border-top:.5px solid var(--line)}
+.navy .ph-tab{color:rgba(255,255,255,.5)}.navy .ph-tab.on{color:#fff}
+.navy .ph-tab.on .ic{background:var(--gold);color:var(--navy-deep)}
+.navy .homebar{background:#fff}
+.navy .ph-bar{background:var(--navy);box-shadow:var(--e3)}
+.navy .ph-bar .t b{color:#fff}.navy .ph-bar .t small{color:rgba(255,255,255,.62)}
+.navy .ph-bar .qb{background:var(--gold);color:var(--navy-deep)}
+.navy .ph-bar .btn.p{background:var(--gold);color:var(--navy-deep)}
+.navy .toast{background:var(--navy);color:#fff}.navy .toast i{background:var(--gold);color:var(--navy-deep)}
+.navy.dark .tbl:has(.st[style*="warn"]),.navy.dark .tbl:has(.st[style*="warn"]) .st,.navy.dark .tbl:has(.st[style*="warn"]) .amt small{color:#fff!important}
+.navy.dark .tbl:has(.st[style*="warn"]) .glyph *{fill:#fff}.navy.dark .tbl:has(.st[style*="warn"]) .timer i{background:#fff}
+
+/* ================= Navy x premium yellow: same as Navy, the orange swapped for a clean, bright yellow (navy text on it) ================= */
+.app.navyy{--gold:#FFC533}
+.app.navyy.dark{--accent:#FFCC40;--accent-text:#FFD666;--accent-tint:#332A0E;--gold:#FFCC40}
+.navyy .side .grp{color:#FFC533}
+.navyy .mark{box-shadow:0 6px 16px -6px rgba(255,197,51,.75)}
+
+/* ================= Blanc skin = Trio on pure white, one premium orange, warm neutrals, a black money card (runs on .bento .trio) ================= */
+.app.blanc{--or:#CC4B0B;--or-bright:#F26B1D;--card:#141210}
+.app.blanc.light{--canvas:#FFFFFF;--surface:#FFFFFF;--raised:#FFFFFF;--sunk:#F6F4F1;--ink:#141210;--ink2:#6F6A64;--ink3:#ABA59E;--line:rgba(20,18,16,.08);--line2:rgba(20,18,16,.14);
+  --accent:#CC4B0B;--on-accent:#fff;--accent-text:#B8440A;--accent-tint:#FFF0E6;
+  --ok:#3E8A63;--ok-tint:#E8F3EC;--warn:#B83A63;--warn-tint:#F9E6EC;--bad:#C2362E;--bad-tint:#FBE7E5;--res:#6460B0;--res-tint:#EDECF8;
+  --e1:0 0 0 1px rgba(20,18,16,.06),0 2px 6px -3px rgba(20,18,16,.10);--e3:0 24px 50px -16px rgba(20,18,16,.38);--glass:rgba(255,255,255,.82)}
+.app.blanc.dark{--or:#FF7A2E;--or-bright:#FF7A2E;--card:#201C18;--canvas:#0E0D0C;--surface:#161412;--raised:#1C1916;--sunk:#221F1B;--ink:#F5F1EC;--ink2:#A39C93;--ink3:#5E5852;
+  --line:rgba(245,241,236,.08);--line2:rgba(245,241,236,.15);--accent:#FF7A2E;--on-accent:#120F0C;--accent-text:#FF9A5C;--accent-tint:#3A2214;
+  --ok:#6CC08F;--ok-tint:#16281E;--warn:#E8679A;--warn-tint:#361A26;--bad:#F06A5F;--bad-tint:#361816;--res:#9C97E6;--res-tint:#221F3A;
+  --e1:0 0 0 1px rgba(245,241,236,.06);--e3:0 24px 50px -10px rgba(0,0,0,.85);--glass:rgba(22,20,18,.82)}
+.blanc .shell{padding:0;gap:0}
+.blanc .side{background:var(--surface);border-radius:0;box-shadow:none;border-inline-end:1px solid var(--line);backdrop-filter:none;-webkit-backdrop-filter:none}
+.blanc .sheet{padding:10px;gap:10px}
+.blanc .tb,.blanc .main,.blanc .insp{box-shadow:var(--e1)}
+.blanc .main{background:var(--surface)}
+.blanc .mark{background:var(--or);color:#fff;border-radius:12px;box-shadow:0 8px 18px -8px rgba(242,107,29,.8)}
+.blanc .grp{color:var(--ink3)}
+.blanc .nav .ic{background:var(--sunk);color:var(--ink2)}
+.blanc .nav.on,.blanc.ipad .nav.on{background:var(--accent-tint);color:var(--accent-text)}
+.blanc.ipad .nav.on{background:none}
+.blanc .nav.on .ic,.blanc.ipad .nav.on .ic{background:var(--or);color:#fff}
+.blanc.dark .nav.on .ic{color:#120F0C}
+.blanc .nav .ct{background:var(--or);color:#fff}.blanc.dark .nav .ct{color:#120F0C}
+.blanc .me{background:var(--sunk)}
+.blanc .tabs button.on{color:var(--ink)}.blanc .tabs button.on .n{color:var(--accent-text)}
+.blanc.dark .tabs button.on{background:#3A3530}
+.blanc .chip{background:var(--sunk)}.blanc .chip.on{background:var(--ink);color:var(--canvas)}
+/* dishes: warm-neutral tiles, colour only in the small section dot, so the orange leads */
+.blanc .dish{background:var(--sunk)}.blanc.dark .dish{background:var(--raised);box-shadow:0 0 0 1px var(--line) inset}
+.blanc .dish:hover{background:var(--accent-tint)}
+.blanc .qb{background:var(--or);color:#fff}.blanc.dark .qb{color:#120F0C}
+.blanc .btn.p{background:var(--accent);color:var(--on-accent);box-shadow:0 10px 22px -10px rgba(204,75,11,.75)}
+.blanc .btn .badge{background:#fff;color:var(--accent)}.blanc.dark .btn .badge{background:#120F0C;color:var(--accent)}
+.blanc .line.new::before{background:var(--or-bright)}
+.blanc .tbl{background:var(--surface);box-shadow:var(--e1)}
+.blanc .tbl.free{background:var(--sunk);box-shadow:none}
+.blanc .tbl:has(.st[style*="accent"]){background:var(--surface)}
+.blanc .tbl:has(.st[style*="accent"]) .st{color:var(--accent-text)!important}
+.blanc .tbl:has(.st[style*="accent"]) .timer i{background:var(--or-bright)}
+.blanc .tbl:has(.st[style*="res"]){background:var(--res-tint)}
+.blanc .tbl.sel{box-shadow:0 0 0 2.5px var(--or-bright),var(--e1)}
+.blanc .tk{background:var(--surface);box-shadow:var(--e1)}
+.blanc .tk.late{background:var(--warn-tint);box-shadow:0 0 0 1.5px var(--warn)}
+.blanc .irow.sel{background:var(--accent-tint)}
+/* the money card: near-black, white figures, orange Send */
+.blanc .foot{background:var(--card);color:#fff}
+.blanc .foot .r,.blanc .foot .tot small{color:rgba(255,255,255,.6)}
+.blanc .foot .lbl{color:var(--or-bright)}.blanc .foot .tot b{color:#fff}
+.blanc .foot .btn.s{background:rgba(255,255,255,.1);color:#fff}
+.blanc .ph-tabs{background:var(--glass);border-top:1px solid var(--line)}
+.blanc .ph-tab{color:var(--ink3)}.blanc .ph-tab.on{color:var(--accent-text)}
+.blanc .ph-tab.on .ic{background:var(--or);color:#fff}.blanc.dark .ph-tab.on .ic{color:#120F0C}
+.blanc .ph-bar{background:var(--card);box-shadow:var(--e3)}
+.blanc .ph-bar .t b{color:#fff}.blanc .ph-bar .t small{color:rgba(255,255,255,.6)}
+.blanc .ph-bar .qb{background:var(--or);color:#fff}
+.blanc .homebar{background:var(--ink)}
+.blanc .toast{background:var(--card);color:#fff}.blanc .toast i{background:var(--or);color:#fff}
+.blanc.dark .tbl:has(.st[style*="warn"]),.blanc.dark .tbl:has(.st[style*="warn"]) .st,.blanc.dark .tbl:has(.st[style*="warn"]) .amt small{color:#fff!important}
+.blanc.dark .tbl:has(.st[style*="warn"]) .glyph *{fill:#fff}.blanc.dark .tbl:has(.st[style*="warn"]) .timer i{background:#fff}
+
+/* ================= Tight: edge to edge like Mono and Apple-like. No outer padding, no gaps between parts, parts split by
+   hairlines, smaller tiles so more fits. Used by Blanc and Navy x yellow; must stay after their rules. ================= */
+.tight .shell{padding:0;gap:0}
+.tight.mac .shell{grid-template-columns:220px 1fr}.tight.ipad .shell{grid-template-columns:84px 1fr}
+.tight .side{border-radius:0;border-inline-end:1px solid var(--line);padding:12px 8px 10px}
+.tight .sheet{margin:0;padding:0;gap:0;border-radius:0;box-shadow:none;background:var(--surface);overflow:hidden}
+.tight .tb,.tight .main,.tight .insp{border-radius:0;box-shadow:none}
+.tight .tb{border-bottom:1px solid var(--line);padding:9px 14px;gap:12px}
+.tight .tb h1{font-size:19px}
+.tight .insp{border-inline-start:1px solid var(--line)}
+.tight .foot{margin:0;border-radius:0;padding:12px 16px 14px}
+.tight .foot .tot b{font-size:34px}
+.tight .ihead{padding:12px 16px 10px}
+.tight .chips{padding:10px 12px 2px}
+.tight .dishes{padding:10px 12px 14px;gap:8px;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.tight .dish{min-height:110px;padding:11px;border-radius:14px}
+.tight .art{font-size:50px}
+.tight .areas{padding:10px 12px 14px;gap:12px}
+.tight .area-h{margin-bottom:8px}
+.tight .tables{gap:8px;grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+.tight .tbl{min-height:106px;border-radius:14px}
+.tight .tickets{padding:10px 12px 14px;gap:10px}
+.tight .tk{border-radius:14px}
+.tight .ilist{padding:4px 8px 10px}
+.tight .facts{padding:10px 16px}
+.tight .ph .dishes{padding:8px 12px 120px;gap:8px}
+.tight .ph .dish{min-height:100px}
+.tight .ph .areas,.tight .ph .tickets{padding-inline:12px}
+
+/* ================= AB skin = Apple-like + Blanc menu, live. Apple's system font, greys and controls; Blanc's white side
+   menu; one premium orange. Runs with .tight (edge to edge). ================= */
+.app.ab.light{--canvas:#F2F2F7;--surface:#FFFFFF;--raised:#FFFFFF;--sunk:#EEEEF0;--ink:#1D1D1F;--ink2:#86868B;--ink3:#C1C1C6;--line:rgba(60,60,67,.14);--line2:rgba(60,60,67,.24);
+  --accent:#CC4B0B;--on-accent:#fff;--accent-text:#B8440A;--accent-tint:#FFF0E6;
+  --ok:#248A3D;--ok-tint:#E3F5E7;--warn:#B83A63;--warn-tint:#F9E6EC;--bad:#D70015;--bad-tint:#FDE5E7;--res:#8944AB;--res-tint:#F3E8F8;
+  --e1:0 0 0 .5px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.05);--e2:0 0 0 .5px rgba(0,0,0,.06),0 6px 16px -6px rgba(0,0,0,.18);--e3:0 20px 50px -14px rgba(0,0,0,.35);--glass:rgba(250,250,252,.8)}
+.app.ab.dark{--canvas:#000;--surface:#1C1C1E;--raised:#2C2C2E;--sunk:#2C2C2E;--ink:#F5F5F7;--ink2:#98989D;--ink3:#48484A;--line:rgba(84,84,88,.45);--line2:rgba(84,84,88,.7);
+  --accent:#FF7A2E;--on-accent:#120F0C;--accent-text:#FF9A5C;--accent-tint:#3A2214;
+  --ok:#32D74B;--ok-tint:#15301C;--warn:#E8679A;--warn-tint:#361A26;--bad:#FF453A;--bad-tint:#3A1513;--res:#BF5AF2;--res-tint:#2E1A3A;
+  --e1:0 0 0 .5px rgba(255,255,255,.06);--e2:0 8px 20px -8px rgba(0,0,0,.7);--e3:0 20px 50px -10px rgba(0,0,0,.85);--glass:rgba(28,28,30,.8)}
+.ab *{font-family:system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif!important}
+.ab .mark,.ab .mark *{font-family:"Jakarta",system-ui,sans-serif!important}
+/* Blanc's side menu */
+.ab .side{background:var(--surface)}.ab.dark .side{background:#161412}
+.ab .grp{color:#ABA59E}
+.ab .mark{background:var(--accent);color:var(--on-accent);border-radius:11px;box-shadow:0 8px 18px -8px rgba(242,107,29,.8)}
+.ab .nav{color:#6F6A64;font-weight:600}.ab.dark .nav{color:#A39C93}
+.ab .nav:hover{background:var(--canvas)}
+.ab .nav .ic{background:#F6F4F1;color:#6F6A64;box-shadow:none}.ab.dark .nav .ic{background:#221F1B;color:#A39C93}
+.ab .nav.on,.ab.ipad .nav.on{background:var(--accent-tint);color:var(--accent-text);box-shadow:none}
+.ab .nav.on .ic{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.ab .nav .ct,.ab.ipad .nav .ct{background:var(--accent);color:var(--on-accent)}
+.ab .nav .kbd{display:none}
+.ab .me{background:#F6F4F1;box-shadow:none}.ab.dark .me{background:#221F1B}.ab.ipad .me{background:none}
+/* Apple's controls and cards */
+.ab .tb{background:var(--surface)}
+.ab .tb h1{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.ab .iconbtn{box-shadow:none;background:none;color:var(--ink2)}
+.ab .cmd{background:rgba(118,118,128,.12);box-shadow:none;border-radius:8px;height:30px}
+.ab .tabs{background:rgba(118,118,128,.12);box-shadow:none;border-radius:9px;padding:2px}
+.ab .tabs button{height:26px;border-radius:7px;font-size:12.5px;font-weight:500}
+.ab .tabs button.on{background:var(--surface);box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}.ab.dark .tabs button.on{background:#636366}
+.ab .chips{gap:6px}
+.ab .chip{box-shadow:none;background:rgba(118,118,128,.12);height:28px;padding:0 12px;font-size:12.5px;font-weight:500;color:var(--ink)}
+.ab .chip i{display:none}.ab .chip.on{background:var(--accent);color:var(--on-accent)}
+.ab .dish{background:var(--surface);box-shadow:var(--e1);border-radius:12px;padding:8px;gap:6px}
+.ab .dish:hover{box-shadow:var(--e2);transform:translateY(-2px)}
+.ab .art{height:auto;aspect-ratio:4/3;border-radius:8px;background:rgba(118,118,128,.1);font-size:32px}
+.ab .dish .nm{font-size:13px;font-weight:600;padding:0 2px}
+.ab .dish .pr{font-size:12px;padding:0 2px}
+.ab .dish .plus{background:rgba(118,118,128,.12);color:var(--accent-text);border-radius:99px}
+.ab .qb{background:var(--accent);color:var(--on-accent);box-shadow:0 4px 10px -4px rgba(204,75,11,.7)}
+.ab .btn{border-radius:10px;height:40px;font-size:14px;font-weight:600;box-shadow:none}
+.ab .btn.p{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.ab .btn.s{background:rgba(118,118,128,.12);color:var(--accent-text);box-shadow:none}
+.ab .btn .badge{background:var(--on-accent);color:var(--accent)}
+.ab .ihead h2{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.ab .line.new::before{background:var(--accent)}
+.ab .step,.ab .qx{background:rgba(118,118,128,.12);box-shadow:none}
+.ab .foot .tot b{font-size:26px;font-weight:700}
+.ab .pill{font-weight:600}
+.ab .tbl{border-radius:12px;box-shadow:var(--e1);min-height:100px}
+.ab .tbl.free{background:var(--surface);box-shadow:var(--e1)}
+.ab .tbl.sel{box-shadow:0 0 0 2px var(--accent),var(--e2)}
+.ab .tbl .no{font-size:22px;font-weight:700}
+.ab .fact{box-shadow:none;background:rgba(118,118,128,.1)}
+.ab .tk{border-radius:12px}.ab .tk.late{box-shadow:0 0 0 1.5px var(--warn),var(--e1)}
+.ab .tk .ty{background:rgba(118,118,128,.12)}
+.ab .irow.sel{background:var(--accent-tint);box-shadow:none}
+.ab .ico{border-radius:8px}
+.ab .ph-head h1{font-size:34px;font-weight:700;letter-spacing:-.02em}
+.ab .ph-head .ctx{color:var(--accent-text);font-weight:500}
+.ab .ph-tabs{background:var(--glass);border-top:.5px solid var(--line2)}
+.ab .ph-tab{font-weight:500}.ab .ph-tab.on{color:var(--accent-text)}
+.ab .ph-tab.on .ic{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.ab .ph-bar{background:var(--glass);border-radius:16px}
+.ab .toast{background:var(--ink);color:var(--surface)}.ab .toast i{background:var(--accent);color:var(--on-accent)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="pick">
+  <div class="seg" id="scrSeg"><button data-v="bill" class="on">Bill</button><button data-v="floor">Floor</button><button data-v="kitchen">Kitchen</button><button data-v="inv">Inventory</button></div>
+  <div class="seg" id="devSeg"><button data-v="mac" class="on">MacBook</button><button data-v="ipad">iPad</button><button data-v="iphone">iPhone</button></div>
+  <div class="seg" id="modeSeg"><button data-v="light" class="on">Light</button><button data-v="dark">Dark</button></div>
+</div>
+<p class="note" id="note"></p>
+<div class="stage" id="stage"><div class="frame" id="frame"></div></div>
+
+<script>
+/* ---------------- icons (Lucide-style) ---------------- */
+const P={grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+chef:'<path d="M6 13.9A4 4 0 0 1 7.5 6a5 5 0 0 1 9 0A4 4 0 0 1 18 13.9V20H6z"/><path d="M6 17h12"/>',
+bag:'<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+fork:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/>',
+users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+truck:'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.6a1 1 0 0 0-.2-.6l-3.5-4.4A1 1 0 0 0 17.5 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M16 8H8M16 12H8M13 16H8"/>',
+cog:'<circle cx="10" cy="7" r="4"/><path d="M10.3 15H7a4 4 0 0 0-4 4v2"/><circle cx="18" cy="18" r="3"/>',
+search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',help:'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+back:'<path d="m15 18-6-6 6-6"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',check:'<path d="M20 6 9 17l-5-5"/>',
+clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',send:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+move:'<path d="M5 9 2 12l3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>',bike:'<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6h3l-4 11.5M5.5 17.5 9 9h6"/>',
+table:'<path d="M3 10h18M6 10v10M18 10v10"/>',out:'<path d="M12 5v14M19 12l-7 7-7-7"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.5 1.5 1.5 2.3 2.5 2.8z"/>'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24">${P[n]}</svg>`;
+
+/* ---------------- data ---------------- */
+const SEC={grills:['Grills','#E5533D'],salads:['Salads','#3FA55B'],mezze:['Mezze','#D9A23A'],drinks:['Drinks','#2F9BD6'],desserts:['Desserts','#D45C9A']};
+const DISH=[['mg','🍢','Mixed grill','grills',15000],['ct','🍗','Chicken tikka','grills',11000],['lc','🥩','Lamb chops','grills',18000],['sp','🥙','Shawarma plate','grills',9000],
+ ['fa','🥗','Fattoush','salads',5000],['tb','🥬','Tabbouleh','salads',4500],['fl','🧆','Falafel','mezze',4000],['hu','🫓','Hummus','mezze',3500],['rb','🍚','Rice & beans','mezze',6000],
+ ['ay','🥛','Ayran','drinks',1500],['lm','🍋','Lemon mint','drinks',2500],['tc','☕','Turkish coffee','drinks',2000],['ku','🍮','Kunafa','desserts',5500],['ic','🍨','Ice cream','desserts',3000],['bk','🍰','Baklava','desserts',4000]];
+const D=Object.fromEntries(DISH.map(d=>[d[0],{id:d[0],e:d[1],n:d[2],s:d[3],p:d[4]}]));
+const Q=new URLSearchParams(location.search);if(Q.has('embed'))document.documentElement.classList.add('embed');
+const S={skin:Q.get('skin')||'saffron',screen:'bill',dev:'mac',mode:'light',sec:'all',selTable:5,selProd:0,kf:'all',
+ lines:[{d:'lm',q:2,new:1},{d:'ku',q:1,new:1},{d:'lc',q:1,nt:'Well done',new:1},{d:'mg',q:2,st:'ready'},{d:'fa',q:1,nt:'No onion',st:'kitchen'},{d:'ay',q:1,st:'ready'}],
+ bump:null,flash:null,toast:null,leaving:null,lastTotal:null,
+ tickets:[{id:1,n:'Table 5',t:'table',m:18,ds:[[1,'Lamb chops','Well done'],[1,'Kunafa',''],[2,'Lemon mint','',1]]},
+  {id:2,n:'Takeaway 12',t:'take',m:16,ds:[[2,'Shawarma plate',''],[1,'Hummus','Extra bread']]},
+  {id:3,n:'Table 3',t:'table',m:11,ds:[[2,'Mixed grill',''],[1,'Fattoush','No onion'],[1,'Tabbouleh','']]},
+  {id:4,n:'Table 9',t:'table',m:7,ds:[[3,'Chicken tikka','1 spicy']]},
+  {id:5,n:'Table 11',t:'table',m:4,ds:[[1,'Falafel',''],[2,'Hummus',''],[1,'Rice & beans','']]},
+  {id:6,n:'Takeaway 14',t:'take',m:1,ds:[[1,'Mixed grill',''],[2,'Rice & beans',''],[1,'Baklava','']]}]};
+const TABLES=[[1,'in',2,'open',25,18500],[2,'in',4,'free'],[3,'in',4,'bill',70,47000],[4,'in',2,'free'],[5,'in',4,'open',38,0],[6,'in',4,'open',12,9000],
+ [7,'in',6,'res','21:00'],[8,'in',2,'free'],[9,'in',6,'open',55,33500],[10,'in',4,'free'],[11,'out',2,'open',5,4000],[12,'out',4,'bill',48,26500],
+ [13,'out',4,'free'],[14,'out',4,'open',20,15000],[15,'out',6,'res','21:30'],[16,'out',2,'free']];
+const INV=[['🍗','Chicken breast','grills',18.5,'kg',9000,62,'28 Nov'],['🥩','Lamb','grills',6.2,'kg',22000,31,'27 Nov'],['🍚','Rice','mezze',42,'kg',1800,84,''],
+ ['🍅','Tomatoes','salads',3,'kg',1500,12,'27 Nov'],['🍋','Lemons','drinks',0,'kg',2000,0,''],['🫘','Chickpeas','mezze',12,'kg',2500,60,''],
+ ['🫒','Olive oil','mezze',7.5,'L',8000,50,''],['🧄','Garlic sauce','mezze',2.5,'L',3000,45,'29 Nov'],['🥛','Ayran','drinks',48,'btl',600,80,'12 Dec'],['🌾','Flour','desserts',25,'kg',1000,70,'']];
+const fmt=n=>n.toLocaleString('en');
+const iqd=n=>`${fmt(n)}<small style="font-size:.72em;font-weight:700;color:var(--ink2);margin-inline-start:3px">IQD</small>`;
+
+/* ---------------- derived ---------------- */
+const qtyOf=id=>S.lines.filter(l=>l.d===id).reduce((a,l)=>a+l.q,0);
+const newLines=()=>S.lines.filter(l=>l.new);
+const subtotal=()=>S.lines.reduce((a,l)=>a+D[l.d].p*l.q,0);
+const total=()=>Math.round(subtotal()*.95);
+function tableAmt(t){return t[0]===5?total():t[5]}
+
+/* ---------------- parts ---------------- */
+const NAV=[['grid','Floor','floor','1'],['chef','Kitchen','kitchen','2',()=>S.tickets.length],['bag','Online orders',null,'3',()=>2],
+ ['fork','Menu',null],['users','Customers',null],['truck','Suppliers',null],['box','Inventory','inv'],['receipt','Expenses',null],['cog','Staff',null]];
+function side(){const cur=S.screen==='bill'?'floor':S.screen;
+ const item=([i,t,k,kb,ct])=>`<button class="nav ${k===cur?'on':''}" ${k?`data-go="${k}"`:''}><span class="ic">${ic(i)}</span><span>${S.dev==='ipad'?t.replace('Online orders','Online'):t}</span>
+  ${ct?`<span class="ct">${ct()}</span>`:kb&&S.dev==='mac'?`<span class="kbd">${kb}</span>`:''}</button>`;
+ return `<aside class="side"><div class="brand"><div class="mark">F</div><div><b>Riva</b><small>Restaurant · Erbil</small></div></div>
+  <div class="grp">Service</div>${NAV.slice(0,3).map(item).join('')}<div class="grp">Business</div>${NAV.slice(3).map(item).join('')}
+  <div class="me"><div class="av">SA</div><div><b>Sara</b><small>Waiter · on shift</small></div></div></aside>`}
+const tabsHtml=(opts,cur,act)=>`<div class="tabs">${opts.map(([k,t,n])=>`<button class="${k===cur?'on':''}" data-${act}="${k}">${t}${n!=null?`<span class="n">${n}</span>`:''}</button>`).join('')}</div>`;
+const chipsHtml=()=>`<div class="chips"><button class="chip ${S.sec==='all'?'on':''}" data-sec="all">All</button>${Object.entries(SEC).map(([k,[t,h]])=>
+ `<button class="chip ${S.sec===k?'on':''}" data-sec="${k}" style="--h:${h}"><i></i>${t}</button>`).join('')}</div>`;
+const dishesHtml=()=>`<div class="dishes">${DISH.filter(d=>S.sec==='all'||d[3]===S.sec).map(([id,e,n,s,p])=>{const q=qtyOf(id);
+ return `<button class="dish" data-add="${id}" style="--h:${SEC[s][1]}">${q?`<span class="qb ${S.bump===id?'bump':''}">${q}</span>`:''}
+ <div class="art"><span>${e}</span></div><div class="nm">${n}</div><div class="pr"><span class="num">${fmt(p)}</span><span class="plus">${ic('plus')}</span></div></button>`}).join('')}</div>`;
+function billLines(){const nl=newLines(),sl=S.lines.filter(l=>!l.new);
+ const ln=(l,i)=>{const d=D[l.d];return `<div class="line ${l.new?'new':''} ${S.flash===l.d&&l.new?'slidein':''}">
+  ${l.new?`<div class="step"><button data-dec="${l.d}">${ic('minus')}</button><b class="num">${l.q}</b><button data-inc="${l.d}">${ic('plus')}</button></div>`:`<span class="qx num">${l.q}</span>`}
+  <div class="nm">${d.n}${l.nt?`<div class="nt">${l.nt}</div>`:''}</div>
+  ${l.new?'':l.st==='ready'?'<span class="pill ok">Ready</span>':'<span class="pill warn">Cooking</span>'}
+  <span class="pr num">${fmt(d.p*l.q)}</span></div>`};
+ return `${nl.length?`<div class="ghead"><span class="dot" style="background:var(--accent)"></span><span class="lbl">New · not sent</span></div>${nl.map(ln).join('')}`:''}
+  <div class="ghead"><span class="dot" style="background:var(--ok)"></span><span class="lbl">Sent to kitchen</span></div>${sl.map(ln).join('')}`}
+function billFoot(big){const n=newLines().reduce((a,l)=>a+l.q,0);
+ return `<div class="foot"><div class="r"><span>Subtotal</span><span class="num">${fmt(subtotal())}</span></div>
+  <div class="r"><span>Discount 5%</span><span class="num">−${fmt(subtotal()-total())}</span></div>
+  <div class="tot"><span class="lbl">Total</span><span><b class="num" id="totalNum">${fmt(total())}</b><small>IQD</small></span></div>
+  <div class="acts"><button class="btn s">Pay</button><button class="btn p" data-send="1" ${n?'':'style="opacity:.45"'}>${ic('send')} Send${n?` <span class="badge">${n}</span>`:''}</button></div></div>`}
+function billInsp(){return `<aside class="insp"><div class="ihead"><h2>Table 5 <span class="pill acc">Open</span></h2>
+ <div class="meta"><span>${ic('user')} 4 guests</span><span>${ic('clock')} 38 min</span><span>Sara</span></div></div>
+ <div class="lines">${billLines()}</div>${billFoot()}</aside>`}
+
+const stInfo=t=>({open:['var(--accent)','acc',`${t[4]} min`],free:['var(--ok)','ok','Free'],bill:['var(--warn)','warn','Wants bill'],res:['var(--res)','res',`Reserved ${t[4]}`]})[t[3]];
+function glyph(seats,c){const w=44,h=34,tw=seats>4?30:seats>2?22:16,tx=(w-tw)/2;let dots='';const per=Math.ceil(seats/2);
+ for(let i=0;i<per;i++){const x=tx+tw*(i+.5)/per;dots+=`<circle cx="${x}" cy="5" r="3"/><circle cx="${x}" cy="${h-5}" r="3"/>`}
+ return `<svg class="glyph" viewBox="0 0 ${w} ${h}"><rect x="${tx-2}" y="10" width="${tw+4}" height="${h-20}" rx="4" fill="${c}" opacity=".9"/><g fill="${c}" opacity=".45">${dots}</g></svg>`}
+function tableCard(t){const [n,,seats,st,m]=t,[c]=stInfo(t),info=stInfo(t),a=tableAmt(t);
+ return `<button class="tbl ${st==='free'?'free':''} ${S.selTable===n?'sel':''}" data-table="${n}"><div class="top"><span class="no num">${n}</span>${glyph(seats,c)}</div>
+ <span class="st" style="color:${c}">${st==='open'?ic('clock'):''}${info[2]}</span>
+ ${st==='open'||st==='bill'?`<div class="timer" style="--c:${c}"><i style="width:${Math.min(100,(typeof m==='number'?m:0)/60*100)}%"></i></div><span class="amt num">${a?iqd(a):'<span class="muted" style="font-weight:600;font-size:12px">Nothing yet</span>'}</span>`:''}</button>`}
+function floorMain(){const area=(k,t)=>{const ts=TABLES.filter(x=>x[1]===k);const busy=ts.filter(x=>x[3]!=='free').length;
+ return `<section><div class="area-h"><b>${t}</b><span class="pill acc">${busy}/${ts.length} busy</span></div><div class="tables">${ts.map(tableCard).join('')}</div></section>`};
+ return `<div class="areas">${area('in','Inside')}${area('out','Terrace')}</div>`}
+function floorInsp(){const t=TABLES.find(x=>x[0]===S.selTable),[c,cls,txt]=stInfo(t),busy=t[3]==='open'||t[3]==='bill';
+ return `<aside class="insp"><div class="ihead"><h2>Table ${t[0]} <span class="pill ${cls}">${txt}</span></h2>
+ <div class="meta"><span>${ic('user')} ${t[2]} seats</span><span>${t[1]==='in'?'Inside':'Terrace'}</span>${busy?'<span>Sara</span>':''}</div></div>
+ ${busy?`<div class="facts"><div class="fact"><small>Bill</small><b class="num">${fmt(tableAmt(t))}</b></div><div class="fact"><small>Open</small><b class="num">${t[4]}m</b></div><div class="fact"><small>Guests</small><b>4</b></div></div>
+ <div class="ghead"><span class="lbl">Tonight at this table</span></div><div class="timeline">
+  <div class="tl" style="--c:var(--accent)"><i></i><div><b>Opened by Sara</b><small>19:42 · 4 guests</small></div></div>
+  <div class="tl" style="--c:var(--ink3)"><i></i><div><b>Sent 4 dishes</b><small>19:50 · Mixed grill ×2, Fattoush, Ayran</small></div></div>
+  <div class="tl" style="--c:var(--ok)"><i></i><div><b>Mixed grill ready</b><small>20:05 · picked up</small></div></div>
+  <div class="tl" style="--c:var(--warn)"><i></i><div><b>Lamb chops cooking</b><small>20:14 · 6 min so far</small></div></div></div>`:
+ `<div style="flex:1;display:grid;place-items:center;text-align:center;padding:30px;color:var(--ink2);font:500 14px Jakarta">
+  <div><div style="font-size:44px;margin-bottom:10px">${t[3]==='res'?'🕘':'🪑'}</div><b style="display:block;color:var(--ink);font:800 17px Jakarta">${t[3]==='res'?'Reserved for '+t[4]:'Ready for guests'}</b>${t[3]==='res'?'Hassan · 6 guests':'Seat guests to open a bill'}</div></div>`}
+ <div style="flex:${busy?1:0}"></div><div class="foot"><div class="acts"><button class="btn s">${ic('move')} Move</button><button class="btn p" data-go="bill">${busy?'Open bill':'Seat guests'}</button></div></div></aside>`}
+function ticketsHtml(){const list=S.tickets.filter(t=>S.kf==='all'||t.t===S.kf);
+ if(!list.length)return `<div style="padding:60px;text-align:center;color:var(--ink2)"><div style="font-size:48px">🎉</div><b style="font:800 18px Jakarta;color:var(--ink)">All caught up</b></div>`;
+ return `<div class="tickets">${list.map(t=>{const late=t.m>=15,c=late?'var(--warn)':t.m>=10?'var(--accent)':'var(--ok)';
+ return `<div class="tk ${late?'late':''} ${S.leaving===t.id?'leaving':''}"><div class="th"><span class="ty">${ic(t.t==='take'?'bag':'table')}</span><b>${t.n}</b>
+  <span class="pill ${late?'warn':'acc'} clock">${ic('clock')} ${t.m} min</span></div><div class="bar" style="--c:${c}"><i style="width:${Math.min(100,t.m/20*100)}%"></i></div>
+  ${t.ds.map(([q,n,nt,done],i)=>`<button class="kd ${done?'done':''}" data-tick="${t.id}:${i}"><span class="bx">${ic('check')}</span><b class="num">${q}×</b><div><div class="nm">${n}</div>${nt?`<div class="nt">${nt}</div>`:''}</div></button>`).join('')}
+  <button class="btn s go" data-all="${t.id}">${ic('check')} All ready</button></div>`}).join('')}</div>`}
+const kTabs=()=>tabsHtml([['all','All',S.tickets.length],['table','Tables',S.tickets.filter(t=>t.t==='table').length],['take','Takeaway',S.tickets.filter(t=>t.t==='take').length]],S.kf,'kf');
+function invList(ph){return `<div class="ilist">${ph?'':`<div class="irow h"><span></span><span>Product</span><span>Left</span><span></span><span class="r">Cost</span><span class="r">Value</span><span class="r">Expires</span></div>`}
+ ${INV.map(([e,n,s,l,u,c,p,x],i)=>{const col=p===0?'var(--bad)':p<25?'var(--warn)':'var(--ok)';
+ return `<button class="irow ${S.selProd===i&&!ph?'sel':''}" data-prod="${i}"><span class="ico" style="--h:${SEC[s][1]}">${e}</span>
+ <div><div class="nm">${n}</div><div class="sc">${SEC[s][0]}${p===0?' · <b style="color:var(--bad)">Out</b>':p<25?' · <b style="color:var(--warn)">Low</b>':''}</div></div>
+ <span class="q num">${l} <small class="muted" style="font-weight:600">${u}</small></span><div class="sbar" style="--c:${col}"><i style="width:${p}%"></i></div>
+ ${ph?'':`<span class="r num">${fmt(c)}</span><span class="r num">${fmt(Math.round(l*c))}</span><span class="r muted">${x||'—'}</span>`}</button>`}).join('')}</div>`}
+function invInsp(){const [e,n,s,l,u,c,p]=INV[S.selProd],col=p===0?'var(--bad)':p<25?'var(--warn)':'var(--ok)',R=36,C=2*Math.PI*R;
+ return `<aside class="insp"><div class="ihead"><h2><span class="ico" style="--h:${SEC[s][1]}">${e}</span>${n}</h2><div class="meta"><span>${SEC[s][0]}</span><span>Kept in ${u}</span></div></div>
+ <div class="gauge"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="${R}" fill="none" stroke="var(--sunk)" stroke-width="9"/>
+  ${p?`<circle cx="42" cy="42" r="${R}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C*p/100} ${C}"/>`:''}</svg>
+  <div><span class="lbl">In stock</span><b class="num">${l} ${u}</b><span class="muted num" style="font:600 13px Jakarta">${fmt(Math.round(l*c))} IQD · ${p}% of last order</span></div></div>
+ <div class="ibtns"><button class="btn s">${ic('out')} Stock out</button><button class="btn s">${ic('edit')} Correct</button><button class="btn s" style="color:var(--bad)">${ic('trash')} Delete</button></div>
+ <div class="lines"><div class="ghead"><span class="lbl">Batches · newest first</span></div><div class="timeline">
+  <div class="tl" style="--c:var(--ok)"><i></i><div style="flex:1"><b>Invoice 214 · Al-Noor Farms</b><small>26 Nov · 12 of 20 ${u} · 9,000 each · expires 28 Nov</small><div class="sbar" style="margin-top:6px"><i style="width:60%"></i></div></div></div>
+  <div class="tl" style="--c:var(--warn)"><i></i><div style="flex:1"><b>Invoice 209 · Al-Noor Farms</b><small>23 Nov · 6.5 of 25 ${u} · expires 27 Nov</small><div class="sbar" style="margin-top:6px;--c:var(--warn)"><i style="width:26%"></i></div></div></div>
+  <div class="tl" style="--c:var(--ink3)"><i></i><div><b>Invoice 201 · Baghdad Poultry</b><small>19 Nov · used up</small></div></div></div>
+  <div class="ghead"><span class="lbl">Stock out</span></div>
+  <div class="line"><span class="pill bad">Damaged</span><div class="nm">1.5 ${u}<div class="nt">Fell on the floor · Ahmad</div></div><span class="muted" style="font-size:12px">25 Nov</span></div>
+  <div class="line"><span class="pill res">Expired</span><div class="nm">2 ${u}</div><span class="muted" style="font-size:12px">22 Nov</span></div></div></aside>`}
+
+/* ---------------- screens per device ---------------- */
+const TITLES={bill:['Table 5','Tap a dish to add it'],floor:['Floor','16 tables · 7 open · 215,250 IQD on open bills'],kitchen:['Kitchen','Oldest first · tap a dish when it is ready'],inv:['Inventory','What is in stock, batch by batch']};
+function big(){const [t,s]=TITLES[S.screen];let tbMid='',body='',insp='';
+ if(S.screen==='bill'){tbMid='';body=chipsHtml()+dishesHtml();insp=billInsp()}
+ if(S.screen==='floor'){tbMid=tabsHtml([['all','All',16],['open','Open',7],['free','Free',6],['bill','Wants bill',2]],'all','x');body=floorMain();insp=floorInsp()}
+ if(S.screen==='kitchen'){tbMid=kTabs();body=ticketsHtml()}
+ if(S.screen==='inv'){tbMid=tabsHtml([['all','All',10],['in','In stock',9],['out','Out',1]],'all','x');body=invList();insp=invInsp()}
+ const back=S.screen==='bill'?`<button class="iconbtn" data-go="floor">${ic('back')}</button>`:'';
+ return `<div class="shell">${side()}<div class="sheet ${insp?'with-insp':''}"><div class="tb">${back}<div><h1>${t}</h1><div class="sub">${s}</div></div>${tbMid}<span class="sp"></span>
+  ${S.dev==='mac'?`<div class="cmd">${ic('search')} Search or jump to…<span class="kbd">/</span></div>`:`<button class="iconbtn">${ic('search')}</button>`}<button class="iconbtn">${ic('help')}</button></div>
+  <div class="main">${body}</div>${insp}</div></div>`}
+function phone(){const [t,s]=TITLES[S.screen];let body='',top='',extra='';const n=newLines().reduce((a,l)=>a+l.q,0);
+ const ctx=S.screen==='bill'?`<button class="ctx" data-go="floor">${ic('back')} Floor</button>`:S.screen==='inv'?`<span class="ctx">${ic('back')} More</span>`:'<span></span>';
+ if(S.screen==='bill'){top=chipsHtml();body=dishesHtml();
+  extra=`<div class="ph-bar"><span class="qb">${n||S.lines.length}</span><div class="t"><b class="num">${fmt(total())} IQD</b><small>${n?`${n} new · tap to see the bill`:'All sent · tap to see the bill'}</small></div><button class="btn p" data-send="1" style="height:44px">${ic('send')} Send</button></div>`}
+ if(S.screen==='floor'){top=`<div class="tabs-wrap">${tabsHtml([['all','All',16],['open','Open',7],['free','Free',6],['bill','Bill',2]],'all','x')}</div>`;body=floorMain()}
+ if(S.screen==='kitchen'){top=`<div class="tabs-wrap">${kTabs()}</div>`;body=ticketsHtml()}
+ if(S.screen==='inv'){top=`<div class="tabs-wrap">${tabsHtml([['all','All',10],['in','In stock',9],['out','Out',1]],'all','x')}</div>`;body=invList(1)}
+ const tabs=[['grid','Floor','floor'],['chef','Kitchen','kitchen'],['bag','Online'],['fork','Menu'],['more','More','inv']];const cur=S.screen==='bill'?'floor':S.screen;
+ return `<div class="island"></div><div class="ph-status"><span>9:41</span><span>●●● 100%</span></div><div class="ph">
+  <div class="ph-head"><div class="row">${ctx}<span style="display:flex;gap:8px"><button class="iconbtn">${ic('search')}</button><button class="iconbtn">${ic('help')}</button></span></div>
+  <h1>${t}</h1><div class="sub">${S.screen==='bill'?'4 guests · 38 min · Sara':s}</div></div>${top}<div class="ph-body">${body}</div></div>${extra}
+  <nav class="ph-tabs">${tabs.map(([i,l,k])=>`<button class="ph-tab ${k===cur?'on':''}" ${k?`data-go="${k}"`:''}><span class="ic">${ic(i)}</span>${l}</button>`).join('')}</nav><div class="homebar"></div>`}
+
+/* ---------------- render ---------------- */
+const NOTES={mac:{bill:'Click dishes: the count badge pops, the line slides into the bill, the total counts up. Change amounts with − and +, then Send. Section colours make the menu readable at a glance.',
+ floor:'Each table shows its own shape and seats, how long it has been open (the thin bar) and its bill. Click a table: the right side shows tonight\'s story at that table.',
+ kitchen:'Tick dishes as they are done. When a whole ticket is ready it leaves the board and a message confirms it. The bar under each name fills toward 20 minutes and turns orange when late.',
+ inv:'One clean list with a colour per section and a stock bar. Click a product: a ring shows what is left, and its batches read as a timeline.'},
+ ipad:'iPad: the menu folds into a rail of icons with names so the work gets the width; touch targets are bigger. Everything is clickable here too.',
+ iphone:'iPhone: big title, one column of work, a frosted bill bar over the content and a frosted tab bar; the chosen tab lights up in the accent colour. Everything is clickable here too.'};
+function render(){const f=document.getElementById('frame');const prevTotal=S.lastTotal;
+ f.className='frame f-'+S.dev;f.innerHTML=`<div class="app ${S.mode} ${S.dev} ${({trio:'bento trio',navy:'bento trio navy',navyy:'bento trio navy navyy tight',blanc:'bento trio blanc tight',ab:'ab tight'})[S.skin]||S.skin}">${S.dev==='iphone'?phone():big()}${S.toast?`<div class="toast"><i>✓</i>${S.toast}</div>`:''}</div>`;
+ note.textContent=(S.skin==='ab'?'Apple-like + Blanc menu, live: try it. ':S.skin==='blanc'?'Blanc: pure white, one premium orange, warm greys. Dishes sit on quiet warm tiles so the orange leads; the bill total is a near-black card with an orange Send. ':S.skin==='navyy'?'Navy × premium yellow: the Navy look with a clean, bright yellow instead of orange; navy text on yellow keeps it readable. ':S.skin==='navy'?'Navy: Trio dressed for a premium brand. Deep navy menu, premium orange details, and the bill total in a navy card with an orange Send button. A table that wants the bill is raspberry, so orange only ever means: press here. ':S.skin==='bento'?'Bento: bold colour blocks, big numbers, flat tiles with big corners, everything set in its own box. ':S.skin==='trio'?'Trio (Bento × Mono × Apple): Bento\'s colour tiles and big numbers, Mono\'s black-and-white controls, Apple\'s frosted glass, segmented switches and red count badges. ':S.skin==='maison'?'Maison: the app as a fine-dining menu card. Serif titles, cream paper, deep green and brass, thin lines instead of boxes; the menu reads name, dotted leader, price. ':'Saffron: ')+(S.dev==='mac'?NOTES.mac[S.screen]:NOTES[S.dev]);
+ document.body.classList.toggle('dk',S.mode==='dark');
+ document.querySelectorAll('#scrSeg button').forEach(x=>x.classList.toggle('on',x.dataset.v===S.screen));
+ const el=document.getElementById('totalNum'),now=total();
+ if(el&&prevTotal!=null&&prevTotal!==now){const t0=performance.now();(function tick(t){const k=Math.min(1,(t-t0)/450),e=1-Math.pow(1-k,3);
+  el.textContent=fmt(Math.round(prevTotal+(now-prevTotal)*e));if(k<1)requestAnimationFrame(tick)})(t0)}
+ S.lastTotal=now;S.bump=null;S.flash=null;fit()}
+function fit(){const f=document.getElementById('frame');f.style.transform='';const w=f.offsetWidth,h=f.offsetHeight;
+ const s=Math.min(1,(innerWidth-32)/w,(innerHeight-stage.offsetTop-16)/h);f.style.transform=`scale(${s})`;stage.style.height=h*s+'px'}
+let toastT;function toast(m){S.toast=m;clearTimeout(toastT);toastT=setTimeout(()=>{S.toast=null;render()},2400)}
+
+/* ---------------- actions ---------------- */
+document.getElementById('frame').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.add){let l=S.lines.find(x=>x.d===d.add&&x.new);if(l)l.q++;else S.lines.unshift({d:d.add,q:1,new:1});S.bump=d.add;S.flash=d.add}
+ else if(d.inc){S.lines.find(x=>x.d===d.inc&&x.new).q++;S.bump=d.inc}
+ else if(d.dec){const l=S.lines.find(x=>x.d===d.dec&&x.new);l.q--;if(!l.q)S.lines.splice(S.lines.indexOf(l),1)}
+ else if(d.send){const n=newLines().reduce((a,l)=>a+l.q,0);if(!n)return;newLines().forEach(l=>{delete l.new;l.st='kitchen'});toast(`${n} dishes sent to the kitchen`)}
+ else if(d.sec)S.sec=d.sec;
+ else if(d.go)S.screen=d.go;
+ else if(d.table)S.selTable=+d.table;
+ else if(d.prod)S.selProd=+d.prod;
+ else if(d.kf)S.kf=d.kf;
+ else if(d.tick||d.all){const id=+(d.tick||d.all).split(':')[0],t=S.tickets.find(x=>x.id===id);
+  if(d.tick){const ds=t.ds[+d.tick.split(':')[1]];ds[3]=!ds[3]}else t.ds.forEach(x=>x[3]=1);
+  if(t.ds.every(x=>x[3])){S.leaving=id;render();setTimeout(()=>{S.tickets=S.tickets.filter(x=>x.id!==id);S.leaving=null;toast(`${t.n} is ready — waiter told`);render()},380);return}}
+ else return;render()});
+const seg=(id,key,cb)=>document.getElementById(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));S[key]=b.dataset.v;cb&&cb();render()};
+seg('scrSeg','screen');seg('devSeg','dev');seg('modeSeg','mode');
+addEventListener('resize',fit);
+addEventListener('message',e=>{const d=e.data||{};['screen','dev','mode','skin'].forEach(k=>{if(d[k])S[k]=d[k]});render()});
+render();
+</script>
+</body>
+</html>
