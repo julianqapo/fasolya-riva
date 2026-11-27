@@ -1,0 +1,96 @@
+// shared/services/mock/menu.ts — a pretend restaurant menu, so the Menu page can be built and tested with no database
+// (CLAUDE.md section 5: every interface has a mock). It answers like the database functions: the same checks, the same
+// error codes (NOT_FOUND, PRODUCT_LOCKED, NEGATIVE_VALUE, INVALID_VALUE), and a request key makes a repeated "add"
+// return the first one (REQUEST KEY RULE). One dish has already been sold, so its unit and kind are locked.
+import { DbError } from "../errors.ts";
+import { fullName, type MenuDb, type MenuProduct, type MenuSection, type ProductInput } from "../menu.ts";
+
+type Row = MenuProduct & { removed: boolean; sold: boolean };
+
+export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
+  const sections: (MenuSection & { removed: boolean })[] = [
+    { id: 1, name: { en: "Kitchen", ar: "المطبخ" }, removed: false },
+    { id: 2, name: { en: "Drinks", ar: "المشروبات" }, removed: false },
+  ];
+  const product = (id: number, idMenu: number, en: string, ar: string, unit: Row["unit"], price: number | null,
+    extra: Partial<Row> = {}): Row => ({ id, idMenu, name: { en, ar }, unit, isPrepared: true, isActive: true, price, cost: null,
+      stock: 0, locked: false, removed: false, sold: false, ...extra });
+  const products: Row[] = [
+    product(1, 1, "Grilled chicken", "دجاج مشوي", "portion", 15000, { cost: 6500, sold: true }),
+    product(2, 1, "Kebab", "كباب", "portion", 14000, { sold: true }),
+    product(3, 1, "Hummus", "حمص", "portion", 5000),
+    product(4, 1, "Falafel", "فلافل", "portion", 4000, { isActive: false }),
+    product(5, 2, "Tea", "شاي", "piece", 1500),
+    product(6, 2, "Cola can", "كولا علبة", "piece", 1000, { isPrepared: false, stock: 46 }),
+    product(7, 2, "Fresh orange juice", "عصير برتقال طازج", "piece", null),
+  ];
+  const keys = new Map<string, number>();
+  const wait = <T,>(value: () => T) => new Promise<T>((resolve, reject) =>
+    setTimeout(() => { try { resolve(value()); } catch (e) { reject(e); } }, delayMs));
+  const find = (id: number) => {
+    const p = products.find((x) => x.id === id);
+    if (!p) throw new DbError("NOT_FOUND");
+    return p;
+  };
+  const isLocked = (p: Row) => p.stock > 0 || p.cost !== null || p.sold;
+  const view = (p: Row): MenuProduct => {
+    const { removed: _r, sold: _s, ...rest } = p;
+    return { ...rest, name: { ...p.name }, locked: isLocked(p) };
+  };
+  const once = (key: string, make: () => number) => {
+    const done = keys.get(key);
+    if (done !== undefined) return done;
+    const id = make();
+    keys.set(key, id);
+    return id;
+  };
+
+  return {
+    load: () => wait(() => ({
+      currency: { code: "IQD", decimals: 0 },
+      sections: sections.filter((s) => !s.removed).map((s) => ({ id: s.id, name: { ...s.name } })),
+      products: products.filter((p) => !p.removed).map(view),
+    })),
+    addSection: (key, name) => wait(() => once(key, () => {
+      const id = Math.max(0, ...sections.map((s) => s.id)) + 1;
+      sections.push({ id, name: fullName(name), removed: false });
+      return id;
+    })),
+    renameSection: (id, name) => wait(() => {
+      const s = sections.find((x) => x.id === id);
+      if (!s) throw new DbError("NOT_FOUND");
+      s.name = fullName(name);
+    }),
+    removeSection: (section) => wait(() => {
+      const s = sections.find((x) => x.id === section.id);
+      if (!s) throw new DbError("NOT_FOUND");
+      s.removed = true;
+    }),
+    addProduct: (key, p: ProductInput) => wait(() => once(key, () => {
+      if (!sections.some((s) => s.id === p.idMenu && !s.removed)) throw new DbError("NOT_FOUND");
+      const id = Math.max(0, ...products.map((x) => x.id)) + 1;
+      products.push({ id, idMenu: p.idMenu, name: fullName(p.name), unit: p.unit, isPrepared: p.isPrepared, isActive: true,
+        price: null, cost: null, stock: 0, locked: false, removed: false, sold: false });
+      return id;
+    })),
+    updateProduct: (id, p) => wait(() => {
+      const row = find(id);
+      if (row.removed) throw new DbError("INVALID_VALUE");   // a removed product is never brought back
+      if (!sections.some((s) => s.id === p.idMenu)) throw new DbError("NOT_FOUND");
+      if ((p.unit !== row.unit || p.isPrepared !== row.isPrepared) && isLocked(row)) throw new DbError("PRODUCT_LOCKED");
+      Object.assign(row, { idMenu: p.idMenu, name: fullName(p.name), unit: p.unit, isPrepared: p.isPrepared, isActive: p.isActive });
+    }),
+    removeProduct: (p) => wait(() => { find(p.id).removed = true; }),
+    setPrice: (id, price) => wait(() => {
+      const row = find(id);
+      if (!Number.isInteger(price) || price < 0) throw new DbError("NEGATIVE_VALUE");
+      row.price = price;
+    }),
+    setCost: (id, cost) => wait(() => {
+      const row = find(id);
+      if (!row.isPrepared) throw new DbError("INVALID_VALUE");
+      if (!Number.isInteger(cost) || cost < 0) throw new DbError("NEGATIVE_VALUE");
+      row.cost = cost;
+    }),
+  };
+}

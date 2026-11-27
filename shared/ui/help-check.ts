@@ -6,7 +6,7 @@ import ts from "typescript";
 import { panelHelp, sidebarHelp } from "./help.ts";
 
 /** What counts as a button: a <button>, the shared <Button>, a link (<a href>), and anything else tapped (onClick). */
-const BUTTON_TAGS = new Set(["button", "Button"]);
+const BUTTON_TAGS = new Set(["button", "Button", "Switch"]);   // a Switch is tapped like a button: it needs help too
 /** The shared help entries a button may point to by name instead of by text. */
 const NAMED: Record<string, string> = { "panelHelp.id": panelHelp.id, "sidebarHelp.id": sidebarHelp.id };
 

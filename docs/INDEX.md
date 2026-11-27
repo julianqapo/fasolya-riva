@@ -15,6 +15,7 @@ Add one line per page, under its group, when it is built:
 Built:
 - [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password), the guard that closes every other page, log out
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
+- [Menu](staff/(shared)/menu/README.md) — sections, products, prices, kitchen costs, sold now (pretend data; photos and saved notes next)
 - [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
   - [Motion](staff/design/motion/README.md) — every animation of the app in one place (rows, statuses, totals, messages, fields, loading, page changes); a preview too
 
@@ -25,7 +26,7 @@ Each line becomes a link to its README when the page is built.
 - `(restaurant)/kitchen/` — the items to cook; tap "Done"
 - `(restaurant)/bookings/` — reserve a table for a time
 - `(shared)/online-orders/` — built (above); still to add: delivery status after approval
-- `(shared)/menu/` — sections, products, prices, photos, shortcuts
+- `(shared)/menu/` — built (above); still to add: photos, saved notes (shortcuts)
 - `(shared)/inventory/` — stock and batches, damage, write-off, expiry
 - `(shared)/suppliers/` — suppliers and invoices: receive stock, pay suppliers
 - `(shared)/expenses/` — expenses and the cash drawer: money in and out
@@ -78,6 +79,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
 - [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase and pretend versions
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
+- [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase and pretend versions
 
 ## Cloud functions (`cloud/functions/`)
 

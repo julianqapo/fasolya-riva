@@ -113,3 +113,22 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   (julian.qapo@gmail.com), so only the owner can test with it.
 - **Still to do before launch:** add fasolya.com in Resend (its DNS records at Cloudflare), send from
   `support@fasolya.com` (owner's choice), and set the same on the production project.
+
+## A menu section can be removed while it still holds products (found building the Menu page, 2026-11-27)
+
+- **Problem:** `update_menu(…, p_is_deleted true)` removes a section without looking at its products, and no table rule
+  stops it. The Menu page refuses (Remove is off while the section holds a product), but that rule lives only in the
+  app, which DATABASE IS THE GATE does not allow.
+- **Example:** Ali removes "Bar" through an old tablet or the API while Beer is still in it; Beer stays on sale, its
+  orders still go to Bar's printer, and the owner can no longer see or rename the section Beer belongs to.
+- **Proposed fix:** `update_menu` refuses with a new code (SECTION_NOT_EMPTY) while an active product is in the
+  section, and a guard trigger on `menu` does the same for any direct write; attack tests for both. Needs the owner's OK.
+
+## A product or section name can be empty in all four languages (found building the Menu page, 2026-11-27)
+
+- **Problem:** the CHECK only asks that the four language keys exist, so `{"en":"","ar":"","syr":"","ku":""}` is saved.
+  The Menu page asks for a name in at least one language, but that is app-only.
+- **Example:** a "Try again" from an old app version saves a product with no name; the waiter sees an empty row on
+  the bill and cannot tell what was ordered.
+- **Proposed fix:** a CHECK (NOT VALID, SAFE CONSTRAINT RULE, in two updates for synced tables) that at least one
+  language is filled, and the functions refuse it first with INVALID_VALUE; attack tests. Needs the owner's OK.

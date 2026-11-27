@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --port 3100",
+    "dev:mock": "FASOLYA_DIST_DIR=.next-mock NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY= next dev --port 3101",
     "build": "next build",
     "typecheck": "tsc -p tsconfig.json"
   },

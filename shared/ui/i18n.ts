@@ -63,6 +63,27 @@ export function formatMoney(amountInSmallestUnit: number, currencyCode: string, 
   return isolate(`${value} ${currencyCode}`);
 }
 
+/** What a person typed as an amount, in the currency's smallest unit (CURRENCY RULE), or null when it is not one.
+ *  Takes the digits of every language (Arabic ١٥٠٠٠, Persian ۱۵۰۰۰) and the Arabic separators (٫ ٬). With 0 decimal
+ *  places (IQD) every "." "," or space is a thousands mark, so "15.000" and "15,000" are both 15000; with decimals,
+ *  "." or "٫" is the decimal point and "," a thousands mark. More decimals than the currency has: null. */
+export function parseAmount(text: string, decimalPlaces: number): number | null {
+  const plain = text.trim()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/٫/g, ".").replace(/[٬\s]/g, ",");
+  const normal = decimalPlaces === 0 ? plain.replace(/[.,]/g, "") : plain.replace(/,/g, "");
+  if (!/^\d+(\.\d*)?$/.test(normal)) return null;
+  const [whole, fraction = ""] = normal.split(".");
+  if (fraction.length > decimalPlaces) return null;
+  const value = Number(whole) * 10 ** decimalPlaces + Number(fraction.padEnd(decimalPlaces, "0") || 0);
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+/** An amount in the smallest unit as a person types it back (no thousands marks): 150 with 2 decimals is "1.50". */
+export function amountText(amountInSmallestUnit: number, decimalPlaces: number): string {
+  return decimalPlaces === 0 ? String(amountInSmallestUnit) : (amountInSmallestUnit / 10 ** decimalPlaces).toFixed(decimalPlaces);
+}
+
 /** A date and time in the user's language and the business's time zone (TIME RULE: every time is saved in UTC). */
 export function formatDateTime(date: Date, language: Language, timeZone: string,
                                options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }): string {

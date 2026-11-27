@@ -2,7 +2,7 @@
 // (ui-instructions.txt section 4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTranslator, applyLanguage, formatMoney, formatNumber, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
+import { createTranslator, applyLanguage, parseAmount, amountText, formatMoney, formatNumber, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
 
 test("Arabic is the default; ar, syr and ku are right to left, en left to right", () => {
   assert.equal(DEFAULT_LANGUAGE, "ar");
@@ -44,4 +44,22 @@ test("dates are written in the business's time zone", () => {
   const d = new Date("2026-11-26T19:30:00Z");
   assert.match(formatDateTime(d, "en", "Asia/Baghdad", { hour: "2-digit", minute: "2-digit", hour12: false }), /22:30/);
   assert.match(formatDateTime(d, "en", "America/Toronto", { hour: "2-digit", minute: "2-digit", hour12: false }), /14:30/);
+});
+
+test("an amount is read as people type it, in any language's digits", () => {
+  assert.equal(parseAmount("15000", 0), 15000);
+  assert.equal(parseAmount("15,000", 0), 15000);
+  assert.equal(parseAmount("15.000", 0), 15000);                 // a thousands mark in IQD, never a decimal
+  assert.equal(parseAmount("١٥٬٠٠٠", 0), 15000);                 // Arabic digits and thousands mark
+  assert.equal(parseAmount("۱۵۰۰۰", 0), 15000);                  // Persian digits (Kurdish keyboards)
+  assert.equal(parseAmount("2.5", 2), 250);
+  assert.equal(parseAmount("٢٫٥", 2), 250);
+  assert.equal(parseAmount("1,250.75", 2), 125075);
+  assert.equal(parseAmount("0", 0), 0);                          // free
+  assert.equal(parseAmount("2.555", 2), null);                   // more decimals than the currency has
+  assert.equal(parseAmount("-5", 0), null);
+  assert.equal(parseAmount("abc", 0), null);
+  assert.equal(parseAmount("", 0), null);
+  assert.equal(amountText(250, 2), "2.50");
+  assert.equal(amountText(15000, 0), "15000");
 });

@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Services } from "../db.ts";
 import { supabaseAuth } from "./auth.ts";
 import { supabaseOnlineOrders } from "./online-orders.ts";
+import { supabaseMenu } from "./menu.ts";
 import { browserStaffToken } from "./staff-token.ts";
 
 export function supabaseServices(url: string, publishableKey: string): Services {
@@ -17,5 +18,5 @@ export function supabaseServices(url: string, publishableKey: string): Services 
   const auth = supabaseAuth(authClient, dataClient, staffToken, `${url}/functions/v1`, publishableKey);
   // a login the database no longer accepts: sign out here too, so the app goes to the login page
   const loginGone = () => { void auth.signOut(); };
-  return { auth, db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone) } };
+  return { auth, db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone), menu: supabaseMenu(dataClient, loginGone) } };
 }

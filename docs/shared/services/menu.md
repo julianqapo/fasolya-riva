@@ -1,0 +1,16 @@
+# Menu service (`shared/services/menu.ts`)
+
+What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs from the database, as one interface
+(`MenuDb`), so the page never knows whether it talks to Supabase or pretend data (CLAUDE.md section 5).
+
+- `load()` — the sections and products still in use, the base currency (code, decimals). Each product: section, name
+  (`LocalText`), unit, made here or from stock, sold now, price (null = not sold yet), cost (made here only), stock
+  left, and `locked` (stock or a cost: its kind and unit can no longer change).
+- `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`.
+  The adds take a request key (REQUEST KEY RULE). No input is a business, a staff member or a total (MINIMUM INPUT RULE).
+- `fullName()` — the four language keys the database needs (CHECK `name ?& en, ar, syr, ku`); an empty one is saved
+  empty and shown as another filled language (`pickText`).
+- `supabase/menu.ts` — reads through the staff read policies (one business, from the login), writes only through the
+  functions. `mock/menu.ts` — a pretend menu with the same checks and codes, tested (`mock/menu.test.ts`).
+- Shortcut (code comment): a product with a sale but no stock or cost is not shown as locked; saving a new unit then
+  answers PRODUCT_LOCKED with its own message.

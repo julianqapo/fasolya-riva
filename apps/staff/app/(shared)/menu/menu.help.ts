@@ -1,0 +1,35 @@
+// apps/staff/app/(shared)/menu/menu.help.ts — the help of the Menu page and of every button on it (CLAUDE.md section 7,
+// ONLY WHAT MATTERS). Removing a product or a section cannot be undone, so those carry a warning.
+import { panelHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+
+export const menuHelp: PageHelp = {
+  page: "menu",
+  title: "help.title",
+  purpose: "help.purpose",
+  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  notes: ["help.note.1", "help.note.2"],
+  buttons: [
+    { id: "section-pick", title: "help.section_pick.title", summary: "help.section_pick.summary", steps: ["help.section_pick.step.1"] },
+    { id: "section-add", title: "section.add", summary: "help.section_add.summary", steps: ["help.section_add.step.1", "help.section_add.step.2"] },
+    { id: "section-edit", title: "section.edit", summary: "help.section_edit.summary", steps: ["help.section_edit.step.1", "help.section_edit.step.2"] },
+    { id: "section-save", title: "help.section_save.title", summary: "help.section_save.summary", steps: ["help.section_save.step.1"] },
+    { id: "section-remove", title: "help.section_remove.title", summary: "help.section_remove.summary", steps: ["help.section_remove.step.1"],
+      warnings: ["help.section_remove.warning"] },
+    { id: "product-pick", title: "help.product_pick.title", summary: "help.product_pick.summary", steps: ["help.product_pick.step.1"] },
+    { id: "product-active", title: "sold_now", summary: "help.active.summary", steps: ["help.active.step.1"] },
+    { id: "product-add", title: "product.add", summary: "help.product_add.summary", steps: ["help.product_add.step.1", "help.product_add.step.2"] },
+    { id: "name-languages", title: "field.other_languages", summary: "help.languages.summary", steps: ["help.languages.step.1"] },
+    { id: "kind-kitchen", title: "kind.kitchen", summary: "help.kitchen.summary", steps: ["help.kitchen.step.1"] },
+    { id: "kind-stock", title: "kind.stock", summary: "help.stock.summary", steps: ["help.stock.step.1"] },
+    { id: "product-save", title: "save", summary: "help.save.summary", steps: ["help.save.step.1"] },
+    { id: "product-remove", title: "help.product_remove.title", summary: "help.product_remove.summary", steps: ["help.product_remove.step.1"],
+      warnings: ["help.product_remove.warning"] },
+    { id: "remove-confirm", title: "help.remove_confirm.title", summary: "help.remove_confirm.summary", steps: ["help.remove_confirm.step.1"],
+      warnings: ["help.remove_confirm.warning"] },
+    { id: "remove-cancel", title: "cancel", summary: "help.remove_cancel.summary", steps: ["help.remove_cancel.step.1"] },
+    { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
+    panelHelp,
+    sidebarHelp,
+    signOutHelp,
+  ],
+};

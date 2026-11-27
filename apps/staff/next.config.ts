@@ -10,6 +10,8 @@ const config: NextConfig = {
   // while developing, the app is opened as http://<type>.localhost:3100, so the address picks the business type the way
   // <type>.fasolya.com does (sign-up: register_business, 0122); the dev server must accept those addresses
   allowedDevOrigins: ["*.localhost"],
+  // `npm run dev:mock` (pretend data, no login needed) runs beside the normal dev server, so it builds in its own folder
+  distDir: process.env.FASOLYA_DIST_DIR || ".next",
 };
 
 export default config;

@@ -34,7 +34,9 @@
     "../../shared/ui/**/*.tsx",
     "../../shared/services/**/*.ts",
     "../../shared/services/**/*.tsx",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-mock/types/**/*.ts",
+    ".next-mock/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

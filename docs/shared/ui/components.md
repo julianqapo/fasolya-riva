@@ -61,6 +61,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   person must make themselves (the base currency at sign-up).
 - `Input` — the text field: its edge always visible, the border blends to the accent and a 2px ring grows on focus,
   the label floats up (it never disappears like a placeholder).
+- `Switch` — an on/off switch (sold now, a setting): the knob slides (transform only), the track takes the accent;
+  `hideLabel` keeps the words for screen readers only; `touch` makes it a 48px target. The help check treats it as a
+  button (it needs a `data-help`).
 - `StatusPill` — a status: dot and word on the accent's tint, never color alone; a change cross-fades its colors and
   pulses once. With `onClick` it is a button.
 - `AnimatedNumber` — a total or counter that counts to its new value in 300ms, in tabular digits.

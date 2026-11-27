@@ -7,6 +7,7 @@
     "./errors": "./errors.ts",
     "./db": "./db.ts",
     "./online-orders": "./online-orders.ts",
+    "./menu": "./menu.ts",
     "./auth": "./auth.ts",
     "./text": "./text.ts",
     "./supabase/*": "./supabase/*.ts",

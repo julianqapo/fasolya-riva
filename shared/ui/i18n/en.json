@@ -41,5 +41,6 @@
   "help.sign_out.step.1": "Tap it at the bottom of the menu. To use the app again, log in.",
   "error.OFFLINE": "No internet connection. Check it and try again.",
   "theme": "Theme",
-  "help.notes": "Good to know"
+  "help.notes": "Good to know",
+  "nav.menu": "Menu"
 }

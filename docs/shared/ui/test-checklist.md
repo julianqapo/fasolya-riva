@@ -76,6 +76,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-27, Menu page, in the app's built-in browser on pretend data (`npm run dev:staff:mock`):
+- Done and passing: section 1 (131 tests); every size of section 3 with a product open (1920×1080, 1440×900, 1366×600,
+  1280×800, 1180×820, 820×1180, 390×844, 360×600): page height = window, nothing past the bottom, nothing cut (a scan
+  found no cut text); English and Arabic, light and dark; add (empty name refused; Arabic digits read), save, sold-now
+  switch, edit section (Remove off while it holds products), remove a product.
+- Not done: the real development database (needs the owner's login); Syriac and Kurdish read by a native speaker.
+
 2026-11-26, in the app's built-in browser (Chrome engine), on the Design, Motion and Online orders pages:
 - Done and passing: section 1; section 2 except a live device dark-mode switch; section 3 at 375×812, 820×1180,
   1024×768, 1180×820, 1400×900, 1440×900 and 1000×540; section 4 in English and Arabic; the reduce-animations switch;

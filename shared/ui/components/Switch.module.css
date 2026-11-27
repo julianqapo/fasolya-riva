@@ -1,0 +1,20 @@
+/* shared/ui/components/Switch.module.css — the on/off switch. Tokens only, logical properties only. */
+.switch { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--text-primary); cursor: pointer; font: inherit; font-weight: 500; }
+.touch { min-height: 48px; }
+.switch:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.switch:disabled { cursor: default; opacity: 0.55; }
+.label { text-align: start; }
+.track { position: relative; flex: none; width: 40px; height: 24px; border-radius: 999px; background: var(--bg-surface);
+  border: 1px solid var(--border-input); box-shadow: var(--elev-1);
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.thumb { position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--text-secondary); box-shadow: var(--elev-1);
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.on .track { background: var(--accent-primary); border-color: var(--accent-primary); }
+.on .thumb { background: var(--on-accent-primary); transform: translateX(16px); }
+:global([dir="rtl"]) .on .thumb { transform: translateX(-16px); }
+@media (hover: hover) { .switch:hover:not(:disabled) .track { box-shadow: var(--elev-2); } }
+.switch:active:not(:disabled) .thumb { transform: scale(0.9); }
+.on:active:not(:disabled) .thumb { transform: translateX(16px) scale(0.9); }
+:global([dir="rtl"]) .on:active:not(:disabled) .thumb { transform: translateX(-16px) scale(0.9); }
