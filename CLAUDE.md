@@ -1008,6 +1008,11 @@ One line each; the full rule with its why is below in this section (and section 
     the design test checklist lists (docs/shared/ui/test-checklist.md, section 3), English and Arabic, light and dark.
     A state the agent cannot reach with real data is reached by setting it in the test browser; never left unchecked.
     Then compare the screenshots with REJECTED BEFORE below and pass the rest of that checklist.
+16. **ADD AND CHANGE IN A WINDOW:** adding or changing something (a product, a payment, an expense, an invoice, a
+    supplier, stock, a table, a staff member) happens in a window (the shared `Modal`; a sheet on the phone), never in a
+    form kept open on the page; the page shows the things themselves. Each window is designed for what it records (a
+    number pad for money, cards to pick from, the total in view) and fits every screen (owner, 2026-11-27: "keep the
+    screen as clean as possible").
 
 **REJECTED BEFORE — the owner has already refused each of these; never show one again:** the desktop design squeezed
 onto a phone; a login off to one side instead of centred; things floating loose with no container or dividing line;

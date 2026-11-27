@@ -1,15 +1,5 @@
 /* apps/staff/app/(shared)/menu/menu.module.css — the Menu page's own layout. Tokens only, logical properties only. */
-/* desktop: sections | products | the open product, each scrolling inside itself (FITS THE SCREEN) */
-/* side by side as a PANEL ROW (base.css): a closed part becomes a slim strip and the other one widens into its space */
-.desk { flex: 1; min-height: 0; gap: 18px; }
-.desk > :first-child { --col: 1.55; }
-.desk > :last-child:has(> [data-collapsed="false"]) { min-width: 340px; }
-.col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
-/* tablet: the products beside the open product held sideways, above it held upright */
-.tabletSplit { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
-.tabletSplit > * { display: contents; }
-@media (orientation: landscape) { .tabletSplit { flex-direction: row; }
-  .tabletSplit > * { display: flex; } }
+/* every size: the products part fills the page; a product opens in its window (ADD AND CHANGE IN A WINDOW) */
 
 .productMain:focus-visible, .kind:focus-visible, .more:focus-visible, .iconButton:focus-visible {
   outline: 2px solid var(--accent-primary); outline-offset: 2px; }

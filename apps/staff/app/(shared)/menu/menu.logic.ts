@@ -10,7 +10,6 @@ import type { MenuData, MenuProduct, MenuSection, Unit } from "@fasolya/services
 import { pickText, type LocalText } from "@fasolya/services/text";
 import { amountText, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { useStored } from "@fasolya/ui/stored";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -44,9 +43,6 @@ export function useMenu(t: T, language: Language) {
   const [removeProblem, setRemoveProblem] = useState<string | null>(null);
   // REQUEST KEY RULE: one key per "add" tap, kept in memory; "Try again" sends the same one, so nothing is added twice
   const productKey = useRef<string | null>(null);
-  // the form's part (Panel "menu/editor"): opening a product or adding one opens it if it was folded, or the tap would
-  // seem to do nothing
-  const [, setEditorPart] = useStored("fasolya:panel:menu/editor", "open");
   const sectionKey = useRef<string | null>(null);
 
   const load = useCallback(async (quiet = false) => {
@@ -82,19 +78,17 @@ export function useMenu(t: T, language: Language) {
   const pickSection = useCallback((id: number) => { setSectionId(id); setQuery(""); }, []);
 
   const openProduct = useCallback((p: MenuProduct) => {
-    setEditorPart("open");
     setEditing(p.id);
     setProblem(null);
     setForm({ idMenu: p.idMenu, name: { ...p.name }, unit: p.unit, isPrepared: p.isPrepared, isActive: p.isActive,
       price: p.price === null ? "" : amountText(p.price, decimals), cost: p.cost === null ? "" : amountText(p.cost, decimals) });
-  }, [decimals, setEditorPart]);
+  }, [decimals]);
   const newProduct = useCallback(() => {
-    setEditorPart("open");
     setEditing("new");
     setProblem(null);
     productKey.current = null;
     setForm(blank(sectionId ?? data?.sections[0]?.id ?? null));
-  }, [sectionId, data, setEditorPart]);
+  }, [sectionId, data]);
   const closeProduct = useCallback(() => { setEditing(null); setProblem(null); }, []);
   const setField = useCallback(<K extends keyof ProductForm>(key: K, value: ProductForm[K]) => {
     setForm((f) => ({ ...f, [key]: value }));

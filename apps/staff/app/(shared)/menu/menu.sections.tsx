@@ -37,7 +37,7 @@ export function SectionStrip({ t, language, s }: Pick<P, "t" | "language" | "s">
   );
 }
 
-/** The add-a-section button under the list on a computer. */
+/** The add-a-section button where a new menu starts (no section yet). */
 export function AddSection({ t, s }: Pick<P, "t" | "s">) {
   return (
     <Button data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())}>
@@ -76,7 +76,9 @@ export function ProductList({ t, language, s, touch }: P) {
         <Input label={t("search")} touch={touch} type="search" value={s.query} onChange={(e) => s.setQuery(e.target.value)} />
       </div>
       {s.loading ? <div className={styles.skeleton} aria-busy /> : s.products.length === 0 ? (
-        <div className={styles.empty}><Icon icon={UtensilsCrossed} /><p>{t(s.query.trim() ? "empty.search" : s.sections.length ? "empty.section" : "empty.menu")}</p></div>
+        <div className={styles.empty}><Icon icon={UtensilsCrossed} /><p>{t(s.query.trim() ? "empty.search" : s.sections.length ? "empty.section" : "empty.menu")}</p>
+          {/* a new business: the first step is right here */}
+          {!s.sections.length && !s.query.trim() && <AddSection t={t} s={s} />}</div>
       ) : (
         <div className={styles.rows}>
           <AnimatePresence mode="popLayout" initial={false}>
@@ -209,14 +211,14 @@ export function ProductActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   );
 }
 
-/** A computer or tablet: the form in its panel, or how to start when no product is open. */
-export function ProductEmpty({ t, s }: Pick<P, "t" | "s">) {
+/** The product window (ADD AND CHANGE IN A WINDOW): adding or changing a product happens here on every screen, so the
+ *  page keeps the products in view; a sheet from the bottom on a phone, with Save under the thumb. */
+export function ProductWindow({ t, language, s, touch }: P) {
   return (
-    <div className={styles.empty}>
-      <Icon icon={UtensilsCrossed} /><p>{t(s.sections.length ? "editor.none" : "empty.menu")}</p>
-      {/* with no section yet, the first step is right here; otherwise Add product sits under the products */}
-      {s.sections.length === 0 && !s.loading && <AddSection t={t} s={s} />}
-    </div>
+    <Modal open={s.editing !== null} onClose={s.closeProduct} title={editorTitle(t, s)} icon={s.form.isPrepared ? ChefHat : Package}
+      context={t("title")} closeLabel={t("close")} footer={<ProductActions t={t} s={s} touch={touch} />}>
+      <ProductFields t={t} language={language} s={s} touch={touch} />
+    </Modal>
   );
 }
 
