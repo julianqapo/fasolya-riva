@@ -1235,9 +1235,11 @@ checked by hand, every time.
   - The chosen theme's colors are written as CSS variables on the page (`data-theme`) before it is
     first drawn, so there is no flash of the wrong colors. Switching theme only changes those
     variables, with a 0.25s color transition.
-  - The first themes, for the restaurant (built first): **MacBook Light** (the default), **MacBook
-    Space Gray** (the default dark theme) and **MacBook Amber** (`ui-instructions.txt` section 1 has
-    their exact values and checked contrast). Each other type gets its own when it is built.
+  - The restaurant's themes (built first): **Violet** (the default) and **Violet Night** (the default dark theme), the
+    owner's choice of 2026-11-27 ("I want the app to be bright": white cards on soft lavender, violet, an orange
+    highlight), then **Stone** and **Charcoal** (warm stone, ink, terracotta), **MacBook Light**, **MacBook Space Gray**
+    and **MacBook Amber**, still offered (`ui-instructions.txt` section 1 has their exact values and checked contrast).
+    Each other type gets its own when it is built. (Replaced: MacBook Light and Space Gray were the defaults.)
   - **Each user chooses their own theme, or "Automatic"**, in the Appearance card. Staff and owners:
     saved on their `Staff` row; customers: on their `Customer` row (`theme_id`, `color_mode`).
     A chosen theme saves its id with `color_mode` 'light' or 'dark' (its scheme); "Automatic" saves

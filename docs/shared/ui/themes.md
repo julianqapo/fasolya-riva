@@ -12,7 +12,8 @@ removed without touching a page (CLAUDE.md section 6, Themes; ui-instructions.tx
 - In the **staff app, each business type has its own folder** (`apps/staff/themes/restaurant/`, later `hotel/`,
   `clinic/`, `retailer/`), named exactly like `business_type.name`; `apps/staff/themes/index.ts` lists them, and a
   business sees only its own type's themes. Why: each type's app looks completely different (owner, 2026-11-26).
-  Today the restaurant has `macbook-light` (default), `macbook-space-gray` (default dark) and `macbook-amber`. The
+  Today the restaurant has `violet` (default) and `violet-night` (default dark), the owner's bright choice of
+  2026-11-27, then `stone`, `charcoal`, `macbook-light`, `macbook-space-gray` and `macbook-amber`. The
   customer app and the website get their own `themes/` folder when they are built.
 - **Add a theme:** copy a theme file, give it a new id (= its file name), change the colors, add one line to
   `index.ts`. **Remove one:** delete its file and its line. Anyone who had chosen it gets "Automatic".

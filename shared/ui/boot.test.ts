@@ -19,16 +19,16 @@ function boot(stored: Record<string, string>, deviceDark: boolean) {
 }
 
 test("nothing remembered: Automatic and Arabic, right to left", () => {
-  assert.deepEqual(boot({}, false), { theme: "macbook-light", lang: "ar", dir: "rtl" });
-  assert.equal(boot({}, true).theme, "macbook-space-gray");
+  assert.deepEqual(boot({}, false), { theme: "violet", lang: "ar", dir: "rtl" });
+  assert.equal(boot({}, true).theme, "violet-night");
 });
 test("the remembered theme and language are drawn first", () => {
   assert.deepEqual(boot({ [STORAGE.appearance]: '{"theme":"macbook-amber"}', [STORAGE.language]: "en" }, true),
     { theme: "macbook-amber", lang: "en", dir: "ltr" });
 });
 test("a removed theme, a broken memory or an unknown language fall back safely", () => {
-  assert.equal(boot({ [STORAGE.appearance]: '{"theme":"sapphire-champagne"}' }, false).theme, "macbook-light");
-  assert.equal(boot({ [STORAGE.appearance]: "{broken" }, false).theme, "macbook-light");
+  assert.equal(boot({ [STORAGE.appearance]: '{"theme":"sapphire-champagne"}' }, false).theme, "violet");
+  assert.equal(boot({ [STORAGE.appearance]: "{broken" }, false).theme, "violet");
   assert.equal(boot({ [STORAGE.language]: "fr" }, false).lang, "ar");
 });
 test("the device's Reduce animations switch is drawn first too", () => {

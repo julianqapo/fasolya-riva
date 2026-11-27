@@ -8,12 +8,12 @@ test("a chosen theme is shown, whatever the device says", () => {
   assert.equal(resolveTheme(staff, "macbook-amber", "light", true).id, "macbook-amber");
 });
 test('"Automatic" follows the device', () => {
-  assert.equal(resolveTheme(staff, "macbook-amber", "system", false).id, "macbook-light");
-  assert.equal(resolveTheme(staff, null, "system", true).id, "macbook-space-gray");
+  assert.equal(resolveTheme(staff, "macbook-amber", "system", false).id, "violet");
+  assert.equal(resolveTheme(staff, null, "system", true).id, "violet-night");
 });
 test("a removed or unknown theme falls back to Automatic, never a broken screen", () => {
-  assert.equal(resolveTheme(staff, "sapphire-champagne", "dark", true).id, "macbook-space-gray");
-  assert.equal(resolveTheme(staff, "sapphire-champagne", "light", false).id, "macbook-light");
+  assert.equal(resolveTheme(staff, "sapphire-champagne", "dark", true).id, "violet-night");
+  assert.equal(resolveTheme(staff, "sapphire-champagne", "light", false).id, "violet");
 });
 test("the CSS has one rule per theme with every token", () => {
   const css = themesCss(staff);

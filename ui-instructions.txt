@@ -77,12 +77,61 @@ faint as text. Example: white on Amber's orange button measures 2.4:1, and a wai
 
 ### The three themes
 Each theme is one file in a `themes/` folder (CLAUDE.md section 6). In the staff app each business type has its own
-folder of themes, so each type looks like its own app; these three are the restaurant's
+folder of themes, so each type looks like its own app; these seven are the restaurant's
 (`apps/staff/themes/restaurant/`), and each other type gets its own when it is built. Values are the owner's palette; the
 `-text`, `on-`, `--border-input`, `--text-muted` (Light, Amber) and danger values were added or adjusted so every pair
 passes WCAG AA (measured 2026-11-26).
 
-**MacBook Light** (`macbook-light`, scheme light, the default)
+**Violet** (`violet`, scheme light, the default since 2026-11-27: "I want the app to be bright"; white cards on soft
+lavender, violet for the main action, an orange highlight)
+| Token | Value |
+|---|---|
+| `--bg-canvas` / `--bg-surface` / `--bg-card` | `#F4F3FD` / `#ECEAFB` / `#FFFFFF` |
+| `--border-hairline` / `--border-input` | `#E3E0F6` / `#8580A6` |
+| `--text-primary` / `--text-secondary` / `--text-muted` | `#1F1B3D` / `#4F4B6B` / `#67637F` |
+| `--accent-primary` / `-hover` / `-tint` / `-text` / `--on-accent-primary` | `#5B4BDB` / `#4637C2` / `#ECE9FF` / `#4E3FCF` / `#FFFFFF` |
+| `--accent-secondary` / `-tint` / `-text` | `#1FA971` / `#E2F6EC` / `#157A51` |
+| `--accent-highlight` / `-tint` / `-text` | `#FF9F43` / `#FFF0E1` / `#A85400` |
+| `--danger` / `-tint` / `-text` / `--danger-solid` / `--on-danger` | `#EF4C5B` / `#FDE8EA` / `#C2283A` / `#C2283A` / `#FFFFFF` |
+| `--glow` / `--shadow` | `#5B4BDB` / `#3C2F9E` |
+
+**Violet Night** (`violet-night`, scheme dark, the default dark theme since 2026-11-27)
+| Token | Value |
+|---|---|
+| `--bg-canvas` / `--bg-surface` / `--bg-card` | `#14122A` / `#1C1A36` / `#252242` |
+| `--border-hairline` / `--border-input` | `#37335A` / `#8580A6` |
+| `--text-primary` / `--text-secondary` / `--text-muted` | `#F4F3FD` / `#CBC7E6` / `#A39FC2` |
+| `--accent-primary` / `-hover` / `-tint` / `-text` / `--on-accent-primary` | `#9C8FFF` / `#B3A9FF` / `#2D2858` / `#ADA3FF` / `#14122A` |
+| `--accent-secondary` / `-tint` / `-text` | `#3DD598` / `#163A2E` / `#4FE0A6` |
+| `--accent-highlight` / `-tint` / `-text` | `#FFAA5C` / `#3D2A1A` / `#FFAA5C` |
+| `--danger` / `-tint` / `-text` / `--danger-solid` / `--on-danger` | `#FF6B7A` / `#3F1E28` / `#FF8A96` / `#FF6B7A` / `#14122A` |
+| `--glow` / `--shadow` | `#9C8FFF` / `#000000` |
+
+**Stone** (`stone`, scheme light, still offered: warm stone paper, near-black ink, terracotta, a lemon highlight)
+| Token | Value |
+|---|---|
+| `--bg-canvas` / `--bg-surface` / `--bg-card` | `#EAE7E1` / `#E2DED7` / `#F6F4F0` |
+| `--border-hairline` / `--border-input` | `#DAD5CD` / `#7A746B` |
+| `--text-primary` / `--text-secondary` / `--text-muted` | `#151515` / `#55514B` / `#66625B` |
+| `--accent-primary` / `-hover` / `-tint` / `-text` / `--on-accent-primary` | `#9C5433` / `#7A3F24` / `#F1E3DA` / `#86452A` / `#FFFFFF` |
+| `--accent-secondary` / `-tint` / `-text` | `#2F7A4D` / `#DCEADF` / `#25643E` |
+| `--accent-highlight` / `-tint` / `-text` | `#E8EE4F` / `#F3F5C6` / `#575A00` |
+| `--danger` / `-tint` / `-text` / `--danger-solid` / `--on-danger` | `#C2412D` / `#F5DFD9` / `#A1311F` / `#A1311F` / `#FFFFFF` |
+| `--glow` / `--shadow` | `#9C5433` / `#151515` |
+
+**Charcoal** (`charcoal`, scheme dark, still offered: Stone's night side)
+| Token | Value |
+|---|---|
+| `--bg-canvas` / `--bg-surface` / `--bg-card` | `#121212` / `#1C1B19` / `#24221F` |
+| `--border-hairline` / `--border-input` | `#36332E` / `#857F76` |
+| `--text-primary` / `--text-secondary` / `--text-muted` | `#F3F1EC` / `#C9C4BC` / `#A09A91` |
+| `--accent-primary` / `-hover` / `-tint` / `-text` / `--on-accent-primary` | `#E08A5F` / `#EAA07A` / `#3A2519` / `#EB9A70` / `#151515` |
+| `--accent-secondary` / `-tint` / `-text` | `#5DBE84` / `#1C3326` / `#6BCB91` |
+| `--accent-highlight` / `-tint` / `-text` | `#E8EE4F` / `#33341A` / `#E8EE4F` |
+| `--danger` / `-tint` / `-text` / `--danger-solid` / `--on-danger` | `#FF6B57` / `#3D1E19` / `#FF8573` / `#FF6B57` / `#151515` |
+| `--glow` / `--shadow` | `#E08A5F` / `#000000` |
+
+**MacBook Light** (`macbook-light`, scheme light; the default until 2026-11-27, still offered)
 | Token | Value |
 |---|---|
 | `--bg-canvas` / `--bg-surface` / `--bg-card` | `#F5F5F7` / `#EBEBEF` / `#FFFFFF` |
@@ -95,7 +144,7 @@ passes WCAG AA (measured 2026-11-26).
 | `--glow` | `#0071E3` |
 | `--shadow` | `#1D2433` |
 
-**MacBook Space Gray** (`macbook-space-gray`, scheme dark, the default dark theme)
+**MacBook Space Gray** (`macbook-space-gray`, scheme dark; the default dark theme until 2026-11-27, still offered)
 | Token | Value |
 |---|---|
 | `--bg-canvas` / `--bg-surface` / `--bg-card` | `#1E1E20` / `#262629` / `#303034` |
