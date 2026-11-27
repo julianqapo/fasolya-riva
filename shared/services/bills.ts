@@ -1,0 +1,80 @@
+// shared/services/bills.ts — what the Floor, Bill and Kitchen pages need from the database: the places (tables) and their
+// open bills (place, reservation), a bill with its items, discount and money (reservation_order, reservation_discount,
+// reservation_transaction), the kitchen's items still to cook, and the functions that change them (create_place,
+// update_place, open_bill, send_order, cancel_order_line, set_discount, remove_discount, record_payment,
+// cancel_transaction, close_bill, set_line_done). Money in each currency's smallest unit. The page knows only this
+// interface; services.container.ts picks the real one (Supabase) or the pretend one (mock).
+import type { LocalText } from "./text.ts";
+import type { OrderType } from "./online-orders.ts";
+
+export type PaymentMethod = "cash" | "card" | "transfer";
+export type Currency = { id: number; code: string; symbol: string; decimals: number; isBase: boolean };
+
+/** A table, room or counter spot. `available` false: closed for repair (not_available). */
+export type Place = { id: number; number: number; label: string | null; available: boolean };
+
+/** A bill still open, as the floor shows it. Totals in the base currency. */
+export type OpenBill = { id: number; idPlace: number | null; orderType: OrderType; finalTotal: number; paid: number; createdAt: Date };
+
+export type FloorData = { base: Currency; places: Place[]; bills: OpenBill[] };
+
+/** One item on a bill (its parent line), at the price it was sold at (LINE PRICE RULE). */
+export type BillLine = { id: number; idProduct: number; name: LocalText; quantity: number; price: number; note: string | null;
+  isDone: boolean; createdAt: Date };
+
+/** One money row of a bill: a payment, a debt, a write-off, a refund, a tip… `cancelled`: a reversal row undid it. */
+export type BillMoney = { id: number; type: string; method: PaymentMethod | null; amount: number; currency: Currency;
+  isChange: boolean; isReversal: boolean; cancelled: boolean; createdAt: Date };
+
+export type Discount = { type: "amount" | "percent"; value: number };
+
+export type BillDetail = {
+  id: number; place: Place | null; orderType: OrderType; isClosed: boolean;
+  total: number; finalTotal: number; paid: number;     // base currency: before and after the discount, and paid so far
+  discount: Discount | null; lines: BillLine[]; money: BillMoney[]; currencies: Currency[]; base: Currency;
+};
+
+/** An item the kitchen still has to cook. */
+export type KitchenLine = { id: number; idBill: number; placeNumber: number | null; orderType: OrderType; name: LocalText;
+  quantity: number; note: string | null; createdAt: Date };
+
+/** What the waiter sends (SEND ORDER RULE): the product, how many, a note. Never a price (MINIMUM INPUT RULE). */
+export type SendLine = { idProduct: number; quantity: number; note?: string };
+
+/** Money handed over: the amount and its currency and method; change given back in the same currency (cash only). */
+export type Payment = { amount: number; idCurrency: number; method: PaymentMethod; change: number };
+
+/** How close_bill settles what is still open: nothing left, a payment, a debt on a customer, or a write-off. */
+export type Settle = { way: "none" } | ({ way: "payment" } & Payment) | { way: "debt"; idCustomer: number } | { way: "write_off"; note: string };
+
+export interface BillsDb {
+  floor(): Promise<FloorData>;
+  /** Errors: PLACE_NUMBER_TAKEN, INVALID_VALUE, NO_PERMISSION. */
+  addPlace(requestKey: string, number: number, label: string | null): Promise<number>;
+  /** Errors: PLACE_TAKEN (closing or removing a table with an open bill), PLACE_NUMBER_TAKEN, INVALID_VALUE, NOT_FOUND. */
+  updatePlace(place: Place, next: { number: number; label: string | null; available: boolean; removed: boolean }): Promise<void>;
+  /** The place's open bill, or a new one (two waiters land on one bill). Errors: PLACE_UNAVAILABLE, NOT_FOUND. */
+  openBill(requestKey: string, idPlace: number | null, type: "on_site" | "takeaway"): Promise<number>;
+  bill(id: number): Promise<BillDetail>;
+  /** Errors: BILL_CLOSED, PRODUCT_UNAVAILABLE, PRICE_MISSING, INSUFFICIENT_STOCK, INVALID_VALUE. */
+  send(requestKey: string, idBill: number, lines: SendLine[]): Promise<void>;
+  /** wasted: opened or cooked (stays out of stock). Errors: LINE_ALREADY_CANCELLED, BILL_CLOSED, NO_PERMISSION. */
+  cancelLine(idLine: number, wasted: boolean): Promise<void>;
+  /** Errors: NEGATIVE_VALUE, INVALID_VALUE (a percent above 100), BILL_CLOSED, NO_PERMISSION. */
+  setDiscount(idBill: number, discount: Discount): Promise<void>;
+  removeDiscount(idBill: number): Promise<void>;
+  /** Errors: NEGATIVE_VALUE, CHANGE_NEEDS_CASH, INVALID_VALUE, BILL_CLOSED, RATE_MISSING, NO_PERMISSION. */
+  pay(requestKey: string, idBill: number, payment: Payment): Promise<void>;
+  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_CLOSED, NO_PERMISSION. */
+  cancelMoney(id: number, note: string): Promise<void>;
+  /** Errors: BILL_UNPAID, ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, CASH_BACK_TOO_BIG, BILL_CLOSED. */
+  close(requestKey: string, idBill: number, settle: Settle): Promise<void>;
+  kitchen(): Promise<KitchenLine[]>;
+  /** Errors: BILL_CLOSED, NOT_FOUND. */
+  setDone(idLine: number, done: boolean): Promise<void>;
+  /** Calls onChange when a bill or an item changes anywhere in the business (Realtime); returns the way to stop. */
+  watch(onChange: () => void): () => void;
+}
+
+/** What is still to pay on a bill (base currency): its final total less what was paid; never below 0. */
+export const leftToPay = (b: { finalTotal: number; paid: number }) => Math.max(0, b.finalTotal - b.paid);

@@ -4,6 +4,8 @@ import type { Services } from "@fasolya/services/services";
 import { mockOnlineOrders } from "@fasolya/services/mock/online-orders";
 import { mockAuth } from "@fasolya/services/mock/auth";
 import { mockMenu } from "@fasolya/services/mock/menu";
+import { mockBills } from "@fasolya/services/mock/bills";
+import { mockCustomers } from "@fasolya/services/mock/customers";
 import { supabaseServices } from "@fasolya/services/supabase/services";
 
 // The Supabase project comes from the environment, set when the files are built (CLAUDE.md section 2, Keys per
@@ -15,5 +17,5 @@ export function createServices(): Services {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (url && key) return supabaseServices(url, key);
-  return { auth: mockAuth(), db: { onlineOrders: mockOnlineOrders(), menu: mockMenu() } };
+  return { auth: mockAuth(), db: { onlineOrders: mockOnlineOrders(), menu: mockMenu(), bills: mockBills(), customers: mockCustomers() } };
 }

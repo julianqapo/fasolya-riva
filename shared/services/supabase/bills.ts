@@ -1,0 +1,125 @@
+// shared/services/supabase/bills.ts — the Floor, Bill and Kitchen pages' service on the cloud: reads places, open bills,
+// a bill's items, discount and money rows (their staff read policies limit every row to the login's business), and
+// changes them only through the database functions (RPC ONLY RULE). Money is never sent as a price or a total: only
+// what was handed over (MINIMUM INPUT RULE).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { BillMoney, BillsDb, Currency, KitchenLine, Place } from "../bills.ts";
+import type { OrderType } from "../online-orders.ts";
+import type { LocalText } from "../text.ts";
+import { caller } from "./rpc.ts";
+
+type PlaceRow = { id: number; number: number; characters: string | null; status: string };
+type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
+type BillRow = { id: number; id_place: number | null; order_type: OrderType; total: number | string; final_total: number | string;
+  paid: number | string; is_discharged: boolean; created_at: string };
+
+const place = (p: PlaceRow): Place => ({ id: p.id, number: p.number, label: p.characters, available: p.status === "available" });
+const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
+const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
+
+export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string) => void): BillsDb {
+  const { call, rows } = caller(client, onLoginGone);
+  const currencies = async () => (await rows<CurrencyRow[]>(client.from("currency")
+    .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id"))).map(currency);
+
+  return {
+    async floor() {
+      const [places, bills, cur] = await Promise.all([
+        rows<PlaceRow[]>(client.from("place").select("id, number, characters, status").eq("is_deleted", false).order("number")),
+        rows<BillRow[]>(client.from("reservation").select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at")
+          .eq("is_discharged", false).order("created_at")),
+        currencies(),
+      ]);
+      return {
+        base: cur.find((c) => c.isBase) ?? cur[0],
+        places: places.map(place),
+        bills: bills.map((b) => ({ id: b.id, idPlace: b.id_place, orderType: b.order_type, finalTotal: Number(b.final_total),
+          paid: Number(b.paid), createdAt: new Date(b.created_at) })),
+      };
+    },
+    async addPlace(requestKey, number, label) {
+      return (await call<{ id: number }>("create_place", { p_request_key: requestKey, p_number: number, p_characters: label })).id;
+    },
+    async updatePlace(p, next) {
+      await call("update_place", { p_id_place: p.id, p_number: next.number, p_characters: next.label,
+        p_status: next.available ? "available" : "not_available", p_is_deleted: next.removed });
+    },
+    async openBill(requestKey, idPlace, type) {
+      return (await call<{ id_reservation: number }>("open_bill", { p_request_key: requestKey, p_id_place: idPlace, p_order_type: type })).id_reservation;
+    },
+    async bill(id) {
+      const [bill, lines, money, discount, cur] = await Promise.all([
+        rows<(BillRow & { place: PlaceRow | PlaceRow[] | null })>(client.from("reservation")
+          .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, place:place!reservation_place_fkey(id, number, characters, status)")
+          .eq("id", id).single()),
+        rows<{ id: number; id_product: number; quantity: number | string; price_sell: number | string; note: string | null; is_done: boolean;
+          created_at: string; product: { name: LocalText } | { name: LocalText }[] | null }[]>(client.from("reservation_order")
+          .select("id, id_product, quantity, price_sell, note, is_done, created_at, product:product!reservation_order_product_fkey(name)")
+          .eq("id_reservation", id).is("parent_order_id", null).eq("is_deleted", false).order("id")),
+        rows<{ id: number; type: string; payment_method: string | null; amount: number | string; id_currency: number; is_change: boolean;
+          id_reversed_transaction: number | null; created_at: string }[]>(client.from("reservation_transaction")
+          .select("id, type, payment_method, amount, id_currency, is_change, id_reversed_transaction, created_at").eq("id_reservation", id).order("id")),
+        rows<{ type: "amount" | "percent"; value: number | string } | null>(client.from("reservation_discount")
+          .select("type, value").eq("id_reservation", id).maybeSingle()),
+        currencies(),
+      ]);
+      const base = cur.find((c) => c.isBase) ?? cur[0];
+      const reversed = new Set(money.map((m) => m.id_reversed_transaction).filter((x): x is number => x !== null));
+      const p = one(bill.place);
+      return {
+        id: bill.id, place: p ? place(p) : null, orderType: bill.order_type, isClosed: bill.is_discharged,
+        total: Number(bill.total), finalTotal: Number(bill.final_total), paid: Number(bill.paid),
+        discount: discount ? { type: discount.type, value: Number(discount.value) } : null,
+        lines: lines.map((l) => ({ id: l.id, idProduct: l.id_product, name: one(l.product)?.name ?? {}, quantity: Number(l.quantity),
+          price: Number(l.price_sell), note: l.note, isDone: l.is_done, createdAt: new Date(l.created_at) })),
+        money: money.map((m): BillMoney => ({ id: m.id, type: m.type, method: m.payment_method as BillMoney["method"], amount: Number(m.amount),
+          currency: cur.find((c) => c.id === m.id_currency) ?? base, isChange: m.is_change, isReversal: m.id_reversed_transaction !== null,
+          cancelled: reversed.has(m.id), createdAt: new Date(m.created_at) })),
+        currencies: cur, base,
+      };
+    },
+    async send(requestKey, idBill, lines) {
+      await call("send_order", { p_request_key: requestKey, p_id_reservation: idBill,
+        p_lines: lines.map((l) => ({ id_product: l.idProduct, quantity: l.quantity, ...(l.note?.trim() ? { note: l.note.trim() } : {}) })) });
+    },
+    async cancelLine(idLine, wasted) { await call("cancel_order_line", { p_id_reservation_order: idLine, p_is_wasted: wasted }); },
+    async setDiscount(idBill, d) { await call("set_discount", { p_id_reservation: idBill, p_id_invoice: null, p_type: d.type, p_value: d.value }); },
+    async removeDiscount(idBill) { await call("remove_discount", { p_id_reservation: idBill, p_id_invoice: null }); },
+    async pay(requestKey, idBill, p) {
+      await call("record_payment", { p_request_key: requestKey, p_id_reservation: idBill, p_amount: p.amount, p_id_currency: p.idCurrency,
+        p_payment_method: p.method, p_change_amount: p.change, p_change_id_currency: p.change > 0 ? p.idCurrency : null });
+    },
+    async cancelMoney(id, note) { await call("cancel_transaction", { p_id_transaction: id, p_note: note || null }); },
+    async close(requestKey, idBill, s) {
+      const args: Record<string, unknown> = { p_request_key: requestKey, p_id_reservation: idBill };
+      if (s.way === "payment") Object.assign(args, { p_settle_way: "payment", p_amount: s.amount, p_id_currency: s.idCurrency,
+        p_payment_method: s.method, p_change_amount: s.change, p_change_id_currency: s.change > 0 ? s.idCurrency : null });
+      if (s.way === "debt") Object.assign(args, { p_settle_way: "debt", p_id_business_customer: s.idCustomer });
+      if (s.way === "write_off") Object.assign(args, { p_settle_way: "write_off", p_note: s.note });
+      await call("close_bill", { p_request_key: args.p_request_key, p_id_reservation: args.p_id_reservation, p_settle_way: args.p_settle_way ?? null,
+        p_amount: args.p_amount ?? null, p_id_currency: args.p_id_currency ?? null, p_payment_method: args.p_payment_method ?? null,
+        p_change_amount: args.p_change_amount ?? 0, p_change_id_currency: args.p_change_id_currency ?? null,
+        p_id_business_customer: args.p_id_business_customer ?? null, p_note: args.p_note ?? null });
+    },
+    async kitchen() {
+      const data = await rows<{ id: number; id_reservation: number; quantity: number | string; note: string | null; created_at: string;
+        product: { name: LocalText } | { name: LocalText }[] | null;
+        bill: { order_type: OrderType; is_discharged: boolean; place: { number: number } | { number: number }[] | null } | null }[]>(
+        client.from("reservation_order")
+          .select("id, id_reservation, quantity, note, created_at, product:product!reservation_order_product_fkey(name)," +
+            " bill:reservation!reservation_order_bill_fkey(order_type, is_discharged, place:place!reservation_place_fkey(number))")
+          .eq("is_done", false).eq("is_deleted", false).is("parent_order_id", null).order("created_at"));
+      return data.filter((l) => l.bill && !l.bill.is_discharged).map((l): KitchenLine => ({ id: l.id, idBill: l.id_reservation,
+        placeNumber: one(l.bill!.place)?.number ?? null, orderType: l.bill!.order_type, name: one(l.product)?.name ?? {},
+        quantity: Number(l.quantity), note: l.note, createdAt: new Date(l.created_at) }));
+    },
+    async setDone(idLine, done) { await call("set_line_done", { p_id_reservation_order: idLine, p_is_done: done }); },
+    watch(onChange) {
+      const channel = client.channel(`bills-${Math.random().toString(36).slice(2)}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "reservation" }, () => onChange())
+        .on("postgres_changes", { event: "*", schema: "public", table: "reservation_order" }, () => onChange())
+        .subscribe();
+      return () => { void client.removeChannel(channel); };
+    },
+  };
+}

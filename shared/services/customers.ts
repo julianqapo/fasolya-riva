@@ -1,0 +1,25 @@
+// shared/services/customers.ts — what the Customers page (and a bill closed on debt) needs from the database: the
+// business's own customers (business_customer) with what each still owes, the bills that debt comes from
+// (reservation_transaction: debt, debt_payment, debt_write_off), and the functions that change them
+// (find_or_create_business_customer, update_business_customer, record_debt_payment, write_off_debt).
+import type { PaymentMethod } from "./bills.ts";
+
+export type Customer = { id: number; name: string; phone: string | null; note: string | null; debt: number; isActive: boolean };
+
+/** What one bill still owes for this customer (base currency), and when the debt was made. */
+export type CustomerDebt = { idBill: number; owed: number; since: Date };
+
+export interface CustomersDb {
+  /** The customers still in use, those who owe first. */
+  list(): Promise<Customer[]>;
+  /** Finds the customer with this phone, or adds one. Errors: INVALID_VALUE, NO_PERMISSION. */
+  findOrAdd(name: string, phone: string | null): Promise<number>;
+  /** Errors: CUSTOMER_HAS_DEBT (removing someone who owes), INVALID_VALUE, NOT_FOUND. */
+  update(c: Customer, next: { name: string; phone: string | null; note: string | null; isActive: boolean; removed: boolean }): Promise<void>;
+  /** The bills this customer still owes on. */
+  debts(idCustomer: number): Promise<CustomerDebt[]>;
+  /** Errors: DEBT_OVERPAY, NEGATIVE_VALUE, INVALID_VALUE, RATE_MISSING, NO_PERMISSION. */
+  payDebt(requestKey: string, idCustomer: number, idBill: number, amount: number, idCurrency: number, method: PaymentMethod): Promise<void>;
+  /** Errors: NOTE_REQUIRED, DEBT_OVERPAY, NEGATIVE_VALUE, NO_PERMISSION. */
+  writeOff(requestKey: string, idCustomer: number, idBill: number, amount: number, note: string): Promise<void>;
+}

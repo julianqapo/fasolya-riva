@@ -2,11 +2,15 @@
 // local server, or the pretend one for building and tests). CLAUDE.md section 5. A new area adds one line here.
 import type { OnlineOrdersDb } from "./online-orders.ts";
 import type { MenuDb } from "./menu.ts";
+import type { BillsDb } from "./bills.ts";
+import type { CustomersDb } from "./customers.ts";
 import type { AuthService } from "./auth.ts";
 
 export type Db = {
   onlineOrders: OnlineOrdersDb;
   menu: MenuDb;
+  bills: BillsDb;
+  customers: CustomersDb;
 };
 
 /** Everything an app's logic hooks may use (useServices): the database and the login. */

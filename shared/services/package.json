@@ -8,6 +8,8 @@
     "./db": "./db.ts",
     "./online-orders": "./online-orders.ts",
     "./menu": "./menu.ts",
+    "./bills": "./bills.ts",
+    "./customers": "./customers.ts",
     "./auth": "./auth.ts",
     "./text": "./text.ts",
     "./supabase/*": "./supabase/*.ts",

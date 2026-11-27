@@ -1,0 +1,48 @@
+// shared/services/supabase/customers.ts — the Customers service on the cloud: reads the business's customers and the debt
+// rows of one (their read policies limit them to the login's business and its permissions), and changes them only
+// through the database functions (RPC ONLY RULE).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CustomersDb } from "../customers.ts";
+import { caller } from "./rpc.ts";
+
+export function supabaseCustomers(client: SupabaseClient, onLoginGone: (code: string) => void): CustomersDb {
+  const { call, rows } = caller(client, onLoginGone);
+  return {
+    async list() {
+      const data = await rows<{ id: number; name: string; phone_number: string | null; note: string | null; debt: number | string; is_active: boolean }[]>(
+        client.from("business_customer").select("id, name, phone_number, note, debt, is_active").eq("is_deleted", false).order("name"));
+      return data.map((c) => ({ id: c.id, name: c.name, phone: c.phone_number, note: c.note, debt: Number(c.debt), isActive: c.is_active }))
+        .sort((a, b) => Number(b.debt > 0) - Number(a.debt > 0));
+    },
+    async findOrAdd(name, phone) {
+      return (await call<{ id: number }>("find_or_create_business_customer", { p_name: name, p_phone_number: phone })).id;
+    },
+    async update(c, n) {
+      await call("update_business_customer", { p_id_business_customer: c.id, p_name: n.name, p_phone_number: n.phone, p_note: n.note,
+        p_is_active: n.isActive, p_is_deleted: n.removed });
+    },
+    async debts(idCustomer) {
+      const data = await rows<{ id: number; id_reservation: number; type: string; amount_in_base_currency: number | string;
+        id_reversed_transaction: number | null; created_at: string }[]>(client.from("reservation_transaction")
+        .select("id, id_reservation, type, amount_in_base_currency, id_reversed_transaction, created_at")
+        .eq("id_business_customer", idCustomer).in("type", ["debt", "debt_payment", "debt_write_off"]).order("created_at"));
+      // a reversal row undoes its original (REVERSAL RULE): both leave the sum
+      const reversed = new Set(data.map((r) => r.id_reversed_transaction).filter((x): x is number => x !== null));
+      const byBill = new Map<number, { owed: number; since: Date }>();
+      for (const r of data) {
+        if (r.id_reversed_transaction !== null || reversed.has(r.id)) continue;
+        const b = byBill.get(r.id_reservation) ?? { owed: 0, since: new Date(r.created_at) };
+        b.owed += (r.type === "debt" ? 1 : -1) * Math.abs(Number(r.amount_in_base_currency));
+        byBill.set(r.id_reservation, b);
+      }
+      return [...byBill].filter(([, b]) => b.owed > 0).map(([idBill, b]) => ({ idBill, owed: b.owed, since: b.since }));
+    },
+    async payDebt(requestKey, idCustomer, idBill, amount, idCurrency, method) {
+      await call("record_debt_payment", { p_request_key: requestKey, p_id_business_customer: idCustomer, p_id_reservation: idBill,
+        p_amount: amount, p_id_currency: idCurrency, p_payment_method: method });
+    },
+    async writeOff(requestKey, idCustomer, idBill, amount, note) {
+      await call("write_off_debt", { p_request_key: requestKey, p_id_business_customer: idCustomer, p_id_reservation: idBill, p_amount: amount, p_note: note });
+    },
+  };
+}
