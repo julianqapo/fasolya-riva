@@ -1,64 +1,99 @@
-/* apps/staff/app/(restaurant)/bill/bill.module.css — the Bill page's own layout. Tokens only, logical properties only. */
-/* in the top bar: Back, then the total, paid and left as small grey tiles (the look "Apple-like + Blanc menu", 2026-11-27) */
-.band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.backButton { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding-inline: 6px 10px; border-radius: 8px;
-  border: 0; background: transparent; color: var(--accent-primary-text); font: inherit;
-  font-weight: 600; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
+/* apps/staff/app/(restaurant)/bill/bill.module.css — the Bill page, as designed in parked/apple-design/ (owner, 2026-11-27):
+   the menu in the middle (chips and dish cards on the page's grey), the bill in a white column on the right (sections,
+   rows split by hairlines, the totals, two buttons), and on the phone a floating bar. Tokens only, logical properties only. */
+.tools { display: flex; align-items: center; gap: 8px; }
+.backButton { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding-inline: 6px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 @media (hover: hover) { .backButton:hover { background: var(--bg-canvas); } }
 .backButton:active { transform: scale(0.96); }
 .backButton:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.stats { flex: 1 1 300px; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.stat { min-width: 0; display: grid; gap: 0; padding: 4px 10px; border-radius: 8px; background: var(--bg-canvas); color: var(--text-primary); }
-.statLabel { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
-.statValue { font-size: clamp(14px, 2.2dvh, 17px); font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
-.statLine { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 4px; }
-.statCode { font-size: 11px; font-weight: 700; color: var(--text-secondary); }
-.statLeft .statValue { color: var(--accent-highlight-text); }
-.statDone .statValue { color: var(--accent-secondary-text); }
-
-/* the two parts side by side (large screen, tablet), or stacked on the phone */
-.split { flex: 1; min-height: 0; gap: 0; }
-.split > :first-child { --col: 3; }
-.split > :last-child { --col: 2; }
-.split > :first-child:has(> [data-collapsed="false"]) { min-width: 320px; }
-.col { min-height: 0; display: flex; flex-direction: column; gap: 0; }
-.stack { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-
-/* the rows: an item or a money row, each a card that can be tapped */
-.list { display: grid; gap: 2px; }
-.row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; border: 0;
-  background: transparent; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: none;
-  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
-@media (hover: hover) { .row:not(:disabled):hover { background: var(--bg-canvas); } }
-.row:active:not(:disabled) { transform: scale(0.99); }
+.search { width: 220px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 7px; background: var(--bg-canvas);
+  color: var(--text-muted); }
+.searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
+.page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 100%; }
+.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
+/* the sections as chips: grey, the chosen one orange */
+.chips { flex: none; display: flex; gap: 6px; padding: 10px 14px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-surface); }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; padding: 4px 11px; border: 0; border-radius: 999px; background: var(--bg-canvas); color: var(--text-primary); font: inherit;
+  font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.chipOn { background: var(--accent-primary); color: var(--on-accent-primary); }
+/* the dishes: white cards with a grey picture area, the name and the price */
+.menu { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: max-content; gap: 12px; }
+.dish { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 0; border-radius: 10px; background: var(--bg-card); color: var(--text-primary);
+  font: inherit; text-align: start; cursor: pointer; touch-action: manipulation;
+  transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .dish:hover { box-shadow: var(--elev-1); } }
+.dish:active { transform: scale(0.97); }
+.dish:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.photo { aspect-ratio: 4 / 3; border-radius: 7px; display: grid; place-items: center; background: var(--bg-canvas); color: var(--text-muted); }
+.dishName { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.dishPrice { font-size: 12px; color: var(--text-secondary); }
+/* the bill: a white column, its heading, sections of rows split by hairlines, the totals and two buttons */
+.bill { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-inline-start: 1px solid var(--border-hairline); }
+.head { flex: none; display: grid; padding: 14px 16px 10px; border-bottom: 1px solid var(--border-hairline); }
+.headSub { font-size: 12px; color: var(--text-secondary); }
+.headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.sec { padding: 14px 16px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 6px 14px; border: 0; border-bottom: 1px solid var(--border-hairline);
+  background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .row:hover:not(:disabled) { background: var(--bg-canvas); } }
 .row:disabled { cursor: default; }
-.row:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.row:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.qty { flex: none; min-width: 26px; height: 22px; padding-inline: 4px; border-radius: 6px; display: grid; place-items: center; background: var(--bg-canvas);
+  font-size: 12px; font-weight: 600; }
+.grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sub { display: block; font-size: 12px; color: var(--text-secondary); }
+.badge { flex: none; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badgeNew { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.badgeCooking { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
+.badgeDone { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
 .cancelled { opacity: 0.55; }
-.cancelled .amount { text-decoration: line-through; }
-.qty { flex: none; min-width: 44px; height: 44px; padding-inline: 6px; border-radius: 22px; display: grid; place-items: center;
-  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-weight: 800; }
-.moneyIcon { flex: none; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center;
-  background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
-.cancelled .moneyIcon { background: var(--bg-surface); color: var(--text-muted); }
-.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.rowTitle { font-weight: 700; overflow-wrap: anywhere; }
-.rowNote { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
-.rowMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.chip { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
-  background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
-.chipDone { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
-.amount { flex: none; font-weight: 800; }
-.discountRow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--border-input);
-  color: var(--accent-highlight-text); }
-.discountRow .rowTitle { flex: 1; }
-.closedNote { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--bg-surface);
-  color: var(--text-secondary); font-weight: 600; }
+.closedNote { display: flex; align-items: center; gap: 8px; margin: 10px 14px 0; padding: 10px 12px; border-radius: 10px; background: var(--bg-canvas);
+  color: var(--text-secondary); font-size: 13px; }
+.tot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-top: 1px solid var(--border-hairline);
+  font-size: 13px; color: var(--text-secondary); }
+.tot > div, .totButton { display: flex; justify-content: space-between; gap: 10px; }
+.totButton { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.totButton > :last-child { color: var(--accent-primary-text); font-weight: 600; }
+.totButton:disabled { cursor: default; }
+.totButton:disabled > :last-child { color: var(--text-muted); }
+.totButton:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.big { align-items: baseline; font-size: 22px; font-weight: 700; color: var(--text-primary); }
+/* Pay as wide as its word, Send (or Close bill) the rest */
+.acts { flex: none; display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 1fr); gap: 8px; padding: 0 16px 16px; }
 .empty { display: grid; justify-items: center; gap: 10px; padding: 28px 12px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
-.actions { width: 100%; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.grow { flex: 1; }
+/* tablet: touch-sized, three dishes across */
+.touchPage .grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.touchPage .row { min-height: 50px; font-size: 16px; }
+.touchPage .chip { padding: 7px 14px; font-size: 14px; }
+.touchPage .dishName { font-size: 15px; }
+.touchPage .dishPrice { font-size: 14px; }
+@media (orientation: portrait) { .touchPage { grid-template-columns: minmax(0, 1fr) 300px; } }
+/* phone: the dishes two to a row; the floating bar with the count, the total and Send */
+.phoneMenu { padding: 0 16px 10px; }
+.phoneMenu .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+.phoneMenu .photo { aspect-ratio: 16 / 10; }
+.phoneBar { width: 100%; display: flex; align-items: center; gap: 10px; }
+.phoneBarOpen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: var(--text-primary);
+  font: inherit; text-align: start; cursor: pointer; }
+.phoneBarOpen b { display: block; font-size: 15px; font-weight: 600; }
+.count { flex: none; min-width: 26px; height: 22px; padding-inline: 4px; border-radius: 6px; display: grid; place-items: center; background: var(--accent-primary);
+  color: var(--on-accent-primary); font-size: 12px; font-weight: 600; }
+.sheet { display: flex; flex-direction: column; margin: -18px -20px -20px; }
+.sheet .lines { overflow: visible; }
 
 /* the windows */
+.actions { width: 100%; display: flex; gap: 10px; align-items: center; }
+.rowTitle { font-weight: 600; overflow-wrap: anywhere; }
+.rowNote { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .form { display: grid; gap: 14px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
@@ -78,45 +113,17 @@
     color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .choice:hover { box-shadow: var(--elev-2); transform: translateY(-1px); } }
 .choice:active { transform: scale(0.97); }
-.choice:focus-visible, .dish:focus-visible, .step:focus-visible, .customer:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.choice:focus-visible, .step:focus-visible, .customer:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .choiceOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
 .choiceTouch { min-height: 48px; padding-inline: 18px; }
 
-/* the dish picker: the menu beside the order on a wide window, stacked on a narrow one (container query) */
-.picker { container-type: inline-size; }
-.pickerGrid { display: grid; gap: 16px; }
-.pickerMenu { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.cart { display: grid; gap: 10px; align-content: start; padding: 14px; border-radius: 12px; background: var(--bg-surface); }
-@container (min-width: 700px) {
-  .pickerGrid { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
-  .cart { position: sticky; top: 0; }
-}
-.search { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
-.search > :last-child { flex: 1; min-width: 0; }
-.sections { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
-.sections > * { flex: none; }
-.dishes { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
-.dish { position: relative; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 12px;
-  border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit;
-  text-align: start; cursor: pointer; box-shadow: var(--elev-1); touch-action: manipulation;
-  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
-@media (hover: hover) { .dish:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
-.dish:active { transform: scale(0.97); }
-.dishOn { border: 2px solid var(--accent-primary); padding: 11px; }
-.dishName { font-weight: 700; overflow-wrap: anywhere; padding-inline-end: 26px; }
-.dishPrice { font-weight: 800; color: var(--accent-primary-text); }
-.dishCount { position: absolute; top: 8px; inset-inline-end: 8px; min-width: 26px; height: 26px; padding-inline: 6px; border-radius: 13px;
-  display: grid; place-items: center; background: var(--accent-primary); color: var(--on-accent-primary); font-size: 13px; font-weight: 800; }
-.cartLine { display: grid; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border-hairline); }
-.cartTop { display: flex; align-items: center; gap: 10px; }
+.cartTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 20px; font-weight: 700; }
 .cartTop .rowTitle { flex: 1; min-width: 0; }
 .stepper { flex: none; display: flex; align-items: center; gap: 6px; }
-.step { width: 36px; height: 36px; border-radius: 18px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary);
-  display: grid; place-items: center; cursor: pointer; box-shadow: var(--elev-1); transition: transform var(--dur-fast) var(--ease-out); }
+.step { width: 36px; height: 36px; border-radius: 18px; border: 0; background: var(--bg-canvas); color: var(--accent-primary-text);
+  display: grid; place-items: center; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
 .step:active { transform: scale(0.92); }
 .stepValue { min-width: 24px; text-align: center; font-weight: 800; }
-.footTotal { display: grid; gap: 0; font-size: 13px; color: var(--text-secondary); }
-.footTotal strong { font-size: 18px; color: var(--text-primary); }
 .customers { display: grid; gap: 8px; max-height: min(260px, 32dvh); overflow: auto; padding: 2px; }
 .customer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 48px; padding: 8px 14px; border-radius: 10px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
@@ -129,9 +136,6 @@
 .payGrid { display: grid; gap: 16px; }
 @container (min-width: 640px) { .payGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .payGrid > * { min-width: 0; }
-/* the phone's bar: three actions in one row */
-.phoneBar { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; width: 100%; }
-.phoneBar > * { min-width: 0; padding-inline: 8px; }
 /* "Exactly …" at the end of the amount's label line */
 .exact { min-height: 32px; padding-inline: 12px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;

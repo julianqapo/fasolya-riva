@@ -1,5 +1,5 @@
 // apps/staff/app/(restaurant)/bill/bill.windows.tsx — the Bill page's windows (ADD AND CHANGE IN A WINDOW), each made for
-// what it records: the dish picker (sections, dishes as cards, the order with its total and Send), one item (cancel:
+// what it records: one dish not sent yet (how many, its note), the phone's bill as a sheet, one item (cancel:
 // put back or wasted), the discount (percent or amount, the new total in view), a payment (currency, method, a number
 // pad, the change), one money row (cancel it), and closing the bill. Props in, callbacks out; no data access.
 import { Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, Minus, PackageX, Plus, Receipt, Search, Send,
@@ -17,7 +17,7 @@ import { amountText, formatNumber } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { PaymentMethod } from "@fasolya/services/bills";
 import { errorKey } from "./bill.logic.ts";
-import { billTitle, money, moneyType, type P } from "./bill.sections.tsx";
+import { BillColumn, billTitle, money, moneyType, type P } from "./bill.sections.tsx";
 import styles from "./bill.module.css";
 
 const METHODS: { id: PaymentMethod; icon: typeof Banknote }[] = [
@@ -31,75 +31,45 @@ function Problem({ t, s }: Pick<P, "t" | "s">) {
   );
 }
 
-// ── the dish picker ──────────────────────────────────────────────────────────────────────────────────────────────────
-export function AddWindow({ t, language, s, touch }: P) {
-  const m = s.menu;
-  const cur = m ? { id: 0, code: m.currency.code, symbol: "", decimals: m.currency.decimals, isBase: true } : s.base;
-  const count = (id: number) => s.cart.find((l) => l.idProduct === id)?.quantity ?? 0;
-  const items = s.cart.reduce((n, l) => n + l.quantity, 0);
+// ── one dish not sent yet: how many, its note, take it off ──────────────────────────────────────────────────────────────
+export function CartWindow({ t, language, s, touch }: P) {
+  const id = s.win?.kind === "cart" ? s.win.idProduct : null;
+  const l = id === null ? null : s.cart.find((x) => x.idProduct === id) ?? null;
+  const p = id === null ? null : s.menu?.products.find((x) => x.id === id) ?? null;
+  const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", decimals: s.menu.currency.decimals, isBase: true } : s.base;
   return (
-    <Modal open={s.win?.kind === "add"} onClose={s.close} title={t("items.add")} icon={ShoppingBasket} context={billTitle(t, language, s)}
-      closeLabel={t("close")} origin={s.origin} wide
+    <Modal open={id !== null} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={p ? pickText(p.name, language) : ""} icon={Receipt} context={t("not_sent")}
+      closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
-        <span className={styles.footTotal}><span>{t("items.count", { n: formatNumber(items, language) })}</span>
-          <strong className="numeric">{money(s.cartTotal, cur, language)}</strong></span>
-        <Button variant="primary" touch={touch} className={styles.grow} data-help="send" loading={s.busy} disabled={items === 0}
-          onClick={() => void s.send()}><Icon icon={Send} />{t("send")}</Button>
+        <Button variant="quietDanger" touch={touch} data-help="cart-remove" onClick={() => { if (l) s.addToCart(l.idProduct, -l.quantity); s.done(); }}>
+          <Icon icon={Trash2} />{t("remove")}</Button>
+        <Button variant="primary" touch={touch} className={styles.grow} data-help="cart-done" onClick={s.done}>{t("done")}</Button>
       </div>}>
-      <div className={styles.picker}><div className={styles.pickerGrid}>
-        <div className={styles.pickerMenu}>
-          {s.menuError ? <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{t(s.menuError)}</p> : !m
-            ? <div className={styles.dishes}>{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} height={92} radius={18} />)}</div>
-            : <>
-              <label className={styles.search}><Icon icon={Search} size={18} />
-                <Input label={t("search")} touch={touch} value={s.search} onChange={(e) => s.setSearch(e.target.value)} /></label>
-              <div className={styles.sections}>
-                {[{ id: null as number | null, name: t("sections.all") }, ...m.sections.map((x) => ({ id: x.id as number | null, name: pickText(x.name, language) }))]
-                  .map((x) => (
-                    <button key={x.id ?? "all"} type="button" data-help="picker-section" aria-pressed={s.section === x.id}
-                      className={`${styles.choice} ${s.section === x.id ? styles.choiceOn : ""}`} onClick={() => s.setSection(x.id)}>{x.name}</button>
-                  ))}
-              </div>
-              {s.products.length === 0 && <p className={styles.hint}>{t("empty.dishes")}</p>}
-              <div className={styles.dishes}>
-                {s.products.map((p) => {
-                  const n = count(p.id);
-                  return (
-                    <button key={p.id} type="button" data-help="picker-dish" className={`${styles.dish} ${n ? styles.dishOn : ""}`}
-                      onClick={() => s.addToCart(p.id)}>
-                      <span className={styles.dishName}>{pickText(p.name, language)}</span>
-                      <span className={`numeric ${styles.dishPrice}`}>{money(p.price ?? 0, cur, language)}</span>
-                      {n > 0 && <span className={`numeric ${styles.dishCount}`}>{formatNumber(n, language)}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </>}
+      {l && (
+        <div className={styles.form}>
+          <div className={styles.cartTop}>
+            <span className="numeric">{money((p?.price ?? 0) * l.quantity, cur, language)}</span>
+            <div className={styles.stepper}>
+              <button type="button" className={styles.step} data-help="cart-less" aria-label={t("less")} onClick={() => s.addToCart(l.idProduct, -1)}>
+                <Icon icon={l.quantity === 1 ? Trash2 : Minus} size={16} /></button>
+              <span className={`numeric ${styles.stepValue}`}>{formatNumber(l.quantity, language)}</span>
+              <button type="button" className={styles.step} data-help="cart-more" aria-label={t("more_one")} onClick={() => s.addToCart(l.idProduct, 1)}>
+                <Icon icon={Plus} size={16} /></button>
+            </div>
+          </div>
+          <Input label={t("note")} touch={touch} maxLength={200} value={l.note} onChange={(e) => s.setCartNote(l.idProduct, e.target.value)} />
         </div>
-        <div className={styles.cart}>
-          <span className={styles.fieldLabel}>{t("items.order")}</span>
-          {s.cart.length === 0 && <p className={styles.hint}>{t("items.order_empty")}</p>}
-          {s.cart.map((l) => {
-            const p = m?.products.find((x) => x.id === l.idProduct);
-            return (
-              <div key={l.idProduct} className={styles.cartLine}>
-                <div className={styles.cartTop}>
-                  <span className={styles.rowTitle}>{p ? pickText(p.name, language) : ""}</span>
-                  <div className={styles.stepper}>
-                    <button type="button" className={styles.step} data-help="cart-less" aria-label={t("less")} onClick={() => s.addToCart(l.idProduct, -1)}>
-                      <Icon icon={l.quantity === 1 ? Trash2 : Minus} size={16} /></button>
-                    <span className={`numeric ${styles.stepValue}`}>{formatNumber(l.quantity, language)}</span>
-                    <button type="button" className={styles.step} data-help="cart-more" aria-label={t("more_one")} onClick={() => s.addToCart(l.idProduct, 1)}>
-                      <Icon icon={Plus} size={16} /></button>
-                  </div>
-                </div>
-                <Input label={t("note")} touch={touch} maxLength={200} value={l.note} onChange={(e) => s.setCartNote(l.idProduct, e.target.value)} />
-              </div>
-            );
-          })}
-          <Problem t={t} s={s} />
-        </div>
-      </div></div>
+      )}
+    </Modal>
+  );
+}
+
+// ── the phone: the bill itself as a sheet ────────────────────────────────────────────────────────────────────────────
+export function SheetWindow({ t, language, s, touch }: P) {
+  return (
+    <Modal open={s.win?.kind === "sheet"} onClose={s.close} title={t("bill_of", { name: billTitle(t, language, s) })} icon={Receipt}
+      context={t("subtitle")} closeLabel={t("close")} origin={s.origin}>
+      <div className={styles.sheet}><BillColumn t={t} language={language} s={s} touch={touch} /></div>
     </Modal>
   );
 }
@@ -108,7 +78,7 @@ export function AddWindow({ t, language, s, touch }: P) {
 export function LineWindow({ t, language, s, touch }: P) {
   const l = s.win?.kind === "line" ? s.win.line : null;
   return (
-    <Modal open={!!l} onClose={s.close} title={l ? pickText(l.name, language) : ""} icon={Receipt} context={billTitle(t, language, s)}
+    <Modal open={!!l} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={l ? pickText(l.name, language) : ""} icon={Receipt} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
         <Button variant="quietDanger" touch={touch} data-help="line-wasted" disabled={s.busy} onClick={() => void s.cancelLine(true)}>
@@ -140,7 +110,7 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 export function DiscountWindow({ t, language, s, touch }: P) {
   const b = s.bill;
   return (
-    <Modal open={s.win?.kind === "discount"} onClose={s.close} title={t("discount")} icon={BadgePercent} context={billTitle(t, language, s)}
+    <Modal open={s.win?.kind === "discount"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("discount")} icon={BadgePercent} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
         {b?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => void s.removeDiscount()}>
@@ -201,7 +171,7 @@ function PayFields({ t, language, s, touch, top }: P & { top?: ReactNode }) {
 export function PayWindow(p: P) {
   const { t, language, s, touch } = p;
   return (
-    <Modal open={s.win?.kind === "pay"} onClose={s.close} title={t("pay")} icon={Banknote} context={billTitle(t, language, s)}
+    <Modal open={s.win?.kind === "pay"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("pay")} icon={Banknote} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin} wide
       footer={<Button variant="primary" touch={touch} className={styles.grow} data-help="pay-save" loading={s.busy} onClick={() => void s.savePayment()}>
         <Icon icon={Banknote} />{t("pay.save")}</Button>}>
@@ -214,7 +184,7 @@ export function PayWindow(p: P) {
 export function MoneyWindow({ t, language, s, touch }: P) {
   const m = s.win?.kind === "money" ? s.win.money : null;
   return (
-    <Modal open={!!m} onClose={s.close} title={m ? moneyType(t, m) : ""} icon={Ban} tone="danger" context={billTitle(t, language, s)}
+    <Modal open={!!m} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={m ? moneyType(t, m) : ""} icon={Ban} tone="danger" context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={<Button variant="danger" touch={touch} className={styles.grow} data-help="money-cancel" loading={s.busy} onClick={() => void s.cancelMoney()}>
         <Icon icon={Ban} />{t("money.cancel")}</Button>}>
@@ -239,7 +209,7 @@ export function CloseWindow(p: P) {
   const b = s.bill;
   const wide = !!b && s.left > 0;   // one width for every way, so switching never jumps
   return (
-    <Modal open={s.win?.kind === "close"} onClose={s.close} title={t("close_bill")} icon={Lock} context={billTitle(t, language, s)}
+    <Modal open={s.win?.kind === "close"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("close_bill")} icon={Lock} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin} wide={wide}
       footer={<Button variant="primary" touch={touch} className={styles.grow} data-help="close-confirm" loading={s.busy} onClick={() => void s.closeBill()}>
         <Icon icon={Lock} />{t(s.left === 0 ? "close_bill" : `close.confirm.${s.way}`)}</Button>}>

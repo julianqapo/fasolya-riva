@@ -12,30 +12,32 @@ kitchen, what was paid, what is left, and closing it.
   find_or_create_business_customer. Live: a change on another tablet refreshes the bill (Realtime).
 - The id is read in the browser (the staff app is plain files: no path part per bill, CLAUDE.md section 2).
 
-## What staff see and do
-- **Top bar:** Back to the floor, then the total, what was paid and what is left as small grey tiles (large screen,
-  tablet; the phone shows the totals under the large title and has the Floor tab).
-- **Items:** each line with how many, its note, Cooking or Ready, and its amount; the discount under them. Tapping a line
-  opens its window: **Cancel, not made** (stock goes back) or **Cancel, wasted** (stays used), with the warning that it
-  cannot be undone.
-- **Add items** (window, wide): the sections as pills, a search, the dishes as cards (tap = one more; the count shows
-  on the card), and beside them the order with − / + and a note for each, its total, and **Send to kitchen**. Prices
-  come from the menu: the page never sends a price (MINIMUM INPUT RULE).
-- **Discount** (window): percent or amount, the total before and after in view; Remove.
-- **Take payment** (window): paid by (cash, card, transfer), the number pad (`AmountPad`) with the currency beside the
-  amount (tap to switch), "Exactly …" to fill what is left, and the change to give back for cash in the base currency.
-- **Money:** every payment, debt or write-off; a cancelled one stays, struck through. Tapping one opens **Cancel
-  payment** (a reason, a warning).
-- **Close bill** (window): when nothing is left, one tap. Otherwise how the rest is settled: pay now (the payment fields),
-  on debt (choose a customer by name or phone, or add a new one), or write off (a reason is required). After closing,
-  the floor opens.
-- Every add, payment and close carries a request key: a double tap or "Try again" saves it once.
+## What staff see and do (as designed in `parked/apple-design/`, owner 2026-11-27)
+- **Top bar:** "Table 5 · Menu", Back to the Floor, and a search over the dishes; under it the sections as chips.
+- **The menu:** the dishes as small white cards (a photo area, the name, the price). A tap puts one under **Not sent
+  yet** in the bill beside it (CLAUDE.md section 6, rule 16's one exception: a waiter taps dish after dish, and a window
+  per dish would hide the bill they are building). Prices come from the menu: the page never sends a price (MINIMUM
+  INPUT RULE).
+- **The bill column (right):** "Bill — Table 5", then **Not sent yet** (each with how many and "New"; tapping one opens
+  its window: − / +, a note for the kitchen, Remove, Done), **In the kitchen** (each sent line with Cooking or Ready;
+  tapping one opens **Cancel, not made** (stock goes back) or **Cancel, wasted** (stays used), with the warning that it
+  cannot be undone), and **Money** (every payment, debt or write-off; a cancelled one stays struck through; tapping one
+  opens **Cancel payment**, a reason and a warning).
+- **Totals:** Subtotal, Discount (Add, or the discount: opens its window, percent or amount, before and after in view,
+  Remove), Paid, and Left to pay (or Total) in large type.
+- **Pay** opens Take payment: paid by (cash, card, transfer), the number pad (`AmountPad`) with the currency beside the
+  amount, "Exactly …" to fill what is left, and the change to give back for cash in the base currency.
+- **Send to kitchen · n** sends every line not sent yet in one go (SEND ORDER RULE); when nothing waits it becomes
+  **Close bill**: when nothing is left, one tap; otherwise pay now, on debt (choose or add a customer) or write off (a
+  reason). After closing, the floor opens.
+- Every send, payment and close carries a request key: a double tap or "Try again" saves it once.
 
 ## Each device
-- Large screen and tablet: Items and Money side by side (3 : 2), each scrolling inside itself, each folding to a slim
-  strip; the payment and close windows put their choices beside the pad.
-- Phone: Items over Money; Discount small in the Items title bar; Pay, Close and Add in one row under the thumb;
-  every window is a sheet, measured to fit a 390×844 phone in every state with no scroll.
+- Large screen and tablet: the menu fills the page, the bill is a fixed 340px column beside it split by a hairline;
+  each scrolls inside itself, the page never scrolls.
+- Phone: the large title with Floor and `?` above it, the sections as chips, the dishes in two columns; a floating bar
+  shows the total and what is not sent yet ("tap to see the bill") and Send to kitchen. Tapping it opens the bill as a
+  sheet; a window opened from the sheet has Back ("Bill") and returns to the sheet when done.
 
 ## Answers
 BILL_CLOSED, PRODUCT_UNAVAILABLE, PRICE_MISSING, INSUFFICIENT_STOCK, INVALID_VALUE, NEGATIVE_VALUE,

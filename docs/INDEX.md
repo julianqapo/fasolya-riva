@@ -14,7 +14,7 @@ Add one line per page, under its group, when it is built:
 
 Built:
 - [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password), the guard that closes every other page, log out
-- [Bill](staff/(restaurant)/bill/README.md) — one bill: dishes picked in a window and sent to the kitchen, cancel an item, discount, payments with a number pad, closing (pay, debt, write-off)
+- [Bill](staff/(restaurant)/bill/README.md) — one bill: dishes tapped in the menu beside it and sent to the kitchen in one go, cancel an item, discount, payments with a number pad, closing (pay, debt, write-off)
 - [Dashboard](staff/(restaurant)/dashboard/README.md) — today at a glance as cards (sales, tables, kitchen, app orders, drawer, debts, stock, changes), each opening its page (the restaurant's home)
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window

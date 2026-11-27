@@ -1,6 +1,6 @@
 // apps/staff/app/(restaurant)/bill/bill.help.ts — the help of the Bill page and of every button on it (CLAUDE.md section 7,
 // ONLY WHAT MATTERS). Cancelling an item or a payment and writing off what is left carry a warning.
-import { panelHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const billHelp: PageHelp = {
   page: "bill",
@@ -10,9 +10,12 @@ export const billHelp: PageHelp = {
   notes: ["help.note.1", "help.note.2"],
   buttons: [
     { id: "back", title: "back", summary: "help.back.summary", steps: ["help.back.step.1"] },
-    { id: "item-add", title: "items.add", summary: "help.add.summary", steps: ["help.add.step.1", "help.add.step.2"] },
     { id: "picker-section", title: "help.section.title", summary: "help.section.summary", steps: ["help.section.step.1"] },
     { id: "picker-dish", title: "help.dish.title", summary: "help.dish.summary", steps: ["help.dish.step.1"] },
+    { id: "cart-line", title: "help.cart.title", summary: "help.cart.summary", steps: ["help.cart.step.1"] },
+    { id: "cart-remove", title: "remove", summary: "help.cart_remove.summary", steps: ["help.cart_remove.step.1"] },
+    { id: "cart-done", title: "done", summary: "help.cart_done.summary", steps: ["help.cart_done.step.1"] },
+    { id: "bill-sheet", title: "help.sheet.title", summary: "help.sheet.summary", steps: ["help.sheet.step.1"] },
     { id: "cart-less", title: "less", summary: "help.less.summary", steps: ["help.less.step.1"] },
     { id: "cart-more", title: "more_one", summary: "help.more.summary", steps: ["help.more.step.1"] },
     { id: "send", title: "send", summary: "help.send.summary", steps: ["help.send.step.1"] },
@@ -35,7 +38,6 @@ export const billHelp: PageHelp = {
     { id: "close-new-customer", title: "close.new_customer", summary: "help.new_customer.summary", steps: ["help.new_customer.step.1"] },
     { id: "close-confirm", title: "help.confirm.title", summary: "help.confirm.summary", steps: ["help.confirm.step.1"], warnings: ["help.confirm.warning"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    panelHelp,
     sidebarHelp,
     signOutHelp,
   ],

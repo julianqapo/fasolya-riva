@@ -4,7 +4,9 @@
    properties only, so the side menu moves to the right in Arabic, Syriac and Kurdish. */
 .shell { min-height: 100dvh; display: flex; background: var(--bg-canvas); }
 /* exactly the screen's height on every size: the page never scrolls, its parts and the side menu do */
-.fit { height: 100dvh; overflow: hidden; }
+/* clip, not hidden: a hidden box can still be scrolled (by focus or scrollIntoView), and a part 20px too wide once shifted
+   the whole app sideways */
+.fit { height: 100dvh; overflow: clip; }
 
 /* ---------- the side menu (Blanc's) ---------- */
 .sidebar { position: relative; z-index: 2; width: 220px; flex: none; height: 100%; background: var(--bg-surface);

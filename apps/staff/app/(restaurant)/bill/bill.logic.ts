@@ -1,7 +1,9 @@
 // apps/staff/app/(restaurant)/bill/bill.logic.ts — the Bill page's state and actions: one bill (its id in the address,
-// /bill/?id=12) with its items and money, and the windows that change it (ADD AND CHANGE IN A WINDOW): adding dishes and
-// sending them to the kitchen, one item (cancel it: put back or wasted), the discount, a payment, one money row (cancel
-// it), and closing the bill (nothing left, pay the rest, a customer's debt, or a write-off). Data only through
+// /bill/?id=12) with its items and money; the menu beside it, where a tap puts a dish under "Not sent yet" and Send sends
+// them all (as designed in parked/apple-design/, CLAUDE.md rule 16's one exception); and the windows that change it: one
+// dish not sent yet (how many, its note), one item (cancel it: put back or wasted), the discount, a payment, one money row
+// (cancel it), closing the bill (nothing left, pay the rest, a customer's debt, or a write-off), and on the phone the bill
+// itself as a sheet. Data only through
 // useServices(); every add and payment carries a request key, so "Try again" never saves it twice. No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +32,7 @@ export type CloseWay = "pay" | "debt" | "write_off";
 type PayForm = { idCurrency: number; method: PaymentMethod; amount: string };
 type BillWindow =
   | { kind: "add" } | { kind: "line"; line: BillLine } | { kind: "discount" } | { kind: "pay" }
-  | { kind: "money"; money: BillMoney } | { kind: "close" };
+  | { kind: "money"; money: BillMoney } | { kind: "close" } | { kind: "cart"; idProduct: number } | { kind: "sheet" };
 
 export function useBill(t: T, language: string) {
   const { db } = useServices();
@@ -75,17 +77,26 @@ export function useBill(t: T, language: string) {
   }, [db, id]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
+  // the menu beside an open bill, loaded with it (once)
+  const loadMenu = useCallback(() => {
+    void withTimeout(db.menu.load()).then((m) => { setMenu(m); setMenuError(null); }).catch((e) => setMenuError(errorKey(errorCode(e))));
+  }, [db]);
+  const billOpen = bill !== null && !bill.isClosed;
+  useEffect(() => { if (billOpen && !menu) loadMenu(); }, [billOpen, menu, loadMenu]);
 
   const base = bill?.base ?? null;
   const left = bill ? leftToPay(bill) : 0;
   const currencyOf = useCallback((idCurrency: number): Currency | null => bill?.currencies.find((c) => c.id === idCurrency) ?? base,
     [bill, base]);
 
+  // on the phone a window opened from the bill sheet goes back to the sheet when it is done (CLEAR HEADERS: Back)
+  const fromSheet = useRef(false);
   const open = useCallback((w: BillWindow, from: DOMRect | null = null) => {
+    fromSheet.current = w.kind !== "sheet" && win?.kind === "sheet";
     setProblem(null); setOrigin(from); setWin(w);
     if (w.kind === "add") {
       keys.current.delete("send");
-      if (!menu) void withTimeout(db.menu.load()).then((m) => { setMenu(m); setMenuError(null); }).catch((e) => setMenuError(errorKey(errorCode(e))));
+      if (!menu) loadMenu();
     }
     if (w.kind === "discount") setDiscountForm(bill?.discount
       ? { type: bill.discount.type, value: bill.discount.type === "percent" ? String(bill.discount.value) : amountText(bill.discount.value, base?.decimals ?? 0) }
@@ -96,8 +107,9 @@ export function useBill(t: T, language: string) {
       setWay("pay"); setNote(""); setCustomer(null); setCustomerSearch(""); setNewCustomer({ name: "", phone: "" });
     }
     if (w.kind === "money") setNote("");
-  }, [db, menu, bill, base, left]);
-  const close = useCallback(() => setWin(null), []);
+  }, [win, menu, loadMenu, bill, base, left]);
+  const close = useCallback(() => { fromSheet.current = false; setWin(null); }, []);
+  const done = useCallback(() => { setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, []);
   const fail = (e: unknown) => setProblem(errorCode(e));
 
   // ── the dish picker and Send ──
@@ -124,7 +136,7 @@ export function useBill(t: T, language: string) {
       await withTimeout(db.bills.send(keyFor("send"), bill.id, cart.map((l) => ({ idProduct: l.idProduct, quantity: l.quantity, note: l.note }))));
       keys.current.delete("send");
       toast(t("toast.sent", { n: cart.reduce((s, l) => s + l.quantity, 0) }));
-      setCart([]); setWin(null); await load(true);
+      setCart([]); setWin((w) => (w?.kind === "sheet" ? w : null)); await load(true);
     } catch (e) { fail(e); } finally { setBusy(false); }
   }, [bill, cart, db, toast, t, load]);
 
@@ -134,7 +146,7 @@ export function useBill(t: T, language: string) {
     setBusy(true); setProblem(null);
     try {
       await withTimeout(db.bills.cancelLine(win.line.id, wasted));
-      toast(t(wasted ? "toast.wasted" : "toast.cancelled")); setWin(null); await load(true);
+      toast(t(wasted ? "toast.wasted" : "toast.cancelled")); done(); await load(true);
     } catch (e) { fail(e); } finally { setBusy(false); }
   }, [win, db, toast, t, load]);
 
@@ -160,13 +172,13 @@ export function useBill(t: T, language: string) {
     if (value === null || value <= 0) return setProblem("AMOUNT_REQUIRED");
     if (discount.type === "percent" && (value > 100 || !Number.isInteger(value))) return setProblem("PERCENT_INVALID");
     setBusy(true); setProblem(null);
-    try { await withTimeout(db.bills.setDiscount(bill.id, { type: discount.type, value })); toast(t("toast.discount")); setWin(null); await load(true); }
+    try { await withTimeout(db.bills.setDiscount(bill.id, { type: discount.type, value })); toast(t("toast.discount")); done(); await load(true); }
     catch (e) { fail(e); } finally { setBusy(false); }
   }, [bill, discount, db, toast, t, load]);
   const removeDiscount = useCallback(async () => {
     if (!bill) return;
     setBusy(true); setProblem(null);
-    try { await withTimeout(db.bills.removeDiscount(bill.id)); toast(t("toast.discount_removed")); setWin(null); await load(true); }
+    try { await withTimeout(db.bills.removeDiscount(bill.id)); toast(t("toast.discount_removed")); done(); await load(true); }
     catch (e) { fail(e); } finally { setBusy(false); }
   }, [bill, db, toast, t, load]);
 
@@ -193,7 +205,7 @@ export function useBill(t: T, language: string) {
     try {
       await withTimeout(db.bills.pay(keyFor("pay"), bill.id, p));
       keys.current.delete("pay");
-      toast(t("toast.paid")); setWin(null); await load(true);
+      toast(t("toast.paid")); done(); await load(true);
     } catch (e) { fail(e); } finally { setBusy(false); }
   }, [bill, pay, change, db, toast, t, load]);
 
@@ -201,7 +213,7 @@ export function useBill(t: T, language: string) {
   const cancelMoney = useCallback(async () => {
     if (win?.kind !== "money") return;
     setBusy(true); setProblem(null);
-    try { await withTimeout(db.bills.cancelMoney(win.money.id, note.trim())); toast(t("toast.money_cancelled")); setWin(null); await load(true); }
+    try { await withTimeout(db.bills.cancelMoney(win.money.id, note.trim())); toast(t("toast.money_cancelled")); done(); await load(true); }
     catch (e) { fail(e); } finally { setBusy(false); }
   }, [win, note, db, toast, t, load]);
 
@@ -231,13 +243,13 @@ export function useBill(t: T, language: string) {
       }
       await withTimeout(db.bills.close(keyFor("close"), bill.id, settle));
       keys.current.delete("close");
-      toast(t("toast.closed")); setWin(null); router.push("/floor/");
+      toast(t("toast.closed")); close(); router.push("/floor/");
     } catch (e) { fail(e); } finally { setBusy(false); }
   }, [bill, left, way, pay, change, note, customer, newCustomer, db, toast, t, router]);
 
   return {
     id, bill, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
-    win, origin, open, close, busy, problem,
+    win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem,
     menu, menuError, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, cartTotal, send,
     cancelLine,
     discount, setDiscountForm: (k: "type" | "value", v: string) => { setDiscountForm((d) => ({ ...d, [k]: v })); setProblem(null); },

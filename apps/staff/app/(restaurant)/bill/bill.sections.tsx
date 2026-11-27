@@ -1,8 +1,10 @@
-// apps/staff/app/(restaurant)/bill/bill.sections.tsx — the Bill page's parts, the same in every layout; each view arranges
-// them: the totals in the top bar (with Back to the floor), the items sent, the money taken, and the actions under
-// each. Every change opens a window (bill.windows.tsx). Props in, callbacks out; no data access.
+// apps/staff/app/(restaurant)/bill/bill.sections.tsx — the Bill page's parts, as designed in parked/apple-design/ (owner,
+// 2026-11-27); each view arranges them: Back and the dish search in the top bar; the menu (section chips and dish cards)
+// where a tap puts a dish under "Not sent yet"; the bill (what is not sent yet, what is in the kitchen, the money taken,
+// the totals, Pay and Send to kitchen or Close bill) on the right, or on the phone a floating bar that opens it as a sheet.
+// Other changes open a window (bill.windows.tsx). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, BadgePercent, Ban, ChefHat, CircleCheck, Coins, Lock, Plus, Receipt, TriangleAlert, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, ChefHat, Lock, Package, Search, Send, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
@@ -20,6 +22,7 @@ export type P = { t: T; language: Language; rtl: boolean; s: BillState; touch: b
 export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
 const MONEY_TYPES = ["payment", "debt", "write_off", "refund", "tip", "debt_payment"];
 export const moneyType = (t: T, m: BillMoney) => t(MONEY_TYPES.includes(m.type) ? `money.${m.type}` : "money.other");
+const count = (n: number, language: Language) => formatNumber(n, language, Number.isInteger(n) ? 0 : 2);
 
 /** The bill's name: its table, or takeaway with its number. */
 export function billTitle(t: T, language: Language, s: BillState) {
@@ -29,155 +32,171 @@ export function billTitle(t: T, language: Language, s: BillState) {
   return t("takeaway_bill", { n: formatNumber(b.id, language) });
 }
 
-/** In the top bar: Back to the floor, and the bill's total, what was paid and what is left. */
-export function BillBand({ t, language, rtl, s, back = true }: Omit<P, "touch"> & { back?: boolean }) {
-  const b = s.bill;
-  const c = s.base;
-  // the number big, its currency small beside it (under it when the tile is narrow): never cut
-  const stat = (label: string, value: number, tone?: string) => (
-    <div className={`${styles.stat} ${tone ?? ""}`}>
-      <span className={styles.statLabel}>{label}</span>
-      <span className={styles.statLine}>
-        <strong className={`numeric ${styles.statValue}`}>
-          {b && c ? <AnimatedNumber value={value} format={(n) => formatNumber(Math.round(n) / 10 ** c.decimals, language, c.decimals)} /> : "…"}</strong>
-        <span className={styles.statCode}>{c?.code}</span>
-      </span>
-    </div>
-  );
+/** In the top bar: Back to the floor, then the dish search (large screen, tablet). */
+export function BillTools({ t, rtl, s, search = true }: Pick<P, "t" | "rtl" | "s"> & { search?: boolean }) {
   return (
-    <div className={styles.band}>
-      {back && <button type="button" className={styles.backButton} data-help="back" onClick={s.back}>
-        <Icon icon={rtl ? ArrowRight : ArrowLeft} size={18} />{t("back")}</button>}
-      <div className={styles.stats}>
-        {stat(t("total"), b?.finalTotal ?? 0)}
-        {stat(t("paid"), Math.min(b?.paid ?? 0, b?.finalTotal ?? 0))}
-        {stat(t("left"), s.left, s.left > 0 ? styles.statLeft : styles.statDone)}
-      </div>
-    </div>
-  );
-}
-
-function Problem({ t, s }: Pick<P, "t" | "s">) {
-  return (
-    <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
-      <Button data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>
-  );
-}
-
-/** The items sent to the kitchen, each with how many, its note, cooking or ready, and its amount; tap one to cancel it. */
-export function ItemsList({ t, language, s }: Omit<P, "touch" | "rtl">) {
-  if (s.loadError) return <Problem t={t} s={s} />;
-  const b = s.bill;
-  if (!b) return <div className={styles.list}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} height={64} radius={18} />)}</div>;
-  return (
-    <div className={styles.list}>
-      {b.isClosed && <p className={styles.closedNote}><Icon icon={Lock} size={16} />{t("closed_note")}</p>}
-      {b.lines.length === 0 && <div className={styles.empty}><Icon icon={ChefHat} /><p>{t("empty.items")}</p></div>}
-      <AnimatePresence mode="popLayout" initial={false}>
-        {b.lines.map((l, i) => (
-          <ListRow key={l.id} index={i}>
-            <button type="button" className={styles.row} data-help="line" disabled={b.isClosed}
-              onClick={(e) => s.open({ kind: "line", line: l }, e.currentTarget.getBoundingClientRect())}>
-              <span className={`numeric ${styles.qty}`}>{formatNumber(l.quantity, language, Number.isInteger(l.quantity) ? 0 : 2)}×</span>
-              <span className={styles.rowText}>
-                <span className={styles.rowTitle}>{pickText(l.name, language)}</span>
-                <span className={styles.rowMeta}>
-                  <span className={`${styles.chip} ${l.isDone ? styles.chipDone : ""}`}>
-                    <Icon icon={l.isDone ? CircleCheck : ChefHat} size={14} />{t(l.isDone ? "line.ready" : "line.cooking")}</span>
-                  {l.note && <span className={styles.rowNote}>{l.note}</span>}
-                </span>
-              </span>
-              <span className={`numeric ${styles.amount}`}>{money(l.price * l.quantity, b.base, language)}</span>
-            </button>
-          </ListRow>
-        ))}
-      </AnimatePresence>
-      {b.discount && (
-        <div className={styles.discountRow}>
-          <Icon icon={BadgePercent} size={18} />
-          <span className={styles.rowTitle}>{b.discount.type === "percent"
-            ? t("discount.percent_line", { n: formatNumber(b.discount.value, language, Number.isInteger(b.discount.value) ? 0 : 2) })
-            : t("discount.amount_line")}</span>
-          <span className={`numeric ${styles.amount}`}>−{money(b.total - b.finalTotal, b.base, language)}</span>
-        </div>
+    <div className={styles.tools}>
+      <button type="button" className={styles.backButton} data-help="back" onClick={s.back}>
+        <Icon icon={rtl ? ArrowRight : ArrowLeft} size={16} />{t("floor")}</button>
+      {search && (
+        <label className={styles.search}><Icon icon={Search} size={15} />
+          <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.search}
+            onChange={(e) => s.setSearch(e.target.value)} /></label>
       )}
     </div>
   );
 }
 
-/** Add items and Discount, under the items. */
-export function ItemsActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  const closed = !s.bill || s.bill.isClosed;
+/** The menu's sections as chips: All, then each section; the chosen one orange. */
+export function SectionChips({ t, language, s }: Omit<P, "touch" | "rtl">) {
+  const m = s.menu;
+  if (!m) return null;
   return (
-    <div className={styles.actions}>
-      <Button touch={touch} data-help="discount" disabled={closed || s.bill?.lines.length === 0}
-        onClick={(e) => s.open({ kind: "discount" }, e.currentTarget.getBoundingClientRect())}><Icon icon={BadgePercent} />{t("discount")}</Button>
-      <Button variant="primary" touch={touch} className={styles.grow} data-help="item-add" disabled={closed}
-        onClick={(e) => s.open({ kind: "add" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("items.add")}</Button>
-    </div>
-  );
-}
-
-/** The money taken on the bill: payments, a debt, a write-off; a cancelled one stays, struck through. */
-export function MoneyList({ t, language, s }: Omit<P, "touch" | "rtl">) {
-  if (s.loadError) return null;
-  const b = s.bill;
-  if (!b) return <div className={styles.list}>{[0, 1].map((i) => <Skeleton key={i} height={56} radius={18} />)}</div>;
-  const rows = b.money.filter((m) => !m.isReversal && !m.isChange);
-  return (
-    <div className={styles.list}>
-      {rows.length === 0 && <div className={styles.empty}><Icon icon={Wallet} /><p>{t("empty.money")}</p></div>}
-      <AnimatePresence mode="popLayout" initial={false}>
-        {rows.map((m, i) => (
-          <ListRow key={m.id} index={i}>
-            <button type="button" className={`${styles.row} ${m.cancelled ? styles.cancelled : ""}`} data-help="money"
-              disabled={b.isClosed || m.cancelled} onClick={(e) => s.open({ kind: "money", money: m }, e.currentTarget.getBoundingClientRect())}>
-              <span className={styles.moneyIcon}><Icon icon={m.cancelled ? Ban : m.type === "payment" ? Coins : Receipt} size={18} /></span>
-              <span className={styles.rowText}>
-                <span className={styles.rowTitle}>{moneyType(t, m)}</span>
-                <span className={styles.rowNote}>{m.cancelled ? t("money.cancelled") : m.method ? t(`method.${m.method}`) : ""}</span>
-              </span>
-              <span className={`numeric ${styles.amount}`}>{money(m.amount, m.currency, language)}</span>
-            </button>
-          </ListRow>
+    <div className={styles.chips}>
+      {[{ id: null as number | null, name: t("sections.all") }, ...m.sections.map((x) => ({ id: x.id as number | null, name: pickText(x.name, language) }))]
+        .map((x) => (
+          <button key={x.id ?? "all"} type="button" data-help="picker-section" aria-pressed={s.section === x.id}
+            className={`${styles.chip} ${s.section === x.id ? styles.chipOn : ""}`} onClick={() => s.setSection(x.id)}>{x.name}</button>
         ))}
-      </AnimatePresence>
     </div>
   );
 }
 
-/** Take payment and Close bill, under the money. */
-export function MoneyActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  const closed = !s.bill || s.bill.isClosed;
+/** The dishes as cards (a picture area, the name, the price); a tap puts one under "Not sent yet". */
+export function DishGrid({ t, language, s }: Omit<P, "touch" | "rtl">) {
+  const m = s.menu;
+  const cur = m ? { id: 0, code: m.currency.code, symbol: "", decimals: m.currency.decimals, isBase: true } : s.base;
+  if (s.bill?.isClosed) return <div className={styles.empty}><Icon icon={Lock} /><p>{t("closed_note")}</p></div>;
+  if (s.menuError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.menuError)}</p></div>;
+  if (!m) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} height={160} radius={10} />)}</div>;
+  if (s.products.length === 0) return <div className={styles.empty}><Icon icon={ChefHat} /><p>{t("empty.dishes")}</p></div>;
   return (
-    <div className={styles.actions}>
-      <Button touch={touch} data-help="pay" disabled={closed || s.left === 0}
-        onClick={(e) => s.open({ kind: "pay" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Coins} />{t("pay")}</Button>
-      <Button variant="primary" touch={touch} className={styles.grow} data-help="close-bill" disabled={closed}
-        onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Lock} />{t("close_bill")}</Button>
+    <div className={styles.grid}>
+      {s.products.map((p) => (
+        <button key={p.id} type="button" data-help="picker-dish" className={styles.dish} onClick={() => s.addToCart(p.id)}>
+          <span className={styles.photo}><Icon icon={p.isPrepared ? ChefHat : Package} size={26} /></span>
+          <span className={styles.dishName}>{pickText(p.name, language)}</span>
+          <span className={`numeric ${styles.dishPrice}`}>{money(p.price ?? 0, cur, language)}</span>
+        </button>
+      ))}
     </div>
   );
 }
 
-/** The phone's bottom bar: Pay, Close and Add, in one row under the thumb. */
-export function PhoneActions({ t, s }: Pick<P, "t" | "s">) {
-  const closed = !s.bill || s.bill.isClosed;
+/** The bill: its heading, what is not sent yet, what is in the kitchen, the money taken, the totals and its buttons. */
+export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
+  const b = s.bill;
+  if (s.loadError) return (
+    <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
+      <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>
+  );
+  const c = s.base;
+  const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", decimals: s.menu.currency.decimals, isBase: true } : c;
+  const priceOf = (id: number) => s.menu?.products.find((p) => p.id === id);
+  const waiting = s.cart.reduce((n, l) => n + l.quantity, 0);
+  const rows = b ? b.money.filter((m) => !m.isReversal && !m.isChange) : [];
+  return (
+    <>
+      <div className={styles.lines}>
+        {b?.isClosed && <p className={styles.closedNote}><Icon icon={Lock} size={16} />{t("closed_note")}</p>}
+        {s.cart.length > 0 && <div className={styles.sec}>{t("not_sent")}</div>}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {s.cart.map((l, i) => {
+            const p = priceOf(l.idProduct);
+            return (
+              <ListRow key={`c${l.idProduct}`} index={i}>
+                <button type="button" className={styles.row} data-help="cart-line"
+                  onClick={(e) => s.open({ kind: "cart", idProduct: l.idProduct }, e.currentTarget.getBoundingClientRect())}>
+                  <span className={`numeric ${styles.qty}`}>{formatNumber(l.quantity, language)}</span>
+                  <span className={styles.grow}>{p ? pickText(p.name, language) : ""}{l.note && <span className={styles.sub}>{l.note}</span>}</span>
+                  <span className={`${styles.badge} ${styles.badgeNew}`}>{t("badge.new")}</span>
+                  <span className="numeric">{money((p?.price ?? 0) * l.quantity, cur, language)}</span>
+                </button>
+              </ListRow>
+            );
+          })}
+        </AnimatePresence>
+        <div className={styles.sec}>{t("in_kitchen")}</div>
+        {!b && [0, 1, 2].map((i) => <div key={i} className={styles.row}><Skeleton height={20} radius={6} /></div>)}
+        {b && b.lines.length === 0 && <p className={styles.hint}>{t("empty.items")}</p>}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {b?.lines.map((l, i) => (
+            <ListRow key={l.id} index={i}>
+              <button type="button" className={styles.row} data-help="line" disabled={b.isClosed}
+                onClick={(e) => s.open({ kind: "line", line: l }, e.currentTarget.getBoundingClientRect())}>
+                <span className={`numeric ${styles.qty}`}>{count(l.quantity, language)}</span>
+                <span className={styles.grow}>{pickText(l.name, language)}{l.note && <span className={styles.sub}>{l.note}</span>}</span>
+                <span className={`${styles.badge} ${l.isDone ? styles.badgeDone : styles.badgeCooking}`}>{t(l.isDone ? "line.ready" : "line.cooking")}</span>
+                <span className="numeric">{money(l.price * l.quantity, b.base, language)}</span>
+              </button>
+            </ListRow>
+          ))}
+        </AnimatePresence>
+        {rows.length > 0 && <div className={styles.sec}>{t("money")}</div>}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {rows.map((m, i) => (
+            <ListRow key={m.id} index={i}>
+              <button type="button" className={`${styles.row} ${m.cancelled ? styles.cancelled : ""}`} data-help="money"
+                disabled={b?.isClosed || m.cancelled} onClick={(e) => s.open({ kind: "money", money: m }, e.currentTarget.getBoundingClientRect())}>
+                <span className={styles.qty}><Icon icon={m.cancelled ? Ban : Wallet} size={13} /></span>
+                <span className={styles.grow}>{moneyType(t, m)}<span className={styles.sub}>{m.cancelled ? t("money.cancelled") : m.method ? t(`method.${m.method}`) : ""}</span></span>
+                <span className="numeric">{money(m.amount, m.currency, language)}</span>
+              </button>
+            </ListRow>
+          ))}
+        </AnimatePresence>
+      </div>
+      <div className={styles.tot}>
+        <div><span>{t("subtotal")}</span><span className="numeric">{b ? money(b.total, c, language) : "…"}</span></div>
+        <button type="button" className={styles.totButton} data-help="discount" disabled={!b || b.isClosed || b.lines.length === 0}
+          onClick={(e) => s.open({ kind: "discount" }, e.currentTarget.getBoundingClientRect())}>
+          <span>{b?.discount ? (b.discount.type === "percent"
+            ? t("discount.percent_line", { n: formatNumber(b.discount.value, language, Number.isInteger(b.discount.value) ? 0 : 2) })
+            : t("discount.amount_line")) : t("discount")}</span>
+          <span className="numeric">{b?.discount ? `−${money(b.total - b.finalTotal, c, language)}` : t("discount.add")}</span>
+        </button>
+        {b && b.paid > 0 && <div><span>{t("paid")}</span><span className="numeric">{money(Math.min(b.paid, b.finalTotal), c, language)}</span></div>}
+        <div className={styles.big}><span>{t(b && b.paid > 0 ? "left" : "total")}</span>
+          <span className="numeric">{b && c ? <AnimatedNumber value={b.paid > 0 ? s.left : b.finalTotal}
+            format={(n) => money(Math.round(n), c, language)} /> : "…"}</span></div>
+      </div>
+      <div className={styles.acts}>
+        <Button touch={touch} data-help="pay" disabled={!b || b.isClosed || s.left === 0}
+          onClick={(e) => s.open({ kind: "pay" }, e.currentTarget.getBoundingClientRect())}>{t("pay_short")}</Button>
+        {waiting > 0
+          ? <Button variant="primary" touch={touch} data-help="send" loading={s.busy} onClick={() => void s.send()}>
+              <Icon icon={Send} />{t("send_count", { n: formatNumber(waiting, language) })}</Button>
+          : <Button variant="primary" touch={touch} data-help="close-bill" disabled={!b || b.isClosed}
+              onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Lock} />{t("close_bill")}</Button>}
+      </div>
+    </>
+  );
+}
+
+/** The bill column's heading: how long the bill has been open, and its name. */
+export function BillHead({ t, language, s }: Omit<P, "touch" | "rtl">) {
+  return (
+    <div className={styles.head}>
+      <span className={styles.headSub}>{s.bill?.isClosed ? t("closed") : t("subtitle")}</span>
+      <b className={styles.headTitle}>{t("bill_of", { name: billTitle(t, language, s) })}</b>
+    </div>
+  );
+}
+
+/** The phone's floating bar: how many dishes, the total, what is not sent yet; Send. Tapped, the bill opens as a sheet. */
+export function PhoneBar({ t, language, s }: Omit<P, "touch" | "rtl">) {
+  const b = s.bill;
+  const waiting = s.cart.reduce((n, l) => n + l.quantity, 0);
+  const items = (b?.lines.reduce((n, l) => n + l.quantity, 0) ?? 0) + waiting;
   return (
     <div className={styles.phoneBar}>
-      <Button touch data-help="pay" disabled={closed || s.left === 0} onClick={(e) => s.open({ kind: "pay" }, e.currentTarget.getBoundingClientRect())}>
-        <Icon icon={Coins} />{t("pay_short")}</Button>
-      <Button touch data-help="close-bill" disabled={closed} onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}>
-        <Icon icon={Lock} />{t("close_short")}</Button>
-      <Button variant="primary" touch data-help="item-add" disabled={closed}
-        onClick={(e) => s.open({ kind: "add" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("items.add_short")}</Button>
+      <button type="button" className={styles.phoneBarOpen} data-help="bill-sheet" onClick={(e) => s.open({ kind: "sheet" }, e.currentTarget.getBoundingClientRect())}>
+        <span className={`numeric ${styles.count}`}>{formatNumber(items, language)}</span>
+        <span className={styles.grow}><b className="numeric">{b ? money(b.finalTotal, s.base, language) : "…"}</b>
+          <span className={styles.sub}>{waiting ? t("bar.not_sent", { n: formatNumber(waiting, language) }) : t("bar.see")}</span></span>
+      </button>
+      <Button variant="primary" touch data-help="send" disabled={waiting === 0} loading={s.busy} onClick={() => void s.send()}>
+        <Icon icon={Send} />{t("send")}</Button>
     </div>
-  );
-}
-
-/** The phone's Discount, small in the items' title bar, so the items keep the room (Add items sits in the bottom bar). */
-export function DiscountButton({ t, s }: Pick<P, "t" | "s">) {
-  return (
-    <Button className={styles.titleButton} data-help="discount" disabled={!s.bill || s.bill.isClosed || s.bill.lines.length === 0}
-      onClick={(e) => s.open({ kind: "discount" }, e.currentTarget.getBoundingClientRect())}><Icon icon={BadgePercent} />{t("discount")}</Button>
   );
 }
