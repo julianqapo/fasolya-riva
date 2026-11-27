@@ -60,7 +60,7 @@ export function themesCss(list: ThemeList): string {
     .join("\n");
 }
 
-/** The Appearance card's choice: "automatic" or a theme id. */
+/** The look's choice (the user card's window): "automatic" or a theme id. */
 export type AppearanceChoice = "automatic" | string;
 
 /** What the Staff / Customer row saves for a choice (sql/tables/staff.sql, customer.sql): a theme saves its id and its

@@ -25,7 +25,7 @@ export function ReduceMotionProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The switch itself, for the Appearance card. */
+/** The switch itself, for the user card's window. */
 export function useReduceMotionSetting(): Value {
   const v = useContext(ReduceMotionContext);
   if (!v) throw new Error("useReduceMotionSetting needs <ReduceMotionProvider> around the app");
