@@ -1,0 +1,14 @@
+# Inventory service (`shared/services/inventory.ts`)
+
+What it is for: what the Inventory page needs from the database, as one interface (`InventoryDb`).
+
+- Reads: the products kept in stock with item_left; a product's batches (newest first, with their invoice's currency)
+  and the movements on them other than sales; the batches' costs only through read_costs('batch', ids) (COST READ RULE;
+  a login without the right gets none and the stock still shows).
+- Writes, only through the database functions: `produce` (receive_stock, source production, no invoice), `loss` (one of
+  record_damage, record_write_off, record_consumption, record_return_to_supplier: the batch staff chose, how many, a
+  note), `cancelMovement` (cancel_movement), `correct` (correct_batch: the right quantity and the paper's total),
+  `removeBatch` (delete_unused_batch).
+- `supabase/inventory.ts` (tested with a fake client; each loss function and its inputs checked against `sql/rpc`),
+  `mock/inventory.ts` (INSUFFICIENT_STOCK, a return only from a bought batch, MOVEMENT_LINKED for a sale, BATCH_TOO_SMALL,
+  BATCH_HAS_MOVEMENTS, a request key counted once; tested).

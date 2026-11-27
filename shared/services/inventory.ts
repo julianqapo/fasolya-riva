@@ -1,0 +1,41 @@
+// shared/services/inventory.ts — what the Inventory page needs from the database: the products kept in stock with what is
+// left (product.item_left), each one's batches (product_finish) and what left them other than by sale
+// (product_finish_movement), the batches' costs (read_costs, COST READ RULE), and the functions that change them
+// (receive_stock for a batch made in-house, record_damage, record_write_off, record_consumption,
+// record_return_to_supplier, cancel_movement, correct_batch, delete_unused_batch). The page knows only this interface;
+// services.container.ts picks the real one (Supabase) or the pretend one (mock).
+import type { Currency } from "./bills.ts";
+import type { Unit } from "./menu.ts";
+import type { LocalText } from "./text.ts";
+
+/** A product kept in stock and how many units are left over all its batches. */
+export type StockItem = { id: number; name: LocalText; unit: Unit; isActive: boolean; left: number };
+
+/** One batch: bought on an invoice or made in-house. `totalCost` in its own currency (the invoice's, or the base for
+ *  one made in-house) and `costBase` for one unit in the base currency: null when this login may not see costs. */
+export type Batch = { id: number; source: "purchase" | "production"; idInvoice: number | null; currency: Currency; quantity: number;
+  left: number; totalCost: number | null; costBase: number | null; expiry: string | null; createdAt: Date };
+
+/** How stock left a batch other than by sale: what staff record (LossKind) and what cancels it. */
+export type LossKind = "damaged" | "write_off" | "consumed" | "returned_to_supplier";
+export type Movement = { id: number; idBatch: number; type: LossKind | "sold"; quantity: number; note: string | null;
+  isReversal: boolean; cancelled: boolean; createdAt: Date };
+
+export type InventoryData = { base: Currency; items: StockItem[] };
+
+export interface InventoryDb {
+  load(): Promise<InventoryData>;
+  /** The product's batches, newest first, and the losses recorded on them (sales left out). */
+  product(idProduct: number): Promise<{ batches: Batch[]; movements: Movement[] }>;
+  /** A batch made in-house, its total in the base currency. Errors: PRODUCT_IS_PREPARED, NEGATIVE_VALUE, NOT_FOUND. */
+  produce(requestKey: string, idProduct: number, quantity: number, totalCost: number, expiry: string | null): Promise<void>;
+  /** Units out of the batch staff found. Errors: NEGATIVE_VALUE, INSUFFICIENT_STOCK, INVALID_VALUE (a return from a batch
+   *  made in-house), NOT_FOUND. */
+  loss(requestKey: string, kind: LossKind, idBatch: number, quantity: number, note: string | null): Promise<void>;
+  /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, MOVEMENT_LINKED (a sale), NOT_FOUND. */
+  cancelMovement(id: number, note: string): Promise<void>;
+  /** The right quantity and total (the batch's currency). Errors: BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, NEGATIVE_VALUE. */
+  correct(idBatch: number, quantity: number, totalCost: number, note: string | null): Promise<void>;
+  /** Only a batch nothing was taken from. Errors: BATCH_HAS_MOVEMENTS, NOT_FOUND. */
+  removeBatch(idBatch: number): Promise<void>;
+}

@@ -1,0 +1,80 @@
+// shared/services/supabase/inventory.ts — the Inventory service on the cloud: reads the stock products, their batches and
+// losses (their read policies limit every row to the login's business), the costs only through read_costs (COST READ
+// RULE), and changes stock only through the database functions (RPC ONLY RULE).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Currency } from "../bills.ts";
+import type { Unit } from "../menu.ts";
+import type { InventoryDb, LossKind, Movement } from "../inventory.ts";
+import type { LocalText } from "../text.ts";
+import { errorCode } from "../errors.ts";
+import { caller } from "./rpc.ts";
+
+type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
+const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
+const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
+const FN: Record<LossKind, string> = { damaged: "record_damage", write_off: "record_write_off", consumed: "record_consumption",
+  returned_to_supplier: "record_return_to_supplier" };
+
+export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: string) => void): InventoryDb {
+  const { call, rows } = caller(client, onLoginGone);
+  const currencies = async () => (await rows<CurrencyRow[]>(client.from("currency")
+    .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id"))).map(currency);
+  return {
+    async load() {
+      const [items, cur] = await Promise.all([
+        rows<{ id: number; name: LocalText; unit: Unit; is_active: boolean; item_left: number | string }[]>(client.from("product")
+          .select("id, name, unit, is_active, item_left").eq("is_prepared", false).eq("is_deleted", false).order("id")),
+        currencies(),
+      ]);
+      return { base: cur.find((c) => c.isBase) ?? cur[0],
+        items: items.map((p) => ({ id: p.id, name: p.name, unit: p.unit, isActive: p.is_active, left: Number(p.item_left) })) };
+    },
+    async product(idProduct) {
+      const [batches, cur] = await Promise.all([
+        rows<{ id: number; source: "purchase" | "production"; id_invoice: number | null; quantity: number | string; item_left: number | string;
+          expiry_date: string | null; created_at: string; invoice: { id_currency: number } | { id_currency: number }[] | null }[]>(
+          client.from("product_finish").select("id, source, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency)")
+            .eq("id_product", idProduct).order("created_at", { ascending: false }).limit(200)),
+        currencies(),
+      ]);
+      const ids = batches.map((b) => b.id);
+      const [moves, costs] = await Promise.all([
+        ids.length ? rows<{ id: number; id_product_finish: number; type: Movement["type"]; quantity: number | string; note: string | null;
+          id_reversed_movement: number | null; created_at: string }[]>(client.from("product_finish_movement")
+          .select("id, id_product_finish, type, quantity, note, id_reversed_movement, created_at").in("id_product_finish", ids)
+          .neq("type", "sold").order("created_at", { ascending: false })) : Promise.resolve([]),
+        // costs only through read_costs; a login without the right sees none (the stock still shows)
+        ids.length ? call<{ id: number; cost: number | string; cost_base: number | string; total_cost: number | string | null }[]>(
+          "read_costs", { p_kind: "batch", p_ids: ids }).catch((e) => { if (errorCode(e) === "NO_PERMISSION") return []; throw e; })
+          : Promise.resolve([]),
+      ]);
+      const base = cur.find((c) => c.isBase) ?? cur[0];
+      const cost = new Map((costs ?? []).map((c) => [c.id, c]));
+      const reversed = new Set(moves.map((m) => m.id_reversed_movement).filter((x): x is number => x !== null));
+      return {
+        batches: batches.map((b) => {
+          const c = cost.get(b.id);
+          const q = Number(b.quantity);
+          return { id: b.id, source: b.source, idInvoice: b.id_invoice, quantity: q, left: Number(b.item_left),
+            currency: cur.find((x) => x.id === one(b.invoice)?.id_currency) ?? base,
+            totalCost: c ? (c.total_cost === null ? Math.round(Number(c.cost) * q) : Number(c.total_cost)) : null,
+            costBase: c ? Number(c.cost_base) : null, expiry: b.expiry_date, createdAt: new Date(b.created_at) };
+        }),
+        movements: moves.map((m) => ({ id: m.id, idBatch: m.id_product_finish, type: m.type, quantity: Math.abs(Number(m.quantity)),
+          note: m.note, isReversal: m.id_reversed_movement !== null, cancelled: reversed.has(m.id), createdAt: new Date(m.created_at) })),
+      };
+    },
+    async produce(requestKey, idProduct, quantity, totalCost, expiry) {
+      await call("receive_stock", { p_request_key: requestKey, p_id_product: idProduct, p_quantity: quantity, p_total_cost: totalCost,
+        p_source: "production", p_id_invoice: null, p_expiry_date: expiry });
+    },
+    async loss(requestKey, kind, idBatch, quantity, note) {
+      await call(FN[kind], { p_request_key: requestKey, p_id_product_finish: idBatch, p_quantity: quantity, p_note: note?.trim() || null });
+    },
+    async cancelMovement(id, note) { await call("cancel_movement", { p_id_product_finish_movement: id, p_note: note?.trim() || null }); },
+    async correct(idBatch, quantity, totalCost, note) {
+      await call("correct_batch", { p_id_product_finish: idBatch, p_quantity: quantity, p_total_cost: totalCost, p_note: note?.trim() || null });
+    },
+    async removeBatch(idBatch) { await call("delete_unused_batch", { p_id_product_finish: idBatch }); },
+  };
+}

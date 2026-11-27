@@ -47,5 +47,6 @@
   "nav.floor": "الصالة",
   "nav.kitchen": "المطبخ",
   "nav.customers": "الزبائن",
-  "nav.suppliers": "الموردون"
+  "nav.suppliers": "الموردون",
+  "nav.inventory": "المخزون"
 }

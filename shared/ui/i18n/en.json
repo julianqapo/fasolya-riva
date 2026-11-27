@@ -47,5 +47,6 @@
   "nav.floor": "Floor",
   "nav.kitchen": "Kitchen",
   "nav.customers": "Customers",
-  "nav.suppliers": "Suppliers"
+  "nav.suppliers": "Suppliers",
+  "nav.inventory": "Inventory"
 }
