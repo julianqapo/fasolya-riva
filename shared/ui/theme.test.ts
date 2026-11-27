@@ -5,15 +5,19 @@ import { resolveTheme, themesCss, TOKEN_NAMES } from "./theme.ts";
 import staff from "../../apps/staff/themes/restaurant/index.ts";
 
 test("a chosen theme is shown, whatever the device says", () => {
-  assert.equal(resolveTheme(staff, "macbook-amber", "light", true).id, "macbook-amber");
+  assert.equal(resolveTheme(staff, "light", "light", true).id, "light");
+  assert.equal(resolveTheme(staff, "dark", "dark", false).id, "dark");
 });
 test('"Automatic" follows the device', () => {
-  assert.equal(resolveTheme(staff, "macbook-amber", "system", false).id, "violet");
-  assert.equal(resolveTheme(staff, null, "system", true).id, "violet-night");
+  assert.equal(resolveTheme(staff, "dark", "system", false).id, "light");
+  assert.equal(resolveTheme(staff, null, "system", true).id, "dark");
 });
 test("a removed or unknown theme falls back to Automatic, never a broken screen", () => {
-  assert.equal(resolveTheme(staff, "sapphire-champagne", "dark", true).id, "violet-night");
-  assert.equal(resolveTheme(staff, "sapphire-champagne", "light", false).id, "violet");
+  assert.equal(resolveTheme(staff, "sapphire-champagne", "dark", true).id, "dark");
+  assert.equal(resolveTheme(staff, "sapphire-champagne", "light", false).id, "light");
+  // the seven themes removed on 2026-11-27 (owner: one look, light and dark): a saved one follows the device
+  for (const gone of ["violet", "violet-night", "stone", "charcoal", "macbook-light", "macbook-space-gray", "macbook-amber"])
+    assert.equal(resolveTheme(staff, gone, "light", true).id, "dark", gone);
 });
 test("the CSS has one rule per theme with every token", () => {
   const css = themesCss(staff);

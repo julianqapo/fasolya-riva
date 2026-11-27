@@ -19,7 +19,7 @@ Tick each line for the page you changed. A line that fails is a bug, not a note.
 - [ ] The repo check passes (`scripts/check-consistency.py`).
 
 ## 2. Themes
-- [ ] Light, Space Gray and Amber: every screen readable, nothing invisible (borders of fields, muted text, pills).
+- [ ] Light and Dark: every screen readable, nothing invisible (borders of fields, muted text, pills).
 - [ ] Automatic: switch the device between light and dark while the app is open; the app follows within a second.
 - [ ] Reload on each theme: no flash of another theme or of white.
 - [ ] Status is never colour alone: every pill has its word and dot; the time ring is backed by the minutes shown.

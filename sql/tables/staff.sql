@@ -44,7 +44,7 @@
 --   -is_deleted  (true = removed from the business. Same: refused from the next action on.)
 --     Type: boolean.
 --   -theme_id   (varchar(60), nullable. The color theme this staff member chose, e.g.
---                'macbook-light' (a file id in apps/staff/themes/, CLAUDE.md section 6). NULL or
+--                'light' (a file id in apps/staff/themes/, CLAUDE.md section 6). NULL or
 --                an id the app does not have = "Automatic".)
 --   -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'. 'system' =
 --                "Automatic": the app's default light theme, or its default dark theme when the

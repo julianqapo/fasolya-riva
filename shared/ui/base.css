@@ -2,8 +2,10 @@
    0.25s theme change (ui-instructions.txt section 1). The colors come from the theme on <html data-theme>, the
    motion tokens from motion.ts (both written into the page before it is first drawn). No raw color here. */
 
+/* The device's own font (owner, 2026-11-27: "Apple-like + Blanc menu"): SF on Apple devices, Segoe on Windows, Roboto on
+   Android, so each feels native and nothing is downloaded; Noto last for Arabic and Syriac letters. */
 html {
-  font-family: var(--font-sans, -apple-system), -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial,
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     "Noto Sans Arabic", "Noto Sans Syriac", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

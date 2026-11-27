@@ -100,7 +100,7 @@ and any business that sells products and manages inventory. The type is stored p
    that list, follow every line of it literally, and before reporting, check each line on the real screen at the
    sizes it names. `shared/ui/design-rules.test.ts` checks what a test can see on every commit; the rest is checked
    by hand, every time. Why: the owner had to repeat the same design rules many times (no page scroll, centred,
-   containers, help in the corner, nothing pops in); a rule an agent skips is a bug like a wrong total.
+   containers, help in one fixed place, nothing pops in); a rule an agent skips is a bug like a wrong total.
 
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
@@ -128,6 +128,11 @@ silently thrown away the owner's real decision.
 They are NOT part of the app: never build, use or copy from them, and never treat them as a
 source of truth. Mention a parked design only when a real need it solves comes up, and then
 ask the owner before using it.
+One exception (owner, 2026-11-27): `parked/apple-design/` is the owner's **design playground**, kept for future design
+work. Every look tried sits on one page (`index.html`, opened through a local server); the look the owner chose,
+**"Apple-like + Blanc menu"**, is the app's design (section 6, The look). New looks the owner asks for are added to that
+page, so they can be switched and compared. Why: the owner decides a look by trying it on all three devices, not from
+a description.
 
 ---
 
@@ -975,18 +980,19 @@ One line each; the full rule with its why is below in this section (and section 
    on the device, animated, and its space always goes to the others: stacked, it folds to its title bar; side by side,
    it folds to a slim strip and the other parts widen (parts side by side sit in a `data-panel-row`, base.css). A tap
    that needs a folded part (opening a product, picking an order) opens it again.
-4. **CLEAR CONTAINERS:** related things sit together in a clear container (card or `Panel`) with a header band and
-   dividing lines; a lone form is centred on the screen; nothing floats loose on the page.
-5. **CLEAR HEADERS:** every page has icon, title, a one-line subtitle; every window has icon, title, where you are,
-   Back when opened from a window, Close, and a footer band for its buttons.
-6. **HELP IN THE CORNER:** the shared `HelpButton` (`?`) is in the screen's top corner at the reading end on every
-   page and size; every button has its help entry.
-7. **DEPTH AND SHADOWS:** every component is a real object: `--elev-1..4` shadows only, with the `1px` hairline;
-   hover rises, press sinks, shadow moves with it; 3D tilt and `perspective`; no gradients, no raw shadows.
+4. **CLEAR CONTAINERS:** related things sit together in a clear container (a `Panel` with its title bar, or a card)
+   split from its neighbours by a hairline; a lone form is centred on the screen; nothing floats loose on the page.
+5. **CLEAR HEADERS:** every page has its slim top bar: title and a one-line subtitle (its icon is in the side menu);
+   every window has icon, title, where you are, Back when opened from a window, Close, and a footer band for its buttons.
+6. **HELP AT THE END OF THE TOP BAR:** the shared `HelpButton` (`?`) is the last thing in the page's top bar, at its
+   reading end, on every page and size; every button has its help entry.
+7. **DEPTH AND SHADOWS:** soft, thin shadows (`--elev-1..4` only, with the `1px` hairline); hover lifts a card a
+   little, press sinks it; no 3D tilt, no gradients, no raw shadows.
 8. **NOTHING POPS IN:** every appear, disappear, grow, shrink or switch animates (`Reveal`, `SmoothHeight`, motion
    tokens; only `transform` and `opacity`); `prefers-reduced-motion` and the in-app setting respected.
-9. **CHOICES EVERYWHERE, REMEMBERED:** theme and language can be changed on every screen, the login included, and are
-   saved in the browser (and on the account once signed in).
+9. **CHOICES EVERYWHERE, REMEMBERED:** theme and language can be changed on every screen (signed in: the user card at
+   the bottom of the side menu, or More on the phone; the login: its own row), saved in the browser (and on the account
+   once signed in).
 10. **TOKENS AND LOGICAL SIDES:** colors and shadows only from tokens; `inline-start/end`, never `left/right`; works
     in LTR and RTL; all text from `i18n/` in en, ar, syr, ku.
 11. **CLEAR ERRORS:** every failure has its own code and a message that says what happened and what to do now.
@@ -994,13 +1000,13 @@ One line each; the full rule with its why is below in this section (and section 
     side (form beside its explanation, list beside its detail), chosen by a container query on the part, never one
     narrow column running off the bottom with empty sides. Example: "Create your business" in a 440px card pushed its
     button off a 1280×800 screen; side by side in 960px it fits with room to spare.
-13. **NO WALLS OF TEXT:** text on a screen is short: one fact per line, with its icon, in its own card with a header
-    band; the advice the person must act on is set apart. A paragraph is never longer than about two lines; the long
+13. **NO WALLS OF TEXT:** text on a screen is short: one fact per line, with its icon, in its own card with a title
+    bar; the advice the person must act on is set apart. A paragraph is never longer than about two lines; the long
     explanation belongs in the page's help. Example: the base-currency reason was one 9-line paragraph; now it is four
     short lines and one highlighted line.
 14. **NOTHING CUT, NOTHING COVERED:** no value or label is cut short ("Choose your currenc…", "rica/Toronto"); a field
     beside another gets short words (a city for a time zone, "Choose…" under a label that already says what); nothing
-    sits under the `?` (top rows leave it room).
+    sits under the `?`.
 15. **MEASURED BEFORE REPORTED, EVERY STATE:** before saying a screen is done, open it and measure every state it has
     (each form step, an error shown, each part open and closed, the longest language), not only the first screen: the
     page's `scrollHeight` equals the window height, the last element's bottom is inside the window, and no part has to
@@ -1017,7 +1023,7 @@ One line each; the full rule with its why is below in this section (and section 
 **REJECTED BEFORE — the owner has already refused each of these; never show one again:** the desktop design squeezed
 onto a phone; a login off to one side instead of centred; things floating loose with no container or dividing line;
 a page that scrolls, or a part cut off at the bottom of the screen; a narrow column with empty sides on a wide screen;
-a wall of text; a cut value or label; the `?` anywhere but the top corner, or covering text; anything that appears,
+a wall of text; a cut value or label; the `?` anywhere but the end of the top bar, or covering text; anything that appears,
 grows or switches at once; a page or window without its header; a phone screen where the button is under the fold.
 
 Checked automatically on every commit (`shared/ui/design-rules.test.ts`): no raw colors or shadows in a style file, no
@@ -1100,25 +1106,37 @@ checked by hand, every time.
   - All text in en, ar, syr, ku; RTL mirrors the steps but never the browser's own icons. The
     guide is checked in all three layouts like any page.
 
-- **The bright look (owner's decision, 2026-11-27, from the design references the owner chose; replaced the MacBook
-  look of 2026-11-26):** bright and friendly: a soft page colour with white rounded cards on it, a solid accent header
-  band on every page (its title in white, the page's strip of sections or filters on it, the parts overlapping its
-  rounded bottom edge), round ring icons, progress rings, pill buttons, filled fields, and on the phone a white tab bar
-  with labels. Plus Jakarta Sans (bundled with the app), `1px` hairline borders and soft real shadows (DEPTH AND SHADOWS,
-  below), no gradients (the references' gradient headers are solid here), no decorative images. The one image allowed
-  is content the user uploads and needs: product photos in the menu; and Fasolya's own logo on the website, login and
-  the app icon. Icons: Lucide, `1.8px` stroke. Full spec: `ui-instructions.txt` sections 1–3.
-  Why: the owner wants the app bright; white cards on a soft colour stay readable and calm for a whole shift.
+- **The look: "Apple-like + Blanc menu" (owner's decision, 2026-11-27, chosen in `parked/apple-design/` over every
+  other look tried; replaced the bright look of 2026-11-27):** Apple's own app style, edge to edge, wasting no space.
+  - The **side menu** (Blanc's): white, a hairline on its edge; at the top the business's initials in an orange square
+    beside its name, its type and city under it; small grey section titles; each page with its icon in a small grey
+    square, the chosen page tinted orange with its icon square in orange; counts as orange pills; the user card at the
+    bottom (who is signed in; tapped, it opens theme, language, Reduce animations and Log out).
+  - Each **page**: a slim top bar (title, one line on what the page is for, the page's own tools such as a filter or
+    search, and the `?` at its end), then its parts **edge to edge**: no outer margin, no gaps, no floating cards;
+    parts side by side are split by a hairline (a list beside its detail column). Content inside a part (dishes,
+    tables, tickets) sits as small white cards on the grey page colour.
+  - Apple's **controls**: segmented switches (a grey strip, the chosen option raised in white), small grey chips, the
+    chosen one orange; buttons with `10px` corners, the main one orange, the others grey with orange text.
+  - **One accent, a premium orange** (`#CC4B0B` light, `#FF7A2E` dark): it only means "press here" or "open now".
+    The highlight (waiting, "wants bill", late) is raspberry, so it never looks like a button.
+  - The **device's own system font** (SF on Apple devices, Segoe on Windows, Roboto on Android), with Noto Sans Arabic
+    and Noto Sans Syriac after it (ui-instructions.txt section 1). Why: it is what makes an app feel native on each
+    device, and it costs nothing to load. (Replaced: Plus Jakarta Sans, bundled.)
+  - Soft thin shadows and `1px` hairlines (DEPTH AND SHADOWS, below), no gradients, no decorative images. The one image
+    allowed is content the user uploads and needs: product photos in the menu; and Fasolya's own logo on the website,
+    login and the app icon. Icons: Lucide, `1.8px` stroke. Full spec: `ui-instructions.txt` sections 1–3.
+  - Why: the owner tried eleven looks on all three devices and chose this one: it uses every pixel (Mono and
+    Apple-like wasted no space where the others did), and it feels like the apps people already know.
 - **THREE APPS, ONE PER SCREEN — strict, non-negotiable, followed literally (owner, 2026-11-26).** Every
   screen of every app is designed three times, as if Fasolya were three apps, each made only for its
   screen: one for the phone, one for the tablet, one for the large screen. Never one design stretched,
   squeezed or stacked to fit; each layout gets its own arrangement, sizes, navigation and placement of
   actions, chosen for how that device is held and used, and must give the best possible experience on it.
   - Every screen has animation, hover effects (on devices with a pointer), smooth transitions on every
-    change, and depth in 3D: things tilt, rise and sit in front of or behind each other with
-    `perspective` and 3D transforms (`rotateX/Y`, `translateZ`, scale) together with their shadows
+    change, and depth: things lift, sink and sit in front of or behind each other with their shadows
     (DEPTH AND SHADOWS, below); never gradients. Phones and tablets, which have no hover, get the same
-    life from touch: press depth, tilt and movement under the finger.
+    life from touch: a press sinks under the finger. (Replaced 2026-11-27: 3D tilt with `perspective`.)
 - **DEPTH AND SHADOWS — strict, non-negotiable, followed literally (owner, 2026-11-26).** Every component is
   built as a real object in 3D: it has a soft, layered shadow that says how high it sits, and the shadow
   moves with it. Every agent designing anything applies this before it starts.
@@ -1126,9 +1144,10 @@ checked by hand, every time.
     `shadow` token, stronger in dark themes): `--elev-1` resting (cards, panels, buttons, tiles), `--elev-2`
     lifted (hover, the selected row, a dragged item), `--elev-3` floating (toasts, menus, tooltips),
     `--elev-4` on top of everything (modals, sheets). Never a raw shadow value in a page.
-  - It moves: on hover (pointer) a card or button rises a little (`translateY(-2px)` or a tilt) and its
-    shadow grows to the next height; pressed (mouse or finger) it sinks back and its shadow shrinks.
-    Shadow and transform change together, with the motion tokens.
+  - It moves: on hover (pointer) a card rises a little (`translateY(-2px)`) and its shadow grows to the next
+    height; pressed (mouse or finger) it sinks back (scale 0.97) and its shadow shrinks. Shadow and transform change
+    together, with the motion tokens. The shadows are soft and thin, as in Apple's apps: a hairline does most of the
+    work. (Replaced 2026-11-27: a tilt on hover.)
   - A shadow is always paired with the `1px` hairline border, so edges stay sharp in every theme; never a
     coloured glow (except the focus ring), never on text, never a gradient.
   - Why: depth tells a person at a glance what is on top and what can be pressed; flat cards with no
@@ -1160,9 +1179,10 @@ checked by hand, every time.
     menu the whole screen.
 - **CLEAR HEADERS — strict, non-negotiable, followed literally (owner, 2026-11-26).** Nothing on screen may
   leave a user wondering what they are looking at, where they are, or how to go back. Every page and every window
-  has a clear header band, set apart from its content by tone and a line:
-  - a page: its icon (the same as in the menu), its title, and one short line saying what the page is for, then
-    its help button; on the phone the top bar shows the title with that line under it;
+  has a clear header, set apart from its content by a line:
+  - a page: its slim top bar: its title, one short line saying what the page is for, its own tools, and its help
+    button at the end; the page's icon is the one lit in the side menu (owner, 2026-11-27: no coloured band); on the
+    phone, the large title with that line under it, and Back above it when the page was opened from another;
   - a window (modal or sheet): an icon for what kind of window it is (help, a warning, an order…), with a red one
     when it leads to something that cannot be undone, its title, one line saying where you are (the page, or the
     window it was opened from), Back when it was opened from another window, and Close; its buttons sit in a
@@ -1173,13 +1193,14 @@ checked by hand, every time.
   - Why: a title alone in plain text does not look like a header. Example: a waiter taps "?" and then "Approve"; a
     window titled only "Approve" opens, and they cannot tell whether they approved something or are reading help.
 - The three layouts:
-  - **Desktop:** a white side menu with rounded outer corners (monogram badge, navigation, the Appearance card) and
-    the page: its header band, then its parts as white cards; dense tables, hover states, keyboard shortcuts.
+  - **Desktop:** the white side menu (the business's initials, navigation, the user card) and the page: its top
+    bar, then its parts edge to edge (a list or grid, and a detail column on the right split by a hairline); dense
+    tables, hover states, keyboard shortcuts.
   - **Tablet:** the same; in portrait the side menu narrows to a rail of icons with their names under them;
     list + detail split view, touch-first.
-  - **Phone:** the header band at the top (monogram, title, what the page is for), one column, full-screen sheets,
-    the page's main actions in a bar at the bottom, then a white tab bar with the first four pages and More (the
-    rest, the Appearance card and Log out), touch targets at least 48px.
+  - **Phone:** the large title at the top (Back above it when opened from another page), one column, full-screen
+    sheets, the page's main action in a floating bar above a frosted tab bar with the first four pages and More (the
+    rest, theme, language and Log out); the chosen tab sits on an orange pill; touch targets at least 48px.
 - The breakpoints live in one place (`useLayoutClass()` in `shared/ui/`). `page.tsx` picks the
   view file. View files contain no breakpoint checks.
 - Every page must work on any screen size with no overflow, no clipped text, no horizontal
@@ -1221,14 +1242,14 @@ checked by hand, every time.
     theme. The staff app has one folder per business type inside it (`apps/staff/themes/restaurant/`,
     later `hotel/`, `clinic/`, `retailer/`), named exactly like `business_type.name`, and
     `apps/staff/themes/index.ts` lists them; a business sees only its own type's themes. Example theme
-    file, `apps/staff/themes/restaurant/macbook-light.ts`:
+    file, `apps/staff/themes/restaurant/light.ts`:
     ```ts
-    // MacBook Light: macOS daylight; the default theme.
+    // Light: the restaurant's light theme and its default.
     export default {
-      id: "macbook-light",
-      name: { en: "MacBook Light", ar: "…", syr: "…", ku: "…" },
+      id: "light",
+      name: { en: "Light", ar: "…", syr: "…", ku: "…" },
       scheme: "light",                       // light or dark: what "Automatic" picks from
-      tokens: { "bg-canvas": "#F5F5F7", "bg-card": "#FFFFFF", "text-primary": "#1D1D1F", /* every token */ },
+      tokens: { "bg-canvas": "#F2F2F7", "bg-card": "#FFFFFF", "text-primary": "#1D1D1F", /* every token */ },
     } satisfies Theme;
     ```
   - Each theme folder's `index.ts` lists its themes and names its default light theme and its default
@@ -1242,17 +1263,17 @@ checked by hand, every time.
     anyone sees a broken screen.
   - A build check (`npm run check`, also run before every commit) computes the contrast of every
     theme's text pairs and input borders, and fails if any is below WCAG AA (4.5:1 for text, 3:1 for input borders). Why: a new theme can
-    never make text unreadable. Example: Amber's orange button with white text measured 2.4:1,
-    so Amber uses dark text on it.
+    never make text unreadable. Example: white text on the bright orange #F26B1D measured 3.0:1, so
+    Light uses the deeper #CC4B0B (4.8:1) and Dark puts near-black text on its orange.
   - The chosen theme's colors are written as CSS variables on the page (`data-theme`) before it is
     first drawn, so there is no flash of the wrong colors. Switching theme only changes those
     variables, with a 0.25s color transition.
-  - The restaurant's themes (built first): **Violet** (the default) and **Violet Night** (the default dark theme), the
-    owner's choice of 2026-11-27 ("I want the app to be bright": white cards on soft lavender, violet, an orange
-    highlight), then **Stone** and **Charcoal** (warm stone, ink, terracotta), **MacBook Light**, **MacBook Space Gray**
-    and **MacBook Amber**, still offered (`ui-instructions.txt` section 1 has their exact values and checked contrast).
-    Each other type gets its own when it is built. (Replaced: MacBook Light and Space Gray were the defaults.)
-  - **Each user chooses their own theme, or "Automatic"**, in the Appearance card. Staff and owners:
+  - The restaurant's themes: one look in two themes, **Light** (the default) and **Dark** (the default dark), the
+    owner's choice of 2026-11-27 ("Apple-like + Blanc menu"; `ui-instructions.txt` section 1 has their exact values and
+    checked contrast). Each other type gets its own when it is built. (Replaced 2026-11-27, owner: Violet, Violet Night,
+    Stone, Charcoal, MacBook Light, MacBook Space Gray and MacBook Amber; anyone who had chosen one gets "Automatic".)
+  - **Each user chooses Light, Dark or "Automatic"** from the user card at the bottom of the side menu (More on the
+    phone; on the login, its own row). Staff and owners:
     saved on their `Staff` row; customers: on their `Customer` row (`theme_id`, `color_mode`).
     A chosen theme saves its id with `color_mode` 'light' or 'dark' (its scheme); "Automatic" saves
     `color_mode` 'system' and follows the device: the app's default light theme by day, its default
@@ -1278,11 +1299,12 @@ checked by hand, every time.
 
 Goal: anyone can understand any page in a few seconds, with no training.
 
-- **HELP IN THE CORNER — strict (owner, 2026-11-27).** Every page has its `?` (shared `HelpButton`) in exactly the
-  same place on every page and every size: the top corner at the reading end of the screen (top right in English, top
-  left in Arabic, Syriac and Kurdish), fixed, so it stays there when the page scrolls. The button's own style puts it
-  there, so no page can move it; headers and top bars leave room for it. Why: help that moves from page to page has to
-  be searched for, and a person who needs help is exactly the one who will not find it.
+- **HELP AT THE END OF THE TOP BAR — strict (owner, 2026-11-27).** Every page has its `?` (shared `HelpButton`) in
+  exactly the same place on every page and every size: the last thing in the page's top bar, at its reading end (right
+  in English, left in Arabic, Syriac and Kurdish); on the phone, at the end of the row above the large title. The shared
+  `AppShell` puts it there, so no page can move it. Why: help that moves from page to page has to be searched for, and
+  a person who needs help is exactly the one who will not find it. (Replaced 2026-11-27: fixed in the screen's top
+  corner, floating over the page; the new look has a top bar for it.)
 - **ONLY WHAT MATTERS — strict (owner, 2026-11-27).** Clicking it makes the icon rotate, then opens a help modal that
   never overwhelms: what this page is for in one line, how to use it in at most 3 steps, at most 2 things good to know
   (a limit, what cannot be undone), and **every button on the page** folded behind one row ("Buttons on this page")
@@ -1447,7 +1469,7 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Services used only through interfaces + `useServices()`.
 - [ ] Desktop, tablet and phone views all updated and checked; LTR and RTL both work. Each is designed
       for its own device (THREE APPS, ONE PER SCREEN), with animation, hover, smooth transitions and 3D depth.
-- [ ] Every page, window and part has its clear header: icon, title, what it is or where you are, Back for a
+- [ ] Every page, window and part has its clear header: title, what it is or where you are (a window also its icon), Back for a
       window opened from a window (CLEAR HEADERS).
 - [ ] On every size (phone included) the page fits the screen with no page scroll; each part scrolls inside itself, and
       every part that can collapse does (FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).

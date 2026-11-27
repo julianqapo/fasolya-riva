@@ -12,9 +12,11 @@ removed without touching a page (CLAUDE.md section 6, Themes; ui-instructions.tx
 - In the **staff app, each business type has its own folder** (`apps/staff/themes/restaurant/`, later `hotel/`,
   `clinic/`, `retailer/`), named exactly like `business_type.name`; `apps/staff/themes/index.ts` lists them, and a
   business sees only its own type's themes. Why: each type's app looks completely different (owner, 2026-11-26).
-  Today the restaurant has `violet` (default) and `violet-night` (default dark), the owner's bright choice of
-  2026-11-27, then `stone`, `charcoal`, `macbook-light`, `macbook-space-gray` and `macbook-amber`. The
-  customer app and the website get their own `themes/` folder when they are built.
+  Today the restaurant has one look in two themes: `light` (default) and `dark` (default dark), the owner's choice of
+  2026-11-27 ("Apple-like + Blanc menu", from `parked/apple-design/`). Why only one look: the owner chose it over every
+  other look tried. (Replaced: `violet`, `violet-night`, `stone`, `charcoal`, `macbook-light`, `macbook-space-gray`
+  and `macbook-amber`; anyone who had chosen one gets "Automatic".) The customer app and the website get their own
+  `themes/` folder when they are built.
 - **Add a theme:** copy a theme file, give it a new id (= its file name), change the colors, add one line to
   `index.ts`. **Remove one:** delete its file and its line. Anyone who had chosen it gets "Automatic".
 - **Which theme is shown** (`resolveTheme`): the user's saved `theme_id` and `color_mode` (Staff or Customer row).
@@ -29,8 +31,8 @@ removed without touching a page (CLAUDE.md section 6, Themes; ui-instructions.tx
   every input border 3:1 on canvas, surface and card (and each accent's text on its own tint, button text on its
   button); every token is a 6-digit color; ids are unique; every theme file is listed; the defaults have the right
   scheme; every theme has its name in en, ar, syr and ku.
-  Why: a new theme can never make text unreadable. Example: Amber's orange button with white text measured 2.4:1,
-  so the check would refuse it; Amber uses dark text there.
+  Why: a new theme can never make text unreadable. Example: white text on the bright orange #F26B1D measured 3.0:1,
+  so the check would refuse it; Light uses the deeper #CC4B0B (4.8:1) and Dark puts near-black text on its orange.
 - `shared/ui/theme.test.ts`: a chosen theme wins, "Automatic" follows the device, an unknown id falls back, the CSS
   has every token of every theme.
 

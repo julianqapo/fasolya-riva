@@ -6,8 +6,8 @@ import { initials } from "./monogram.ts";
 import restaurant from "../../apps/staff/themes/restaurant/index.ts";
 
 test("a theme saves its id and scheme; Automatic saves no theme and 'system'", () => {
-  assert.deepEqual(savedFields(restaurant, "macbook-amber"), { theme_id: "macbook-amber", color_mode: "light" });
-  assert.deepEqual(savedFields(restaurant, "macbook-space-gray"), { theme_id: "macbook-space-gray", color_mode: "dark" });
+  assert.deepEqual(savedFields(restaurant, "light"), { theme_id: "light", color_mode: "light" });
+  assert.deepEqual(savedFields(restaurant, "dark"), { theme_id: "dark", color_mode: "dark" });
   assert.deepEqual(savedFields(restaurant, "automatic"), { theme_id: null, color_mode: "system" });
   assert.deepEqual(savedFields(restaurant, "gone-theme"), { theme_id: null, color_mode: "system" });
 });

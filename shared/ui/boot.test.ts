@@ -19,16 +19,18 @@ function boot(stored: Record<string, string>, deviceDark: boolean) {
 }
 
 test("nothing remembered: Automatic and Arabic, right to left", () => {
-  assert.deepEqual(boot({}, false), { theme: "violet", lang: "ar", dir: "rtl" });
-  assert.equal(boot({}, true).theme, "violet-night");
+  assert.deepEqual(boot({}, false), { theme: "light", lang: "ar", dir: "rtl" });
+  assert.equal(boot({}, true).theme, "dark");
 });
 test("the remembered theme and language are drawn first", () => {
-  assert.deepEqual(boot({ [STORAGE.appearance]: '{"theme":"macbook-amber"}', [STORAGE.language]: "en" }, true),
-    { theme: "macbook-amber", lang: "en", dir: "ltr" });
+  assert.deepEqual(boot({ [STORAGE.appearance]: '{"theme":"light"}', [STORAGE.language]: "en" }, true),
+    { theme: "light", lang: "en", dir: "ltr" });
 });
 test("a removed theme, a broken memory or an unknown language fall back safely", () => {
-  assert.equal(boot({ [STORAGE.appearance]: '{"theme":"sapphire-champagne"}' }, false).theme, "violet");
-  assert.equal(boot({ [STORAGE.appearance]: "{broken" }, false).theme, "violet");
+  assert.equal(boot({ [STORAGE.appearance]: '{"theme":"sapphire-champagne"}' }, false).theme, "light");
+  // a theme removed on 2026-11-27 (the old Violet) is drawn as Automatic, never as a broken screen
+  assert.equal(boot({ [STORAGE.appearance]: '{"theme":"violet"}' }, true).theme, "dark");
+  assert.equal(boot({ [STORAGE.appearance]: "{broken" }, false).theme, "light");
   assert.equal(boot({ [STORAGE.language]: "fr" }, false).lang, "ar");
 });
 test("the device's Reduce animations switch is drawn first too", () => {
