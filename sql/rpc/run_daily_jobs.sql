@@ -6,32 +6,55 @@
 --            yesterday (its own time zone): the full recount (FULL RECOUNT RULE, in RUN ORDER: batches, products,
 --            bills, invoices, supplier summaries, customer debts, drawers), each fix in its own transaction, then the
 --            missing monthly snapshots, then last_day = yesterday. Then old request keys and old wrong-login rows
---            (LOGIN TRY LIMIT RULE) are deleted. A run that fails
---            keeps last_day and is tried again next hour.
+--            (LOGIN TRY LIMIT RULE) are deleted. ONE FAILURE STAYS ONE (0127): a step that fails for one business
+--            (a fix, a find, the snapshot) is undone, logged as a critical 'cron_job' row for that business, and the
+--            job goes on with that business's other fixes and then the next business; a business with a failure keeps
+--            last_day and gets no snapshot, so it is tried again next hour. On the local server a business that is
+--            switching to cloud or was replaced is skipped (its writes are refused, SYNC BARRIER); the cloud runs it
+--            once the switch ends.
+--            Why: the businesses run one after another in one job; without this, one error at Riva stopped the job,
+--            and Adam's café after her got no recount, no snapshot and no cleanup, every hour, with nothing logged.
 -- INPUTS:    none
 -- OUTPUT:    none
--- TABLES:    daily_job_run (insert, lock, update), and those of fn_reconcile_find / fn_reconcile_fix /
---            make_monthly_snapshots / cleanup_request_keys / cleanup_login_attempts
+-- TABLES:    daily_job_run (insert, lock, update), business_sync (read, local), system_error_log (through
+--            log_system_error), and those of fn_reconcile_find / fn_reconcile_fix / make_monthly_snapshots /
+--            cleanup_request_keys / cleanup_login_attempts
 -- LOCKS:     the business's daily_job_run row FOR UPDATE SKIP LOCKED (a second runner skips the business); each fix
 --            takes the business lock and its row lock in its own short transaction
 -- CHECKS:    none
 -- CALLED BY: pg_cron every hour (cloud, as the database owner); the local server's job runner every hour.
 -- ACCESS:    a PROCEDURE with COMMIT between steps, so it is not SECURITY DEFINER; run by the database owner or
---            fasolya_local_server, never granted to logins. The job runner logs a failed run (error_source 'cron_job').
--- ERRORS:    none of its own.
+--            fasolya_local_server, never granted to logins. It logs its own failures (error_source 'cron_job').
+-- ERRORS:    none of its own; it raises nothing, every failure is logged instead.
 
 CREATE PROCEDURE public.run_daily_jobs()
 LANGUAGE plpgsql
 AS $$
-DECLARE b record; v_last date; v_yesterday date; k text; r record;
+DECLARE b record; v_last date; v_yesterday date; k text; v_id bigint; v_ids bigint[]; v_ok boolean; v_step text; v_d text;
 BEGIN
   FOR b IN SELECT id FROM public.business
             WHERE closed_at IS NULL
               AND (CASE pg_catalog.current_setting('app.origin', true) WHEN 'local' THEN sync_type = 'hybrid' ELSE sync_type = 'cloud' END)
+              -- local: a business switching to cloud or replaced takes no writes (SYNC BARRIER); skipped, not failed
+              AND (pg_catalog.current_setting('app.origin', true) IS DISTINCT FROM 'local'
+                   OR NOT EXISTS (SELECT 1 FROM public.business_sync s
+                                   WHERE s.id_business = business.id AND (s.is_lockdown_mode OR s.is_replaced)))
             ORDER BY id LOOP
-    v_yesterday := public.fn_business_today(b.id) - 1;
-    INSERT INTO public.daily_job_run (id_business, last_day) VALUES (b.id, v_yesterday - 1) ON CONFLICT (id_business) DO NOTHING;
+    v_ok := true;
+    v_step := 'start';
+    -- ONE FAILURE STAYS ONE: each step has its own handler, and every COMMIT sits outside them (a COMMIT inside a
+    -- block with a handler is not allowed)
+    BEGIN
+      v_yesterday := public.fn_business_today(b.id) - 1;
+      INSERT INTO public.daily_job_run (id_business, last_day) VALUES (b.id, v_yesterday - 1) ON CONFLICT (id_business) DO NOTHING;
+    EXCEPTION WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_d = PG_EXCEPTION_DETAIL;
+      PERFORM public.log_system_error(b.id, 'cron_job', COALESCE(CASE WHEN v_d LIKE '{%' THEN v_d::jsonb ->> 'code' END, SQLSTATE),
+        SQLERRM, pg_catalog.jsonb_build_object('step', v_step), 'critical');
+      v_ok := false;
+    END;
     COMMIT;
+    IF NOT v_ok THEN CONTINUE; END IF;
     SELECT last_day INTO v_last FROM public.daily_job_run WHERE id_business = b.id FOR UPDATE SKIP LOCKED;
     IF v_last IS NULL OR v_last >= v_yesterday THEN
       COMMIT;
@@ -39,17 +62,51 @@ BEGIN
     END IF;
     -- FULL RECOUNT RULE, in RUN ORDER; each fix commits on its own (RECOUNT UNDER LOCK RULE)
     FOREACH k IN ARRAY ARRAY['batch', 'product', 'bill', 'invoice', 'supplier_summary', 'customer', 'summary'] LOOP
-      FOR r IN SELECT id FROM public.fn_reconcile_find(b.id, k) LOOP
-        PERFORM public.fn_reconcile_fix(b.id, k, r.id);
+      v_ids := NULL;
+      BEGIN
+        v_step := 'find ' || k;
+        SELECT pg_catalog.array_agg(id) INTO v_ids FROM public.fn_reconcile_find(b.id, k);
+      EXCEPTION WHEN OTHERS THEN
+        GET STACKED DIAGNOSTICS v_d = PG_EXCEPTION_DETAIL;
+        PERFORM public.log_system_error(b.id, 'cron_job', COALESCE(CASE WHEN v_d LIKE '{%' THEN v_d::jsonb ->> 'code' END, SQLSTATE),
+          SQLERRM, pg_catalog.jsonb_build_object('step', v_step), 'critical');
+        v_ok := false;
+      END;
+      FOREACH v_id IN ARRAY COALESCE(v_ids, '{}') LOOP
+        BEGIN
+          v_step := 'fix ' || k;
+          PERFORM public.fn_reconcile_fix(b.id, k, v_id);
+        EXCEPTION WHEN OTHERS THEN
+          GET STACKED DIAGNOSTICS v_d = PG_EXCEPTION_DETAIL;
+          PERFORM public.log_system_error(b.id, 'cron_job', COALESCE(CASE WHEN v_d LIKE '{%' THEN v_d::jsonb ->> 'code' END, SQLSTATE),
+            SQLERRM, pg_catalog.jsonb_build_object('step', v_step), 'critical', k, v_id);
+          v_ok := false;
+        END;
         COMMIT;
       END LOOP;
     END LOOP;
-    PERFORM public.make_monthly_snapshots(b.id);
-    UPDATE public.daily_job_run SET last_day = v_yesterday, updated_at = pg_catalog.now() WHERE id_business = b.id;
+    -- a business with a failed fix gets no snapshot (it would freeze a wrong total) and keeps last_day: retried next hour
+    IF v_ok THEN
+      BEGIN
+        v_step := 'snapshot';
+        PERFORM public.make_monthly_snapshots(b.id);
+        UPDATE public.daily_job_run SET last_day = v_yesterday, updated_at = pg_catalog.now() WHERE id_business = b.id;
+      EXCEPTION WHEN OTHERS THEN
+        GET STACKED DIAGNOSTICS v_d = PG_EXCEPTION_DETAIL;
+        PERFORM public.log_system_error(b.id, 'cron_job', COALESCE(CASE WHEN v_d LIKE '{%' THEN v_d::jsonb ->> 'code' END, SQLSTATE),
+          SQLERRM, pg_catalog.jsonb_build_object('step', v_step), 'critical');
+      END;
+    END IF;
     COMMIT;
   END LOOP;
-  PERFORM public.cleanup_request_keys();
-  PERFORM public.cleanup_login_attempts();
+  BEGIN
+    PERFORM public.cleanup_request_keys();
+    PERFORM public.cleanup_login_attempts();
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_d = PG_EXCEPTION_DETAIL;
+    PERFORM public.log_system_error(0, 'cron_job', COALESCE(CASE WHEN v_d LIKE '{%' THEN v_d::jsonb ->> 'code' END, SQLSTATE),
+      SQLERRM, pg_catalog.jsonb_build_object('step', 'cleanup'), 'critical');
+  END;
   COMMIT;
 END
 $$;

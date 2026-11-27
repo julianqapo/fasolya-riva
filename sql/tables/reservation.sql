@@ -90,6 +90,15 @@
 --     (JOIN CODE RULE, a feature, do not re-open as an issue).
 --     It syncs like every other Reservation column. It has a DEFAULT, so it follows
 --     the "new synced column is nullable or has a DEFAULT" rule.
+--   -bill_requested_at (nullable. When someone asked for the bill: the waiter (set_bill_request) or a customer seated at
+--     it in the app (ask_for_bill, cloud). NULL = nobody asked. Cleared by trg_reservation_clear_bill_request as soon as
+--     the bill is paid in full or closed. The Floor shows such a table as "Wants bill" (owner, 2026-11-27).
+--     Why: a waiter sees at a glance which table is waiting to pay. Example: table 3 asks for the bill; the Floor shows
+--     it "Wants bill" in raspberry until the cashier takes the money.
+--     Hybrid: the customer's request is saved on the cloud copy only (SYNC LOCK GUARD exception for this one field); the
+--     shop's own copy wins on the next sync (owner's decision, 2026-11-27; pending-issues.md: the local server must copy
+--     it down). Nullable, so it follows the "new synced column is nullable or has a DEFAULT" rule.)
+--     Type: timestamptz.
 --   -created_at
 --     Type: timestamptz.
 --   -updated_at (check when was the last order but not as reliable as checking the actual order)
@@ -109,7 +118,10 @@
 --                                      → triggers/fn_reservation_discharge_joins.sql
 --   trg_reservation_place_available  BEFORE INSERT OR UPDATE OF id_place → triggers/fn_reservation_place_available.sql:
 --                                      an open bill only on an available place (DATABASE IS THE GATE RULE, 0068)
--- FUNCTIONS:     rpc/open_bill.sql, rpc/open_booking_bill.sql, rpc/mark_booking_arrived.sql,
+--   trg_reservation_clear_bill_request BEFORE UPDATE → triggers/fn_reservation_clear_bill_request.sql: bill_requested_at
+--                                      back to NULL once the bill is paid in full or closed (0125), sync pushes included
+-- FUNCTIONS:     rpc/open_bill.sql, rpc/open_booking_bill.sql, rpc/mark_booking_arrived.sql, rpc/set_bill_request.sql,
+--                rpc/ask_for_bill.sql (cloud), rpc/move_bill.sql (id_place, 0125),
 --                rpc/close_bill.sql, rpc/approve_online_order.sql, the corrections, rpc/get_my_bill.sql,
 --                rpc/read_costs.sql (reads profit, final_profit)
 -- RULES:
@@ -179,6 +191,7 @@ CREATE TABLE public.reservation (
   is_discharged boolean     NOT NULL DEFAULT false,
   discharged_at timestamptz NULL,
   join_token    uuid        NOT NULL DEFAULT gen_random_uuid(),
+  bill_requested_at timestamptz NULL,
   created_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT reservation_pkey PRIMARY KEY (id_business, id),
@@ -196,3 +209,6 @@ CREATE UNIQUE INDEX reservation_open_place_idx ON public.reservation (id_busines
 CREATE UNIQUE INDEX reservation_booking_idx ON public.reservation (id_business, id_booking)
   WHERE id_booking IS NOT NULL;
 CREATE INDEX reservation_created_idx ON public.reservation (id_business, created_at);
+
+-- bill_requested_at: readable by logins like the bill's other columns (0125; a column grant does not cover new columns)
+GRANT SELECT (bill_requested_at) ON public.reservation TO authenticated;

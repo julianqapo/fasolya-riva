@@ -74,3 +74,9 @@
 .search { width: 160px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 7px;
   background: var(--bg-canvas); color: var(--text-muted); }
 .searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
+/* "Wants bill" in raspberry, so it never looks like a button (ui-instructions.txt section 1); reserved in grey, as no
+   colour token is left for it */
+.bill .state, .state.bill { color: var(--accent-highlight-text); } .bill .dot, .state.bill .dot { background: var(--accent-highlight); }
+.reserved .state, .state.reserved { color: var(--text-secondary); } .reserved .dot, .state.reserved .dot { background: var(--text-secondary); }
+/* the Move window: the free tables as small tiles */
+.moveGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }

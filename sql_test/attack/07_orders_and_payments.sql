@@ -86,6 +86,7 @@ SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.remove_discount(5000, NU
 -- takes a bill or an order line must be on one of these two lists, so a NEW function cannot be added without someone
 -- deciding whether it may touch a closed bill and adding its closed-bill test above (I06, I07).
 --   refuses a closed bill: send_order, set_line_done, cancel_order_line, set_discount, remove_discount, record_payment, close_bill,
+--     set_bill_request, move_bill (0125, tested in 26_bill_request_and_move: W10, M08),
 --     approve_online_order (the local server's; through fn_place_order_line, tested in 10_modes_and_consistency / 50_cloud_customers)
 --   allowed on a closed bill (CLOSED BILL BALANCE RULE corrections, debts, reads): refund_bill, return_items, write_off_debt,
 --     record_debt_payment, join_reservation (refuses with NOT_FOUND), read_bill_joins (read only),
@@ -94,7 +95,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace
               AND p.proargnames && ARRAY['p_id_reservation', 'p_id_reservation_order']
               AND (has_function_privilege('authenticated', p.oid, 'EXECUTE') OR has_function_privilege('fasolya_local_server', p.oid, 'EXECUTE'))
-              AND p.proname <> ALL (ARRAY['send_order', 'set_line_done', 'cancel_order_line', 'set_discount', 'remove_discount',
+              AND p.proname <> ALL (ARRAY['send_order', 'set_line_done', 'cancel_order_line', 'set_discount', 'remove_discount', 'set_bill_request', 'move_bill',
                                           'record_payment', 'close_bill', 'approve_online_order', 'refund_bill', 'return_items', 'write_off_debt',
                                           'record_debt_payment', 'join_reservation', 'read_bill_joins',
                                           'fn_rls_customer_order_current'])),

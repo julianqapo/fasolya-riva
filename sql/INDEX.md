@@ -343,6 +343,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [request_email_change](rpc/request_email_change.sql) — the owner asks to change the business's login email (password again; 1 hour)
 - [confirm_email_change](rpc/confirm_email_change.sql) — with a login proven for the new email, changes business.email; old logins are refused
 - [set_line_done](rpc/set_line_done.sql) — the kitchen marks a line ready (or not yet), only on an open bill
+- [set_bill_request](rpc/set_bill_request.sql) — the waiter marks a table "Wants bill" or takes the mark off, only on an open bill (bill_requested_at)
+- [move_bill](rpc/move_bill.sql) — a table's open bill moves to another free, available table, with everything on it
 - [fn_money_back](rpc/fn_money_back.sql) — mONEY BACK (CORRECTIONS): gives back p_amount of a bill in the base currency, in this order, each step taking the smallest of what is still to go back and its own limit: 1
 - [write_off_debt](rpc/write_off_debt.sql) — [K] forgives all or part of a customer's debt on one bill (a customer who will never pay): a 'debt_write_off' row in the base currency
 - [refund_bill](rpc/refund_bill.sql) — [K] money back on a closed bill with no item coming back (a complaint): raises the bill's discount by the amount (a percent discount is first turned into the amount it took off), then gives the same amount back as MONEY BACK says
@@ -363,6 +365,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [remove_location](rpc/remove_location.sql) — (cloud) the customer removes a saved address (hard delete on the SOFT-DELETE RULE's list; orders keep their own copy)
 - [join_reservation](rpc/join_reservation.sql) — (cloud) a customer joins a bill by scanning its QR code (HOW A CUSTOMER JOINS A BILL); locks the customer's own row first, so one account is seated in one place only (ONE PLACE RULE)
 - [leave_table](rpc/leave_table.sql) — (cloud) the customer taps "Leave table": ends their own open join at this business (chats deleted, open wish expired)
+- [ask_for_bill](rpc/ask_for_bill.sql) — (cloud) a customer seated at a table asks for the bill; for a hybrid business saved on the cloud copy only (SYNC LOCK GUARD exception)
 - [checkout_order](rpc/checkout_order.sql) — (cloud) a customer places an order (CHECKOUT RULE): every line of the checkout in one call, sharing one order_group the function makes
 - [cancel_pending_order](rpc/cancel_pending_order.sql) — (cloud) the customer cancels their order while it still waits for staff: every line of that checkout together, in one statement
 - [create_gift_wish](rpc/create_gift_wish.sql) — (cloud) a seated customer wishes for one item others here can gift (GIFT WISH RULE, restaurants only): one open wish at a time, and not when a gift was already received here this month (business time zone)
@@ -413,7 +416,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_check_password](rpc/fn_check_password.sql) — refuses a weak new password: 8+ characters, a letter in any language, a number, a special character (STAFF PASSWORD RULE)
 - [fn_staff_token_stale](rpc/fn_staff_token_stale.sql) — a POS token from before the last login change, or without a 12-hour lifetime, is refused (STAFF TOKEN RULE)
 - [fn_owner_reauth](rpc/fn_owner_reauth.sql) — (cloud) the owner's email login made in the last 10 minutes, with the password or an email code, for the actions that cannot be undone (OWNER REAUTH RULE)
-- [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business (MISSED NIGHT RULE)
+- [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business; one business's failure is logged and the job goes on (MISSED NIGHT RULE)
 - [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order); refused while the business has no paid time (SUBSCRIPTION RULE)
 - [get_sync_position](rpc/get_sync_position.sql) — (cloud) the active local server reads the highest queue row the cloud has applied (SYNC POSITION RULE)
 - [requeue_after_cloud_restore](rpc/requeue_after_cloud_restore.sql) — (local) after a cloud restore, sends again the sent rows the cloud lost; refuses when they were already deleted here (SYNC POSITION RULE)
@@ -489,6 +492,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_menu_guard](triggers/fn_menu_guard.sql) — a section has a name and is removed only when it holds no active product (NAME FILLED RULE, SECTION EMPTY RULE)
 - [fn_product_menu_guard](triggers/fn_product_menu_guard.sql) — a product has a name and is never put in a removed section (NAME FILLED RULE, SECTION EMPTY RULE)
 - [fn_reservation_place_available](triggers/fn_reservation_place_available.sql) — an open bill only on an available place (DATABASE IS THE GATE RULE)
+- [fn_reservation_clear_bill_request](triggers/fn_reservation_clear_bill_request.sql) — "Wants bill" ends by itself once the bill is paid in full or closed
 - [fn_place_guard_open_bill](triggers/fn_place_guard_open_bill.sql) — a place with an open bill is not closed or removed (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_available](triggers/fn_reservation_order_pending_available.sql) — (cloud) a new app order only for an open business and a product the menu shows (0085)
 - [fn_reservation_order_pending_guard](triggers/fn_reservation_order_pending_guard.sql) — (cloud) an app order's final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE)
@@ -653,3 +657,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0122_register_business_on_localhost](migrations/0122_register_business_on_localhost.sql) — cloud: sign-up also takes the business type from http://<type>.localhost, so the email-code sign-up can be tried on a developer's computer
 - [0123_menu_section_and_name_guards](migrations/0123_menu_section_and_name_guards.sql) — both: names filled in one language and sections removed only when empty, held by the tables and checked first by the functions
 - [0124_list_stock](migrations/0124_list_stock.sql) — both: list_stock, the Inventory table sorted, counted and paged in the database (TABLE READ RULE)
+- [0125_bill_request_and_move](migrations/0125_bill_request_and_move.sql) — both: reservation.bill_requested_at, set_bill_request, the clear trigger, move_bill, and the SYNC LOCK GUARD exception for that one field
+- [0126_ask_for_bill](migrations/0126_ask_for_bill.sql) — cloud: ask_for_bill, the customer's "Wants bill"
+- [0127_nightly_job_one_failure_stays_one](migrations/0127_nightly_job_one_failure_stays_one.sql) — both: run_daily_jobs logs one business's failure and goes on with the next (MISSED NIGHT RULE)

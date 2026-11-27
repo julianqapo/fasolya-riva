@@ -20,3 +20,41 @@ SELECT test.eq((SELECT last_day FROM public.daily_job_run WHERE id_business = 1)
 SELECT count(*) AS fixes FROM public.system_error_log WHERE id_business = 1 AND error_code = 'CACHE_CORRECTED' \gset
 CALL public.run_daily_jobs();   -- a second run the same day does nothing
 SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE id_business = 1 AND error_code = 'CACHE_CORRECTED'), :fixes::bigint, 'second run the same day fixes nothing');
+
+-- ONE FAILURE STAYS ONE (0127): a fix that fails for business 1 is undone and logged, and business 2 after it is still
+-- checked. Before 0127 the error ended the whole job: business 2 was never reached and nothing was logged.
+UPDATE public.daily_job_run SET last_day = public.fn_business_today(id_business) - 2;   -- a new night for both
+SET session_replication_role = replica;
+UPDATE public.product SET item_left = 888 WHERE id = 1000 AND id_business IN (1, 2);
+SET session_replication_role = origin;
+CREATE FUNCTION test.fail_business_1() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.id_business = 1 THEN PERFORM public.fn_raise('INVALID_VALUE', 'test: this fix fails', 'product', NEW.id); END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER zz_test_fail_business_1 BEFORE UPDATE ON public.product FOR EACH ROW EXECUTE FUNCTION test.fail_business_1();
+CALL public.run_daily_jobs();   -- must not raise
+SELECT test.eq((SELECT count(*) FROM public.fn_reconcile_find(2, 'product')), 0::bigint, 'business 2 still fixed after business 1 failed');
+SELECT test.eq((SELECT last_day FROM public.daily_job_run WHERE id_business = 2), public.fn_business_today(2) - 1, 'business 2 checked up to yesterday');
+SELECT test.eq((SELECT last_day FROM public.daily_job_run WHERE id_business = 1), public.fn_business_today(1) - 2, 'business 1 keeps its day, tried again next hour');
+SELECT test.eq((SELECT item_left FROM public.product WHERE id_business = 1 AND id = 1000), 888::numeric, 'the failed fix saved nothing');
+SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE id_business = 1 AND error_source = 'cron_job'
+  AND error_code = 'INVALID_VALUE' AND severity = 'critical' AND table_name = 'product' AND record_id = 1000), 1::bigint,
+  'the failure is logged as critical for business 1, with its code and row');
+DROP TRIGGER zz_test_fail_business_1 ON public.product;
+DROP FUNCTION test.fail_business_1();
+CALL public.run_daily_jobs();   -- the next hour: business 1 is made up
+SELECT test.eq((SELECT count(*) FROM public.fn_reconcile_find(1, 'product')), 0::bigint, 'business 1 fixed on the next run');
+SELECT test.eq((SELECT last_day FROM public.daily_job_run WHERE id_business = 1), public.fn_business_today(1) - 1, 'business 1 caught up');
+
+-- local only: a business switching to cloud is skipped, not failed (its writes are refused, SYNC BARRIER)
+SELECT pg_catalog.current_setting('app.origin') = 'local' AS is_local \gset
+\if :is_local
+UPDATE public.daily_job_run SET last_day = public.fn_business_today(id_business) - 2 WHERE id_business = 2;
+UPDATE public.business_sync SET is_lockdown_mode = true WHERE id_business = 2;
+SELECT count(*) AS logs FROM public.system_error_log WHERE error_source = 'cron_job' \gset
+CALL public.run_daily_jobs();
+SELECT test.eq((SELECT last_day FROM public.daily_job_run WHERE id_business = 2), public.fn_business_today(2) - 2, 'a business in lockdown is skipped');
+SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE error_source = 'cron_job'), :logs::bigint, 'and nothing is logged for it');
+UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 2;
+\endif

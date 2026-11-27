@@ -8,6 +8,20 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## A customer's "wants bill" in hybrid mode never reaches the shop
+
+- **What goes wrong:** a customer asks for the bill in the app (ask_for_bill). The phone talks only to the cloud, so for
+  a hybrid business the request is saved on the cloud copy of the bill only (SYNC LOCK GUARD exception, 0125). The shop's
+  tablets read the shop computer's own database, so the Floor never shows "Wants bill"; and the next sync of that bill
+  from the shop puts the field back to the shop's value (owner's decision: the shop's copy wins).
+- **Example:** Riva's restaurant runs on its shop computer. Sara at table 3 taps "Ask for the bill"; the waiter's
+  tablet still shows table 3 as an ordinary open table, and Sara waits.
+- **Proposed fix:** the local server (Build order, step 5), which already watches the cloud for online orders, also
+  watches reservation.bill_requested_at on the cloud and calls set_bill_request on the shop computer when it appears.
+  Nothing changes in the database; it is a job of the local server program.
+
+---
+
 ## Iraqi cards declined by Stripe
 
 - **What goes wrong:** the subscription is paid only through Stripe, on the owner's account in Canada (SUBSCRIPTION

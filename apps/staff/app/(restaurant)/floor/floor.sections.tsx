@@ -4,7 +4,7 @@
 // table in the details column (what its bill holds, Edit and Open bill), and the table window (ADD AND CHANGE IN A
 // WINDOW). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { Armchair, Pencil, Plus, Search, ShoppingBag, Trash2, TriangleAlert } from "lucide-react";
+import { Armchair, ArrowRightLeft, HandCoins, Pencil, Plus, Search, ShoppingBag, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -22,7 +22,12 @@ import styles from "./floor.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: FloorState; touch: boolean };
 
-const stateOf = (x: Tile) => (x.kind === "table" && !x.place.available ? "closed" : x.bill ? "busy" : "free");
+// a tile's state, as the playground colours it: closed for repair, wants the bill, open, reserved later today, or free
+const stateOf = (x: Tile) => (x.kind === "table" && !x.place.available ? "closed" : x.bill?.billRequestedAt ? "bill"
+  : x.bill ? "busy" : x.kind === "table" && x.booking ? "reserved" : "free");
+// shortcut: times in the device's time zone (the session does not carry the business's yet); upgrade when it does
+const clock = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone,
+  { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const nameOf = (x: Tile, t: T, language: Language) => (x.kind === "table"
   ? t("table", { n: `${formatNumber(x.place.number, language)}${x.place.label ? ` ${x.place.label}` : ""}` })
   : t("takeaway_bill", { n: formatNumber(x.bill.id, language) }));
@@ -40,9 +45,9 @@ export function SearchField({ t, s }: Pick<P, "t" | "s">) {
   );
 }
 
-/** All, open and free in the top bar, each with its count. */
+/** All, open, free and wants bill in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Pick<P, "t" | "language" | "s">) {
-  const tiles = (["all", "busy", "free"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
+  const tiles = (["all", "busy", "free", "bill"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
   return <TileStrip label={t("filter.label")} data-help="floor-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;
 }
 
@@ -72,7 +77,8 @@ function TileCard({ t, language, s, x, phone }: Omit<P, "touch"> & { x: Tile; ph
         {x.kind === "table" ? `${formatNumber(x.place.number, language)}${x.place.label ? ` ${x.place.label}` : ""}` : <Icon icon={ShoppingBag} size={18} />}
       </span>
       <span className={styles.state}><i className={styles.dot} />
-        {state === "closed" ? t("state.closed") : x.bill ? openFor(s.minutesOpen(x.bill), t, language) : t("state.free")}
+        {state === "closed" ? t("state.closed") : state === "bill" ? t("state.bill") : x.bill ? openFor(s.minutesOpen(x.bill), t, language)
+          : state === "reserved" && x.kind === "table" && x.booking ? t("reserved_at", { time: clock(x.booking.at, language) }) : t("state.free")}
       </span>
       {x.kind === "takeaway" && <span className={styles.kind}>{t("takeaway")}</span>}
       {x.bill && <span className={`numeric ${styles.money}`}>{money(x.bill.finalTotal)}</span>}
@@ -106,7 +112,7 @@ export function TileGrid({ t, language, s, touch, phone = false }: P & { phone?:
 export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   return (
     <div className={styles.legend}>
-      {(["busy", "free", "closed"] as const).map((k) => <span key={k} className={`${styles.state} ${styles[k]}`}><i className={styles.dot} />{t(`legend.${k}`)}</span>)}
+      {(["busy", "free", "bill", "reserved", "closed"] as const).map((k) => <span key={k} className={`${styles.state} ${styles[k]}`}><i className={styles.dot} />{t(`legend.${k}`)}</span>)}
       <span className={styles.legendTotal}>{t("legend.open_bills", { amount: s.base ? formatMoney(s.openBills, s.base.code, s.base.decimals, language) : "" })}</span>
     </div>
   );
@@ -125,13 +131,14 @@ export function TableDetail({ t, language, s, touch }: P) {
   const waiter = d?.waiter ? (d.waiter.name ?? t("owner")) : null;
   const items = d ? d.lines.reduce((n, l) => n + l.quantity, 0) : 0;
   // shortcut: the opening time in the device's time zone (the session does not carry the business's yet); upgrade when it does
-  const at = (date: Date) => formatDateTime(date, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const at = (date: Date) => clock(date, language);
   const dishes = (done: boolean) => (d?.lines ?? []).filter((l) => l.isDone === done)
     .map((l) => `${pickText(l.name, language)}${l.quantity > 1 ? ` ×${formatNumber(l.quantity, language)}` : ""}`).join(", ");
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        <span className={styles.headSub}>{state === "closed" ? t("state.closed") : b ? (waiter ?? t(x.kind === "takeaway" ? "takeaway" : "filter.busy")) : t("state.free")}</span>
+        <span className={styles.headSub}>{state === "closed" ? t("state.closed") : b ? (waiter ?? t(x.kind === "takeaway" ? "takeaway" : "filter.busy"))
+          : state === "reserved" && x.kind === "table" && x.booking ? t("reserved_at", { time: at(x.booking.at) }) : t("state.free")}</span>
         <b className={styles.headTitle}>{nameOf(x, t, language)}</b>
       </div>
       <div className={styles.lines}>
@@ -141,7 +148,13 @@ export function TableDetail({ t, language, s, touch }: P) {
             <div className={styles.row}>{t("opened")}<span className="numeric">{`${at(b.createdAt)} · ${openFor(s.minutesOpen(b), t, language)}`}</span></div>
             {waiter && <div className={styles.row}>{t("waiter")}<span>{waiter}</span></div>}
             <div className={styles.row}>{t("items")}<span className="numeric">{d ? formatNumber(items, language) : "…"}</span></div>
+            {b.billRequestedAt && <div className={styles.row}>{t("state.bill")}<span className="numeric">{at(b.billRequestedAt)}</span></div>}
             {b.paid > 0 && <div className={styles.row}>{t("paid")}<span className="numeric">{money(b.paid)}</span></div>}
+          </>
+        ) : x.kind === "table" && x.booking ? (
+          <>
+            <div className={styles.row}>{t("booked_for")}<span className="numeric">{at(x.booking.at)}</span></div>
+            {x.booking.people !== null && <div className={styles.row}>{t("guests")}<span className="numeric">{formatNumber(x.booking.people, language)}</span></div>}
           </>
         ) : <div className={styles.row}>{t(state === "closed" ? "detail.closed" : "detail.free")}</div>}
         {d && d.lines.length > 0 && (
@@ -156,6 +169,10 @@ export function TableDetail({ t, language, s, touch }: P) {
         {b.paid > 0 && <div><span>{t("left")}</span><span className="numeric">{money(Math.max(0, b.finalTotal - b.paid))}</span></div>}
         <div className={styles.big}><span>{t("total")}</span><span className="numeric">{money(b.finalTotal)}</span></div></div>}
       <div className={styles.acts}>
+        {b && <Button touch={touch} data-help="bill-ask" disabled={s.busy} aria-pressed={!!b.billRequestedAt} onClick={() => void s.requestBill(b)}>
+          <Icon icon={HandCoins} />{t(b.billRequestedAt ? "bill_unask" : "bill_ask")}</Button>}
+        {b && x.kind === "table" && <Button touch={touch} data-help="bill-move" disabled={s.busy}
+          onClick={(e) => s.openMove(b, e.currentTarget.getBoundingClientRect())}><Icon icon={ArrowRightLeft} />{t("move")}</Button>}
         {x.kind === "table" && (
           <Button touch={touch} data-help="table-edit" onClick={(e) => s.openTable(x.place, e.currentTarget.getBoundingClientRect())}>
             <Icon icon={Pencil} />{t("table.edit")}</Button>
@@ -194,6 +211,34 @@ export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
           </Reveal>
         </div>
       )}
+    </Modal>
+  );
+}
+
+/** The Move window: the free tables as small tiles; a tap moves the bill there with everything on it (move_bill). */
+export function MoveWindow({ t, language, s, touch }: Omit<P, "touch"> & { touch: boolean }) {
+  const m = s.move;
+  const from = m && s.selected?.kind === "table" ? s.selected.place.number : null;
+  return (
+    <Modal open={m !== null} onClose={s.closeMove} title={t("move_title", { n: from === null ? "" : formatNumber(from, language) })} icon={ArrowRightLeft}
+      context={t("title")} closeLabel={t("close")} origin={m?.from}>
+      <div className={styles.form}>
+        <p className={styles.hint}>{t("move_hint")}</p>
+        {s.freePlaces.length === 0 ? <p className={styles.hint}>{t("move_none")}</p> : (
+          <div className={styles.moveGrid}>
+            {s.freePlaces.map((p) => (
+              <button key={p.id} type="button" className={`${styles.tile} ${styles.free}`} data-help="move-to" disabled={s.busy}
+                onClick={() => void s.moveTo(p)}>
+                <span className={styles.number}>{`${formatNumber(p.number, language)}${p.label ? ` ${p.label}` : ""}`}</span>
+                <span className={styles.state}><i className={styles.dot} />{t("state.free")}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <Reveal show={!!s.problem} gap={14}>
+          <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(errorKey(s.problem)) : ""}</p>
+        </Reveal>
+      </div>
     </Modal>
   );
 }

@@ -23,6 +23,7 @@ const PRODUCTS: Record<number, { name: LocalText; price: number; sellable: boole
 };
 
 type Bill = { id: number; idPlace: number | null; orderType: OrderType; closed: boolean; discount: Discount | null; createdAt: Date;
+  requestedAt?: Date | null;
   lines: (BillLine & { removed: boolean })[]; money: (Omit<BillMoney, "cancelled" | "currency"> & { idCurrency: number })[] };
 
 export function mockBills({ delayMs = 300, now = () => Date.now() }: { delayMs?: number; now?: () => number } = {}): BillsDb {
@@ -65,8 +66,27 @@ export function mockBills({ delayMs = 300, now = () => Date.now() }: { delayMs?:
     floor: () => wait(() => ({
       base: IQD, places: places.filter((p) => !p.removed).sort((a, b) => a.number - b.number).map(strip),
       bills: bills.filter((b) => !b.closed).map((b) => ({ id: b.id, idPlace: b.idPlace, orderType: b.orderType, createdAt: b.createdAt,
-        finalTotal: totals(b).finalTotal, paid: totals(b).paid })),
+        finalTotal: totals(b).finalTotal, paid: totals(b).paid,
+        // as trg_reservation_clear_bill_request: paid in full ends "wants bill"
+        billRequestedAt: totals(b).finalTotal > 0 && totals(b).paid >= totals(b).finalTotal ? null : b.requestedAt ?? null })),
+      bookings: [],
     })),
+    requestBill: (id, requested) => wait(() => {
+      const b = findBill(id);
+      if (b.closed) throw new DbError("BILL_CLOSED");
+      b.requestedAt = requested ? b.requestedAt ?? new Date(now()) : null;
+    }),
+    moveBill: (id, idPlace) => wait(() => {
+      const b = findBill(id);
+      if (b.closed) throw new DbError("BILL_CLOSED");
+      if (b.idPlace === null) throw new DbError("ORDER_TYPE_NOT_ALLOWED");
+      if (b.idPlace === idPlace) return;
+      const p = placeOf(idPlace);
+      if (!p) throw new DbError("NOT_FOUND");
+      if (p.removed || !p.available) throw new DbError("PLACE_UNAVAILABLE");
+      if (bills.some((x) => !x.closed && x.idPlace === idPlace)) throw new DbError("PLACE_TAKEN");
+      b.idPlace = idPlace;
+    }),
     addPlace: (key, number, label) => wait(() => once(key, () => {
       if (!Number.isInteger(number) || number <= 0 || (label ?? "").length > 10) throw new DbError("INVALID_VALUE");
       if (places.some((p) => !p.removed && p.number === number && (p.label ?? "").toLowerCase() === (label ?? "").toLowerCase()))

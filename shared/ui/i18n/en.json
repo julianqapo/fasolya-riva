@@ -72,9 +72,9 @@
   "table.sort": "Sort",
   "table.ascending": "Smallest first",
   "table.descending": "Largest first",
-  "help.table.title": "Sort the table",
-  "help.table.summary": "Tap a column's heading to sort every row by it; the arrow shows which way.",
-  "help.table.step.1": "Tap a heading: smallest or A first. Tap it again: largest or Z first.",
-  "help.table.step.2": "50 rows load at a time; scroll down for more. If they fail, tap Try again.",
+  "help.sort.title": "Sort the table",
+  "help.sort.summary": "Tap a column's heading to sort every row by it; the arrow shows which way.",
+  "help.sort.step.1": "Tap a heading: smallest or A first. Tap it again: largest or Z first.",
+  "help.sort.step.2": "50 rows load at a time; scroll down for more. If they fail, tap Try again.",
   "table.retry": "Try again"
 }

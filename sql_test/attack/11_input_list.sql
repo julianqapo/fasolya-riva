@@ -129,6 +129,9 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('set_discount', 'p_id_reservation:row p_id_invoice:row p_type:choice p_value:choice', NULL),
   ('set_exchange_rate', 'p_id_currency:row p_rate:price_setting p_direction:choice', NULL),
   ('set_line_done', 'p_id_reservation_order:row p_is_done:choice', NULL),
+  ('set_bill_request', 'p_id_reservation:row p_requested:choice', NULL),   -- "Wants bill" (0125)
+  ('move_bill', 'p_id_reservation:row p_id_place:row', NULL),   -- 0125
+  ('ask_for_bill', 'p_id_business:row', NULL),   -- the customer's "Wants bill" (0126)
   ('set_menu_printer', 'p_id_menu:row p_printer_name:text', NULL),
   ('set_my_theme', 'p_theme_id:choice p_color_mode:choice', NULL),
   ('set_order_status', 'p_id_customer_order_tracking:row p_status:choice', NULL),

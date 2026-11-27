@@ -11,7 +11,8 @@ SELECT * FROM no_plan();
 
 CREATE TEMP TABLE gate (fn text PRIMARY KEY, g text NOT NULL, args text) ON COMMIT DROP;
 INSERT INTO gate (fn, g) VALUES
-  ('open_bill','take_orders'), ('send_order','take_orders'), ('set_line_done','take_orders'), ('create_booking','take_orders'),
+  ('open_bill','take_orders'), ('send_order','take_orders'), ('set_line_done','take_orders'), ('set_bill_request','take_orders'), ('move_bill','take_orders'),   -- 0125
+  ('create_booking','take_orders'),
   ('update_booking','take_orders'), ('open_booking_bill','take_orders'), ('mark_booking_arrived','take_orders'), ('cancel_booking','take_orders'),
   ('cancel_order_line','cancel_order_line'),
   ('record_payment','take_payment'), ('close_bill','take_payment'), ('record_debt_payment','take_payment'),
@@ -45,7 +46,7 @@ INSERT INTO gate (fn, g) VALUES
   ('request_local_server','any_staff'), ('reject_local_server','owner'),   -- SERVER APPROVAL RULE (0095)
   ('save_push_subscription','customer'), ('remove_push_subscription','customer'),   -- with p_app = 'customer' (args below)
   ('register_customer','customer'), ('update_my_profile','customer'), ('add_contact','customer'), ('remove_contact','customer'),
-  ('add_location','customer'), ('remove_location','customer'), ('join_reservation','customer'), ('leave_table','customer'),
+  ('add_location','customer'), ('remove_location','customer'), ('join_reservation','customer'), ('leave_table','customer'), ('ask_for_bill','customer'),
   ('checkout_order','customer'), ('cancel_pending_order','customer'), ('create_gift_wish','customer'), ('list_gift_wishes','customer'),
   ('gift_wish','customer'), ('list_people_here','customer'), ('request_chat','customer'), ('answer_chat','customer'),
   ('send_chat_message','customer'), ('block_customer','customer'), ('unblock_customer','customer'), ('list_my_blocks','customer'),

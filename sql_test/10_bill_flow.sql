@@ -26,6 +26,17 @@ SELECT test.eq((SELECT profit FROM public.reservation WHERE id_business = 1 AND 
 SET ROLE authenticated;
 SELECT test.eq((SELECT item_left FROM public.product WHERE id_business = 1 AND id = 1000), 1.000, 'one cola left');
 
+-- "Wants bill" and moving the bill (0125): the waiter marks table 5, the bill moves to table 6 and back, keeping the mark
+SELECT test.eq(public.set_bill_request(:bill, true) ->> 'bill_requested_at' IS NOT NULL, true, 'table 5 wants the bill');
+RESET ROLE;
+INSERT INTO public.place (id, id_business, number) VALUES (1001, 1, 6);
+SET ROLE authenticated;
+SELECT test.eq((public.move_bill(:bill, 1001) ->> 'moved')::boolean, true, 'the bill moves to table 6');
+SELECT test.eq((SELECT id_place FROM public.reservation WHERE id_business = 1 AND id = :bill), 1001::bigint, 'it sits at table 6');
+SELECT test.eq((public.move_bill(:bill, 1001) ->> 'moved')::boolean, false, '"Try again": already there');
+SELECT test.eq((public.move_bill(:bill, 1000) ->> 'moved')::boolean, true, 'and back to table 5');
+SELECT test.eq((SELECT bill_requested_at IS NOT NULL FROM public.reservation WHERE id_business = 1 AND id = :bill), true, 'still wants the bill after the moves');
+
 -- attacks
 SELECT test.expect_error($$SELECT public.send_order(gen_random_uuid(), $$ || :bill || $$, '[{"id_product":1000,"quantity":5}]')$$, 'INSUFFICIENT_STOCK');
 SELECT test.expect_error($$SELECT public.send_order(gen_random_uuid(), $$ || :bill || $$, '[{"id_product":1000,"quantity":1}]', 1)$$, '42883');  -- no price input exists
@@ -39,6 +50,7 @@ SELECT test.eq((SELECT final_total FROM public.reservation WHERE id_business = 1
 SELECT public.record_payment(gen_random_uuid(), :bill, 1000, 1001, 'cash');
 SELECT test.eq((SELECT paid FROM public.reservation WHERE id_business = 1 AND id = :bill), 13100::bigint, '$10 counted as 13,100');
 SELECT public.close_bill(gen_random_uuid(), :bill, 'payment', 15000, 1000, 'cash', p_keep_change => true);
+SELECT test.eq((SELECT bill_requested_at IS NULL FROM public.reservation WHERE id_business = 1 AND id = :bill), true, 'paid and closed: "wants bill" ended by itself');
 SELECT test.eq((SELECT is_discharged FROM public.reservation WHERE id_business = 1 AND id = :bill), true, 'bill closed');
 RESET ROLE;   -- the waiter may not read the drawer (FINANCE READ RULE); the test reads it directly
 SELECT test.eq((SELECT tips FROM public.business_summary WHERE id_business = 1 AND id_currency = 1000), 2450::bigint, 'the rest of 15,000 is the tip');

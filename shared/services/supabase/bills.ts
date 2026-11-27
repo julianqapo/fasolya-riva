@@ -25,17 +25,24 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
 
   return {
     async floor() {
-      const [places, bills, cur] = await Promise.all([
+      const end = new Date(); end.setHours(23, 59, 59, 999);   // shortcut: "today" on the device's clock (the session has no business time zone yet)
+      const [places, bills, cur, bookings] = await Promise.all([
         rows<PlaceRow[]>(client.from("place").select("id, number, characters, status").eq("is_deleted", false).order("number")),
-        rows<BillRow[]>(client.from("reservation").select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at")
+        rows<(BillRow & { bill_requested_at: string | null })[]>(client.from("reservation")
+          .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, bill_requested_at")
           .eq("is_discharged", false).order("created_at")),
         currencies(),
+        // each table's bookings still waiting from now to the end of today: the Floor shows the first as "Reserved 21:00"
+        rows<{ id_place: number; booked_for: string; people_count: number | null }[]>(client.from("booking")
+          .select("id_place, booked_for, people_count").eq("status", "pending").gte("booked_for", new Date().toISOString())
+          .lte("booked_for", end.toISOString()).order("booked_for")),
       ]);
       return {
         base: cur.find((c) => c.isBase) ?? cur[0],
         places: places.map(place),
         bills: bills.map((b) => ({ id: b.id, idPlace: b.id_place, orderType: b.order_type, finalTotal: Number(b.final_total),
-          paid: Number(b.paid), createdAt: new Date(b.created_at) })),
+          paid: Number(b.paid), createdAt: new Date(b.created_at), billRequestedAt: b.bill_requested_at ? new Date(b.bill_requested_at) : null })),
+        bookings: bookings.map((k) => ({ idPlace: k.id_place, at: new Date(k.booked_for), people: k.people_count })),
       };
     },
     async addPlace(requestKey, number, label) {
@@ -45,6 +52,8 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
       await call("update_place", { p_id_place: p.id, p_number: next.number, p_characters: next.label,
         p_status: next.available ? "available" : "not_available", p_is_deleted: next.removed });
     },
+    async requestBill(idBill, requested) { await call("set_bill_request", { p_id_reservation: idBill, p_requested: requested }); },
+    async moveBill(idBill, idPlace) { await call("move_bill", { p_id_reservation: idBill, p_id_place: idPlace }); },
     async openBill(requestKey, idPlace, type) {
       return (await call<{ id_reservation: number }>("open_bill", { p_request_key: requestKey, p_id_place: idPlace, p_order_type: type })).id_reservation;
     },

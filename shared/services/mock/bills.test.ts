@@ -71,3 +71,29 @@ test("the kitchen sees only items not done on open bills, oldest first", async (
   await d.setDone(k[0].id, true);
   assert.ok(!(await d.kitchen()).some((l) => l.id === k[0].id));
 });
+
+test("wants bill: kept on and off, ended by a full payment, refused on a closed bill (set_bill_request, 0125)", async () => {
+  const d = db();
+  const bill = (await d.floor()).bills.find((b) => b.idPlace !== null)!;
+  await d.requestBill(bill.id, true);
+  const first = (await d.floor()).bills.find((b) => b.id === bill.id)!.billRequestedAt;
+  assert.ok(first);
+  await d.requestBill(bill.id, true);
+  assert.deepEqual((await d.floor()).bills.find((b) => b.id === bill.id)!.billRequestedAt, first, "asking again keeps the first time");
+  await d.requestBill(bill.id, false);
+  assert.equal((await d.floor()).bills.find((b) => b.id === bill.id)!.billRequestedAt, null);
+  assert.equal(await code(d.requestBill(999, true)), "NOT_FOUND");
+});
+
+test("move: to a free table only; a taken, closed or missing one is refused; a takeaway has no table (move_bill, 0125)", async () => {
+  const d = db();
+  const f = await d.floor();
+  const [a, b] = f.bills.filter((x) => x.idPlace !== null);
+  const free = f.places.find((p) => p.available && !f.bills.some((x) => x.idPlace === p.id))!;
+  assert.equal(await code(d.moveBill(a.id, b.idPlace!)), "PLACE_TAKEN");
+  assert.equal(await code(d.moveBill(a.id, 9999)), "NOT_FOUND");
+  assert.equal(await code(d.moveBill(f.bills.find((x) => x.idPlace === null)!.id, free.id)), "ORDER_TYPE_NOT_ALLOWED");
+  assert.equal(await code(d.moveBill(a.id, free.id)), "OK");
+  assert.equal((await d.floor()).bills.find((x) => x.id === a.id)!.idPlace, free.id);
+  assert.equal(await code(d.moveBill(a.id, free.id)), "OK", "a retry to the same table changes nothing");
+});

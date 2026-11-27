@@ -5,7 +5,7 @@ import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { floorHelp } from "./floor.help.ts";
-import { FilterStrip, FloorActions, Legend, SearchField, TableDetail, TableWindow, TileGrid } from "./floor.sections.tsx";
+import { FilterStrip, FloorActions, Legend, MoveWindow, SearchField, TableDetail, TableWindow, TileGrid } from "./floor.sections.tsx";
 import type { ViewProps } from "./floor.view.shared.ts";
 import styles from "./floor.module.css";
 
@@ -22,6 +22,7 @@ export function FloorTablet({ t, language, rtl, s }: ViewProps) {
         <TableDetail t={t} language={language} s={s} touch />
       </div>
       <TableWindow t={t} s={s} touch />
+      <MoveWindow t={t} language={language} s={s} touch />
     </StaffShell>
   );
 }

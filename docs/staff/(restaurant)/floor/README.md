@@ -12,14 +12,18 @@ restaurant's menu (the home page is the Dashboard, `business-types/restaurant.ts
 ## What staff see and do
 As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **The top bar:** at its end, beside the `?`, as designed: All, Open and Free as a segmented switch with their counts
-  (the chosen one shows only those tables), the search (a table's number or label, a takeaway's number), then Add table
+  (the chosen one shows only those tables), and Wants bill, the search (a table's number or label, a takeaway's number), then Add table
   and Takeaway as small buttons.
 - **The tables:** small white tiles on the page's grey under "Tables · 9": the table's number, a dot and its state (orange
-  with how long its bill has been open, "38 min" or "1 h 10", green Free, grey Closed) and the bill's total; a takeaway bill shows a bag.
+  with how long its bill has been open, "38 min" or "1 h 10", raspberry "Wants bill" (someone asked for the bill:
+  reservation.bill_requested_at), grey "Reserved 21:00" (its next booking still waiting today), green Free, grey Closed) and the bill's total; a takeaway bill shows a bag.
 - **Under them:** what each colour means, and all open bills together.
 - **The chosen table (large screen, tablet):** on the right, as designed: who serves it (the waiter who put its first dish
   on, or Owner) over its name; Now: Opened ("19:42 · 38 min"), Waiter, Items, Paid when something is paid; Kitchen: what
-  is Cooking and what is Ready; Left to pay (when something is paid) and the Total; Edit table (its window: number, label, open or closed, Remove) and Open bill (its bill, or a new one if it is free).
+  is Cooking and what is Ready; when the bill was asked for; for a reserved table, the booking's time and how many come;
+  Left to pay (when something is paid) and the Total; **Wants bill** (the waiter marks the table, or takes the mark off;
+  it ends by itself once the bill is paid in full or closed, set_bill_request), **Move** (a window with the free tables:
+  a tap moves the bill there with every dish, payment and joined customer, move_bill); Edit table (its window: number, label, open or closed, Remove) and Open bill (its bill, or a new one if it is free).
   Until a table is tapped, the first busy one is shown.
 - **Phone:** the tables three to a row; a tap opens the table's bill (a free one gets a new bill). Add table and Takeaway
   sit in the bar under the thumb.

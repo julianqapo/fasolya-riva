@@ -13,10 +13,15 @@ export type Currency = { id: number; code: string; symbol: string; decimals: num
 /** A table, room or counter spot. `available` false: closed for repair (not_available). */
 export type Place = { id: number; number: number; label: string | null; available: boolean };
 
-/** A bill still open, as the floor shows it. Totals in the base currency. */
-export type OpenBill = { id: number; idPlace: number | null; orderType: OrderType; finalTotal: number; paid: number; createdAt: Date };
+/** A bill still open, as the floor shows it. Totals in the base currency. `billRequestedAt`: when someone asked for the
+ *  bill ("Wants bill"), null when nobody did. */
+export type OpenBill = { id: number; idPlace: number | null; orderType: OrderType; finalTotal: number; paid: number; createdAt: Date;
+  billRequestedAt: Date | null };
 
-export type FloorData = { base: Currency; places: Place[]; bills: OpenBill[] };
+/** A table's next booking still waiting (status pending) from now until the end of today: "Reserved 21:00". */
+export type PlaceBooking = { idPlace: number; at: Date; people: number | null };
+
+export type FloorData = { base: Currency; places: Place[]; bills: OpenBill[]; bookings: PlaceBooking[] };
 
 /** One item on a bill (its parent line), at the price it was sold at (LINE PRICE RULE). */
 export type BillLine = { id: number; idProduct: number; name: LocalText; quantity: number; price: number; note: string | null;
@@ -56,6 +61,11 @@ export interface BillsDb {
   addPlace(requestKey: string, number: number, label: string | null): Promise<number>;
   /** Errors: PLACE_TAKEN (closing or removing a table with an open bill), PLACE_NUMBER_TAKEN, INVALID_VALUE, NOT_FOUND. */
   updatePlace(place: Place, next: { number: number; label: string | null; available: boolean; removed: boolean }): Promise<void>;
+  /** "Wants bill" on or off (set_bill_request). Errors: BILL_CLOSED, NOT_FOUND. */
+  requestBill(idBill: number, requested: boolean): Promise<void>;
+  /** The bill moves to another free table (move_bill). Errors: PLACE_TAKEN, PLACE_UNAVAILABLE, BILL_CLOSED, NOT_FOUND,
+   *  ORDER_TYPE_NOT_ALLOWED. */
+  moveBill(idBill: number, idPlace: number): Promise<void>;
   /** The place's open bill, or a new one (two waiters land on one bill). Errors: PLACE_UNAVAILABLE, NOT_FOUND. */
   openBill(requestKey: string, idPlace: number | null, type: "on_site" | "takeaway"): Promise<number>;
   bill(id: number): Promise<BillDetail>;

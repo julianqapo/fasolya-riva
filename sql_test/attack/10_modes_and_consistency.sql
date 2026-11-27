@@ -169,5 +169,16 @@ SELECT isnt(atk.run(atk.server(903, 'sync', 'bbbbbbbb-0000-4000-8000-00000000090
 SELECT atk.refused(atk.staff(903, 5001), format('SELECT public.request_local_server(%L)', :pcB), 'INVALID_VALUE', 'Q11 asking for the PC that is already the server');
 SELECT ok(pg_temp.owner_logs(903, 'business_sync', 'id_local_server') >= 1, 'Q11 the approval leaves a Log row (cloud mode)');
 
+-- M02 (0127): the nightly job is run only by the database owner (cloud) or the shop PC's job runner: no login may start
+-- it (a login running it every second would recount every business at once and flood the error log)
+SELECT atk.refused(atk.anon(), 'CALL public.run_daily_jobs()', '42501', 'M02 anonymous runs the nightly job');
+SELECT atk.refused(atk.staff(901, 5001), 'CALL public.run_daily_jobs()', '42501', 'M02 staff run the nightly job');
+SELECT atk.refused(atk.owner(901), 'CALL public.run_daily_jobs()', '42501', 'M02 the owner runs the nightly job');
+SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), 'CALL public.run_daily_jobs()', '42501',
+  'M02 a local server login on the cloud runs the nightly job');
+SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing']) r
+            WHERE has_function_privilege(r, 'public.run_daily_jobs()', 'EXECUTE')), 0::bigint,
+  'M02 guard: no login role holds EXECUTE on the nightly job');
+
 SELECT * FROM finish();
 ROLLBACK;

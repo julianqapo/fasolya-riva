@@ -7,18 +7,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import type { BillDetail, FloorData, OpenBill, Place } from "@fasolya/services/bills";
+import type { BillDetail, FloorData, OpenBill, Place, PlaceBooking } from "@fasolya/services/bills";
 import { useToast } from "@fasolya/ui/components/Toast";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for; anything else shows error.UNKNOWN. */
-const KNOWN = ["PLACE_NUMBER_TAKEN", "PLACE_TAKEN", "PLACE_UNAVAILABLE", "INVALID_VALUE", "NOT_FOUND", "NUMBER_REQUIRED",
+const KNOWN = ["PLACE_NUMBER_TAKEN", "PLACE_TAKEN", "PLACE_UNAVAILABLE", "INVALID_VALUE", "NOT_FOUND", "NUMBER_REQUIRED", "BILL_CLOSED",
+  "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-export type Filter = "all" | "busy" | "free";
-export type Tile = { kind: "table"; place: Place; bill: OpenBill | null } | { kind: "takeaway"; bill: OpenBill };
+export type Filter = "all" | "busy" | "free" | "bill";
+// a table's next booking still waiting today ("Reserved 21:00"), shown only while the table has no bill
+export type Tile = { kind: "table"; place: Place; bill: OpenBill | null; booking: PlaceBooking | null } | { kind: "takeaway"; bill: OpenBill };
 /** A tile's own key: the table's id, or the takeaway bill's id. */
 export const tileKey = (x: Tile) => (x.kind === "table" ? `p${x.place.id}` : `b${x.bill.id}`);
 
@@ -38,6 +40,7 @@ export function useFloor(t: T) {
   const [search, setSearch] = useState("");   // a table's number or label
   // the chosen table's bill as the details column shows it (opened, waiter, items, cooking and ready), as designed
   const [detail, setDetail] = useState<BillDetail | null>(null);
+  const [move, setMove] = useState<{ bill: OpenBill; from: DOMRect | null } | null>(null);   // the Move window
   // REQUEST KEY RULE: one key per tap, kept in memory; "Try again" reuses it
   const keys = useRef(new Map<string, string>());
   const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = crypto.randomUUID(); keys.current.set(what, k); } return k; };
@@ -54,19 +57,22 @@ export function useFloor(t: T) {
   const tiles = useMemo((): Tile[] => {
     if (!data) return [];
     const billOf = (id: number) => data.bills.find((b) => b.idPlace === id) ?? null;
-    const tables: Tile[] = data.places.map((p) => ({ kind: "table", place: p, bill: billOf(p.id) }));
+    const tables: Tile[] = data.places.map((p) => ({ kind: "table", place: p, bill: billOf(p.id),
+      booking: data.bookings.find((k) => k.idPlace === p.id) ?? null }));
     const takeaway: Tile[] = data.bills.filter((b) => b.idPlace === null).map((b) => ({ kind: "takeaway", bill: b }));
     const q = search.trim();
     const all = [...tables, ...takeaway].filter((x) => !q || (x.kind === "table"
       ? `${x.place.number}${x.place.label ?? ""}`.toLowerCase().includes(q.toLowerCase()) : String(x.bill.id).includes(q)));
     if (filter === "busy") return all.filter((x) => x.bill);
+    if (filter === "bill") return all.filter((x) => x.bill?.billRequestedAt);
     if (filter === "free") return all.filter((x) => x.kind === "table" && !x.bill && x.place.available);
     return all;
   }, [data, filter, search]);
   const counts = useMemo(() => {
     const busy = data?.bills.length ?? 0;
     const free = data ? data.places.filter((p) => p.available && !data.bills.some((b) => b.idPlace === p.id)).length : 0;
-    return { all: (data?.places.length ?? 0) + (data?.bills.filter((b) => b.idPlace === null).length ?? 0), busy, free };
+    return { all: (data?.places.length ?? 0) + (data?.bills.filter((b) => b.idPlace === null).length ?? 0), busy, free,
+      bill: data?.bills.filter((b) => b.billRequestedAt).length ?? 0 };
   }, [data]);
   const minutesOpen = (b: OpenBill) => Math.max(0, Math.floor((now - b.createdAt.getTime()) / 60_000));
   // the chosen tile; until one is tapped (or when it leaves the filter), the first busy one, else the first
@@ -108,6 +114,30 @@ export function useFloor(t: T) {
     finally { setOpening(null); }
   }, [db, goToBill, toast, t]);
 
+  // "Wants bill": the waiter marks the table, or takes the mark off (it ends by itself when the bill is paid)
+  const requestBill = useCallback(async (bill: OpenBill) => {
+    setBusy(true);
+    try {
+      await withTimeout(db.bills.requestBill(bill.id, !bill.billRequestedAt));
+      toast(t(bill.billRequestedAt ? "toast.bill_unasked" : "toast.bill_asked"));
+      await load(true);
+    } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
+    finally { setBusy(false); }
+  }, [db, toast, t, load]);
+  // Move: the free tables the bill can go to, then the move itself
+  const freePlaces = useMemo(() => (data?.places ?? []).filter((p) => p.available && !data!.bills.some((b) => b.idPlace === p.id)), [data]);
+  const moveTo = useCallback(async (place: Place) => {
+    if (!move) return;
+    setBusy(true); setProblem(null);
+    try {
+      await withTimeout(db.bills.moveBill(move.bill.id, place.id));
+      toast(t("toast.moved", { n: place.label ? `${place.number} ${place.label}` : place.number }));
+      setMove(null);
+      setChosen(`p${place.id}`);
+      await load(true);
+    } catch (e) { setProblem(errorCode(e)); void load(true); }
+    finally { setBusy(false); }
+  }, [move, db, toast, t, load]);
   const openTable = useCallback((place: Place | null, from: DOMRect | null) => {
     setProblem(null);
     keys.current.delete("add-table");
@@ -138,7 +168,9 @@ export function useFloor(t: T) {
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
     tiles, counts, filter, setFilter, search, setSearch, detail: detail && detail.id === detailFor ? detail : null, minutesOpen, tap, takeaway, opening, selected, select: (x: Tile) => setChosen(tileKey(x)), openBills,
-    form, openTable, setField, saveTable, closeTable: () => setForm(null), busy, problem,
+    form, openTable, setField, saveTable, closeTable: () => setForm(null), busy, problem, requestBill,
+    move, openMove: (bill: OpenBill, from: DOMRect | null) => { setProblem(null); setMove({ bill, from }); }, closeMove: () => setMove(null),
+    freePlaces, moveTo,
   };
 }
 export type FloorState = ReturnType<typeof useFloor>;

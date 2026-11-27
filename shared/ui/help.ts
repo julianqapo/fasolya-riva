@@ -40,5 +40,5 @@ export const signOutHelp: HelpEntry = { id: "sign-out", title: "help.you.title",
 export const sidebarHelp: HelpEntry = { id: "sidebar-toggle", title: "help.sidebar.title", summary: "help.sidebar.summary",
   steps: ["help.sidebar.step.1"] };
 // the headings of the shared Table (STRICT SCREEN RULES 18): tapped, they sort the whole table
-export const tableHelp: HelpEntry = { id: "table-sort", title: "help.table.title", summary: "help.table.summary",
-  steps: ["help.table.step.1", "help.table.step.2"] };
+export const tableHelp: HelpEntry = { id: "table-sort", title: "help.sort.title", summary: "help.sort.summary",
+  steps: ["help.sort.step.1", "help.sort.step.2"] };

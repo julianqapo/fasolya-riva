@@ -17,7 +17,7 @@ Built:
 - [Bill](staff/(restaurant)/bill/README.md) — one bill: dishes tapped in the menu beside it and sent to the kitchen in one go, cancel an item, discount, payments with a number pad, closing (pay, debt, write-off)
 - [Dashboard](staff/(restaurant)/dashboard/README.md) — today at a glance as cards (sales, tables, kitchen, app orders, drawer, debts, stock, changes), each opening its page (the restaurant's home)
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
-- [Floor](staff/(restaurant)/floor/README.md) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window
+- [Floor](staff/(restaurant)/floor/README.md) (Wants bill, Reserved, Move) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
 - [Staff](staff/(shared)/staff/README.md) — the team, logins and permissions (windows)
 - [Settings](staff/(shared)/settings/README.md) — currencies and rates, closing the business (windows)

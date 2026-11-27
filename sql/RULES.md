@@ -3104,6 +3104,8 @@ ERROR LAYERS RULE (closed decision):
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
 - MISSED NIGHT RULE (closed decision): a night the server was off is made up as soon as it is back; no day and no month is ever skipped.
   - Each hourly run, per business: lock its daily_job_run row FOR UPDATE SKIP LOCKED (another run still busy with this business → skip it this hour), read last_day (LOCK BEFORE READ). If it is before yesterday: run the full check once (sections 1–4 below, FULL RECOUNT RULE), then set last_day = yesterday. One run covers any number of missed nights, because it recounts everything. A run that fails keeps last_day where it was, is logged (error_source 'cron_job'), and is tried again the next hour.
+  - ONE FAILURE STAYS ONE (0127): the job catches each failure itself, per step and per business (a find, a fix, the snapshot): the step is undone, logged as a critical 'cron_job' row for that business (its code, and the row for a fix), and the job goes on with that business's other fixes and then the next business. A business with a failure gets no snapshot (it would freeze a total the failed fix left wrong) and keeps last_day. On the local server a business that is switching to cloud or was replaced is skipped, not failed: its writes are refused (SYNC BARRIER), and the cloud runs it once the switch ends.
+    Why: the job runs every business one after another. Before 0127 one error at Riva ended the whole run: Adam's café after her got no recount, no monthly snapshot and no cleanup, every hour, and nothing was logged.
   - Then the monthly snapshots: every finished month since the Business was created that has no monthly_business_summary_snapshot row yet is made (Periodic Data Snapshots). A month that already has its rows is never made again (Locked Periods).
   - No daily_job_run row yet (a new business, a new local server): the row is created with last_day = the day before yesterday, so the first hourly run after midnight runs the check.
   - A late check is as good as an on-time one: it recounts everything as it is now. The snapshot counts only rows created before midnight on the 1st; it is a close estimate, not an exact figure (owner's decision): a late snapshot's supplier debt can include a later change to an old invoice (goods, returns, a discount or a corrected batch on an invoice of that month).
@@ -3371,7 +3373,7 @@ ERROR LAYERS RULE (closed decision):
     - Customer actions that write (checkout, join_reservation, adding a phone or address) go through the cloud API (a Supabase Edge Function), not straight from the phone to the database. Reading (menu, own orders) can stay direct.
       Why: an error from a direct call goes straight back to the phone and nothing is logged, and the phone cannot be allowed to write the log itself, because anyone could flood it with fake errors.
     - Severity: errors raised by the business guards (ERRCODE check_violation, e.g. overpay, insufficient stock, closed bill) are normal mistakes the cashier can fix → 'info' (counted, no alert). Every other error means something unexpected, probably a bug → 'critical' (alerts the admin).
-    - Cron jobs: the job runner catches a failed run and logs it the same way (error_source 'cron_job'). Reconciliation corrections are not failures: their log row commits together with the correction, so they keep logging inside the job.
+    - Cron jobs: a failed step is caught and logged the same way (error_source 'cron_job'); run_daily_jobs catches its own, per business (MISSED NIGHT RULE, ONE FAILURE STAYS ONE). Reconciliation corrections are not failures: their log row commits together with the correction, so they keep logging inside the job.
   Why: a transaction is all or nothing. A trigger that writes a log row and then raises loses the log row too, because the whole transaction is undone. Example: one exchange rate is missing, a payment trigger fails, the cashier sees an error and tries again, the log row is undone with the payment, and the admin never learns of it, while it fails every day. Logging from inside the database anyway needs an extension that opens a second connection (dblink / pg_background): more moving parts, and the caller already sees every error.
 - Retention & Monitoring: Designed for platform administrators to audit background system health, inspect error stacks, and track discrepancy alerts.
 - DEVELOPER ONLY (closed decision): system_error_log is for the developer, never for owners, staff or customers.
@@ -3797,6 +3799,12 @@ Every table in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this trigger
         USING ERRCODE = 'check_violation';
     END IF;
     RETURN COALESCE(NEW, OLD);
+  ONE EXCEPTION (owner, 2026-11-27, 0125): a customer's "ask for the bill" (ask_for_bill, cloud) may change
+  reservation.bill_requested_at alone on the cloud copy of a hybrid business. Only ask_for_bill sets app.bill_request for
+  its own transaction, and the trigger lets the write through only when nothing but that field changes. The shop's own
+  copy wins on the next sync (owner: "local will overwrite cloud on the reservation table"). Why: the customer's phone
+  talks only to the cloud. Gap: until the local server copies the request down, the shop's tablets never see it
+  (pending-issues.md: a customer's "wants bill" in hybrid mode).
 
   What it does NOT block:
     - sync pushes: they run with triggers off, so this trigger never fires for them
