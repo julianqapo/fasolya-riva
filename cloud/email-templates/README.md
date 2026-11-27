@@ -15,4 +15,9 @@ the login page it was asked from, so every address the app runs on must be allow
 Configuration > Redirect URLs: `https://*.fasolya.com/**` on production, `http://*.localhost:3100/**` on development.
 
 Settings to set in every project (Authentication > Providers > Email): Email OTP expiration 600 seconds (10 minutes),
-Email OTP length 6.
+Email OTP length 6. Why: the app's code box takes exactly 6 digits; the development project
+was on 8, so every typed code failed. Both templates are pasted on the development project (2026-11-26).
+
+Email sender (Authentication > Emails > SMTP Settings) and its limit (Authentication > Rate Limits > Rate limit for
+sending emails, 100 an hour): Supabase's built-in sender is fixed at about 2 emails an hour and cannot be raised, so each
+project uses its own sender (pending-issues.md: The code emails need Fasolya's own email sender before launch).

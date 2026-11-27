@@ -107,5 +107,9 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Problem:** Supabase's built-in email sends only a few emails an hour and only to the project's own team members.
   Fine for testing on the development project; on production, owners and customers would not get their login code.
 - **Example:** on opening day, 20 customers try to log in within an hour; after the first few, nobody gets a code.
-- **Proposed fix:** an email service (e.g. Resend or Amazon SES) set as the production project's SMTP, sending from
-  an address on fasolya.com (its DNS records added at Cloudflare). Decide which service and the sender address.
+- **Done on development (2026-11-26):** the development project sends through Resend (`smtp.resend.com`, port 465, user
+  `resend`, a sending-only key) from Resend's test address `onboarding@resend.dev`, at up to 100 emails an hour. Why the
+  test address: it needs no domain set up, but it delivers only to the Resend account's own email
+  (julian.qapo@gmail.com), so only the owner can test with it.
+- **Still to do before launch:** add fasolya.com in Resend (its DNS records at Cloudflare), send from
+  `support@fasolya.com` (owner's choice), and set the same on the production project.
