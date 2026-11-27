@@ -127,3 +127,17 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   (julian.qapo@gmail.com), so only the owner can test with it.
 - **Still to do before launch:** add fasolya.com in Resend (its DNS records at Cloudflare), send from
   `support@fasolya.com` (owner's choice), and set the same on the production project.
+
+## The shop PC program's two missing ways in (settle when the shop PC program is built)
+
+- **What goes wrong:** found in the database audit (2026-11-27). Two jobs of the shop PC program have no function they may
+  call yet: (1) the sync worker reads its own pending `sync_queue` rows to send them, but no function granted to
+  `fasolya_local_server` returns them; (2) the daily check (SYNC HEALTH RULE) needs the cloud's checksum of the same
+  table, but no cloud function lets the shop PC's cloud login run `fn_sync_checksum` there.
+- **Example:** Riva's shop PC starts in hybrid; its sync worker cannot read the queue, so nothing reaches the cloud, and the
+  daily check never compares the two copies.
+- **Proposed fix:** when the program is written, add the two small functions it needs (one on the local server granted to
+  `fasolya_local_server`, one on the cloud for the server's login), each with its own rights and attack tests (Q12 guard).
+- **Why it waits:** the program is not written yet, so what it needs to read is not settled. Fixed 2026-11-27 (0128): the
+  four functions it already had now run (they were refused with "permission denied").
+

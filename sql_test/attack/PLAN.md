@@ -33,7 +33,7 @@ The prompt's actors and features that this design does not have are listed in 6.
 | sync account (`login_kind = sync`) | token from pairing | `apply_sync_batch` only. |
 | local server (`login_kind = server`) | device token | `fn_server_login`: refused unless `id_local_server` = the active one. |
 | replaced server | old device token | `SERVER_REPLACED`. |
-| `fasolya_local_server` (local DB role) | the server program itself | `mark_lines_printed`, `cleanup_sync_queue`, `run_daily_jobs`, `erase_customer_delivery_data`, `fn_sync_checksum`. Not a login. |
+| `fasolya_local_server` (local DB role) | the server program itself | `mark_lines_printed`, `approve_online_order`, `cleanup_sync_queue`, `requeue_after_cloud_restore`, `erase_customer_delivery_data`, `fn_sync_checksum`, and the nightly job's parts; every one runs with its own rights (Q12, 0128). The nightly job itself runs as the database owner. Not a login. |
 | platform admin, supplier, manager, location-limited staff | **do not exist** | See 6.3. |
 
 ## 2. Action inventory and permission matrix

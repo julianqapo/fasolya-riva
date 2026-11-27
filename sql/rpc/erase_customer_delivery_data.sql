@@ -9,12 +9,15 @@
 -- LOCKS:     the business lock (fn_block_on_lockdown); each tracking row FOR UPDATE
 -- CHECKS:    only finished orders: delivered, picked up or cancelled, and their bill closed (0101)
 -- CALLED BY: the local server program (hybrid) or the cloud's hourly job (cloud mode), after list_deleted_customers
--- ACCESS:    internal, never granted. SET search_path = ''. 
+-- ACCESS:    SECURITY DEFINER (0128), granted only to fasolya_local_server, never to logins. SET search_path = ''.
+--            Why its own rights: the shop PC's role may not write any table itself (WRITE-FLOW RULE); with the caller's
+--            rights every call from it was refused (permission denied).
 -- ERRORS:    those of fn_block_on_lockdown
 
 CREATE FUNCTION public.erase_customer_delivery_data(p_id_business bigint, p_id_customer uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE t record; v_n integer := 0;

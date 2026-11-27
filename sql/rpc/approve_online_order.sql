@@ -20,7 +20,10 @@
 --            price_shown (INVALID_VALUE); everything fn_place_order_line checks; each line's price is still the price
 --            shown (PRICE_CHANGED)
 -- CALLED BY: approve_online_order_cloud (cloud mode); the local server's own role, right after reading the order from the cloud (hybrid)
--- ACCESS:    internal, never granted. SET search_path = ''. Never granted to logins: a waiter calling it could put any customer, bill or address on a bill.
+-- ACCESS:    SECURITY DEFINER (0128), granted only to fasolya_local_server, never to logins: a waiter calling it could put
+--            any customer, bill or address on a bill. SET search_path = ''.
+--            Why its own rights: the shop PC's role may not write any table itself (WRITE-FLOW RULE); with the caller's
+--            rights every call from it was refused (permission denied).
 -- ERRORS:    NO_PERMISSION, INVALID_VALUE, PRICE_CHANGED, and those of fn_place_order_line
 
 CREATE FUNCTION public.approve_online_order(p_id_business bigint, p_id_staff bigint, p_lines jsonb, p_order_type public.order_type,
@@ -28,6 +31,7 @@ CREATE FUNCTION public.approve_online_order(p_id_business bigint, p_id_staff big
   p_id_reservation_gift_receiver bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE v_bill bigint; v_track bigint; ln jsonb; v_ids jsonb := '[]'::jsonb; v_line bigint;

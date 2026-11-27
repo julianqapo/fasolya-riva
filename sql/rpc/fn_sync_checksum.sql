@@ -9,12 +9,16 @@
 -- LOCKS:     none (a read)
 -- CHECKS:    none
 -- CALLED BY: the daily comparison and the switch to cloud (both servers)
--- ACCESS:    internal, never granted. SET search_path = ''. Internal; the servers' own roles call it.
+-- ACCESS:    SECURITY DEFINER (0128), granted only to fasolya_local_server, never to logins (it returns only a count and a
+--            hash). SET search_path = ''.
+--            Why its own rights: the shop PC's role may not write any table itself (WRITE-FLOW RULE); with the caller's
+--            rights every call from it was refused (permission denied).
 -- ERRORS:    none
 
 CREATE FUNCTION public.fn_sync_checksum(p_table text, p_id_business bigint, p_columns text[])
 RETURNS text
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 SET timezone = 'UTC'
 AS $$

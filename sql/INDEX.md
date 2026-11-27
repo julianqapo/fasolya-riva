@@ -660,3 +660,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0125_bill_request_and_move](migrations/0125_bill_request_and_move.sql) — both: reservation.bill_requested_at, set_bill_request, the clear trigger, move_bill, and the SYNC LOCK GUARD exception for that one field
 - [0126_ask_for_bill](migrations/0126_ask_for_bill.sql) — cloud: ask_for_bill, the customer's "Wants bill"
 - [0127_nightly_job_one_failure_stays_one](migrations/0127_nightly_job_one_failure_stays_one.sql) — both: run_daily_jobs logs one business's failure and goes on with the next (MISSED NIGHT RULE)
+- [0128_local_server_functions_own_rights](migrations/0128_local_server_functions_own_rights.sql) — both: the four functions the shop PC's role calls run with their own rights; the nightly job runs as the database owner only
