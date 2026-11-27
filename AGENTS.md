@@ -7,6 +7,9 @@ Above all: any change must update every file in the repo that mentions what you 
 same change (CLAUDE.md section 11, STRICT RULE). Search the whole repo before you finish.
 When two files disagree, stop and ask the owner (CLAUDE.md section 0).
 
+Before any screen work, read CLAUDE.md section 6, STRICT SCREEN RULES, and check every line of it before you
+report (CLAUDE.md section 0, step 10).
+
 Every commit runs `scripts/check-consistency.py`. Never skip it (`--no-verify`).
 
 (This file only points to CLAUDE.md so the rules live in one place and never drift.)

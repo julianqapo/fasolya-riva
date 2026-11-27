@@ -95,6 +95,13 @@ and any business that sells products and manages inventory. The type is stored p
    without the "bill still open" check every other function has, and no test tried it, so a cook could set a
    paid table's burger back to "not ready".
 
+10. **Any screen work starts with section 6's STRICT SCREEN RULES — strict, no exceptions (owner, 2026-11-26).**
+   Before designing, building or changing anything a person sees (a page, window, part, email, component), read
+   that list, follow every line of it literally, and before reporting, check each line on the real screen at the
+   sizes it names. `shared/ui/design-rules.test.ts` checks what a test can see on every commit; the rest is checked
+   by hand, every time. Why: the owner had to repeat the same design rules many times (no page scroll, centred,
+   containers, help in the corner, nothing pops in); a rule an agent skips is a bug like a wrong total.
+
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
 - `pending-issues.md` — problems found and left for later by the owner, each with an example and
@@ -956,6 +963,37 @@ raises.
 
 ## 6. UI: three layouts, smooth motion
 
+**STRICT SCREEN RULES — read before any screen work, follow literally, check each before reporting (owner,
+2026-11-26).** One line each; the full rule with its why is below in this section (and section 7, 9) and in
+`ui-instructions.txt`. A screen that breaks one is not done: it is a bug.
+1. **THREE APPS, ONE PER SCREEN:** phone, tablet (upright and sideways) and large screen each get their own design,
+   arrangement and navigation; never one design stretched, squeezed or stacked.
+2. **FITS THE SCREEN:** on every size, phones included, the page never scrolls; sizes follow the screen's height
+   (`dvh`, `clamp()`), less important lines step aside on short screens, and each part scrolls inside itself.
+3. **COLLAPSES TO FOCUS:** every part that can collapse has a collapse button (shared `Panel`, `AppShell`), remembered
+   on the device, animated.
+4. **CLEAR CONTAINERS:** related things sit together in a clear container (card or `Panel`) with a header band and
+   dividing lines; a lone form is centred on the screen; nothing floats loose on the page.
+5. **CLEAR HEADERS:** every page has icon, title, a one-line subtitle; every window has icon, title, where you are,
+   Back when opened from a window, Close, and a footer band for its buttons.
+6. **HELP IN THE CORNER:** the shared `HelpButton` (`?`) is in the screen's top corner at the reading end on every
+   page and size; every button has its help entry.
+7. **DEPTH AND SHADOWS:** every component is a real object: `--elev-1..4` shadows only, with the `1px` hairline;
+   hover rises, press sinks, shadow moves with it; 3D tilt and `perspective`; no gradients, no raw shadows.
+8. **NOTHING POPS IN:** every appear, disappear, grow, shrink or switch animates (`Reveal`, `SmoothHeight`, motion
+   tokens; only `transform` and `opacity`); `prefers-reduced-motion` and the in-app setting respected.
+9. **CHOICES EVERYWHERE, REMEMBERED:** theme and language can be changed on every screen, the login included, and are
+   saved in the browser (and on the account once signed in).
+10. **TOKENS AND LOGICAL SIDES:** colors and shadows only from tokens; `inline-start/end`, never `left/right`; works
+    in LTR and RTL; all text from `i18n/` in en, ar, syr, ku.
+11. **CLEAR ERRORS:** every failure has its own code and a message that says what happened and what to do now.
+12. **MEASURED BEFORE REPORTED:** before saying a screen is done, open it and measure (page `scrollHeight` equals the
+    window height, nothing cut off) at every size the design test checklist lists (docs/shared/ui/test-checklist.md,
+    section 3), in English and Arabic, light and dark, and pass the rest of that checklist.
+Checked automatically on every commit (`shared/ui/design-rules.test.ts`): no raw colors or shadows in a style file, no
+`left`/`right` sides, no `transition: all`, and every page folder has its `page.tsx`, logic, three views, help and the
+four languages. Everything else on this list is checked by hand, every time.
+
 - **Customers use their own separate app (`apps/customer/`) as a Progressive Web App (PWA)**: they open
   `go.fasolya.com` or a business's own link (`go.fasolya.com/<organization_slug>`) and can install it on
   their phone's home screen like a normal app, with its own icon, opening full screen, and receiving push
@@ -1386,6 +1424,7 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       guard test when the mistake could come back elsewhere (section 0, point 9). All tests pass.
 - [ ] Every new or changed table and function has attack tests, and every function input is on the
       input list with its kind (sql/RULES.md: ATTACK TEST RULE).
+- [ ] For a screen: every line of STRICT SCREEN RULES (section 6) checked on the real screen.
 - [ ] For a screen: the design test checklist passes (docs/shared/ui/test-checklist.md), and its "Last run" says
       what was checked and what was not.
 - [ ] Nothing contradicts anything else. Report anything you could not check.

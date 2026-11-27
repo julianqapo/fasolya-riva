@@ -2,7 +2,7 @@
    open modal sits at the top height, --elev-4 (DEPTH AND SHADOWS). Only transform, opacity and the backdrop's blur move. */
 .layer { position: fixed; inset: 0; display: grid; place-items: center; z-index: 100; padding: 16px; }
 .backdrop { position: absolute; inset: 0; background: var(--bg-canvas); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.light { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 3px;
+.light { position: absolute; top: 50%; inset-inline-start: 50%; width: 6px; height: 6px; margin-block-start: -3px; margin-inline-start: -3px; border-radius: 3px;
   background: var(--glow); pointer-events: none; }
 .card { position: relative; width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column;
   background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px; overflow: hidden;
@@ -36,4 +36,4 @@
 /* phone: a sheet rising from the bottom edge, with the same line of light along its top */
 .sheetLayer { place-items: end stretch; padding: 0; }
 .sheet { width: 100%; max-height: 92dvh; border-radius: 14px 14px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
-.sheetLine { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--glow); pointer-events: none; }
+.sheetLine { position: absolute; top: 0; inset-inline: 0; height: 2px; background: var(--glow); pointer-events: none; }

@@ -1,0 +1,58 @@
+// shared/ui/design-rules.test.ts — the part of CLAUDE.md section 6, STRICT SCREEN RULES, that a test can see, run on
+// every commit (npm run check). Style files: colors and shadows only from tokens (rules 7 and 10), logical sides only so
+// RTL mirrors (rule 10), no `transition: all` (rule 8: animate only what is meant). Page folders: each has its entry,
+// logic, three views (rule 1), help (rule 6), styles and the four languages. Finds every file by itself, so a new page
+// or component is covered without editing this file. The rest of the list is checked by hand (rule 12).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, globSync, readFileSync } from "node:fs";
+import { basename, dirname } from "node:path";
+
+const styles = globSync(["apps/*/app/**/*.css", "apps/*/*.css", "shared/ui/**/*.css"])
+  .filter((f) => !f.includes("node_modules") && !f.includes("/.next/"));
+
+/** Each declaration of a style file with its line, comments removed (a comment may name a rule's bad example). */
+function declarations(file: string): { line: number; prop: string; value: string }[] {
+  const source = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+  const out: { line: number; prop: string; value: string }[] = [];
+  for (const m of source.matchAll(/([a-z-]+)\s*:\s*([^;{}]+)/g)) {
+    if (m[1].startsWith("--")) continue; // a token's own definition (base.css builds --elev-N from the theme)
+    out.push({ line: source.slice(0, m.index).split("\n").length, prop: m[1], value: m[2].trim() });
+  }
+  return out;
+}
+
+const PHYSICAL = /^(left|right|margin-(left|right)|padding-(left|right)|border-(left|right)(-.*)?|border-(top|bottom)-(left|right)-radius)$/;
+const SHADOW_OK = /^(none|var\(--elev-[0-4]\)|0 0 0 2px var\(--accent-primary-tint\))$/;
+
+test("style files are found", () => assert.ok(styles.length >= 10));
+
+for (const file of styles) {
+  test(`${file}: tokens only, logical sides, no transition: all`, () => {
+    for (const d of declarations(file)) {
+      const at = `${file}:${d.line} ${d.prop}: ${d.value}`;
+      assert.doesNotMatch(d.value, /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/, `${at} — a raw color: use a theme token (STRICT SCREEN RULES 10)`);
+      assert.doesNotMatch(d.prop, PHYSICAL, `${at} — a physical side: use inline-start / inline-end so RTL mirrors (STRICT SCREEN RULES 10)`);
+      if (d.prop === "text-align" || d.prop === "float" || d.prop === "clear")
+        assert.doesNotMatch(d.value, /\b(left|right)\b/, `${at} — use start / end (STRICT SCREEN RULES 10)`);
+      if (d.prop === "box-shadow")
+        for (const part of d.value.split(/,(?![^(]*\))/)) assert.match(part.trim(), SHADOW_OK, `${at} — shadows only var(--elev-1..4) (STRICT SCREEN RULES 7)`);
+      if (d.prop === "transition" || d.prop === "transition-property")
+        assert.doesNotMatch(d.value, /(^|[\s,])all\b/, `${at} — name what animates, never all (STRICT SCREEN RULES 8)`);
+    }
+  });
+}
+
+// A page is a folder with a page.tsx; the app's root page only forwards to the type's home, so it has no screen.
+const pages = globSync("apps/*/app/**/page.tsx").map(dirname).filter((d) => !/^apps\/[^/]+\/app$/.test(d));
+
+test("pages are found", () => assert.ok(pages.length >= 3));
+
+for (const dir of pages) {
+  test(`${dir}: a whole page (entry, logic, three views, help, styles, four languages)`, () => {
+    const name = basename(dir);
+    const needed = [`${name}.logic.ts`, `${name}.view.desktop.tsx`, `${name}.view.tablet.tsx`, `${name}.view.phone.tsx`,
+      `${name}.help.ts`, `${name}.module.css`, "i18n/en.json", "i18n/ar.json", "i18n/syr.json", "i18n/ku.json"];
+    for (const f of needed) assert.ok(existsSync(`${dir}/${f}`), `${dir} has no ${f} (CLAUDE.md section 1, every page; STRICT SCREEN RULES 1)`);
+  });
+}

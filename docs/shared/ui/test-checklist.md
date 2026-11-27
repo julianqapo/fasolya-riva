@@ -12,6 +12,8 @@ Tick each line for the page you changed. A line that fails is a bug, not a note.
 - [ ] Every translation folder has en, ar, syr and ku with the same keys, none empty.
 - [ ] Every button, link and tappable thing has help, explained in all four languages; no help left for a gone button.
 - [ ] Every page has a subtitle and every window an icon and a "where you are" line (the type check refuses otherwise).
+- [ ] Style files use only tokens (no raw colors or shadows), logical sides, no `transition: all`; every page folder
+      has its entry, logic, three views, help, styles and four languages (`shared/ui/design-rules.test.ts`).
 - [ ] The pretend data answers like the database (same checks, same error codes).
 - [ ] The repo check passes (`scripts/check-consistency.py`).
 
@@ -22,7 +24,7 @@ Tick each line for the page you changed. A line that fails is a bug, not a note.
 - [ ] Status is never colour alone: every pill has its word and dot; the time bar is backed by the minutes shown.
 
 ## 3. Layouts (THREE APPS, ONE PER SCREEN; FITS THE SCREEN, SCROLLS INSIDE)
-Sizes: phone 375×812, 390×844, 430×932; tablet upright 768×1024, 820×1180; tablet sideways 1024×768, 1180×820;
+Sizes: phone 360×600 (the shortest), 375×667, 375×812, 390×844, 430×932; tablet upright 768×1024, 820×1180; tablet sideways 1024×768, 1180×820;
 computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
 - [ ] Each layout looks designed for its device: the phone is not the desktop shrunk.
 - [ ] No sideways scrolling anywhere, no cut-off text, in LTR and RTL.
