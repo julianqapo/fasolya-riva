@@ -1,0 +1,544 @@
+<!doctype html>
+<!-- parked/apple-design/studio.html — the design studio: the chosen look "Apple-like + Blanc menu" (same colours as index.html)
+     as one clickable app with every page in its menu, on MacBook, iPad and iPhone, light/dark, LTR/RTL.
+     Here the pages are designed one by one and tried before they are built in apps/staff. Not part of the app.
+     Floor, Bill, Kitchen and Inventory work and share one state (Send puts a ticket in the Kitchen, Pay frees the table);
+     Online orders, Dashboard, Menu, Customers, Suppliers, Expenses, Staff, Change history, Reports, Settings, Log in and Design
+     are designed too (2026-11-27), with their windows; Printers still says "Not designed yet". To add a page: one entry in PAGES. Open through a local server or as a file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fasolya — design studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<div class="pick">
+  <div class="seg"><button onclick="location.href='index.html'">Staff looks</button><button class="on" onclick="location.href='studio.html'">Staff studio</button><button onclick="location.href='customer.html'">Customer looks</button></div>
+  <div class="seg" id="dev"><button class="on" data-v="mac">MacBook</button><button data-v="ipad">iPad</button><button data-v="iphone">iPhone</button></div>
+  <div class="seg" id="mode"><button class="on" data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  <div class="seg" id="dir"><button class="on" data-v="ltr">LTR</button><button data-v="rtl">RTL</button></div>
+  <div class="seg"><button id="reset">Reset data</button></div>
+</div>
+<div class="stage" id="stage"><div class="device mac" id="device"></div></div>
+<script>
+// ---------- icons (Lucide, 1.8px) ----------
+const P={grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+ chef:'<path d="M6 13.9A4 4 0 0 1 7.5 6a5 5 0 0 1 9 0A4 4 0 0 1 18 13.9V20H6z"/><path d="M6 17h12"/>',
+ bag:'<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+ fork:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+ truck:'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.6a1 1 0 0 0-.2-.6l-3.5-4.4A1 1 0 0 0 17.5 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+ box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+ receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M16 8H8M16 12H8M13 16H8"/>',
+ chart:'<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
+ home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+ printer:'<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+ cog:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+ staff:'<circle cx="10" cy="7" r="4"/><path d="M10.3 15H7a4 4 0 0 0-4 4v2"/><circle cx="18" cy="18" r="3"/><path d="m21.7 21.7-1.5-1.5M15.8 15.8l-1.5-1.5"/>',
+ wallet:'<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+ minus:'<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ help:'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+ back:'<path d="m15 18-6-6 6-6"/>', next:'<path d="m9 18 6-6-6-6"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>',
+ sidebar:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+ more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'};
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24">${P[n]}</svg>`;
+const f=n=>Math.round(n).toLocaleString('en')+' IQD';
+
+// ---------- sample data (made up) ----------
+const SECS=['All','Grills','Salads','Mezze','Drinks','Desserts'];
+const FOOD=[['🍢','Mixed grill',15000,1],['🍗','Chicken tikka',11000,1],['🥩','Lamb chops',18000,1],['🥙','Shawarma plate',9000,1],
+ ['🥗','Fattoush',5000,2],['🥬','Tabbouleh',4500,2],['🧆','Falafel',4000,3],['🫓','Hummus',3500,3],['🍚','Rice & beans',6000,3],
+ ['🥤','Ayran',1500,4],['🍋','Lemon mint',2500,4],['☕','Turkish coffee',2000,4],['🍮','Kunafa',5500,5],['🍨','Ice cream',3000,5],['🍰','Baklava',4000,5]];
+const food=n=>FOOD.find(x=>x[1]===n);
+function seed(){
+ const L=(...a)=>a.map(([q,n,s=1,no=''])=>({q,n,p:food(n)[2],s,no}));
+ const t=(n,a,st,min,lines=[],res='')=>({n,a,st,min,g:st==='open'||st==='bill'?4:0,lines,res});
+ return {
+  tables:[t(1,'Inside','open',25,L([1,'Chicken tikka'],[3,'Ayran'])),t(2,'Inside','free'),t(3,'Inside','bill',70,L([2,'Mixed grill'],[1,'Fattoush'],[4,'Lemon mint'],[1,'Kunafa'])),
+   t(4,'Inside','free'),t(5,'Inside','open',38,[...L([2,'Mixed grill'],[1,'Fattoush',1,'no onion'],[1,'Ayran']),...L([2,'Lemon mint',0],[1,'Kunafa',0],[1,'Lamb chops',0,'well done'])]),
+   t(6,'Inside','open',12,L([1,'Shawarma plate'])),t(7,'Inside','res',0,[],'21:00'),t(8,'Inside','free'),t(9,'Inside','open',55,L([3,'Chicken tikka'])),t(10,'Inside','free'),
+   t(11,'Terrace','open',5,L([1,'Falafel'])),t(12,'Terrace','bill',48,L([1,'Lamb chops'],[2,'Hummus'],[1,'Ayran'])),t(13,'Terrace','free'),
+   t(14,'Terrace','open',20,L([1,'Mixed grill'])),t(15,'Terrace','res',0,[],'21:30'),t(16,'Terrace','free')],
+  tickets:[['Table 5',18,[[1,'Lamb chops','well done'],[1,'Kunafa',''],[2,'Lemon mint','',1]]],['Takeaway 12',16,[[2,'Shawarma plate',''],[1,'Hummus','extra bread']]],
+   ['Table 3',11,[[2,'Mixed grill',''],[1,'Fattoush','no onion']]],['Table 9',7,[[3,'Chicken tikka','1 spicy']]],['Table 11',4,[[1,'Falafel','']]],
+   ['Takeaway 14',1,[[1,'Mixed grill',''],[2,'Rice & beans','']]]].map(([n,m,ds])=>({n,m,ds:ds.map(([q,d,no,done])=>({q,d,no,done:!!done}))})),
+  inv:[['Chicken breast','Grills',18.5,'kg',9000,30,'28 Nov'],['Lamb','Grills',6.2,'kg',22000,20,'27 Nov'],['Rice','Mains',42,'kg',1800,50,''],
+   ['Tomatoes','Salads',3,'kg',1500,25,'27 Nov'],['Lemons','Drinks',0,'kg',2000,10,''],['Chickpeas','Mezze',12,'kg',2500,20,''],
+   ['Olive oil','Kitchen',7.5,'L',8000,15,''],['Garlic sauce','Made here',2.5,'L',3000,6,'29 Nov'],['Ayran','Drinks',48,'bottles',600,60,'12 Dec'],['Flour','Kitchen',25,'kg',1000,36,'']]
+   .map(([n,s,l,u,c,full,e])=>({n,s,l,u,c,full,e,outs:[]}))};
+}
+
+// ---------- the pages: add a page = one entry here ----------
+// Each page gives: title, sub (one line), help {what, steps}, and render(v) -> {tools, body, detail, pbar, back}
+const NAV=[['Service',[['floor','grid','Floor'],['kitchen','chef','Kitchen'],['online','bag','Online orders']]],
+ ['Business',[['dashboard','home','Dashboard'],['menu','fork','Menu'],['inventory','box','Inventory'],['suppliers','truck','Suppliers'],['customers','users','Customers'],
+  ['expenses','wallet','Expenses'],['reports','chart','Reports'],['logs','list','Change history'],['staff','staff','Staff'],['printers','printer','Printers'],['settings','cog','Settings']]],
+ ['App',[['login','help','Log in'],['design','grid','Design']]]];
+const ALL=NAV.flatMap(([,l])=>l);
+const TABS=['floor','kitchen','online','menu'];
+
+let S,U={v:'mac',dark:false,rtl:false,page:'floor',last:'',tsel:5,tf:0,sec:0,kf:0,pf:0,psel:0,col:false,pd:false,modal:null,toast:''};
+const tbl=()=>S.tables.find(t=>t.n===U.tsel);
+const sum=t=>t.lines.reduce((a,l)=>a+l.q*l.p,0);
+const notSent=t=>t.lines.filter(l=>!l.s).reduce((a,l)=>a+l.q,0);
+const seg=(list,on,key)=>`<div class="mseg">${list.map((x,i)=>`<span class="${i===on?'on':''}" data-a="${key}:${i}">${x}</span>`).join('')}</div>`;
+const LABEL={free:['s-free','Free'],open:['s-open','Open'],bill:['s-bill','Wants bill'],res:['s-res','Reserved']};
+const stateText=t=>t.st==='res'?'Reserved '+t.res:t.st==='open'?t.min+' min':LABEL[t.st][1];
+
+// ---------- shared parts of the pages designed 2026-11-27 ----------
+// A table (STRICT SCREEN RULES 18): every heading sorts by its column, tapped again the other way, the arrow on the
+// sorted one from the first load; "12 of 12" in the legend and "All 12 loaded" under the last row (the app loads 50 at a
+// time). cols: [key, label, end?, sortable?]; rows: {i, v:{key:sort value}, c:{key:html}, cls}. On the iPhone the same
+// rows become a list, with the sort as two chips above it.
+U.sort={};U.sel={};U.fl={};U.cols={};
+const cmp=(a,b)=>a==null?(b==null?0:1):b==null?-1:typeof a==='number'?a-b:String(a).localeCompare(String(b));
+function sorted(id,cols,rows){const s=U.sort[id]||(U.sort[id]={by:cols.find(c=>c[3]!==false&&c[1])[0],d:false});
+ return rows.slice().sort((a,b)=>{const ka=a.v[s.by],kb=b.v[s.by];if(ka==null||kb==null)return cmp(ka,kb);return cmp(ka,kb)*(s.d?-1:1)})}
+function table(id,cols,rows,v,{main,sub,end,newest}={}){
+ U.cols[id]=cols;
+ // a list of dates starts newest first, its arrow pointing down
+ if(newest&&!U.sort[id])U.sort[id]={by:cols[0][0],d:true};
+ const s=U.sort[id]||(sorted(id,cols,rows),U.sort[id]),R=sorted(id,cols,rows),sel=U.sel[U.page]??0;
+ if(v==='iphone'){const c=cols.find(c=>c[0]===s.by);
+  return `<div class="lhead"><span class="sortchip"><span data-a="sortn:${id}">⇅ ${c[1]}</span><span data-a="sort:${id}:${s.by}">${s.d?'↓':'↑'}</span></span><span class="sub">${R.length} of ${R.length}</span></div>
+  <div class="inset">${R.map(r=>`<div class="row ${r.cls||''}" data-a="sel:${r.i}"><div class="grow">${r.c[main]}${sub?`<div class="sub">${sub.map(k=>r.c[k]).filter(Boolean).join(' · ')}</div>`:''}</div>${end?`<span class="amt">${r.c[end]}</span>`:''}<span class="sub">${ic('next','flip')}</span></div>`).join('')}</div>
+  <div class="tend">All ${R.length} loaded</div>`}
+ return `<div class="mlist"><table><tr>${cols.map(([k,l,e,so])=>so===false||!l?`<th class="${e?'r':''}">${l||''}</th>`
+   :`<th class="${e?'r':''} ${s.by===k?'on':''}" data-a="sort:${id}:${k}">${e&&s.by===k?`<span class="arw">${s.d?'↓':'↑'}</span>`:''}${l}${!e||s.by!==k?`<span class="arw">${s.by===k&&s.d?'↓':'↑'}</span>`:''}</th>`).join('')}</tr>
+  ${R.map(r=>`<tr class="${r.i===sel?'sel':''} ${r.cls||''}" data-a="sel:${r.i}">${cols.map(([k,,e])=>`<td class="${e?'r amt':''}">${r.c[k]??''}</td>`).join('')}</tr>`).join('')}</table>
+  <div class="tend">All ${R.length} loaded</div></div>`}
+const loaded=n=>`${n} of ${n}`;
+// a window that adds or changes something (ADD AND CHANGE IN A WINDOW): its fields as the app's inputs
+const fwin=(icon,title,where,fields,ok,red)=>({k:'form',icon,title,where,fields,ok,red});
+const kv=r=>r.map(([k,x])=>`<div class="row">${k}<span class="sub" style="margin-inline-start:auto">${x}</span></div>`).join('');
+const sel=(list)=>list[Math.min(U.sel[U.page]??0,list.length-1)];
+const filt=k=>U.fl[k]||0;
+
+// ---------- the sample data of the 12 pages (made-up, only fields the database keeps) ----------
+const D={
+ online:[{type:'delivery',name:'Zainab Kareem',phone:'0750 412 3388',addr:'Ankawa, Street 40, house 12',table:null,min:3,lines:[[2,'Shawarma plate',9000,''],[1,'Ayran',1500,''],[1,'Kunafa',5500,'extra syrup']]},
+  {type:'on_site',name:'Omar Saleh',phone:null,addr:null,table:'Table 9',min:1,lines:[[2,'Turkish coffee',2000,''],[1,'Baklava',4000,'']]},
+  {type:'takeaway',name:'Huda Aziz',phone:'0770 220 1914',addr:null,table:null,min:11,lines:[[1,'Mixed grill',15000,'no onion'],[2,'Rice & beans',6000,''],[1,'Fattoush',5000,'']]}],
+ customers:[['Ahmed Ali','0750 111 2233',42500,'Pays on Fridays',1],['Maryam Yousif','0770 334 9081',0,'',1],['Karwan Aziz','0751 220 6644',15000,'Office lunches',1],
+  ['Lina Hassan',null,0,'',1],['Dilan Omar','0750 998 1002',8500,'',1],['Sami Jacob','0770 512 7731',0,'Moved away',0]],
+ suppliers:[['Al-Noor Farms','orders@alnoor.example',312000,[[214,'26 Nov',180000,0],[209,'23 Nov',132000,0],[201,'19 Nov',96000,96000]]],
+  ['Baghdad Poultry','',0,[[188,'20 Nov',74000,74000]]],['Erbil Drinks Co.','sales@erbildrinks.example',45000,[[77,'25 Nov',45000,0]]],['Zagros Bakery','',12500,[[19,'27 Nov',12500,0]]]],
+ types:['Rent','Electricity','Generator','Repairs','Wages','Cleaning'],
+ expenses:[['27 Nov','Generator','Kak Hama','cash',90000,'November',0],['26 Nov','Repairs','Rebin (plumber)','cash',35000,'Kitchen sink',0],
+  ['25 Nov','Cleaning','Clean Co.','transfer',60000,'',0],['24 Nov','Electricity','KRG electricity','card',148000,'',0],['22 Nov','Repairs','Hawre','cash',20000,'Typed twice',1],['01 Nov','Rent','Mr. Saman','transfer',1200000,'November rent',0]],
+ drawer:[['IQD',845500,62000],['USD',12000,0]],
+ moves:[['+','Cash in','27 Nov 09:02',200000,'IQD','Change for the day',0],['−','Tips paid','26 Nov 23:40',48000,'IQD','Sara and Ali',0],['−','Cash out','26 Nov 18:15',100000,'IQD','To the bank',0]],
+ perms:[['take_orders','Take orders'],['cancel_order_line','Cancel a dish'],['give_discount','Give a discount'],['take_payment','Take payment'],['cancel_payment','Cancel a payment'],
+  ['online_orders','Online orders'],['manage_menu','Menu and prices'],['receive_stock','Receive stock'],['manage_customers','Customers'],['expenses','Expenses'],
+  ['cash_drawer','Cash in and out'],['view_reports','Reports and costs'],['corrections','Refunds and corrections'],['grant_permissions','Give permissions']],
+ staff:[['Owner',1,1,[]],['sara',0,1,[0,1,2,3,5]],['ali',0,1,[0,3,5]],['ahmad',0,1,[0,1]],['rebin',0,0,[0]]],
+ logs:[['27 Nov 13:58','sara','Bill','#5120','change','Table 5 → Table 7'],['27 Nov 13:41','Owner','Price','Mixed grill','change','14,000 → 15,000 IQD'],
+  ['27 Nov 12:30','ali','Payment','#5117','add','61,750 IQD cash'],['27 Nov 12:02','sara','Dish cancelled','#5116','change','Lamb chops · wasted'],
+  ['27 Nov 10:15','Owner','Staff','rebin','change','Switched off'],['27 Nov 09:02','ali','Cash','#331','add','Cash in 200,000 IQD'],['26 Nov 23:40','Owner','Cash','#330','add','Tips paid 48,000 IQD'],
+  ['26 Nov 18:20','System','Stock','Lemons','change','Out of stock'],['26 Nov 17:05','Owner','Supplier invoice','#214','add','Al-Noor Farms'],['26 Nov 16:44','sara','Discount','#5101','add','5%']],
+ months:[['Nov 2026',3842000,312000,66000,212000],['Oct 2026',3510500,245000,48500,198000],['Sep 2026',3102000,190000,52000,176500],['Aug 2026',2875000,220500,31000,150000]],
+ currencies:[['IQD','د.ع',0,null,1,1],['USD','$',2,1310,0,1],['EUR','€',2,1420,0,0]]
+};
+const OT={delivery:['Delivery','truck'],on_site:['At a table','grid'],takeaway:['Takeaway','bag']};
+const onl=o=>o.lines.filter((l,j)=>!(o.off||[]).includes(j)).reduce((a,[q,,p])=>a+q*p,0);
+const menuRows=()=>FOOD.map(([e,n,p,s],i)=>({i,e,n,p,s,sec:SECS[s],prep:s!==4,cost:s!==4?Math.round(p*.38/250)*250:null,stock:s===4?[48,0,30][i-9]??20:null,on:n!=='Ice cream'}));
+
+// ---------- the windows of the 12 pages (ADD AND CHANGE IN A WINDOW): what each records, nothing more ----------
+const fi=(l,x,ph)=>`<div class="fld"><label>${l}</label><div class="in ${ph?'pl':''}">${x}</div></div>`;
+const fp=(a,b)=>`<div class="fpair">${a}${b}</div>`;
+const fnote=t=>`<div class="sub" style="font-size:13px">${t}</div>`;
+const fwarn=t=>`<div class="row" style="background:rgba(255,59,48,.08);border-radius:10px;border:0"><span class="danger">⚠</span><span class="grow danger" style="font-size:13px">${t}</span></div>`;
+const fpad=(label,val)=>`<div><div class="sub" style="text-align:center">${label}</div><div class="big-amt amt">${val}</div></div><div class="pad">${[1,2,3,4,5,6,7,8,9,'00',0,'⌫'].map(k=>`<span>${k}</span>`).join('')}</div>`;
+const WINS={
+ reject:()=>fwin('x','Reject the order','Online orders',fi('Why (the customer sees it)','We are closing early',1)+fnote('The customer is told at once and pays nothing.'),'Reject',1),
+ section:()=>fwin('fork','New section','Menu',fp(fi('English','Soups',1),fi('العربية','شوربات',1))+fp(fi('ܣܘܪܝܝܐ','',1),fi('کوردی','',1))+fnote('A section groups dishes and decides which printer prints them.'),'Add section'),
+ product:()=>fwin('fork','New product','Menu',fp(fi('English','Lentil soup',1),fi('العربية','شوربة عدس',1))+fp(fi('Section','Choose…',1),fi('Sold by','Portion',1))+seg(['Made here','Bought'],0,'x')+fnote('Made here: you set its kitchen cost. Bought: its cost comes from the supplier.'),'Add product'),
+ 'product-edit':()=>fwin('fork','Edit product','Menu',fp(fi('English',sel(menuRows()).n),fi('العربية','—',1))+fp(fi('Section',sel(menuRows()).sec),fi('Sold by','Portion')),'Save'),
+ price:()=>fwin('wallet','Change price — '+sel(menuRows()).n,'Menu',fpad('New price',f(sel(menuRows()).p))+fnote('Bills already sent keep the price they had.'),'Save price'),
+ 'remove-product':()=>fwin('minus','Remove '+sel(menuRows()).n,'Menu',fwarn('It leaves the menu for good. Past bills keep it.'),'Remove',1),
+ cust:()=>fwin('users','New customer','Customers',fp(fi('Name','Ahmed Ali',1),fi('Phone','0750 …',1))+fi('Note','Pays on Fridays',1),'Add customer'),
+ 'cust-edit':()=>fwin('users','Edit customer','Customers',fp(fi('Name',sel(D.customers)[0]),fi('Phone',sel(D.customers)[1]||'—'))+fi('Note',sel(D.customers)[3]||'—')+`<div class="row" style="border:0">Can buy on credit<span class="sw on" style="margin-inline-start:auto"></span></div>`,'Save'),
+ paydebt:()=>fwin('wallet','Pay debt — '+sel(D.customers)[0],'Customers',seg(['Cash','Card','Transfer'],0,'x')+fpad('Handed over',f(0))+fnote('Owes '+f(sel(D.customers)[2])+'. The oldest debt is paid first.'),'Record payment'),
+ writeoff:()=>fwin('minus','Write off — '+sel(D.customers)[0],'Customers',fpad('Forgive',f(sel(D.customers)[2]))+fi('Why','Long-time customer',1)+fwarn('A write-off cannot be undone.'),'Write off',1),
+ sup:()=>fwin('truck','New supplier','Suppliers',fp(fi('Name','Al-Noor Farms',1),fi('Email','orders@…',1)),'Add supplier'),
+ 'sup-edit':()=>fwin('truck','Edit supplier','Suppliers',fp(fi('Name',sel(D.suppliers)[0]),fi('Email',sel(D.suppliers)[1]||'—')),'Save'),
+ invoice:()=>fwin('receipt','Invoice 214 — Al-Noor Farms','Suppliers',kv([['Chicken breast','20 kg · 180,000 IQD'],['Total',f(180000)],['Paid',f(0)]])+fnote('Receive adds stock; Pay records money you paid them.'),'Pay'),
+ 'invoice-add':()=>fwin('receipt','New invoice — '+sel(D.suppliers)[0],'Suppliers',fi('Currency of the paper','IQD')+fnote('Then receive each product on it with its quantity and the supplier\'s total.'),'Create invoice'),
+ kinds:()=>fwin('list','Kinds of expense','Expenses',D.types.map(t=>`<div class="row">${t}<span class="sub" style="margin-inline-start:auto">Rename</span></div>`).join('')+fi('New kind','Internet',1),'Add kind'),
+ expense:()=>fwin('wallet','Add expense','Expenses',`<div class="chips" style="padding:0;border:0;background:none">${D.types.map((t,i)=>`<span class="chip ${i?'':'on'}">${t}</span>`).join('')}</div>`+seg(['Cash','Card','Transfer'],0,'x')+fpad('Paid',f(0))+fi('Paid to','Kak Hama',1),'Add expense'),
+ cash:()=>fwin('wallet','Cash in or out','Cash drawer',seg(['Cash in','Cash out','Tips paid'],0,'x')+fpad('Amount',f(0))+fi('Note','Change for the day',1),'Save'),
+ staff:()=>fwin('staff','New person','Staff',fp(fi('Username','ali',1),fi('Password','At least 8 characters',1))+fnote('Then switch on what they may do.'),'Add person'),
+ 'staff-edit':()=>fwin('staff','Edit '+sel(D.staff)[0],'Staff',fp(fi('Username',sel(D.staff)[0]),fi('New password','Leave empty to keep it',1)),'Save'),
+ 'staff-remove':()=>fwin('minus','Remove '+sel(D.staff)[0],'Staff',fwarn('They can no longer log in. What they did stays in the history.'),'Remove',1),
+ cur:()=>fwin('wallet','New currency','Settings',fp(fi('Code','EUR',1),fi('Symbol','€',1))+fi('Decimals','2',1),'Add currency'),
+ 'cur-edit':()=>fwin('wallet','Edit '+sel(D.currencies)[0],'Settings',fp(fi('Code',sel(D.currencies)[0]),fi('Symbol',sel(D.currencies)[1]))+fi('Decimals',sel(D.currencies)[2]),'Save'),
+ 'cur-remove':()=>fwin('minus','Remove '+sel(D.currencies)[0],'Settings',fwarn('Only a currency never used can be removed.'),'Remove',1),
+ rate:()=>fwin('wallet','Rate — '+sel(D.currencies)[0],'Settings',seg([`IQD for 1 ${sel(D.currencies)[0]}`,`${sel(D.currencies)[0]} for 1 IQD`],0,'x')+fpad('Rate',(sel(D.currencies)[3]||0).toLocaleString('en'))+fnote('New payments use it; past ones keep theirs.'),'Save rate'),
+ close:()=>fwin('minus','Close the business','Settings',fwarn('No one can sell or log in to sell any more. Everything is kept.')+fi('Your email password','••••••••',1),'Close the business',1),
+};
+
+const PAGES={
+ floor:{title:'Floor',sub:'Tap a table to see it, open its bill',help:{what:'Every table and what is happening at it.',steps:['Tap a table to see it on the right.','Tap Open bill to add dishes.','Colour tells the state: orange open, raspberry wants bill.']},
+  render(v){
+   const F=[null,'open','free','bill'],ok=t=>!U.tf||t.st===F[U.tf];
+   const c=k=>S.tables.filter(t=>t.st===k).length;
+   const tile=t=>`<div class="card tbl ${t.n===U.tsel&&v!=='iphone'?'sel':''}" data-a="tbl:${t.n}"><div class="n">${t.n}<span class="sub">${t.g?t.g+' 👤':''}</span></div>
+     <span class="st ${LABEL[t.st][0]}"><i class="dot"></i>${stateText(t)}</span>${sum(t)?`<span class="m amt">${f(sum(t))}</span>`:''}</div>`;
+   const areas=['Inside','Terrace'].map(a=>{const l=S.tables.filter(t=>t.a===a);return `<div class="area">${a} · ${l.length} tables</div><div class="tgrid">${l.filter(ok).map(tile).join('')}</div>`}).join('');
+   const open=S.tables.reduce((a,t)=>a+sum(t),0),t=tbl(),busy=t.st==='open'||t.st==='bill';
+   const kv=r=>r.map(([k,x])=>`<div class="row">${k}<span class="sub" style="margin-inline-start:auto">${x}</span></div>`).join('');
+   return {tools:seg([`All ${S.tables.length}`,`Open ${c('open')}`,`Free ${c('free')}`,`Wants bill ${c('bill')}`],U.tf,'tf'),
+    body:`<div style="padding:0 14px 14px">${areas}</div>`,
+    legend:Object.values(LABEL).map(([k,x])=>`<span class="st ${k}"><i class="dot"></i>${x}</span>`).join('')+`<span style="margin-inline-start:auto">Open bills: ${f(open)}</span>`,
+    detail:`<div class="head"><div class="sub">${t.a} · ${busy?'Sara':LABEL[t.st][1]}</div><b>Table ${t.n}</b></div>
+     <div class="lines"><div class="sec">Now</div>${busy?kv([['Guests',t.g],['Opened',t.min+' min ago'],['Waiter','Sara'],['Items',`${t.lines.reduce((a,l)=>a+l.q,0)} · ${notSent(t)} not sent`]]):kv(t.st==='res'?[['Reserved',t.res],['Guests','6']]:[['Free','Seat guests to open a bill']])}</div>
+     <div class="tot"><div class="big"><span>Total</span><span class="amt">${busy?f(sum(t)):'—'}</span></div></div>
+     <div class="acts"><button class="btn btn-p" data-a="go:bill">${busy?'Open bill':'Seat guests'}</button></div>`};
+  }},
+ bill:{title:'Bill',nav:'floor',help:{what:'The bill of one table: add dishes, send them, take payment.',steps:['Tap a dish in the menu; it goes under "Not sent yet".','Tap Send to send them all to the kitchen.','Tap Pay when the guests leave.']},
+  sub:'Tap a dish to add it to the bill',
+  render(v){
+   const t=tbl();
+   const prods=FOOD.map(([e,n,p,s],i)=>U.sec&&s!==U.sec?'':`<div class="card prod" data-a="add:${i}"><div class="ph">${e}</div><div class="pn">${n}</div><div class="pp amt">${f(p)}</div></div>`).join('');
+   const row=(l,i)=>`<div class="row" ${l.s?'':`data-a="rm:${i}"`}><span class="qty">${l.q}</span><div class="grow">${l.n}${l.no?`<div class="sub">${l.no}</div>`:''}</div>${l.s?'<span class="badge b-g">Sent</span>':'<span class="badge b-o">New</span>'}<span class="amt">${f(l.q*l.p)}</span></div>`;
+   const L=t.lines.map((l,i)=>[l,i]),nw=L.filter(([l])=>!l.s),sn=L.filter(([l])=>l.s);
+   const lines=(nw.length?`<div class="sec">Not sent yet · tap to remove</div>${nw.map(x=>row(...x)).join('')}`:'')+(sn.length?`<div class="sec">In the kitchen</div>${sn.map(x=>row(...x)).join('')}`:'')
+    +(t.lines.length?'':'<div class="empty" style="height:auto;padding:40px 16px"><div class="sub">Tap a dish in the menu to start this bill.</div></div>');
+   const ns=notSent(t);
+   const btns=`<div class="acts"><button class="btn btn-s" data-a="pay" ${t.lines.length&&!ns?'':'disabled'}>Pay</button><button class="btn btn-p" data-a="send" ${ns?'':'disabled'}>Send${ns?' '+ns:''}</button></div>`;
+   const chips=`<div class="chips">${SECS.map((x,i)=>`<span class="chip ${i===U.sec?'on':''}" data-a="sec:${i}">${x}</span>`).join('')}</div>`;
+   return {back:'floor',tools:v==='iphone'?chips:`<div class="search">${ic('search')}Search dishes</div>`,
+    top:v==='iphone'?'':chips, body:`<div class="grid pgrid">${prods}</div>`,
+    detail:`<div class="head"><div class="sub">${t.a} · ${t.g||4} guests · Sara</div><b>Bill — Table ${t.n}</b></div><div class="lines">${lines}</div>
+     <div class="tot"><div class="big"><span>Total</span><span class="amt">${f(sum(t))}</span></div></div>${btns}`,
+    pbar:`<div class="pbar" data-a="pd"><div class="qty" style="background:var(--accent);color:var(--on-accent)">${t.lines.reduce((a,l)=>a+l.q,0)}</div>
+      <div class="grow"><b class="amt">${f(sum(t))}</b><span class="sub">${ns?ns+' not sent · tap to see bill':'All sent · tap to see bill'}</span></div>
+      <button class="btn btn-p" data-a="send" ${ns?'':'disabled'}>Send</button></div>`};
+  }},
+ kitchen:{title:'Kitchen',sub:'Oldest first · tap a dish when it is ready',help:{what:'What the kitchen must cook now, oldest ticket first.',steps:['Tap a dish when it is ready.','Tap All ready to finish the whole ticket.','Raspberry header: waiting 15 minutes or more.']},
+  render(v){
+   const isT=t=>t.n.startsWith('Table'),ok=t=>!U.kf||(U.kf===1)===isT(t),nt=S.tickets.filter(isT).length;
+   const list=S.tickets.map((t,i)=>[t,i]).filter(([t])=>ok(t));
+   const left=S.tickets.reduce((a,t)=>a+t.ds.filter(d=>!d.done).reduce((b,d)=>b+d.q,0),0);
+   return {tools:seg([`All ${S.tickets.length}`,`Tables ${nt}`,`Takeaway ${S.tickets.length-nt}`],U.kf,'kf'),
+    body:list.length?`<div class="grid kgrid">${list.map(([t,ti])=>`<div class="card tk ${t.m>=15?'late':''}"><div class="th">${t.n}<span class="sub">${t.m} min</span></div>
+     ${t.ds.map((d,di)=>`<div class="dish ${d.done?'done':''}" data-a="kd:${ti}:${di}"><span class="circ"></span><b>${d.q}×</b><div class="grow">${d.d}${d.no?`<div class="sub">${d.no}</div>`:''}</div></div>`).join('')}
+     <button class="btn btn-s" data-a="allr:${ti}">All ready</button></div>`).join('')}</div>`:empty('chef','Nothing to cook','New tickets appear here as soon as a waiter taps Send.'),
+    legend:`<span>${S.tickets.length} tickets · ${left} dishes to cook</span>`};
+  }},
+ inventory:{title:'Inventory',sub:'What is left of each product, and its batches',help:{what:'How much of each product is left, batch by batch.',steps:['Tap a product to see its batches.','Stock out records what was damaged, expired or used.','Low: under a quarter of a full stock.']},
+  render(v){
+   const ok=r=>!U.pf||(U.pf===1?r.l>0:r.l===0),pc=r=>Math.min(100,Math.round(r.l/r.full*100));
+   const bar=r=>`<span class="bar ${r.l===0?'out':pc(r)<25?'low':''}"><i style="width:${pc(r)}%"></i></span>`;
+   const st=r=>r.l===0?'<span class="badge b-r">Out</span>':pc(r)<25?'<span class="badge b-o">Low</span>':'';
+   const L=S.inv.map((r,i)=>[r,i]).filter(([r])=>ok(r)),out=S.inv.filter(r=>r.l===0).length;
+   const body=v==='mac'?`<div class="mlist"><table><tr><th>Product</th><th>Section</th><th class="r">Left</th><th></th><th class="r">Cost each</th><th class="r">Value</th><th>Soonest expiry</th><th></th></tr>
+     ${L.map(([r,i])=>`<tr class="${i===U.psel?'sel':''}" data-a="prod:${i}"><td><b style="font-weight:600">${r.n}</b></td><td class="sub">${r.s}</td><td class="r amt">${r.l} ${r.u}</td><td>${bar(r)}</td>
+     <td class="r amt">${f(r.c)}</td><td class="r amt">${f(r.l*r.c)}</td><td>${r.e||'—'}</td><td>${st(r)}</td></tr>`).join('')}</table></div>`
+    :`<div style="padding:${v==='iphone'?0:'14px'}"><div class="inset">${L.map(([r,i])=>`<div class="row ${i===U.psel&&v!=='iphone'?'sel':''}" data-a="prod:${i}"><div class="grow">${r.n}<div class="sub">${r.s}</div></div>${st(r)}${bar(r)}
+     <span class="amt" style="min-width:70px;text-align:end">${r.l} ${r.u}</span><span class="sub">${ic('next','flip')}</span></div>`).join('')}</div></div>`;
+   const r=S.inv[U.psel];
+   return {tools:seg(['All '+S.inv.length,'In stock '+(S.inv.length-out),'Out '+out],U.pf,'pf'),body,back:v==='iphone'&&U.pd?'inventory':null,
+    detail:`<div class="head"><div class="sub">${r.s} · kept in ${r.u}</div><b>${r.n}</b><div style="font:600 13px var(--f);margin-top:4px">${r.l} ${r.u} left · ${f(r.l*r.c)}</div></div>
+     <div class="lines"><div class="sec">Batches, newest first</div>
+     <div class="batch"><div class="top2"><b style="font-weight:600">Invoice 214 · Al-Noor Farms</b><span class="sub">26 Nov</span></div>${bar(r)}<div class="top2"><span>${r.l} of ${r.full} ${r.u}</span><span class="sub">${f(r.c)} each${r.e?' · expires '+r.e:''}</span></div></div>
+     <div class="sec">Stock out</div>${r.outs.length?r.outs.map(o=>`<div class="row"><span class="badge ${o.k==='Damaged'?'b-r':o.k==='Expired'?'b-p':'b-o'}">${o.k}</span><span class="grow">${o.q} ${r.u}</span><span class="sub">today</span></div>`).join(''):'<div class="row"><span class="sub">Nothing taken out yet.</span></div>'}</div>
+     <div class="acts"><button class="btn btn-s" data-a="stockout" ${r.l?'':'disabled'}>Stock out</button><button class="btn btn-p" data-a="toast:Receive stock: not designed yet">Receive stock</button></div>`};
+  }},
+ // ===== designed 2026-11-27: the 12 pages (owner: "design the other 12 pages in the playground") =====
+ online:{title:'Online orders',sub:'Orders from the app, waiting for you',help:{what:'Orders customers sent from the app. Approve them to put them on a bill.',steps:['Tap an order to see it.','Untick a dish you cannot make.','Approve: it goes to the kitchen.']},
+  render(v){
+   const F=[null,'on_site','takeaway','delivery'],L=D.online.map((o,i)=>[o,i]).filter(([o])=>!filt('online')||o.type===F[filt('online')]);
+   const c=k=>D.online.filter(o=>o.type===k).length;
+   const row=([o,i])=>`<div class="row ${i===(U.sel.online??0)&&v!=='iphone'?'sel':''}" data-a="sel:${i}"><span class="qty">${ic(OT[o.type][1])}</span>
+     <div class="grow">${o.name}<div class="sub">${o.table||o.addr||OT[o.type][0]} · ${o.min} min ago</div></div>
+     <span class="badge ${30-o.min<=10?'b-r':'b-o'}">${30-o.min} min left</span><span class="amt">${f(onl(o))}</span></div>`;
+   const o=D.online[U.sel.online??0];
+   const lines=o?o.lines.map(([q,n,p,no],j)=>{const off=(o.off||[]).includes(j);return `<div class="row ${off?'faded':''}" data-a="ol:${j}"><span class="chk ${off?'':'on'}">${off?'':'✓'}</span><span class="qty">${q}</span>
+     <div class="grow">${n}${no?`<div class="sub">${no}</div>`:''}</div><span class="amt">${f(q*p)}</span></div>`}).join(''):'';
+   const n=o?o.lines.length-(o.off||[]).length:0;
+   return {tools:seg([`All ${D.online.length}`,`Table ${c('on_site')}`,`Takeaway ${c('takeaway')}`,`Delivery ${c('delivery')}`],filt('online'),'fl'),
+    body:L.length?`<div style="padding:${v==='iphone'?0:'14px'}"><div class="inset">${L.map(row).join('')}</div></div>`:empty('bag','No orders waiting','New orders from the app appear here at once.'),
+    legend:`<span>${D.online.length} waiting · an order not answered in 30 minutes expires</span>`,dtitle:o&&o.name,
+    detail:o?`<div class="head"><div class="sub">${OT[o.type][0]} · ${o.min} min ago · ${30-o.min} min left</div><b>${o.name}</b></div>
+     <div class="lines">${kv([o.table?['Table',o.table]:null,o.phone?['Phone',o.phone]:null,o.addr?['Address',o.addr]:null].filter(Boolean))}
+     <div class="sec">Dishes · untick what you cannot make</div>${lines}</div>
+     <div class="tot"><div class="big"><span>Total</span><span class="amt">${f(onl(o))}</span></div></div>
+     <div class="acts"><button class="btn btn-d" data-a="fw:reject">Reject</button><button class="btn btn-p" data-a="approve" ${n?'':'disabled'}>${n===o.lines.length?'Approve':`Approve ${n} of ${o.lines.length}`}</button></div>`
+     :empty('bag','Nothing chosen','Tap an order to see it.')};
+  }},
+ dashboard:{title:'Dashboard',sub:'Today at a glance',help:{what:'How today is going, in one look.',steps:['Tap a card to open its page.']},
+  render(v){
+   const open=S.tables.filter(t=>t.st==='open'||t.st==='bill'),bill=S.tables.filter(t=>t.st==='bill').length,left=S.tickets.reduce((a,t)=>a+t.ds.filter(d=>!d.done).length,0);
+   const low=S.inv.filter(r=>r.l>0&&r.l/r.full<.25).length,out=S.inv.filter(r=>r.l===0).length;
+   const card=(go,icon,t,big,lines)=>`<div class="kcard" ${go?`data-a="go:${go}"`:''}><h4>${ic(icon)}${t}</h4><div class="kv1 amt">${big}</div>${lines.map(([a,b])=>`<div class="kline"><span>${a}</span><span class="amt">${b}</span></div>`).join('')}</div>`;
+   return {body:`<div style="padding:14px"><div class="kgrid2">
+     ${card('reports','chart','Sales today',f(642500),[['Bills',18],['Discounts',f(12500)]])}
+     ${card('floor','grid','Floor',`${open.length} of ${S.tables.length}`,[['Tables open',open.length],['Wants bill',bill]])}
+     ${card('kitchen','chef','Kitchen',`${left} dishes`,[['Tickets',S.tickets.length],['Oldest',S.tickets.length?Math.max(...S.tickets.map(t=>t.m))+' min':'—']])}
+     ${card('online','bag','Online orders',`${D.online.length} waiting`,[['Oldest',Math.max(...D.online.map(o=>o.min))+' min'],['Expire after','30 min']])}
+     ${card('inventory','box','Stock',`${out} out`,[['Low',low],['Products',S.inv.length]])}
+     <div class="kcard kwide" data-a="go:logs"><h4>${ic('list')}Latest changes</h4>${D.logs.slice(0,v==='iphone'?3:4).map(([w,who,what,rec,,d])=>`<div class="kline"><span>${who} · ${what} ${rec} · ${d}</span><span>${w.slice(7)}</span></div>`).join('')}</div>
+    </div></div>`};
+  }},
+ menu:{title:'Menu',sub:'Your dishes and drinks, their prices and costs',help:{what:'Every dish and drink you sell, its price and what it costs you.',steps:['Tap a product to see it.','Change price changes it for every new bill.','Sections set which printer prints it.']},
+  render(v){
+   const all=menuRows(),L=all.filter(r=>!filt('menu')||r.s===filt('menu'));
+   const cols=[['n','Product'],['sec','Section'],['kind','Kind'],['p','Price',1],['cost','Kitchen cost',1],['stock','In stock',1],['st','',0,false]];
+   const rows=L.map(r=>({i:r.i,cls:r.on?'':'faded',v:{n:r.n,sec:r.sec,kind:r.prep?'Made here':'Bought',p:r.p,cost:r.cost,stock:r.stock},
+     c:{n:`<b style="font-weight:600">${r.e} ${r.n}</b>`,sec:`<span class="sub">${r.sec}</span>`,kind:r.prep?'Made here':'Bought',p:f(r.p),cost:r.cost==null?'—':f(r.cost),stock:r.stock==null?'—':r.stock,st:r.on?'':'<span class="badge b-r">Off</span>'}}));
+   const r=all[U.sel.menu??0];
+   return {tools:`<div class="search">${ic('search')}Search dishes</div><button class="btn btn-s" data-a="fw:section">+ Section</button><button class="btn btn-p" data-a="fw:product">+ Product</button>`,
+    top:`<div class="chips">${SECS.map((x,i)=>`<span class="chip ${i===filt('menu')?'on':''}" data-a="fl:${i}">${x}</span>`).join('')}</div>`,
+    body:table('menu',cols,rows,v,{main:'n',sub:['sec','kind'],end:'p'}),legend:`<span>${loaded(L.length)} products</span>`,dtitle:r.n,
+    detail:`<div class="head"><div class="sub">${r.sec} · ${r.prep?'made here':'bought'} · portion</div><b>${r.e} ${r.n}</b><div style="font:600 13px var(--f);margin-top:4px">${f(r.p)}</div></div>
+     <div class="lines"><div class="sec">Name in each language</div>${kv([['English',r.n],['العربية','—'],['ܣܘܪܝܝܐ','—'],['کوردی','—']])}
+     <div class="sec">Money</div>${kv([['Price',f(r.p)],r.prep?['Kitchen cost',r.cost==null?'—':f(r.cost)]:['In stock',r.stock]])}
+     <div class="row">On sale<span class="sw ${r.on?'on':''}" style="margin-inline-start:auto"></span></div></div>
+     <div class="acts"><button class="btn btn-d" data-a="fw:remove-product">Remove</button><button class="btn btn-s" data-a="fw:price">Change price</button><button class="btn btn-p" data-a="fw:product-edit">Edit</button></div>`};
+  }},
+ customers:{title:'Customers',sub:'The people you serve, and what they owe',help:{what:'Your customers and their debts.',steps:['Tap a customer to see what they owe.','Pay debt records money they bring.','Write off forgives a debt; it cannot be undone.']},
+  render(v){
+   const F=filt('customers'),L=D.customers.map((c,i)=>({c,i})).filter(({c})=>!F||(F===1?c[2]>0:!c[4]));
+   const cols=[['n','Name'],['ph','Phone'],['note','Note'],['debt','Owes',1]];
+   const rows=L.map(({c:[n,ph,d,no,on],i})=>({i,cls:on?'':'faded',v:{n,ph,note:no,debt:d},c:{n:`<b style="font-weight:600">${n}</b>`,ph:ph||'—',note:`<span class="sub">${no||''}</span>`,debt:d?f(d):'—'}}));
+   const [n,ph,d,no,on]=sel(D.customers);
+   return {tools:seg([`All ${D.customers.length}`,`Owe ${D.customers.filter(c=>c[2]>0).length}`,`Off ${D.customers.filter(c=>!c[4]).length}`],F,'fl')+`<button class="btn btn-p" data-a="fw:cust">+ Customer</button>`,
+    body:table('customers',cols,rows,v,{main:'n',sub:['ph'],end:'debt'}),legend:`<span>${loaded(L.length)} customers</span><span style="margin-inline-start:auto">They owe: ${f(D.customers.reduce((a,c)=>a+c[2],0))}</span>`,dtitle:n,
+    detail:`<div class="head"><div class="sub">${ph||'No phone'}${on?'':' · off'}</div><b>${n}</b><div style="font:600 13px var(--f);margin-top:4px">${d?'Owes '+f(d):'Owes nothing'}</div></div>
+     <div class="lines">${no?`<div class="sec">Note</div><div class="row">${no}</div>`:''}<div class="sec">Debts, oldest first</div>
+     ${d?[['#5101','21 Nov',Math.round(d*.6)],['#5114','25 Nov',d-Math.round(d*.6)]].map(([b,w,x])=>`<div class="row"><span class="grow">Bill ${b}<div class="sub">since ${w}</div></span><span class="amt">${f(x)}</span></div>`).join(''):'<div class="row"><span class="sub">No debt.</span></div>'}</div>
+     <div class="acts"><button class="btn btn-s" data-a="fw:cust-edit">Edit</button>${d?'<button class="btn btn-d" data-a="fw:writeoff">Write off</button><button class="btn btn-p" data-a="fw:paydebt">Pay debt</button>':''}</div>`};
+  }},
+ suppliers:{title:'Suppliers',sub:'Who you buy from, and what you owe them',help:{what:'Your suppliers, their invoices and what you still owe.',steps:['Tap a supplier to see the invoices.','New invoice, then receive what came on it.','Pay records money you paid them.']},
+  render(v){
+   const cols=[['n','Supplier'],['e','Email'],['inv','Invoices',1],['due','You owe',1]];
+   const rows=D.suppliers.map(([n,e,due,inv],i)=>({i,v:{n,e,inv:inv.length,due},c:{n:`<b style="font-weight:600">${n}</b>`,e:`<span class="sub">${e||'—'}</span>`,inv:inv.length,due:due?f(due):'—'}}));
+   const [n,e,due,inv]=sel(D.suppliers);
+   return {tools:`<button class="btn btn-p" data-a="fw:sup">+ Supplier</button>`,
+    body:table('suppliers',cols,rows,v,{main:'n',sub:['e'],end:'due'}),legend:`<span>${loaded(D.suppliers.length)} suppliers</span><span style="margin-inline-start:auto">You owe: ${f(D.suppliers.reduce((a,s)=>a+s[2],0))}</span>`,dtitle:n,
+    detail:`<div class="head"><div class="sub">${e||'No email'}</div><b>${n}</b><div style="font:600 13px var(--f);margin-top:4px">${due?'You owe '+f(due):'Nothing owed'}</div></div>
+     <div class="lines"><div class="sec">Invoices, newest first</div>${inv.map(([no,w,t,p])=>`<div class="row" data-a="fw:invoice"><span class="grow">Invoice ${no}<div class="sub">${w}</div></span>
+      <span class="badge ${p>=t?'b-g':'b-o'}">${p>=t?'Paid':'Owes '+f(t-p)}</span><span class="amt">${f(t)}</span></div>`).join('')}</div>
+     <div class="acts"><button class="btn btn-s" data-a="fw:sup-edit">Edit</button><button class="btn btn-p" data-a="fw:invoice-add">New invoice</button></div>`};
+  }},
+ expenses:{title:'Expenses',sub:'Money paid out, and the cash drawer',help:{what:'What the business paid for, and the cash in the drawer.',steps:['Add expense when you pay rent, a repair or a bill.','Cash in or out when cash goes into or out of the drawer.','A cancelled expense stays, faded.']},
+  render(v){
+   const cols=[['w','Date'],['k','Kind'],['to','Paid to'],['m','How'],['a','Amount',1]];
+   const rows=D.expenses.map(([w,k,to,m,a,no,x],i)=>({i,cls:x?'faded':'',v:{w:-i,k,to,m,a},c:{w,k:`<b style="font-weight:600">${k}</b>${x?' <span class="badge b-r">Cancelled</span>':''}`,to:`${to}${no?`<div class="sub">${no}</div>`:''}`,m:{cash:'Cash',card:'Card',transfer:'Transfer'}[m],a:f(a)}}));
+   const drawer=`<div class="head"><div class="sub">Counted from every payment, expense and cash move</div><b>Cash drawer</b></div>
+     <div class="lines">${D.drawer.map(([c,b,t])=>`<div class="row"><span class="grow">${c}<div class="sub">${t?'of which tips '+t.toLocaleString('en'):'no tips'}</div></span><b class="amt">${b.toLocaleString('en')} ${c}</b></div>`).join('')}
+     <div class="sec">Cash in and out</div>${D.moves.map(([s,k,w,a,c,no])=>`<div class="row"><span class="grow">${k}<div class="sub">${w} · ${no}</div></span><span class="amt ${s==='−'?'danger':''}">${s}${a.toLocaleString('en')} ${c}</span></div>`).join('')}</div>
+     <div class="acts"><button class="btn btn-p" data-a="fw:cash">Cash in or out</button></div>`;
+   const mine=v==='iphone'&&filt('expenses')===1;
+   return {tools:(v==='iphone'?seg(['Expenses','Drawer'],filt('expenses'),'fl'):'')+`<button class="btn btn-s" data-a="fw:kinds">Kinds</button><button class="btn btn-p" data-a="fw:expense">+ Expense</button>`,
+    body:mine?`<div class="inset" style="display:flex;flex-direction:column">${drawer}</div>`:table('expenses',cols,rows,v,{main:'k',sub:['w','to'],end:'a',newest:1}),
+    legend:`<span>${loaded(D.expenses.length)} expenses</span><span style="margin-inline-start:auto">This month: ${f(D.expenses.filter(e=>!e[6]).reduce((a,e)=>a+e[4],0))}</span>`,
+    detail:v==='iphone'?null:drawer,dtitle:'Expense'};
+  }},
+ staff:{title:'Staff',sub:'Who logs in, and what each one may do',help:{what:'The people who use the app, and what each one may do.',steps:['Tap a person to see what they may do.','Switch a permission on or off; it works at once.','Only the owner changes staff.']},
+  render(v){
+   const L=D.staff.map((p,i)=>[p,i]),[n,own,on,pm]=sel(D.staff);
+   return {tools:`<button class="btn btn-p" data-a="fw:staff">+ Person</button>`,
+    body:`<div style="padding:${v==='iphone'?0:'14px'}"><div class="inset">${L.map(([[n,own,on,pm],i])=>`<div class="row ${i===(U.sel.staff??0)&&v!=='iphone'?'sel':''} ${on?'':'faded'}" data-a="sel:${i}">
+      <span class="av">${n.slice(0,2).toUpperCase()}</span><div class="grow">${n}<div class="sub">${own?'Owner · can do everything':`${pm.length} permissions`}</div></div>${on?'':'<span class="badge b-r">Off</span>'}<span class="sub">${ic('next','flip')}</span></div>`).join('')}</div></div>`,
+    legend:`<span>${D.staff.length} people · ${D.staff.filter(p=>p[2]).length} can log in</span>`,dtitle:n,
+    detail:`<div class="head"><div class="sub">${own?'Owner':'Staff login'}${on?'':' · switched off'}</div><b>${n}</b></div>
+     <div class="lines"><div class="row">Can log in<span class="sw ${on?'on':''}" style="margin-inline-start:auto"></span></div><div class="sec">May do</div>
+     ${own?'<div class="row"><span class="sub">The owner can do everything.</span></div>':D.perms.map(([,t],j)=>`<div class="row" data-a="perm:${j}">${t}<span class="sw ${pm.includes(j)?'on':''}" style="margin-inline-start:auto"></span></div>`).join('')}</div>
+     ${own?'':'<div class="acts"><button class="btn btn-d" data-a="fw:staff-remove">Remove</button><button class="btn btn-s" data-a="fw:staff-edit">Edit</button></div>'}`};
+  }},
+ logs:{title:'Change history',sub:'Who changed what, and when',help:{what:'Every change anyone made, newest first.',steps:['Choose a period or a person.','Tap a change to see it in full.','Nothing here can be changed.']},
+  render(v){
+   const cols=[['w','When'],['who','Who'],['what','What'],['rec','Which'],['d','Change']];
+   const rows=D.logs.map(([w,who,what,rec,act,d],i)=>({i,v:{w:-i,who,what,rec,d},c:{w:`<span class="sub">${w}</span>`,who:`<b style="font-weight:600">${who}</b>`,what:`${what} <span class="badge ${act==='add'?'b-g':'b-o'}">${act==='add'?'Added':'Changed'}</span>`,rec,d}}));
+   const [w,who,what,rec,act,d]=sel(D.logs);
+   return {tools:seg(['Today','7 days','30 days'],filt('logs'),'fl')+`<span class="chip">Everyone ▾</span>`,
+    body:table('logs',cols,rows,v,{main:'what',sub:['who','w'],end:'rec',newest:1}),legend:`<span>${loaded(D.logs.length)} changes</span>`,dtitle:what,
+    detail:`<div class="head"><div class="sub">${w} · ${who}</div><b>${what} ${rec}</b></div><div class="lines"><div class="sec">${act==='add'?'Added':'Changed'}</div>${kv([['Change',d],['By',who],['When',w]])}</div>`};
+  }},
+ reports:{title:'Reports',sub:'Sales, cash and debts for a period',help:{what:'How much you sold and what you have, for the period you choose.',steps:['Choose a period at the top.','The months below are kept at each month\'s end.']},
+  render(v){
+   const card=(icon,t,big,lines)=>`<div class="kcard"><h4>${ic(icon)}${t}</h4><div class="kv1 amt">${big}</div>${lines.map(([a,b])=>`<div class="kline"><span>${a}</span><span class="amt">${b}</span></div>`).join('')}</div>`;
+   const cols=[['m','Month'],['c','Cash',1],['o','Owed to suppliers',1],['t','Tips',1],['cu','Customers owe',1]];
+   const rows=D.months.map(([m,c,o,t,cu],i)=>({i,v:{m:-i,c,o,t,cu},c:{m:`<b style="font-weight:600">${m}</b>`,c:f(c),o:f(o),t:f(t),cu:f(cu)}}));
+   return {tools:seg(['Today','7 days','This month','This year'],filt('reports'),'fl'),
+    body:`<div style="padding:14px;display:grid;gap:14px;align-content:start;height:100%;box-sizing:border-box"><div class="kgrid2">
+     ${card('chart','Sales',f(642500),[['Bills',18],['Discounts',f(12500)]])}${card('wallet','Cash on hand',f(845500),[['Of which tips',f(62000)],['USD','$120.00']])}
+     ${card('truck','You owe suppliers',f(369500),[['Suppliers',3]])}${card('users','Customers owe you',f(66000),[['Customers',3]])}</div>
+     <div style="min-height:0">${v==='iphone'?'':'<div class="sec" style="padding-inline:4px">At each month\'s end</div>'}${table('reports',cols,rows,v,{main:'m',sub:['o'],end:'c',newest:1})}</div></div>`};
+  }},
+ settings:{title:'Settings',sub:'Your currencies and your business',help:{what:'The money you take and the rates between them.',steps:['Tap a currency to change it or its rate.','The base currency is the one your totals are in.','Close the business only when you stop for good.']},
+  render(v){
+   const cols=[['c','Currency'],['s','Symbol'],['d','Decimals',1],['r','Rate',1],['st','',0,false]];
+   const rows=D.currencies.map(([c,s,d,r,b,on],i)=>({i,cls:on?'':'faded',v:{c,s,d,r},c:{c:`<b style="font-weight:600">${c}</b>`,s,d,r:b?'Base':r?`1 ${c} = ${r.toLocaleString('en')} IQD`:'—',st:b?'<span class="badge b-g">Base</span>':on?'':'<span class="badge b-r">Off</span>'}}));
+   const [c,s,d,r,b,on]=sel(D.currencies);
+   return {tools:`<button class="btn btn-p" data-a="fw:cur">+ Currency</button>`,
+    body:`<div style="display:flex;flex-direction:column;height:100%">${table('settings',cols,rows,v,{main:'c',sub:['s'],end:'r'})}
+     <div style="padding:14px;margin-top:auto"><div class="inset"><div class="row"><span class="grow"><b class="danger">Close the business</b><div class="sub">Everything is kept; no one can sell any more.</div></span>
+     <button class="btn btn-d" data-a="fw:close">Close the business</button></div></div></div></div>`,
+    legend:`<span>${loaded(D.currencies.length)} currencies</span>`,dtitle:c,
+    detail:`<div class="head"><div class="sub">${b?'Base currency':on?'Taken at the counter':'Switched off'}</div><b>${c} ${s}</b></div>
+     <div class="lines">${kv([['Symbol',s],['Decimals',d],['Rate',b?'All totals are in IQD':r?`1 ${c} = ${r.toLocaleString('en')} IQD`:'No rate yet']])}
+     <div class="row">Taken at the counter<span class="sw ${on?'on':''}" style="margin-inline-start:auto"></span></div></div>
+     <div class="acts">${b?'':'<button class="btn btn-d" data-a="fw:cur-remove">Remove</button><button class="btn btn-s" data-a="fw:rate">Set rate</button>'}<button class="btn btn-p" data-a="fw:cur-edit">Edit</button></div>`};
+  }},
+ login:{title:'Log in',sub:'Into your restaurant\'s app',bare:true,help:{what:'Log in to your restaurant\'s app.',steps:['Owner: your email, then the 6-digit code we send.','Staff: the username and password the owner gave you.']},
+  render(v){
+   const st=filt('login')===1;
+   return {bare:`<div class="lcard"><div class="lmark"><i>F</i><b>Fasolya Restaurant</b><span class="sub">Orders, tables and the kitchen, in one app.</span></div>
+    <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font:700 17px var(--f)">Log in</b><div class="tool help" data-a="help">${ic('help')}</div></div>
+     ${seg(['Owner','Staff'],filt('login'),'fl')}
+     ${st?`<div class="fld"><label>Username</label><div class="in pl">sara</div></div><div class="fld"><label>Password</label><div class="in pl">••••••••</div></div>`
+       :`<span class="sub" style="text-align:center">We email you a 6-digit code. No password.</span><div class="fld"><label>Email</label><div class="in pl">you@example.com</div></div>`}
+     <div style="display:flex;justify-content:flex-end"><button class="btn btn-p" data-a="toast:${st?'Logged in':'Code sent'}">${st?'Log in':'Send me a code'}</button></div></div>
+    <div class="box" style="padding:12px 16px;gap:10px"><div class="lhead"><span>Theme</span>${seg(['Light','Dark','Automatic'],2,'x')}</div><div class="lhead"><span>Language</span><span class="chip">English ▾</span></div></div></div>`};
+  }},
+ design:{title:'Design',sub:'Every part the pages are built from',help:{what:'The look\'s parts in one place, to check them on each device.',steps:['Tap a part to try it.']},
+  render(v){
+   const card=(t,body)=>`<div class="kcard"><h4>${t}</h4><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${body}</div></div>`;
+   return {body:`<div style="padding:14px"><div class="kgrid2">
+    ${card('Buttons','<button class="btn btn-p">Main</button><button class="btn btn-s">Other</button><button class="btn btn-d">Cannot be undone</button><button class="btn btn-p" disabled>Off</button>')}
+    ${card('Switches and choices',seg(['One','Two','Three'],0,'x')+'<span class="sw on"></span><span class="sw"></span><span class="chk on">✓</span><span class="chk"></span>')}
+    ${card('Chips',SECS.slice(0,4).map((x,i)=>`<span class="chip ${i?'':'on'}">${x}</span>`).join(''))}
+    ${card('Badges','<span class="badge b-g">Sent</span><span class="badge b-o">New</span><span class="badge b-r">Out</span><span class="badge b-p">Expired</span>')}
+    ${card('States','<span class="st s-open"><i class="dot"></i>Open</span><span class="st s-free"><i class="dot"></i>Free</span><span class="st s-bill"><i class="dot"></i>Wants bill</span><span class="st s-res"><i class="dot"></i>Reserved</span>')}
+    ${card('A field','<div class="fld" style="width:100%"><label>Name</label><div class="in pl">Type here</div></div>')}
+    ${card('A window','<button class="btn btn-s" data-a="fw:cust">Open a window</button>')}
+    ${card('Colours',['var(--accent)','var(--green)','var(--hl,#D6336C)','var(--label2)','var(--fill)'].map(c=>`<span class="swatch" style="background:${c}"></span>`).join(''))}
+   </div></div>`};
+  }},
+ more:{title:'More',sub:'Every other page, and your choices',help:{what:'The pages that are not in the tab bar.',steps:['Tap a page to open it.']},
+  render(){return {body:`<div class="inset more">${ALL.filter(([k])=>!TABS.includes(k)).map(([k,i,t])=>`<div class="row" data-a="go:${k}">${ic(i)}<span class="grow">${t}</span><span class="sub">${ic('next','flip')}</span></div>`).join('')}</div>
+   <div class="sec" style="padding-inline:4px">Signed in</div><div class="inset"><div class="row"><span class="av">SA</span><span class="grow">Sara<div class="sub">Waiter · Riva</div></div></div></div>`}}}
+};
+const empty=(i,t,s)=>`<div class="empty"><div class="box"><div class="ic">${ic(i)}</div><b>${t}</b><div class="sub" style="font-size:14px">${s}</div></div></div>`;
+// every menu page without a design yet gets the same "Not designed yet" screen
+ALL.forEach(([k,i,t])=>{if(!PAGES[k])PAGES[k]={title:t,sub:'Not designed yet',help:{what:`${t}: not designed yet.`,steps:['Tell Claude what this page needs; it is designed here first.']},
+ render:()=>({body:empty(i,`${t} is not designed yet`,'Tell Claude what this page needs; it is drawn here first, then built in the app.')})}});
+
+// ---------- drawing ----------
+const dev=document.getElementById('device');
+function draw(){
+ const keep={};dev.querySelectorAll('[data-k]').forEach(e=>keep[e.dataset.k]=e.scrollTop);
+ const v=U.v,pg=PAGES[U.page],R=pg.render(v),enter=U.last!==U.page+U.pd?'enter':'';U.last=U.page+U.pd;
+ const navOn=pg.nav||U.page,help=`<div class="tool help" data-a="help" title="Help">${ic('help')}</div>`;
+ dev.className=`device ${v}${U.dark?' dark':''}`;dev.dir=U.rtl?'rtl':'ltr';
+ let h='';
+ if(R.bare){   // the login: a centred card, no menu (owner: a lone form is centred on the screen)
+  h=(v==='iphone'?'<div class="island"></div><div class="sbar"><span>9:41</span><span>●●● 100%</span></div>':v==='ipad'?'<div class="sbar"><span>9:41  Fri 27 Nov</span><span>Wi‑Fi  100%</span></div>':'')+`<div class="bare" style="${v==='mac'?'':'height:calc(100% - 24px)'}">${R.bare}</div>${v==='iphone'?'<div class="home"></div>':''}`;
+ }else if(v==='iphone'){
+  const det=U.pd&&R.detail,back=det?U.page:R.back;
+  const title=det?(U.page==='bill'?`Bill — Table ${U.tsel}`:U.page==='inventory'?S.inv[U.psel].n:(R.dtitle||pg.title)):U.page==='bill'?`Table ${U.tsel}`:pg.title;
+  h=`<div class="island"></div><div class="sbar"><span>9:41</span><span>●●● 100%</span></div><div class="pshell">
+   <div class="ptop"><div class="nb">${back?`<span class="bk flip" data-a="${det?'pdx':'go:'+back}">${ic('back')} ${det?pg.title:PAGES[back].title}</span>`:'<span></span>'}${help}</div>
+    <div class="lt">${title}</div><div class="psub">${det?'':pg.sub}</div>${!det&&R.tools?`<div class="ptools">${R.tools}</div>`:''}</div>
+   <div class="body ${enter} ${det?'detail-in':''}" data-k="pb" style="${det?'padding:0;background:var(--bg);display:flex;flex-direction:column':''}">${det?R.detail:R.body}</div>
+   ${!det&&R.pbar?R.pbar:''}
+   <nav class="tabs">${[...TABS.map(k=>ALL.find(x=>x[0]===k)),['more','more','More']].map(([k,i,t])=>`<div class="tab ${k===navOn||(k==='more'&&!TABS.includes(navOn)&&navOn!=='floor')?'on':''}" data-a="go:${k}">${ic(i)}${t==='Online orders'?'Online':t}</div>`).join('')}</nav></div><div class="home"></div>`;
+ }else{
+  const side=`<aside class="side"><div class="brand"><i>RI</i><div><b>Riva</b><small>Restaurant · Erbil</small></div></div>
+   ${NAV.map(([g,l])=>`<h6>${g}</h6>`+l.map(([k,i,t])=>`<div class="nav ${k===navOn?'on':''}" data-a="go:${k}" title="${t}">${ic(i)}<span class="lb">${t}</span>${k==='kitchen'?`<span class="ct">${S.tickets.length}</span>`:k==='online'?'<span class="ct">2</span>':''}</div>`).join('')).join('')}
+   <div class="me" data-a="toast:User card: theme, language, Log out — not designed yet"><span class="av">SA</span><div class="who">Sara<div class="sub">Waiter · Riva</div></div></div></aside>`;
+  h=`${v==='ipad'?'<div class="sbar"><span>9:41  Fri 27 Nov</span><span>Wi‑Fi  100%</span></div>':''}<div class="shell ${U.col?'col':''}">${side}
+   <section class="page"><div class="tb"><div class="tool" data-a="col" title="Collapse menu">${ic('sidebar')}</div>${R.back?`<div class="tool flip" data-a="go:${R.back}">${ic('back')}</div>`:''}
+    <div><div class="t">${pg.title}${U.page==='bill'?' — Table '+U.tsel:''}</div><div class="s">${pg.sub}</div></div><div class="tools">${R.tools||''}${help}</div></div>
+    ${R.top||''}<div class="body ${enter}" data-k="b">${R.body}</div>${R.legend?`<div class="legend">${R.legend}</div>`:''}</section>
+   ${R.detail?`<aside class="detail ${enter}" data-k="d">${R.detail}</aside>`:''}</div>`;
+ }
+ if(U.modal)h+=modal();
+ if(U.toast)h+=`<div class="toast">${U.toast}</div>`;
+ dev.innerHTML=`<div class="scr">${h}</div>`;
+ dev.querySelectorAll('[data-k]').forEach(e=>{if(keep[e.dataset.k]&&!enter)e.scrollTop=keep[e.dataset.k]});
+ document.body.classList.toggle('dk',U.dark);fit();
+}
+
+// ---------- windows (one shared modal) ----------
+function modal(){
+ const m=U.modal,pad=`<div class="pad">${[1,2,3,4,5,6,7,8,9,'00',0,'⌫'].map(k=>`<span data-a="pad:${k}">${k}</span>`).join('')}</div>`;
+ const win=(icon,title,where,body,foot,red)=>`<div class="veil" data-a="close"><div class="win">
+  <div class="wh"><span class="wi ${red?'red':''}">${ic(icon)}</span><div class="grow"><b>${title}</b><span class="sub">${where}</span></div><div class="tool" data-a="close" title="Close">${ic('x')}</div></div>
+  <div class="wb">${body}</div>${foot?`<div class="wf">${foot}</div>`:''}</div></div>`;
+ const amt=+m.pad||0;
+ if(m.k==='form')return win(m.icon,m.title,m.where,`<div style="display:grid;gap:12px">${m.fields}</div>`,`<button class="btn btn-s" data-a="close">Cancel</button><button class="btn ${m.red?'btn-d':'btn-p'}" data-a="fok">${m.ok}</button>`,m.red);
+ if(m.k==='help'){const hp=PAGES[U.page].help;return win('help',`Help — ${PAGES[U.page].title}`,'This page',`<div style="font:600 15px var(--f)">${hp.what}</div>
+  <div class="steps">${hp.steps.map((s,i)=>`<div><i>${i+1}</i><span>${s}</span></div>`).join('')}</div>`,'<button class="btn btn-p" data-a="close">Got it</button>')}
+ if(m.k==='pay'){const t=tbl(),tot=sum(t),cash=m.method===0,ok=!cash||amt>=tot;
+  return win('wallet',`Pay — Table ${t.n}`,'Bill',`<div class="kv"><span>Total</span><b class="amt">${f(tot)}</b></div>${seg(['Cash','Card'],m.method,'meth')}
+   ${cash?`<div><div class="sub" style="text-align:center">Handed over</div><div class="big-amt amt">${f(amt)}</div><div class="sub" style="text-align:center;min-height:16px">${amt>=tot?'Change: '+f(amt-tot):amt?'Still missing: '+f(tot-amt):''}</div></div>${pad}`
+   :'<div class="sub" style="text-align:center;padding:30px 0">Charge the card on the card machine, then tap Paid.</div>'}`,
+   `${cash?`<button class="btn btn-s" data-a="exact">Exact amount</button>`:''}<button class="btn btn-p" data-a="paid" ${ok?'':'disabled'}>Paid</button>`)}
+ if(m.k==='stockout'){const r=S.inv[U.psel],q=amt,ok=q>0&&q<=r.l;
+  return win('minus',`Stock out — ${r.n}`,'Inventory',`<div class="chips" style="padding:0;border:0;background:none">${['Damaged','Expired','Used','Returned'].map((x,i)=>`<span class="chip ${i===m.reason?'on':''}" data-a="reason:${i}">${x}</span>`).join('')}</div>
+   <div><div class="big-amt amt">${q} ${r.u}</div><div class="sub" style="text-align:center;min-height:16px">${q>r.l?`Only ${r.l} ${r.u} left`:`${r.l} ${r.u} left now`}</div></div>${pad}`,
+   `<button class="btn btn-s" data-a="close">Cancel</button><button class="btn btn-p" data-a="outok" ${ok?'':'disabled'}>Take out</button>`,1)}
+}
+
+// ---------- taps ----------
+let toastT;
+const toast=s=>{U.toast=s;clearTimeout(toastT);toastT=setTimeout(()=>{U.toast='';draw()},2400)};
+dev.addEventListener('click',e=>{
+ const el=e.target.closest('[data-a]');if(!el)return;
+ if(el.classList.contains('veil')&&e.target.closest('.win'))return; // a tap inside the window is not a tap on the veil
+ const [a,x,y]=el.dataset.a.split(':'),n=+x,t=tbl();
+ switch(a){
+  case 'go':U.page=x;U.pd=false;if(x==='bill'&&t.st==='free'){t.st='open';t.min=0;t.g=2}break;
+  case 'tbl':U.tsel=n;if(U.v==='iphone')U.page='bill',U.pd=false;break;
+  case 'tf':U.tf=n;break;case 'kf':U.kf=n;break;case 'pf':U.pf=n;break;case 'sec':U.sec=n;break;
+  case 'add':{const [,nm,p]=FOOD[n],l=t.lines.find(l=>!l.s&&l.n===nm&&!l.no);if(l)l.q++;else t.lines.push({q:1,n:nm,p,s:0,no:''});if(t.st==='free')t.st='open';break}
+  case 'rm':if(--t.lines[n].q<=0)t.lines.splice(n,1);break;
+  case 'send':{const ns=t.lines.filter(l=>!l.s);S.tickets.push({n:'Table '+t.n,m:0,ds:ns.map(l=>({q:l.q,d:l.n,no:l.no,done:false}))});ns.forEach(l=>l.s=1);toast(`Sent to the kitchen · Table ${t.n}`);break}
+  case 'pay':U.modal={k:'pay',pad:'',method:0};break;
+  case 'meth':U.modal.method=n;break;
+  case 'pad':{const m=U.modal;m.pad=x==='⌫'?m.pad.slice(0,-1):(m.pad+x).replace(/^0+/,'').slice(0,9);break}
+  case 'exact':U.modal.pad=String(sum(t));break;
+  case 'paid':toast(`Table ${t.n} paid · ${f(sum(t))}`);Object.assign(t,{st:'free',lines:[],g:0,min:0});U.modal=null;U.page='floor';U.pd=false;break;
+  case 'kd':{const tk=S.tickets[n];tk.ds[+y].done=!tk.ds[+y].done;finish(tk);break}
+  case 'allr':{const tk=S.tickets[n];tk.ds.forEach(d=>d.done=true);finish(tk);break}
+  case 'prod':U.psel=n;if(U.v==='iphone')U.pd=true;break;
+  case 'stockout':U.modal={k:'stockout',pad:'',reason:0};break;
+  case 'reason':U.modal.reason=n;break;
+  case 'outok':{const r=S.inv[U.psel],q=+U.modal.pad;r.l=Math.round((r.l-q)*100)/100;r.outs.unshift({k:['Damaged','Expired','Used','Returned'][U.modal.reason],q});U.modal=null;toast(`${q} ${r.u} ${r.n} taken out`);break}
+  case 'help':U.modal={k:'help'};break;
+  case 'close':U.modal=null;break;
+  case 'col':U.col=!U.col;localStorage.setItem('studio:col',U.col?1:'');break;
+  case 'pd':U.pd=true;break;case 'pdx':U.pd=false;break;
+  case 'toast':toast(x);break;
+  // the 12 pages (2026-11-27)
+  case 'sel':U.sel[U.page]=n;if(U.v==='iphone')U.pd=true;break;
+  case 'sort':{const o=U.sort[x];U.sort[x]=o.by===y?{by:y,d:!o.d}:{by:y,d:false};break}
+  case 'sortn':{const c=U.cols[x].filter(c=>c[3]!==false&&c[1]),i=c.findIndex(c=>c[0]===U.sort[x].by);U.sort[x]={by:c[(i+1)%c.length][0],d:false};break}
+  case 'fl':U.fl[U.page]=n;U.sel[U.page]=0;break;
+  case 'x':break;
+  case 'ol':{const o=D.online[U.sel.online??0];o.off=o.off||[];o.off=o.off.includes(n)?o.off.filter(j=>j!==n):[...o.off,n];break}
+  case 'approve':{const o=D.online.splice(U.sel.online??0,1)[0];U.sel.online=0;U.pd=false;toast(`${o.name}'s order approved · sent to the kitchen`);break}
+  case 'perm':{const p=sel(D.staff)[3],i=p.indexOf(n);i<0?p.push(n):p.splice(i,1);toast(`${D.perms[n][1]}: ${i<0?'on':'off'} for ${sel(D.staff)[0]}`);break}
+  case 'fw':U.modal=WINS[x]();break;
+  case 'fok':{const m=U.modal;U.modal=null;if(m.title==='Reject the order'){D.online.splice(U.sel.online??0,1);U.sel.online=0;U.pd=false}toast(`${m.ok}: done (designed; it is saved when built)`);break}
+ }
+ draw();
+});
+// a ticket whose dishes are all ready leaves the kitchen a moment later
+function finish(tk){if(tk.ds.every(d=>d.done))setTimeout(()=>{const i=S.tickets.indexOf(tk);if(i>=0&&tk.ds.every(d=>d.done)){S.tickets.splice(i,1);draw()}},450)}
+
+// ---------- studio controls ----------
+const stage=document.getElementById('stage');
+function fit(){dev.style.transform='';const w=dev.offsetWidth,h=dev.offsetHeight;
+ const s=Math.min(1,(innerWidth-28)/w,(innerHeight-stage.offsetTop-14)/h);dev.style.transform=`scale(${s})`;stage.style.height=h*s+'px'}
+const pickSeg=(id,fn)=>document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v);localStorage.setItem('studio:'+id,b.dataset.v);draw()});
+pickSeg('dev',x=>{U.v=x;U.pd=false;if(x!=='iphone'&&U.page==='more')U.page='floor'});
+pickSeg('mode',x=>U.dark=x==='dark');pickSeg('dir',x=>U.rtl=x==='rtl');
+document.getElementById('reset').onclick=()=>{S=seed();U.modal=null;draw()};
+addEventListener('resize',fit);
+S=seed();
+// remember device, mode, direction and the collapsed menu across reloads
+['dev','mode','dir'].forEach(id=>{const v=localStorage.getItem('studio:'+id);if(v)document.querySelector(`#${id} [data-v="${v}"]`)?.click()});
+U.col=!!localStorage.getItem('studio:col');
+draw();
+</script>
+</body>
+</html>
