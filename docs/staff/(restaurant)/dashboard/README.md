@@ -5,20 +5,25 @@ after login and on `/` (owner's decision, 2026-11-27), and it is first in the me
 
 - Who sees it: everyone; each card shows only what the login may read. A card the database refuses says why (for
   example "no permission") and never stops the other cards.
-- Data: no service of its own: it reuses `reports.load(today)` (sales, drawer, debts), `bills.floor` and `bills.kitchen`,
-  `onlineOrders.listWaiting`, `inventory.load`, `logs.list(today)`. Tables, kitchen and app orders stay live (Realtime);
-  Refresh reloads every card.
+- Data: no service of its own: it reuses `reports.load(today)` (sales), `bills.floor` and `bills.kitchen`,
+  `onlineOrders.listWaiting`, `inventory.load`, `logs.list(today, 4)`. The floor, kitchen and online orders stay live
+  (Realtime); sales, stock and the latest changes reload by themselves every minute. Why no Refresh button: the design
+  has none, and a number that updates itself is never stale by forgetting to tap.
 
-## The cards
-Sales today (bills, average) → Reports; Tables (busy of open, takeaway open, still to pay) → Floor; Kitchen (dishes
-waiting, the oldest's minutes) → Kitchen; App orders waiting (orange when any) → Online orders; Cash in the drawer (and the
-tips in it) → Expenses; Customers owe you → Customers; You owe suppliers → Suppliers; Run out of stock (orange when any,
-the first names) → Inventory; Changes today (and the last one's time) → Activity log.
+## The cards (as designed in `parked/apple-design/studio.html`, owner 2026-11-27)
+Each card: a small grey title with its icon, one big number, two lines (a label and its value).
+- Sales today: the total; Bills, Discounts → Reports.
+- Floor: "3 of 16" tables open; Tables open, Wants bill → Floor.
+- Kitchen: "10 dishes" waiting; Tickets, Oldest (minutes) → Kitchen.
+- Online orders: "3 waiting"; Oldest (minutes), Expire after 30 min → Online orders.
+- Stock: "1 out"; Low, Products → Inventory.
+- Latest changes, across the width: the four newest today, who, what they did and to which number, and the time →
+  Change history.
+The cash in the drawer and what customers and suppliers owe are on Reports. (Replaced: nine cards, with those three.)
 
 ## Each device
-Four cards to a row on a large screen, two or three on a tablet, two on a phone; the cards scroll inside their part. Each
-card sizes its number to its own width, on one line, and keeps its title's words whole (the arrow steps aside on a
-narrow card).
+As many 220px cards to a row as fit (five on a large screen, three on a tablet held sideways), two on a phone; the latest
+changes always across the width. The big number stays on one line.
 
 ## Known limit
 "Today" starts at midnight in the device's time zone; it moves to the business's when the session carries it.

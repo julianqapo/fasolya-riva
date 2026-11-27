@@ -1,26 +1,26 @@
-/* apps/staff/app/(restaurant)/dashboard/dashboard.module.css — the Dashboard's cards. Tokens only, logical sides only. */
-/* as many columns as fit: 4 on a large screen, 2–3 on a tablet, 2 on a phone; the cards fill the part's height */
-.grid { display: grid; gap: clamp(8px, 1.4dvh, 12px); grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
-@container (max-width: 460px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.card { container-type: inline-size; min-width: 0; min-height: clamp(118px, 16dvh, 160px); display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px 16px;
-  border-radius: 12px; border: 0; background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start;
-  cursor: pointer; box-shadow: var(--elev-1); transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+/* apps/staff/app/(restaurant)/dashboard/dashboard.module.css — the Dashboard's cards, as designed in
+   parked/apple-design/studio.html. Tokens only, logical sides only. */
+/* the cards on the page's grey, edge to edge; the page scrolls inside itself only if a short screen needs it */
+.page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px; background: var(--bg-canvas); container-type: inline-size; }
+.phone { padding: 8px 16px 16px; }
+/* as many 220px columns as fit; two on a phone */
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; }
+@container (max-width: 460px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.card { min-width: 0; display: grid; gap: 6px; align-content: start; padding: 14px; border-radius: 12px; border: 0; background: var(--bg-card);
+  color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
+  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .card:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
 .card:active { transform: scale(0.98); }
 .card:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.main { background: var(--accent-primary); color: var(--on-accent-primary); }
-.main .icon { background: color-mix(in srgb, var(--on-accent-primary) 18%, transparent); color: var(--on-accent-primary); }
-.main .line { color: color-mix(in srgb, var(--on-accent-primary) 82%, transparent); }
-.alert { outline: 2px solid var(--accent-highlight); outline-offset: -2px; }
-.top { display: flex; align-items: center; gap: 10px; }
-.icon { flex: none; width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; background: var(--accent-primary-tint); color: var(--accent-primary-text); }
-.alert .icon { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
-.title { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.25; overflow-wrap: normal; word-break: normal; }
-.body { display: grid; gap: 2px; }
-/* the number sized to its card (cqi), on one line: never broken in the middle */
-.big { font-size: clamp(16px, min(3.2dvh, 12cqi), 28px); font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
-.line { font-size: 13px; color: var(--text-secondary); overflow-wrap: break-word; }
+.wide { grid-column: 1 / -1; }
+/* the small grey title with its icon */
+.title { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
+  color: var(--text-secondary); }
+/* the big number, on one line */
+.big { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 460px) { .big { font-size: 19px; } }
+/* a line: its label, and its value at the reading end */
+.line { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.changes { display: grid; gap: 6px; }
 .refused { font-size: 13px; color: var(--text-muted); }
-.wrap { container-type: inline-size; }
-/* a narrow card: the arrow steps aside so the title keeps its words whole */
-@container (max-width: 200px) { .arrow { display: none; } .icon { width: 32px; height: 32px; } }

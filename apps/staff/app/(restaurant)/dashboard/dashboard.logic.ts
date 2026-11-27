@@ -46,13 +46,23 @@ export function useDashboard() {
     loadLive();
     part(() => db.reports.load(today()), setSales);
     part(() => db.inventory.load(), setStock);
-    part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: 100 }), setLatest);   // up to 100 counted; "100+" past that
+    part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: 4 }), setLatest);   // the four newest, for the latest changes card
   }, [db, part, loadLive]);
   useEffect(() => { loadAll(); }, [loadAll]);
   useEffect(() => db.bills.watch(() => loadLive(true)), [db, loadLive]);
   useEffect(() => db.onlineOrders.watch(() => part(() => db.onlineOrders.listWaiting(), setOrders, true)), [db, part]);
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, []);
+  // sales, stock and the latest changes have no live updates: they refresh by themselves every minute, quietly (the
+  // design has no Refresh button)
+  useEffect(() => {
+    const h = setInterval(() => {
+      part(() => db.reports.load(today()), setSales, true);
+      part(() => db.inventory.load(), setStock, true);
+      part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: 4 }), setLatest, true);
+    }, 60_000);
+    return () => clearInterval(h);
+  }, [db, part]);
 
-  return { sales, floor, kitchen, orders, stock, latest, now, refresh: loadAll, go: (href: string) => router.push(href) };
+  return { sales, floor, kitchen, orders, stock, latest, now, go: (href: string) => router.push(href) };
 }
 export type DashboardState = ReturnType<typeof useDashboard>;
