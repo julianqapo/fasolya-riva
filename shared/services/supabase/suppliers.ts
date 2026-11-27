@@ -1,0 +1,100 @@
+// shared/services/supabase/suppliers.ts — the Suppliers service on the cloud: reads suppliers, what is due to each,
+// invoices with their batches and money (their read policies limit every row to the login's business and permissions),
+// and changes them only through the database functions (RPC ONLY RULE). A cost is sent only as the total on the
+// supplier's paper (MINIMUM INPUT RULE).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Currency } from "../bills.ts";
+import type { Unit } from "../menu.ts";
+import type { Invoice, InvoiceMoney, SuppliersDb } from "../suppliers.ts";
+import type { LocalText } from "../text.ts";
+import { caller } from "./rpc.ts";
+
+type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
+type InvoiceRow = { id: number; inv_num: number; id_supplier: number; id_currency: number; total: number | string; final_total: number | string;
+  amount_paid: number | string; is_paid: boolean; created_at: string };
+const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
+const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
+
+export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: string) => void): SuppliersDb {
+  const { call, rows } = caller(client, onLoginGone);
+  const currencies = async () => (await rows<CurrencyRow[]>(client.from("currency")
+    .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id"))).map(currency);
+  const invoice = (r: InvoiceRow, cur: Currency[]): Invoice => ({ id: r.id, number: r.inv_num, idSupplier: r.id_supplier,
+    currency: cur.find((c) => c.id === r.id_currency) ?? cur[0], total: Number(r.total), finalTotal: Number(r.final_total),
+    paid: Number(r.amount_paid), isPaid: r.is_paid, createdAt: new Date(r.created_at) });
+
+  return {
+    async load() {
+      const [list, due, cur] = await Promise.all([
+        rows<{ id: number; name: string; email: string | null; is_active: boolean }[]>(client.from("supplier")
+          .select("id, name, email, is_active").eq("is_deleted", false).order("name")),
+        rows<{ id_supplier: number; total_due_base: number | string }[]>(client.from("business_supplier_summary").select("id_supplier, total_due_base")),
+        currencies(),
+      ]);
+      const dueOf = (id: number) => due.filter((d) => d.id_supplier === id).reduce((s, d) => s + Number(d.total_due_base), 0);
+      return {
+        base: cur.find((c) => c.isBase) ?? cur[0], currencies: cur,
+        suppliers: list.map((s) => ({ id: s.id, name: s.name, email: s.email, isActive: s.is_active, due: dueOf(s.id) }))
+          .sort((a, b) => Number(b.due > 0) - Number(a.due > 0)),
+      };
+    },
+    async addSupplier(requestKey, name, email) {
+      return (await call<{ id: number }>("create_supplier", { p_request_key: requestKey, p_name: name, p_email: email })).id;
+    },
+    async updateSupplier(s, n) {
+      await call("update_supplier", { p_id_supplier: s.id, p_name: n.name, p_email: n.email, p_is_active: n.isActive, p_is_deleted: n.removed });
+    },
+    async invoices(idSupplier) {
+      const [list, cur] = await Promise.all([
+        rows<InvoiceRow[]>(client.from("invoice").select("id, inv_num, id_supplier, id_currency, total, final_total, amount_paid, is_paid, created_at").eq("id_supplier", idSupplier).order("created_at", { ascending: false })),
+        currencies(),
+      ]);
+      return list.map((r) => invoice(r, cur));
+    },
+    async invoice(id) {
+      const [inv, discount, batches, money, cur] = await Promise.all([
+        rows<InvoiceRow>(client.from("invoice").select("id, inv_num, id_supplier, id_currency, total, final_total, amount_paid, is_paid, created_at").eq("id", id).single()),
+        rows<{ type: "amount" | "percent"; value: number | string } | null>(client.from("invoice_discount").select("type, value").eq("id_invoice", id).maybeSingle()),
+        rows<{ id: number; id_product: number; quantity: number | string; total_cost: number | string | null; cost: number | string;
+          expiry_date: string | null; created_at: string; product: { name: LocalText; unit: Unit } | { name: LocalText; unit: Unit }[] | null }[]>(
+          client.from("product_finish").select("id, id_product, quantity, total_cost, cost, expiry_date, created_at, product:product!product_finish_product_fkey(name, unit)")
+            .eq("id_invoice", id).order("id")),
+        rows<{ id: number; type: InvoiceMoney["type"]; payment_method: InvoiceMoney["method"]; amount: number | string; id_currency: number;
+          id_reversed_transaction: number | null; note: string | null; created_at: string }[]>(client.from("invoice_transaction")
+          .select("id, type, payment_method, amount, id_currency, id_reversed_transaction, note, created_at").eq("id_invoice", id).order("id")),
+        currencies(),
+      ]);
+      const reversed = new Set(money.map((m) => m.id_reversed_transaction).filter((x): x is number => x !== null));
+      return {
+        invoice: invoice(inv, cur),
+        discount: discount ? { type: discount.type, value: Number(discount.value) } : null,
+        // a batch saved before total_cost existed has only its unit cost: its total is that times the quantity
+        batches: batches.map((b) => ({ id: b.id, idProduct: b.id_product, name: one(b.product)?.name ?? {}, unit: one(b.product)?.unit ?? null,
+          quantity: Number(b.quantity), totalCost: b.total_cost === null ? Math.round(Number(b.cost) * Number(b.quantity)) : Number(b.total_cost),
+          expiry: b.expiry_date, createdAt: new Date(b.created_at) })),
+        money: money.map((m) => ({ id: m.id, type: m.type, method: m.payment_method, amount: Math.abs(Number(m.amount)),
+          currency: cur.find((c) => c.id === m.id_currency) ?? cur[0], note: m.note, isReversal: m.id_reversed_transaction !== null,
+          cancelled: reversed.has(m.id), createdAt: new Date(m.created_at) })),
+      };
+    },
+    async stockProducts() {
+      const data = await rows<{ id: number; name: LocalText; unit: Unit }[]>(client.from("product").select("id, name, unit")
+        .eq("is_prepared", false).eq("is_deleted", false).order("id"));
+      return data.map((p) => ({ id: p.id, name: p.name, unit: p.unit }));
+    },
+    async addInvoice(requestKey, idSupplier, idCurrency) {
+      return (await call<{ id_invoice: number }>("create_invoice", { p_request_key: requestKey, p_id_supplier: idSupplier, p_id_currency: idCurrency })).id_invoice;
+    },
+    async receive(requestKey, idInvoice, idProduct, quantity, totalCost, expiry) {
+      await call("receive_stock", { p_request_key: requestKey, p_id_product: idProduct, p_quantity: quantity, p_total_cost: totalCost,
+        p_source: "purchase", p_id_invoice: idInvoice, p_expiry_date: expiry });
+    },
+    async pay(requestKey, idInvoice, type, amount, idCurrency, method, note) {
+      await call("record_invoice_payment", { p_request_key: requestKey, p_id_invoice: idInvoice, p_type: type, p_amount: amount,
+        p_id_currency: idCurrency, p_payment_method: type === "write_off" ? null : method, p_note: note || null });
+    },
+    async cancelMoney(id, note) { await call("cancel_invoice_transaction", { p_id_invoice_transaction: id, p_note: note || null }); },
+    async setDiscount(idInvoice, d) { await call("set_discount", { p_id_reservation: null, p_id_invoice: idInvoice, p_type: d.type, p_value: d.value }); },
+    async removeDiscount(idInvoice) { await call("remove_discount", { p_id_reservation: null, p_id_invoice: idInvoice }); },
+  };
+}

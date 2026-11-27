@@ -18,6 +18,7 @@ Built:
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window (the restaurant's home)
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
+- [Suppliers](staff/(shared)/suppliers/README.md) — suppliers, their invoices, stock received and money paid; every change in a window
 - [Customers](staff/(shared)/customers/README.md) — your customers and what each owes per bill; add, edit, take a debt payment, write off (windows)
 - [Menu](staff/(shared)/menu/README.md) — sections, products, prices, kitchen costs, sold now (pretend data; photos and saved notes next)
 - [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
@@ -29,7 +30,6 @@ Each line becomes a link to its README when the page is built.
 - `(shared)/online-orders/` — built (above); still to add: delivery status after approval
 - `(shared)/menu/` — built (above); still to add: photos, saved notes (shortcuts)
 - `(shared)/inventory/` — stock and batches, damage, write-off, expiry
-- `(shared)/suppliers/` — suppliers and invoices: receive stock, pay suppliers
 - `(shared)/expenses/` — expenses and the cash drawer: money in and out
 - `(shared)/corrections/` — refund, returned items, fix a wrong payment, write off a debt
 - `(shared)/reports/` — daily and monthly
@@ -79,6 +79,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
 - [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase and pretend versions
 - [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase and pretend versions
+- [Suppliers](shared/services/suppliers.md) — suppliers, invoices, stock received, invoice money; Supabase and pretend versions
 - [Customers](shared/services/customers.md) — the business's customers and their debts per bill; Supabase and pretend versions
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
 - [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase and pretend versions

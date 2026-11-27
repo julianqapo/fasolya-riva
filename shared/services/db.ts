@@ -4,6 +4,7 @@ import type { OnlineOrdersDb } from "./online-orders.ts";
 import type { MenuDb } from "./menu.ts";
 import type { BillsDb } from "./bills.ts";
 import type { CustomersDb } from "./customers.ts";
+import type { SuppliersDb } from "./suppliers.ts";
 import type { AuthService } from "./auth.ts";
 
 export type Db = {
@@ -11,6 +12,7 @@ export type Db = {
   menu: MenuDb;
   bills: BillsDb;
   customers: CustomersDb;
+  suppliers: SuppliersDb;
 };
 
 /** Everything an app's logic hooks may use (useServices): the database and the login. */

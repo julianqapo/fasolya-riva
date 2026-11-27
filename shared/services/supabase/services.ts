@@ -9,6 +9,7 @@ import { supabaseOnlineOrders } from "./online-orders.ts";
 import { supabaseMenu } from "./menu.ts";
 import { supabaseBills } from "./bills.ts";
 import { supabaseCustomers } from "./customers.ts";
+import { supabaseSuppliers } from "./suppliers.ts";
 import { browserStaffToken } from "./staff-token.ts";
 
 export function supabaseServices(url: string, publishableKey: string): Services {
@@ -21,5 +22,6 @@ export function supabaseServices(url: string, publishableKey: string): Services 
   // a login the database no longer accepts: sign out here too, so the app goes to the login page
   const loginGone = () => { void auth.signOut(); };
   return { auth, db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone), menu: supabaseMenu(dataClient, loginGone),
-    bills: supabaseBills(dataClient, loginGone), customers: supabaseCustomers(dataClient, loginGone) } };
+    bills: supabaseBills(dataClient, loginGone), customers: supabaseCustomers(dataClient, loginGone),
+    suppliers: supabaseSuppliers(dataClient, loginGone) } };
 }

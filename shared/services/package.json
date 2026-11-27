@@ -10,6 +10,7 @@
     "./menu": "./menu.ts",
     "./bills": "./bills.ts",
     "./customers": "./customers.ts",
+    "./suppliers": "./suppliers.ts",
     "./auth": "./auth.ts",
     "./text": "./text.ts",
     "./supabase/*": "./supabase/*.ts",

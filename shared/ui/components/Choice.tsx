@@ -12,13 +12,14 @@ type Props<V extends string | number> = {
   onPick: (v: V) => void;
   touch?: boolean;
   fill?: boolean;                                        // the pills share the whole width equally (a segmented row)
+  hideLabel?: boolean;                                   // pills that name themselves (Payment / Refund / Write-off): label for screen readers only
   "data-help": string;
 };
 
-export function Choice<V extends string | number>({ label, value, options, onPick, touch = false, fill = false, "data-help": help }: Props<V>) {
+export function Choice<V extends string | number>({ label, value, options, onPick, touch = false, fill = false, hideLabel = false, "data-help": help }: Props<V>) {
   return (
     <div className={styles.box}>
-      <span className={styles.label}>{label}</span>
+      {!hideLabel && <span className={styles.label}>{label}</span>}
       <div className={[styles.row, fill && styles.fill].filter(Boolean).join(" ")} role="radiogroup" aria-label={label}>
         {options.map((o) => (
           <button key={o.id} type="button" role="radio" aria-checked={o.id === value} data-help={help}

@@ -93,9 +93,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `AmountPad` — the number pad of every money window (CLAUDE.md rule 16): the amount big with its currency, keys 1–9,
   00 (or "." for a currency with decimals), 0 and erase; never more decimals than the currency has. With several
   currencies, the codes beside the amount switch between them. On a touch screen the phone's keyboard stays closed;
-  with a keyboard the amount can be typed. A quick amount ("Exactly 25,000") sits at the end of its label line.
+  with a keyboard the amount can be typed. Keys are never under 48px on touch screens. A quick amount ("Exactly 25,000") sits at the end of its label line.
 - `Choice` — pills to pick one of a few (paid by, percent or amount, how a bill is closed): every choice in view, one
-  tap. `fill` makes one segmented row across the width. Pages give it a `data-help` (help check: like a button).
+  tap. `fill` makes one segmented row across the width; `hideLabel` keeps the label for screen readers only, for pills that
+  name themselves. Pages give it a `data-help` (help check: like a button).
 - `Modal` — every modal, sheet and confirm dialog (`wide`: up to 980px on a large screen, for a window with a list
   beside its form, such as picking dishes or a payment's choices beside its pad). Opening: a point of light at the button that opened it, a line,
   then the card; content fades in. Closing: the content fades in 0.1s and the card collapses in 0.3s; the moment
