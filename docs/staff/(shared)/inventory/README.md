@@ -13,7 +13,7 @@ than by sale. Every business type uses it.
 ## What staff see and do
 - **Header band:** All, In stock and Out as tiles with their counts.
 - **Products:** a search; each with its unit and what is left (orange when run out).
-- **Batches** of the picked product, newest first: bought on invoice N or made here, the date, the expiry, what is left
+- **Batches** of the picked product, newest first: bought on invoice N (its number, the same one Suppliers shows) or made here, the date, the expiry, what is left
   of how many, as a bar that shrinks, the cost of one unit (base currency), and **Delete** (only an untouched batch),
   **Correct**, **Stock out**. Under them the stock outs recorded (a cancelled one stays, struck through).
 - **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired, used, or returned for a bought batch;

@@ -54,7 +54,7 @@ export function mockInventory({ delayMs = 300, now = () => Date.now() }: { delay
       const mine = batches.filter((b) => b.idProduct === idProduct).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       const r = reversed();
       return {
-        batches: mine.map((b) => ({ id: b.id, source: b.source, idInvoice: b.idInvoice, currency: b.currency, quantity: b.quantity, left: left(b),
+        batches: mine.map((b) => ({ id: b.id, source: b.source, idInvoice: b.idInvoice, invoiceNumber: b.idInvoice, currency: b.currency, quantity: b.quantity, left: left(b),
           totalCost: b.totalCost, costBase: Math.round(toBase(b, b.totalCost) / b.quantity), expiry: b.expiry, createdAt: b.createdAt })),
         movements: moves.filter((m) => m.type !== "sold" && mine.some((b) => b.id === m.idBatch))
           .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())

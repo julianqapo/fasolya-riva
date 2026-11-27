@@ -17,7 +17,7 @@ export function supabaseReports(client: SupabaseClient, onLoginGone: (code: stri
         rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").order("id")),
         // shortcut: sums at most 5,000 bills in the browser; upgrade to a database report function when a period holds more
         rows<{ total: number | string; final_total: number | string }[]>(client.from("reservation").select("total, final_total")
-          .eq("is_discharged", true).gte("created_at", from.toISOString()).limit(5000)),
+          .eq("is_discharged", true).gt("total", 0).gte("created_at", from.toISOString()).limit(5000)),   // an empty bill is not a sale
         rows<{ id_currency: number; balance: number | string; tips: number | string; debt: number | string; customer_debt: number | string }[]>(
           client.from("business_summary").select("id_currency, balance, tips, debt, customer_debt")),
         rows<{ id_currency: number; period_month: string; balance: number | string; debt: number | string; customer_debt: number | string; tips: number | string }[]>(

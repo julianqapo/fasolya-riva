@@ -106,5 +106,6 @@
   "perm.manage_customers": "Customers",
   "perm.manage_printers": "Printers",
   "perm.view_reports": "Reports and costs",
-  "perm.hybrid": "Shop computer mode"
+  "perm.hybrid": "Shop computer mode",
+  "no_pos_login": "No POS login yet"
 }

@@ -106,5 +106,6 @@
   "perm.manage_customers": "کڕیاران",
   "perm.manage_printers": "چاپکەرەکان",
   "perm.view_reports": "ڕاپۆرت و تێچوو",
-  "perm.hybrid": "دۆخی کۆمپیوتەری دوکان"
+  "perm.hybrid": "دۆخی کۆمپیوتەری دوکان",
+  "no_pos_login": "هێشتا چوونەژوورەوەی خاڵی فرۆشتن نییە"
 }

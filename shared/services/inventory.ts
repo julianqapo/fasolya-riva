@@ -11,9 +11,9 @@ import type { LocalText } from "./text.ts";
 /** A product kept in stock and how many units are left over all its batches. */
 export type StockItem = { id: number; name: LocalText; unit: Unit; isActive: boolean; left: number };
 
-/** One batch: bought on an invoice or made in-house. `totalCost` in its own currency (the invoice's, or the base for
+/** One batch: bought on an invoice (`invoiceNumber`: the number staff see, inv_num, never the row id) or made in-house. `totalCost` in its own currency (the invoice's, or the base for
  *  one made in-house) and `costBase` for one unit in the base currency: null when this login may not see costs. */
-export type Batch = { id: number; source: "purchase" | "production"; idInvoice: number | null; currency: Currency; quantity: number;
+export type Batch = { id: number; source: "purchase" | "production"; idInvoice: number | null; invoiceNumber: number | null; currency: Currency; quantity: number;
   left: number; totalCost: number | null; costBase: number | null; expiry: string | null; createdAt: Date };
 
 /** How stock left a batch other than by sale: what staff record (LossKind) and what cancels it. */

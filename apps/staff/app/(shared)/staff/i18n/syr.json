@@ -106,5 +106,6 @@
   "perm.manage_customers": "ܙܒ̈ܘܢܐ",
   "perm.manage_printers": "ܡܛܒ̈ܥܢܐ",
   "perm.view_reports": "ܡܘܕܥܢܘ̈ܬܐ ܘܛܝܡ̈ܐ",
-  "perm.hybrid": "ܐܘܪܚܐ ܕܡܚܫܒܐ ܕܚܢܘܬܐ"
+  "perm.hybrid": "ܐܘܪܚܐ ܕܡܚܫܒܐ ܕܚܢܘܬܐ",
+  "no_pos_login": "ܠܝܬ ܡܥܠܢܐ ܕܢܘܩܙܐ ܕܙܒܢܐ ܥܕܡܐ ܠܗܫܐ"
 }

@@ -84,7 +84,7 @@ export function StockDetail({ t, language, s, touch }: P) {
               <article className={`${styles.batch} ${b.left <= 0 ? styles.batchEmpty : ""}`}>
                 <div className={styles.batchTop}>
                   <span className={styles.chip}><Icon icon={b.source === "purchase" ? FileText : ChefHat} size={14} />
-                    {b.source === "purchase" ? t("bought", { n: formatNumber(b.idInvoice ?? 0, language) }) : t("made_here")}</span>
+                    {b.source === "purchase" ? t("bought", { n: formatNumber(b.invoiceNumber ?? 0, language) }) : t("made_here")}</span>
                   <span className={styles.meta}>{day(b.createdAt, language)}</span>
                   {b.expiry && <span className={styles.meta}><Icon icon={CalendarClock} size={14} />{t("expires", { date: b.expiry })}</span>}
                 </div>

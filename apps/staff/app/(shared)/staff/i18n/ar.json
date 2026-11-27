@@ -106,5 +106,6 @@
   "perm.manage_customers": "الزبائن",
   "perm.manage_printers": "الطابعات",
   "perm.view_reports": "التقارير والكلف",
-  "perm.hybrid": "وضع حاسوب المحل"
+  "perm.hybrid": "وضع حاسوب المحل",
+  "no_pos_login": "لا دخول لنقطة البيع بعد"
 }

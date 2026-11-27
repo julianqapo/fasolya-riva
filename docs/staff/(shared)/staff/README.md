@@ -10,7 +10,7 @@ What it is for: who works here, their POS logins, and what each person may do. E
 
 ## What staff see and do
 - **Header band:** All, Active and Suspended as tiles with their counts.
-- **Team:** the owner first (a crown), then each person with how many things they may do, or Suspended.
+- **Team:** the owner first (a crown; "No POS login yet" until the owner sets a POS username), then each person with how many things they may do, or Suspended.
 - **Person:** username, state, **Edit**; what they may do in four groups (bills, stock and suppliers, money, setup) as
   chips; **Permissions**. The owner may do everything; nobody can change that (ADMIN_LOCKED).
 - **Windows** (ADD AND CHANGE IN A WINDOW): add staff (username, password with the STAFF PASSWORD RULE shown and checked

@@ -32,8 +32,8 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
     async product(idProduct) {
       const [batches, cur] = await Promise.all([
         rows<{ id: number; source: "purchase" | "production"; id_invoice: number | null; quantity: number | string; item_left: number | string;
-          expiry_date: string | null; created_at: string; invoice: { id_currency: number } | { id_currency: number }[] | null }[]>(
-          client.from("product_finish").select("id, source, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency)")
+          expiry_date: string | null; created_at: string; invoice: { id_currency: number; inv_num: number } | { id_currency: number; inv_num: number }[] | null }[]>(
+          client.from("product_finish").select("id, source, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency, inv_num)")
             .eq("id_product", idProduct).order("created_at", { ascending: false }).limit(200)),
         currencies(),
       ]);
@@ -55,7 +55,7 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
         batches: batches.map((b) => {
           const c = cost.get(b.id);
           const q = Number(b.quantity);
-          return { id: b.id, source: b.source, idInvoice: b.id_invoice, quantity: q, left: Number(b.item_left),
+          return { id: b.id, source: b.source, idInvoice: b.id_invoice, invoiceNumber: one(b.invoice)?.inv_num ?? null, quantity: q, left: Number(b.item_left),
             currency: cur.find((x) => x.id === one(b.invoice)?.id_currency) ?? base,
             totalCost: c ? (c.total_cost === null ? Math.round(Number(c.cost) * q) : Number(c.total_cost)) : null,
             costBase: c ? Number(c.cost_base) : null, expiry: b.expiry_date, createdAt: new Date(b.created_at) };

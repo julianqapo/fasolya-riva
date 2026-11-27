@@ -9,7 +9,8 @@ Every business type uses it. Reads only: nothing here changes data, so it has no
 
 ## What staff see
 - **Header band:** Today, 7 days, 30 days and This year (`reports.period.ts`, tested).
-- **Sales:** the total (after discounts), bills closed, the average bill, discounts given.
+- **Sales:** the total (after discounts), bills closed, the average bill, discounts given. Only bills that had something on
+  them count: an empty bill opened by mistake and closed at 0 is not a sale (found on the first real-database run).
 - **Money now:** per currency, the cash in the drawer, the staff's tips, owed to suppliers, owed by customers.
 - **Month ends:** the last month-end snapshots.
 

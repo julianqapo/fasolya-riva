@@ -42,8 +42,8 @@ export function TeamList({ t, language, s, touch }: P) {
               aria-pressed={s.picked === x.id} onClick={() => s.pick(x.id)}>
               <span className={`${styles.avatar} ${x.isOwner ? styles.owner : ""}`}><Icon icon={x.isOwner ? Crown : UserRound} size={20} /></span>
               <span className={styles.rowText}>
-                <span className={styles.name} dir="ltr">{x.username}</span>
-                <span className={styles.meta}>{x.isOwner ? t("owner") : x.isActive ? t("can_do", { n: formatNumber(x.permissions.length, language) }) : t("suspended")}</span>
+                <span className={styles.name} dir="ltr">{x.username || t("owner")}</span>
+                <span className={styles.meta}>{x.isOwner ? t(x.username ? "owner" : "no_pos_login") : x.isActive ? t("can_do", { n: formatNumber(x.permissions.length, language) }) : t("suspended")}</span>
               </span>
             </button>
           </ListRow>
@@ -68,8 +68,8 @@ export function PersonDetail({ t, language, s, touch }: P) {
       <div className={styles.head}>
         <span className={`${styles.bigAvatar} ${c.isOwner ? styles.owner : ""}`}><Icon icon={c.isOwner ? Crown : UserRound} size={26} /></span>
         <span className={styles.rowText}>
-          <span className={styles.bigName} dir="ltr">{c.username}</span>
-          <span className={styles.meta}>{c.isOwner ? t("owner") : c.isActive ? t("active") : t("suspended")}</span>
+          <span className={styles.bigName} dir="ltr">{c.username || t("owner")}</span>
+          <span className={styles.meta}>{c.isOwner ? t(c.username ? "owner" : "no_pos_login") : c.isActive ? t("active") : t("suspended")}</span>
         </span>
         <Button touch={touch} data-help="person-edit" onClick={(e) => s.open({ kind: "person", person: c }, e.currentTarget.getBoundingClientRect())}>
           <Icon icon={Pencil} />{t("edit")}</Button>

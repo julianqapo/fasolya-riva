@@ -76,6 +76,15 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-27, the real development database (owner signed in, business "Meeting Point", in Chrome): every write tried and
+saved: a table; two products; a bill (send, 10% discount, card payment, kitchen ready, close with cash and change); a
+takeaway closed on a new customer's debt and the debt part-paid; a supplier, an invoice, stock received, an invoice
+payment (its batch cost read through read_costs); stock out, its cancel, a batch correction; a kind of expense, cash put
+in, a cash expense; a staff member added (a weak password refused), given permissions and removed; a currency and its rate;
+Reports and Online orders read. Every total matched by hand (drawer 52.70, owed to suppliers 8.75, by customers 9.00).
+Fixed from it: an empty bill counted as a sale; a batch's invoice shown by its row id; the owner's row without a name.
+Not tried there: cancel a line, cancel a payment, write-offs, deleting a batch or a currency, closing the business.
+
 2026-11-27, every restaurant page (Floor, Bill, Kitchen, Online orders, Menu, Customers, Suppliers, Inventory, Expenses,
 Staff, Reports, Settings), in the app's built-in browser on pretend data (`npm run dev:staff:mock`):
 - Done and passing: section 1 (317 tests); a scan of all 12 pages at 360×640, 390×844, 820×1180, 1180×820, 1280×720 and
