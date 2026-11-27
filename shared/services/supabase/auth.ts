@@ -65,7 +65,8 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
         // again within the minute
         if (error.code === "over_email_send_rate_limit" || msg.includes("email rate limit")) throw new DbError("EMAIL_LIMIT", error.message);
         if (error.status === 429 || msg.includes("security purposes") || msg.includes("rate limit")) throw new DbError("CODE_TOO_SOON", error.message);
-        if (msg.includes("signups not allowed") || msg.includes("not found")) throw new DbError("NOT_STAFF", error.message);
+        // the project refuses new accounts (sign-ups switched off in Supabase): a new owner cannot get a code
+        if (error.code === "otp_disabled" || msg.includes("signups not allowed")) throw new DbError("SIGNUPS_CLOSED", error.message);
         if (msg.includes("invalid") && msg.includes("email")) throw new DbError("INVALID_VALUE", error.message);
         throw toDbError(error);
       }

@@ -1251,6 +1251,24 @@ know without watching the screen.
 
 ## 9. Error handling — never fail, never get stuck
 
+- **CLEAR ERRORS — strict, non-negotiable, followed literally (owner, 2026-11-26).** Every function,
+  endpoint, database function, cloud function, service call and page action handles its failures, and
+  every failure tells the person exactly what went wrong and what to do now:
+  - each different cause has its own error code and its own message; two causes never share one
+    message (example: "you asked within the minute" and "the email sender's hourly limit is used up"
+    were both shown as "wait a minute", and waiting never helped the second);
+  - the code is the real cause as the server reported it (the database's `fn_raise` code, the auth
+    service's own error code, the cloud function's `code`), never a guess from the wording when the
+    code is there;
+  - "Something went wrong" (UNKNOWN) is only for a cause nobody foresaw; a cause that can be named is
+    never shown as UNKNOWN, and an UNKNOWN that happens is logged for the developer
+    (`system_error_log` on the server, the console in the app) so it gets its own code next time;
+  - the message says what happened and the next step, in plain words, in all four languages.
+  Checked before every commit (`shared/ui/error-messages.test.ts`): every code the services and cloud
+  functions can answer is handled by a page or has a shared message, and every code a page handles has
+  its words in en, ar, syr and ku.
+  Why: a wrong or vague message sends a person to do the wrong thing, or to call support. Example: Riva
+  waited a minute five times for a code that could not come for an hour.
 - Every service call in a logic hook handles failure. The user sees a short, translated,
   plain-language message that says what happened and what to do next — never raw error text,
   stack traces or SQL errors.
@@ -1351,7 +1369,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Only the shared `Modal` and `Table` are used; tables keep column reordering.
 - [ ] The page is in the right business-type group, and what each type sees is decided only in
       `business-types/<type>.ts`; type-specific words use type keys in all four languages.
-- [ ] Every failure shows a clear message and a way out; nothing can spin forever or lose input.
+- [ ] Every failure shows a clear message and a way out; nothing can spin forever or lose input. Each
+      cause has its own code and message (CLEAR ERRORS).
 - [ ] Docs README for the page, `docs/INDEX.md` and `sql/INDEX.md` updated.
 - [ ] Comments match what the code does now.
 - [ ] Walked through every state, every connected flow and the real-world situations (two

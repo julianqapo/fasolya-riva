@@ -6,7 +6,8 @@ What it is for: who is using the staff app on this device.
   business's name, link name and type), or null. Built from the login's own claims (`id_business`, `id_staff`) and
   the rows the database lets that login read, never from what the app sends.
 - `sendOwnerCode(email)` — emails a 6-digit code (Supabase email OTP, never a password: EMAIL CODE LOGIN RULE); an email
-  with no account gets one (owners sign up this way). Answers: CODE_TOO_SOON, INVALID_VALUE, OFFLINE, TIMEOUT.
+  with no account gets one (owners sign up this way). Answers: CODE_TOO_SOON, EMAIL_LIMIT, SIGNUPS_CLOSED, INVALID_VALUE,
+  OFFLINE, TIMEOUT.
 - `verifyOwnerCode(email, code)` — checks it and signs in: the session, or null when the email has no business yet.
   Answers: WRONG_CODE, LOGIN_BLOCKED, OFFLINE, TIMEOUT.
 - `pendingOwner()` — signed in by email but with no business: that email (the page goes straight to creating it).

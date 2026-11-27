@@ -21,7 +21,7 @@ export interface AuthService {
   current(): Promise<StaffSession | null>;
   /** Sends a 6-digit code to the owner's email; an email with no account gets one made (this is how owners sign up:
    *  EMAIL CODE LOGIN RULE). Errors: CODE_TOO_SOON (asked again within a minute), EMAIL_LIMIT (the email sender has
-   *  sent all it may this hour), INVALID_VALUE (not an email),
+   *  sent all it may this hour), SIGNUPS_CLOSED (the project takes no new accounts), INVALID_VALUE (not an email),
    *  OFFLINE, TIMEOUT. */
   sendOwnerCode(email: string): Promise<void>;
   /** Checks the code and signs in. The session, or null when this email has no business yet (a new owner, or a

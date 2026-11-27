@@ -82,6 +82,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   do, how, every button); each button opens its own explanation on top, with a red warning when it cannot be undone.
   The help's shape is `PageHelp` / `HelpEntry` in `help.ts`; every text is a translation key. Until its help has been
   opened once on the device, the "?" gently pulses (remembered per page, `PageHelp.page`).
+- The error check (`error-messages.test.ts`, CLEAR ERRORS): every code the services and cloud functions can answer is
+  handled by a page or has a shared message, and every code a page handles has its words in all four languages.
 - The help check (`help-check.ts`, `help-check.test.ts`): reads each page's view files with the TypeScript parser and
   fails the commit when a button has no `data-help`, its id is not in the page's help, a help entry has no button
   left, a page using `Panel` or `AppShell` does not list `panelHelp` / `sidebarHelp` (`help.ts`), or a help text is

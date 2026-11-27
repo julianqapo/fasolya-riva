@@ -9,9 +9,13 @@ export class DbError extends Error {
   constructor(code: string, message = code) { super(message); this.name = "DbError"; this.code = code; }
 }
 
-/** The code of any failure: a DbError's own, or UNKNOWN for anything else (a bug), so the page still shows a message. */
+/** The code of any failure: a DbError's own, or UNKNOWN for anything else (a bug), so the page still shows a message.
+ *  An UNKNOWN is written to the console with its real cause, so the developer can give it its own code and message
+ *  (CLEAR ERRORS, CLAUDE.md section 9). */
 export function errorCode(e: unknown): string {
-  return e instanceof DbError ? e.code : "UNKNOWN";
+  if (e instanceof DbError && e.code !== "UNKNOWN") return e.code;
+  console.error("[CLEAR ERRORS] a failure with no code of its own:", e);
+  return "UNKNOWN";
 }
 
 /** No endless loading (CLAUDE.md section 9): a request that has not answered in `ms` fails with TIMEOUT, and the page

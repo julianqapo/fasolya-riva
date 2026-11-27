@@ -15,7 +15,7 @@ import { restaurant } from "../../business-types/restaurant.ts";
 import { nextPage } from "./login.next.ts";
 import { CURRENCIES, slugOk, suggestSlug } from "./login.business.ts";
 
-const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "TIMEOUT",
+const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "TIMEOUT",
   "FIELDS_REQUIRED", "CODE_REQUIRED", "WRONG_LOGIN", "BUSINESS_CLOSED", "STAFF_INACTIVE", "LOGIN_UNAVAILABLE", "STAFF_FIELDS_REQUIRED",
   "SLUG_TAKEN", "EMAIL_TAKEN", "EMAIL_NOT_VERIFIED", "NAME_REQUIRED", "SLUG_INVALID", "CURRENCY_REQUIRED"];
 export const loginErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");

@@ -87,5 +87,6 @@
   "currency.TRY": "Turkish lira",
   "currency.GBP": "Pound sterling",
   "currency.CAD": "Canadian dollar",
-  "error.EMAIL_LIMIT": "Too many code emails were sent in the last hour, so none can go out now. Try again later."
+  "error.EMAIL_LIMIT": "Too many code emails were sent in the last hour, so none can go out now. Try again later.",
+  "error.SIGNUPS_CLOSED": "New accounts are switched off right now, so this email cannot get a code. Ask Fasolya's support."
 }
