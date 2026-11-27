@@ -33,8 +33,10 @@ first job after sign-up: nothing can be sold until a product has a price.
 ## Each device (THREE APPS, ONE PER SCREEN; measured, page never scrolls)
 - **Large screen:** three parts side by side, each scrolling inside itself and folding to its title: sections,
   products, the open product's form with Save always in view.
-- **Tablet:** sections as chips across the top; products beside the form held sideways, above it held upright.
-- **Phone:** chips under the top bar, the products in one column with their switch under the thumb, Add product in the
+- **Every size:** the sections as tiles on the header band (the bright look), the open one a white tile, "+" adds one;
+  the products as white cards with their kind in a ring, the switch and the price.
+- **Tablet:** products beside the form held sideways, above it held upright.
+- **Phone:** the products two cards to a row with their switch under the thumb, Add product in the
   bottom bar; a product opens as a sheet from the bottom with Save under the thumb.
 Measured with a product open at 1920×1080, 1440×900, 1366×600, 1280×800, 1180×820, 820×1180, 390×844 and 360×600,
 in English and Arabic, light and dark: the page's height equals the window, nothing past the bottom, nothing cut.

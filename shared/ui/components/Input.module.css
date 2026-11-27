@@ -1,12 +1,12 @@
 /* shared/ui/components/Input.module.css — the shared text field. The label floats with transform only; the ring grows
    with the focus. Logical properties, and the label floats from the reading side in right-to-left languages. */
 .field { position: relative; min-width: 0; }
-.input { width: 100%; min-height: 48px; padding: 18px 12px 4px; border-radius: 12px; border: 1px solid var(--border-input);
+.input { width: 100%; min-height: 50px; padding: 18px 14px 4px; border-radius: 16px; border: 1px solid var(--border-input);
   background: var(--bg-canvas); color: var(--text-primary);
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-theme) ease; }
 .touch .input { min-height: 52px; }
 .input:focus { outline: none; border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-primary-tint); }
-.label { position: absolute; inset-inline-start: 13px; top: 14px; color: var(--text-muted); pointer-events: none;
+.label { position: absolute; inset-inline-start: 15px; top: 15px; color: var(--text-muted); pointer-events: none;
   transform-origin: 0 0; transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .touch .label { top: 16px; }
 :global([dir="rtl"]) .label { transform-origin: 100% 0; }

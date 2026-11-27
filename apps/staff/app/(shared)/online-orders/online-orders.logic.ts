@@ -61,7 +61,7 @@ export function useOnlineOrders(t: T) {
 
   const minutesWaiting = (o: WaitingOrder) => Math.max(0, Math.floor((now - o.createdAt.getTime()) / MINUTE));
   const minutesLeft = (o: WaitingOrder) => Math.max(0, Math.ceil((o.expiresAt.getTime() - now) / MINUTE));
-  // how much of its 30 minutes the order has used, 0 to 1: the time bar under it in the list
+  // how much of its 30 minutes the order has used, 0 to 1: the time ring around its icon in the list
   const usedShare = (o: WaitingOrder) => Math.min(1, Math.max(0, (now - o.createdAt.getTime()) / (o.expiresAt.getTime() - o.createdAt.getTime())));
   const linesOf = (o: WaitingOrder) => unticked[o.orderGroup] ?? {};
   const isTicked = (o: WaitingOrder, id: number) => !(id in linesOf(o));

@@ -35,6 +35,24 @@ function TimeLeft({ t, s, o }: { t: T; s: OnlineOrdersState; o: WaitingOrder }) 
   return <StatusPill tone={left > 5 ? "highlight" : "danger"} label={t("expires_in", { n: left })} />;
 }
 
+/** How the order reaches the customer (its icon), inside a ring that fills as its 30 minutes pass and turns orange,
+ *  then red, so the oldest stands out (the bright look, 2026-11-27). It moves on every 5 seconds by a sliver too small to
+ *  see jump, so it needs no animation of its own. */
+const RING = 2 * Math.PI * 22;
+function TimeRing({ t, s, o }: { t: T; s: OnlineOrdersState; o: WaitingOrder }) {
+  const TypeIcon = TYPE_ICON[o.orderType];
+  return (
+    <span className={styles.ring}>
+      <svg viewBox="0 0 52 52" className={styles.ringSvg} aria-hidden>
+        <circle cx="26" cy="26" r="22" className={styles.ringTrack} />
+        <circle cx="26" cy="26" r="22" className={`${styles.ringFill} ${styles[tone(s.minutesLeft(o))]}`} strokeDasharray={RING}
+          strokeDashoffset={RING * (1 - s.usedShare(o))} transform="rotate(-90 26 26)" />
+      </svg>
+      <Icon icon={TypeIcon} label={t(`type.${o.orderType}`)} />
+    </span>
+  );
+}
+
 /** The waiting orders, oldest first. Tapping one opens it. */
 export const typeIcon = (type: OrderType) => TYPE_ICON[type];
 
@@ -56,12 +74,11 @@ export function OrderList({ t, language, s, current }: P & { current: string | n
       <div className={styles.rows}>
         <AnimatePresence mode="popLayout" initial={false}>
           {s.orders.map((o, i) => {
-            const TypeIcon = TYPE_ICON[o.orderType];
             return (
               <ListRow key={o.orderGroup} fresh={s.fresh.has(o.orderGroup)} index={i}>
                 <button type="button" className={styles.order} aria-pressed={current === o.orderGroup} data-help="pick"
                   onClick={() => s.pick(o.orderGroup)}>
-                  <span className={styles.typeIcon}><Icon icon={TypeIcon} label={t(`type.${o.orderType}`)} /></span>
+                  <TimeRing t={t} s={s} o={o} />
                   <span className={styles.orderText}>
                     <strong>{isolate(o.customerName)}</strong>
                     <span className={styles.meta}>
@@ -69,9 +86,6 @@ export function OrderList({ t, language, s, current }: P & { current: string | n
                     </span>
                   </span>
                   <TimeLeft t={t} s={s} o={o} />
-                  {/* how much of its 30 minutes it has used: fills and turns orange, then red, so the oldest stands out */}
-                  <span className={`${styles.timeBar} ${styles[tone(s.minutesLeft(o))]}`} aria-hidden
-                    style={{ transform: `scaleX(${s.usedShare(o)})` }} />
                 </button>
               </ListRow>
             );

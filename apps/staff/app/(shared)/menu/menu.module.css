@@ -1,7 +1,6 @@
 /* apps/staff/app/(shared)/menu/menu.module.css — the Menu page's own layout. Tokens only, logical properties only. */
 /* desktop: sections | products | the open product, each scrolling inside itself (FITS THE SCREEN) */
-.desk { flex: 1; min-height: 0; display: grid; gap: 16px;
-  grid-template-columns: minmax(200px, 0.75fr) minmax(320px, 1.5fr) minmax(340px, 1.25fr); }
+.desk { flex: 1; min-height: 0; display: grid; gap: 18px; grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); }
 .col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
 /* tablet: the products beside the open product held sideways, above it held upright */
 .tabletSplit { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
@@ -9,33 +8,8 @@
 @media (orientation: landscape) { .tabletSplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .tabletSplit > * { display: flex; } }
 
-/* the sections on a computer: rows, the open one lifted (DEPTH AND SHADOWS) */
-.sectionList { display: grid; gap: 4px; }
-.sectionRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 12px;
-  border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--text-primary); font: inherit;
-  font-weight: 500; text-align: start; cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-base) var(--ease-out); }
-@media (hover: hover) { .sectionRow:hover { background: var(--bg-canvas); border-color: var(--border-hairline); box-shadow: var(--elev-1); transform: translateY(-1px); } }
-.sectionRow:active { transform: scale(0.98); }
-.sectionRow[aria-selected="true"] { background: var(--accent-primary-tint); border-color: var(--accent-primary); box-shadow: var(--elev-2); }
-.sectionRow:focus-visible, .chip:focus-visible, .productMain:focus-visible, .kind:focus-visible, .more:focus-visible, .iconButton:focus-visible {
+.productMain:focus-visible, .kind:focus-visible, .more:focus-visible, .iconButton:focus-visible {
   outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.sectionName { min-width: 0; overflow-wrap: anywhere; }
-.count, .chipCount { flex: none; min-width: 24px; height: 22px; padding-inline: 7px; border-radius: 999px; display: inline-grid;
-  place-items: center; background: var(--bg-surface); color: var(--text-secondary); font-size: 12px; font-weight: 600; }
-
-/* the sections on a tablet or phone: one row of chips that slides sideways inside itself */
-.chips { flex: none; display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
-.chips::-webkit-scrollbar { display: none; }
-.chip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 14px 8px;
-  border-radius: 999px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary);
-  font: inherit; font-weight: 500; cursor: pointer; box-shadow: var(--elev-1);
-  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-.chip:active { transform: scale(0.96); }
-.chip[aria-selected="true"] { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-2); }
-.chip[aria-selected="true"] .chipCount { background: var(--bg-card); color: var(--text-primary); }
-.addChip { padding-inline: 12px; color: var(--accent-primary-text); }
 
 .iconButton { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--border-hairline);
   background: var(--bg-card); color: var(--text-secondary); cursor: pointer; box-shadow: var(--elev-1);
@@ -49,25 +23,28 @@
 .search { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding-bottom: 4px;
   background: var(--bg-card); color: var(--text-muted); }
 .search > :last-child { flex: 1; min-width: 0; }
-.rows { display: grid; gap: 6px; }
-.product { display: flex; align-items: center; gap: 6px; padding-inline-end: 6px; border-radius: 14px; border: 1px solid var(--border-hairline);
+/* the products as cards (the bright look): as many columns as the part has room for, never a cut name */
+.rows { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
+.product { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 22px; border: 1px solid var(--border-hairline);
   background: var(--bg-card); box-shadow: var(--elev-1);
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out),
     opacity var(--dur-base) var(--ease-out); }
-@media (hover: hover) { .product:hover { box-shadow: var(--elev-2); transform: translateY(-1px); } }
-.open { border-color: var(--accent-primary); box-shadow: var(--elev-2); background: var(--accent-primary-tint); }
-.off { opacity: 0.62; }
-.productMain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding-block: 8px;
-  padding-inline: 10px 4px; border: 0; border-radius: 14px; background: transparent; color: var(--text-primary); font: inherit;
-  text-align: start; cursor: pointer; }
+@media (hover: hover) { .product:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
+.open { border: 2px solid var(--accent-primary); padding: 13px; box-shadow: var(--elev-2); }
+.off { opacity: 0.6; }
+.cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+/* the kind in a ring: orange for made here, the accent for from stock */
+.ring { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; border: 2.5px solid; }
+.ringKitchen { border-color: var(--accent-highlight); color: var(--accent-highlight-text); }
+.ringStock { border-color: var(--accent-primary); color: var(--accent-primary-text); }
+.off .ring { border-color: var(--border-input); color: var(--text-muted); }
+.productMain { display: grid; gap: 3px; justify-items: start; padding: 0; border: 0; background: transparent; color: var(--text-primary);
+  font: inherit; text-align: start; cursor: pointer; }
 .productMain:active { transform: scale(0.99); }
-.kindIcon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-  background: var(--bg-surface); color: var(--accent-primary-text); }
-.productText { flex: 1; min-width: 0; display: grid; gap: 2px; }
-/* a long name wraps to a second line instead of being cut (NOTHING CUT, STRICT SCREEN RULES 14) */
-.productText strong { font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+.productText strong, .productMain strong { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; line-height: 1.3; }
 .meta { color: var(--text-secondary); font-size: 13px; overflow-wrap: anywhere; }
-.price { flex: none; font-weight: 600; }
+.off .meta { color: var(--danger-text); font-weight: 600; }
+.price { margin-top: 4px; font-size: 17px; font-weight: 800; color: var(--accent-primary-text); }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 32ch; }
 .skeleton { height: 220px; border-radius: 14px; background: var(--bg-surface); animation: pulse 1.4s var(--ease-in-out) infinite; }

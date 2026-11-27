@@ -23,9 +23,11 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `Button` — primary, subtle or danger; `loading` keeps its size, shows a spinner and blocks a second tap (one tap =
   one request, CLAUDE.md section 9); `touch` makes it 48px tall.
 - `MonogramBadge` — the business's initials (`monogram.ts`), the image-free stand-in for a logo or avatar.
-- `AppShell` — the MacBook shell. Desktop: the 288px sidebar (monogram, navigation, Appearance card) and the canvas.
-  Tablet: the same; in portrait the sidebar narrows to icons and its menu opens as a sheet. Phone: a top bar
-  (monogram, title, help, menu) and the page's main actions in a bar at the bottom. `width="reading"` centers a reading
+- `AppShell` — the shell, in the bright look (2026-11-27). Every size: the page's header band (solid accent, rounded
+  bottom; icon, what the page is for, title, and the page's `band` such as a `TileStrip`), the page's parts overlapping
+  its edge. Desktop: the white 272px side menu (monogram, navigation, Appearance card). Tablet: the same; in portrait a
+  96px rail with each page's name under its icon. Phone: the band, the page, the page's main actions, and a white tab
+  bar (the first four pages and More: the rest, the Appearance card and Log out). `width="reading"` centers a reading
   page at 896px; working pages use the full width. The page header holds the help button in the same place everywhere.
 - `AppShell` `account` — on signed-in pages, who is signed in and Log out at the bottom of the menu (an icon on the
   rail). The staff app passes it through `apps/staff/app/staff-shell.tsx` (`StaffShell`), so no page forgets it;
@@ -64,6 +66,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `Switch` — an on/off switch (sold now, a setting): the knob slides (transform only), the track takes the accent;
   `hideLabel` keeps the words for screen readers only; `touch` makes it a 48px target. The help check treats it as a
   button (it needs a `data-help`).
+- `TileStrip` / `TileAdd` — a row of tiles on a page's header band, like a week strip: each a name and its count, the
+  chosen one a white tile that glides from tile to tile; it slides sideways inside itself when full. `TileAdd` is the
+  dashed "+" at its end. Both need a `data-help` (the help check treats them as buttons). The Menu's sections use it.
 - `StatusPill` — a status: dot and word on the accent's tint, never color alone; a change cross-fades its colors and
   pulses once. With `onClick` it is a button.
 - `AnimatedNumber` — a total or counter that counts to its new value in 300ms, in tabular digits.

@@ -1,27 +1,31 @@
-/* shared/ui/components/AppShell.module.css — the MacBook shell (ui-instructions.txt section 2). Logical properties
-   only, so the sidebar moves to the right in Arabic, Syriac and Kurdish. */
+/* shared/ui/components/AppShell.module.css — the shell (ui-instructions.txt section 2), in the bright look (owner,
+   2026-11-27): a white side menu with rounded outer corners, a solid accent header band the page's parts overlap, and on
+   the phone a white tab bar with labels. Logical properties only, so the side menu moves to the right in Arabic,
+   Syriac and Kurdish. */
 .shell { min-height: 100dvh; display: flex; }
 /* tablet and desktop: exactly the screen's height; the page never scrolls, its parts and the sidebar do */
 .fit { height: 100dvh; overflow: hidden; }
-.sidebar { width: 288px; flex: none; height: 100%; background: var(--bg-surface); border-inline-end: 1px solid var(--border-hairline);
-  overflow-y: auto; overscroll-behavior: contain; }
+.sidebar { position: relative; z-index: 2; width: 272px; flex: none; height: 100%; background: var(--bg-card);
+  border-start-end-radius: 32px; border-end-end-radius: 32px; border-inline-end: 1px solid var(--border-hairline);
+  box-shadow: var(--elev-2); overflow-y: auto; overscroll-behavior: contain; }
 .sideInner { min-height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 20px 16px; }
-.rail { width: 76px; }
+.rail { width: 96px; }
 .rail .sideInner { padding: 16px 12px; align-items: center; }
 .brand { display: flex; align-items: center; gap: 10px; padding-block: 4px 18px; padding-inline: 8px 0; font-weight: 600; letter-spacing: -0.02em; color: var(--text-primary); }
 .brandName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail .brand { flex-direction: column; padding-block: 4px 14px; padding-inline: 0; }
 .nav { display: grid; gap: 2px; }
-.link { position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid transparent;
-  color: var(--text-secondary); text-decoration: none; font-weight: 500; min-height: 40px; }
+.link { position: relative; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 16px; border: 1px solid transparent;
+  color: var(--text-secondary); text-decoration: none; font-weight: 600; min-height: 46px; }
 .link:hover { color: var(--text-primary); }
 .link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.active { color: var(--text-primary); }
+.active { color: var(--accent-primary-text); }
 /* the active item's highlight: one element that slides from item to item */
-.indicator { position: absolute; inset: -1px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-hairline);
-  box-shadow: var(--elev-1); }
+.indicator { position: absolute; inset: -1px; border-radius: 16px; background: var(--accent-primary-tint); }
 .linkInside { position: relative; display: flex; align-items: center; gap: 10px; }
-.rail .link { justify-content: center; padding: 10px; }
+.rail .link { justify-content: center; padding: 10px 4px; width: 76px; }
+.rail .linkInside { flex-direction: column; gap: 4px; }
+.railLabel { font-size: 11px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .bottom { margin-top: auto; padding-top: 16px; display: grid; gap: 10px; }
 .account { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 4px; }
 .accountCompact { justify-content: center; padding: 0; }
@@ -32,50 +36,67 @@
 @media (hover: hover) { .signOut:hover { transform: translateY(-1px); box-shadow: var(--elev-2); } }
 .signOut:active { transform: scale(0.96); box-shadow: var(--elev-0); }
 .signOut:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.main { flex: 1; min-width: 0; padding: 32px 40px 40px; }
+.main { flex: 1; min-width: 0; padding: 0 32px 28px; }
 /* the page fits the screen and never scrolls; only on a screen too short even for its parts' title bars does it scroll,
    as a last resort, so nothing is ever cut off */
 .fit .main { height: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
-.tabletMain { padding: 24px 32px 32px; }
+.tabletMain { padding: 0 20px 20px; }
 /* every size fills the screen: the page is a column whose parts share its height and scroll inside themselves */
 .fit .page { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
 .fit .content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* the page's parts overlap the band's rounded bottom edge, as cards resting on it */
+.content { position: relative; z-index: 1; margin-top: -26px; }
 .reading { max-width: 896px; margin-inline: auto; }
-/* the page's header band: icon, title and what the page is for, set off from the page by a line */
-/* room at the reading end for the "?", which sits fixed in the screen's corner (HELP IN THE CORNER) */
-.pageHeader { flex: none; display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 18px; padding-inline-end: 52px;
-  border-bottom: 1px solid var(--border-hairline); }
-.pageIcon { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
-  background: var(--accent-primary-tint); color: var(--accent-primary-text); box-shadow: var(--elev-1); }
+/* the header band: a solid accent band (never a gradient) with rounded bottom corners, the page's icon, what it is for
+   and its title in the accent's own text colour, and the page's strip under them; room at the reading end for the "?",
+   which sits fixed in the screen's corner (HELP IN THE CORNER) */
+.band { flex: none; display: grid; gap: 16px; padding: 22px 28px 44px; padding-inline-end: 72px; border-end-start-radius: 32px;
+  border-end-end-radius: 32px; background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-2); }
+.bandRow { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.pageIcon { flex: none; width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--on-accent-primary) 18%, transparent); color: var(--on-accent-primary); }
 .pageHeading { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.pageTitle { margin: 0; font-size: 26px; line-height: 1.2; }
-.pageSubtitle { margin: 0; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* phone: a top bar instead of the sidebar */
+.pageTitle { margin: 0; font-size: clamp(22px, 3.4dvh, 30px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.pageSubtitle { margin: 0; font-size: 14px; color: color-mix(in srgb, var(--on-accent-primary) 78%, transparent);
+  overflow-wrap: anywhere; }
+/* phone: the band at the top, the page, the page's main action, then the tab bar under the thumb */
 .phone { flex-direction: column; }
-.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 16px; padding-inline-end: 68px;
-  padding-top: max(10px, env(safe-area-inset-top)); background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); }
-.topbarHeading { flex: 1; min-width: 0; display: grid; }
-.topbarTitle { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
-.topbarSubtitle { margin: 0; font-size: 12.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.iconButton { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+.phoneBand { padding: 14px 16px 38px; padding-top: max(14px, env(safe-area-inset-top)); padding-inline-end: 68px; gap: 12px;
+  border-end-start-radius: 28px; border-end-end-radius: 28px; }
+.phoneBand .pageTitle { font-size: clamp(20px, 3dvh, 26px); }
+.phoneBand .pageSubtitle { font-size: 13px; }
+.iconButton { flex: none; width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--text-primary); display: grid; place-items: center; cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 @media (hover: hover) { .iconButton:hover { border-color: var(--border-input); } }
 .iconButton:active { transform: scale(0.94); }
 .iconButton:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-/* the page between the top bar and the action bar: its parts share the height; only if a screen is too short even for
-   their title bars does it scroll, as a last resort */
-.phoneMain { flex: 1; min-height: 0; padding: 16px; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
-.actionBar { flex: none; z-index: 10; display: flex; gap: 10px; padding: 12px 16px;
-  padding-bottom: max(12px, env(safe-area-inset-bottom)); background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
+/* the page between the band and the bars: its parts share the height; only if a screen is too short even for their
+   title bars does it scroll, as a last resort */
+/* on the phone the band sits outside the scrolling page, so the page itself moves up over the band's edge (an overlap
+   inside it would be cut off by its own scrolling) */
+.phone .content { margin-top: 0; }
+.phoneMain { position: relative; z-index: 1; margin-top: -24px; flex: 1; min-height: 0; padding: 0 14px 12px; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+.actionBar { flex: none; z-index: 10; display: flex; gap: 10px; padding: 0 14px 10px; }
 .actionBar > * { flex: 1; }
+/* the tab bar: white, rounded on top, icons with their names; the open page in the accent */
+.tabBar { flex: none; z-index: 10; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 8px 6px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom)); background: var(--bg-card); border-start-start-radius: 26px;
+  border-start-end-radius: 26px; border-top: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
+.tab { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0;
+  border-radius: 14px; background: transparent; color: var(--text-muted); text-decoration: none; font-size: 11px; font-weight: 600;
+  cursor: pointer; transition: color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.tab span { max-width: 100%; overflow-wrap: anywhere; text-align: center; line-height: 1.2; }
+.tab:active { transform: scale(0.94); }
+.tab:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.tabActive { color: var(--accent-primary-text); font-weight: 800; }
 /* the Appearance card */
 .appearance { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline);
   box-shadow: var(--elev-1); }
 .appearanceHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
 .appearanceTitle { font-size: 13px; color: var(--text-muted); font-weight: 500; }
 .chosenName { font-size: 13px; color: var(--text-primary); font-weight: 600; }
-.swatches { display: flex; gap: 10px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 /* a swatch shows the theme itself (its card colour and accent), so it is read without its name */
 .swatch { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid; display: grid; place-items: center;
   cursor: pointer; padding: 0; box-shadow: var(--elev-1);

@@ -5,7 +5,7 @@
 .row + .row { border-top: 1px solid var(--border-hairline); }
 .label { display: grid; gap: 1px; font-weight: 600; font-size: 15px; color: var(--text-primary); }
 .label small { font-weight: 400; font-size: 12px; color: var(--text-muted); }
-.swatches { display: flex; gap: 8px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch { width: 34px; height: 34px; }
 .language { min-height: 40px; min-width: 128px; padding-inline: 12px; border-radius: 12px; border: 1px solid var(--border-input);
   background: var(--bg-canvas); color: var(--text-primary); font: inherit; box-shadow: var(--elev-1); cursor: pointer; }

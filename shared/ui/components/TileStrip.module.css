@@ -1,0 +1,21 @@
+/* shared/ui/components/TileStrip.module.css — the tiles on the header band. Tokens only, logical properties only. */
+.strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+.strip::-webkit-scrollbar { display: none; }
+.tile { position: relative; flex: 0 0 auto; min-width: 92px; min-height: 58px; padding: 8px 14px; border: 0; border-radius: 18px;
+  background: transparent; color: var(--on-accent-primary); display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 1px; cursor: pointer; transition: transform var(--dur-instant) var(--ease-out); }
+@media (hover: hover) { .tile:hover { background: color-mix(in srgb, var(--on-accent-primary) 12%, transparent); } }
+.tile:active { transform: scale(0.96); }
+.tile:focus-visible { outline: 2px solid var(--on-accent-primary); outline-offset: 2px; }
+/* the chosen tile: a white card that glides to the tile tapped (DEPTH AND SHADOWS: it floats above the band) */
+.chosen { position: absolute; inset: 0; border-radius: 18px; background: var(--bg-card); box-shadow: var(--elev-2); }
+.label, .count { position: relative; white-space: nowrap; }
+.label { font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--on-accent-primary) 82%, transparent); }
+.count { font-size: 18px; font-weight: 800; }
+.tile[aria-selected="true"] .label, .tile[aria-selected="true"] .count { color: var(--accent-primary-text); }
+.add { flex: 0 0 auto; width: 52px; min-height: 58px; border-radius: 18px; border: 1.5px dashed color-mix(in srgb, var(--on-accent-primary) 55%, transparent);
+  background: transparent; color: var(--on-accent-primary); display: grid; place-items: center; cursor: pointer;
+  transition: transform var(--dur-instant) var(--ease-out); }
+@media (hover: hover) { .add:hover { background: color-mix(in srgb, var(--on-accent-primary) 12%, transparent); } }
+.add:active { transform: scale(0.94); }
+.add:focus-visible { outline: 2px solid var(--on-accent-primary); outline-offset: 2px; }

@@ -189,7 +189,7 @@ Contrast (measured 2026-11-26; every text pair on canvas, surface, card and its 
 - "Automatic" follows the device: the app's default light theme by day, its default dark theme when the device is
   in dark mode (CLAUDE.md section 6).
 
-## 2. Layout: the MacBook shell on every screen size
+## 2. Layout: the shell on every screen size (the bright look, owner 2026-11-27)
 **STRICT RULE, non-negotiable, followed literally (owner, 2026-11-26): three apps, one per screen.** Design every
 screen three times, as if there were three apps, each made only for its own device: the phone, the tablet and the
 large screen. Never one design stretched, squeezed or stacked to fit. Each one must give the best possible
@@ -205,30 +205,36 @@ tapped again; remembered on the device, animated smoothly. Built once in the sha
 COLLAPSES TO FOCUS.)
 - Three layout classes: large (desktop), tablet, phone. One mechanism (a `useLayoutClass()` hook plus layout
   components); pages contain no breakpoint logic.
-- **Large (desktop): the two-column MacBook shell.**
-  - Left sidebar, `288px` wide (inline-start, so it moves to the right in RTL), background `--bg-surface`, a `1px`
-    `--border-hairline` on its inner edge. It holds:
+- **Every size: the header band.** Each page opens with a solid `--accent-primary` band (never a gradient) with
+  rounded bottom corners (`32px`; `28px` on the phone): the page's icon in a soft white tile, one line on what the page
+  is for, and its title (`800` weight) in `--on-accent-primary`; under them, what the page puts on the band (a
+  `TileStrip` of sections or filters). The page's parts overlap the band's bottom edge by `26px`, as cards resting on it.
+  (Replaced: a title with a line under it on the canvas.)
+- **Large (desktop): the side menu and the page.**
+  - Side menu, `272px` wide (inline-start, so it moves to the right in RTL), background `--bg-card`, rounded `32px` on
+    its outer corners, lifted with `--elev-2`. It holds:
     - a typographic monogram badge: `36px`, radius `12px`, background `--accent-primary-tint`, the business's
       initials in `--accent-primary-text`;
-    - the navigation links: radius `12px`, weight `500`; the active link has `--bg-card` and a `1px` hairline border;
+    - the navigation links: radius `16px`, weight `600`; the active link has `--accent-primary-tint` and its text in
+      `--accent-primary-text`;
     - at the bottom, the **Appearance** card, in three short rows (owner, 2026-11-26): one row of `40px` round
       swatches, one per theme of the app (the theme's card color with a dot of its accent in the middle; the chosen
       one ringed in `--accent-primary`, its name shown above the row) plus "Automatic" (a sun-and-moon icon); the
       "Reduce animations" switch; the language. Why short: the card is on every page, and six stacked rows took a
       third of the sidebar from the navigation.
     (Replaced: one stacked button per theme with an `8px` dot, plus "Automatic".)
-  - Main canvas: the rest of the width, `--bg-canvas`, padding `40px`.
+  - The page: the rest of the width, `--bg-canvas`, padding `0 32px 28px` (the band touches the top).
   - Reading pages (settings, reports, help, the product website) center their content at most `896px` wide.
     Working pages (floor, bill, kitchen, tables of stock or orders) use the full width. Why: a floor of 30 tables or
     a kitchen board squeezed into 896px wastes most of a big screen.
   - Dense tables, hover states and keyboard shortcuts.
-- **Tablet:** the same shell. In landscape the sidebar stays; in portrait it narrows to its icons and badges, and
-  opens over the page when tapped. Split views (list plus detail) sit in the main canvas. Padding `32px`. Touch-first.
-- **Phone:** a top bar instead of the sidebar: the monogram badge, the page title, and a menu button that opens the
-  navigation and the Appearance card as a full-screen sheet. Padding `20px`. One column, full-screen sheets, touch
-  targets at least `48px`. The page's main actions ("Send", "Pay", "Add") sit in a bar at the bottom, within thumb
-  reach. Why both: the top bar keeps the MacBook look; a waiter holding the phone in one hand still reaches "Send"
-  with the thumb.
+- **Tablet:** the same shell. In landscape the side menu stays; in portrait it narrows to a `96px` rail of icons, each
+  with its page's name under it. Split views (list plus detail) sit in the page. Padding `0 20px 20px`. Touch-first.
+- **Phone:** the header band at the top (the monogram badge, what the page is for, the title, the band's strip), the
+  page in one column overlapping the band's edge, the page's main actions ("Send", "Pay", "Add") in a bar above a white
+  tab bar: the first four pages with their names, and More (the other pages, the Appearance card and Log out, as a
+  sheet). Touch targets at least `48px`. Why: a waiter holding the phone in one hand reaches the pages and "Send" with
+  the thumb.
 
 **STRICT RULE, non-negotiable, followed literally (owner, 2026-11-26): clear headers.** Every page and window has a
 header band set off by tone and a line. Page: its icon, title, one line saying what it is for, and help. Window: an

@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/menu/menu.sections.tsx — the Menu page's parts, the same in every layout; each view arranges
-// them: the sections (a list on a computer, chips on a tablet or phone), the products of the open section with their
+// them: the sections (tiles on the header band), the products of the open section as cards with their
 // "sold now" switch, the product form, and the windows (a section's name, removing). Props in, callbacks out; no data access.
 import { AnimatePresence, m } from "motion/react";
 import { ChefHat, ChevronDown, Package, Pencil, Plus, Search, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
@@ -13,6 +13,7 @@ import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Select } from "@fasolya/ui/components/Select";
 import { StatusPill } from "@fasolya/ui/components/StatusPill";
 import { Switch } from "@fasolya/ui/components/Switch";
+import { TileAdd, TileStrip } from "@fasolya/ui/components/TileStrip";
 import { formatMoney, formatNumber, isolate, LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { UNITS, type MenuProduct } from "@fasolya/services/menu";
 import type { LocalText } from "@fasolya/services/text";
@@ -24,34 +25,15 @@ type P = { t: T; language: Language; s: MenuState; touch: boolean };
 
 const money = (s: MenuState, language: Language, n: number) => formatMoney(n, s.currency.code, s.currency.decimals, language);
 
-/** A computer: the sections as a list, the open one lifted; how many products each holds beside it. */
-export function SectionList({ t, language, s }: Pick<P, "t" | "language" | "s">) {
+/** The sections on the page's header band, every size: one tile each with how many products it holds, the open one a
+ *  white tile; the dashed "+" adds a section (the bright look, 2026-11-27). */
+export function SectionStrip({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   return (
-    <div className={styles.sectionList} role="tablist" aria-label={t("sections")}>
-      {s.sections.map((x) => (
-        <button key={x.id} type="button" role="tab" aria-selected={x.id === s.section?.id && !s.query} className={styles.sectionRow}
-          data-help="section-pick" onClick={() => s.pickSection(x.id)}>
-          <span className={styles.sectionName}>{s.name(x.name)}</span>
-          <span className={styles.count}>{formatNumber(x.count, language)}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** A tablet or phone: the sections as chips in one row that slides sideways inside itself, and "+" to add one. */
-export function SectionChips({ t, language, s }: Pick<P, "t" | "language" | "s">) {
-  return (
-    <div className={styles.chips} role="tablist" aria-label={t("sections")}>
-      {s.sections.map((x) => (
-        <button key={x.id} type="button" role="tab" aria-selected={x.id === s.section?.id && !s.query} className={styles.chip}
-          data-help="section-pick" onClick={() => s.pickSection(x.id)}>
-          {s.name(x.name)}<span className={styles.chipCount}>{formatNumber(x.count, language)}</span>
-        </button>
-      ))}
-      <button type="button" className={`${styles.chip} ${styles.addChip}`} aria-label={t("section.add")} data-help="section-add"
-        onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} /></button>
-    </div>
+    <TileStrip label={t("sections")} data-help="section-pick" selected={s.query ? null : s.section?.id ?? null}
+      tiles={s.sections.map((x) => ({ id: x.id, label: s.name(x.name), count: formatNumber(x.count, language) }))}
+      onPick={(id) => s.pickSection(Number(id))}>
+      <TileAdd label={t("section.add")} data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())} />
+    </TileStrip>
   );
 }
 
@@ -108,25 +90,26 @@ export function ProductList({ t, language, s, touch }: P) {
   );
 }
 
-/** One product: its name (wrapping, never cut), its unit and stock left, its price, and the "sold now" switch. */
+/** One product as a card: its kind in a ring (made here or from stock), the "sold now" switch, its name (wrapping, never
+ *  cut), its unit and stock left, and its price (the bright look, 2026-11-27). */
 function ProductRow({ t, language, s, touch, p }: P & { p: MenuProduct }) {
   const open = s.editing === p.id;
   return (
     <div className={[styles.product, open && styles.open, !p.isActive && styles.off].filter(Boolean).join(" ")}>
+      <div className={styles.cardTop}>
+        <span className={`${styles.ring} ${p.isPrepared ? styles.ringKitchen : styles.ringStock}`}><Icon icon={p.isPrepared ? ChefHat : Package} /></span>
+        <Switch on={p.isActive} label={t(p.isActive ? "sold_now" : "sold_out")} hideLabel touch={touch} disabled={s.switching.has(p.id)}
+          data-help="product-active" onChange={() => void s.toggleActive(p)} />
+      </div>
       <button type="button" className={styles.productMain} aria-pressed={open} data-help="product-pick" onClick={() => s.openProduct(p)}>
-        <span className={styles.kindIcon}><Icon icon={p.isPrepared ? ChefHat : Package} /></span>
-        <span className={styles.productText}>
-          <strong>{s.name(p.name)}</strong>
-          <span className={styles.meta}>
-            {/* the icon already says made here or from stock; only stock has a count to show */}
-            {t(`unit.${p.unit}`)}{p.isPrepared ? "" : ` · ${t("stock_left", { n: formatNumber(p.stock, language) })}`}
-          </span>
+        <strong>{s.name(p.name)}</strong>
+        <span className={styles.meta}>
+          {/* the ring already says made here or from stock; only stock has a count to show */}
+          {p.isActive ? t(`unit.${p.unit}`) : t("sold_out")}{p.isPrepared ? "" : ` · ${t("stock_left", { n: formatNumber(p.stock, language) })}`}
         </span>
         {p.price === null ? <StatusPill tone="highlight" label={t("no_price")} />
           : <span className={`numeric ${styles.price}`}>{money(s, language, p.price)}</span>}
       </button>
-      <Switch on={p.isActive} label={t(p.isActive ? "sold_now" : "sold_out")} hideLabel touch={touch} disabled={s.switching.has(p.id)}
-        data-help="product-active" onChange={() => void s.toggleActive(p)} />
     </div>
   );
 }

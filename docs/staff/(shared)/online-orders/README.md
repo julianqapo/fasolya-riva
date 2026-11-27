@@ -15,7 +15,7 @@ even when the shop is offline; nothing touches money or stock until someone insi
 ## What staff see and do
 - **The list (Waiting):** every waiting order, oldest first: how it reaches the customer (delivery, takeaway, at the
   table, as an icon), the customer's name, the number of items and the total, and how long it has waited. A thin
-  time bar along the bottom of each order fills over its 30 minutes, green, then orange, then red, so the most urgent
+  time ring around each order's icon fills over its 30 minutes, green, then orange, then red, so the most urgent
   order stands out at a glance. In its last
   10 minutes the time turns orange ("Expires in 8 min"), in the last 5 red; at 30 minutes the cloud expires it and it
   leaves the list by itself (WAITING ORDER TIMEOUT RULE). A new order slides in, glows, and a message says "A new order

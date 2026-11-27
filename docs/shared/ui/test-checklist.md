@@ -22,7 +22,7 @@ Tick each line for the page you changed. A line that fails is a bug, not a note.
 - [ ] Light, Space Gray and Amber: every screen readable, nothing invisible (borders of fields, muted text, pills).
 - [ ] Automatic: switch the device between light and dark while the app is open; the app follows within a second.
 - [ ] Reload on each theme: no flash of another theme or of white.
-- [ ] Status is never colour alone: every pill has its word and dot; the time bar is backed by the minutes shown.
+- [ ] Status is never colour alone: every pill has its word and dot; the time ring is backed by the minutes shown.
 
 ## 3. Layouts (THREE APPS, ONE PER SCREEN; FITS THE SCREEN, SCROLLS INSIDE)
 Sizes: phone 360×600 (the shortest), 375×667, 375×812, 390×844, 430×932; tablet upright 768×1024, 820×1180; tablet sideways 1024×768, 1180×820;
@@ -43,7 +43,7 @@ computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
 
 ## 4. Languages and direction
 - [ ] Switch to each language while on a page: the text changes and the layout mirrors with no reload and no flash.
-- [ ] Arabic, Syriac, Kurdish: the sidebar is on the right, arrows and "Back" point the right way, the time bar
+- [ ] Arabic, Syriac, Kurdish: the sidebar is on the right, arrows and "Back" point the right way, the time ring
       fills from the right.
 - [ ] Numbers and money in Western digits (0–9), money always with its currency.
 - [ ] Mixed text keeps its order: an English dish name or a phone number inside an Arabic line.

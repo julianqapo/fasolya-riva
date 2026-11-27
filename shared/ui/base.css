@@ -3,7 +3,7 @@
    motion tokens from motion.ts (both written into the page before it is first drawn). No raw color here. */
 
 html {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial,
+  font-family: var(--font-sans, -apple-system), -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial,
     "Noto Sans Arabic", "Noto Sans Syriac", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

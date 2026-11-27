@@ -761,7 +761,7 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 1. SQL, tested on native Postgres and on Supabase, with two businesses that use the same ids
    (rule 9: with one business, a missing `id_business` never shows). Done.
 2. The shared design (`shared/ui/`): the `Theme` type and its build checks, the three themes, the
-   MacBook shell, the shared components, the shared `Modal`, help, the four languages and RTL.
+   shell, the shared components, the shared `Modal`, help, the four languages and RTL.
 3. Staff app in cloud mode, with `SupabaseAdapter` (including hybrid view-only mode).
 4. Customer app.
 5. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast; the staff app's
@@ -1093,12 +1093,15 @@ checked by hand, every time.
   - All text in en, ar, syr, ku; RTL mirrors the steps but never the browser's own icons. The
     guide is checked in all three layouts like any page.
 
-- **The MacBook look (owner's decision, 2026-11-26):** minimal, calm and image-free, like a MacBook:
-  Apple-style typography, generous whitespace, solid surfaces told apart by tone, `1px` hairline borders
-  and soft real shadows (DEPTH AND SHADOWS, below), no gradients, no decorative images. The one image allowed is content the
-  user uploads and needs: product photos in the menu; and Fasolya's own logo on the website, login
-  and the app icon. Icons: Lucide, `1.8px` stroke. Full spec: `ui-instructions.txt` sections 1–3.
-  Why: a premium feel that stays comfortable for a whole shift.
+- **The bright look (owner's decision, 2026-11-27, from the design references the owner chose; replaced the MacBook
+  look of 2026-11-26):** bright and friendly: a soft page colour with white rounded cards on it, a solid accent header
+  band on every page (its title in white, the page's strip of sections or filters on it, the parts overlapping its
+  rounded bottom edge), round ring icons, progress rings, pill buttons, filled fields, and on the phone a white tab bar
+  with labels. Plus Jakarta Sans (bundled with the app), `1px` hairline borders and soft real shadows (DEPTH AND SHADOWS,
+  below), no gradients (the references' gradient headers are solid here), no decorative images. The one image allowed
+  is content the user uploads and needs: product photos in the menu; and Fasolya's own logo on the website, login and
+  the app icon. Icons: Lucide, `1.8px` stroke. Full spec: `ui-instructions.txt` sections 1–3.
+  Why: the owner wants the app bright; white cards on a soft colour stay readable and calm for a whole shift.
 - **THREE APPS, ONE PER SCREEN — strict, non-negotiable, followed literally (owner, 2026-11-26).** Every
   screen of every app is designed three times, as if Fasolya were three apps, each made only for its
   screen: one for the phone, one for the tablet, one for the large screen. Never one design stretched,
@@ -1161,13 +1164,13 @@ checked by hand, every time.
   - Why: a title alone in plain text does not look like a header. Example: a waiter taps "?" and then "Approve"; a
     window titled only "Approve" opens, and they cannot tell whether they approved something or are reading help.
 - The three layouts:
-  - **Desktop:** the two-column MacBook shell: a sidebar (monogram badge, navigation, the Appearance
-    card with the themes) and the main canvas; dense tables, hover states, keyboard shortcuts.
-  - **Tablet:** the same shell; in portrait the sidebar narrows to icons and opens over the page;
+  - **Desktop:** a white side menu with rounded outer corners (monogram badge, navigation, the Appearance card) and
+    the page: its header band, then its parts as white cards; dense tables, hover states, keyboard shortcuts.
+  - **Tablet:** the same; in portrait the side menu narrows to a rail of icons with their names under them;
     list + detail split view, touch-first.
-  - **Phone:** a top bar (monogram, page title, menu button that opens the navigation as a sheet),
-    one column, full-screen sheets, the page's main actions in a bar at the bottom within thumb
-    reach, touch targets at least 48px.
+  - **Phone:** the header band at the top (monogram, title, what the page is for), one column, full-screen sheets,
+    the page's main actions in a bar at the bottom, then a white tab bar with the first four pages and More (the
+    rest, the Appearance card and Log out), touch targets at least 48px.
 - The breakpoints live in one place (`useLayoutClass()` in `shared/ui/`). `page.tsx` picks the
   view file. View files contain no breakpoint checks.
 - Every page must work on any screen size with no overflow, no clipped text, no horizontal

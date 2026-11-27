@@ -42,5 +42,6 @@
   "error.OFFLINE": "No internet connection. Check it and try again.",
   "theme": "Theme",
   "help.notes": "Good to know",
-  "nav.menu": "Menu"
+  "nav.menu": "Menu",
+  "more": "More"
 }
