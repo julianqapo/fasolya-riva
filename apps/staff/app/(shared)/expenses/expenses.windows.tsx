@@ -1,0 +1,130 @@
+// apps/staff/app/(shared)/expenses/expenses.windows.tsx — the Expenses page's windows (ADD AND CHANGE IN A WINDOW), each
+// made for what it records: an expense (its kind, who got it, paid by, the number pad), the kinds of expense (add,
+// rename, remove), cash in or out of the drawer or tips handed out (the pad), and cancelling an expense or a cash move.
+// Props in, callbacks out; no data access.
+import { ArrowDownToLine, ArrowUpFromLine, Ban, Banknote, CreditCard, HandCoins, Landmark, Plus, Receipt, Save, Settings2, Trash2,
+  TriangleAlert, Wallet } from "lucide-react";
+import { AmountPad } from "@fasolya/ui/components/AmountPad";
+import { Button } from "@fasolya/ui/components/Button";
+import { Choice } from "@fasolya/ui/components/Choice";
+import { Icon } from "@fasolya/ui/components/Icon";
+import { Input } from "@fasolya/ui/components/Input";
+import { Modal } from "@fasolya/ui/components/Modal";
+import { Reveal } from "@fasolya/ui/components/Reveal";
+import { Select } from "@fasolya/ui/components/Select";
+import { errorKey } from "./expenses.logic.ts";
+import { money, type P, type T } from "./expenses.sections.tsx";
+import styles from "./expenses.module.css";
+
+const METHODS = [{ id: "cash" as const, icon: Banknote }, { id: "card" as const, icon: CreditCard }, { id: "transfer" as const, icon: Landmark }];
+
+function Problem({ t, code }: { t: T; code: string | null }) {
+  return (
+    <Reveal show={!!code} gap={12}>
+      <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{code ? t(errorKey(code)) : ""}</p>
+    </Reveal>
+  );
+}
+
+/** `compact`: the phone, where labels the pills already say are kept for screen readers only, so every sheet fits. */
+export function ExpensesWindows({ t, language, s, touch, compact = false }: P & { compact?: boolean }) {
+  const w = s.win;
+  const d = s.data;
+  const c = s.currency;
+  const pad = c && d && <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("amount")} currency={c.code} decimals={c.decimals}
+    eraseLabel={t("erase")} touch={touch} currencies={d.currencies} currencyId={s.form.idCurrency} onCurrency={(id) => s.setForm("idCurrency", id)}
+    currencyLabel={t("currency")} />;
+  const drawerNow = d?.drawer.find((x) => x.currency.id === s.form.idCurrency);
+  return (
+    <>
+      {/* an expense */}
+      <Modal open={w?.kind === "expense"} onClose={s.close} title={t("add_expense")} icon={Receipt} context={t("title")} closeLabel={t("close")}
+        origin={s.origin} wide
+        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="expense-save" onClick={() => void s.saveExpense()}>
+          <Icon icon={Save} />{t("save_expense")}</Button>}>
+        {d && (
+          <div className={styles.wrap}><div className={styles.grid2}>
+            <div className={styles.form}>
+              <Select label={t("kind")} touch={touch} value={s.form.idType ? String(s.form.idType) : ""} placeholder={t("choose")}
+                options={d.types.map((x) => ({ value: String(x.id), label: x.name }))} onChange={(e) => s.setForm("idType", Number(e.target.value))} />
+              <div className={styles.pair}>
+                <Input label={t("paid_to")} touch={touch} maxLength={200} value={s.form.recipient} onChange={(e) => s.setForm("recipient", e.target.value)} />
+                <Input label={t("note")} touch={touch} maxLength={200} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />
+              </div>
+              <Choice label={t("paid_by")} value={s.form.method} data-help="expense-method" touch={touch} fill hideLabel={compact} onPick={(v) => s.setForm("method", v)}
+                options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} />
+              <Problem t={t} code={s.problem} />
+            </div>
+            {pad}
+          </div></div>
+        )}
+      </Modal>
+
+      {/* the kinds of expense */}
+      <Modal open={w?.kind === "types"} onClose={s.close} title={t("kinds")} icon={Settings2} context={t("title")} closeLabel={t("close")} origin={s.origin}>
+        {d && (
+          <div className={styles.form}>
+            <div className={styles.addRow}>
+              <Input label={t("new_kind")} touch={touch} maxLength={200} value={s.newType} onChange={(e) => s.setNewType(e.target.value)} />
+              <Button variant="primary" touch={touch} data-help="kind-add" disabled={s.busy} onClick={() => void s.addType()}><Icon icon={Plus} />{t("add")}</Button>
+            </div>
+            <div className={styles.types}>
+              {d.types.map((x) => {
+                const changed = (s.typeNames[x.id] ?? x.name) !== x.name;
+                return (
+                  <div key={x.id} className={styles.typeRow}>
+                    <Input label={t("name")} touch={touch} maxLength={200} value={s.typeNames[x.id] ?? x.name} onChange={(e) => s.setTypeName(x.id, e.target.value)} />
+                    <Button touch={touch} data-help="kind-save" disabled={!changed || s.busy} aria-label={t("save")} title={t("save")}
+                      onClick={() => void s.saveType(x, false)}><Icon icon={Save} /></Button>
+                    <Button touch={touch} variant="quietDanger" data-help="kind-remove" disabled={s.busy} aria-label={t("remove")} title={t("remove")}
+                      onClick={() => void s.saveType(x, true)}><Icon icon={Trash2} /></Button>
+                  </div>
+                );
+              })}
+            </div>
+            <p className={styles.hint}>{t("kinds_hint")}</p>
+            <Problem t={t} code={s.problem} />
+          </div>
+        )}
+      </Modal>
+
+      {/* cash in or out of the drawer */}
+      <Modal open={w?.kind === "cash"} onClose={s.close} title={t("cash_in_out")} icon={Wallet} context={t("drawer")} closeLabel={t("close")} origin={s.origin} wide
+        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="cash-save" onClick={() => void s.saveCash()}>
+          <Icon icon={Save} />{t(`save_${s.form.way}`)}</Button>}>
+        {d && (
+          <div className={styles.wrap}><div className={styles.grid2}>
+            <div className={styles.form}>
+              <Choice label={t("what")} value={s.form.way} data-help="cash-way" touch={touch} fill hideLabel={compact} onPick={(v) => s.setForm("way", v)}
+                options={[{ id: "in", label: t("way.in"), icon: ArrowDownToLine }, { id: "out", label: t("way.out"), icon: ArrowUpFromLine },
+                  { id: "tips", label: t("way.tips"), icon: HandCoins }]} />
+              {!compact && <p className={styles.hint}>{t(`way_hint.${s.form.way}`)}</p>}
+              {drawerNow && <div className={styles.fact}><span>{t(s.form.way === "tips" ? "tips_now" : "drawer_now")}</span>
+                <strong className="numeric">{money(s.form.way === "tips" ? drawerNow.tips : drawerNow.balance, drawerNow.currency, language)}</strong></div>}
+              <Input label={t("note")} touch={touch} maxLength={200} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />
+              <Problem t={t} code={s.problem} />
+            </div>
+            {pad}
+          </div></div>
+        )}
+      </Modal>
+
+      {/* cancel an expense or a cash move */}
+      <Modal open={w?.kind === "cancel_expense" || w?.kind === "cancel_cash"} onClose={s.close} tone="danger" icon={Ban} closeLabel={t("close")} origin={s.origin}
+        title={w?.kind === "cancel_expense" ? s.typeName(w.expense.idType) : w?.kind === "cancel_cash" ? t(w.move.isTipPayout ? "way.tips" : w.move.amount > 0 ? "way.in" : "way.out") : ""}
+        context={t(w?.kind === "cancel_cash" ? "drawer" : "title")}
+        footer={<Button variant="danger" touch={touch} className={styles.grow} loading={s.busy} data-help="cancel-confirm" onClick={() => void s.cancel()}>
+          <Icon icon={Ban} />{t("cancel_it")}</Button>}>
+        {(w?.kind === "cancel_expense" || w?.kind === "cancel_cash") && (
+          <div className={styles.form}>
+            <div className={styles.fact}><span>{t("amount")}</span><strong className="numeric">
+              {w.kind === "cancel_expense" ? money(w.expense.amount, w.expense.currency, language) : money(Math.abs(w.move.amount), w.move.currency, language)}</strong></div>
+            <Input label={t("why_optional")} touch={touch} maxLength={200} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />
+            <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("cancel_warning")}</p>
+            <Problem t={t} code={s.problem} />
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}

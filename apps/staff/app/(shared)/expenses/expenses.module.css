@@ -1,0 +1,53 @@
+/* apps/staff/app/(shared)/expenses/expenses.module.css — the Expenses page's own layout. Tokens only, logical sides only. */
+.split { flex: 1; min-height: 0; gap: 16px; }
+.split > :first-child { --col: 3; }
+.split > :last-child { --col: 2; }
+.split > :first-child:has(> [data-collapsed="false"]) { min-width: 320px; }
+.col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.stack { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+
+.list { display: grid; gap: 8px; }
+.row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; border: 1px solid var(--border-hairline);
+  background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
+  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
+@media (hover: hover) { .row:not(:disabled):hover { box-shadow: var(--elev-2); transform: translateY(-1px); } }
+.row:active:not(:disabled) { transform: scale(0.99); }
+.row:disabled { cursor: default; }
+.row:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.cancelled { opacity: 0.55; }
+.cancelled .amount { text-decoration: line-through; }
+.icon { flex: none; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
+.in { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.name { font-weight: 700; overflow-wrap: anywhere; }
+.meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.amount { flex: none; font-weight: 800; }
+.cash { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.cashCard { display: grid; gap: 4px; padding: 14px; border-radius: 18px; background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+.cashValue { font-size: clamp(18px, 2.8dvh, 24px); font-weight: 800; color: var(--text-primary); white-space: nowrap; }
+.tips { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: var(--accent-highlight-text); }
+.sub { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--text-secondary); }
+.hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
+.empty p { margin: 0; max-width: 34ch; }
+.actions { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grow { flex: 1; }
+
+/* the windows */
+.form { display: grid; gap: clamp(10px, 1.4dvh, 14px); align-content: start; min-width: 0; }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--danger-tint); color: var(--danger-text); }
+.warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--accent-highlight-tint);
+  color: var(--accent-highlight-text); font-size: 14px; }
+.fact { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--bg-surface); color: var(--text-secondary); }
+.fact strong { color: var(--text-primary); font-size: 17px; }
+.wrap { container-type: inline-size; }
+.grid2 { display: grid; gap: 16px; }
+.grid2 > * { min-width: 0; }
+@container (min-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.addRow, .typeRow { display: flex; align-items: center; gap: 8px; }
+.addRow > :first-child, .typeRow > :first-child { flex: 1; min-width: 0; }
+.types { display: grid; gap: 8px; max-height: min(320px, 40dvh); overflow: auto; padding: 2px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+/* the phone's bar: the kinds as an icon, Cash, and Add, in one row */
+.phoneBar { width: 100%; display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+.phoneBar > * { min-width: 0; padding-inline: 8px; }

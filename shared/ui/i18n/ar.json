@@ -48,5 +48,6 @@
   "nav.kitchen": "المطبخ",
   "nav.customers": "الزبائن",
   "nav.suppliers": "الموردون",
-  "nav.inventory": "المخزون"
+  "nav.inventory": "المخزون",
+  "nav.expenses": "المصاريف"
 }

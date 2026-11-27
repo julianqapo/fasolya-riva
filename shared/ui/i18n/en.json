@@ -48,5 +48,6 @@
   "nav.kitchen": "Kitchen",
   "nav.customers": "Customers",
   "nav.suppliers": "Suppliers",
-  "nav.inventory": "Inventory"
+  "nav.inventory": "Inventory",
+  "nav.expenses": "Expenses"
 }

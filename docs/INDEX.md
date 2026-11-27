@@ -18,6 +18,7 @@ Built:
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window (the restaurant's home)
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
+- [Expenses](staff/(shared)/expenses/README.md) — expenses and their kinds, the cash drawer and tips; every change in a window
 - [Inventory](staff/(shared)/inventory/README.md) — stock left per product and batch; stock out, correct, delete, made here (windows)
 - [Suppliers](staff/(shared)/suppliers/README.md) — suppliers, their invoices, stock received and money paid; every change in a window
 - [Customers](staff/(shared)/customers/README.md) — your customers and what each owes per bill; add, edit, take a debt payment, write off (windows)
@@ -30,7 +31,6 @@ Each line becomes a link to its README when the page is built.
 - `(restaurant)/bookings/` — reserve a table for a time
 - `(shared)/online-orders/` — built (above); still to add: delivery status after approval
 - `(shared)/menu/` — built (above); still to add: photos, saved notes (shortcuts)
-- `(shared)/expenses/` — expenses and the cash drawer: money in and out
 - `(shared)/corrections/` — refund, returned items, fix a wrong payment, write off a debt
 - `(shared)/reports/` — daily and monthly
 - `(shared)/staff/` — staff and their permissions
@@ -79,6 +79,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
 - [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase and pretend versions
 - [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase and pretend versions
+- [Expenses](shared/services/expenses.md) — expenses, kinds, the drawer and cash moves; Supabase and pretend versions
 - [Inventory](shared/services/inventory.md) — stock, batches, losses, corrections; Supabase and pretend versions
 - [Suppliers](shared/services/suppliers.md) — suppliers, invoices, stock received, invoice money; Supabase and pretend versions
 - [Customers](shared/services/customers.md) — the business's customers and their debts per bill; Supabase and pretend versions
