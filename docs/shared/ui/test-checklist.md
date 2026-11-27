@@ -12,7 +12,8 @@ Tick each line for the page you changed. A line that fails is a bug, not a note.
 - [ ] Every translation folder has en, ar, syr and ku with the same keys, none empty.
 - [ ] Every button, link and tappable thing has help, explained in all four languages; no help left for a gone button.
 - [ ] Every page has a subtitle and every window an icon and a "where you are" line (the type check refuses otherwise).
-- [ ] Style files use only tokens (no raw colors or shadows), logical sides, no `transition: all`; every page folder
+- [ ] Style files use only tokens (no raw colors or shadows), logical sides, no `transition: all`; no on-screen text over 140 characters outside
+      help; every page folder
       has its entry, logic, three views, help, styles and four languages (`shared/ui/design-rules.test.ts`).
 - [ ] The pretend data answers like the database (same checks, same error codes).
 - [ ] The repo check passes (`scripts/check-consistency.py`).
@@ -27,6 +28,10 @@ Tick each line for the page you changed. A line that fails is a bug, not a note.
 Sizes: phone 360×600 (the shortest), 375×667, 375×812, 390×844, 430×932; tablet upright 768×1024, 820×1180; tablet sideways 1024×768, 1180×820;
 computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
 - [ ] Each layout looks designed for its device: the phone is not the desktop shrunk.
+- [ ] Every state measured, not only the first screen: each form step, an error shown, each part open and closed, the
+      longest language. Nothing needs scrolling on a 390×844 phone or bigger (STRICT SCREEN RULES 15).
+- [ ] Wide screens use the width (side by side, not one narrow column); no wall of text; no value cut short; nothing
+      under the `?`; none of REJECTED BEFORE (CLAUDE.md section 6).
 - [ ] No sideways scrolling anywhere, no cut-off text, in LTR and RTL.
 - [ ] Every size, phones included: the page itself never scrolls (measure: the page's scroll height equals the
       screen's height); each part scrolls inside itself; adding rows to one part

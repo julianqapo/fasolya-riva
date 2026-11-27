@@ -964,7 +964,8 @@ raises.
 ## 6. UI: three layouts, smooth motion
 
 **STRICT SCREEN RULES — read before any screen work, follow literally, check each before reporting (owner,
-2026-11-26).** One line each; the full rule with its why is below in this section (and section 7, 9) and in
+2026-11-26, extended 2026-11-27).** The owner must never have to check these again: the agent checks every line itself.
+One line each; the full rule with its why is below in this section (and section 7, 9) and in
 `ui-instructions.txt`. A screen that breaks one is not done: it is a bug.
 1. **THREE APPS, ONE PER SCREEN:** phone, tablet (upright and sideways) and large screen each get their own design,
    arrangement and navigation; never one design stretched, squeezed or stacked.
@@ -987,12 +988,35 @@ raises.
 10. **TOKENS AND LOGICAL SIDES:** colors and shadows only from tokens; `inline-start/end`, never `left/right`; works
     in LTR and RTL; all text from `i18n/` in en, ar, syr, ku.
 11. **CLEAR ERRORS:** every failure has its own code and a message that says what happened and what to do now.
-12. **MEASURED BEFORE REPORTED:** before saying a screen is done, open it and measure (page `scrollHeight` equals the
-    window height, nothing cut off) at every size the design test checklist lists (docs/shared/ui/test-checklist.md,
-    section 3), in English and Arabic, light and dark, and pass the rest of that checklist.
+12. **USE THE SPACE:** on a tablet and a large screen, a screen with more than a short form uses the width: side by
+    side (form beside its explanation, list beside its detail), chosen by a container query on the part, never one
+    narrow column running off the bottom with empty sides. Example: "Create your business" in a 440px card pushed its
+    button off a 1280×800 screen; side by side in 960px it fits with room to spare.
+13. **NO WALLS OF TEXT:** text on a screen is short: one fact per line, with its icon, in its own card with a header
+    band; the advice the person must act on is set apart. A paragraph is never longer than about two lines; the long
+    explanation belongs in the page's help. Example: the base-currency reason was one 9-line paragraph; now it is four
+    short lines and one highlighted line.
+14. **NOTHING CUT, NOTHING COVERED:** no value or label is cut short ("Choose your currenc…", "rica/Toronto"); a field
+    beside another gets short words (a city for a time zone, "Choose…" under a label that already says what); nothing
+    sits under the `?` (top rows leave it room).
+15. **MEASURED BEFORE REPORTED, EVERY STATE:** before saying a screen is done, open it and measure every state it has
+    (each form step, an error shown, each part open and closed, the longest language), not only the first screen: the
+    page's `scrollHeight` equals the window height, the last element's bottom is inside the window, and no part has to
+    scroll on a 390×844 phone or bigger (a smaller phone may scroll inside one part, never the page). Sizes: every size
+    the design test checklist lists (docs/shared/ui/test-checklist.md, section 3), English and Arabic, light and dark.
+    A state the agent cannot reach with real data is reached by setting it in the test browser; never left unchecked.
+    Then compare the screenshots with REJECTED BEFORE below and pass the rest of that checklist.
+
+**REJECTED BEFORE — the owner has already refused each of these; never show one again:** the desktop design squeezed
+onto a phone; a login off to one side instead of centred; things floating loose with no container or dividing line;
+a page that scrolls, or a part cut off at the bottom of the screen; a narrow column with empty sides on a wide screen;
+a wall of text; a cut value or label; the `?` anywhere but the top corner, or covering text; anything that appears,
+grows or switches at once; a page or window without its header; a phone screen where the button is under the fold.
+
 Checked automatically on every commit (`shared/ui/design-rules.test.ts`): no raw colors or shadows in a style file, no
-`left`/`right` sides, no `transition: all`, and every page folder has its `page.tsx`, logic, three views, help and the
-four languages. Everything else on this list is checked by hand, every time.
+`left`/`right` sides, no `transition: all`, no on-screen text longer than 140 characters outside help (rule 13), and
+every page folder has its `page.tsx`, logic, three views, help and the four languages. Everything else on this list is
+checked by hand, every time.
 
 - **Customers use their own separate app (`apps/customer/`) as a Progressive Web App (PWA)**: they open
   `go.fasolya.com` or a business's own link (`go.fasolya.com/<organization_slug>`) and can install it on

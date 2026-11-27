@@ -1,8 +1,9 @@
 // shared/ui/design-rules.test.ts — the part of CLAUDE.md section 6, STRICT SCREEN RULES, that a test can see, run on
 // every commit (npm run check). Style files: colors and shadows only from tokens (rules 7 and 10), logical sides only so
 // RTL mirrors (rule 10), no `transition: all` (rule 8: animate only what is meant). Page folders: each has its entry,
-// logic, three views (rule 1), help (rule 6), styles and the four languages. Finds every file by itself, so a new page
-// or component is covered without editing this file. The rest of the list is checked by hand (rule 12).
+// logic, three views (rule 1), help (rule 6), styles and the four languages. Text: nothing on screen longer than 140
+// characters outside help (rule 13: no walls of text). Finds every file by itself, so a new page or component is covered
+// without editing this file. The rest of the list is checked by hand (rule 15).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, globSync, readFileSync } from "node:fs";
@@ -54,5 +55,21 @@ for (const dir of pages) {
     const needed = [`${name}.logic.ts`, `${name}.view.desktop.tsx`, `${name}.view.tablet.tsx`, `${name}.view.phone.tsx`,
       `${name}.help.ts`, `${name}.module.css`, "i18n/en.json", "i18n/ar.json", "i18n/syr.json", "i18n/ku.json"];
     for (const f of needed) assert.ok(existsSync(`${dir}/${f}`), `${dir} has no ${f} (CLAUDE.md section 1, every page; STRICT SCREEN RULES 1)`);
+  });
+}
+
+// Rule 13, NO WALLS OF TEXT: a word list's text outside help (help.* opens in the help window, where longer steps are
+// read on purpose) stays short. Why 140: about two lines in a card; the base-currency reason was 640 characters.
+const WALL = 140;
+const wordFiles = globSync(["apps/*/app/**/i18n/*.json", "shared/ui/i18n/*.json"]).filter((f) => !f.includes("node_modules"));
+
+test("word lists are found", () => assert.ok(wordFiles.length >= 8));
+
+for (const file of wordFiles) {
+  test(`${file}: no wall of text on screen`, () => {
+    for (const [key, text] of Object.entries(JSON.parse(readFileSync(file, "utf8")) as Record<string, string>)) {
+      if (key.startsWith("help.")) continue;
+      assert.ok(text.length <= WALL, `${file} "${key}" is ${text.length} characters — split it into short lines (STRICT SCREEN RULES 13)`);
+    }
   });
 }
