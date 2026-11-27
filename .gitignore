@@ -7,7 +7,6 @@
 # Installed packages and build output: made by npm and the builds, never committed.
 node_modules/
 .next/
-.next-mock/
 .next-*/
 out/
 *.tsbuildinfo

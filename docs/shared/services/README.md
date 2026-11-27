@@ -17,11 +17,11 @@ PC or pretend data (CLAUDE.md section 5).
   the request never left, else UNKNOWN (tested).
 - `mock/` — pretend versions that answer like the database (same checks, same codes), with tests
   (`mock/*.test.ts`, run by `npm run check`).
-- The staff app's `services.container.ts` uses Supabase when the environment names a project
-  (`apps/staff/.env.local`, the development project only; `.env.example` lists the two values), else the pretend
-  ones. The local server's adapter comes with the local server (`shortcut:` comment there).
-- `npm run dev:staff:mock` (port 3101): the staff app on the pretend services, beside the normal dev server (its own
-  build folder, `FASOLYA_DIST_DIR`), so a screen can be tried with no login; the pretend owner's code is 123456.
+- The staff app's `services.container.ts` always uses Supabase, from the environment (`apps/staff/.env.local`, the
+  development project only; `.env.example` lists the two values); without them it stops with a clear message. The
+  pretend services are for the unit tests only (owner, 2026-11-27: "no more dummy data, use data from the database").
+  Why: a screen tried on pretend data hides what the real database answers (a missing function, a permission, empty
+  tables). The local server's adapter comes with the local server (`shortcut:` comment there).
 - Test data for the development database: `scripts/dev-seed.sql` (a test business for an owner account made in the
   dev dashboard, its staff logins for the Staff tab, eight dishes, three test customers, three waiting orders) and `scripts/dev-new-order.sql` (one more
   order, to watch it arrive live). Every row is made through the database's functions with the person's login

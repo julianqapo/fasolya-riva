@@ -16,7 +16,6 @@
     "typecheck": "tsc -p tsconfig.json",
     "check": "npm run typecheck && npm test",
     "dev:staff": "npm run dev -w @fasolya/staff",
-    "dev:staff:mock": "npm run dev:mock -w @fasolya/staff",
     "build:staff": "npm run build -w @fasolya/staff"
   },
   "devDependencies": {

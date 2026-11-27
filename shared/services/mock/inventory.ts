@@ -23,9 +23,6 @@ export function mockInventory({ delayMs = 300, now = () => Date.now() }: { delay
     { id: 10, name: { en: "Rice", ar: "رز" }, section: kitchen, unit: "kg", isActive: true },
     { id: 11, name: { en: "Cooking oil", ar: "زيت طبخ" }, section: kitchen, unit: "l", isActive: true },
   ];
-  // 60 pantry items, so the table has more than one page of 50 to scroll (STRICT SCREEN RULES 18)
-  const pantry = { en: "Pantry", ar: "المخزن" };
-  for (let n = 1; n <= 60; n++) items.push({ id: 100 + n, name: { en: `Spice ${String(n).padStart(2, "0")}`, ar: `بهار ${n}` }, section: pantry, unit: "kg", isActive: true });
   const suppliers: Record<number, string> = { 1: "Al-Noor Farms", 2: "Baghdad Poultry" };
   let seq = 500;
   const day = (n: number) => new Date(now() - n * 86_400_000);
@@ -35,9 +32,6 @@ export function mockInventory({ delayMs = 300, now = () => Date.now() }: { delay
     { id: ++seq, idProduct: 10, source: "purchase", idInvoice: 2, currency: USD, quantity: 25, totalCost: 3000, expiry: null, createdAt: day(2) },
     { id: ++seq, idProduct: 11, source: "production", idInvoice: null, currency: IQD, quantity: 5, totalCost: 12500, expiry: null, createdAt: day(1) },
   ];
-  // each pantry item but every seventh bought once, with its own amount and price (ids from 1001, after the movements' ids)
-  for (let n = 1; n <= 60; n++) if (n % 7) batches.push({ id: 1000 + n, idProduct: 100 + n, source: "purchase", idInvoice: 2, currency: IQD,
-    quantity: (n % 5) + 1, totalCost: ((n * 37) % 40 + 1) * 1000, expiry: n % 3 ? null : `2027-0${(n % 9) + 1}-15`, createdAt: day(n % 9 + 1) });
   const moves: Mv[] = [
     { id: ++seq, idBatch: 501, type: "sold", quantity: 30, note: null, reverses: null, createdAt: day(3) },
     { id: ++seq, idBatch: 502, type: "consumed", quantity: 6, note: "Friday", reverses: null, createdAt: day(1) },

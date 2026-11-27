@@ -964,7 +964,9 @@ raises.
   code (section 2, How each app is served). Its `services.container.ts` picks the adapter from
   the address the page was opened on, and the development or production cloud address is set
   when the files are built, from the environment.
-- Every interface has a mock implementation so pages can be tested without a real backend.
+- Every interface has a mock implementation so the unit tests run without a real backend. The apps themselves never run
+  on pretend data: development always uses the development database (owner, 2026-11-27: "no more dummy data, use data
+  from the database"). Why: a screen tried on pretend data hides what the real database answers.
 
 ## 6. UI: three layouts, smooth motion
 
