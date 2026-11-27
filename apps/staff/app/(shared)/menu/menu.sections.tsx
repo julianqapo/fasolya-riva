@@ -204,7 +204,7 @@ export function ProductActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
           </m.span>
         )}
       </AnimatePresence>
-      <Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="product-save" onClick={() => void s.save()}>
+      <Button variant="primary" touch={touch} loading={s.busy} data-help="product-save" onClick={() => void s.save()}>
         {t(s.editing === "new" ? "product.create" : "save")}
       </Button>
     </div>
@@ -234,7 +234,7 @@ export function SectionModal({ t, language, s, touch }: P) {
           <Button variant="quietDanger" touch={touch} data-help="section-remove" disabled={s.busy || existing.count > 0}
             onClick={(e) => s.askRemove("section", existing.id, e.currentTarget.getBoundingClientRect())}><Icon icon={Trash2} />{t("remove")}</Button>
         )}
-        <Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="section-save" onClick={() => void s.saveSection()}>
+        <Button variant="primary" touch={touch} loading={s.busy} data-help="section-save" onClick={() => void s.saveSection()}>
           {t(existing ? "save" : "section.create")}</Button>
       </div>}>
       {f && (
@@ -259,7 +259,7 @@ export function RemoveModal({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
       context={t("title")} closeLabel={t("close")} origin={r?.from}
       footer={<div className={styles.actions}>
         <Button touch={touch} data-help="remove-cancel" onClick={s.cancelRemove}>{t("cancel")}</Button>
-        <Button variant="danger" touch={touch} className={styles.grow} loading={s.busy} data-help="remove-confirm" onClick={() => void s.confirmRemove()}>
+        <Button variant="danger" touch={touch} loading={s.busy} data-help="remove-confirm" onClick={() => void s.confirmRemove()}>
           {t("remove")}</Button>
       </div>}>
       <p className={styles.hint}>{t(r?.kind === "section" ? "remove.section_text" : "remove.product_text")}</p>

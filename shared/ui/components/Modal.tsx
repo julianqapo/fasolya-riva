@@ -31,7 +31,7 @@ type Props = {
   closeLabel: string;              // the translated "Close" (views pass t("close"))
   origin?: DOMRect | null;         // the button that opened it: where the point of light appears
   footer?: ReactNode;
-  wide?: boolean;                  // a window with a list beside its form (picking dishes): up to 980px on a large screen
+  wide?: boolean;                  // a window with a list beside its form or the number pad: up to 760px on a large screen
   children: ReactNode;
 };
 

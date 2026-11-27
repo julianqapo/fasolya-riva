@@ -186,7 +186,13 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
 - **Cards** (a dish, a table, a ticket): `border-radius: 12px`, `background: var(--bg-card)`,
   `box-shadow: var(--elev-1)` (its hairline is in the shadow); on hover they rise 2px and take `--elev-2`.
 - **Primary button:** `background: var(--accent-primary)`, text `--on-accent-primary`, radius `10px`, weight `600`,
-  `40px` high (`48px` on touch); hover `--accent-primary-hover`.
+  `34px` high, `14px` words (`48px` high, `15px` on touch); hover `--accent-primary-hover`.
+- **WORD-WIDE BUTTONS (owner, 2026-11-27: "no button should be that big"):** a button is as wide as its words. A
+  window's buttons sit at the reading end of its footer band (the shared `Modal` holds this, so no page can stretch
+  them); only on the phone's sheet do they share the width, under the thumb. A wide window is at most `760px`.
+  Example: "Add to stock" stretched across a 930px window looked like a banner, not a button.
+- **Number pad** (`AmountPad`): at most `264px` wide (`300px` on touch), keys `40px` high (`48px` on touch), `18px`
+  digits; never stretched to fill its column.
 - **Secondary button:** a grey fill (`--bg-canvas`), text `--accent-primary-text`, same shape.
 - **Delete / cancel button:** `background: var(--danger-solid)`, text `--on-danger`, same shape.
 - **Segmented switch** (a filter of 2 to 4 options): a strip of `--bg-canvas`, radius `9px`, `2px` inside; the chosen

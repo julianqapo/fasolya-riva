@@ -45,7 +45,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
         footer={<div className={styles.actions}>
           {sw?.supplier && <Button variant="quietDanger" touch={touch} data-help="supplier-remove" disabled={s.busy} onClick={() => void s.saveSupplier(true)}>
             <Icon icon={Trash2} />{t("remove")}</Button>}
-          <Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="supplier-save" onClick={() => void s.saveSupplier()}>
+          <Button variant="primary" touch={touch} loading={s.busy} data-help="supplier-save" onClick={() => void s.saveSupplier()}>
             {t(sw?.supplier ? "save" : "add_supplier")}</Button>
         </div>}>
         <div className={styles.form}>
@@ -62,7 +62,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       {/* a new invoice */}
       <Modal open={w?.kind === "invoice"} onClose={s.close} title={t("new_invoice")} icon={FilePlus2} context={s.current?.name ?? t("title")}
         closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="invoice-save" onClick={() => void s.saveInvoice()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="invoice-save" onClick={() => void s.saveInvoice()}>
           <Icon icon={FilePlus2} />{t("open_invoice")}</Button>}>
         <div className={styles.form}>
           <Choice label={t("invoice_currency")} value={s.idCurrency} data-help="invoice-currency" touch={touch} fill
@@ -75,7 +75,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       {/* receive stock */}
       <Modal open={w?.kind === "receive"} onClose={s.close} title={t("receive")} icon={PackagePlus} context={where} closeLabel={t("close")}
         origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="receive-save" onClick={() => void s.saveReceive()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="receive-save" onClick={() => void s.saveReceive()}>
           <Icon icon={PackagePlus} />{t("receive_save")}</Button>}>
         {inv && (
           <div className={styles.wrap}><div className={styles.grid2}>
@@ -112,7 +112,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
 
       {/* money on the invoice */}
       <Modal open={w?.kind === "pay"} onClose={s.close} title={t("pay")} icon={HandCoins} context={where} closeLabel={t("close")} origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="pay-save" onClick={() => void s.savePay()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="pay-save" onClick={() => void s.savePay()}>
           <Icon icon={HandCoins} />{t(`save.${s.pay.type}`)}</Button>}>
         {inv && s.payCurrency && (
           <div className={styles.wrap}><div className={styles.grid2}>
@@ -142,7 +142,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
       {/* cancel a money row */}
       <Modal open={w?.kind === "money"} onClose={s.close} title={w?.kind === "money" ? t(`type.${w.money.type}`) : ""} icon={Ban} tone="danger"
         context={where} closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="danger" touch={touch} className={styles.grow} loading={s.busy} data-help="money-cancel" onClick={() => void s.cancelMoney()}>
+        footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="money-cancel" onClick={() => void s.cancelMoney()}>
           <Icon icon={Ban} />{t("cancel_money")}</Button>}>
         {w?.kind === "money" && (
           <div className={styles.form}>
@@ -159,7 +159,7 @@ export function SuppliersWindows(p: P & { compact?: boolean }) {
         footer={<div className={styles.actions}>
           {s.detail?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => void s.removeDiscount()}>
             <Icon icon={Trash2} />{t("remove")}</Button>}
-          <Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="discount-save" onClick={() => void s.saveDiscount()}>{t("save")}</Button>
+          <Button variant="primary" touch={touch} loading={s.busy} data-help="discount-save" onClick={() => void s.saveDiscount()}>{t("save")}</Button>
         </div>}>
         {inv && (
           <div className={styles.form}>

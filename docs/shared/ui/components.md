@@ -20,7 +20,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 
 ## Components
 - `Icon` — Lucide icons at a 1.8px stroke; decorative unless given a label.
-- `Button` — Apple's style, `10px` corners: primary (orange), subtle (a grey fill with orange words) or danger; `loading`
+- `Button` — Apple's style, `10px` corners, `34px` high (`48px` touch), as wide as its words (CLAUDE.md rule 17): primary (orange), subtle (a grey fill with orange words) or danger; `loading`
   keeps its size, shows a spinner and blocks a second tap (one tap = one request, CLAUDE.md section 9); `touch` makes it
   48px tall.
 - `MonogramBadge` — the business's initials (`monogram.ts`) in an orange square, the image-free stand-in for a logo.
@@ -101,12 +101,12 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `AmountPad` — the number pad of every money window (CLAUDE.md rule 16): the amount big with its currency, keys 1–9,
   00 (or "." for a currency with decimals), 0 and erase; never more decimals than the currency has. With several
   currencies, the codes beside the amount switch between them. On a touch screen the phone's keyboard stays closed;
-  with a keyboard the amount can be typed. Keys are never under 48px on touch screens. A quick amount ("Exactly 25,000") sits at the end of its label line.
+  with a keyboard the amount can be typed. Compact: at most 264px wide (300px touch), keys 40px high (48px on touch screens, never under), never stretched (rule 17). A quick amount ("Exactly 25,000") sits at the end of its label line.
 - `Choice` — pills to pick one of a few (paid by, percent or amount, how a bill is closed): every choice in view, one
   tap. `fill` makes one segmented row across the width; `hideLabel` keeps the label for screen readers only, for pills that
   name themselves. Pages give it a `data-help` (help check: like a button).
-- `Modal` — every modal, sheet and confirm dialog (`wide`: up to 980px on a large screen, for a window with a list
-  beside its form, such as picking dishes or a payment's choices beside its pad). Opening: a point of light at the button that opened it, a line,
+- `Modal` — every modal, sheet and confirm dialog (`wide`: up to 760px on a large screen, for a window with a list
+  beside its form, such as a payment's choices beside its pad). Its footer's buttons are as wide as their words at the reading end; a page class cannot stretch them; on the phone's sheet they share the width (rule 17). Opening: a point of light at the button that opened it, a line,
   then the card; content fades in. Closing: the content fades in 0.1s and the card collapses in 0.3s; the moment
   closing starts, the modal stops catching taps and gives back focus and scrolling (a waiter taps again at once).
   A modal opened from a modal sits on top; the one under it moves back; Escape closes the top one only; Tab stays

@@ -114,7 +114,7 @@ export function StaffWindows({ t, language, s, touch }: P) {
         footer={<div className={styles.actions}>
           {pw?.person && !pw.person.isOwner && <Button variant="quietDanger" touch={touch} data-help="person-remove" disabled={s.busy}
             onClick={() => void s.savePerson(true)}><Icon icon={Trash2} />{t("remove")}</Button>}
-          <Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="person-save" onClick={() => void s.savePerson()}>
+          <Button variant="primary" touch={touch} loading={s.busy} data-help="person-save" onClick={() => void s.savePerson()}>
             {t(pw?.person ? "save" : "add")}</Button>
         </div>}>
         <div className={styles.form}>
@@ -131,7 +131,7 @@ export function StaffWindows({ t, language, s, touch }: P) {
       </Modal>
       <Modal open={!!perm} onClose={s.close} title={t("permissions")} icon={KeyRound} context={perm?.person.username ?? t("title")} closeLabel={t("close")}
         origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="permissions-save" onClick={() => void s.savePermissions()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="permissions-save" onClick={() => void s.savePermissions()}>
           {t("save")}</Button>}>
         {perm && s.data && (
           <div className={styles.form}>

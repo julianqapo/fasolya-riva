@@ -144,7 +144,7 @@ export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
       footer={<div className={styles.windowActions}>
         {f?.place && <Button variant="quietDanger" touch={touch} data-help="table-remove" disabled={s.busy} onClick={() => void s.saveTable(true)}>
           <Icon icon={Trash2} />{t("remove")}</Button>}
-        <Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="table-save" onClick={() => void s.saveTable()}>
+        <Button variant="primary" touch={touch} loading={s.busy} data-help="table-save" onClick={() => void s.saveTable()}>
           {t(f?.place ? "save" : "table.add")}</Button>
       </div>}>
       {f && (

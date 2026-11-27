@@ -144,7 +144,7 @@ export function Windows({ t, language, s, touch }: P) {
         footer={<div className={styles.actions}>
           {cw?.customer && <Button variant="quietDanger" touch={touch} data-help="customer-remove" disabled={s.busy} onClick={() => void s.saveCustomer(true)}>
             <Icon icon={Trash2} />{t("remove")}</Button>}
-          <Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="customer-save" onClick={() => void s.saveCustomer()}>
+          <Button variant="primary" touch={touch} loading={s.busy} data-help="customer-save" onClick={() => void s.saveCustomer()}>
             {t(cw?.customer ? "save" : "add")}</Button>
         </div>}>
         <div className={styles.form}>
@@ -160,9 +160,9 @@ export function Windows({ t, language, s, touch }: P) {
         tone={dw?.kind === "write_off" ? "danger" : "accent"} closeLabel={t("close")} origin={s.origin} wide
         context={dw && s.current ? `${s.current.name} · ${t("bill", { n: formatNumber(dw.debt.idBill, language) })}` : t("title")}
         footer={dw?.kind === "write_off"
-          ? <Button variant="danger" touch={touch} className={styles.grow} loading={s.busy} data-help="write-off-save" onClick={() => void s.saveDebt()}>
+          ? <Button variant="danger" touch={touch} loading={s.busy} data-help="write-off-save" onClick={() => void s.saveDebt()}>
               <Icon icon={Trash2} />{t("write_off_save")}</Button>
-          : <Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="pay-save" onClick={() => void s.saveDebt()}>
+          : <Button variant="primary" touch={touch} loading={s.busy} data-help="pay-save" onClick={() => void s.saveDebt()}>
               <Icon icon={HandCoins} />{t("pay_save")}</Button>}>
         {dw && c && (
           <div className={styles.payWrap}><div className={styles.payGrid}>

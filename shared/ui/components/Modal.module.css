@@ -8,7 +8,7 @@
   background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px; overflow: hidden;
   box-shadow: var(--elev-4); }
 .card:focus { outline: none; }
-.wide { width: min(980px, 100%); }
+.wide { width: min(760px, 100%); }   /* a form beside the number pad or a short list: never wider (owner, 2026-11-27) */
 /* the header band: what kind of window, its title, where you are; set apart from the content by tone and a line */
 .header { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 14px; padding-inline: 20px 16px;
   background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); }
@@ -28,6 +28,11 @@
 /* the footer band: the window's actions, set apart from the content */
 .footer { flex: none; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding: 14px 20px;
   background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
+/* WORD-WIDE BUTTONS (owner, 2026-11-27: "no button should be that big"): a window's buttons are as wide as their words,
+   at the reading end, as in Apple's windows. Element selectors under .footer outweigh any page class, so no page can
+   stretch them; a page's own row of buttons inside the footer is lined up the same way. */
+.footer > div { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: flex-end; }
+.footer button { flex: 0 0 auto; width: auto; }
 .close { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--bg-canvas);
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
@@ -36,5 +41,7 @@
 .close:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* phone: a sheet rising from the bottom edge, with the same line of light along its top */
 .sheetLayer { place-items: end stretch; padding: 0; }
+/* the phone's one exception: under the thumb the buttons share the sheet's width (never taller than 48px) */
+.sheet .footer button { flex: 1 1 0; min-width: 0; }
 .sheet { width: 100%; max-height: 92dvh; border-radius: 14px 14px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
 .sheetLine { position: absolute; top: 0; inset-inline: 0; height: 2px; background: var(--glow); pointer-events: none; }

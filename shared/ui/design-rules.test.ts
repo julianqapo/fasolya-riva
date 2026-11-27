@@ -85,3 +85,22 @@ test("the help button sits at the end of the shell's top bar, outside the slidin
   assert.doesNotMatch(help, /createPortal|position:\s*fixed/, "the ? is drawn in place, not floated");
   assert.doesNotMatch(readFileSync("shared/ui/components/Help.module.css", "utf8"), /position:\s*fixed/, "the ? never floats over the page");
 });
+
+// rule 17, WORD-WIDE BUTTONS: a window's buttons are as wide as their words (the phone's sheet shares its width), and the
+// number pad keeps its compact size; held once in the shared Modal and AmountPad, so a page class can never stretch them
+test("window buttons are word-wide and the number pad is compact", () => {
+  const modal = readFileSync("shared/ui/components/Modal.module.css", "utf8");
+  assert.match(modal, /\.footer button \{ flex: 0 0 auto; width: auto; \}/, "Modal footer buttons must stay as wide as their words");
+  assert.match(modal, /\.wide \{ width: min\(760px, 100%\); \}/, "a wide window is at most 760px");
+  const pad = readFileSync("shared/ui/components/AmountPad.module.css", "utf8");
+  assert.match(pad, /\.pad \{[^}]*width: min\(100%, 264px\)/, "the number pad is at most 264px wide");
+  assert.match(pad, /\.key \{ height: 40px;/, "a pad key is 40px high (48px for touch)");
+  const button = readFileSync("shared/ui/components/Button.module.css", "utf8");
+  assert.match(button, /min-height: 34px;/, "a button is 34px high on a large screen");
+  for (const f of globSync("apps/*/app/**/*.tsx")) {
+    const src = readFileSync(f, "utf8");
+    for (const m of src.matchAll(/<Modal[\s\S]*?footer=\{([\s\S]*?)\}>\s*\n/g)) {
+      assert.doesNotMatch(m[1], /styles\.grow/, `${f}: a window's button must not be stretched (STRICT SCREEN RULES 17)`);
+    }
+  }
+});

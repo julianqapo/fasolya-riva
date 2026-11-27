@@ -40,7 +40,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
       {/* an expense */}
       <Modal open={w?.kind === "expense"} onClose={s.close} title={t("add_expense")} icon={Receipt} context={t("title")} closeLabel={t("close")}
         origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="expense-save" onClick={() => void s.saveExpense()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="expense-save" onClick={() => void s.saveExpense()}>
           <Icon icon={Save} />{t("save_expense")}</Button>}>
         {d && (
           <div className={styles.wrap}><div className={styles.grid2}>
@@ -90,7 +90,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
 
       {/* cash in or out of the drawer */}
       <Modal open={w?.kind === "cash"} onClose={s.close} title={t("cash_in_out")} icon={Wallet} context={t("drawer")} closeLabel={t("close")} origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="cash-save" onClick={() => void s.saveCash()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="cash-save" onClick={() => void s.saveCash()}>
           <Icon icon={Save} />{t(`save_${s.form.way}`)}</Button>}>
         {d && (
           <div className={styles.wrap}><div className={styles.grid2}>
@@ -113,7 +113,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
       <Modal open={w?.kind === "cancel_expense" || w?.kind === "cancel_cash"} onClose={s.close} tone="danger" icon={Ban} closeLabel={t("close")} origin={s.origin}
         title={w?.kind === "cancel_expense" ? s.typeName(w.expense.idType) : w?.kind === "cancel_cash" ? t(w.move.isTipPayout ? "way.tips" : w.move.amount > 0 ? "way.in" : "way.out") : ""}
         context={t(w?.kind === "cancel_cash" ? "drawer" : "title")}
-        footer={<Button variant="danger" touch={touch} className={styles.grow} loading={s.busy} data-help="cancel-confirm" onClick={() => void s.cancel()}>
+        footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="cancel-confirm" onClick={() => void s.cancel()}>
           <Icon icon={Ban} />{t("cancel_it")}</Button>}>
         {(w?.kind === "cancel_expense" || w?.kind === "cancel_cash") && (
           <div className={styles.form}>

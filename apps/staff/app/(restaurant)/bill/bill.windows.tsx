@@ -43,7 +43,7 @@ export function CartWindow({ t, language, s, touch }: P) {
       footer={<div className={styles.actions}>
         <Button variant="quietDanger" touch={touch} data-help="cart-remove" onClick={() => { if (l) s.addToCart(l.idProduct, -l.quantity); s.done(); }}>
           <Icon icon={Trash2} />{t("remove")}</Button>
-        <Button variant="primary" touch={touch} className={styles.grow} data-help="cart-done" onClick={s.done}>{t("done")}</Button>
+        <Button variant="primary" touch={touch} data-help="cart-done" onClick={s.done}>{t("done")}</Button>
       </div>}>
       {l && (
         <div className={styles.form}>
@@ -83,7 +83,7 @@ export function LineWindow({ t, language, s, touch }: P) {
       footer={<div className={styles.actions}>
         <Button variant="quietDanger" touch={touch} data-help="line-wasted" disabled={s.busy} onClick={() => void s.cancelLine(true)}>
           <Icon icon={PackageX} />{t("line.wasted")}</Button>
-        <Button variant="danger" touch={touch} className={styles.grow} data-help="line-put-back" loading={s.busy} onClick={() => void s.cancelLine(false)}>
+        <Button variant="danger" touch={touch} data-help="line-put-back" loading={s.busy} onClick={() => void s.cancelLine(false)}>
           <Icon icon={Undo2} />{t("line.put_back")}</Button>
       </div>}>
       {l && (
@@ -115,7 +115,7 @@ export function DiscountWindow({ t, language, s, touch }: P) {
       footer={<div className={styles.actions}>
         {b?.discount && <Button variant="quietDanger" touch={touch} data-help="discount-remove" disabled={s.busy} onClick={() => void s.removeDiscount()}>
           <Icon icon={Trash2} />{t("remove")}</Button>}
-        <Button variant="primary" touch={touch} className={styles.grow} data-help="discount-save" loading={s.busy} onClick={() => void s.saveDiscount()}>
+        <Button variant="primary" touch={touch} data-help="discount-save" loading={s.busy} onClick={() => void s.saveDiscount()}>
           {t("save")}</Button>
       </div>}>
       {b && (
@@ -173,7 +173,7 @@ export function PayWindow(p: P) {
   return (
     <Modal open={s.win?.kind === "pay"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("pay")} icon={Banknote} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin} wide
-      footer={<Button variant="primary" touch={touch} className={styles.grow} data-help="pay-save" loading={s.busy} onClick={() => void s.savePayment()}>
+      footer={<Button variant="primary" touch={touch} data-help="pay-save" loading={s.busy} onClick={() => void s.savePayment()}>
         <Icon icon={Banknote} />{t("pay.save")}</Button>}>
       {s.bill && <PayFields {...p} />}
     </Modal>
@@ -186,7 +186,7 @@ export function MoneyWindow({ t, language, s, touch }: P) {
   return (
     <Modal open={!!m} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={m ? moneyType(t, m) : ""} icon={Ban} tone="danger" context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
-      footer={<Button variant="danger" touch={touch} className={styles.grow} data-help="money-cancel" loading={s.busy} onClick={() => void s.cancelMoney()}>
+      footer={<Button variant="danger" touch={touch} data-help="money-cancel" loading={s.busy} onClick={() => void s.cancelMoney()}>
         <Icon icon={Ban} />{t("money.cancel")}</Button>}>
       {m && (
         <div className={styles.form}>
@@ -211,7 +211,7 @@ export function CloseWindow(p: P) {
   return (
     <Modal open={s.win?.kind === "close"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={t("close_bill")} icon={Lock} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin} wide={wide}
-      footer={<Button variant="primary" touch={touch} className={styles.grow} data-help="close-confirm" loading={s.busy} onClick={() => void s.closeBill()}>
+      footer={<Button variant="primary" touch={touch} data-help="close-confirm" loading={s.busy} onClick={() => void s.closeBill()}>
         <Icon icon={Lock} />{t(s.left === 0 ? "close_bill" : `close.confirm.${s.way}`)}</Button>}>
       {b && (s.left === 0
         ? <div className={styles.form}><p className={styles.change}><Icon icon={Lock} size={18} />{t("close.all_paid")}</p><Problem t={t} s={s} /></div>

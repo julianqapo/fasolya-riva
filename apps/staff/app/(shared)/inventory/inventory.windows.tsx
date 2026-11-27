@@ -37,7 +37,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
     <>
       {/* stock out of one batch */}
       <Modal open={w?.kind === "loss"} onClose={s.close} title={t("stock_out")} icon={PackageMinus} context={where} closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="loss-save" onClick={() => void s.saveLoss()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="loss-save" onClick={() => void s.saveLoss()}>
           <Icon icon={PackageMinus} />{t("loss_save")}</Button>}>
         {batch && (
           <div className={styles.form}>
@@ -57,7 +57,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
 
       {/* correct a batch */}
       <Modal open={w?.kind === "correct"} onClose={s.close} title={t("correct_title")} icon={Pencil} context={where} closeLabel={t("close")} origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="correct-save" onClick={() => void s.saveCorrect()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="correct-save" onClick={() => void s.saveCorrect()}>
           {t("save")}</Button>}>
         {batch && (
           <div className={styles.wrap}><div className={styles.grid2}>
@@ -76,7 +76,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
 
       {/* delete an unused batch */}
       <Modal open={w?.kind === "remove"} onClose={s.close} title={t("delete_title")} icon={Trash2} tone="danger" context={where} closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="danger" touch={touch} className={styles.grow} loading={s.busy} data-help="remove-confirm" onClick={() => void s.removeBatch()}>
+        footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="remove-confirm" onClick={() => void s.removeBatch()}>
           <Icon icon={Trash2} />{t("delete")}</Button>}>
         {batch && <div className={styles.form}>
           <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("delete_warning", { n: qty(batch.quantity, language), unit })}</p>
@@ -86,7 +86,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       {/* cancel a loss */}
       <Modal open={w?.kind === "movement"} onClose={s.close} title={w?.kind === "movement" ? t(`kind.${w.movement.type}`) : ""} icon={Ban} tone="danger"
         context={where} closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="danger" touch={touch} className={styles.grow} loading={s.busy} data-help="loss-cancel" onClick={() => void s.cancelMovement()}>
+        footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="loss-cancel" onClick={() => void s.cancelMovement()}>
           <Icon icon={Ban} />{t("cancel_loss")}</Button>}>
         {w?.kind === "movement" && (
           <div className={styles.form}>
@@ -100,7 +100,7 @@ export function InventoryWindows({ t, language, s, touch }: P) {
 
       {/* a batch made in-house */}
       <Modal open={w?.kind === "produce"} onClose={s.close} title={t("produce")} icon={ChefHat} context={where} closeLabel={t("close")} origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="produce-save" onClick={() => void s.saveProduce()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="produce-save" onClick={() => void s.saveProduce()}>
           <Icon icon={ChefHat} />{t("produce_save")}</Button>}>
         {s.base && (
           <div className={styles.wrap}><div className={styles.grid2}>

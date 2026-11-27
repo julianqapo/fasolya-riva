@@ -2,8 +2,8 @@
    2026-11-27): 10px corners; the main one orange, the others a grey fill with orange words. Tokens only. */
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent;
-  font-weight: 600; cursor: pointer; white-space: nowrap;
+  min-height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid transparent;
+  font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
     color var(--dur-theme) ease, transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
@@ -18,7 +18,7 @@
 .danger { background: var(--danger-solid); color: var(--on-danger); }
 .quietDanger { background: var(--bg-canvas); color: var(--danger-text); }
 .quietDanger:hover:not(:disabled) { background: var(--danger-tint); }
-.touch { min-height: 48px; padding: 0 20px; }
+.touch { min-height: 48px; padding: 0 18px; font-size: 15px; }   /* the 48px touch target, never wider than its words */
 /* while loading, the label stays in place (invisible) so the button keeps its size: the layout never jumps */
 .label { display: inline-flex; align-items: center; gap: 8px; }
 .loading .label { visibility: hidden; }

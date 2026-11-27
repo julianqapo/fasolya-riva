@@ -88,7 +88,7 @@ export function SettingsWindows({ t, s, touch }: P) {
         footer={<div className={styles.actions}>
           {cw?.currency && !cw.currency.isBase && <Button variant="quietDanger" touch={touch} data-help="currency-delete" disabled={s.busy}
             onClick={() => void s.saveCurrency(true)}><Icon icon={Trash2} />{t("delete")}</Button>}
-          <Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="currency-save" onClick={() => void s.saveCurrency()}>
+          <Button variant="primary" touch={touch} loading={s.busy} data-help="currency-save" onClick={() => void s.saveCurrency()}>
             {t(cw?.currency ? "save" : "add_currency")}</Button>
         </div>}>
         <div className={styles.form}>
@@ -108,7 +108,7 @@ export function SettingsWindows({ t, s, touch }: P) {
 
       <Modal open={!!rw} onClose={s.close} title={t("rate_title", { code: rw?.currency.code ?? "" })} icon={ArrowLeftRight} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="rate-save" onClick={() => void s.saveRate()}>{t("save")}</Button>}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="rate-save" onClick={() => void s.saveRate()}>{t("save")}</Button>}>
         {rw && (
           <div className={styles.form}>
             <Choice label={t("rate_way")} value={s.form.direction} data-help="rate-way" touch={touch} fill onPick={(v) => s.setForm("direction", v)}
@@ -123,7 +123,7 @@ export function SettingsWindows({ t, s, touch }: P) {
 
       <Modal open={w?.kind === "close"} onClose={s.close} title={t("close.button")} icon={DoorClosed} tone="danger" context={t("title")} closeLabel={t("close")}
         origin={s.origin}
-        footer={<Button variant="danger" touch={touch} className={styles.grow} loading={s.busy} data-help="close-confirm" onClick={() => void s.closeBusiness()}>
+        footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="close-confirm" onClick={() => void s.closeBusiness()}>
           <Icon icon={DoorClosed} />{t("close.confirm")}</Button>}>
         <div className={styles.form}>
           <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("close.warning")}</p>
