@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Currency } from "../bills.ts";
 import type { Unit } from "../menu.ts";
-import type { InventoryDb, LossKind, Movement } from "../inventory.ts";
+import { summary, type InventoryDb, type LossKind, type Movement } from "../inventory.ts";
 import type { LocalText } from "../text.ts";
 import { errorCode } from "../errors.ts";
 import { caller } from "./rpc.ts";
@@ -12,6 +12,7 @@ import { caller } from "./rpc.ts";
 type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
 const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
+type Inv = { id_currency: number; inv_num: number; supplier: { name: string } | { name: string }[] | null };
 const FN: Record<LossKind, string> = { damaged: "record_damage", write_off: "record_write_off", consumed: "record_consumption",
   returned_to_supplier: "record_return_to_supplier" };
 
@@ -21,19 +22,29 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
     .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id"))).map(currency);
   return {
     async load() {
-      const [items, cur] = await Promise.all([
-        rows<{ id: number; name: LocalText; unit: Unit; is_active: boolean; item_left: number | string }[]>(client.from("product")
-          .select("id, name, unit, is_active, item_left").eq("is_prepared", false).eq("is_deleted", false).order("id")),
+      const [items, live, cur] = await Promise.all([
+        rows<{ id: number; name: LocalText; unit: Unit; is_active: boolean; item_left: number | string; menu: { name: LocalText } | { name: LocalText }[] | null }[]>(
+          client.from("product").select("id, name, unit, is_active, item_left, menu:menu!product_menu_fkey(name)")
+            .eq("is_prepared", false).eq("is_deleted", false).order("id")),
+        // the batches that still hold some: the bar, the soonest expiry, the value
+        rows<{ id: number; id_product: number; quantity: number | string; item_left: number | string; expiry_date: string | null }[]>(
+          client.from("product_finish").select("id, id_product, quantity, item_left, expiry_date").gt("item_left", 0)),
         currencies(),
       ]);
+      const ids = live.map((b) => b.id);
+      const costs = ids.length ? await call<{ id: number; cost_base: number | string }[]>("read_costs", { p_kind: "batch", p_ids: ids })
+        .catch((e) => { if (errorCode(e) === "NO_PERMISSION") return null; throw e; }) : [];
+      const cost = costs && new Map(costs.map((c) => [c.id, Number(c.cost_base)]));
       return { base: cur.find((c) => c.isBase) ?? cur[0],
-        items: items.map((p) => ({ id: p.id, name: p.name, unit: p.unit, isActive: p.is_active, left: Number(p.item_left) })) };
+        items: items.map((p) => summary({ id: p.id, name: p.name, section: one(p.menu)?.name ?? null, unit: p.unit, isActive: p.is_active,
+          left: Number(p.item_left) }, live.filter((b) => b.id_product === p.id).map((b) => ({ quantity: Number(b.quantity), left: Number(b.item_left),
+          expiry: b.expiry_date, costBase: cost ? cost.get(b.id) ?? null : null })), cost !== null)) };
     },
     async product(idProduct) {
       const [batches, cur] = await Promise.all([
         rows<{ id: number; source: "purchase" | "production"; id_invoice: number | null; quantity: number | string; item_left: number | string;
-          expiry_date: string | null; created_at: string; invoice: { id_currency: number; inv_num: number } | { id_currency: number; inv_num: number }[] | null }[]>(
-          client.from("product_finish").select("id, source, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency, inv_num)")
+          expiry_date: string | null; created_at: string; invoice: Inv | Inv[] | null }[]>(
+          client.from("product_finish").select("id, source, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency, inv_num, supplier:supplier!invoice_supplier_fkey(name))")
             .eq("id_product", idProduct).order("created_at", { ascending: false }).limit(200)),
         currencies(),
       ]);
@@ -55,7 +66,8 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
         batches: batches.map((b) => {
           const c = cost.get(b.id);
           const q = Number(b.quantity);
-          return { id: b.id, source: b.source, idInvoice: b.id_invoice, invoiceNumber: one(b.invoice)?.inv_num ?? null, quantity: q, left: Number(b.item_left),
+          return { id: b.id, source: b.source, idInvoice: b.id_invoice, invoiceNumber: one(b.invoice)?.inv_num ?? null,
+            supplier: one(one(b.invoice)?.supplier ?? null)?.name ?? null, quantity: q, left: Number(b.item_left),
             currency: cur.find((x) => x.id === one(b.invoice)?.id_currency) ?? base,
             totalCost: c ? (c.total_cost === null ? Math.round(Number(c.cost) * q) : Number(c.total_cost)) : null,
             costBase: c ? Number(c.cost_base) : null, expiry: b.expiry_date, createdAt: new Date(b.created_at) };

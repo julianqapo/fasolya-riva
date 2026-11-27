@@ -23,14 +23,20 @@
 .table tbody tr:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .table tr.sel td { background: var(--accent-primary); color: var(--on-accent-primary); }
 .table tr.sel .subCell { color: var(--on-accent-primary); }
+/* on the chosen row the bar turns white on a faint white track, as in the playground */
+.table tr.sel .bar, .insetRow.sel .bar { background: color-mix(in srgb, var(--on-accent-primary) 30%, transparent); }
+.table tr.sel .bar i, .insetRow.sel .bar i { background: var(--on-accent-primary); }
+.table tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
 .r { text-align: end; }
+.legendEnd { margin-inline-start: auto; }
 .subCell { font-size: 12px; color: var(--text-secondary); }
 .off { opacity: 0.6; }
 .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--bg-canvas); color: var(--text-secondary); white-space: nowrap; }
 .badgeOut, .kind_damaged { background: var(--danger-tint); color: var(--danger-text); }
+.badgeLow { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .kind_write_off, .kind_returned_to_supplier { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 .kind_consumed { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
-.legend { flex: none; padding: 10px 14px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
+.legend { flex: none; display: flex; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
 /* the tablet's and the phone's rounded list on the page's grey */
 .listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 18px 18px; background: var(--bg-canvas); }
 .touchPage .main { background: var(--bg-canvas); }
@@ -42,6 +48,8 @@
 .insetRow.sel { background: var(--accent-primary); color: var(--on-accent-primary); }
 .insetRow.sel .subCell, .insetRow.sel .chev { color: var(--on-accent-primary); }
 .rowText { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.rowLeft { min-width: 74px; text-align: end; white-space: nowrap; }
+.insetRow .bar { flex: none; }
 .chev { display: grid; color: var(--text-muted); }
 .phoneArea { padding: 8px 16px 10px; }
 /* the chosen product: its heading, its batches with a bar of what is left, and the stock taken out */
@@ -55,20 +63,27 @@
   background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 500; cursor: pointer; }
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { padding: 14px 16px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
-.batch { display: flex; flex-direction: column; gap: 5px; padding: 10px 16px; border-bottom: 1px solid var(--border-hairline); font-size: 13px; }
+/* Stock out, Correct, Delete: three grey buttons in a row under the heading, for the chosen batch */
+.tools { flex: none; display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border-hairline); }
+.tools > .tool { flex: 1 1 0; min-width: 0; min-height: 30px; padding: 0 8px; font-size: 12px; }
+.touchPage .tools > .tool, .level .tools > .tool { min-height: 40px; font-size: 15px; }
+/* a batch: tap to choose it for the three buttons; the chosen one marked by an orange edge */
+.batch { width: 100%; display: flex; flex-direction: column; gap: 5px; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+  background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; text-align: start; cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .batch:hover { background: var(--bg-canvas); } }
+.batch:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.batch { border-inline-start: 3px solid transparent; }
+.batchOn { background: var(--accent-primary-tint); border-inline-start-color: var(--accent-primary); }
 .batch b { font-weight: 600; }
 .batchEmpty { opacity: 0.6; }
 .top2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.bar { height: 5px; border-radius: 3px; overflow: hidden; background: var(--bg-canvas); }
+.bar { display: block; width: 70px; height: 5px; border-radius: 3px; overflow: hidden; background: var(--bg-canvas); }
+.batch .bar { width: 100%; }
 .bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent-secondary); transform-origin: 0 0;
   transition: transform var(--dur-base) var(--ease-out); }
 :global([dir="rtl"]) .bar i { transform-origin: 100% 0; }
-.barLow i { background: var(--accent-highlight); }
-.batchActions { display: flex; gap: 14px; }
-.link { padding: 2px 0; border: 0; background: transparent; color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.link:disabled { color: var(--text-muted); cursor: default; }
-.link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.linkDanger { color: var(--danger-text); }
+.barLow i { background: var(--accent-primary); }
 .loss { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 6px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
 @media (hover: hover) { .loss:hover:not(:disabled) { background: var(--bg-canvas); } }
@@ -78,9 +93,7 @@
 .empty p { margin: 0; max-width: 34ch; }
 /* tablet: touch-sized */
 .touchPage .insetRow { min-height: 56px; font-size: 16px; }
-.touchPage .link { font-size: 15px; }
 @media (orientation: portrait) { .touchPage { grid-template-columns: minmax(0, 1fr) 320px; } }
-.grow { flex: 1; }
 
 /* the windows */
 .form { display: grid; gap: clamp(10px, 1.4dvh, 14px); align-content: start; min-width: 0; }

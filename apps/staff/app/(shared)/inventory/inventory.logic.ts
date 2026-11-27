@@ -41,6 +41,9 @@ export function useInventory(t: T, language: string, autoPick = false) {
   const [picked, setPicked] = useState<number | null>(null);
   const [detail, setDetail] = useState<{ batches: Batch[]; movements: Movement[] } | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+  // the batch Stock out, Correct and Delete act on (as designed: the three buttons sit under the product's heading);
+  // by default the newest that still holds some
+  const [chosen, setChosen] = useState<number | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +64,7 @@ export function useInventory(t: T, language: string, autoPick = false) {
     setDetail(null); setDetailError(null);
     try { setDetail(await withTimeout(db.inventory.product(id))); } catch (e) { setDetailError(errorKey(errorCode(e))); }
   }, [db]);
-  const pick = useCallback((id: number) => { setPicked(id); void loadDetail(id); }, [loadDetail]);
+  const pick = useCallback((id: number) => { setPicked(id); setChosen(null); void loadDetail(id); }, [loadDetail]);
   const back = useCallback(() => { setPicked(null); setDetail(null); }, []);
 
   const shown = useMemo(() => {
@@ -72,6 +75,10 @@ export function useInventory(t: T, language: string, autoPick = false) {
   const counts = useMemo(() => ({ all: data?.items.length ?? 0, in: data?.items.filter((i) => i.left > 0).length ?? 0,
     out: data?.items.filter((i) => i.left <= 0).length ?? 0 }), [data]);
   const current = data?.items.find((i) => i.id === picked) ?? null;
+  const batch = detail?.batches.find((b) => b.id === chosen) ?? detail?.batches.find((b) => b.left > 0) ?? detail?.batches[0] ?? null;
+  // under the table: how many products and live batches are shown, and what they are worth
+  const totals = useMemo(() => ({ batches: shown.reduce((n, i) => n + i.batches, 0),
+    value: shown.some((i) => i.value === null) ? null : shown.reduce((n, i) => n + (i.value ?? 0), 0) }), [shown]);
   useEffect(() => { if (autoPick && picked === null && shown.length) pick(shown[0].id); }, [autoPick, picked, shown, pick]);
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
@@ -127,7 +134,7 @@ export function useInventory(t: T, language: string, autoPick = false) {
 
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
-    shown, counts, filter, setFilter, search, setSearch, picked, pick, back, current,
+    shown, counts, totals, filter, setFilter, search, setSearch, picked, pick, back, current, batch, chooseBatch: setChosen,
     detail, detailError, retryDetail: () => picked !== null && void loadDetail(picked),
     win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },

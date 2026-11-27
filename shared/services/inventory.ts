@@ -8,18 +8,36 @@ import type { Currency } from "./bills.ts";
 import type { Unit } from "./menu.ts";
 import type { LocalText } from "./text.ts";
 
-/** A product kept in stock and how many units are left over all its batches. */
-export type StockItem = { id: number; name: LocalText; unit: Unit; isActive: boolean; left: number };
+/** A product kept in stock and how many units are left over all its batches; from the batches that still hold some:
+ *  `share` what is left of what they held (0–1, the stock bar), `batches` how many, `expiry` the soonest date, and
+ *  `costEach` / `value` in the base currency (null when this login may not see costs, COST READ RULE). */
+export type StockItem = { id: number; name: LocalText; section: LocalText | null; unit: Unit; isActive: boolean; left: number;
+  share: number; batches: number; expiry: string | null; costEach: number | null; value: number | null };
+/** Under a quarter of what its live batches held: shown as Low (a display rule only; the database keeps no minimum). */
+export const isLow = (x: StockItem) => x.left > 0 && x.share < 0.25;
 
-/** One batch: bought on an invoice (`invoiceNumber`: the number staff see, inv_num, never the row id) or made in-house. `totalCost` in its own currency (the invoice's, or the base for
+/** One batch: bought on an invoice (`invoiceNumber`: the number staff see, inv_num, never the row id; `supplier` its
+ *  supplier's name) or made in-house. `totalCost` in its own currency (the invoice's, or the base for
  *  one made in-house) and `costBase` for one unit in the base currency: null when this login may not see costs. */
-export type Batch = { id: number; source: "purchase" | "production"; idInvoice: number | null; invoiceNumber: number | null; currency: Currency; quantity: number;
+export type Batch = { id: number; source: "purchase" | "production"; idInvoice: number | null; invoiceNumber: number | null; supplier: string | null; currency: Currency; quantity: number;
   left: number; totalCost: number | null; costBase: number | null; expiry: string | null; createdAt: Date };
 
 /** How stock left a batch other than by sale: what staff record (LossKind) and what cancels it. */
 export type LossKind = "damaged" | "write_off" | "consumed" | "returned_to_supplier";
 export type Movement = { id: number; idBatch: number; type: LossKind | "sold"; quantity: number; note: string | null;
   isReversal: boolean; cancelled: boolean; createdAt: Date };
+
+/** One product's line from its live batches (each with what it held, what is left, its expiry and its unit cost in the
+ *  base currency). `costsSeen` false: this login may not see costs, so cost each and value stay null. */
+export function summary(p: Pick<StockItem, "id" | "name" | "section" | "unit" | "isActive" | "left">,
+  live: { quantity: number; left: number; expiry: string | null; costBase: number | null }[], costsSeen: boolean): StockItem {
+  const held = live.reduce((s, b) => s + b.quantity, 0);
+  const value = costsSeen ? Math.round(live.reduce((s, b) => s + b.left * (b.costBase ?? 0), 0)) : null;
+  const leftLive = live.reduce((s, b) => s + b.left, 0);
+  const expiry = live.map((b) => b.expiry).filter((e): e is string => !!e).sort()[0] ?? null;
+  return { ...p, share: held > 0 ? Math.min(1, leftLive / held) : 0, batches: live.length, expiry, value,
+    costEach: value !== null && leftLive > 0 ? Math.round(value / leftLive) : null };
+}
 
 export type InventoryData = { base: Currency; items: StockItem[] };
 

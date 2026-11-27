@@ -24,7 +24,7 @@ Built:
 - [Activity log](staff/(shared)/logs/README.md) — who changed what and when; filters by period, person and record; each change field by field
 - [Reports](staff/(shared)/reports/README.md) — sales of a period, money now, month-ends (reads only)
 - [Expenses](staff/(shared)/expenses/README.md) — expenses and their kinds, the cash drawer and tips; every change in a window
-- [Inventory](staff/(shared)/inventory/README.md) — stock left per product and batch; stock out, correct, delete, made here (windows)
+- [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry; batches with supplier; stock out, correct, delete, made here (windows)
 - [Suppliers](staff/(shared)/suppliers/README.md) — suppliers, their invoices, stock received and money paid; every change in a window
 - [Customers](staff/(shared)/customers/README.md) — your customers and what each owes per bill; add, edit, take a debt payment, write off (windows)
 - [Menu](staff/(shared)/menu/README.md) — sections, products, prices, kitchen costs, sold now (pretend data; photos and saved notes next)

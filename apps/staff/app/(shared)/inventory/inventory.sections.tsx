@@ -1,7 +1,8 @@
 // apps/staff/app/(shared)/inventory/inventory.sections.tsx — the Inventory page's parts, as designed in parked/apple-design/
 // (owner, 2026-11-27); each view arranges them: the filter, the search and Made here in the top bar; the products as one
-// dense table (large screen) or a rounded list (tablet, phone) with what is left; and the chosen product on the right:
-// its batches (a bar of what is left, Stock out, Correct, Delete) and the stock taken out of them. Every change opens a
+// dense table (large screen: section, what is left with its bar, cost each, value, soonest expiry, Low or Out) or a
+// rounded list (tablet, phone), the count and the stock's value under them; and the chosen product on the right: Stock
+// out, Correct and Delete for the chosen batch, its batches (supplier, a bar of what is left) and the stock taken out. Every change opens a
 // window (inventory.windows.tsx). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Boxes, ChevronLeft, ChevronRight, Plus, Search, TriangleAlert } from "lucide-react";
@@ -12,7 +13,7 @@ import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
-import type { StockItem } from "@fasolya/services/inventory";
+import { isLow, type StockItem } from "@fasolya/services/inventory";
 import { pickText } from "@fasolya/services/text";
 import type { InventoryState } from "./inventory.logic.ts";
 import styles from "./inventory.module.css";
@@ -23,8 +24,6 @@ export const money = (n: number, c: Currency | null, language: Language) => (c ?
 /** A quantity with only the decimals it has (2, 2.5, 0.125), up to the 3 the database keeps. */
 const places = (n: number) => (Number.isInteger(n) ? 0 : Number.isInteger(n * 10) ? 1 : Number.isInteger(n * 100) ? 2 : 3);
 export const qty = (n: number, language: Language) => formatNumber(n, language, places(n));
-// shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const day = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { dateStyle: "medium" });
 
 /** All, In stock and Out in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
@@ -43,38 +42,57 @@ export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?
 
 /** Made here: a batch made in-house (bought stock comes in on a supplier's invoice). Small in the top bar, or under the thumb. */
 export function ProduceButton({ t, s, touch, small = false }: Pick<P, "t" | "s" | "touch"> & { small?: boolean }) {
-  return <Button touch={touch} className={small ? styles.small : styles.grow} data-help="produce" disabled={!s.current}
+  return <Button touch={touch} className={small ? styles.small : undefined} data-help="produce" disabled={!s.current}
     onClick={(e) => s.open({ kind: "produce" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("produce")}</Button>;
 }
 
-/** Out or Off beside a product, never colour alone. */
+/** What is left as a short bar: green, orange when Low, empty when Out (always beside the number, never colour alone). */
+function Bar({ share, out, low }: { share: number; out?: boolean; low?: boolean }) {
+  return <span className={`${styles.bar} ${low ? styles.barLow : ""}`} aria-hidden><i style={{ transform: `scaleX(${out ? 0 : share})` }} /></span>;
+}
+
+/** Out, Low or Off beside a product, never colour alone. */
 function State({ t, x }: { t: T; x: StockItem }) {
   if (x.left <= 0) return <span className={`${styles.badge} ${styles.badgeOut}`}>{t("state.out")}</span>;
+  if (isLow(x)) return <span className={`${styles.badge} ${styles.badgeLow}`}>{t("state.low")}</span>;
   if (!x.isActive) return <span className={styles.badge}>{t("state.off")}</span>;
   return null;
 }
+
+/** A batch's date ("2026-11-28") as the playground shows it: "28 Nov". */
+// shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
+const short = (iso: string, language: Language) => formatDateTime(new Date(`${iso}T12:00:00`), language, Intl.DateTimeFormat().resolvedOptions().timeZone,
+  { day: "numeric", month: "short" });
+const shortDay = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { day: "numeric", month: "short" });
 
 function Problem({ t, s, touch }: Omit<P, "language">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
     <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
 }
 
-/** The large screen: every product in one dense table, as in the playground: Product, Unit, Left and its state. */
+/** The large screen: every product in one dense table, as in the playground: Product, Section, Left with its bar, Cost
+ *  each, Value, Soonest expiry and its state. */
 export function StockTable({ t, language, s }: Omit<P, "touch">) {
   if (s.loadError) return <Problem t={t} s={s} touch={false} />;
+  const unit = (x: StockItem) => t(`unit.${x.unit}`);
   return (
     <div className={styles.tableWrap}>
       <table className={styles.table}>
-        <thead><tr><th>{t("col.product")}</th><th>{t("col.unit")}</th><th className={styles.r}>{t("col.left")}</th><th /></tr></thead>
+        <thead><tr><th>{t("col.product")}</th><th>{t("col.section")}</th><th className={styles.r}>{t("col.left")}</th><th />
+          <th className={styles.r}>{t("col.cost")}</th><th className={styles.r}>{t("col.value")}</th><th>{t("col.expiry")}</th><th /></tr></thead>
         <tbody>
-          {s.loading && [0, 1, 2, 3].map((i) => <tr key={i}><td colSpan={4}><Skeleton height={20} radius={6} /></td></tr>)}
+          {s.loading && [0, 1, 2, 3].map((i) => <tr key={i}><td colSpan={8}><Skeleton height={20} radius={6} /></td></tr>)}
           {s.shown.map((x) => (
             <tr key={x.id} className={`${s.picked === x.id ? styles.sel : ""} ${x.isActive ? "" : styles.off}`} data-help="stock-item"
               aria-selected={s.picked === x.id} tabIndex={0} onClick={() => s.pick(x.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(x.id); } }}>
               <td><b>{pickText(x.name, language)}</b></td>
-              <td className={styles.subCell}>{t(`unit.${x.unit}`)}</td>
-              <td className={`numeric ${styles.r}`}>{qty(x.left, language)}</td>
+              <td className={styles.subCell}>{x.section ? pickText(x.section, language) : "—"}</td>
+              <td className={`numeric ${styles.r}`}>{t("qty_unit", { n: qty(x.left, language), unit: unit(x) })}</td>
+              <td><Bar share={x.share} out={x.left <= 0} low={isLow(x)} /></td>
+              <td className={`numeric ${styles.r}`}>{x.costEach === null ? "—" : money(x.costEach, s.base, language)}</td>
+              <td className={`numeric ${styles.r}`}>{x.value === null ? "—" : money(x.value, s.base, language)}</td>
+              <td>{x.expiry ? short(x.expiry, language) : "—"}</td>
               <td className={styles.r}><State t={t} x={x} /></td>
             </tr>
           ))}
@@ -85,7 +103,18 @@ export function StockTable({ t, language, s }: Omit<P, "touch">) {
   );
 }
 
-/** The tablet and the phone: the products in one rounded white list on the page's grey; the chosen one (tablet) filled. */
+/** Under the table: how many products and batches, and the stock's value. */
+export function Legend({ t, language, s }: Omit<P, "touch">) {
+  return (
+    <div className={styles.legend}>
+      <span>{t("legend.totals", { n: formatNumber(s.shown.length, language), b: formatNumber(s.totals.batches, language) })}</span>
+      {s.totals.value !== null && <span className={`numeric ${styles.legendEnd}`}>{t("legend.value", { amount: money(s.totals.value, s.base, language) })}</span>}
+    </div>
+  );
+}
+
+/** The tablet and the phone: the products in one rounded white list on the page's grey (its section under the name, its
+ *  state, the bar and what is left); the chosen one (tablet) filled. */
 export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError) return <Problem t={t} s={s} touch={touch} />;
   const Next = rtl ? ChevronLeft : ChevronRight;
@@ -98,9 +127,11 @@ export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { r
           <ListRow key={x.id} index={i}>
             <button type="button" className={`${styles.insetRow} ${chosen && s.picked === x.id ? styles.sel : ""} ${x.isActive ? "" : styles.off}`}
               data-help="stock-item" aria-pressed={chosen ? s.picked === x.id : undefined} onClick={() => s.pick(x.id)}>
-              <span className={styles.rowText}><span>{pickText(x.name, language)}</span><span className={styles.subCell}>{t(`unit.${x.unit}`)}</span></span>
+              <span className={styles.rowText}><span>{pickText(x.name, language)}</span>
+                {x.section && <span className={styles.subCell}>{pickText(x.section, language)}</span>}</span>
               <State t={t} x={x} />
-              <span className="numeric">{qty(x.left, language)}</span>
+              <Bar share={x.share} out={x.left <= 0} low={isLow(x)} />
+              <span className={`numeric ${styles.rowLeft}`}>{t("qty_unit", { n: qty(x.left, language), unit: t(`unit.${x.unit}`) })}</span>
               <span className={styles.chev}><Icon icon={Next} size={16} /></span>
             </button>
           </ListRow>
@@ -110,20 +141,31 @@ export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { r
   );
 }
 
-/** The chosen product: its heading, its batches (newest first) and the stock taken out of them. */
+/** The chosen product: its heading, Stock out / Correct / Delete for the chosen batch, its batches (newest first; tap one
+ *  to choose it) and the stock taken out of them. */
 export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl: boolean } }) {
   const c = s.current;
   if (!c) return <aside className={styles.detail}><div className={styles.empty}><Icon icon={Boxes} /><p>{t("pick")}</p></div></aside>;
   const d = s.detail;
   const unit = t(`unit.${c.unit}`);
+  const b0 = s.batch;
+  const left = t("left_line", { n: qty(c.left, language), unit });
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
         {back && <button type="button" className={styles.back} data-help="back" onClick={s.back}>
           <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("back")}</button>}
-        <span className={styles.headSub}>{t("kept_in", { unit })}</span>
+        <span className={styles.headSub}>{c.section ? t("section_kept", { section: pickText(c.section, language), unit }) : t("kept_in", { unit })}</span>
         <b className={styles.headTitle}>{pickText(c.name, language)}</b>
-        <span className={`numeric ${styles.headLine}`}>{t("left_line", { n: qty(c.left, language), unit })}</span>
+        <span className={`numeric ${styles.headLine}`}>{c.value === null ? left : `${left} · ${money(c.value, s.base, language)}`}</span>
+      </div>
+      <div className={styles.tools}>
+        <Button touch={touch} className={styles.tool} data-help="batch-loss" disabled={!b0 || b0.left <= 0}
+          onClick={(e) => b0 && s.open({ kind: "loss", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("stock_out")}</Button>
+        <Button touch={touch} className={styles.tool} data-help="batch-correct" disabled={!b0}
+          onClick={(e) => b0 && s.open({ kind: "correct", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("correct")}</Button>
+        <Button touch={touch} variant="quietDanger" className={styles.tool} data-help="batch-remove" disabled={!b0 || b0.left < b0.quantity}
+          onClick={(e) => b0 && s.open({ kind: "remove", batch: b0 }, e.currentTarget.getBoundingClientRect())}>{t("delete")}</Button>
       </div>
       <div className={styles.lines}>
         {s.detailError ? (
@@ -137,28 +179,20 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
             <AnimatePresence mode="popLayout" initial={false}>
               {d?.batches.map((b, i) => {
                 const share = b.quantity > 0 ? Math.min(1, Math.max(0, b.left / b.quantity)) : 0;
+                const name = b.source === "purchase"
+                  ? [t("bought", { n: formatNumber(b.invoiceNumber ?? 0, language) }), b.supplier].filter(Boolean).join(" · ") : t("made_here");
                 return (
                   <ListRow key={b.id} index={i}>
-                    <div className={`${styles.batch} ${b.left <= 0 ? styles.batchEmpty : ""}`}>
-                      <div className={styles.top2}>
-                        <b>{b.source === "purchase" ? t("bought", { n: formatNumber(b.invoiceNumber ?? 0, language) }) : t("made_here")}</b>
-                        <span className={styles.subCell}>{day(b.createdAt, language)}</span>
-                      </div>
-                      <span className={`${styles.bar} ${share < 0.25 ? styles.barLow : ""}`} aria-hidden><i style={{ transform: `scaleX(${share})` }} /></span>
-                      <div className={styles.top2}>
+                    <button type="button" className={`${styles.batch} ${b0?.id === b.id ? styles.batchOn : ""} ${b.left <= 0 ? styles.batchEmpty : ""}`}
+                      data-help="batch" aria-pressed={b0?.id === b.id} onClick={() => s.chooseBatch(b.id)}>
+                      <span className={styles.top2}><b>{name}</b><span className={styles.subCell}>{shortDay(b.createdAt, language)}</span></span>
+                      <Bar share={share} low={b.left > 0 && share < 0.25} />
+                      <span className={styles.top2}>
                         <span className="numeric">{t("of_line", { left: qty(b.left, language), n: qty(b.quantity, language), unit })}</span>
                         <span className={styles.subCell}>{[b.costBase !== null ? t("per_unit", { n: money(b.costBase, s.base, language) }) : "",
-                          b.expiry ? t("expires", { date: b.expiry }) : ""].filter(Boolean).join(" · ")}</span>
-                      </div>
-                      <div className={styles.batchActions}>
-                        <button type="button" className={styles.link} data-help="batch-loss" disabled={b.left <= 0}
-                          onClick={(e) => s.open({ kind: "loss", batch: b }, e.currentTarget.getBoundingClientRect())}>{t("stock_out")}</button>
-                        <button type="button" className={styles.link} data-help="batch-correct"
-                          onClick={(e) => s.open({ kind: "correct", batch: b }, e.currentTarget.getBoundingClientRect())}>{t("correct")}</button>
-                        <button type="button" className={`${styles.link} ${styles.linkDanger}`} data-help="batch-remove" disabled={b.left < b.quantity}
-                          onClick={(e) => s.open({ kind: "remove", batch: b }, e.currentTarget.getBoundingClientRect())}>{t("delete")}</button>
-                      </div>
-                    </div>
+                          b.expiry ? t("expires", { date: short(b.expiry, language) }) : ""].filter(Boolean).join(" · ")}</span>
+                      </span>
+                    </button>
                   </ListRow>
                 );
               })}
@@ -171,9 +205,9 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
                   <button type="button" className={`${styles.loss} ${m.cancelled ? styles.cancelled : ""}`} data-help="loss" disabled={m.cancelled}
                     onClick={(e) => s.open({ kind: "movement", movement: m }, e.currentTarget.getBoundingClientRect())}>
                     <span className={`${styles.badge} ${styles[`kind_${m.type}`] ?? ""}`}>{t(`kind.${m.type}`)}</span>
-                    <span className={styles.rowText}><span className="numeric">{qty(m.quantity, language)} {unit}</span>
-                      <span className={styles.subCell}>{m.cancelled ? t("cancelled") : m.note ?? ""}</span></span>
-                    <span className={styles.subCell}>{day(m.createdAt, language)}</span>
+                    <span className={`numeric ${styles.rowText}`}>{[t("qty_unit", { n: qty(m.quantity, language), unit }),
+                      m.cancelled ? t("cancelled") : m.note].filter(Boolean).join(" · ")}</span>
+                    <span className={styles.subCell}>{shortDay(m.createdAt, language)}</span>
                   </button>
                 </ListRow>
               ))}

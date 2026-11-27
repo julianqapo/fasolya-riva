@@ -5,7 +5,7 @@
 // (BATCH_TOO_SMALL), only a batch nothing left can be deleted (BATCH_HAS_MOVEMENTS), and a request key counts once.
 import { DbError } from "../errors.ts";
 import type { Currency } from "../bills.ts";
-import type { InventoryDb, LossKind, StockItem } from "../inventory.ts";
+import { summary, type InventoryDb, type LossKind, type StockItem } from "../inventory.ts";
 
 const IQD: Currency = { id: 1, code: "IQD", symbol: "د.ع", decimals: 0, isBase: true };
 const USD: Currency = { id: 2, code: "USD", symbol: "$", decimals: 2, isBase: false };
@@ -16,12 +16,14 @@ type B = { id: number; idProduct: number; source: "purchase" | "production"; idI
 type Mv = { id: number; idBatch: number; type: LossKind | "sold"; quantity: number; note: string | null; reverses: number | null; createdAt: Date };
 
 export function mockInventory({ delayMs = 300, now = () => Date.now() }: { delayMs?: number; now?: () => number } = {}): InventoryDb {
-  const items: Omit<StockItem, "left">[] = [
-    { id: 6, name: { en: "Cola can", ar: "كولا علبة" }, unit: "piece", isActive: true },
-    { id: 9, name: { en: "Chicken", ar: "دجاج" }, unit: "kg", isActive: true },
-    { id: 10, name: { en: "Rice", ar: "رز" }, unit: "kg", isActive: true },
-    { id: 11, name: { en: "Cooking oil", ar: "زيت طبخ" }, unit: "l", isActive: true },
+  const drinks = { en: "Drinks", ar: "مشروبات" }, grills = { en: "Grills", ar: "مشويات" }, kitchen = { en: "Kitchen", ar: "المطبخ" };
+  const items: Pick<StockItem, "id" | "name" | "section" | "unit" | "isActive">[] = [
+    { id: 6, name: { en: "Cola can", ar: "كولا علبة" }, section: drinks, unit: "piece", isActive: true },
+    { id: 9, name: { en: "Chicken", ar: "دجاج" }, section: grills, unit: "kg", isActive: true },
+    { id: 10, name: { en: "Rice", ar: "رز" }, section: kitchen, unit: "kg", isActive: true },
+    { id: 11, name: { en: "Cooking oil", ar: "زيت طبخ" }, section: kitchen, unit: "l", isActive: true },
   ];
+  const suppliers: Record<number, string> = { 1: "Al-Noor Farms", 2: "Baghdad Poultry" };
   let seq = 500;
   const day = (n: number) => new Date(now() - n * 86_400_000);
   const batches: B[] = [
@@ -48,13 +50,17 @@ export function mockInventory({ delayMs = 300, now = () => Date.now() }: { delay
   const toBase = (b: B, n: number) => (b.currency.id === USD.id ? Math.round(n * RATE / 100) : n);
 
   return {
-    load: () => wait(() => ({ base: IQD, items: items.map((i) => ({ ...i,
-      left: Math.round(batches.filter((b) => b.idProduct === i.id).reduce((s, b) => s + left(b), 0) * 1000) / 1000 })) })),
+    load: () => wait(() => ({ base: IQD, items: items.map((i) => {
+      const mine = batches.filter((b) => b.idProduct === i.id);
+      return summary({ ...i, left: Math.round(mine.reduce((s, b) => s + left(b), 0) * 1000) / 1000 }, mine.filter((b) => left(b) > 0)
+        .map((b) => ({ quantity: b.quantity, left: left(b), expiry: b.expiry, costBase: Math.round(toBase(b, b.totalCost) / b.quantity) })), true);
+    }) })),
     product: (idProduct) => wait(() => {
       const mine = batches.filter((b) => b.idProduct === idProduct).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       const r = reversed();
       return {
-        batches: mine.map((b) => ({ id: b.id, source: b.source, idInvoice: b.idInvoice, invoiceNumber: b.idInvoice, currency: b.currency, quantity: b.quantity, left: left(b),
+        batches: mine.map((b) => ({ id: b.id, source: b.source, idInvoice: b.idInvoice, invoiceNumber: b.idInvoice,
+          supplier: b.idInvoice === null ? null : suppliers[b.idInvoice] ?? null, currency: b.currency, quantity: b.quantity, left: left(b),
           totalCost: b.totalCost, costBase: Math.round(toBase(b, b.totalCost) / b.quantity), expiry: b.expiry, createdAt: b.createdAt })),
         movements: moves.filter((m) => m.type !== "sold" && mine.some((b) => b.id === m.idBatch))
           .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())

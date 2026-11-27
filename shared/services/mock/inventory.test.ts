@@ -40,3 +40,10 @@ test("a correction never goes below what already left; only an untouched batch i
   assert.equal((await d.product(11)).batches.length, 1);
   assert.equal(await code(d.produce("p2", 1, 1, 100, null)), "PRODUCT_IS_PREPARED");
 });
+
+test("each product's line: the bar, the soonest expiry, cost each and value come from the batches that still hold some", async () => {
+  const cola = (await db().load()).items.find((i) => i.id === 6)!;   // 48 bought for 24,000, 30 sold: 18 left at 500 each
+  assert.deepEqual([cola.left, cola.batches, cola.expiry, cola.costEach, cola.value], [18, 1, "2027-03-01", 500, 9000]);
+  assert.equal(cola.share, 18 / 48);
+  assert.equal((await db().product(6)).batches[0].supplier, "Al-Noor Farms");
+});

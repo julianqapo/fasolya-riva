@@ -13,13 +13,21 @@ than by sale. Every business type uses it.
 ## What staff see and do
 As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **Top bar:** All, In stock and Out as a segmented switch with their counts, the search (large screen), and Made here.
-- **Products:** on a large screen one dense table (Product, Unit, Left, and Out or Off), the chosen row filled orange, the
-  number of products under it; on a tablet and a phone a rounded list under the search, each with its unit and what is
-  left. A large screen and a tablet show the first product's batches at once; on a phone a tap opens them, Back returns.
-- **The chosen product (on the right):** what it is kept in, its name and what is left; its batches, newest first: bought
-  on invoice N (its number, the same one Suppliers shows) or made here, the date, a bar of what is left, how many of how
-  many, the cost of one unit (base currency) and the expiry, then **Stock out**, **Correct** and **Delete** (only an
-  untouched batch). Under them the stock outs recorded, each with its kind (a cancelled one stays, faded).
+- **Products:** on a large screen one dense table: Product, Section (its menu section), Left with a bar of what is left,
+  Cost each, Value, Soonest expiry, and Low, Out or Off; the chosen row filled orange; under it "N products · N batches"
+  and the stock's value. On a tablet and a phone a rounded list under the search: name and section, the state, the bar and
+  what is left. A large screen and a tablet show the first product's batches at once; on a phone a tap opens them.
+  - The bar, cost each, value and expiry come from the batches that still hold some: the bar is what is left of what
+    they held; value is each batch's units left at its own cost (base currency), cost each that value per unit; a login
+    that may not see costs sees "—" and no stock value (COST READ RULE).
+  - **Low** is a display rule only: under a quarter of what the live batches held. Why: the database keeps no minimum
+    per product, and a bar under a quarter already tells the cook to reorder. Example: 3 kg left of a 20 kg batch.
+- **The chosen product (on the right):** its section and what it is kept in, its name, what is left and its value; then
+  **Stock out**, **Correct** and **Delete** as three grey buttons for the chosen batch (Delete only for an untouched one);
+  its batches, newest first: invoice N and its supplier (the same number Suppliers shows) or made here, the date, a bar,
+  how many of how many, the cost of one unit and the expiry. A tap chooses a batch (an orange edge); the newest that
+  still holds some is chosen first. Under them the stock outs, each with its kind, how many and the note (a cancelled
+  one stays, faded).
 - **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired, used, or returned for a bought batch;
   how many; a note), correct (the right quantity and the paper's total on the number pad, with the warning that the
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go
@@ -29,7 +37,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
 
 ## Each device
 Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.
-Phone: the products, then the product with Back, each level sliding in, Made here in the bar under the thumb. Every
+Phone: the products, then the product with Back, each level sliding in; Made here small beside the `?`. Every
 window measured at 390×844 with no scroll.
 
 ## Answers

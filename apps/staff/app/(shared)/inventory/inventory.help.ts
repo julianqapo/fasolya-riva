@@ -11,6 +11,7 @@ export const inventoryHelp: PageHelp = {
   buttons: [
     { id: "inventory-filter", title: "filter.label", summary: "help.filter.summary", steps: ["help.filter.step.1"] },
     { id: "stock-item", title: "help.item.title", summary: "help.item.summary", steps: ["help.item.step.1"] },
+    { id: "batch", title: "help.batch.title", summary: "help.batch.summary", steps: ["help.batch.step.1"] },
     { id: "batch-loss", title: "stock_out", summary: "help.loss.summary", steps: ["help.loss.step.1", "help.loss.step.2"] },
     { id: "loss-kind", title: "why", summary: "help.kind.summary", steps: ["help.kind.step.1"] },
     { id: "loss-save", title: "loss_save", summary: "help.loss_save.summary", steps: ["help.loss_save.step.1"] },
