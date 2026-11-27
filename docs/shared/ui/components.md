@@ -57,7 +57,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   other panels grow into the space; remembered per page and panel on the device (`fasolya:panel:<page>/<id>`).
   Each panel has its own share of the height (`size`, default 1) and scrolls inside itself: what is inside one panel
   never changes the size or place of another; only collapsing hands its space to the others. A panel never shrinks
-  below its title bar; on a screen too short even for the title bars the page scrolls as a last resort. Tablets start with the sidebar as icons. Pages list `panelHelp` with their buttons.
+  below its title bar; on a screen too short even for the title bars the page scrolls as a last resort. Pages list `panelHelp` with their buttons.
   `tone="canvas"` puts a grid of cards (dishes, tickets, tables) on the page's grey, so each white card reads as a card.
 - Moving between pages (`AppShell`): the active item's highlight slides to the new item; the top bar stays put while
   the old page's content fades and moves 12px away, the new one comes in from 12px, overlapping by 50ms, mirrored in right-to-left. If the page does not

@@ -37,7 +37,7 @@ computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
       screen's height); each part scrolls inside itself; adding rows to one part
       never moves another.
 - [ ] Every part collapses to its title and opens again; the others take the space; the choice is remembered.
-- [ ] The sidebar collapses to icons and back; a tablet starts with icons; upright it always shows icons.
+- [ ] The sidebar collapses to icons and back; it starts open (a sideways tablet too); upright a tablet always shows icons.
 - [ ] Phone: the main actions sit in the bottom bar or the sheet's footer, reachable with the thumb.
 - [ ] Touch targets at least 48px on phone and tablet.
 
