@@ -1,0 +1,9 @@
+# Customers service (`shared/services/customers.ts`)
+
+What it is for: the business's own customers (people without the app included) and what each owes, per bill.
+
+- `list` (those who owe first), `findOrAdd` (find_or_create_business_customer: a phone already used finds that person),
+  `update` (update_business_customer; someone who owes cannot be removed: CUSTOMER_HAS_DEBT), `debts` (what each bill
+  still owes, from the debt rows with their reversals left out), `payDebt` (record_debt_payment), `writeOff`
+  (write_off_debt, with a note).
+- `supabase/customers.ts`, `mock/customers.ts` (tested).

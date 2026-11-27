@@ -1,0 +1,13 @@
+# Bills service (`shared/services/bills.ts`)
+
+What it is for: what the Floor, Bill and Kitchen pages need from the database, as one interface (`BillsDb`).
+
+- Reads: the places and open bills (`floor`), one bill with its items, discount and money rows (`bill`), the items
+  still to cook (`kitchen`), and live changes (`watch`, Realtime on reservation and reservation_order).
+- Writes, only through the database functions: `addPlace`/`updatePlace` (create_place, update_place), `openBill`
+  (open_bill), `send` (send_order: product, quantity, note; never a price), `cancelLine` (cancel_order_line),
+  `setDiscount`/`removeDiscount`, `pay` (record_payment: what was handed over, change in the same currency, cash only),
+  `cancelMoney` (cancel_transaction), `close` (close_bill: nothing left, a payment, a debt on a customer, or a write-off
+  with a note), `setDone` (set_line_done). The adds and payments take a request key (REQUEST KEY RULE).
+- `supabase/bills.ts` (tested with a fake client: the inputs sent), `mock/bills.ts` (the database's checks and codes,
+  tested). Every function and column name is checked against `sql/` by `supabase/contract.test.ts`.

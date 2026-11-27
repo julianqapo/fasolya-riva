@@ -14,6 +14,7 @@ Add one line per page, under its group, when it is built:
 
 Built:
 - [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password), the guard that closes every other page, log out
+- [Floor](staff/(restaurant)/floor/README.md) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window (the restaurant's home)
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
 - [Menu](staff/(shared)/menu/README.md) — sections, products, prices, kitchen costs, sold now (pretend data; photos and saved notes next)
 - [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
@@ -21,7 +22,6 @@ Built:
 
 **Planned: the restaurant (owner's list, 2026-11-26; the restaurant is built first, CLAUDE.md Build order).**
 Each line becomes a link to its README when the page is built.
-- `(restaurant)/floor/` — all tables; tap one to open or continue its bill; takeaway and delivery
 - `(restaurant)/bill/` — add items and send them, cancel an item, discount, payment in any currency, close, put on debt
 - `(restaurant)/kitchen/` — the items to cook; tap "Done"
 - `(restaurant)/bookings/` — reserve a table for a time
@@ -78,6 +78,8 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 Add one line per service interface: `- [Name](shared/services/<service>.md) — what it does, which implementations exist`
 - [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
 - [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase and pretend versions
+- [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase and pretend versions
+- [Customers](shared/services/customers.md) — the business's customers and their debts per bill; Supabase and pretend versions
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
 - [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase and pretend versions
 
