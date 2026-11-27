@@ -39,16 +39,9 @@
   "error.INSUFFICIENT_STOCK": "Not enough stock for an item. Leave it out or reject the order.",
   "help.title": "Help: Online orders",
   "help.purpose": "Orders customers send from the app wait here until someone answers them.",
-  "help.can_do.1": "Approve an order: it goes on a new bill and to the kitchen.",
-  "help.can_do.2": "Leave out some items, with a reason the customer sees.",
-  "help.can_do.3": "Reject the whole order, with a reason.",
   "help.step.1": "Tap an order in the list.",
   "help.step.2": "Check the items. Tap an item to leave it out, and write why.",
-  "help.step.3": "Tap Approve. The order leaves the list.",
-  "help.step.4": "Or tap Reject, pick or write a reason, and tap Reject again.",
-  "help.cannot_do.1": "Change an item or its price: the customer was shown that price.",
-  "help.cannot_do.2": "Answer an order after 30 minutes: it expires and the customer is told.",
-  "help.cannot_do.3": "Undo an answer.",
+  "help.step.3": "Tap Approve, or Reject with a reason.",
   "help.pick.title": "An order in the list",
   "help.pick.summary": "Opens the order: its items, the customer, and where it goes.",
   "help.pick.step.1": "Orange or red time means it expires soon. Answer those first.",
@@ -80,5 +73,7 @@
   "help.reject_cancel.summary": "Closes the window without rejecting. What you typed stays.",
   "help.reject_cancel.step.1": "The order stays waiting.",
   "subtitle": "Answer the orders customers send from the app",
-  "sheet.context": "Online order, {type}"
+  "sheet.context": "Online order, {type}",
+  "help.note.1": "You cannot change an item or its price: the customer was shown that price.",
+  "help.note.2": "An order not answered within 30 minutes expires, and the customer is told."
 }

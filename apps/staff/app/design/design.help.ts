@@ -5,9 +5,8 @@ export const designHelp: PageHelp = {
   page: "design",
   title: "help.title",
   purpose: "help.purpose",
-  canDo: ["help.can_do.1", "help.can_do.2"],
   steps: ["help.step.1", "help.step.2"],
-  cannotDo: ["help.cannot_do.1"],
+  notes: ["help.note.1"],
   buttons: [
     { id: "open-modal", title: "open_modal", summary: "help.open_modal.summary", steps: ["help.open_modal.step.1"] },
     { id: "open-sub-modal", title: "open_sub_modal", summary: "help.open_sub_modal.summary", steps: ["help.open_sub_modal.step.1"] },

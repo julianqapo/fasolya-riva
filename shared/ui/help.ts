@@ -7,25 +7,26 @@ export type HelpEntry = {
   id: string;                 // the button's help id; the button carries the same id (data-help)
   title: string;              // the button's name
   summary: string;            // what it does, in one sentence
-  steps: string[];            // how to use it, step by step
+  steps: string[];            // how to use it: at most 2 steps
   warnings?: string[];        // shown in red: for buttons that cannot be undone (delete, void, refund, close day)
   relatedActions?: string[];  // other help ids worth reading next
 };
 
-/** A whole page's help: what the page is for, what you can and cannot do here, how, and every button. */
+/** A whole page's help: only what matters (owner, 2026-11-27: "do not overwhelm the user"): what the page is for in one
+ *  line, how to use it in at most 3 steps, at most 2 things good to know, and every button (folded in the window until
+ *  asked for). help-check.test.ts holds the limits. */
 export type PageHelp = {
   page: string;               // the page's path ("design", "design/motion"): remembers on this device that its help was opened
   title: string;
-  purpose: string;
-  canDo: string[];
-  steps: string[];
-  cannotDo: string[];
+  purpose: string;            // one line
+  steps: string[];            // at most 3
+  notes: string[];            // at most 2: what the person must know (a limit, what cannot be undone)
   buttons: HelpEntry[];
 };
 
 /** Every translation key a page's help uses, so the i18n check can make sure each one exists in all four languages. */
 export function helpKeys(help: PageHelp): string[] {
-  return [help.title, help.purpose, ...help.canDo, ...help.steps, ...help.cannotDo,
+  return [help.title, help.purpose, ...help.steps, ...help.notes,
     ...help.buttons.flatMap((b) => [b.title, b.summary, ...b.steps, ...(b.warnings ?? [])])];
 }
 

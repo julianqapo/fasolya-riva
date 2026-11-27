@@ -288,7 +288,7 @@ Define all motion in one file (`motion.ts` plus CSS variables). Nothing may use 
 Goal: anyone can use the app with no training.
 - Every page has a question-mark (?) button in the same position: the top corner at the reading end of the screen, fixed
   (CLAUDE.md section 7, HELP IN THE CORNER).
-- It opens a help modal that explains: the purpose of the page, what you can do on it, what it is used for, and how to use it step by step.
+- It opens a help modal with only what matters (CLAUDE.md section 7, ONLY WHAT MATTERS): the purpose in one line, at most 3 steps, at most 2 things good to know, and the page's buttons folded behind one row.
 - Inside it, each specific action opens a sub-modal with a detailed explanation.
 - **Every button on every screen must be explained.** Each button gets a short plain-language label, a tooltip or long-press hint that says what it does, and an entry in the page's help. Buttons that cannot be undone (delete, void, refund, close day) show a clear warning before they run.
 - Use a `HelpEntry` content structure, typed in TypeScript, with fields `id`, `title`, `summary`, `steps[]`, `warnings[]` and `relatedActions[]`. Each button references a `HelpEntry` id.

@@ -51,6 +51,22 @@ for (const helpFile of pages) {
   });
 }
 
+// Help says only what matters (owner, 2026-11-27: "do not overwhelm the user"): the purpose in one line, at most 3 steps,
+// at most 2 things good to know, at most 2 steps per button, and every help line short. A longer help is split or cut.
+for (const helpFile of pages) {
+  const dir = dirname(helpFile);
+  test(`${dir}: its help is short (only what matters)`, async () => {
+    const mod = await import(pathToFileURL(resolve(helpFile)).href) as Record<string, unknown>;
+    const help = Object.values(mod).find((v): v is PageHelp => typeof v === "object" && v !== null && "buttons" in v)!;
+    assert.ok(help.steps.length <= 3, `${helpFile}: ${help.steps.length} steps; at most 3`);
+    assert.ok(help.notes.length <= 2, `${helpFile}: ${help.notes.length} notes; at most 2`);
+    for (const b of help.buttons) assert.ok(b.steps.length <= 2, `${helpFile}: "${b.id}" has ${b.steps.length} steps; at most 2`);
+    const en = { ...SHARED_WORDS.en, ...JSON.parse(readFileSync(`${dir}/i18n/en.json`, "utf8")) as Record<string, string> };
+    for (const key of helpKeys(help))
+      assert.ok((en[key] ?? "").length <= 120, `${helpFile}: "${key}" is ${en[key]?.length} characters; at most 120`);
+  });
+}
+
 test("the check finds buttons however they are written, and refuses one without help", () => {
   const found = findButtons(`
     <div>

@@ -6,9 +6,8 @@ export const motionHelp: PageHelp = {
   page: "design/motion",
   title: "help.title",
   purpose: "help.purpose",
-  canDo: ["help.can_do.1", "help.can_do.2", "help.can_do.3"],
   steps: ["help.step.1", "help.step.2", "help.step.3"],
-  cannotDo: ["help.cannot_do.1"],
+  notes: ["help.note.1"],
   buttons: [
     { id: "add", title: "add", summary: "help.add.summary", steps: ["help.add.step.1"] },
     { id: "add-many", title: "add_many", summary: "help.add_many.summary", steps: ["help.add_many.step.1"] },

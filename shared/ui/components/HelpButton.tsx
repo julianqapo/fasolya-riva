@@ -1,8 +1,9 @@
 "use client";
 // shared/ui/components/HelpButton.tsx — the "?" of every page, always in the top corner at the reading end of the screen
 // (CLAUDE.md section 7, HELP IN THE CORNER): wherever a page puts it, its own style fixes it there. Tapped,
-// the icon turns, then the help modal opens from it: what the page is for, what you can and cannot do, how, and every
-// button; each button opens its own explanation on top (a sub-modal), with a red warning if it cannot be undone.
+// the icon turns, then the help modal opens from it with only what matters (owner, 2026-11-27): what the page is for in
+// one line, at most 3 steps, at most 2 things good to know, and the page's buttons folded behind one row; each button
+// opens its own explanation on top (a sub-modal), with a red warning if it cannot be undone.
 // Until its help has been opened once on this device, the "?" gently pulses (ui-instructions.txt section 6).
 // The button is drawn straight on the page's body (a portal), not where the page puts it. Why: a fixed button inside a
 // part that moves (a page sliding in, a card settling) is fixed to that part instead of the screen, so the "?" rode
@@ -10,10 +11,11 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { m } from "motion/react";
-import { CircleHelp, ChevronRight, ChevronLeft, TriangleAlert } from "lucide-react";
+import { CircleHelp, ChevronRight, ChevronLeft, ChevronDown, TriangleAlert } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { useStored } from "../stored.ts";
 import { Modal } from "./Modal.tsx";
+import { Reveal } from "./Reveal.tsx";
 import type { HelpEntry, PageHelp } from "../help.ts";
 import { duration, easing } from "../motion.ts";
 import styles from "./Help.module.css";
@@ -25,6 +27,7 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState(0);
   const [seen, setSeen] = useStored(`fasolya:help-seen:${help.page}`, "0");
+  const [showButtons, setShowButtons] = useState(false);
   const [entry, setEntry] = useState<{ e: HelpEntry; from: DOMRect } | null>(null);
   const Next = rtl ? ChevronLeft : ChevronRight;   // points the reading direction
 
@@ -41,21 +44,26 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
 
       <Modal open={open} onClose={() => setOpen(false)} title={t(help.title)} icon={CircleHelp} context={t("help.context")}
         closeLabel={t("close")} origin={ref.current?.getBoundingClientRect()}>
-        <div className={styles.section}><p>{t(help.purpose)}</p></div>
-        <Section title={t("help.can_do")} items={help.canDo.map(t)} />
+        <p className={styles.purpose}>{t(help.purpose)}</p>
         <Section title={t("help.how")} items={help.steps.map(t)} ordered />
-        <Section title={t("help.cannot_do")} items={help.cannotDo.map(t)} className={styles.cannot} />
+        <Section title={t("help.notes")} items={help.notes.map(t)} className={styles.notes} />
+        {/* the buttons are there for whoever looks for one, folded so they never crowd the window */}
         <div className={styles.section}>
-          <h3>{t("help.buttons")}</h3>
-          <div className={styles.buttons}>
-            {help.buttons.map((b) => (
-              <button key={b.id} type="button" className={styles.entry}
-                onClick={(ev) => setEntry({ e: b, from: ev.currentTarget.getBoundingClientRect() })}>
-                <span>{t(b.title)}<small>{t(b.summary)}</small></span>
-                <Icon icon={Next} />
-              </button>
-            ))}
-          </div>
+          <button type="button" className={styles.fold} aria-expanded={showButtons} onClick={() => setShowButtons((v) => !v)}>
+            <span>{t("help.buttons")} <span className={styles.count}>{help.buttons.length}</span></span>
+            <m.span className={styles.chevron} animate={{ rotate: showButtons ? 180 : 0 }}><Icon icon={ChevronDown} /></m.span>
+          </button>
+          <Reveal show={showButtons}>
+            <div className={styles.buttons}>
+              {help.buttons.map((b) => (
+                <button key={b.id} type="button" className={styles.entry}
+                  onClick={(ev) => setEntry({ e: b, from: ev.currentTarget.getBoundingClientRect() })}>
+                  <span>{t(b.title)}</span>
+                  <Icon icon={Next} />
+                </button>
+              ))}
+            </div>
+          </Reveal>
         </div>
       </Modal>
 

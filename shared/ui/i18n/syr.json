@@ -6,10 +6,8 @@
   "close": "ܐܚܘܕ",
   "try_again": "ܢܣܝ ܬܘܒ",
   "place.restaurant": "ܦܬܘܪܐ",
-  "help.can_do": "ܡܐ ܕܡܨܝܬ ܠܡܥܒܕ ܬܢܐ",
   "help.how": "ܐܝܟܢܐ",
-  "help.cannot_do": "ܡܐ ܕܠܐ ܡܨܝܬ ܠܡܥܒܕ ܬܢܐ",
-  "help.buttons": "ܟܠ ܩܘܦܬܐ ܕܗܢܐ ܦܐܬܐ",
+  "help.buttons": "ܩܘܦ̈ܬܐ ܕܗܢܐ ܦܐܬܐ",
   "menu": "ܚܘܫܒܢܐ",
   "reduce_motion": "ܒܨܪ ܙܘܥܐ",
   "collapse": "ܟܢܘܫ",
@@ -42,5 +40,6 @@
   "help.sign_out.summary": "ܡܦܩ ܠܟ ܡܢ ܗܢܐ ܡܐܢܐ.",
   "help.sign_out.step.1": "ܕܘܫ ܥܠܘܗܝ ܒܬܚܬ ܡܐܢܝܘ. ܠܡܦܠܚ ܬܘܟܠܐ ܬܘܒ، ܥܘܠ.",
   "error.OFFLINE": "ܠܝܬ ܐܝܢܬܪܢܝܬ. ܒܨܝ ܘܢܣܝ ܬܘܒ.",
-  "theme": "ܓܘܢ̈ܐ"
+  "theme": "ܓܘܢ̈ܐ",
+  "help.notes": "ܛܒ ܠܡܕܥ"
 }

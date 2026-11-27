@@ -6,10 +6,8 @@
   "close": "Close",
   "try_again": "Try again",
   "place.restaurant": "Table",
-  "help.can_do": "What you can do here",
   "help.how": "How",
-  "help.cannot_do": "What you cannot do here",
-  "help.buttons": "Every button on this page",
+  "help.buttons": "Buttons on this page",
   "menu": "Menu",
   "reduce_motion": "Reduce animations",
   "collapse": "Collapse",
@@ -42,5 +40,6 @@
   "help.sign_out.summary": "Logs you out of this device.",
   "help.sign_out.step.1": "Tap it at the bottom of the menu. To use the app again, log in.",
   "error.OFFLINE": "No internet connection. Check it and try again.",
-  "theme": "Theme"
+  "theme": "Theme",
+  "help.notes": "Good to know"
 }

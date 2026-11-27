@@ -5,9 +5,8 @@ export const loginHelp: PageHelp = {
   page: "login",
   title: "help.title",
   purpose: "help.purpose",
-  canDo: ["help.can_do.1", "help.can_do.2"],
   steps: ["help.step.1", "help.step.2", "help.step.3"],
-  cannotDo: ["help.cannot_do.2"],
+  notes: [],
   buttons: [
     { id: "login-owner", title: "tab.owner", summary: "help.tab_owner.summary", steps: ["help.tab_owner.step.1"] },
     { id: "login-staff", title: "tab.staff", summary: "help.tab_staff.summary", steps: ["help.tab_staff.step.1"] },

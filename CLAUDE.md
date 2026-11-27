@@ -1269,10 +1269,13 @@ Goal: anyone can understand any page in a few seconds, with no training.
   left in Arabic, Syriac and Kurdish), fixed, so it stays there when the page scrolls. The button's own style puts it
   there, so no page can move it; headers and top bars leave room for it. Why: help that moves from page to page has to
   be searched for, and a person who needs help is exactly the one who will not find it.
-- Clicking it makes the icon rotate, then opens a help modal that says: what this page is for, what you can do here,
-  how to do it step by step, and what you cannot do here.
-- The help modal lists **every button on the page**. Clicking one opens a second modal that
-  explains what that button does and how to use it, step by step.
+- **ONLY WHAT MATTERS — strict (owner, 2026-11-27).** Clicking it makes the icon rotate, then opens a help modal that
+  never overwhelms: what this page is for in one line, how to use it in at most 3 steps, at most 2 things good to know
+  (a limit, what cannot be undone), and **every button on the page** folded behind one row ("Buttons on this page")
+  until the person opens it. Clicking a button opens a second modal: what it does in one line, at most 2 steps, and its
+  warning. Every help line is at most 120 characters. Why: a window with four lists and nine buttons is not read at
+  all. Example: the Online orders help showed 3 "can do", 4 steps, 3 "cannot do" and 9 buttons with a line each.
+  (Replaced: "what you can do here … and what you cannot do here", every button listed open.)
 - Buttons that cannot be undone (delete, void, refund, close day) also show a clear warning.
 - Help content lives in `<page>.help.ts` (structure) and the page's `i18n/` files (text), in
   all four languages. Short, simple sentences for a non-technical person.
@@ -1280,7 +1283,8 @@ Goal: anyone can understand any page in a few seconds, with no training.
 - Checked before every commit (`npm run check`, `shared/ui/help-check.test.ts`): every button, link and tappable
   thing in a page's view files carries a `data-help` id its `<page>.help.ts` explains; no help entry is left for a
   button that is gone; a page that uses the shared `Panel` or `AppShell` lists their help (`panelHelp`, `sidebarHelp`
-  in `shared/ui/help.ts`); and every help text exists in en, ar, syr and ku. The buttons the shared parts draw for
+  in `shared/ui/help.ts`); every help text exists in en, ar, syr and ku; and every help keeps the ONLY WHAT MATTERS
+  limits. The buttons the shared parts draw for
   themselves (a modal's ×, the "?", the theme swatches) are explained once in their own place.
   Why: a button added without help is found at commit time, not by a waiter who cannot tell what it does.
 

@@ -25,11 +25,8 @@
   "sub.text": "This one sits on top. Press Escape or Close to go back.",
   "help.title": "Help: the design page",
   "help.purpose": "This page shows the app's design: themes, buttons, cards and the modal, so you can check them.",
-  "help.can_do.1": "Switch the theme and the language in the Appearance card.",
-  "help.can_do.2": "Open a modal, and a second one on top.",
   "help.step.1": "Pick a theme at the bottom of the sidebar (on a phone: the menu).",
   "help.step.2": "Tap Open a modal and watch it open from the button.",
-  "help.cannot_do.1": "Nothing here is saved: it is only a preview.",
   "help.open_modal.summary": "Opens a modal from this button.",
   "help.open_modal.step.1": "Tap it; close with Close, Escape or a tap outside.",
   "help.open_sub_modal.summary": "Opens a second modal on top of the first.",
@@ -44,5 +41,6 @@
   "actions.title": "Try the buttons",
   "help.close_modal.summary": "Closes the window and goes back.",
   "help.close_modal.step.1": "Escape or a tap outside the window does the same.",
-  "subtitle": "Check the app's look: themes, buttons, windows and help"
+  "subtitle": "Check the app's look: themes, buttons, windows and help",
+  "help.note.1": "Nothing here is saved: it is only a preview."
 }

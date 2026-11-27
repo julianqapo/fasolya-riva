@@ -34,13 +34,9 @@
   "today": "Today",
   "help.title": "Help: the motion page",
   "help.purpose": "This page shows how the app moves: rows, statuses, totals, messages, fields and loading.",
-  "help.can_do.1": "Add, remove and sort items, and watch the rows move.",
-  "help.can_do.2": "Tap a status to change it, and watch the total count.",
-  "help.can_do.3": "Turn on Reduce animations in the Appearance card to see the calm version.",
   "help.step.1": "Tap Add item: the new row slides in and glows for a moment.",
   "help.step.2": "Tap Sort by price: the rows move to their new places.",
   "help.step.3": "Go to Design in the menu: the page changes smoothly.",
-  "help.cannot_do.1": "Nothing here is saved: it is only a preview.",
   "help.add.summary": "Adds one item to the table.",
   "help.add.step.1": "Tap it: the row slides in and the total counts up.",
   "help.add_many.summary": "Adds 8 items at once.",
@@ -56,5 +52,6 @@
   "help.message.step.1": "It closes by itself after 4 seconds, or tap it to close it.",
   "help.reload.summary": "Loads the numbers again.",
   "help.reload.step.1": "Tap it: grey shapes show until the numbers are back.",
-  "subtitle": "See how the app moves when things change"
+  "subtitle": "See how the app moves when things change",
+  "help.note.1": "Nothing here is saved: it is only a preview."
 }

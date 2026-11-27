@@ -6,9 +6,8 @@ export const onlineOrdersHelp: PageHelp = {
   page: "online-orders",
   title: "help.title",
   purpose: "help.purpose",
-  canDo: ["help.can_do.1", "help.can_do.2", "help.can_do.3"],
-  steps: ["help.step.1", "help.step.2", "help.step.3", "help.step.4"],
-  cannotDo: ["help.cannot_do.1", "help.cannot_do.2", "help.cannot_do.3"],
+  steps: ["help.step.1", "help.step.2", "help.step.3"],
+  notes: ["help.note.1", "help.note.2"],
   buttons: [
     { id: "pick", title: "help.pick.title", summary: "help.pick.summary", steps: ["help.pick.step.1"] },
     { id: "approve", title: "approve", summary: "help.approve.summary", steps: ["help.approve.step.1", "help.approve.step.2"],
