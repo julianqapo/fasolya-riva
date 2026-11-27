@@ -1,45 +1,31 @@
 /* apps/staff/app/login/login.module.css — the login page. Tokens only, logical properties only. */
-.desktop { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.side { display: grid; place-items: center; padding: 48px; background: var(--bg-surface); border-inline-end: 1px solid var(--border-hairline); }
-.cardWrap { display: grid; place-items: center; padding: 48px; }
-/* tablet: upright, the brand in the top part and a wide card below; sideways, side by side like the large screen */
-.tablet { min-height: 100dvh; display: grid; grid-template-rows: minmax(220px, 38dvh) 1fr; }
-.tabletBrand { display: grid; place-items: center; padding: 32px; background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); }
-.tabletCardWrap { display: grid; justify-items: center; align-content: start; padding: 0 32px 40px; margin-top: -56px; }
-.tabletCard { width: min(560px, 100%); }
-@media (orientation: landscape) {
-  .tablet { grid-template-rows: none; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
-  .tabletBrand { border-bottom: 0; border-inline-end: 1px solid var(--border-hairline); }
-  .tabletCardWrap { align-content: center; margin-top: 0; padding: 32px; }
-}
-/* phone: a slim top bar, the brand in the open space, the form in a sheet rising from the bottom edge */
-.phone { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg-surface); }
-.phoneBar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); }
-.phoneBarText { flex: 1; min-width: 0; }
-.phoneBarText h1 { margin: 0; font-size: 17px; }
-.phoneBarText p { margin: 0; font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.phoneHero { flex: 1; display: grid; place-items: center; padding: 16px 24px 28px; min-height: 180px; }
-.phoneSheet { display: grid; gap: 14px; padding: 10px 20px 20px; padding-bottom: max(20px, env(safe-area-inset-bottom));
-  background: var(--bg-card); border-radius: 28px 28px 0 0; border: 1px solid var(--border-hairline); border-bottom: 0; box-shadow: var(--elev-4); }
-.grabber { justify-self: center; width: 40px; height: 5px; border-radius: 999px; background: var(--border-input); opacity: 0.6; margin-bottom: 4px; }
-.modeHint { margin: -4px 0 0; text-align: center; font-size: 14px; color: var(--text-secondary); }
-.card { width: min(440px, 100%); display: grid; gap: 22px; padding: 28px; border-radius: 18px; background: var(--bg-card);
+/* every size: one column in the middle of the screen, Fasolya above the login (owner's decision, 2026-11-27: centred) */
+.center { min-height: 100dvh; display: grid; place-items: center; padding: 40px 24px; }
+.column { width: 100%; display: grid; justify-items: stretch; gap: 28px; }
+.desktopColumn { max-width: 440px; }
+.tabletColumn { max-width: 520px; gap: 32px; }
+.phone { padding: max(28px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); }
+.phoneColumn { max-width: 420px; gap: 20px; }
+.card { display: grid; gap: 20px; padding: 28px; border-radius: 20px; background: var(--bg-card);
   border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
+.tabletColumn .card { padding: 32px; gap: 22px; }
+.modeHint { margin: -6px 0 0; text-align: center; font-size: 14px; color: var(--text-secondary); }
 
 .brand { display: grid; justify-items: center; gap: 10px; text-align: center; }
 .mark { width: 72px; height: 72px; border-radius: 22px; display: grid; place-items: center; font-size: 36px; font-weight: 700;
   background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-2); }
 .brandTitle { margin: 0; font-size: 28px; }
 .brandLine { margin: 0; color: var(--text-secondary); max-width: 32ch; }
-.phone .mark { width: 76px; height: 76px; border-radius: 24px; font-size: 38px; box-shadow: var(--elev-3); }
-.phone .brandTitle { font-size: 26px; }
+.tabletColumn .mark { width: 84px; height: 84px; border-radius: 26px; font-size: 42px; }
+.tabletColumn .brandTitle { font-size: 32px; }
+.phone .mark { width: 64px; height: 64px; border-radius: 20px; font-size: 32px; }
+.phone .brandTitle { font-size: 24px; }
 
-.header { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border-hairline); }
-.headerIcon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
-  background: var(--accent-primary-tint); color: var(--accent-primary-text); box-shadow: var(--elev-1); }
-.heading { flex: 1; min-width: 0; display: grid; gap: 2px; }
+/* the login's header: centred, its help in the corner */
+.header { position: relative; display: grid; justify-items: center; gap: 2px; text-align: center; padding-inline: 48px; }
 .title { margin: 0; font-size: 22px; }
 .subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.helpCorner { position: absolute; inset-inline-end: 0; top: 0; }
 
 /* Owner | Staff: a segmented control; the chosen one is a raised card (DEPTH AND SHADOWS) */
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg-surface);

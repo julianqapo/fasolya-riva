@@ -58,13 +58,12 @@ Fasolya's mark, the code large in a tinted box (to type on any device), then a b
 the email is opened (it returns to this login page, which goes on as after a typed code), Arabic then English, "expires
 in 10 minutes; ignore it if you did not ask". Pasted into each Supabase project; see `cloud/email-templates/README.md`.
 
-## Layouts (THREE APPS, ONE PER SCREEN)
-- Desktop: Fasolya and what the app is for on a panel at one side, the login card on the other.
-- Tablet: held upright, Fasolya large in a band at the top and a wide card overlapping it below; held sideways, the
-  panel and the card side by side, sized for fingers.
-- Phone: a slim top bar (title, one line, help), Fasolya's mark and name large in the open space, and the form in a
-  sheet rising from the bottom edge (rounded top, a grabber, the top shadow) with Owner / Staff, one line on how the
-  chosen way works, and the button at its foot under the thumb.
+## Layouts (THREE APPS, ONE PER SCREEN; centred: owner, 2026-11-27)
+Every size is one column in the middle of the screen: Fasolya's mark and name, then the login (its centred header with
+the help in the corner, Owner / Staff, one line on how it works, the form). It fades and rises in when the page opens.
+- Desktop: a compact card, 440px.
+- Tablet (either way it is held): a larger mark and a wide card, 520px, touch-sized fields and buttons.
+- Phone: the column fills the width with no box around it; tall fields and button within thumb reach.
 Under the tabs, one line says how the chosen way in works ("We email you a 6-digit code. No password." / "Use the
 username and password your owner gave you."), cross-fading when the tab changes.
 

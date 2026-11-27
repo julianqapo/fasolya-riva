@@ -1,7 +1,7 @@
 // apps/staff/app/login/login.sections.tsx — the login page's parts, the same in every layout; each view arranges them.
 // Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { Eye, EyeOff, LogIn, MailCheck, TriangleAlert, UserRound, Store, Building2, Info } from "lucide-react";
+import { Eye, EyeOff, MailCheck, TriangleAlert, UserRound, Store, Building2, Info } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -26,23 +26,13 @@ export function Brand({ t }: { t: T }) {
   );
 }
 
-/** The page's header band (CLEAR HEADERS): what this page is, for whom, and its help. */
+/** The login's header (CLEAR HEADERS): what this page is and for whom, centred, with its help in the corner. */
 export function LoginHeader({ t, rtl }: { t: T; rtl: boolean }) {
   return (
     <header className={styles.header}>
-      <span className={styles.headerIcon}><Icon icon={LogIn} /></span>
-      <div className={styles.heading}><h2 className={styles.title}>{t("title")}</h2><p className={styles.subtitle}>{t("subtitle")}</p></div>
-      <HelpButton help={loginHelp} t={t} rtl={rtl} />
-    </header>
-  );
-}
-
-/** The phone's top bar (CLEAR HEADERS): what this screen is, in one short line, and its help. */
-export function PhoneBar({ t, rtl }: { t: T; rtl: boolean }) {
-  return (
-    <header className={styles.phoneBar}>
-      <div className={styles.phoneBarText}><h1>{t("title")}</h1><p>{t("subtitle")}</p></div>
-      <HelpButton help={loginHelp} t={t} rtl={rtl} />
+      <h2 className={styles.title}>{t("title")}</h2>
+      <p className={styles.subtitle}>{t("subtitle")}</p>
+      <span className={styles.helpCorner}><HelpButton help={loginHelp} t={t} rtl={rtl} /></span>
     </header>
   );
 }
