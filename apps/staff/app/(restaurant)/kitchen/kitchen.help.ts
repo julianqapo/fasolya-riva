@@ -1,6 +1,6 @@
 // apps/staff/app/(restaurant)/kitchen/kitchen.help.ts — the help of the Kitchen page and of every button on it (CLAUDE.md
 // section 7, ONLY WHAT MATTERS).
-import { panelHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const kitchenHelp: PageHelp = {
   page: "kitchen",
@@ -13,7 +13,6 @@ export const kitchenHelp: PageHelp = {
     { id: "dish-ready", title: "help.dish.title", summary: "help.dish.summary", steps: ["help.dish.step.1"] },
     { id: "ticket-ready", title: "all_ready", summary: "help.all.summary", steps: ["help.all.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    panelHelp,
     sidebarHelp,
     signOutHelp,
   ],

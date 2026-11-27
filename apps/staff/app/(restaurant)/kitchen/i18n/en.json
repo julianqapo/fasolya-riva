@@ -29,5 +29,7 @@
   "help.all.summary": "Marks every dish of the ticket ready.",
   "help.all.step.1": "Use it when the whole order goes out together.",
   "help.retry.summary": "Loads the list again after a problem.",
-  "help.retry.step.1": "Check the internet, then tap it."
+  "help.retry.step.1": "Check the internet, then tap it.",
+  "legend.count": "{tickets} tickets · {dishes} dishes to cook",
+  "legend.late": "Waiting {n} min or more"
 }

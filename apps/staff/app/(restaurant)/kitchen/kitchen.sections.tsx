@@ -1,8 +1,9 @@
-// apps/staff/app/(restaurant)/kitchen/kitchen.sections.tsx — the Kitchen page's parts, the same in every layout: the
-// filter switch in the top bar and the tickets, one per table or takeaway order, oldest first, each dish a big row
-// to tap when it is ready. Props in, callbacks out; no data access.
+// apps/staff/app/(restaurant)/kitchen/kitchen.sections.tsx — the Kitchen page's parts, as designed in parked/apple-design/
+// (owner, 2026-11-27): the filter switch in the top bar, the tickets as white cards on the page's grey, one per table or
+// takeaway order, oldest first, each dish a row with a round tick to tap when it is ready, and the count under them.
+// Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { Check, CheckCheck, ChefHat, Clock, ShoppingBag, TriangleAlert, Utensils } from "lucide-react";
+import { Check, ChefHat, TriangleAlert, Utensils } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
@@ -26,39 +27,45 @@ function TicketCard({ t, language, s, x, touch }: P & { x: Ticket }) {
   const wait = s.minutes(x.since);
   const late = wait >= LATE_MINUTES;
   return (
+    // a ticket as in parked/apple-design/: its name and minutes on top (tinted when late), each dish a row with a round tick
     <article className={`${styles.ticket} ${late ? styles.late : ""}`}>
       <header className={styles.ticketHead}>
-        <span className={styles.badge}>{x.takeaway ? <Icon icon={ShoppingBag} size={22} /> : <strong>{formatNumber(x.placeNumber ?? 0, language)}</strong>}</span>
-        <span className={styles.headText}>
-          <span className={styles.title}>{x.takeaway ? t("takeaway", { n: formatNumber(x.idBill, language) }) : t("table", { n: formatNumber(x.placeNumber ?? 0, language) })}</span>
-          <span className={styles.wait}><Icon icon={Clock} size={14} />{t("minutes", { n: formatNumber(wait, language) })}{late ? ` · ${t("late")}` : ""}</span>
-        </span>
+        <span className={styles.title}>{x.takeaway ? t("takeaway", { n: formatNumber(x.idBill, language) }) : t("table", { n: formatNumber(x.placeNumber ?? 0, language) })}</span>
+        <span className={styles.wait}>{t("minutes", { n: formatNumber(wait, language) })}</span>
       </header>
       <ul className={styles.lines}>
         <AnimatePresence mode="popLayout" initial={false}>
           {x.lines.map((l, i) => (
             <ListRow key={l.id} index={i}>
               <li>
-                <button type="button" className={styles.line} data-help="dish-ready" disabled={s.doing.has(l.id)} aria-busy={s.doing.has(l.id)}
-                  onClick={() => void s.done([l.id])}>
-                  <span className={`numeric ${styles.qty}`}>{formatNumber(l.quantity, language, Number.isInteger(l.quantity) ? 0 : 2)}×</span>
+                <button type="button" className={`${styles.line} ${s.doing.has(l.id) ? styles.done : ""}`} data-help="dish-ready"
+                  disabled={s.doing.has(l.id)} aria-busy={s.doing.has(l.id)} onClick={() => void s.done([l.id])}>
+                  <span className={styles.tick}><Icon icon={Check} size={touch ? 14 : 12} /></span>
+                  <b className="numeric">{formatNumber(l.quantity, language, Number.isInteger(l.quantity) ? 0 : 2)}×</b>
                   <span className={styles.lineText}>
                     <span className={styles.name}>{pickText(l.name, language)}</span>
                     {l.note && <span className={styles.note}>{l.note}</span>}
                   </span>
-                  <span className={styles.tick}><Icon icon={Check} size={18} /></span>
                 </button>
               </li>
             </ListRow>
           ))}
         </AnimatePresence>
       </ul>
-      <footer className={styles.ticketFoot}>
-        <Button touch={touch} variant="primary" className={styles.grow} data-help="ticket-ready"
-          disabled={x.lines.every((l) => s.doing.has(l.id))} onClick={() => void s.done(x.lines.map((l) => l.id))}>
-          <Icon icon={CheckCheck} />{t("all_ready")}</Button>
-      </footer>
+      <Button touch={touch} className={styles.allReady} data-help="ticket-ready"
+        disabled={x.lines.every((l) => s.doing.has(l.id))} onClick={() => void s.done(x.lines.map((l) => l.id))}>{t("all_ready")}</Button>
     </article>
+  );
+}
+
+/** Under the tickets (large screen): how many tickets and dishes are left, and what the tint means. */
+export function Legend({ t, language, s }: Omit<P, "touch">) {
+  const dishes = s.tickets.reduce((a, x) => a + x.lines.reduce((b, l) => b + l.quantity, 0), 0);
+  return (
+    <div className={styles.legend}>
+      <span>{t("legend.count", { tickets: formatNumber(s.tickets.length, language), dishes: formatNumber(dishes, language) })}</span>
+      <span className={styles.legendLate}><i className={styles.dot} />{t("legend.late", { n: formatNumber(LATE_MINUTES, language) })}</span>
+    </div>
   );
 }
 
@@ -68,7 +75,7 @@ export function Tickets({ t, language, s, touch }: P) {
     <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
       <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>
   );
-  if (s.loading) return <div className={styles.grid}>{[0, 1, 2].map((i) => <Skeleton key={i} height={240} radius={24} />)}</div>;
+  if (s.loading) return <div className={styles.grid}>{[0, 1, 2].map((i) => <Skeleton key={i} height={200} radius={12} />)}</div>;
   if (s.tickets.length === 0) return (
     <div className={styles.empty}><Icon icon={s.filter === "all" ? ChefHat : Utensils} /><p>{t("empty")}</p></div>
   );

@@ -29,5 +29,7 @@
   "help.all.summary": "ܡܛܝܒ ܟܠ ܡܐܟܘܠܬ̈ܐ ܕܦܬܩܐ.",
   "help.all.step.1": "ܚܫܚ ܠܗ ܟܕ ܟܠܗ ܦܘܩܕܢܐ ܢܦܩ ܐܟܚܕܐ.",
   "help.retry.summary": "ܛܥܢ ܩܘܝܡܐ ܬܘܒ ܒܬܪ ܩܛܪܐ.",
-  "help.retry.step.1": "ܒܨܝ ܐܝܢܛܪܢܛ، ܘܕܘܫ ܠܗ."
+  "help.retry.step.1": "ܒܨܝ ܐܝܢܛܪܢܛ، ܘܕܘܫ ܠܗ.",
+  "legend.count": "{tickets} ܦܬܩ̈ܐ · {dishes} ܡܐܟܘܠ̈ܬܐ ܠܡܒܫܠܘ",
+  "legend.late": "ܡܣܟܝܐ {n} ܩܛܝܢ̈ܬܐ ܐܘ ܝܬܝܪ"
 }

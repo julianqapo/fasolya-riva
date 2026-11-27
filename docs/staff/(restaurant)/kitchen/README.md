@@ -9,11 +9,14 @@ What it is for: the cooks' screen. Every dish still to cook, one ticket per tabl
   anywhere refreshes the list (Realtime).
 
 ## What the cooks see and do
-- **Header band:** All, Tables and Takeaway as tiles with how many tickets wait.
-- **Tickets:** the table's number (or a bag for takeaway), how long it has waited, and its dishes, each with how many
-  and the waiter's note (in orange, so it is not missed). A ticket waiting 15 minutes or more turns orange
-  (`LATE_MINUTES`).
-- **Tap a dish** when it is ready: it leaves the ticket, and the bill shows it Ready at once. **All ready** marks the
+As designed in `parked/apple-design/` (owner, 2026-11-27).
+- **Top bar:** All, Tables and Takeaway as a segmented switch with how many tickets wait.
+- **Tickets:** white cards on the page's grey, oldest first: the table (or "Takeaway 12") and how long it has waited on
+  top, then its dishes, each a row with a round tick, how many and the waiter's note under the name. A ticket waiting 15
+  minutes or more has its top tinted orange (`LATE_MINUTES`).
+- **Under them (large screen, tablet):** how many tickets and dishes are left, and what the tint means.
+- **Tablet:** the side menu is hidden so four tickets fit across (three upright); the top bar's menu button shows it.
+- **Tap a dish** when it is ready: its tick fills green, it leaves the ticket, and the bill shows it Ready at once. **All ready** marks the
   whole ticket. Each dish is its own request; one that fails stays on the ticket and the reason shows.
 - No windows: nothing is added or changed here except "ready" (ADD AND CHANGE IN A WINDOW does not apply).
 

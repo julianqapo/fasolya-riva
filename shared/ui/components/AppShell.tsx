@@ -49,6 +49,8 @@ type Props = {
   band?: ReactNode;           // the page's own tools in the top bar: a filter (segmented switch), sections, search
   phoneActions?: ReactNode;   // the page's main actions, in the floating bar above the tab bar on phones
   width?: "reading" | "full"; // reading pages center at 896px; working pages use the full width
+  focus?: boolean;            // a tablet hides the side menu so the work gets the whole width (the Kitchen, as in the
+                              // playground); the top bar's menu button shows it again
   children: ReactNode;
 };
 
@@ -57,11 +59,12 @@ const portraitStore = {
   get: () => window.innerHeight > window.innerWidth,
 };
 
-export function AppShell({ businessName, businessDetail, nav, title, subtitle, t, headerActions, band, phoneActions, width = "full", account, children }: Props) {
+export function AppShell({ businessName, businessDetail, nav, title, subtitle, t, headerActions, band, phoneActions, width = "full", focus = false, account, children }: Props) {
   const layout = useLayoutClass();
   const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
   const [menuOpen, setMenuOpen] = useState(false);   // the phone's More, or the rail's menu
   const [youOpen, setYouOpen] = useState(false);     // the user card's window: look, language, Log out
+  const [focusMenu, setFocusMenu] = useState(false); // a focus page on a tablet: the side menu shown for now
   const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
   const away = rtl ? 12 : -12;   // "back" in the reading direction
   // the side menu starts open, as in parked/apple-design/ (a tablet held sideways included); the user's choice wins, and
@@ -182,13 +185,14 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   }
 
   // a tablet held upright always shows the icons only; elsewhere the user chooses
+  const hidden = focus && layout === "tablet" && !focusMenu;
   const forced = layout === "tablet" && portrait;
   const rail = forced || sidebar === "closed";
   const Toggle = rail ? (rtl ? PanelRightOpen : PanelLeftOpen) : (rtl ? PanelRightClose : PanelLeftClose);
   const move = { duration: duration.base / 1000, ease: easing.inOut };
   return (
     <div className={`${styles.shell} ${styles.fit}`}>
-      <m.aside layout transition={move} className={[styles.sidebar, rail && styles.rail].filter(Boolean).join(" ")}>
+      {!hidden && <m.aside layout transition={move} className={[styles.sidebar, rail && styles.rail].filter(Boolean).join(" ")}>
         <m.div layout="position" transition={move} className={styles.sideInner}>
           <div className={styles.brand}>
             <MonogramBadge name={businessName} />
@@ -198,11 +202,15 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
           {links(rail)}
           <div className={styles.bottom}>{youCard(rail)}</div>
         </m.div>
-      </m.aside>
+      </m.aside>}
       <main className={styles.main}>
         {/* the slim top bar: collapse the menu, the title and what the page is for, the page's tools, the "?" last */}
         <header className={styles.topBar}>
-          {!forced && (
+          {focus && layout === "tablet" ? (
+            <button type="button" className={styles.iconButton} data-help={sidebarHelp.id} aria-expanded={!hidden}
+              aria-label={t(hidden ? "expand_sidebar" : "collapse_sidebar")} title={t(hidden ? "expand_sidebar" : "collapse_sidebar")}
+              onClick={() => setFocusMenu((v) => !v)}><Icon icon={hidden ? (rtl ? PanelRightOpen : PanelLeftOpen) : (rtl ? PanelRightClose : PanelLeftClose)} /></button>
+          ) : !forced && (
             <button type="button" className={styles.iconButton} data-help={sidebarHelp.id} aria-expanded={!rail}
               aria-label={t(rail ? "expand_sidebar" : "collapse_sidebar")} title={t(rail ? "expand_sidebar" : "collapse_sidebar")}
               onClick={() => storeSidebar(rail ? "open" : "closed")}><Icon icon={Toggle} /></button>
