@@ -31,6 +31,7 @@ type Props = {
   closeLabel: string;              // the translated "Close" (views pass t("close"))
   origin?: DOMRect | null;         // the button that opened it: where the point of light appears
   footer?: ReactNode;
+  wide?: boolean;                  // a window with a list beside its form (picking dishes): up to 980px on a large screen
   children: ReactNode;
 };
 
@@ -43,7 +44,7 @@ export function Modal(props: Props) {
   return mounted ? createPortal(<AnimatePresence>{props.open && <ModalLayer {...props} />}</AnimatePresence>, document.body) : null;
 }
 
-function ModalLayer({ onClose, title, icon, context, tone = "accent", back, closeLabel, origin, footer, children }: Props) {
+function ModalLayer({ onClose, title, icon, context, tone = "accent", back, closeLabel, origin, footer, wide = false, children }: Props) {
   const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
   const id = useId();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -102,7 +103,7 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
   const card = (
     <m.div
       ref={cardRef} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}
-      className={[styles.card, phone && styles.sheet].filter(Boolean).join(" ")}
+      className={[styles.card, wide && styles.wide, phone && styles.sheet].filter(Boolean).join(" ")}
       {...(reduce ? fade : phone ? {
         initial: { y: "100%" }, animate: { y: 0, transition: { duration: s(duration.slow), ease: easing.out } },
         exit: { y: "100%", transition: { duration: close, ease: easing.in } },

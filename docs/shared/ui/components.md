@@ -90,7 +90,14 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - Clear headers (CLAUDE.md section 6, CLEAR HEADERS): `AppShell` takes a required `subtitle` and draws the page's
   header band (the open menu item's icon, title, subtitle, help); `Modal` takes a required `icon` and `context` (and
   `tone="danger"`, `back`) and draws its header band and footer band; `Panel` draws a line under an open part's title.
-- `Modal` — every modal, sheet and confirm dialog. Opening: a point of light at the button that opened it, a line,
+- `AmountPad` — the number pad of every money window (CLAUDE.md rule 16): the amount big with its currency, keys 1–9,
+  00 (or "." for a currency with decimals), 0 and erase; never more decimals than the currency has. With several
+  currencies, the codes beside the amount switch between them. On a touch screen the phone's keyboard stays closed;
+  with a keyboard the amount can be typed. A quick amount ("Exactly 25,000") sits at the end of its label line.
+- `Choice` — pills to pick one of a few (paid by, percent or amount, how a bill is closed): every choice in view, one
+  tap. `fill` makes one segmented row across the width. Pages give it a `data-help` (help check: like a button).
+- `Modal` — every modal, sheet and confirm dialog (`wide`: up to 980px on a large screen, for a window with a list
+  beside its form, such as picking dishes or a payment's choices beside its pad). Opening: a point of light at the button that opened it, a line,
   then the card; content fades in. Closing: the content fades in 0.1s and the card collapses in 0.3s; the moment
   closing starts, the modal stops catching taps and gives back focus and scrolling (a waiter taps again at once).
   A modal opened from a modal sits on top; the one under it moves back; Escape closes the top one only; Tab stays

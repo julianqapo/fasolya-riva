@@ -1,0 +1,142 @@
+/* apps/staff/app/(restaurant)/bill/bill.module.css — the Bill page's own layout. Tokens only, logical properties only. */
+/* the header band: Back, then the total, paid and left as white tiles */
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.backButton { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 12px 16px; border-radius: 22px;
+  border: 0; background: color-mix(in srgb, var(--on-accent-primary) 18%, transparent); color: var(--on-accent-primary); font: inherit;
+  font-weight: 700; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .backButton:hover { background: color-mix(in srgb, var(--on-accent-primary) 28%, transparent); } }
+.backButton:active { transform: scale(0.96); }
+.backButton:focus-visible { outline: 2px solid var(--on-accent-primary); outline-offset: 2px; }
+.stats { flex: 1 1 340px; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { min-width: 0; display: grid; gap: 2px; padding: clamp(6px, 1.2dvh, 10px) 12px; border-radius: 18px; background: var(--bg-card); color: var(--text-primary);
+  box-shadow: var(--elev-1); }
+.statLabel { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.statValue { font-size: clamp(14px, 2.4dvh, 20px); font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
+.statLine { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 4px; }
+.statCode { font-size: 11px; font-weight: 700; color: var(--text-secondary); }
+.statLeft .statValue { color: var(--accent-highlight-text); }
+.statDone .statValue { color: var(--accent-secondary-text); }
+
+/* the two parts side by side (large screen, tablet), or stacked on the phone */
+.split { flex: 1; min-height: 0; gap: 16px; }
+.split > :first-child { --col: 3; }
+.split > :last-child { --col: 2; }
+.split > :first-child:has(> [data-collapsed="false"]) { min-width: 320px; }
+.col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.stack { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+
+/* the rows: an item or a money row, each a card that can be tapped */
+.list { display: grid; gap: 8px; }
+.row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; border: 1px solid var(--border-hairline);
+  background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
+  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
+@media (hover: hover) { .row:not(:disabled):hover { box-shadow: var(--elev-2); transform: translateY(-1px); } }
+.row:active:not(:disabled) { transform: scale(0.99); }
+.row:disabled { cursor: default; }
+.row:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.cancelled { opacity: 0.55; }
+.cancelled .amount { text-decoration: line-through; }
+.qty { flex: none; min-width: 44px; height: 44px; padding-inline: 6px; border-radius: 22px; display: grid; place-items: center;
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-weight: 800; }
+.moneyIcon { flex: none; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center;
+  background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+.cancelled .moneyIcon { background: var(--bg-surface); color: var(--text-muted); }
+.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rowTitle { font-weight: 700; overflow-wrap: anywhere; }
+.rowNote { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.rowMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
+.chipDone { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+.amount { flex: none; font-weight: 800; }
+.discountRow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; border: 1px dashed var(--border-input);
+  color: var(--accent-highlight-text); }
+.discountRow .rowTitle { flex: 1; }
+.closedNote { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--bg-surface);
+  color: var(--text-secondary); font-weight: 600; }
+.empty { display: grid; justify-items: center; gap: 10px; padding: 28px 12px; color: var(--text-muted); text-align: center; }
+.empty p { margin: 0; max-width: 34ch; }
+.actions { width: 100%; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.grow { flex: 1; }
+
+/* the windows */
+.form { display: grid; gap: 14px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.fieldLabel { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--danger-tint); color: var(--danger-text); }
+.warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--accent-highlight-tint);
+  color: var(--accent-highlight-text); font-size: 14px; }
+.change { display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--accent-secondary-tint);
+  color: var(--accent-secondary-text); font-weight: 700; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.fact { display: grid; gap: 2px; padding: 10px 14px; border-radius: 16px; background: var(--bg-surface); color: var(--text-primary); }
+.choiceBox { display: grid; gap: 6px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 14px; border-radius: 20px;
+  border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer;
+  box-shadow: var(--elev-1); transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .choice:hover { box-shadow: var(--elev-2); transform: translateY(-1px); } }
+.choice:active { transform: scale(0.97); }
+.choice:focus-visible, .dish:focus-visible, .step:focus-visible, .customer:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.choiceOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
+.choiceTouch { min-height: 48px; padding-inline: 18px; }
+
+/* the dish picker: the menu beside the order on a wide window, stacked on a narrow one (container query) */
+.picker { container-type: inline-size; }
+.pickerGrid { display: grid; gap: 16px; }
+.pickerMenu { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.cart { display: grid; gap: 10px; align-content: start; padding: 14px; border-radius: 18px; background: var(--bg-surface); }
+@container (min-width: 700px) {
+  .pickerGrid { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+  .cart { position: sticky; top: 0; }
+}
+.search { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.search > :last-child { flex: 1; min-width: 0; }
+.sections { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.sections > * { flex: none; }
+.dishes { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
+.dish { position: relative; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 12px;
+  border-radius: 18px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit;
+  text-align: start; cursor: pointer; box-shadow: var(--elev-1); touch-action: manipulation;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .dish:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
+.dish:active { transform: scale(0.97); }
+.dishOn { border: 2px solid var(--accent-primary); padding: 11px; }
+.dishName { font-weight: 700; overflow-wrap: anywhere; padding-inline-end: 26px; }
+.dishPrice { font-weight: 800; color: var(--accent-primary-text); }
+.dishCount { position: absolute; top: 8px; inset-inline-end: 8px; min-width: 26px; height: 26px; padding-inline: 6px; border-radius: 13px;
+  display: grid; place-items: center; background: var(--accent-primary); color: var(--on-accent-primary); font-size: 13px; font-weight: 800; }
+.cartLine { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline); }
+.cartTop { display: flex; align-items: center; gap: 10px; }
+.cartTop .rowTitle { flex: 1; min-width: 0; }
+.stepper { flex: none; display: flex; align-items: center; gap: 6px; }
+.step { width: 36px; height: 36px; border-radius: 18px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary);
+  display: grid; place-items: center; cursor: pointer; box-shadow: var(--elev-1); transition: transform var(--dur-fast) var(--ease-out); }
+.step:active { transform: scale(0.92); }
+.stepValue { min-width: 24px; text-align: center; font-weight: 800; }
+.footTotal { display: grid; gap: 0; font-size: 13px; color: var(--text-secondary); }
+.footTotal strong { font-size: 18px; color: var(--text-primary); }
+.customers { display: grid; gap: 8px; max-height: min(260px, 32dvh); overflow: auto; padding: 2px; }
+.customer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 48px; padding: 8px 14px; border-radius: 14px;
+  border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.customer.choiceOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
+.customer.choiceOn .rowNote { color: var(--on-accent-primary); }
+
+/* a payment: the choices beside the number pad when the window is wide enough, stacked when it is not */
+.payWrap { container-type: inline-size; }
+.payGrid { display: grid; gap: 16px; }
+@container (min-width: 640px) { .payGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.payGrid > * { min-width: 0; }
+/* the phone's bar: three actions in one row */
+.phoneBar { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; width: 100%; }
+.phoneBar > * { min-width: 0; padding-inline: 8px; }
+/* "Exactly …" at the end of the amount's label line */
+.exact { min-height: 32px; padding-inline: 12px; border-radius: 16px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+  color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out); }
+.exact:active { transform: scale(0.96); }
+.exact:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.titleButton { min-height: 40px; }

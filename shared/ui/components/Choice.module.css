@@ -1,0 +1,17 @@
+/* shared/ui/components/Choice.module.css — pills to pick one from. Tokens only; they rise on hover and sink when pressed. */
+/* the label beside its pills when they fit on one line, over them when they do not */
+.box { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; }
+.label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 14px; border-radius: 20px;
+  border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer;
+  box-shadow: var(--elev-1); transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .pill:hover { box-shadow: var(--elev-2); transform: translateY(-1px); } }
+.pill:active { transform: scale(0.97); }
+.pill:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.on { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
+.touch { min-height: 48px; padding-inline: 18px; }
+/* fill: one row across the whole width, every pill the same size, its words centred */
+.fill { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.fill .pill { justify-content: center; padding-inline: 6px; gap: 5px; text-align: center; }

@@ -8,6 +8,7 @@
   background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px; overflow: hidden;
   box-shadow: var(--elev-4); }
 .card:focus { outline: none; }
+.wide { width: min(980px, 100%); }
 /* the header band: what kind of window, its title, where you are; set apart from the content by tone and a line */
 .header { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 14px; padding-inline: 20px 16px;
   background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); }

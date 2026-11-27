@@ -1,6 +1,7 @@
 // apps/staff/business-types/restaurant.ts — everything a restaurant sees that other business types may not: its menu of
 // pages and its home page (CLAUDE.md section 1, Business types: the only place that decides what a type sees). A page
-// joins the menu here when it is built (docs/INDEX.md lists the planned ones).
+// joins the menu here when it is built (docs/INDEX.md lists the planned ones). The Bill is opened from the Floor, so it
+// is not in the menu (it marks Floor as the open page).
 import { LayoutGrid, ShoppingBag, UtensilsCrossed, type LucideIcon } from "lucide-react";
 
 export type TypePage = { href: string; label: string; icon: LucideIcon };   // label: a translation key (shared/ui/i18n)

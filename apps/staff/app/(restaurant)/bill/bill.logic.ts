@@ -1,0 +1,252 @@
+// apps/staff/app/(restaurant)/bill/bill.logic.ts — the Bill page's state and actions: one bill (its id in the address,
+// /bill/?id=12) with its items and money, and the windows that change it (ADD AND CHANGE IN A WINDOW): adding dishes and
+// sending them to the kitchen, one item (cancel it: put back or wasted), the discount, a payment, one money row (cancel
+// it), and closing the bill (nothing left, pay the rest, a customer's debt, or a write-off). Data only through
+// useServices(); every add and payment carries a request key, so "Try again" never saves it twice. No JSX.
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useServices } from "@fasolya/services/services";
+import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { leftToPay, type BillDetail, type BillLine, type BillMoney, type Currency, type PaymentMethod } from "@fasolya/services/bills";
+import type { MenuData } from "@fasolya/services/menu";
+import type { Customer } from "@fasolya/services/customers";
+import { pickText } from "@fasolya/services/text";
+import { amountText, parseAmount } from "@fasolya/ui/i18n";
+import { useToast } from "@fasolya/ui/components/Toast";
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+/** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
+const KNOWN = ["BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
+  "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
+  "BILL_UNPAID", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
+  "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CART_EMPTY", "PERCENT_TOO_BIG",
+  "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
+export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+
+export type CartLine = { idProduct: number; quantity: number; note: string };
+export type CloseWay = "pay" | "debt" | "write_off";
+type PayForm = { idCurrency: number; method: PaymentMethod; amount: string };
+type BillWindow =
+  | { kind: "add" } | { kind: "line"; line: BillLine } | { kind: "discount" } | { kind: "pay" }
+  | { kind: "money"; money: BillMoney } | { kind: "close" };
+
+export function useBill(t: T, language: string) {
+  const { db } = useServices();
+  const toast = useToast();
+  const router = useRouter();
+  const [id, setId] = useState<number | null>(null);
+  const [bill, setBill] = useState<BillDetail | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [win, setWin] = useState<BillWindow | null>(null);
+  const [origin, setOrigin] = useState<DOMRect | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // the dish picker
+  const [menu, setMenu] = useState<MenuData | null>(null);
+  const [menuError, setMenuError] = useState<string | null>(null);
+  const [section, setSection] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+  const [cart, setCart] = useState<CartLine[]>([]);
+  // the other windows' forms
+  const [discount, setDiscountForm] = useState<{ type: "amount" | "percent"; value: string }>({ type: "percent", value: "" });
+  const [pay, setPay] = useState<PayForm>({ idCurrency: 0, method: "cash", amount: "" });
+  const [note, setNote] = useState("");
+  const [way, setWay] = useState<CloseWay>("pay");
+  const [customers, setCustomers] = useState<Customer[] | null>(null);
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [customer, setCustomer] = useState<number | "new" | null>(null);
+  const [newCustomer, setNewCustomer] = useState({ name: "", phone: "" });
+  // REQUEST KEY RULE: one key per action, kept in memory; "Try again" reuses it, a new action gets a new one
+  const keys = useRef(new Map<string, string>());
+  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = crypto.randomUUID(); keys.current.set(what, k); } return k; };
+
+  // the bill's id is in the address (/bill/?id=12); read in the browser, since the staff app is plain files
+  useEffect(() => {
+    const n = Number(new URLSearchParams(window.location.search).get("id"));
+    if (Number.isInteger(n) && n > 0) setId(n); else setLoadError(errorKey("BILL_MISSING"));
+  }, []);
+  const load = useCallback(async (quiet = false) => {
+    if (id === null) return;
+    if (!quiet) { setLoadError(null); setBill(null); }
+    try { setBill(await withTimeout(db.bills.bill(id))); setLoadError(null); }
+    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
+  }, [db, id]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
+
+  const base = bill?.base ?? null;
+  const left = bill ? leftToPay(bill) : 0;
+  const currencyOf = useCallback((idCurrency: number): Currency | null => bill?.currencies.find((c) => c.id === idCurrency) ?? base,
+    [bill, base]);
+
+  const open = useCallback((w: BillWindow, from: DOMRect | null = null) => {
+    setProblem(null); setOrigin(from); setWin(w);
+    if (w.kind === "add") {
+      keys.current.delete("send");
+      if (!menu) void withTimeout(db.menu.load()).then((m) => { setMenu(m); setMenuError(null); }).catch((e) => setMenuError(errorKey(errorCode(e))));
+    }
+    if (w.kind === "discount") setDiscountForm(bill?.discount
+      ? { type: bill.discount.type, value: bill.discount.type === "percent" ? String(bill.discount.value) : amountText(bill.discount.value, base?.decimals ?? 0) }
+      : { type: "percent", value: "" });
+    if (w.kind === "pay" || w.kind === "close") {
+      keys.current.delete("pay"); keys.current.delete("close");
+      setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: left ? amountText(left, base?.decimals ?? 0) : "" });
+      setWay("pay"); setNote(""); setCustomer(null); setCustomerSearch(""); setNewCustomer({ name: "", phone: "" });
+    }
+    if (w.kind === "money") setNote("");
+  }, [db, menu, bill, base, left]);
+  const close = useCallback(() => setWin(null), []);
+  const fail = (e: unknown) => setProblem(errorCode(e));
+
+  // ── the dish picker and Send ──
+  const products = useMemo(() => {
+    if (!menu) return [];
+    const q = search.trim().toLowerCase();
+    return menu.products.filter((p) => p.isActive && p.price !== null && (section === null || p.idMenu === section)
+      && (!q || pickText(p.name, language).toLowerCase().includes(q)));
+  }, [menu, section, search, language]);
+  const addToCart = useCallback((idProduct: number, step = 1) => setCart((c) => {
+    const i = c.findIndex((l) => l.idProduct === idProduct);
+    if (i < 0) return step > 0 ? [...c, { idProduct, quantity: step, note: "" }] : c;
+    const q = c[i].quantity + step;
+    return q <= 0 ? c.filter((_, j) => j !== i) : c.map((l, j) => (j === i ? { ...l, quantity: q } : l));
+  }), []);
+  const setCartNote = useCallback((idProduct: number, text: string) =>
+    setCart((c) => c.map((l) => (l.idProduct === idProduct ? { ...l, note: text } : l))), []);
+  const cartTotal = useMemo(() => cart.reduce((s, l) => s + (menu?.products.find((p) => p.id === l.idProduct)?.price ?? 0) * l.quantity, 0), [cart, menu]);
+  const send = useCallback(async () => {
+    if (!bill) return;
+    if (cart.length === 0) return setProblem("CART_EMPTY");
+    setBusy(true); setProblem(null);
+    try {
+      await withTimeout(db.bills.send(keyFor("send"), bill.id, cart.map((l) => ({ idProduct: l.idProduct, quantity: l.quantity, note: l.note }))));
+      keys.current.delete("send");
+      toast(t("toast.sent", { n: cart.reduce((s, l) => s + l.quantity, 0) }));
+      setCart([]); setWin(null); await load(true);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  }, [bill, cart, db, toast, t, load]);
+
+  // ── one item: cancel it, put back in stock or wasted ──
+  const cancelLine = useCallback(async (wasted: boolean) => {
+    if (win?.kind !== "line") return;
+    setBusy(true); setProblem(null);
+    try {
+      await withTimeout(db.bills.cancelLine(win.line.id, wasted));
+      toast(t(wasted ? "toast.wasted" : "toast.cancelled")); setWin(null); await load(true);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  }, [win, db, toast, t, load]);
+
+  // ── the discount ──
+  const discountValue = (): number | null => {
+    if (discount.type === "percent") {
+      const n = Number(discount.value.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace("٫", "."));
+      return discount.value.trim() && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+    }
+    return parseAmount(discount.value, base?.decimals ?? 0);
+  };
+  const discountPreview = useMemo(() => {
+    if (!bill) return null;
+    const v = discountValue();
+    if (v === null) return null;
+    const off = discount.type === "amount" ? v : Math.round(bill.total * v / 100);
+    return Math.max(0, bill.total - off);
+  }, [bill, discount]);
+  const saveDiscount = useCallback(async () => {
+    if (!bill) return;
+    const value = discountValue();
+    if (value === null || value <= 0) return setProblem("AMOUNT_REQUIRED");
+    if (discount.type === "percent" && value > 100) return setProblem("PERCENT_TOO_BIG");
+    setBusy(true); setProblem(null);
+    try { await withTimeout(db.bills.setDiscount(bill.id, { type: discount.type, value })); toast(t("toast.discount")); setWin(null); await load(true); }
+    catch (e) { fail(e); } finally { setBusy(false); }
+  }, [bill, discount, db, toast, t, load]);
+  const removeDiscount = useCallback(async () => {
+    if (!bill) return;
+    setBusy(true); setProblem(null);
+    try { await withTimeout(db.bills.removeDiscount(bill.id)); toast(t("toast.discount_removed")); setWin(null); await load(true); }
+    catch (e) { fail(e); } finally { setBusy(false); }
+  }, [bill, db, toast, t, load]);
+
+  // ── a payment: what was handed over; for cash in the base currency, the change is worked out here ──
+  const payCurrency = currencyOf(pay.idCurrency);
+  const payAmount = payCurrency ? parseAmount(pay.amount, payCurrency.decimals) : null;
+  // shortcut: change is worked out only for the base currency (the page has no exchange rate); in another currency the
+  // cashier types what they keep. Upgrade when bill() returns the owner's rates.
+  const change = pay.method === "cash" && payCurrency?.isBase && payAmount !== null && payAmount > left ? payAmount - left : 0;
+  const setPayField = useCallback(<K extends keyof PayForm>(k: K, v: PayForm[K]) => {
+    setPay((p) => {
+      const next = { ...p, [k]: v };
+      if (k === "idCurrency") { const c = bill?.currencies.find((x) => x.id === v); next.amount = c?.isBase && left ? amountText(left, c.decimals) : ""; }
+      return next;
+    });
+    setProblem(null);
+  }, [bill, left]);
+  const payment = () => (payAmount && payAmount > 0 ? { amount: payAmount, idCurrency: pay.idCurrency, method: pay.method, change } : null);
+  const savePayment = useCallback(async () => {
+    if (!bill) return;
+    const p = payment();
+    if (!p) return setProblem("AMOUNT_REQUIRED");
+    setBusy(true); setProblem(null);
+    try {
+      await withTimeout(db.bills.pay(keyFor("pay"), bill.id, p));
+      keys.current.delete("pay");
+      toast(t("toast.paid")); setWin(null); await load(true);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  }, [bill, pay, change, db, toast, t, load]);
+
+  // ── one money row: cancel it (a reversal row; the original stays) ──
+  const cancelMoney = useCallback(async () => {
+    if (win?.kind !== "money") return;
+    setBusy(true); setProblem(null);
+    try { await withTimeout(db.bills.cancelMoney(win.money.id, note.trim())); toast(t("toast.money_cancelled")); setWin(null); await load(true); }
+    catch (e) { fail(e); } finally { setBusy(false); }
+  }, [win, note, db, toast, t, load]);
+
+  // ── closing the bill ──
+  const chooseWay = useCallback((w: CloseWay) => {
+    setWay(w); setProblem(null);
+    if (w === "debt" && customers === null) void withTimeout(db.customers.list()).then(setCustomers).catch((e) => setProblem(errorCode(e)));
+  }, [db, customers]);
+  const shownCustomers = useMemo(() => {
+    const q = customerSearch.trim().toLowerCase();
+    return (customers ?? []).filter((c) => c.isActive && (!q || c.name.toLowerCase().includes(q) || (c.phone ?? "").includes(q))).slice(0, 50);
+  }, [customers, customerSearch]);
+  const closeBill = useCallback(async () => {
+    if (!bill) return;
+    setProblem(null);
+    let settle: Parameters<typeof db.bills.close>[2] = { way: "none" };
+    if (left > 0 && way === "pay") { const p = payment(); if (!p) return setProblem("AMOUNT_REQUIRED"); settle = { way: "payment", ...p }; }
+    if (left > 0 && way === "write_off") { if (!note.trim()) return setProblem("NOTE_REQUIRED"); settle = { way: "write_off", note: note.trim() }; }
+    if (left > 0 && way === "debt" && customer === null) return setProblem("CUSTOMER_REQUIRED");
+    if (left > 0 && way === "debt" && customer === "new" && !newCustomer.name.trim()) return setProblem("NAME_REQUIRED");
+    setBusy(true);
+    try {
+      if (left > 0 && way === "debt") {
+        const idCustomer = customer === "new"
+          ? await withTimeout(db.customers.findOrAdd(newCustomer.name.trim(), newCustomer.phone.trim() || null)) : (customer as number);
+        settle = { way: "debt", idCustomer };
+      }
+      await withTimeout(db.bills.close(keyFor("close"), bill.id, settle));
+      keys.current.delete("close");
+      toast(t("toast.closed")); setWin(null); router.push("/floor/");
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  }, [bill, left, way, pay, change, note, customer, newCustomer, db, toast, t, router]);
+
+  return {
+    id, bill, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
+    win, origin, open, close, busy, problem,
+    menu, menuError, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, cartTotal, send,
+    cancelLine,
+    discount, setDiscountForm: (k: "type" | "value", v: string) => { setDiscountForm((d) => ({ ...d, [k]: v })); setProblem(null); },
+    discountPreview, saveDiscount, removeDiscount,
+    pay, setPayField, payCurrency, payAmount, change, savePayment,
+    note, setNote: (v: string) => { setNote(v); setProblem(null); }, cancelMoney,
+    way, chooseWay, customers, customerSearch, setCustomerSearch, shownCustomers, customer,
+    setCustomer: (c: number | "new") => { setCustomer(c); setProblem(null); },
+    newCustomer, setNewCustomer: (k: "name" | "phone", v: string) => { setNewCustomer((n) => ({ ...n, [k]: v })); setProblem(null); },
+    closeBill, back: () => router.push("/floor/"),
+  };
+}
+export type BillState = ReturnType<typeof useBill>;
