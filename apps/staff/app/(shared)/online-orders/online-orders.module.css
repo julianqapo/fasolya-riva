@@ -1,87 +1,79 @@
-/* apps/staff/app/(shared)/online-orders/online-orders.module.css — the Online orders page's own layout. Tokens only,
-   logical properties only. */
-/* desktop: the list beside the open order; each scrolls inside itself */
-/* side by side as a PANEL ROW (base.css): a closed part becomes a slim strip and the other one widens into its space */
-.split { flex: 1; min-height: 0; gap: 0; }
-.split > :first-child { --col: 2; }
-.split > :first-child:has(> [data-collapsed="false"]) { min-width: 300px; }
-.split > :last-child { --col: 3; }
-.col { min-height: 0; display: flex; flex-direction: column; gap: 0; }
-/* tablet: above each other held upright (the wrappers step aside so each part has its share), beside held sideways */
-.tabletSplit { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
-.tabletSplit > * { display: contents; }
-@media (orientation: landscape) { .tabletSplit { flex-direction: row; } .tabletSplit > :first-child { --col: 2; } .tabletSplit > :last-child { --col: 3; }
-  .tabletSplit > * { display: flex; } }
+/* apps/staff/app/(shared)/online-orders/online-orders.module.css — the Online orders page, as designed in
+   parked/apple-design/studio.html: the list on the page's grey beside a fixed detail column (the same parts as the Floor
+   and Inventory). Tokens only, logical properties only. */
+/* large screen and tablet: the list, then the chosen order on the right */
+.page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 100%; }
+.touchPage { grid-template-columns: minmax(0, 1fr) minmax(320px, 44%); }
+.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px; background: var(--bg-canvas); }
+.legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; border-top: 1px solid var(--border-hairline);
+  background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
+/* the phone: the list, or the chosen order as its own screen, each sliding in */
+.level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.level > .detail { border: 0; flex: 1; }
+.phoneArea { padding: 8px 16px 10px; }
 
-.count { min-width: 28px; height: 24px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center;
-  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-weight: 600; font-size: 13px; }
-.rows { display: grid; gap: 2px; }
-/* each waiting order: a white card; the open one outlined in the accent and lifted */
-.order { position: relative; overflow: hidden; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
-  text-align: start; border: 0; background: transparent; color: var(--text-primary); cursor: pointer;
-  min-height: 72px; box-shadow: none;
-  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
-@media (hover: hover) { .order:hover { background: var(--bg-canvas); } }
-.order:active { transform: scale(0.985); }
-.order:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.order[aria-pressed="true"] { background: var(--accent-primary-tint); }
-/* the time ring around the order's icon: its track, and the part used of the 30 minutes in the urgency colour */
-.ring { position: relative; flex: none; width: 52px; height: 52px; display: grid; place-items: center; color: var(--accent-primary-text); }
-.ringSvg { position: absolute; inset: 0; width: 100%; height: 100%; }
-:global([dir="rtl"]) .ringSvg { transform: scaleX(-1); }
-.ringTrack { fill: none; stroke: var(--bg-surface); stroke-width: 4; }
-.ringFill { fill: none; stroke-width: 4; stroke-linecap: round; }
-.ringFill.calm { stroke: var(--accent-secondary); }
-.ringFill.soon { stroke: var(--accent-highlight); }
-.ringFill.late { stroke: var(--danger); }
-.typeIcon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-  background: var(--bg-surface); color: var(--accent-primary-text); }
-.orderText { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.orderText strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meta { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 14px; white-space: nowrap; }
+/* the waiting orders: one rounded white list; the chosen one filled orange */
+.inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.insetRow { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--border-hairline);
+  background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.insetRow:last-child { border-bottom: 0; }
+@media (hover: hover) { .insetRow:hover { background: var(--bg-canvas); } }
+.insetRow:active { transform: scale(0.99); }
+.insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.insetRow.sel { background: var(--accent-primary-tint); }
+.touchPage .insetRow { min-height: 64px; font-size: 16px; }
+.typeIcon { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--bg-canvas);
+  color: var(--accent-primary-text); }
+.rowText { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.name { font-weight: 600; }
+.subCell { font-size: 12px; color: var(--text-secondary); }
+.amount { flex: none; font-weight: 600; white-space: nowrap; }
+.chev { display: grid; color: var(--text-muted); }
+/* the minutes left of the 30: orange, raspberry in the last 10 */
+.badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap;
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.badgeLate { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 .empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
-.empty p { margin: 0; }
+.empty p { margin: 0; max-width: 34ch; }
 .muted { color: var(--text-muted); margin: 0 0 12px; }
 
-.detail { display: grid; gap: 16px; }
-.pills { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.head { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.call { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px;
-  border: 1px solid var(--border-hairline); background: var(--bg-canvas); color: var(--accent-primary-text); font-weight: 600;
-  text-decoration: none; white-space: nowrap;
-  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
-@media (hover: hover) { .call:hover { border-color: var(--accent-primary); } }
-.call:active { transform: scale(0.96); }
-.call:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.address { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; color: var(--text-secondary);
-  background: var(--bg-canvas); border: 1px solid var(--border-hairline); }
-.lines { display: grid; gap: 8px; }
-.line { display: grid; gap: 8px; border-radius: 12px; border: 1px solid var(--border-hairline); padding: 4px; box-shadow: var(--elev-1);
-  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
-.off { background: var(--danger-tint); border-color: var(--danger); }
-.tick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; min-height: 52px; border: 0; border-radius: 10px;
-  background: transparent; color: var(--text-primary); text-align: start; cursor: pointer; transition: transform var(--dur-instant) var(--ease-out); }
-.tick:active { transform: scale(0.985); }
-.tick:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.box { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
-  border: 1.5px solid var(--border-input); background: var(--bg-card); }
-.tick[aria-pressed="true"] .box { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--on-accent-primary); }
-.lineText { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.off .lineText { text-decoration: line-through; color: var(--danger-text); }
-.qty { font-weight: 700; font-variant-numeric: tabular-nums; margin-inline-end: 2px; }
-.note { color: var(--accent-highlight-text); font-size: 14px; }
-.price { white-space: nowrap; }
-.reason { margin: 0 6px 6px; padding-top: 2px; }
-.problem { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
+/* the chosen order: the detail column, as the Floor's */
+.detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-inline-start: 1px solid var(--border-hairline); }
+.head { flex: none; display: grid; padding: 14px 16px 10px; border-bottom: 1px solid var(--border-hairline); }
+.headSub { font-size: 12px; color: var(--text-secondary); }
+.headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 6px; padding: 4px 6px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
+.back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.sec { padding: 14px 16px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 16px;
+  border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
+.row > span { color: var(--text-secondary); }
+.address { text-align: end; overflow-wrap: anywhere; }
+.call { color: var(--accent-primary-text); font-weight: 600; text-decoration: none; }
+.call:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 4px; }
+/* a dish: its tick, how many, the name and note, and the price; an unticked one faded and crossed out */
+.dish { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 6px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+  background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.dish:active { transform: scale(0.99); }
+.dish:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.box { flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; border: 1.5px solid var(--border-input); }
+.dish[aria-pressed="true"] .box { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--on-accent-primary); }
+.qty { flex: none; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; display: grid; place-items: center; background: var(--bg-canvas);
+  font-size: 12px; font-weight: 700; }
+.off .dish .rowText, .off .dish .amount { text-decoration: line-through; color: var(--text-muted); }
+.reason { padding: 8px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
+.problem { display: flex; gap: 10px; margin: 12px 16px; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
 .problemText { color: var(--danger-text); margin: 12px 0 0; }
+.tot { flex: none; padding: 12px 16px; border-top: 1px solid var(--border-hairline); }
+.big { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 22px; font-weight: 700; }
+.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
 
-.actions { display: grid; gap: 14px; width: 100%; }
-.totalRow { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.totalLabel { display: grid; color: var(--text-secondary); font-weight: 500; }
-.totalLabel small { color: var(--text-muted); font-size: 13px; font-weight: 400; }
-.totalBig { font-size: 28px; line-height: 1.1; }
-/* Approve wide and plain to see; Reject quiet, at the other end */
-.answer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; align-items: center; }
+/* the Reject window's common reasons */
 .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-hairline); background: var(--bg-canvas);
   color: var(--text-primary); cursor: pointer; font-weight: 500;

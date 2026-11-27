@@ -7,7 +7,6 @@ import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { RejectedLine, WaitingOrder, WaitingOrders } from "@fasolya/services/online-orders";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { useStored } from "@fasolya/ui/stored";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -24,6 +23,8 @@ export function useOnlineOrders(t: T) {
   const [data, setData] = useState<WaitingOrders | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // which orders the list shows, as designed in parked/apple-design/studio.html: all, at a table, takeaway, delivery
+  const [filter, setFilter] = useState<"all" | WaitingOrder["orderType"]>("all");
   // the lines staff unticked, with their reasons, per order: kept when they look at another order and come back, and
   // when a request fails (CLAUDE.md section 9: never lose what the user typed)
   const [unticked, setUnticked] = useState<Record<string, Record<number, string>>>({});
@@ -34,8 +35,6 @@ export function useOnlineOrders(t: T) {
   const [rejectReason, setRejectReason] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const known = useRef<Set<string> | null>(null);
-  // the open order's part (Panel "online-orders/detail"): picking an order opens it if it was folded
-  const [, setDetailPart] = useStored("fasolya:panel:online-orders/detail", "open");
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) { setLoadError(null); setData(null); }
@@ -61,6 +60,9 @@ export function useOnlineOrders(t: T) {
 
   const orders = useMemo(() => (data?.orders ?? []).filter((o) => o.expiresAt.getTime() > now), [data, now]);
   const selectedOrder = orders.find((o) => o.orderGroup === selected) ?? null;
+  const shown = useMemo(() => orders.filter((o) => filter === "all" || o.orderType === filter), [orders, filter]);
+  const counts = useMemo(() => ({ all: orders.length, on_site: orders.filter((o) => o.orderType === "on_site").length,
+    takeaway: orders.filter((o) => o.orderType === "takeaway").length, delivery: orders.filter((o) => o.orderType === "delivery").length }), [orders]);
 
   const minutesWaiting = (o: WaitingOrder) => Math.max(0, Math.floor((now - o.createdAt.getTime()) / MINUTE));
   const minutesLeft = (o: WaitingOrder) => Math.max(0, Math.ceil((o.expiresAt.getTime() - now) / MINUTE));
@@ -125,14 +127,13 @@ export function useOnlineOrders(t: T) {
   }, [orders, rejecting, rejectReason, answer]);
 
   const pick = useCallback((group: string | null) => {
-    if (group) setDetailPart("open");
     setSelected(group);
     if (group) setFresh((f) => { const n = new Set(f); n.delete(group); return n; });
-  }, [setDetailPart]);
+  }, []);
 
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(),
-    currency: data?.currency ?? { code: "IQD", decimals: 0 }, orders, selected, selectedOrder, pick, fresh,
+    currency: data?.currency ?? { code: "IQD", decimals: 0 }, orders, shown, counts, filter, setFilter, selected, selectedOrder, pick, fresh,
     minutesWaiting, minutesLeft, usedShare, isTicked, totalOf, countOf, allUnticked, linesOf, toggleLine, setLineReason,
     busy, problem, approve, openReject, closeReject, rejecting, rejectReason, setRejectReason, rejectAll,
   };

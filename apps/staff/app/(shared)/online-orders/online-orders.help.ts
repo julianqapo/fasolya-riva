@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/online-orders/online-orders.help.ts — the help of the Online orders page and of every button
 // on it (CLAUDE.md section 7). Rejecting cannot be undone, so it carries a warning.
-import { panelHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const onlineOrdersHelp: PageHelp = {
   page: "online-orders",
@@ -9,6 +9,8 @@ export const onlineOrdersHelp: PageHelp = {
   steps: ["help.step.1", "help.step.2", "help.step.3"],
   notes: ["help.note.1", "help.note.2"],
   buttons: [
+    { id: "orders-filter", title: "filter.label", summary: "help.filter.summary", steps: ["help.filter.step.1"] },
+    { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "pick", title: "help.pick.title", summary: "help.pick.summary", steps: ["help.pick.step.1"] },
     { id: "approve", title: "approve", summary: "help.approve.summary", steps: ["help.approve.step.1", "help.approve.step.2"],
       warnings: ["help.approve.warning"] },
@@ -22,7 +24,6 @@ export const onlineOrdersHelp: PageHelp = {
     { id: "reject-cancel", title: "cancel", summary: "help.reject_cancel.summary", steps: ["help.reject_cancel.step.1"] },
     { id: "call", title: "help.call.title", summary: "help.call.summary", steps: ["help.call.step.1"] },
     { id: "retry", title: "try_again", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    panelHelp,
     sidebarHelp,
     signOutHelp,
   ],

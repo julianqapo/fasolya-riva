@@ -9,24 +9,22 @@ even when the shop is offline; nothing touches money or stock until someone insi
   customer's phone and home address). Business types: every type that takes app orders, listed in
   `business-types/<type>.ts` (the restaurant now).
 - Address: `/online-orders/`, in the `(shared)` group.
-- Status: built on pretend data (`shared/services/mock/online-orders.ts`), which answers like the database: the same
-  checks and error codes. It connects to the cloud when login and the Supabase adapter are built, with no screen change.
+- Status: built on the development database (the app never runs on pretend data); the page as designed in
+  `parked/apple-design/studio.html` (owner, 2026-11-27).
 
 ## What staff see and do
-- **The list (Waiting):** every waiting order, oldest first: how it reaches the customer (delivery, takeaway, at the
-  table, as an icon), the customer's name, the number of items and the total, and how long it has waited. A thin
-  time ring around each order's icon fills over its 30 minutes, green, then orange, then red, so the most urgent
-  order stands out at a glance. In its last
-  10 minutes the time turns orange ("Expires in 8 min"), in the last 5 red; at 30 minutes the cloud expires it and it
-  leaves the list by itself (WAITING ORDER TIMEOUT RULE). A new order slides in, glows, and a message says "A new order
-  arrived" (Realtime).
-- **The open order:** next to the customer's name, how it reaches them (and the table) and a Call button with the
-  phone; the address for a delivery; each item with its quantity first in bold ("2× Grilled chicken", the way kitchens
-  read), its note, and its price at what the customer was shown (SHOWN PRICE RULE).
-- **The bottom of the order:** the total of the ticked items, large like the bottom of a bill, with the item count;
-  Approve wide and plain to see; Reject quiet (red words) and at the other end. Why: in a rush, a tap must never hit
-  Reject by mistake.
-- **Leave an item out:** tap it; it turns red, crossed out, and asks "Why not?" (the customer sees it). Approving with
+- **The top bar:** at its end, beside the `?`, as designed: All, Table, Takeaway and Delivery, each with how many wait.
+- **The list:** every waiting order, oldest first, in one rounded white list on the grey page: how it reaches the
+  customer (an icon), the name, where it goes (the table, else the address) and how long ago, the minutes left of its 30
+  (orange, raspberry in the last 10, so the one about to expire stands out), and the total. At 30 minutes the cloud
+  expires it and it leaves the list by itself (WAITING ORDER TIMEOUT RULE). A new order slides in, glows, and a message
+  says "A new order arrived" (Realtime). Under the list: "3 waiting · an order not answered in 30 minutes expires".
+- **The chosen order (the detail column, the oldest until one is tapped):** how it comes, how long ago and the minutes
+  left, the customer's name; the table, the phone (a tap calls) and the address; "Dishes · untick what you cannot
+  make": each dish with its tick, its quantity, its name and note, and its price at what the customer was shown (SHOWN
+  PRICE RULE); the total of the ticked dishes; Reject (red words) and Approve, which says "Approve 2 of 3" when some are
+  unticked. Buttons as wide as their words at the end of the column.
+- **Leave an item out:** tap it; it is crossed out and asks "Why not?" (the customer sees it). Approving with
   a left-out item but no reason is stopped before sending (NOTE_REQUIRED). Leaving every item out turns Approve into
   "Reject the order".
 - **Approve:** one tap, spinner, and the order leaves the list with "Sara's order is on a new bill".
@@ -48,10 +46,11 @@ even when the shop is offline; nothing touches money or stock until someone insi
 - Approve and Reject are off while their request runs: one tap = one request.
 
 ## Layouts (THREE APPS, ONE PER SCREEN; FITS THE SCREEN, SCROLLS INSIDE)
-- Desktop: the list beside the open order (the oldest opens first), each scrolling inside itself; Reject and Approve
-  always in view under the order. The page never scrolls.
-- Tablet: held sideways, the same two sides; held upright, the list above the order. Touch-sized buttons.
-- Phone: the list; tapping an order opens it as a sheet from the bottom, with Reject and Approve under the thumb.
+- Large screen: the list beside a 360px detail column, each scrolling inside itself; Reject and Approve always in view
+  under the order. The page never scrolls.
+- Tablet: the same, touch-sized, the detail column a little wider.
+- Phone: the filter under the large title and the list; a tap slides the order in as its own screen, with Back, and
+  Reject and Approve under the thumb.
 
 ## Files
 `page.tsx` (picks the view), `online-orders.logic.ts` (`useOnlineOrders`: loading, Realtime, unticked lines, answering,
