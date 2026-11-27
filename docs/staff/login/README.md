@@ -58,10 +58,15 @@ Fasolya's mark, the code large in a tinted box (to type on any device), then a b
 the email is opened (it returns to this login page, which goes on as after a typed code), Arabic then English, "expires
 in 10 minutes; ignore it if you did not ask". Pasted into each Supabase project; see `cloud/email-templates/README.md`.
 
-## Layouts
-- Desktop: Fasolya and what the app is for on one side, the login card on the other.
-- Tablet: Fasolya above one centred card.
-- Phone: the whole screen is the form, the button at the bottom under the thumb.
+## Layouts (THREE APPS, ONE PER SCREEN)
+- Desktop: Fasolya and what the app is for on a panel at one side, the login card on the other.
+- Tablet: held upright, Fasolya large in a band at the top and a wide card overlapping it below; held sideways, the
+  panel and the card side by side, sized for fingers.
+- Phone: a slim top bar (title, one line, help), Fasolya's mark and name large in the open space, and the form in a
+  sheet rising from the bottom edge (rounded top, a grabber, the top shadow) with Owner / Staff, one line on how the
+  chosen way works, and the button at its foot under the thumb.
+Under the tabs, one line says how the chosen way in works ("We email you a 6-digit code. No password." / "Use the
+username and password your owner gave you."), cross-fading when the tab changes.
 
 ## Files
 `page.tsx`, `login.logic.ts` (`useLogin`), `login.next.ts` and `login.test.ts`, `login.view.desktop.tsx` /

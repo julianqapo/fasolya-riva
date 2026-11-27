@@ -1,6 +1,6 @@
 {
   "title": "Log in",
-  "subtitle": "Owner: a code by email. Staff: username and password.",
+  "subtitle": "Into your restaurant's app",
   "brand.title": "Fasolya Restaurant",
   "brand.line": "Orders, tables and the kitchen, in one app.",
   "email": "Email",
@@ -88,5 +88,7 @@
   "currency.GBP": "Pound sterling",
   "currency.CAD": "Canadian dollar",
   "error.EMAIL_LIMIT": "Too many code emails were sent in the last hour, so none can go out now. Try again later.",
-  "error.SIGNUPS_CLOSED": "New accounts are switched off right now, so this email cannot get a code. Ask Fasolya's support."
+  "error.SIGNUPS_CLOSED": "New accounts are switched off right now, so this email cannot get a code. Ask Fasolya's support.",
+  "hint.owner": "We email you a 6-digit code. No password.",
+  "hint.staff": "Use the username and password your owner gave you."
 }

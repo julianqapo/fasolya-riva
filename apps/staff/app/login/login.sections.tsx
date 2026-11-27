@@ -37,6 +37,25 @@ export function LoginHeader({ t, rtl }: { t: T; rtl: boolean }) {
   );
 }
 
+/** The phone's top bar (CLEAR HEADERS): what this screen is, in one short line, and its help. */
+export function PhoneBar({ t, rtl }: { t: T; rtl: boolean }) {
+  return (
+    <header className={styles.phoneBar}>
+      <div className={styles.phoneBarText}><h1>{t("title")}</h1><p>{t("subtitle")}</p></div>
+      <HelpButton help={loginHelp} t={t} rtl={rtl} />
+    </header>
+  );
+}
+
+/** One line under the tabs saying how the chosen way in works; it cross-fades when the tab changes. */
+export function ModeHint({ t, s }: { t: T; s: LoginState }) {
+  return (
+    <m.p key={s.mode} className={styles.modeHint} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+      {t(s.mode === "staff" ? "hint.staff" : "hint.owner")}
+    </m.p>
+  );
+}
+
 /** Owner or Staff: the two ways in, as two tabs at the top of the card (the last one used is remembered). */
 export function LoginTabs({ t, s }: { t: T; s: LoginState }) {
   return (
