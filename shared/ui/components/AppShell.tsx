@@ -64,8 +64,9 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   const [youOpen, setYouOpen] = useState(false);     // the user card's window: look, language, Log out
   const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
   const away = rtl ? 12 : -12;   // "back" in the reading direction
-  // a tablet starts with the side menu as icons (its screen is narrow), a computer with it open; the user's choice wins
-  const [sidebar, storeSidebar] = useStored("fasolya:sidebar", layout === "tablet" ? "closed" : "open");
+  // the side menu starts open, as in parked/apple-design/ (a tablet held sideways included); the user's choice wins, and
+  // a tablet held upright always shows the icons only (below)
+  const [sidebar, storeSidebar] = useStored("fasolya:sidebar", "open");
   const router = useRouter();
   const pathname = usePathname();
   const [leaving, setLeaving] = useState(false);

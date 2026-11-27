@@ -1,6 +1,7 @@
 // apps/staff/app/(restaurant)/floor/floor.logic.ts — the Floor page's state and actions: the tables with their open bills,
-// takeaway bills, which tiles are shown (all, busy, free), opening a bill (or continuing the table's open one) and going
-// to it, and the table window (add, renumber, close for repair, remove). Data only through useServices(). No JSX.
+// takeaway bills, which tiles are shown (all, busy, free), the chosen tile shown in the details column (as designed in
+// parked/apple-design/), opening a bill (or continuing the table's open one) and going to it, and the table window (add,
+// renumber, close for repair, remove). Data only through useServices(). No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,8 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 
 export type Filter = "all" | "busy" | "free";
 export type Tile = { kind: "table"; place: Place; bill: OpenBill | null } | { kind: "takeaway"; bill: OpenBill };
+/** A tile's own key: the table's id, or the takeaway bill's id. */
+export const tileKey = (x: Tile) => (x.kind === "table" ? `p${x.place.id}` : `b${x.bill.id}`);
 
 export function useFloor(t: T) {
   const { db } = useServices();
@@ -31,6 +34,7 @@ export function useFloor(t: T) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [chosen, setChosen] = useState<string | null>(null);   // the tile in the details column (large screen, tablet)
   // REQUEST KEY RULE: one key per tap, kept in memory; "Try again" reuses it
   const keys = useRef(new Map<string, string>());
   const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = crypto.randomUUID(); keys.current.set(what, k); } return k; };
@@ -60,6 +64,9 @@ export function useFloor(t: T) {
     return { all: (data?.places.length ?? 0) + (data?.bills.filter((b) => b.idPlace === null).length ?? 0), busy, free };
   }, [data]);
   const minutesOpen = (b: OpenBill) => Math.max(0, Math.floor((now - b.createdAt.getTime()) / 60_000));
+  // the chosen tile; until one is tapped (or when it leaves the filter), the first busy one, else the first
+  const selected = useMemo(() => tiles.find((x) => tileKey(x) === chosen) ?? tiles.find((x) => x.bill) ?? tiles[0] ?? null, [tiles, chosen]);
+  const openBills = useMemo(() => (data?.bills ?? []).reduce((a, b) => a + b.finalTotal, 0), [data]);
 
   const goToBill = useCallback((id: number) => router.push(`/bill/?id=${id}`), [router]);
 
@@ -117,7 +124,7 @@ export function useFloor(t: T) {
 
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
-    tiles, counts, filter, setFilter, minutesOpen, tap, takeaway, opening,
+    tiles, counts, filter, setFilter, minutesOpen, tap, takeaway, opening, selected, select: (x: Tile) => setChosen(tileKey(x)), openBills,
     form, openTable, setField, saveTable, closeTable: () => setForm(null), busy, problem,
   };
 }

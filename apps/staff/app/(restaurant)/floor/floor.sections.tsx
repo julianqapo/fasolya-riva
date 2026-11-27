@@ -1,8 +1,10 @@
-// apps/staff/app/(restaurant)/floor/floor.sections.tsx — the Floor page's parts, the same in every layout; each view arranges
-// them: the filter switch in the top bar, the tables and takeaway bills as cards, the bottom actions, and the table
-// window (ADD AND CHANGE IN A WINDOW). Props in, callbacks out; no data access.
+// apps/staff/app/(restaurant)/floor/floor.sections.tsx — the Floor page's parts, as designed in parked/apple-design/ (owner,
+// 2026-11-27); each view arranges them: the filter and the two actions in the top bar, the tables and takeaway bills as
+// small white tiles on the page's grey (a coloured dot and the state, the bill's total), the legend under them, the chosen
+// table in the details column (what its bill holds, Edit and Open bill), and the table window (ADD AND CHANGE IN A
+// WINDOW). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { Armchair, Clock, Pencil, Plus, ShoppingBag, Trash2, TriangleAlert, Wrench } from "lucide-react";
+import { Armchair, Pencil, Plus, ShoppingBag, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -13,11 +15,16 @@ import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
-import { errorKey, type FloorState, type Tile } from "./floor.logic.ts";
+import { errorKey, tileKey, type FloorState, type Tile } from "./floor.logic.ts";
 import styles from "./floor.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: FloorState; touch: boolean };
+
+const stateOf = (x: Tile) => (x.kind === "table" && !x.place.available ? "closed" : x.bill ? "busy" : "free");
+const nameOf = (x: Tile, t: T, language: Language) => (x.kind === "table"
+  ? t("table", { n: `${formatNumber(x.place.number, language)}${x.place.label ? ` ${x.place.label}` : ""}` })
+  : t("takeaway_bill", { n: formatNumber(x.bill.id, language) }));
 
 /** All, busy and free in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Pick<P, "t" | "language" | "s">) {
@@ -25,78 +32,106 @@ export function FilterStrip({ t, language, s }: Pick<P, "t" | "language" | "s">)
   return <TileStrip label={t("filter.label")} data-help="floor-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;
 }
 
-/** The share of a bill already paid, as a ring around the table's number: full when it is paid. */
-function PaidRing({ share }: { share: number }) {
-  const C = 2 * Math.PI * 30;
+/** Add table and Takeaway, small in the top bar (large screen, tablet); on the phone they sit in the bar under the thumb. */
+export function FloorActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return (
-    <svg viewBox="0 0 68 68" className={styles.ringSvg} aria-hidden>
-      <circle cx="34" cy="34" r="30" className={styles.ringTrack} />
-      <circle cx="34" cy="34" r="30" className={styles.ringFill} strokeDasharray={C} strokeDashoffset={C * (1 - share)} transform="rotate(-90 34 34)" />
-    </svg>
-  );
-}
-
-function TileCard({ t, language, s, x }: Omit<P, "touch"> & { x: Tile }) {
-  const money = (n: number) => (s.base ? formatMoney(n, s.base.code, s.base.decimals, language) : "");
-  const bill = x.bill;
-  const closed = x.kind === "table" && !x.place.available;
-  const state = closed ? "closed" : bill ? "busy" : "free";
-  const name = x.kind === "table" ? `${formatNumber(x.place.number, language)}${x.place.label ? ` ${x.place.label}` : ""}` : "";
-  const opening = s.opening === (x.kind === "table" ? x.place.id : -1);
-  return (
-    <div className={`${styles.card} ${styles[state]}`}>
-      <button type="button" className={styles.cardMain} data-help="table" disabled={closed || opening} aria-busy={opening}
-        onClick={() => void s.tap(x)}>
-        <span className={styles.badge}>
-          {bill && bill.finalTotal > 0 && <PaidRing share={Math.min(1, bill.paid / bill.finalTotal)} />}
-          {x.kind === "table" ? <strong className={styles.number}>{name}</strong> : <Icon icon={ShoppingBag} size={26} />}
-        </span>
-        <span className={styles.cardText}>
-          <span className={styles.cardTitle}>{x.kind === "table" ? t("table", { n: name }) : t("takeaway_bill", { n: formatNumber(x.bill.id, language) })}</span>
-          <span className={styles.cardMeta}>
-            {closed ? <><Icon icon={Wrench} size={14} />{t("state.closed")}</>
-              : bill ? <><Icon icon={Clock} size={14} />{t("minutes", { n: formatNumber(s.minutesOpen(bill), language) })}</>
-              : <><Icon icon={Armchair} size={14} />{t("state.free")}</>}
-          </span>
-          {bill && <span className={`numeric ${styles.total}`}>{money(bill.finalTotal)}</span>}
-        </span>
-      </button>
-      {x.kind === "table" && (
-        <button type="button" className={styles.edit} aria-label={t("table.edit")} title={t("table.edit")} data-help="table-edit"
-          onClick={(e) => s.openTable(x.place, e.currentTarget.getBoundingClientRect())}><Icon icon={Pencil} size={16} /></button>
-      )}
+    <div className={touch ? styles.actionsTouch : styles.actions}>
+      <Button touch={touch} className={touch ? undefined : styles.small} data-help="table-add"
+        onClick={(e) => s.openTable(null, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("table.add")}</Button>
+      <Button variant="primary" touch={touch} className={touch ? styles.grow : styles.small} data-help="takeaway" loading={s.opening === "takeaway"}
+        onClick={() => void s.takeaway()}><Icon icon={ShoppingBag} />{t("takeaway")}</Button>
     </div>
   );
 }
 
-/** The tables and the open takeaway bills, as cards. */
-export function TileGrid({ t, language, s, touch }: P) {
+function TileCard({ t, language, s, x, phone }: Omit<P, "touch"> & { x: Tile; phone: boolean }) {
+  const money = (n: number) => (s.base ? formatMoney(n, s.base.code, s.base.decimals, language) : "");
+  const state = stateOf(x);
+  const chosen = !phone && s.selected && tileKey(s.selected) === tileKey(x);
+  const opening = s.opening === (x.kind === "table" ? x.place.id : -1);
+  return (
+    // a tap shows the table on the side (large screen, tablet); on the phone it opens its bill, as in the playground
+    <button type="button" className={[styles.tile, styles[state], chosen && styles.chosen].filter(Boolean).join(" ")} data-help="table"
+      aria-pressed={phone ? undefined : !!chosen} aria-busy={opening} disabled={phone && (state === "closed" || opening)}
+      onClick={() => (phone ? void s.tap(x) : s.select(x))}>
+      <span className={styles.number}>
+        {x.kind === "table" ? `${formatNumber(x.place.number, language)}${x.place.label ? ` ${x.place.label}` : ""}` : <Icon icon={ShoppingBag} size={18} />}
+      </span>
+      <span className={styles.state}><i className={styles.dot} />
+        {state === "closed" ? t("state.closed") : x.bill ? t("minutes", { n: formatNumber(s.minutesOpen(x.bill), language) }) : t("state.free")}
+      </span>
+      {x.kind === "takeaway" && <span className={styles.kind}>{t("takeaway")}</span>}
+      {x.bill && <span className={`numeric ${styles.money}`}>{money(x.bill.finalTotal)}</span>}
+    </button>
+  );
+}
+
+/** The tables and the open takeaway bills, as small tiles; the section's name and count over them. */
+export function TileGrid({ t, language, s, touch, phone = false }: P & { phone?: boolean }) {
   if (s.loadError) return (
     <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
       <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>
   );
-  if (s.loading) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} height={150} radius={24} />)}</div>;
+  if (s.loading) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} height={92} radius={12} />)}</div>;
   if (s.tiles.length === 0) return <div className={styles.empty}><Icon icon={Armchair} /><p>{t(s.filter === "all" ? "empty.all" : `empty.${s.filter}`)}</p></div>;
   return (
-    <div className={styles.grid}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        {s.tiles.map((x, i) => (
-          <ListRow key={x.kind === "table" ? `p${x.place.id}` : `b${x.bill.id}`} index={i}><TileCard t={t} language={language} s={s} x={x} /></ListRow>
-        ))}
-      </AnimatePresence>
+    <>
+      <div className={styles.area}>{t("tables_count", { n: formatNumber(s.tiles.length, language) })}</div>
+      <div className={styles.grid}>
+        <AnimatePresence mode="popLayout" initial={false}>
+          {s.tiles.map((x, i) => (
+            <ListRow key={tileKey(x)} index={i}><TileCard t={t} language={language} s={s} x={x} phone={phone} /></ListRow>
+          ))}
+        </AnimatePresence>
+      </div>
+    </>
+  );
+}
+
+/** The colours' meaning, and what all open bills hold together (under the tiles, large screen and tablet). */
+export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
+  return (
+    <div className={styles.legend}>
+      {(["busy", "free", "closed"] as const).map((k) => <span key={k} className={`${styles.state} ${styles[k]}`}><i className={styles.dot} />{t(`legend.${k}`)}</span>)}
+      <span className={styles.legendTotal}>{t("legend.open_bills", { amount: s.base ? formatMoney(s.openBills, s.base.code, s.base.decimals, language) : "" })}</span>
     </div>
   );
 }
 
-/** Takeaway (a bill with no table) and Add table: the page's two actions. */
-export function FloorActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+/** The chosen table in the details column: its state, what its bill holds, Edit and Open bill. */
+export function TableDetail({ t, language, s, touch }: P) {
+  const x = s.selected;
+  const money = (n: number) => (s.base ? formatMoney(n, s.base.code, s.base.decimals, language) : "");
+  if (!x) return <aside className={styles.detail}><div className={styles.empty}><Icon icon={Armchair} /><p>{t("selected.none")}</p></div></aside>;
+  const state = stateOf(x);
+  const b = x.bill;
+  const opening = s.opening === (x.kind === "table" ? x.place.id : -1);
   return (
-    <div className={styles.actions}>
-      <Button touch={touch} data-help="table-add" onClick={(e) => s.openTable(null, e.currentTarget.getBoundingClientRect())}>
-        <Icon icon={Plus} />{t("table.add")}</Button>
-      <Button variant="primary" touch={touch} className={styles.grow} data-help="takeaway" loading={s.opening === "takeaway"}
-        onClick={() => void s.takeaway()}><Icon icon={ShoppingBag} />{t("takeaway")}</Button>
-    </div>
+    <aside className={styles.detail}>
+      <div className={styles.head}>
+        <span className={styles.headSub}>{state === "closed" ? t("state.closed") : b
+          ? t("open_for", { n: formatNumber(s.minutesOpen(b), language) }) : t("state.free")}</span>
+        <b className={styles.headTitle}>{nameOf(x, t, language)}</b>
+      </div>
+      <div className={styles.lines}>
+        <div className={styles.sec}>{t("now")}</div>
+        {b ? (
+          <>
+            <div className={styles.row}>{t("paid")}<span className="numeric">{money(b.paid)}</span></div>
+            <div className={styles.row}>{t("left")}<span className="numeric">{money(Math.max(0, b.finalTotal - b.paid))}</span></div>
+          </>
+        ) : <div className={styles.row}>{t(state === "closed" ? "detail.closed" : "detail.free")}</div>}
+      </div>
+      {b && <div className={styles.tot}><div className={styles.big}><span>{t("total")}</span><span className="numeric">{money(b.finalTotal)}</span></div></div>}
+      <div className={styles.acts}>
+        {x.kind === "table" && (
+          <Button touch={touch} data-help="table-edit" onClick={(e) => s.openTable(x.place, e.currentTarget.getBoundingClientRect())}>
+            <Icon icon={Pencil} />{t("table.edit")}</Button>
+        )}
+        <Button variant="primary" touch={touch} className={styles.grow} data-help="open-bill" disabled={state === "closed"} loading={opening}
+          onClick={() => void s.tap(x)}>{t("open_bill")}</Button>
+      </div>
+    </aside>
   );
 }
 
@@ -106,7 +141,7 @@ export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return (
     <Modal open={f !== null} onClose={s.closeTable} title={t(f?.place ? "table.edit" : "table.add")} icon={Armchair} context={t("title")}
       closeLabel={t("close")} origin={f?.from}
-      footer={<div className={styles.actions}>
+      footer={<div className={styles.windowActions}>
         {f?.place && <Button variant="quietDanger" touch={touch} data-help="table-remove" disabled={s.busy} onClick={() => void s.saveTable(true)}>
           <Icon icon={Trash2} />{t("remove")}</Button>}
         <Button variant="primary" touch={touch} className={styles.grow} loading={s.busy} data-help="table-save" onClick={() => void s.saveTable()}>
