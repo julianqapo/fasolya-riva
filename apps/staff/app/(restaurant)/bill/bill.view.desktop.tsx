@@ -6,7 +6,7 @@ import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { billHelp } from "./bill.help.ts";
-import { BillColumn, BillHead, BillTools, DishGrid, SectionChips, billTitle } from "./bill.sections.tsx";
+import { BillBack, BillColumn, BillHead, BillSearch, DishGrid, SectionChips, billTitle } from "./bill.sections.tsx";
 import { BillWindows } from "./bill.view.windows.tsx";
 import type { ViewProps } from "./bill.view.shared.ts";
 import styles from "./bill.module.css";
@@ -14,7 +14,7 @@ import styles from "./bill.module.css";
 export function BillDesktop({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/floor/")} title={t("menu_title", { name: billTitle(t, language, s) })} subtitle={t("menu_subtitle")} t={t}
-      headerActions={<HelpButton help={billHelp} t={t} rtl={rtl} />} band={<BillTools t={t} rtl={rtl} s={s} />}>
+      headerActions={<HelpButton help={billHelp} t={t} rtl={rtl} />} back={<BillBack t={t} rtl={rtl} s={s} compact />} bandEnd band={<BillSearch t={t} s={s} />}>
       <div className={styles.page}>
         <section className={styles.main}>
           <SectionChips t={t} language={language} s={s} />

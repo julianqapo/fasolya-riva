@@ -12,7 +12,7 @@ import type { ViewProps } from "./kitchen.view.shared.ts";
 export function KitchenDesktop({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/kitchen/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={kitchenHelp} t={t} rtl={rtl} />} band={<FilterStrip t={t} language={language} s={s} />}>
+      headerActions={<HelpButton help={kitchenHelp} t={t} rtl={rtl} />} bandEnd band={<FilterStrip t={t} language={language} s={s} />}>
       <div className={styles.page}>
         <div className={styles.scroll}><Tickets t={t} language={language} s={s} touch={false} /></div>
         <Legend t={t} language={language} s={s} />

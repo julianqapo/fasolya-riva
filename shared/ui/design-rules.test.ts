@@ -80,7 +80,9 @@ for (const file of wordFiles) {
 test("the help button sits at the end of the shell's top bar, outside the sliding page", () => {
   const shell = readFileSync("shared/ui/components/AppShell.tsx", "utf8");
   const bar = shell.slice(shell.indexOf("<header className={styles.topBar}>"), shell.indexOf("</header>", shell.indexOf("<header className={styles.topBar}>")));
-  assert.match(bar, /<span className=\{styles\.spacer\} \/>\s*\{headerActions\}\s*$/, "the top bar must end with {headerActions}");
+  // the page's tools may sit at the end, just before the "?" (bandEnd: Floor, Kitchen and Bill as designed); the "?" stays last
+  assert.match(bar, /<span className=\{styles\.spacer\} \/>\s*(\{band && bandEnd && <div className=\{styles\.tools\}>\{band\}<\/div>\}\s*)?\{headerActions\}\s*$/,
+    "the top bar must end with {headerActions}");
   const help = readFileSync("shared/ui/components/HelpButton.tsx", "utf8");
   assert.doesNotMatch(help, /createPortal|position:\s*fixed/, "the ? is drawn in place, not floated");
   assert.doesNotMatch(readFileSync("shared/ui/components/Help.module.css", "utf8"), /position:\s*fixed/, "the ? never floats over the page");

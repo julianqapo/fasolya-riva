@@ -4,7 +4,7 @@
   "tables": "ܦܬܘ̈ܪܐ",
   "filter.label": "ܚܘܐ",
   "filter.all": "ܟܠ",
-  "filter.busy": "ܡܠܝܐ",
+  "filter.busy": "ܦܬܝܚܐ",
   "filter.free": "ܣܦܝܩܐ",
   "table": "ܦܬܘܪܐ {n}",
   "takeaway_bill": "ܠܡܫܩܠ {n}",
@@ -69,7 +69,6 @@
   "legend.closed": "ܐܚܝܕܐ",
   "legend.open_bills": "ܚܘܫ̈ܒܢܐ ܦܬܝܚ̈ܐ: {amount}",
   "selected.none": "ܕܘܫ ܥܠ ܦܬܘܪܐ ܕܬܚܙܝܘܗܝ ܗܪܟܐ.",
-  "open_for": "ܦܬܝܚܐ {n} ܩܛܝܢ̈ܬܐ",
   "paid": "ܦܪܝܥܐ",
   "left": "ܦܫܝܫܐ ܠܡܦܪܥ",
   "total": "ܟܠܗ",
@@ -78,5 +77,14 @@
   "detail.closed": "ܐܚܝܕܐ: ܦܬܘܚ ܠܗ ܩܕܡܝܬ ܒܫܘܚܠܦ ܦܬܘܪܐ.",
   "open_bill": "ܦܬܘܚ ܚܘܫܒܢܐ",
   "help.open.summary": "ܦܬܚ ܚܘܫܒܢܐ ܕܦܬܘܪܐ، ܐܘ ܚܕܬܐ ܐܢ ܣܦܝܩܐ ܗܝ.",
-  "help.open.step.1": "ܓܒܝ ܦܬܘܪܐ ܩܕܡܝܬ، ܘܕܘܫ ܥܠܘܗܝ."
+  "help.open.step.1": "ܓܒܝ ܦܬܘܪܐ ܩܕܡܝܬ، ܘܕܘܫ ܥܠܘܗܝ.",
+  "hours": "{h} ܫ {m}",
+  "search": "ܒܨܝ ܦܬܘܪܐ",
+  "opened": "ܐܬܦܬܚ",
+  "waiter": "ܡܫܡܫܢܐ",
+  "items": "ܡܢܘ̈ܬܐ",
+  "kitchen": "ܒܝܬ ܒܘܫܠܐ",
+  "cooking": "ܡܬܒܫܠ",
+  "ready": "ܡܛܝܒ",
+  "owner": "ܡܪܐ"
 }

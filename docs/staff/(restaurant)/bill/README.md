@@ -13,7 +13,8 @@ kitchen, what was paid, what is left, and closing it.
 - The id is read in the browser (the staff app is plain files: no path part per bill, CLAUDE.md section 2).
 
 ## What staff see and do (as designed in `parked/apple-design/`, owner 2026-11-27)
-- **Top bar:** "Table 5 · Menu", Back to the Floor, and a search over the dishes; under it the sections as chips.
+- **Top bar:** as designed: a Back chevron to the Floor before "Table 5 · Menu", and the dish search at the end beside
+  the `?` (the phone: "← Floor" with its word); under it the sections as chips. The bill's heading: "Open since 19:42".
 - **The menu:** the dishes as small white cards (a photo area, the name, the price). A tap puts one under **Not sent
   yet** in the bill beside it (CLAUDE.md section 6, rule 16's one exception: a waiter taps dish after dish, and a window
   per dish would hide the bill they are building). Prices come from the menu: the page never sends a price (MINIMUM

@@ -10,7 +10,8 @@ What it is for: the cooks' screen. Every dish still to cook, one ticket per tabl
 
 ## What the cooks see and do
 As designed in `parked/apple-design/` (owner, 2026-11-27).
-- **Top bar:** All, Tables and Takeaway as a segmented switch with how many tickets wait.
+- **Top bar:** at its end, beside the `?`, as designed: All, Tables and Takeaway as a segmented switch with how many
+  tickets wait.
 - **Tickets:** white cards on the page's grey, oldest first: the table (or "Takeaway 12") and how long it has waited on
   top, then its dishes, each a row with a round tick, how many and the waiter's note under the name. A ticket waiting 15
   minutes or more has its top tinted orange (`LATE_MINUTES`).

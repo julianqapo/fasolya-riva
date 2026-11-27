@@ -103,7 +103,9 @@ export function mockBills({ delayMs = 300, now = () => Date.now() }: { delayMs?:
       const b = findBill(id);
       const t = totals(b);
       const p = placeOf(b.idPlace);
-      return { id: b.id, place: p ? strip(p) : null, orderType: b.orderType, isClosed: b.closed, ...t, discount: b.discount,
+      // the pretend dishes are all put on by the pretend waiter Sara
+      return { id: b.id, place: p ? strip(p) : null, orderType: b.orderType, isClosed: b.closed, openedAt: b.createdAt,
+        waiter: b.lines.length ? { name: "Sara", isOwner: false } : null, ...t, discount: b.discount,
         lines: b.lines.filter((l) => !l.removed).map(({ removed: _r, ...l }) => ({ ...l })),
         money: b.money.map(({ idCurrency, ...m }) => ({ ...m, currency: idCurrency === USD.id ? USD : IQD, cancelled: reversed.has(m.id) })),
         currencies: [IQD, USD], base: IQD };

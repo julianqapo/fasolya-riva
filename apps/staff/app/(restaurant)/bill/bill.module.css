@@ -1,13 +1,18 @@
 /* apps/staff/app/(restaurant)/bill/bill.module.css — the Bill page, as designed in parked/apple-design/ (owner, 2026-11-27):
    the menu in the middle (chips and dish cards on the page's grey), the bill in a white column on the right (sections,
    rows split by hairlines, the totals, two buttons), and on the phone a floating bar. Tokens only, logical properties only. */
-.tools { display: flex; align-items: center; gap: 8px; }
 .backButton { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding-inline: 6px 10px; border: 0; border-radius: 8px;
   background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 @media (hover: hover) { .backButton:hover { background: var(--bg-canvas); } }
 .backButton:active { transform: scale(0.96); }
-.backButton:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* the large screen's and tablet's Back: a grey chevron before the title, as designed */
+.backIcon { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text-secondary); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+@media (hover: hover) { .backIcon:hover { background: var(--bg-canvas); color: var(--text-primary); } }
+.backIcon:active { transform: scale(0.94); }
+.backIcon:focus-visible, .backButton:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .search { width: 220px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 7px; background: var(--bg-canvas);
   color: var(--text-muted); }
 .searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
@@ -143,3 +148,5 @@
 .exact:active { transform: scale(0.96); }
 .exact:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .titleButton { min-height: 40px; }
+/* under "In the kitchen" when the bill has nothing yet: in line with the section titles */
+.emptyLine { margin: 0; padding: 2px 16px 12px; font-size: 13px; color: var(--text-secondary); }

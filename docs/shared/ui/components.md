@@ -28,7 +28,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   menu (the business's initials in an orange square and its name; each page's icon in a small square, the chosen page
   tinted orange; the user card at the bottom), and the page: a slim top bar (the collapse button, the title, what the
   page is for, the page's `band` of tools such as a `TileStrip`, the help button last), then the page's parts edge to
-  edge. With more pages than room, only the page list scrolls inside the menu (the open page brought into view), so the
+  edge. `bandEnd` puts the tools at the top bar's end beside the `?` (Floor, Kitchen, Bill, as designed in
+  `parked/apple-design/`); `back` puts a Back button before the title (the Bill). With more pages than room, only the page list scrolls inside the menu (the open page brought into view), so the
   brand and the user card stay in view. Tablet: the same; in portrait an 84px rail with each page's name under its icon.
   Phone: a row with the initials and the help button, the large title and its line, the page's tools, the page, its
   main actions in a floating bar, and a frosted tab bar (the first four pages and More: the rest, the look and Log out)

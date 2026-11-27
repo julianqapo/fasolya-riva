@@ -28,8 +28,11 @@ export type BillMoney = { id: number; type: string; method: PaymentMethod | null
 
 export type Discount = { type: "amount" | "percent"; value: number };
 
+/** `openedAt` when the bill was opened; `waiter` who put its first dish on it (a staff login's name, or the owner), null
+ *  while it has none (the Floor's details column, as designed in parked/apple-design/). */
 export type BillDetail = {
-  id: number; place: Place | null; orderType: OrderType; isClosed: boolean;
+  id: number; place: Place | null; orderType: OrderType; isClosed: boolean; openedAt: Date;
+  waiter: { name: string | null; isOwner: boolean } | null;
   total: number; finalTotal: number; paid: number;     // base currency: before and after the discount, and paid so far
   discount: Discount | null; lines: BillLine[]; money: BillMoney[]; currencies: Currency[]; base: Currency;
 };

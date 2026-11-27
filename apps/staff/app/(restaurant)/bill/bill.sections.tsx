@@ -4,13 +4,13 @@
 // the totals, Pay and Send to kitchen or Close bill) on the right, or on the phone a floating bar that opens it as a sheet.
 // Other changes open a window (bill.windows.tsx). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Ban, ChefHat, Lock, Package, Search, Send, TriangleAlert, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, ChefHat, ChevronLeft, ChevronRight, Lock, Package, Search, Send, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { AnimatedNumber } from "@fasolya/ui/components/AnimatedNumber";
-import { formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { formatMoney, formatNumber, type Language, formatDateTime } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { BillMoney, Currency } from "@fasolya/services/bills";
 import type { BillState } from "./bill.logic.ts";
@@ -32,18 +32,21 @@ export function billTitle(t: T, language: Language, s: BillState) {
   return t("takeaway_bill", { n: formatNumber(b.id, language) });
 }
 
-/** In the top bar: Back to the floor, then the dish search (large screen, tablet). */
-export function BillTools({ t, rtl, s, search = true }: Pick<P, "t" | "rtl" | "s"> & { search?: boolean }) {
+/** Back to the floor: a chevron before the title on a large screen and a tablet, as designed; on the phone, with its word. */
+export function BillBack({ t, rtl, s, compact = false }: Pick<P, "t" | "rtl" | "s"> & { compact?: boolean }) {
   return (
-    <div className={styles.tools}>
-      <button type="button" className={styles.backButton} data-help="back" onClick={s.back}>
-        <Icon icon={rtl ? ArrowRight : ArrowLeft} size={16} />{t("floor")}</button>
-      {search && (
-        <label className={styles.search}><Icon icon={Search} size={15} />
-          <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.search}
-            onChange={(e) => s.setSearch(e.target.value)} /></label>
-      )}
-    </div>
+    <button type="button" className={compact ? styles.backIcon : styles.backButton} data-help="back" onClick={s.back}
+      aria-label={t("to_floor")} title={t("to_floor")}>
+      <Icon icon={compact ? (rtl ? ChevronRight : ChevronLeft) : (rtl ? ArrowRight : ArrowLeft)} size={16} />{!compact && t("floor")}</button>
+  );
+}
+
+/** The dish search, at the end of the top bar beside the "?" (large screen, tablet), as designed. */
+export function BillSearch({ t, s }: Pick<P, "t" | "s">) {
+  return (
+    <label className={styles.search}><Icon icon={Search} size={15} />
+      <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.search}
+        onChange={(e) => s.setSearch(e.target.value)} /></label>
   );
 }
 
@@ -118,7 +121,7 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
         </AnimatePresence>
         <div className={styles.sec}>{t("in_kitchen")}</div>
         {!b && [0, 1, 2].map((i) => <div key={i} className={styles.row}><Skeleton height={20} radius={6} /></div>)}
-        {b && b.lines.length === 0 && <p className={styles.hint}>{t("empty.items")}</p>}
+        {b && b.lines.length === 0 && <p className={styles.emptyLine}>{t("empty.items")}</p>}
         <AnimatePresence mode="popLayout" initial={false}>
           {b?.lines.map((l, i) => (
             <ListRow key={l.id} index={i}>
@@ -177,7 +180,8 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
 export function BillHead({ t, language, s }: Omit<P, "touch" | "rtl">) {
   return (
     <div className={styles.head}>
-      <span className={styles.headSub}>{s.bill?.isClosed ? t("closed") : t("subtitle")}</span>
+      <span className={styles.headSub}>{s.bill?.isClosed ? t("closed") : s.bill ? t("open_since", { time: formatDateTime(s.bill.openedAt, language,
+        Intl.DateTimeFormat().resolvedOptions().timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) }) : t("subtitle")}</span>
       <b className={styles.headTitle}>{t("bill_of", { name: billTitle(t, language, s) })}</b>
     </div>
   );

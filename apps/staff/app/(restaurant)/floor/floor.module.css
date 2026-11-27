@@ -64,3 +64,13 @@
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
+/* the details column's kitchen: "Cooking" or "Ready" beside the dishes, as the Bill marks them */
+.badge { flex: none; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.cooking { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
+.ready { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+.row > .dishes { flex: 1; min-width: 0; color: var(--text-primary); overflow-wrap: anywhere; }
+.tot > div:not(.big) { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 12px; color: var(--text-secondary); }
+/* the search in the top bar: Apple's grey field */
+.search { width: 160px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 7px;
+  background: var(--bg-canvas); color: var(--text-muted); }
+.searchInput { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }

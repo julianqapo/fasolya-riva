@@ -8,6 +8,7 @@ import type { OrderType } from "../online-orders.ts";
 import type { LocalText } from "../text.ts";
 import { caller } from "./rpc.ts";
 
+type StaffName = { username: string | null; is_admin: boolean };
 type PlaceRow = { id: number; number: number; characters: string | null; status: string };
 type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
 type BillRow = { id: number; id_place: number | null; order_type: OrderType; total: number | string; final_total: number | string;
@@ -53,8 +54,8 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
           .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, place:place!reservation_place_fkey(id, number, characters, status)")
           .eq("id", id).single()),
         rows<{ id: number; id_product: number; quantity: number | string; price_sell: number | string; note: string | null; is_done: boolean;
-          created_at: string; product: { name: LocalText } | { name: LocalText }[] | null }[]>(client.from("reservation_order")
-          .select("id, id_product, quantity, price_sell, note, is_done, created_at, product:product!reservation_order_product_fkey(name)")
+          created_at: string; product: { name: LocalText } | { name: LocalText }[] | null; staff: StaffName | StaffName[] | null }[]>(client.from("reservation_order")
+          .select("id, id_product, quantity, price_sell, note, is_done, created_at, product:product!reservation_order_product_fkey(name), staff:staff!reservation_order_staff_fkey(username, is_admin)")
           .eq("id_reservation", id).is("parent_order_id", null).eq("is_deleted", false).order("id")),
         rows<{ id: number; type: string; payment_method: string | null; amount: number | string; id_currency: number; is_change: boolean;
           id_reversed_transaction: number | null; created_at: string }[]>(client.from("reservation_transaction")
@@ -67,7 +68,8 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
       const reversed = new Set(money.map((m) => m.id_reversed_transaction).filter((x): x is number => x !== null));
       const p = one(bill.place);
       return {
-        id: bill.id, place: p ? place(p) : null, orderType: bill.order_type, isClosed: bill.is_discharged,
+        id: bill.id, place: p ? place(p) : null, orderType: bill.order_type, isClosed: bill.is_discharged, openedAt: new Date(bill.created_at),
+        waiter: ((w) => (w ? { name: w.username, isOwner: w.is_admin } : null))(lines.length ? one(lines[0].staff) : null),
         total: Number(bill.total), finalTotal: Number(bill.final_total), paid: Number(bill.paid),
         discount: discount ? { type: discount.type, value: Number(discount.value) } : null,
         lines: lines.map((l) => ({ id: l.id, idProduct: l.id_product, name: one(l.product)?.name ?? {}, quantity: Number(l.quantity),

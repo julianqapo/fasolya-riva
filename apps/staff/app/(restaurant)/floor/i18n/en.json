@@ -4,7 +4,7 @@
   "tables": "Tables",
   "filter.label": "Show",
   "filter.all": "All",
-  "filter.busy": "Busy",
+  "filter.busy": "Open",
   "filter.free": "Free",
   "table": "Table {n}",
   "takeaway_bill": "Takeaway {n}",
@@ -69,7 +69,6 @@
   "legend.closed": "Closed",
   "legend.open_bills": "Open bills: {amount}",
   "selected.none": "Tap a table to see it here.",
-  "open_for": "Open for {n} min",
   "paid": "Paid",
   "left": "Left to pay",
   "total": "Total",
@@ -78,5 +77,14 @@
   "detail.closed": "Closed: open it in Edit table first.",
   "open_bill": "Open bill",
   "help.open.summary": "Opens the table's bill, or a new one if it is free.",
-  "help.open.step.1": "Choose the table first, then tap it."
+  "help.open.step.1": "Choose the table first, then tap it.",
+  "hours": "{h} h {m}",
+  "search": "Search tables",
+  "opened": "Opened",
+  "waiter": "Waiter",
+  "items": "Items",
+  "kitchen": "Kitchen",
+  "cooking": "Cooking",
+  "ready": "Ready",
+  "owner": "Owner"
 }

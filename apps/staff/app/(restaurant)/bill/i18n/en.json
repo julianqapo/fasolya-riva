@@ -214,5 +214,7 @@
   "help.sheet.title": "The bill (phone)",
   "help.sheet.summary": "Opens the whole bill: what is sent, the money and the totals.",
   "help.sheet.step.1": "Tap the bar at the bottom.",
-  "to_bill": "Bill"
+  "to_bill": "Bill",
+  "to_floor": "Back to the floor",
+  "open_since": "Open since {time}"
 }

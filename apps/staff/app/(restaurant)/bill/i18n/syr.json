@@ -214,5 +214,7 @@
   "help.sheet.title": "ܚܘܫܒܢܐ (ܬܠܝܦܘܢ)",
   "help.sheet.summary": "ܦܬܚ ܚܘܫܒܢܐ ܟܠܗ: ܡܐ ܕܫܕܝܪ، ܟܣܦܐ ܘܟܠܗ.",
   "help.sheet.step.1": "ܕܘܫ ܥܠ ܣܛܪܐ ܒܬܚܬ.",
-  "to_bill": "ܚܘܫܒܢܐ"
+  "to_bill": "ܚܘܫܒܢܐ",
+  "to_floor": "ܗܦܘܟ ܠܐܣܛܘܢܐ",
+  "open_since": "ܦܬܝܚܐ ܡܢ {time}"
 }

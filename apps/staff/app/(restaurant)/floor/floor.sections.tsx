@@ -4,7 +4,7 @@
 // table in the details column (what its bill holds, Edit and Open bill), and the table window (ADD AND CHANGE IN A
 // WINDOW). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { Armchair, Pencil, Plus, ShoppingBag, Trash2, TriangleAlert } from "lucide-react";
+import { Armchair, Pencil, Plus, Search, ShoppingBag, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -14,7 +14,8 @@ import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import { formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { pickText } from "@fasolya/services/text";
 import { errorKey, tileKey, type FloorState, type Tile } from "./floor.logic.ts";
 import styles from "./floor.module.css";
 
@@ -26,7 +27,20 @@ const nameOf = (x: Tile, t: T, language: Language) => (x.kind === "table"
   ? t("table", { n: `${formatNumber(x.place.number, language)}${x.place.label ? ` ${x.place.label}` : ""}` })
   : t("takeaway_bill", { n: formatNumber(x.bill.id, language) }));
 
-/** All, busy and free in the top bar, each with its count. */
+/** How long a bill is open, as the playground writes it: "38 min", "1 h 10". */
+export const openFor = (min: number, t: T, language: Language) => (min < 60 ? t("minutes", { n: formatNumber(min, language) })
+  : t("hours", { h: formatNumber(Math.floor(min / 60), language), m: formatNumber(min % 60, language) }));
+
+/** The search in the top bar: a table by its number or label, a takeaway by its number. */
+export function SearchField({ t, s }: Pick<P, "t" | "s">) {
+  return (
+    <label className={styles.search}><Icon icon={Search} size={15} />
+      <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.search}
+        onChange={(e) => s.setSearch(e.target.value)} /></label>
+  );
+}
+
+/** All, open and free in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   const tiles = (["all", "busy", "free"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
   return <TileStrip label={t("filter.label")} data-help="floor-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;
@@ -58,7 +72,7 @@ function TileCard({ t, language, s, x, phone }: Omit<P, "touch"> & { x: Tile; ph
         {x.kind === "table" ? `${formatNumber(x.place.number, language)}${x.place.label ? ` ${x.place.label}` : ""}` : <Icon icon={ShoppingBag} size={18} />}
       </span>
       <span className={styles.state}><i className={styles.dot} />
-        {state === "closed" ? t("state.closed") : x.bill ? t("minutes", { n: formatNumber(s.minutesOpen(x.bill), language) }) : t("state.free")}
+        {state === "closed" ? t("state.closed") : x.bill ? openFor(s.minutesOpen(x.bill), t, language) : t("state.free")}
       </span>
       {x.kind === "takeaway" && <span className={styles.kind}>{t("takeaway")}</span>}
       {x.bill && <span className={`numeric ${styles.money}`}>{money(x.bill.finalTotal)}</span>}
@@ -98,31 +112,49 @@ export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   );
 }
 
-/** The chosen table in the details column: its state, what its bill holds, Edit and Open bill. */
+/** The chosen table in the details column, as designed: who serves it and its name; now (opened when and how long, the
+ *  waiter, how many items, what is paid); the kitchen (what is cooking, what is ready); the total; Edit and Open bill. */
 export function TableDetail({ t, language, s, touch }: P) {
   const x = s.selected;
   const money = (n: number) => (s.base ? formatMoney(n, s.base.code, s.base.decimals, language) : "");
   if (!x) return <aside className={styles.detail}><div className={styles.empty}><Icon icon={Armchair} /><p>{t("selected.none")}</p></div></aside>;
   const state = stateOf(x);
   const b = x.bill;
+  const d = s.detail;
   const opening = s.opening === (x.kind === "table" ? x.place.id : -1);
+  const waiter = d?.waiter ? (d.waiter.name ?? t("owner")) : null;
+  const items = d ? d.lines.reduce((n, l) => n + l.quantity, 0) : 0;
+  // shortcut: the opening time in the device's time zone (the session does not carry the business's yet); upgrade when it does
+  const at = (date: Date) => formatDateTime(date, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const dishes = (done: boolean) => (d?.lines ?? []).filter((l) => l.isDone === done)
+    .map((l) => `${pickText(l.name, language)}${l.quantity > 1 ? ` ×${formatNumber(l.quantity, language)}` : ""}`).join(", ");
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
-        <span className={styles.headSub}>{state === "closed" ? t("state.closed") : b
-          ? t("open_for", { n: formatNumber(s.minutesOpen(b), language) }) : t("state.free")}</span>
+        <span className={styles.headSub}>{state === "closed" ? t("state.closed") : b ? (waiter ?? t(x.kind === "takeaway" ? "takeaway" : "filter.busy")) : t("state.free")}</span>
         <b className={styles.headTitle}>{nameOf(x, t, language)}</b>
       </div>
       <div className={styles.lines}>
         <div className={styles.sec}>{t("now")}</div>
         {b ? (
           <>
-            <div className={styles.row}>{t("paid")}<span className="numeric">{money(b.paid)}</span></div>
-            <div className={styles.row}>{t("left")}<span className="numeric">{money(Math.max(0, b.finalTotal - b.paid))}</span></div>
+            <div className={styles.row}>{t("opened")}<span className="numeric">{`${at(b.createdAt)} · ${openFor(s.minutesOpen(b), t, language)}`}</span></div>
+            {waiter && <div className={styles.row}>{t("waiter")}<span>{waiter}</span></div>}
+            <div className={styles.row}>{t("items")}<span className="numeric">{d ? formatNumber(items, language) : "…"}</span></div>
+            {b.paid > 0 && <div className={styles.row}>{t("paid")}<span className="numeric">{money(b.paid)}</span></div>}
           </>
         ) : <div className={styles.row}>{t(state === "closed" ? "detail.closed" : "detail.free")}</div>}
+        {d && d.lines.length > 0 && (
+          <>
+            <div className={styles.sec}>{t("kitchen")}</div>
+            {dishes(false) && <div className={styles.row}><span className={`${styles.badge} ${styles.cooking}`}>{t("cooking")}</span><span className={styles.dishes}>{dishes(false)}</span></div>}
+            {dishes(true) && <div className={styles.row}><span className={`${styles.badge} ${styles.ready}`}>{t("ready")}</span><span className={styles.dishes}>{dishes(true)}</span></div>}
+          </>
+        )}
       </div>
-      {b && <div className={styles.tot}><div className={styles.big}><span>{t("total")}</span><span className="numeric">{money(b.finalTotal)}</span></div></div>}
+      {b && <div className={styles.tot}>
+        {b.paid > 0 && <div><span>{t("left")}</span><span className="numeric">{money(Math.max(0, b.finalTotal - b.paid))}</span></div>}
+        <div className={styles.big}><span>{t("total")}</span><span className="numeric">{money(b.finalTotal)}</span></div></div>}
       <div className={styles.acts}>
         {x.kind === "table" && (
           <Button touch={touch} data-help="table-edit" onClick={(e) => s.openTable(x.place, e.currentTarget.getBoundingClientRect())}>

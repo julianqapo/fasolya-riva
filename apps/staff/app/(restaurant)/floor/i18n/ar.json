@@ -4,7 +4,7 @@
   "tables": "الطاولات",
   "filter.label": "اعرض",
   "filter.all": "الكل",
-  "filter.busy": "مشغولة",
+  "filter.busy": "مفتوحة",
   "filter.free": "فارغة",
   "table": "طاولة {n}",
   "takeaway_bill": "سفري {n}",
@@ -69,7 +69,6 @@
   "legend.closed": "مغلقة",
   "legend.open_bills": "الفواتير المفتوحة: {amount}",
   "selected.none": "اضغط طاولة لتراها هنا.",
-  "open_for": "مفتوحة منذ {n} د",
   "paid": "المدفوع",
   "left": "المتبقي للدفع",
   "total": "المجموع",
@@ -78,5 +77,14 @@
   "detail.closed": "مغلقة: افتحها أولاً من تعديل الطاولة.",
   "open_bill": "افتح الفاتورة",
   "help.open.summary": "يفتح فاتورة الطاولة، أو فاتورة جديدة إن كانت فارغة.",
-  "help.open.step.1": "اختر الطاولة أولاً، ثم اضغطه."
+  "help.open.step.1": "اختر الطاولة أولاً، ثم اضغطه.",
+  "hours": "{h} س {m}",
+  "search": "ابحث عن طاولة",
+  "opened": "فُتحت",
+  "waiter": "النادل",
+  "items": "الأصناف",
+  "kitchen": "المطبخ",
+  "cooking": "قيد الطهي",
+  "ready": "جاهز",
+  "owner": "المالك"
 }

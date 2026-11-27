@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import type { FloorData, OpenBill, Place } from "@fasolya/services/bills";
+import type { BillDetail, FloorData, OpenBill, Place } from "@fasolya/services/bills";
 import { useToast } from "@fasolya/ui/components/Toast";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -35,6 +35,9 @@ export function useFloor(t: T) {
   const [problem, setProblem] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [chosen, setChosen] = useState<string | null>(null);   // the tile in the details column (large screen, tablet)
+  const [search, setSearch] = useState("");   // a table's number or label
+  // the chosen table's bill as the details column shows it (opened, waiter, items, cooking and ready), as designed
+  const [detail, setDetail] = useState<BillDetail | null>(null);
   // REQUEST KEY RULE: one key per tap, kept in memory; "Try again" reuses it
   const keys = useRef(new Map<string, string>());
   const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = crypto.randomUUID(); keys.current.set(what, k); } return k; };
@@ -53,11 +56,13 @@ export function useFloor(t: T) {
     const billOf = (id: number) => data.bills.find((b) => b.idPlace === id) ?? null;
     const tables: Tile[] = data.places.map((p) => ({ kind: "table", place: p, bill: billOf(p.id) }));
     const takeaway: Tile[] = data.bills.filter((b) => b.idPlace === null).map((b) => ({ kind: "takeaway", bill: b }));
-    const all = [...tables, ...takeaway];
+    const q = search.trim();
+    const all = [...tables, ...takeaway].filter((x) => !q || (x.kind === "table"
+      ? `${x.place.number}${x.place.label ?? ""}`.toLowerCase().includes(q.toLowerCase()) : String(x.bill.id).includes(q)));
     if (filter === "busy") return all.filter((x) => x.bill);
     if (filter === "free") return all.filter((x) => x.kind === "table" && !x.bill && x.place.available);
     return all;
-  }, [data, filter]);
+  }, [data, filter, search]);
   const counts = useMemo(() => {
     const busy = data?.bills.length ?? 0;
     const free = data ? data.places.filter((p) => p.available && !data.bills.some((b) => b.idPlace === p.id)).length : 0;
@@ -66,6 +71,14 @@ export function useFloor(t: T) {
   const minutesOpen = (b: OpenBill) => Math.max(0, Math.floor((now - b.createdAt.getTime()) / 60_000));
   // the chosen tile; until one is tapped (or when it leaves the filter), the first busy one, else the first
   const selected = useMemo(() => tiles.find((x) => tileKey(x) === chosen) ?? tiles.find((x) => x.bill) ?? tiles[0] ?? null, [tiles, chosen]);
+  // its bill's details, again whenever the floor changes (a dish sent or marked ready on another tablet)
+  const detailFor = selected?.bill?.id ?? null;
+  useEffect(() => {
+    if (detailFor === null) { setDetail(null); return; }
+    let live = true;
+    withTimeout(db.bills.bill(detailFor)).then((d) => { if (live) setDetail(d); }, () => { if (live) setDetail(null); });
+    return () => { live = false; };
+  }, [db, detailFor, data]);
   const openBills = useMemo(() => (data?.bills ?? []).reduce((a, b) => a + b.finalTotal, 0), [data]);
 
   const goToBill = useCallback((id: number) => router.push(`/bill/?id=${id}`), [router]);
@@ -124,7 +137,7 @@ export function useFloor(t: T) {
 
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
-    tiles, counts, filter, setFilter, minutesOpen, tap, takeaway, opening, selected, select: (x: Tile) => setChosen(tileKey(x)), openBills,
+    tiles, counts, filter, setFilter, search, setSearch, detail: detail && detail.id === detailFor ? detail : null, minutesOpen, tap, takeaway, opening, selected, select: (x: Tile) => setChosen(tileKey(x)), openBills,
     form, openTable, setField, saveTable, closeTable: () => setForm(null), busy, problem,
   };
 }

@@ -47,6 +47,10 @@ type Props = {
   t: (key: string) => string;
   headerActions?: ReactNode;  // the HelpButton: always the last thing in the top bar (CLAUDE.md section 7)
   band?: ReactNode;           // the page's own tools in the top bar: a filter (segmented switch), sections, search
+  bandEnd?: boolean;          // the tools sit at the top bar's end, beside the "?", as the playground's Floor, Kitchen and
+                              // Bill have them (parked/apple-design/); otherwise right after the title
+  back?: ReactNode;           // a Back button before the title on a large screen and a tablet (the Bill, opened from the
+                              // Floor, as designed); the phone has its own Back above the large title
   phoneActions?: ReactNode;   // the page's main actions, in the floating bar above the tab bar on phones
   width?: "reading" | "full"; // reading pages center at 896px; working pages use the full width
   focus?: boolean;            // a tablet hides the side menu so the work gets the whole width (the Kitchen, as in the
@@ -59,7 +63,7 @@ const portraitStore = {
   get: () => window.innerHeight > window.innerWidth,
 };
 
-export function AppShell({ businessName, businessDetail, nav, title, subtitle, t, headerActions, band, phoneActions, width = "full", focus = false, account, children }: Props) {
+export function AppShell({ businessName, businessDetail, nav, title, subtitle, t, headerActions, band, bandEnd = false, back, phoneActions, width = "full", focus = false, account, children }: Props) {
   const layout = useLayoutClass();
   const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
   const [menuOpen, setMenuOpen] = useState(false);   // the phone's More, or the rail's menu
@@ -215,12 +219,14 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
               aria-label={t(rail ? "expand_sidebar" : "collapse_sidebar")} title={t(rail ? "expand_sidebar" : "collapse_sidebar")}
               onClick={() => storeSidebar(rail ? "open" : "closed")}><Icon icon={Toggle} /></button>
           )}
+          {back}
           <div className={styles.heading}>
             <h1 className={styles.title}>{title}</h1>
             <p className={styles.subtitle}>{subtitle}</p>
           </div>
-          {band && <div className={styles.tools}>{band}</div>}
+          {band && !bandEnd && <div className={styles.tools}>{band}</div>}
           <span className={styles.spacer} />
+          {band && bandEnd && <div className={styles.tools}>{band}</div>}
           {headerActions}
         </header>
         {content}

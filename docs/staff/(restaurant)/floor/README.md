@@ -11,13 +11,15 @@ restaurant's menu (the home page is the Dashboard, `business-types/restaurant.ts
 
 ## What staff see and do
 As designed in `parked/apple-design/` (owner, 2026-11-27).
-- **The top bar:** All, Busy and Free as a segmented switch with their counts (the chosen one shows only those tables),
-  then Add table and Takeaway as small buttons.
+- **The top bar:** at its end, beside the `?`, as designed: All, Open and Free as a segmented switch with their counts
+  (the chosen one shows only those tables), the search (a table's number or label, a takeaway's number), then Add table
+  and Takeaway as small buttons.
 - **The tables:** small white tiles on the page's grey under "Tables · 9": the table's number, a dot and its state (orange
-  with the minutes its bill has been open, green Free, grey Closed) and the bill's total; a takeaway bill shows a bag.
+  with how long its bill has been open, "38 min" or "1 h 10", green Free, grey Closed) and the bill's total; a takeaway bill shows a bag.
 - **Under them:** what each colour means, and all open bills together.
-- **The chosen table (large screen, tablet):** on the right: how long its bill has been open, Paid, Left to pay and the
-  Total; Edit table (its window: number, label, open or closed, Remove) and Open bill (its bill, or a new one if it is free).
+- **The chosen table (large screen, tablet):** on the right, as designed: who serves it (the waiter who put its first dish
+  on, or Owner) over its name; Now: Opened ("19:42 · 38 min"), Waiter, Items, Paid when something is paid; Kitchen: what
+  is Cooking and what is Ready; Left to pay (when something is paid) and the Total; Edit table (its window: number, label, open or closed, Remove) and Open bill (its bill, or a new one if it is free).
   Until a table is tapped, the first busy one is shown.
 - **Phone:** the tables three to a row; a tap opens the table's bill (a free one gets a new bill). Add table and Takeaway
   sit in the bar under the thumb.
