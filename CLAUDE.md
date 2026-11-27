@@ -1029,12 +1029,21 @@ One line each; the full rule with its why is below in this section (and section 
     264px) and a wide window is at most 760px (owner, 2026-11-27: "no button should be that big"). Example: "Add to
     stock" stretched across a 930px window, with 140px number keys beside it, looked like a banner; "Add expense" and
     "Cash in or out" stretched across their whole column.
+18. **TABLES: SORTED, 50 AT A TIME, COUNTED (owner, 2026-11-27):** data with many values is shown as a table (the shared
+    `Table`; cards on the phone), every column heading lined up with its values (numbers at the end). Tapping a heading
+    sorts the whole table by it, tapping again turns the order around, and the heading shows an up or down arrow; the
+    table's own order shows its arrow from the first load. 50 rows load at first, 50 more each time the person scrolls
+    to the end, and at the last row it says that everything is loaded. The person always sees how many are loaded of
+    how many there are ("50 of 312"). The database sorts and counts (sql/RULES.md: TABLE READ RULE), never the screen.
+    Why: a sorted, counted table is understood at a glance. Example: sorting only the 50 rows loaded would show the
+    dearest of those 50 as the dearest product, while a dearer one waits in the next 50.
 
 **REJECTED BEFORE — the owner has already refused each of these; never show one again:** the desktop design squeezed
 onto a phone; a login off to one side instead of centred; things floating loose with no container or dividing line;
 a page that scrolls, or a part cut off at the bottom of the screen; a narrow column with empty sides on a wide screen;
 a wall of text; a cut value or label; the `?` anywhere but the end of the top bar, or covering text; anything that appears,
-grows or switches at once; a page or window without its header; a phone screen where the button is under the fold; a button stretched across a window, or giant number keys.
+grows or switches at once; a page or window without its header; a phone screen where the button is under the fold; a button stretched across a window or a page, or giant number keys; a column heading not lined up with its values; a
+table that cannot be sorted, shows no arrow, loads everything at once or does not say how many are loaded of how many.
 
 Checked automatically on every commit (`shared/ui/design-rules.test.ts`): no raw colors or shadows in a style file, no
 `left`/`right` sides, no `transition: all`, no on-screen text longer than 140 characters outside help (rule 13), no
@@ -1232,6 +1241,11 @@ checked by hand, every time.
 - Modal animation (shared `Modal`, every modal): it starts as a tiny point of light, stretches
   into a thin line of light, then expands into the full modal, like a sci-fi movie; closing plays
   it in reverse, faster. Exact timings: `ui-instructions.txt` section 5.
+- Tables (STRICT SCREEN RULES 18): every table sorts by any column heading tapped (an up or down arrow on the sorted
+  one, shown from the first load), loads 50 rows at a time as the person scrolls, says when everything is loaded, and
+  shows how many are loaded of how many; the database sorts and counts (sql/RULES.md: TABLE READ RULE). Every future
+  table follows this, and every existing list of many values becomes such a table when its page is designed in
+  `parked/apple-design/` (owner, 2026-11-27).
 - Tables: in every table the user can reorder the columns by dragging the header (mouse and
   touch), or with "move left / move right" in the column menu (keyboard users). This is built
   once into the shared `Table`, never per page.
@@ -1488,7 +1502,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] On every size (phone included) the page fits the screen with no page scroll; each part scrolls inside itself, and
       every part that can collapse does (FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
 - [ ] Every button has a help entry; help text and all strings exist in en, ar, syr, ku.
-- [ ] Only the shared `Modal` and `Table` are used; tables keep column reordering.
+- [ ] Only the shared `Modal` and `Table` are used; tables keep column reordering, sort by every heading with its arrow,
+      load 50 at a time and say how many are loaded of how many (STRICT SCREEN RULES 18).
 - [ ] The page is in the right business-type group, and what each type sees is decided only in
       `business-types/<type>.ts`; type-specific words use type keys in all four languages.
 - [ ] Every failure shows a clear message and a way out; nothing can spin forever or lose input. Each

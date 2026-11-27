@@ -6,7 +6,7 @@
 // services.container.ts picks the real one (Supabase) or the pretend one (mock).
 import type { Currency } from "./bills.ts";
 import type { Unit } from "./menu.ts";
-import type { LocalText } from "./text.ts";
+import { pickText, type LocalText } from "./text.ts";
 
 /** A product kept in stock and how many units are left over all its batches; from the batches that still hold some:
  *  `share` what is left of what they held (0–1, the stock bar), `batches` how many, `expiry` the soonest date, and
@@ -41,8 +41,44 @@ export function summary(p: Pick<StockItem, "id" | "name" | "section" | "unit" | 
 
 export type InventoryData = { base: Currency; items: StockItem[] };
 
+/** The Inventory table's columns the database sorts by (list_stock, TABLE READ RULE); cost and value only for a login that
+ *  sees costs. */
+export type StockSort = "name" | "section" | "left" | "cost" | "value" | "expiry";
+export type StockFilter = "all" | "in" | "out";
+/** What the person chose for the table, and how many rows the screen already has. */
+export type StockQuery = { filter: StockFilter; search: string; sort: StockSort; descending: boolean; language: "en" | "ar" | "syr" | "ku";
+  offset: number };
+/** One page of the table: up to PAGE rows, how many match, the counts per filter (search applied), and the footer's totals
+ *  over every matching row (value null without the cost permission). */
+export type StockPage = { base: Currency; rows: StockItem[]; total: number; counts: Record<StockFilter, number>; batches: number;
+  value: number | null; costsSeen: boolean };
+export const PAGE = 50;
+
+/** The page list_stock answers, worked out from every product: for the pretend service and its tests. Same order as the
+ *  database: the chosen column, empty values last either way, then id. */
+export function pageOf(items: StockItem[], q: StockQuery, base: Currency, costsSeen: boolean): StockPage {
+  const needle = q.search.trim().toLowerCase();
+  const found = items.filter((x) => !needle || Object.values(x.name).some((n) => n?.toLowerCase().includes(needle)));
+  const shown = found.filter((x) => q.filter === "all" || (q.filter === "in") === (x.left > 0));
+  const key = (x: StockItem): string | number | null => ({ name: pickText(x.name, q.language), section: x.section ? pickText(x.section, q.language) : null,
+    left: x.left, cost: x.costEach, value: x.value, expiry: x.expiry })[q.sort];
+  const sorted = [...shown].sort((a, b) => {
+    const ka = key(a), kb = key(b);
+    if (ka === null || kb === null) return ka === kb ? a.id - b.id : ka === null ? 1 : -1;
+    const c = typeof ka === "number" ? ka - (kb as number) : String(ka).localeCompare(String(kb));
+    return c !== 0 ? (q.descending ? -c : c) : a.id - b.id;
+  });
+  return { base, rows: sorted.slice(q.offset, q.offset + PAGE), total: shown.length,
+    counts: { all: found.length, in: found.filter((x) => x.left > 0).length, out: found.filter((x) => x.left <= 0).length },
+    batches: shown.reduce((n, x) => n + x.batches, 0), value: costsSeen ? shown.reduce((n, x) => n + (x.value ?? 0), 0) : null, costsSeen };
+}
+
 export interface InventoryDb {
+  /** Every stock product at once: for the Dashboard's counts only; the Inventory table uses list. */
   load(): Promise<InventoryData>;
+  /** One page of the Inventory table, sorted, filtered and counted by the database (list_stock, TABLE READ RULE).
+   *  Errors: NO_PERMISSION (sort by cost or value without the cost permission), INVALID_VALUE. */
+  list(q: StockQuery): Promise<StockPage>;
   /** The product's batches, newest first, and the losses recorded on them (sales left out). */
   product(idProduct: number): Promise<{ batches: Batch[]; movements: Movement[] }>;
   /** A batch made in-house, its total in the base currency. Errors: PRODUCT_IS_PREPARED, NEGATIVE_VALUE, NOT_FOUND. */

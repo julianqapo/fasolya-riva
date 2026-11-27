@@ -2,8 +2,10 @@
 
 What it is for: what the Inventory page needs from the database, as one interface (`InventoryDb`).
 
-- Reads: the products kept in stock with item_left and their menu section, and every batch that still holds some; from
-  those `summary` works out each product's line (the bar, how many live batches, the soonest expiry, cost each and value
+- Reads: `list` (the Inventory table) asks list_stock for one page of 50, sorted, filtered, searched and counted by the
+  database (TABLE READ RULE); `pageOf` gives the same pages for the pretend service and its tests. `load` (the
+  Dashboard's counts only) reads the products kept in stock with item_left and their menu section, and every batch that
+  still holds some; from those `summary` works out each product's line (the bar, how many live batches, the soonest expiry, cost each and value
   in the base currency; `isLow` under a quarter: a display rule only). A product's batches (newest first, with their
   invoice's currency and supplier's name) and the movements on them other than sales; the batches' costs only through read_costs('batch', ids) (COST READ RULE;
   a login without the right gets none and the stock still shows).

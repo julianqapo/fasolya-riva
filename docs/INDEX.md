@@ -24,7 +24,7 @@ Built:
 - [Activity log](staff/(shared)/logs/README.md) — who changed what and when; filters by period, person and record; each change field by field
 - [Reports](staff/(shared)/reports/README.md) — sales of a period, money now, month-ends (reads only)
 - [Expenses](staff/(shared)/expenses/README.md) — expenses and their kinds, the cash drawer and tips; every change in a window
-- [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry; batches with supplier; stock out, correct, delete, made here (windows)
+- [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry, sorted by any column and loaded 50 at a time; batches with supplier; stock out, correct, delete, made here (windows)
 - [Suppliers](staff/(shared)/suppliers/README.md) — suppliers, their invoices, stock received and money paid; every change in a window
 - [Customers](staff/(shared)/customers/README.md) — your customers and what each owes per bill; add, edit, take a debt payment, write off (windows)
 - [Menu](staff/(shared)/menu/README.md) — sections, products, prices, kitchen costs, sold now (pretend data; photos and saved notes next)
@@ -73,7 +73,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 - [Motion tokens and base styles](shared/ui/motion.md) — every duration and easing, the font, page colors and the 0.25s theme change
 - [Languages and direction](shared/ui/i18n.md) — the four languages, right to left, the translate function with type words, money and dates, the key check
 - [Test checklist](shared/ui/test-checklist.md) — what every screen must pass: automatic checks, themes, layouts, languages, motion, accessibility, failures; and its last run
-- [Components and providers](shared/ui/components.md) — the shell (Blanc side menu, Apple top bar, phone tab bar), Tile strip (segmented switch), the user card's look window, Modal (light opening, modals on top), Help button, Button, Icon, Monogram badge, Panel (scrolls inside, collapses), Input, StatusPill, AnimatedNumber, ListRow, Toast, Skeleton, Tilt; appearance, language, reduce-animations and screen-size providers
+- [Components and providers](shared/ui/components.md) — the shell (Blanc side menu, Apple top bar, phone tab bar), Tile strip (segmented switch), the user card's look window, Modal (light opening, modals on top), Table (sorts by its headings, 50 rows at a time, loaded of total), Help button, Button, Icon, Monogram badge, Panel (scrolls inside, collapses), Input, StatusPill, AnimatedNumber, ListRow, Toast, Skeleton, Tilt; appearance, language, reduce-animations and screen-size providers
 
 ## Services (`shared/services/`)
 

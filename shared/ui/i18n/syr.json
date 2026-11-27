@@ -64,5 +64,17 @@
   "type.restaurant": "ܒܝܬ ܡܐܟܘܠܬܐ",
   "type.hotel": "ܦܘܢܕܩܐ",
   "type.clinic": "ܒܝܬ ܐܣܝܘܬܐ",
-  "type.retailer": "ܚܢܘܬܐ"
+  "type.retailer": "ܚܢܘܬܐ",
+  "table.loaded": "{n} ܡܢ {total}",
+  "table.all": "ܟܠ {n} ܐܬܛܥܢܘ",
+  "table.more": "ܡܬܛܥܢ ܝܬܝܪ…",
+  "table.sort_by": "ܣܕܪ ܠܦܘܬ {column}",
+  "table.sort": "ܣܕܪ",
+  "table.ascending": "ܙܥܘܪܐ ܩܕܡܝܐ",
+  "table.descending": "ܪܒܐ ܩܕܡܝܐ",
+  "help.table.title": "ܣܕܪ ܠܠܘܚܐ",
+  "help.table.summary": "ܕܘܫ ܥܠ ܪܫܐ ܕܥܡܘܕܐ ܠܡܣܕܪܘ ܟܠ ܣܪܛܐ ܠܦܘܬܗ؛ ܓܐܪܐ ܡܚܘܐ ܠܐܝܕܐ ܓܒܐ.",
+  "help.table.step.1": "ܕܘܫ ܥܠ ܪܫܐ: ܙܥܘܪܐ ܩܕܡܝܐ. ܕܘܫ ܬܘܒ: ܪܒܐ ܩܕܡܝܐ.",
+  "help.table.step.2": "50 ܣܪܛܐ ܡܬܛܥܢܝܢ ܒܚܕ ܙܒܢܐ؛ ܓܪܘܠ ܠܬܚܬ ܠܝܬܝܪ. ܐܢ ܠܐ ܐܬܛܥܢܘ، ܕܘܫ ܥܠ ܢܣܝ ܬܘܒ.",
+  "table.retry": "ܢܣܝ ܬܘܒ"
 }

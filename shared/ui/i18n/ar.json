@@ -64,5 +64,17 @@
   "type.restaurant": "مطعم",
   "type.hotel": "فندق",
   "type.clinic": "عيادة",
-  "type.retailer": "متجر"
+  "type.retailer": "متجر",
+  "table.loaded": "{n} من {total}",
+  "table.all": "تم تحميل الكل ({n})",
+  "table.more": "جارٍ تحميل المزيد…",
+  "table.sort_by": "رتّب حسب {column}",
+  "table.sort": "ترتيب",
+  "table.ascending": "الأصغر أولًا",
+  "table.descending": "الأكبر أولًا",
+  "help.table.title": "ترتيب الجدول",
+  "help.table.summary": "اضغط عنوان عمود لترتيب كل الصفوف حسبه؛ السهم يبيّن الاتجاه.",
+  "help.table.step.1": "اضغط العنوان: الأصغر أو أ أولًا. اضغطه مرة أخرى: الأكبر أو ي أولًا.",
+  "help.table.step.2": "يُحمَّل 50 صفًا كل مرة؛ مرّر للأسفل للمزيد. إن فشل التحميل، اضغط حاول مرة أخرى.",
+  "table.retry": "حاول مرة أخرى"
 }

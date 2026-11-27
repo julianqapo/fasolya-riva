@@ -4995,3 +4995,26 @@ The print worker (the local server, CLAUDE.md section 2, Printing) prints ONE ti
   Example: Send with chicken and beef (kitchen) and a cola (bar): the kitchen printer prints one ticket with
   two lines, the bar printer one ticket with one line, and the three lines are marked printed in two calls.
 #############################################################################
+
+
+
+#############################################################################
+        TABLE READ RULE (owner, 2026-11-27, 0124)
+#############################################################################
+A table on a screen (CLAUDE.md STRICT SCREEN RULES 18) reads its rows from ONE read function that sorts, filters,
+counts and pages in the database, never in the app:
+  - Inputs: the filter and search the person chose, the column to sort by and its direction (choice), the
+    language the names are sorted in (choice), and how many rows the screen already has (p_offset, count).
+    Nothing else (MINIMUM INPUT RULE).
+  - It answers 50 rows a page, after the p_offset rows already shown, sorted by the chosen column and then by id,
+    so a row never shows twice or goes missing between two pages. With the page come the total that match the
+    filter and search, and the totals the table's footer shows, counted over every matching row, not only the 50.
+  - A column the login may not read is never sorted on for it: a sort by cost or value without the cost
+    permission is refused (NO_PERMISSION, COST READ RULE), since the order alone would tell which product costs
+    most.
+  - The offset is 0 to 100,000; an unknown filter, sort or language, or a search longer than 100 characters, is
+    INVALID_VALUE.
+  Why: the screen loads 50 at a time, so only the database sees every row. Example: Riva has 312 products; sorting
+  the 50 loaded on the tablet by value would show chicken as the dearest stock while lamb, worth twice as much,
+  waits in the next 50.
+#############################################################################

@@ -14,9 +14,16 @@ than by sale. Every business type uses it.
 As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **Top bar:** All, In stock and Out as a segmented switch with their counts, the search (large screen), and Made here.
 - **Products:** on a large screen one dense table: Product, Section (its menu section), Left with a bar of what is left,
-  Cost each, Value, Soonest expiry, and Low, Out or Off; the chosen row filled orange; under it "N products · N batches"
-  and the stock's value. On a tablet and a phone a rounded list under the search: name and section, the state, the bar and
-  what is left. A large screen and a tablet show the first product's batches at once; on a phone a tap opens them.
+  Cost each, Value, Soonest expiry, and Low, Out or Off; the chosen row filled orange; under it "50 of 64 products · N
+  batches" and the stock's value. On a tablet and a phone a rounded list under the search: name and section, the state,
+  the bar and what is left, with the sort (the column and its arrow) and "50 of 64" above it. A large screen and a tablet
+  show the first product's batches at once; on a phone a tap opens them.
+  - **Sorted, 50 at a time, counted** (STRICT SCREEN RULES 18): tapping a heading sorts every product by it, tapped again
+    the other way, its arrow showing which; by Product A to Z from the first load. 50 load at first and 50 more as the
+    person scrolls, until "All 64 loaded". The database sorts, counts and pages them (list_stock, TABLE READ RULE), and the
+    footer's batches and value are over every matching product. Why: sorting only the 50 loaded would show the dearest of
+    those 50 as the dearest stock. Cost and Value sort only for a login that sees costs: the order alone would tell the
+    others which product costs most.
   - The bar, cost each, value and expiry come from the batches that still hold some: the bar is what is left of what
     they held; value is each batch's units left at its own cost (base currency), cost each that value per unit; a login
     that may not see costs sees "—" and no stock value (COST READ RULE).

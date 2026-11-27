@@ -9,7 +9,7 @@ import { globSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { findButtons } from "./help-check.ts";
-import { helpKeys, panelHelp, sidebarHelp, signOutHelp, type PageHelp } from "./help.ts";
+import { helpKeys, panelHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "./help.ts";
 import { LANGUAGES } from "./i18n.ts";
 
 const SHARED_WORDS = Object.fromEntries(Object.keys(LANGUAGES).map((l) =>
@@ -38,6 +38,7 @@ for (const helpFile of pages) {
         used.add(b.help);
       }
       if (/<Panel\b/.test(source)) used.add(panelHelp.id), assert.ok(ids.has(panelHelp.id), `${view} uses Panel: list panelHelp in ${helpFile}`);
+      if (/<(Table|SortPicker|PageEnd)\b/.test(source)) used.add(tableHelp.id), assert.ok(ids.has(tableHelp.id), `${view} uses Table, SortPicker or PageEnd: list tableHelp in ${helpFile}`);
       if (/<(AppShell|StaffShell)\b/.test(source)) used.add(sidebarHelp.id), assert.ok(ids.has(sidebarHelp.id), `${view} uses AppShell: list sidebarHelp in ${helpFile}`);
       if (/<StaffShell\b/.test(source)) used.add(signOutHelp.id), assert.ok(ids.has(signOutHelp.id), `${view} uses StaffShell: list signOutHelp in ${helpFile}`);
     }

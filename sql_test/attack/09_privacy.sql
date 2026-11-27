@@ -201,6 +201,29 @@ SELECT is(atk.val(atk.owner(901), format('SELECT public.read_costs(%L, ARRAY[%s]
 SELECT atk.refused(atk.owner(901), format('SELECT public.read_costs(%s, %s)', k, ids), 'INVALID_VALUE', 'N14 read_costs(' || k || ', ' || ids || ')')
   FROM (VALUES ($$'invoice'$$, 'ARRAY[5000]'), ('NULL', 'ARRAY[5000]'), ($$'batch'$$, 'NULL'), ($$'batch'$$, $$'{}'::bigint[]$$),
                ($$'batch'$$, 'ARRAY(SELECT generate_series(1, 1001))::bigint[]')) v(k, ids);
+-- N15 list_stock (TABLE READ RULE, 0124): every staff member lists the stock, but only those read_costs answers see or
+-- sort by cost and value; the order alone would tell which product costs most
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.list_stock(%L, %L, %L, %s, %L, 0)', 'all', '', s, d, 'en'), 'NO_PERMISSION',
+  'N15 the waiter sorts the stock by ' || s) FROM unnest(ARRAY['cost', 'value']) s, unnest(ARRAY['true', 'false']) d;
+SELECT is(atk.val(atk.staff(901, 5001), $$SELECT public.list_stock('all', '', 'name', false, 'en', 0)$$) ->> 'costs_seen', 'false', 'N15 allowed: the waiter lists the stock, without costs');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_stock('all', '', 'left', true, 'en', 0)$$) -> 'rows') r
+  WHERE r ->> 'value' IS NOT NULL OR r ->> 'cost_each' IS NOT NULL), 0::bigint, 'N15 ... and no row carries a cost or a value');
+SELECT is(atk.val(atk.staff(901, 5001), $$SELECT public.list_stock('all', '', 'name', false, 'en', 0)$$) ->> 'value', NULL, 'N15 ... nor the footer');
+SELECT is(atk.val(atk.staff(901, 5002), $$SELECT public.list_stock('all', '', 'value', true, 'en', 0)$$) ->> 'costs_seen', 'true', 'N15 allowed: receive_stock sorts by value');
+SELECT is(atk.val(atk.staff(901, 5003), $$SELECT public.list_stock('all', '', 'cost', false, 'ar', 0)$$) ->> 'costs_seen', 'true', 'N15 allowed: view_reports sorts by cost');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_stock('all', '', 'name', false, 'en', 0)$$, 'STAFF_INACTIVE', 'N15 a suspended login lists the stock');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_stock('all', '', 'name', false, 'en', 0)$$, 'NO_PERMISSION', 'N15 a customer lists the stock');
+-- the same ids in two businesses: 901 sees only its own products and batches (902 now has a batch of its product 5000)
+SELECT is((atk.val(atk.owner(901), $$SELECT public.list_stock('all', '', 'name', false, 'en', 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.product WHERE id_business = 901 AND NOT is_prepared AND NOT is_deleted), 'N15 901 counts only its own products');
+SELECT is((atk.val(atk.owner(901), $$SELECT public.list_stock('all', '', 'name', false, 'en', 0)$$) ->> 'batches')::bigint,
+  (SELECT count(*) FROM public.product_finish f JOIN public.product p ON p.id_business = f.id_business AND p.id = f.id_product
+    WHERE f.id_business = 901 AND f.item_left > 0 AND NOT p.is_prepared AND NOT p.is_deleted), 'N15 ... and only its own batches');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_stock(%s)', a), 'INVALID_VALUE', 'N15 list_stock(' || a || ')')
+  FROM unnest(ARRAY[$$'some', '', 'name', false, 'en', 0$$, $$NULL, '', 'name', false, 'en', 0$$, $$'all', '', 'price', false, 'en', 0$$,
+    $$'all', '', NULL, false, 'en', 0$$, $$'all', '', 'name', NULL, 'en', 0$$, $$'all', '', 'name', false, 'fr', 0$$,
+    $$'all', '', 'name', false, NULL, 0$$, $$'all', '', 'name', false, 'en', -1$$, $$'all', '', 'name', false, 'en', 100001$$,
+    $$'all', '', 'name', false, 'en', NULL$$, $$'all', repeat('x', 101), 'name', false, 'en', 0$$]) a;
 -- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
 -- a money permission, so a new cost column cannot be left open to every staff member
 SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c

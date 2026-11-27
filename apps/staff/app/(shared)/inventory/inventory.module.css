@@ -13,21 +13,17 @@
 .searchWide .searchInput { font-size: 15px; }
 .small { min-height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
 /* the table: Product, Unit, Left and its state; alternate rows lightly shaded; the chosen row filled orange */
-.tableWrap { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-primary); }
-.table th { position: sticky; top: 0; z-index: 1; padding: 6px 10px; background: var(--bg-surface); text-align: start; font-size: 12px; font-weight: 500;
-  color: var(--text-secondary); border-bottom: 1px solid var(--border-hairline); }
-.table td { padding: 7px 10px; white-space: nowrap; cursor: pointer; }
-.table td b { font-weight: 600; }
-.table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--text-primary) 3%, transparent); }
-.table tbody tr:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
-.table tr.sel td { background: var(--accent-primary); color: var(--on-accent-primary); }
-.table tr.sel .subCell { color: var(--on-accent-primary); }
+/* the table itself is the shared Table (shared/ui/components/Table.module.css); here only what its cells hold */
+.cellName { font-weight: 600; }
+tr.sel .subCell { color: var(--on-accent-primary); }
 /* on the chosen row the bar turns white on a faint white track, as in the playground */
-.table tr.sel .bar, .insetRow.sel .bar { background: color-mix(in srgb, var(--on-accent-primary) 30%, transparent); }
-.table tr.sel .bar i, .insetRow.sel .bar i { background: var(--on-accent-primary); }
-.table tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
-.r, .table .r { text-align: end; }  /* a number column: its heading lines up with its values */
+tr.sel .bar, .insetRow.sel .bar { background: color-mix(in srgb, var(--on-accent-primary) 30%, transparent); }
+tr.sel .bar i, .insetRow.sel .bar i { background: var(--on-accent-primary); }
+tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
+/* above the list on the tablet and phone: its sort, and how many are loaded of how many */
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 2px 8px; }
+.listCount { font-size: 12px; color: var(--text-secondary); }
+.r { text-align: end; }  /* a number cell, under its heading at the end (the shared Table lines the heading up) */
 .legendEnd { margin-inline-start: auto; }
 .subCell { font-size: 12px; color: var(--text-secondary); }
 .off { opacity: 0.6; }

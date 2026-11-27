@@ -287,6 +287,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_rls_staff_business](rpc/fn_rls_staff_business.sql) — for read policies: the login's business while the staff member is active
 - [fn_rls_staff_business_with](rpc/fn_rls_staff_business_with.sql) — for the money tables' read policies: the login's business while the staff member is active and is the owner or holds one of the given permissions (FINANCE READ RULE)
 - [read_costs](rpc/read_costs.sql) — the cost and profit of batches, order lines or bills a screen shows, for the owner, view_reports (and receive_stock for batches); logins cannot read those columns from the tables (COST READ RULE)
+- [list_stock](rpc/list_stock.sql) — the Inventory table: stock products sorted, filtered, counted and paged by the database, 50 a page, with cost each and value only for those read_costs answers (TABLE READ RULE)
 - [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
 - [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
@@ -651,3 +652,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0121_chargeback_ends_month](migrations/0121_chargeback_ends_month.sql) — cloud: a lost chargeback marks its month reversed (business_subscription.reversed_at, reversal_ref), the paid time moves back, the next payment starts at once; reverse_subscription_payment for the billing role (SUBSCRIPTION RULE point 8)
 - [0122_register_business_on_localhost](migrations/0122_register_business_on_localhost.sql) — cloud: sign-up also takes the business type from http://<type>.localhost, so the email-code sign-up can be tried on a developer's computer
 - [0123_menu_section_and_name_guards](migrations/0123_menu_section_and_name_guards.sql) — both: names filled in one language and sections removed only when empty, held by the tables and checked first by the functions
+- [0124_list_stock](migrations/0124_list_stock.sql) — both: list_stock, the Inventory table sorted, counted and paged in the database (TABLE READ RULE)

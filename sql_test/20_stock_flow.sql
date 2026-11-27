@@ -39,6 +39,48 @@ SELECT public.receive_stock(gen_random_uuid(), 1000, 3, 10000, 'purchase', :inv3
 SELECT test.eq((SELECT final_total FROM public.invoice WHERE id_business = 1 AND id = :inv3), 10000::bigint, 'the invoice matches the paper');
 SELECT public.record_invoice_payment(gen_random_uuid(), :inv3, 'payment', 10000, 1000, 'card');
 SELECT test.eq((SELECT is_paid FROM public.invoice WHERE id_business = 1 AND id = :inv3), true, 'paid exactly, nothing left owed');
+-- list_stock: the Inventory table, sorted, counted and paged by the database (TABLE READ RULE, 0124)
+-- 55 more stock products, each with its own amount and cost, so a sort and a second page really have rows to order
+SELECT count(public.receive_stock(gen_random_uuid(),
+         (public.create_product(gen_random_uuid(), 1000, jsonb_build_object('en', 'Item ' || lpad(i::text, 2, '0'), 'ar', 'صنف ' || i, 'syr', '-', 'ku', '-'), 'kg', false) ->> 'id')::bigint,
+         (i % 7) + 1, ((i * 37) % 50 + 1) * 1000, 'production'))
+  FROM generate_series(1, 55) i;
+SELECT public.list_stock('all', '', 'name', false, 'en', 0) AS ls \gset
+SELECT test.eq((:'ls'::jsonb ->> 'total')::bigint, (SELECT count(*) FROM public.product WHERE id_business = 1 AND NOT is_prepared AND NOT is_deleted),
+  'list_stock counts every stock product of the business, and no dish made to order');
+SELECT test.eq(jsonb_array_length(:'ls'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50 rows');
+SELECT test.eq(jsonb_array_length(public.list_stock('all', '', 'name', false, 'en', 50) -> 'rows')::bigint, (:'ls'::jsonb ->> 'total')::bigint - 50,
+  'the second page holds the rest');
+SELECT test.eq((SELECT count(DISTINCT r ->> 'id') FROM (SELECT jsonb_array_elements(public.list_stock('all', '', 'value', true, 'en', 0) -> 'rows') r
+  UNION ALL SELECT jsonb_array_elements(public.list_stock('all', '', 'value', true, 'en', 50) -> 'rows')) t), (:'ls'::jsonb ->> 'total')::bigint,
+  'the two pages together hold every product once, even where values tie');
+SELECT test.eq((SELECT (r ->> 'left')::numeric FROM jsonb_array_elements(:'ls'::jsonb -> 'rows') r WHERE (r ->> 'id')::bigint = 1000),
+  (SELECT item_left FROM public.product WHERE id_business = 1 AND id = 1000), 'a row shows what is left of the product');
+SELECT test.eq((:'ls'::jsonb ->> 'costs_seen')::boolean, true, 'the owner sees the costs');
+SELECT test.eq((:'ls'::jsonb ->> 'batches')::bigint, (SELECT count(*) FROM public.product_finish f JOIN public.product p ON p.id_business = f.id_business
+  AND p.id = f.id_product WHERE f.id_business = 1 AND f.item_left > 0 AND NOT p.is_prepared AND NOT p.is_deleted), 'the footer counts every live batch');
+-- the sort: ascending, then turned around; the next page starts where the first ended
+SELECT test.eq((SELECT bool_and(a <= b) FROM (SELECT (r ->> 'left')::numeric a, lead((r ->> 'left')::numeric) OVER (ORDER BY o) b
+  FROM jsonb_array_elements(public.list_stock('all', '', 'left', false, 'en', 0) -> 'rows') WITH ORDINALITY x(r, o)) t WHERE b IS NOT NULL), true,
+  'sorted by what is left, smallest first');
+SELECT test.eq((SELECT bool_and(a >= b) FROM (SELECT (r ->> 'value')::numeric a, lead((r ->> 'value')::numeric) OVER (ORDER BY o) b
+  FROM jsonb_array_elements(public.list_stock('all', '', 'value', true, 'en', 0) -> 'rows') WITH ORDINALITY x(r, o)) t WHERE b IS NOT NULL), true,
+  'sorted by value, largest first');
+SELECT test.eq(public.list_stock('all', '', 'name', false, 'en', 1) -> 'rows' -> 0, public.list_stock('all', '', 'name', false, 'en', 0) -> 'rows' -> 1,
+  'the page after one row starts at the second row');
+SELECT test.eq(jsonb_array_length(public.list_stock('all', '', 'name', false, 'en', 100000) -> 'rows')::bigint, 0::bigint, 'past the end: no rows');
+-- the filter and the search
+SELECT test.eq((SELECT bool_and((r ->> 'left')::numeric > 0) FROM jsonb_array_elements(public.list_stock('in', '', 'name', false, 'en', 0) -> 'rows') r),
+  true, 'in stock shows only products with something left');
+SELECT test.eq((public.list_stock('all', '', 'name', false, 'en', 0) -> 'counts' ->> 'all')::bigint,
+  (public.list_stock('in', '', 'name', false, 'en', 0) ->> 'total')::bigint + (public.list_stock('out', '', 'name', false, 'en', 0) ->> 'total')::bigint,
+  'in stock and out of stock add up to all');
+SELECT test.eq((SELECT bool_and(r -> 'name' ->> 'en' ILIKE '%' || substr((SELECT name ->> 'en' FROM public.product WHERE id_business = 1 AND id = 1000), 1, 3) || '%')
+  FROM jsonb_array_elements(public.list_stock('all', substr((SELECT name ->> 'en' FROM public.product WHERE id_business = 1 AND id = 1000), 1, 3),
+  'name', false, 'en', 0) -> 'rows') r), true, 'the search finds part of a name');
+SELECT test.eq(jsonb_array_length(public.list_stock('all', '%', 'name', false, 'en', 0) -> 'rows')::bigint, 0::bigint, 'a % typed in the search is a plain character');
+SELECT test.expect_error($$SELECT public.list_stock('all', '', 'price', false, 'en', 0)$$, 'INVALID_VALUE');
+SELECT test.expect_error($$SELECT public.list_stock('all', '', 'name', false, 'en', -1)$$, 'INVALID_VALUE');
 RESET ROLE;
 -- Adam's waiter has no stock permission
 SELECT test.login(2, 1000);

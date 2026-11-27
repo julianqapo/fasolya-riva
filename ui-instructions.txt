@@ -193,6 +193,12 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
   action bar, a list's last button, the login's submit) sit at the reading end of their row, as wide as their words.
   A wide window is at most `760px`.
   Example: "Add to stock" stretched across a 930px window looked like a banner, not a button.
+- **TABLES** (`Table`, CLAUDE.md STRICT SCREEN RULES 18, owner 2026-11-27): a sticky heading row, `12px` grey headings,
+  each lined up with its values (numbers at the end); a sortable heading is a button: hovered, its arrow shows faintly;
+  sorted, the heading turns the text colour with an orange up or down arrow. Rows `13px`, alternate rows lightly shaded,
+  the chosen one orange. 50 rows load at a time as the person scrolls; under the last row, `12px` muted: "Loading more…"
+  or "All 64 loaded"; the footer shows "50 of 64". On the phone and tablet the cards get the same: the sort as two small
+  white chips (the column, its arrow) and "50 of 64" above the list.
 - **Number pad** (`AmountPad`): at most `264px` wide (`300px` on touch), keys `40px` high (`48px` on touch), `18px`
   digits; never stretched to fill its column.
 - **Secondary button:** a grey fill (`--bg-canvas`), text `--accent-primary-text`, same shape.

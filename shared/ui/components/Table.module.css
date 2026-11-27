@@ -1,0 +1,34 @@
+/* shared/ui/components/Table.module.css — the one table (Table.tsx): a sticky heading row on the surface, each heading
+   lined up with its values, a sorted heading in the text colour with its arrow, alternate rows lightly shaded, the chosen
+   row (aria-selected) filled orange, and the end line under the last row. Tokens and logical sides only. */
+.wrap { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-primary); }
+.th { position: sticky; top: 0; z-index: 1; padding: 6px 10px; background: var(--bg-surface); text-align: start; font-size: 12px;
+  font-weight: 500; color: var(--text-secondary); border-bottom: 1px solid var(--border-hairline); white-space: nowrap; }
+.end_ { text-align: end; }
+/* a sortable heading: the whole heading is the button; its arrow faint until the column is the sorted one */
+.sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit;
+  cursor: pointer; transition: color var(--dur-fast) var(--ease-out); }
+.end_ .sort { flex-direction: row-reverse; }
+.sort:hover, .on { color: var(--text-primary); font-weight: 600; }
+.sort:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 4px; }
+.arrow { display: inline-flex; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.sort:hover .arrow { opacity: 0.4; }
+.on .arrow, .on:hover .arrow { opacity: 1; color: var(--accent-primary-text); }
+.table td { padding: 7px 10px; white-space: nowrap; }
+.table tbody tr { cursor: pointer; }
+.table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--text-primary) 3%, transparent); }
+.table tbody tr:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.table tbody tr[aria-selected="true"] td { background: var(--accent-primary); color: var(--on-accent-primary); }
+/* under the last row: "Loading more…" or "All 312 loaded" */
+.end { padding: 12px 10px 16px; text-align: center; font-size: 12px; color: var(--text-muted); }
+.retry { margin-inline-start: 6px; padding: 0; border: 0; background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
+/* SortPicker: two small white chips on the list's grey, the column and its direction, as Apple's small controls */
+.picker { display: inline-flex; gap: 6px; align-items: center; }
+.pick { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: var(--bg-surface); color: var(--accent-primary-text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  box-shadow: var(--elev-1); }
+.select { field-sizing: content; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; appearance: none; padding: 0; }  /* as wide as the chosen word */
+.pick:focus-within, .pick:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* a finger needs 48px (ui-instructions.txt section 3) */
+@media (pointer: coarse) { .pick { min-height: 48px; padding: 0 14px; font-size: 14px; } }

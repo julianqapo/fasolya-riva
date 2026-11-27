@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/inventory/inventory.help.ts — the help of the Inventory page and of every button on it
 // (CLAUDE.md section 7, ONLY WHAT MATTERS). Deleting a batch, correcting one and cancelling a loss carry a warning.
-import { sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const inventoryHelp: PageHelp = {
   page: "inventory",
@@ -27,5 +27,6 @@ export const inventoryHelp: PageHelp = {
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     sidebarHelp,
     signOutHelp,
+    tableHelp,
   ],
 };

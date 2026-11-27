@@ -99,6 +99,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('push_system_errors', 'p_rows:server', NULL),
   ('read_bill_joins', 'p_id_reservation:row', NULL),
   ('read_costs', 'p_kind:choice p_ids:row', NULL),   -- COST READ RULE (0104)
+  ('list_stock', 'p_filter:choice p_search:text p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),   -- TABLE READ RULE (0124)
   ('receive_stock', 'p_request_key:key p_id_product:row p_quantity:count p_total_cost:supplier_cost p_source:choice p_id_invoice:row p_expiry_date:choice', NULL),
   ('record_add_take_money', 'p_request_key:key p_amount:money p_id_currency:currency p_is_tip_payout:choice p_note:text', NULL),
   ('record_consumption', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),

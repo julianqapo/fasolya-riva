@@ -127,3 +127,13 @@ test("page buttons are word-wide", () => {
   const shell = readFileSync("shared/ui/components/AppShell.module.css", "utf8");
   assert.match(shell, /\.actionBar > :not\(button\) \{ flex: 1; \}/, "the phone action bar never stretches a button");
 });
+
+// STRICT SCREEN RULES 18 (owner, 2026-11-27): every table is the shared Table, which sorts by its headings with an arrow,
+// loads 50 at a time and says how many are loaded of how many (its props make sort and paging required).
+test("every table is the shared Table", () => {
+  for (const f of globSync("apps/*/app/**/*.tsx")) {
+    assert.doesNotMatch(readFileSync(f, "utf8"), /<table\b/, `${f}: draw a table with the shared Table, never <table> (STRICT SCREEN RULES 18)`);
+  }
+  const table = readFileSync("shared/ui/components/Table.tsx", "utf8");
+  assert.match(table, /sort: Sort; onSort: \(next: Sort\) => void; paging: Paging;/, "the shared Table takes its sort and its paging, never optional");
+});

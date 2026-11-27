@@ -105,6 +105,13 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `Choice` — pills to pick one of a few (paid by, percent or amount, how a bill is closed): every choice in view, one
   tap. `fill` makes one segmented row across the width; `hideLabel` keeps the label for screen readers only, for pills that
   name themselves. Pages give it a `data-help` (help check: like a button).
+- `Table` — every table (STRICT SCREEN RULES 18): headings lined up with their values; a sortable heading sorts the
+  whole table, tapped again the other way, with an up or down arrow (the table's own order shows its arrow from the first
+  load); the rows come 50 at a time as the person scrolls, and the end says "Loading more…", "All 64 loaded", or why the
+  next 50 did not come with Try again (never retried by itself). `sort`, `onSort` and `paging` are required. `PageEnd`
+  is the same end for a list of cards, `SortPicker` the same sort for it (a list has no headings), `loadedOf` the "50 of
+  64" for the footer. The database sorts and counts (sql/RULES.md: TABLE READ RULE). Help: `tableHelp`. Why: a sorted,
+  counted table is read at a glance; sorting only the rows loaded would put the wrong row on top.
 - `Modal` — every modal, sheet and confirm dialog (`wide`: up to 760px on a large screen, for a window with a list
   beside its form, such as a payment's choices beside its pad). Its footer's buttons are as wide as their words at the reading end; a page class cannot stretch them; on the phone's sheet they share the width (rule 17). Opening: a point of light at the button that opened it, a line,
   then the card; content fades in. Closing: the content fades in 0.1s and the card collapses in 0.3s; the moment

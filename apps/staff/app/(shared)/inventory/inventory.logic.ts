@@ -1,5 +1,6 @@
 // apps/staff/app/(shared)/inventory/inventory.logic.ts — the Inventory page's state and actions: the products kept in
-// stock with what is left, a search and a filter (all, in stock, out), the picked product's batches and the losses on
+// stock with what is left, 50 at a time as the person scrolls, sorted by the column they tapped (the database sorts,
+// pages and counts: list_stock, TABLE READ RULE), a search and a filter (all, in stock, out), the picked product's batches and the losses on
 // them, and the windows (ADD AND CHANGE IN A WINDOW): stock out of a batch (damaged, expired, used, returned), correct a
 // batch, delete an unused one, cancel a loss, and a batch made in-house. Data only through useServices(); every stock
 // out and batch made carries a request key, so "Try again" never saves it twice. No JSX.
@@ -7,8 +8,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import type { Batch, InventoryData, LossKind, Movement } from "@fasolya/services/inventory";
-import { pickText } from "@fasolya/services/text";
+import type { Batch, LossKind, Movement, StockPage, StockSort } from "@fasolya/services/inventory";
+import type { Sort } from "@fasolya/ui/components/Table";
+import type { Language } from "@fasolya/ui/i18n";
 import { amountText, parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 
@@ -31,13 +33,20 @@ export const quantityOf = (text: string) => {
 
 // autoPick: a large screen and a tablet show the first product's batches at once, as in parked/apple-design/; a phone
 // opens a product only when it is tapped (its batches are a second screen)
-export function useInventory(t: T, language: string, autoPick = false) {
+export function useInventory(t: T, language: Language, autoPick = false) {
   const { db } = useServices();
   const toast = useToast();
-  const [data, setData] = useState<InventoryData | null>(null);
+  const [data, setData] = useState<StockPage | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");   // the search once typing pauses, so each letter is not a request
+  // the table's own order, with its arrow from the first load (STRICT SCREEN RULES 18)
+  const [sort, setSort] = useState<Sort>({ by: "name", descending: false });
+  // a newer request makes an older one's answer stale (a search typed fast, a sort tapped twice)
+  const asked = useRef(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [detail, setDetail] = useState<{ batches: Batch[]; movements: Movement[] } | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -54,12 +63,39 @@ export function useInventory(t: T, language: string, autoPick = false) {
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= crypto.randomUUID());
 
+  const ask = useCallback((offset: number) => withTimeout(db.inventory.list({ filter, search: query, sort: sort.by as StockSort,
+    descending: sort.descending, language, offset })), [db, filter, query, sort, language]);
+  // the first 50, or (quiet, after a change) as many as the screen already had, so the person keeps their place. The rows
+  // on screen stay until the new ones come, so a new sort or filter never blanks the table or its headings
   const load = useCallback(async (quiet = false) => {
-    if (!quiet) { setLoadError(null); setData(null); }
-    try { setData(await withTimeout(db.inventory.load())); setLoadError(null); }
-    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
-  }, [db]);
-  useEffect(() => { void load(); }, [load]);
+    const n = ++asked.current;
+    if (!quiet) { setLoadError(null); setMoreError(null); }
+    try {
+      let page = await ask(0);
+      const want = quiet ? Math.max(data?.rows.length ?? 0, page.rows.length) : page.rows.length;
+      while (page.rows.length < Math.min(want, page.total)) {
+        const next = await ask(page.rows.length);
+        if (next.rows.length === 0) break;
+        page = { ...next, rows: [...page.rows, ...next.rows] };
+      }
+      if (n === asked.current) { setData(page); setLoadError(null); }
+    } catch (e) { if (n === asked.current && !quiet) { setData(null); setLoadError(errorKey(errorCode(e))); } }
+  }, [ask, data?.rows.length]);
+  useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new filter, search, sort or language starts again from the top
+  useEffect(() => { void load(); }, [ask]);
+  // the next 50 when the end of the table scrolls into view
+  const more = useCallback(async () => {
+    if (!data || loadingMore || data.rows.length >= data.total) return;
+    const n = asked.current;
+    setLoadingMore(true); setMoreError(null);
+    try {
+      const next = await ask(data.rows.length);
+      if (n !== asked.current) return;
+      setData((d) => d && { ...next, rows: [...d.rows, ...next.rows.filter((r) => !d.rows.some((x) => x.id === r.id))] });
+    } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
+    finally { setLoadingMore(false); }
+  }, [data, loadingMore, ask]);
   const loadDetail = useCallback(async (id: number) => {
     setDetail(null); setDetailError(null);
     try { setDetail(await withTimeout(db.inventory.product(id))); } catch (e) { setDetailError(errorKey(errorCode(e))); }
@@ -67,18 +103,14 @@ export function useInventory(t: T, language: string, autoPick = false) {
   const pick = useCallback((id: number) => { setPicked(id); setChosen(null); void loadDetail(id); }, [loadDetail]);
   const back = useCallback(() => { setPicked(null); setDetail(null); }, []);
 
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (data?.items ?? []).filter((i) => (filter === "all" || (filter === "in") === (i.left > 0))
-      && (!q || pickText(i.name, language).toLowerCase().includes(q)));
-  }, [data, filter, search, language]);
-  const counts = useMemo(() => ({ all: data?.items.length ?? 0, in: data?.items.filter((i) => i.left > 0).length ?? 0,
-    out: data?.items.filter((i) => i.left <= 0).length ?? 0 }), [data]);
-  const current = data?.items.find((i) => i.id === picked) ?? null;
+  const shown = useMemo(() => data?.rows ?? [], [data]);
+  const counts = data?.counts ?? { all: 0, in: 0, out: 0 };
+  const current = shown.find((i) => i.id === picked) ?? null;
   const batch = detail?.batches.find((b) => b.id === chosen) ?? detail?.batches.find((b) => b.left > 0) ?? detail?.batches[0] ?? null;
-  // under the table: how many products and live batches are shown, and what they are worth
-  const totals = useMemo(() => ({ batches: shown.reduce((n, i) => n + i.batches, 0),
-    value: shown.some((i) => i.value === null) ? null : shown.reduce((n, i) => n + (i.value ?? 0), 0) }), [shown]);
+  // under the table: the live batches and their value over every matching product, not only those loaded
+  const totals = { batches: data?.batches ?? 0, value: data?.value ?? null };
+  const paging = { loaded: shown.length, total: data?.total ?? 0, loadingMore, onMore: () => void more(),
+    failed: moreError ? t(moreError) : null };
   useEffect(() => { if (autoPick && picked === null && shown.length) pick(shown[0].id); }, [autoPick, picked, shown, pick]);
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
@@ -134,7 +166,8 @@ export function useInventory(t: T, language: string, autoPick = false) {
 
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
-    shown, counts, totals, filter, setFilter, search, setSearch, picked, pick, back, current, batch, chooseBatch: setChosen,
+    shown, counts, totals, paging, costsSeen: data?.costsSeen ?? false,
+    sort, setSort, filter, setFilter, search, setSearch, picked, pick, back, current, batch, chooseBatch: setChosen,
     detail, detailError, retryDetail: () => picked !== null && void loadDetail(picked),
     win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },

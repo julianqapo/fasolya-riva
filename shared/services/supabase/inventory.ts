@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Currency } from "../bills.ts";
 import type { Unit } from "../menu.ts";
-import { summary, type InventoryDb, type LossKind, type Movement } from "../inventory.ts";
+import { summary, type InventoryDb, type LossKind, type Movement, type StockItem } from "../inventory.ts";
 import type { LocalText } from "../text.ts";
 import { errorCode } from "../errors.ts";
 import { caller } from "./rpc.ts";
@@ -12,6 +12,9 @@ import { caller } from "./rpc.ts";
 type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
 const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
+type StockRow = { id: number; name: LocalText; section: LocalText | null; unit: Unit; is_active: boolean; left: number | string;
+  share: number | string; batches: number; expiry: string | null; cost_each: number | string | null; value: number | string | null };
+const num = (v: number | string | null) => (v === null ? null : Number(v));
 type Inv = { id_currency: number; inv_num: number; supplier: { name: string } | { name: string }[] | null };
 const FN: Record<LossKind, string> = { damaged: "record_damage", write_off: "record_write_off", consumed: "record_consumption",
   returned_to_supplier: "record_return_to_supplier" };
@@ -39,6 +42,19 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
         items: items.map((p) => summary({ id: p.id, name: p.name, section: one(p.menu)?.name ?? null, unit: p.unit, isActive: p.is_active,
           left: Number(p.item_left) }, live.filter((b) => b.id_product === p.id).map((b) => ({ quantity: Number(b.quantity), left: Number(b.item_left),
           expiry: b.expiry_date, costBase: cost ? cost.get(b.id) ?? null : null })), cost !== null)) };
+    },
+    // the Inventory table: one page sorted, filtered and counted by the database (list_stock, TABLE READ RULE)
+    async list(q) {
+      const [page, cur] = await Promise.all([
+        call<{ rows: StockRow[]; total: number; counts: Record<"all" | "in" | "out", number>; batches: number | string; value: number | string | null;
+          costs_seen: boolean }>("list_stock", { p_filter: q.filter, p_search: q.search, p_sort: q.sort, p_descending: q.descending,
+          p_language: q.language, p_offset: q.offset }),
+        currencies(),
+      ]);
+      const rows: StockItem[] = page.rows.map((r) => ({ id: r.id, name: r.name, section: r.section, unit: r.unit, isActive: r.is_active,
+        left: Number(r.left), share: Number(r.share), batches: r.batches, expiry: r.expiry, costEach: num(r.cost_each), value: num(r.value) }));
+      return { base: cur.find((c) => c.isBase) ?? cur[0], rows, total: page.total, counts: page.counts, batches: Number(page.batches),
+        value: num(page.value), costsSeen: page.costs_seen };
     },
     async product(idProduct) {
       const [batches, cur] = await Promise.all([

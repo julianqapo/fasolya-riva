@@ -10,6 +10,7 @@ import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
+import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
@@ -70,23 +71,28 @@ function Problem({ t, s, touch }: Omit<P, "language">) {
     <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
 }
 
+/** The table's columns: each sorts the whole table when its heading is tapped (STRICT SCREEN RULES 18); cost and value only
+ *  for a login that sees costs (COST READ RULE), so the order never tells the others what costs most. */
+const columns = (t: T, s: InventoryState): Column[] => [
+  { id: "name", label: t("col.product"), sortable: true }, { id: "section", label: t("col.section"), sortable: true },
+  { id: "left", label: t("col.left"), end: true, sortable: true }, { id: "bar", label: "" },
+  { id: "cost", label: t("col.cost"), end: true, sortable: s.costsSeen }, { id: "value", label: t("col.value"), end: true, sortable: s.costsSeen },
+  { id: "expiry", label: t("col.expiry"), sortable: true }, { id: "state", label: "" }];
+
 /** The large screen: every product in one dense table, as in the playground: Product, Section, Left with its bar, Cost
- *  each, Value, Soonest expiry and its state. */
+ *  each, Value, Soonest expiry and its state; 50 at a time as the person scrolls, sorted by the heading they tapped. */
 export function StockTable({ t, language, s }: Omit<P, "touch">) {
   if (s.loadError) return <Problem t={t} s={s} touch={false} />;
   const unit = (x: StockItem) => t(`unit.${x.unit}`);
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.table}>
-        <thead><tr><th>{t("col.product")}</th><th>{t("col.section")}</th><th className={styles.r}>{t("col.left")}</th><th />
-          <th className={styles.r}>{t("col.cost")}</th><th className={styles.r}>{t("col.value")}</th><th>{t("col.expiry")}</th><th /></tr></thead>
-        <tbody>
+    <Table t={t} language={language} columns={columns(t, s)} sort={s.sort} onSort={s.setSort} paging={s.paging}
+      empty={!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Boxes} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>}>
           {s.loading && [0, 1, 2, 3].map((i) => <tr key={i}><td colSpan={8}><Skeleton height={20} radius={6} /></td></tr>)}
           {s.shown.map((x) => (
             <tr key={x.id} className={`${s.picked === x.id ? styles.sel : ""} ${x.isActive ? "" : styles.off}`} data-help="stock-item"
               aria-selected={s.picked === x.id} tabIndex={0} onClick={() => s.pick(x.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(x.id); } }}>
-              <td><b>{pickText(x.name, language)}</b></td>
+              <td><b className={styles.cellName}>{pickText(x.name, language)}</b></td>
               <td className={styles.subCell}>{x.section ? pickText(x.section, language) : "—"}</td>
               <td className={`numeric ${styles.r}`}>{t("qty_unit", { n: qty(x.left, language), unit: unit(x) })}</td>
               <td><Bar share={x.share} out={x.left <= 0} low={isLow(x)} /></td>
@@ -96,18 +102,16 @@ export function StockTable({ t, language, s }: Omit<P, "touch">) {
               <td className={styles.r}><State t={t} x={x} /></td>
             </tr>
           ))}
-        </tbody>
-      </table>
-      {!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Boxes} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>}
-    </div>
+    </Table>
   );
 }
 
-/** Under the table: how many products and batches, and the stock's value. */
+/** Under the table: how many products are loaded of how many match, their batches, and the stock's value (over every
+ *  matching product, counted by the database). */
 export function Legend({ t, language, s }: Omit<P, "touch">) {
   return (
     <div className={styles.legend}>
-      <span>{t("legend.totals", { n: formatNumber(s.shown.length, language), b: formatNumber(s.totals.batches, language) })}</span>
+      <span>{t("legend.totals", { n: loadedOf(t, language, s.paging), b: formatNumber(s.totals.batches, language) })}</span>
       {s.totals.value !== null && <span className={`numeric ${styles.legendEnd}`}>{t("legend.value", { amount: money(s.totals.value, s.base, language) })}</span>}
     </div>
   );
@@ -119,6 +123,11 @@ export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { r
   if (s.loadError) return <Problem t={t} s={s} touch={touch} />;
   const Next = rtl ? ChevronLeft : ChevronRight;
   return (
+    <>
+    <div className={styles.listHead}>
+      <SortPicker t={t} columns={columns(t, s)} sort={s.sort} onSort={s.setSort} />
+      {s.paging.total > 0 && <span className={styles.listCount}>{loadedOf(t, language, s.paging)}</span>}
+    </div>
     <div className={styles.inset}>
       {s.loading && [0, 1, 2, 3].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
       {!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Boxes} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>}
@@ -138,6 +147,8 @@ export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { r
         ))}
       </AnimatePresence>
     </div>
+    <PageEnd t={t} language={language} paging={s.paging} />
+    </>
   );
 }
 
