@@ -3,12 +3,16 @@
 /* FITS THE SCREEN on every size: the column is exactly the screen's height at most, and every size below follows the
    screen's height (dvh), so the whole login fits without scrolling; on short screens the less important lines step
    aside (media queries at the end). Scrolling is left only as a last resort for a screen too small for the fields. */
-.center { height: 100dvh; display: grid; place-items: center; padding: clamp(12px, 3dvh, 40px) 20px; overflow: hidden; }
+/* one row exactly the screen's height (minmax(0, 1fr)), so the column's max-height: 100% means the screen, not its content */
+.center { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center; padding: clamp(12px, 3dvh, 40px) 20px; overflow: hidden; }
 /* the column never grows past the screen: when its content is longer (the sign-up step with the currency explanation),
    the login card scrolls inside itself while Fasolya and the appearance card stay put (SCROLLS INSIDE) */
-.column { width: 100%; max-height: 100%; display: grid; grid-template-rows: auto minmax(0, auto) auto; justify-items: stretch;
+/* a flex column, not a grid: a grid with only max-height still sizes its rows to their whole content, so the long steps
+   pushed the appearance card off the screen; a flex column gives the card only the height that is left */
+.column { width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: stretch;
   gap: clamp(8px, 1.8dvh, 26px); }
-.column > .card { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.column > * { flex: none; }
+.column > .card { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .desktopColumn { max-width: 440px; }
 .tabletColumn { max-width: 520px; }
 .phone { padding-top: max(clamp(10px, 2.5dvh, 28px), env(safe-area-inset-top)); padding-bottom: max(clamp(10px, 2dvh, 24px), env(safe-area-inset-bottom)); }
@@ -78,4 +82,5 @@
   .subtitle, .modeHint { display: none; }
   .brand { grid-auto-flow: column; align-items: center; justify-content: center; }   /* the mark beside the name */
 }
-@media (max-height: 620px) { .header { display: none; } }
+/* the title and its line step aside, never the header itself: it holds the help button, which stays in the corner */
+@media (max-height: 620px) { .title, .subtitle { display: none; } .header { padding: 0; border: 0; } }
