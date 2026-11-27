@@ -76,6 +76,17 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-27, every restaurant page (Floor, Bill, Kitchen, Online orders, Menu, Customers, Suppliers, Inventory, Expenses,
+Staff, Reports, Settings), in the app's built-in browser on pretend data (`npm run dev:staff:mock`):
+- Done and passing: section 1 (317 tests); a scan of all 12 pages at 360×640, 390×844, 820×1180, 1180×820, 1280×720 and
+  1440×900 in English, and at 390×844 and 1280×720 in Arabic: page height = window, no sideways scroll, no cut text (the
+  scan found one, the side menu's "Signed in as the owner", now wrapping). Every window of Bill, Customers, Suppliers,
+  Inventory, Expenses, Staff and Settings opened and measured at 390×844 and 1440×900: no window body scrolls except the
+  23 permission switches on a phone. Real flows tried: send dishes, close a bill on a customer's debt, a debt payment,
+  receive stock, an expense, a dish marked ready.
+- Not done: dark themes and Syriac / Kurdish on these pages (the contrast check and the key check pass); the real
+  development database (needs the owner's login); a native speaker reading Syriac and Kurdish.
+
 2026-11-27, Menu page, in the app's built-in browser on pretend data (`npm run dev:staff:mock`):
 - Done and passing: section 1 (131 tests); every size of section 3 with a product open (1920×1080, 1440×900, 1366×600,
   1280×800, 1180×820, 820×1180, 390×844, 360×600): page height = window, nothing past the bottom, nothing cut (a scan

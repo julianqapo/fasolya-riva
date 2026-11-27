@@ -32,7 +32,8 @@
 .bottom { margin-top: auto; padding-top: 16px; display: grid; gap: 10px; }
 .account { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 4px; }
 .accountCompact { justify-content: center; padding: 0; }
-.accountLabel { min-width: 0; font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* who is signed in: wraps to a second line rather than being cut (NOTHING CUT) */
+.accountLabel { min-width: 0; font-size: 13px; line-height: 1.3; color: var(--text-muted); overflow-wrap: anywhere; }
 .signOut { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 10px 12px; border-radius: 10px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font-weight: 500; cursor: pointer;
   box-shadow: var(--elev-1); transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
