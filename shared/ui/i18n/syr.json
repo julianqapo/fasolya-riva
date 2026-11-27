@@ -49,5 +49,8 @@
   "nav.customers": "ܙܒ̈ܘܢܐ",
   "nav.suppliers": "ܡܛܝܒܢ̈ܐ",
   "nav.inventory": "ܓܙܐ",
-  "nav.expenses": "ܢܦܩ̈ܬܐ"
+  "nav.expenses": "ܢܦܩ̈ܬܐ",
+  "nav.staff": "ܦܠܚ̈ܐ",
+  "nav.reports": "ܡܘܕܥܢܘ̈ܬܐ",
+  "nav.settings": "ܛܘܟܣ̈ܐ"
 }

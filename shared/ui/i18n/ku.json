@@ -49,5 +49,8 @@
   "nav.customers": "کڕیاران",
   "nav.suppliers": "دابینکەران",
   "nav.inventory": "کۆگا",
-  "nav.expenses": "خەرجییەکان"
+  "nav.expenses": "خەرجییەکان",
+  "nav.staff": "کارمەندان",
+  "nav.reports": "ڕاپۆرتەکان",
+  "nav.settings": "ڕێکخستنەکان"
 }

@@ -25,7 +25,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `MonogramBadge` — the business's initials (`monogram.ts`), the image-free stand-in for a logo or avatar.
 - `AppShell` — the shell, in the bright look (2026-11-27). Every size: the page's header band (solid accent, rounded
   bottom; icon, what the page is for, title, and the page's `band` such as a `TileStrip`), the page's parts overlapping
-  its edge. Desktop: the white 272px side menu (monogram, navigation, Appearance card). Tablet: the same; in portrait a
+  its edge. Desktop: the white 272px side menu (monogram, navigation, Appearance card); with more pages than room, only the page
+  list scrolls inside the menu (the open page brought into view), so the brand, the Appearance card and Log out stay in view. Tablet: the same; in portrait a
   96px rail with each page's name under its icon. Phone: the band, the page, the page's main actions, and a white tab
   bar (the first four pages and More: the rest, the Appearance card and Log out). `width="reading"` centers a reading
   page at 896px; working pages use the full width. The page header holds the help button in the same place everywhere.

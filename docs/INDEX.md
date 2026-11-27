@@ -18,6 +18,9 @@ Built:
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window (the restaurant's home)
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
+- [Staff](staff/(shared)/staff/README.md) — the team, logins and permissions (windows)
+- [Settings](staff/(shared)/settings/README.md) — currencies and rates, closing the business (windows)
+- [Reports](staff/(shared)/reports/README.md) — sales of a period, money now, month-ends (reads only)
 - [Expenses](staff/(shared)/expenses/README.md) — expenses and their kinds, the cash drawer and tips; every change in a window
 - [Inventory](staff/(shared)/inventory/README.md) — stock left per product and batch; stock out, correct, delete, made here (windows)
 - [Suppliers](staff/(shared)/suppliers/README.md) — suppliers, their invoices, stock received and money paid; every change in a window
@@ -32,10 +35,7 @@ Each line becomes a link to its README when the page is built.
 - `(shared)/online-orders/` — built (above); still to add: delivery status after approval
 - `(shared)/menu/` — built (above); still to add: photos, saved notes (shortcuts)
 - `(shared)/corrections/` — refund, returned items, fix a wrong payment, write off a debt
-- `(shared)/reports/` — daily and monthly
-- `(shared)/staff/` — staff and their permissions
 - `(shared)/printers/` — which printer prints which menu section
-- `(shared)/settings/` — currencies and rates, business location, theme, subscription and Pay, local server, mode, closing
 
 ## Customer app pages (`apps/customer/`)
 
@@ -79,6 +79,9 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
 - [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase and pretend versions
 - [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase and pretend versions
+- [Staff](shared/services/staff.md) — staff, permissions; Supabase and pretend versions
+- [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase and pretend versions
+- [Reports](shared/services/reports.md) — sales, totals, month-ends; Supabase and pretend versions
 - [Expenses](shared/services/expenses.md) — expenses, kinds, the drawer and cash moves; Supabase and pretend versions
 - [Inventory](shared/services/inventory.md) — stock, batches, losses, corrections; Supabase and pretend versions
 - [Suppliers](shared/services/suppliers.md) — suppliers, invoices, stock received, invoice money; Supabase and pretend versions

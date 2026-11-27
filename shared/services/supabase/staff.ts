@@ -1,0 +1,35 @@
+// shared/services/supabase/staff.ts — the Staff service on the cloud: reads the staff, the permission list and who holds
+// which (their read policies limit them to the login's business), and changes them only through the database functions.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { StaffDb } from "../staff.ts";
+import type { LocalText } from "../text.ts";
+import { caller } from "./rpc.ts";
+
+export function supabaseStaff(client: SupabaseClient, onLoginGone: (code: string) => void): StaffDb {
+  const { call, rows } = caller(client, onLoginGone);
+  return {
+    async load() {
+      const [staff, list, held] = await Promise.all([
+        rows<{ id: number; username: string; is_admin: boolean; is_active: boolean }[]>(client.from("staff")
+          .select("id, username, is_admin, is_active").eq("is_deleted", false).order("id")),
+        rows<{ id: number; code: string; name: LocalText }[]>(client.from("access_list").select("id, code, name").order("id")),
+        rows<{ id_staff: number; id_access_list: number; is_active: boolean }[]>(client.from("access_permission")
+          .select("id_staff, id_access_list, is_active").eq("is_active", true)),
+      ]);
+      return {
+        permissions: list,
+        staff: staff.map((s) => ({ id: s.id, username: s.username, isOwner: s.is_admin, isActive: s.is_active,
+          permissions: s.is_admin ? list.map((p) => p.id) : held.filter((h) => h.id_staff === s.id).map((h) => h.id_access_list) })),
+      };
+    },
+    async add(username, password) {
+      return (await call<{ id: number }>("add_staff", { p_username: username, p_password: password, p_theme_id: null })).id;
+    },
+    async update(s, n) {
+      await call("update_staff", { p_id_staff: s.id, p_username: n.username, p_password: n.password, p_is_active: n.isActive, p_is_deleted: n.removed });
+    },
+    async setPermission(idStaff, idPermission, on) {
+      await call("set_staff_permission", { p_id_staff: idStaff, p_id_access_list: idPermission, p_is_active: on });
+    },
+  };
+}

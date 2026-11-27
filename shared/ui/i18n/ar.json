@@ -49,5 +49,8 @@
   "nav.customers": "الزبائن",
   "nav.suppliers": "الموردون",
   "nav.inventory": "المخزون",
-  "nav.expenses": "المصاريف"
+  "nav.expenses": "المصاريف",
+  "nav.staff": "الموظفون",
+  "nav.reports": "التقارير",
+  "nav.settings": "الإعدادات"
 }

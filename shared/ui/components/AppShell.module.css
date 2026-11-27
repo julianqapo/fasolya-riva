@@ -8,15 +8,18 @@
 .sidebar { position: relative; z-index: 2; width: 272px; flex: none; height: 100%; background: var(--bg-card);
   border-start-end-radius: 32px; border-end-end-radius: 32px; border-inline-end: 1px solid var(--border-hairline);
   box-shadow: var(--elev-2); overflow-y: auto; overscroll-behavior: contain; }
-.sideInner { min-height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 20px 16px; }
+/* the brand and the bottom (Appearance, Log out) always in view; the list of pages between them scrolls inside itself when
+   a business has more pages than the screen has room for (FITS THE SCREEN); a very short screen scrolls the whole menu */
+.sideInner { height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 20px 16px; }
 .rail { width: 96px; }
 .rail .sideInner { padding: 16px 12px; align-items: center; }
 .brand { display: flex; align-items: center; gap: 10px; padding-block: 4px 18px; padding-inline: 8px 0; font-weight: 600; letter-spacing: -0.02em; color: var(--text-primary); }
 .brandName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail .brand { flex-direction: column; padding-block: 4px 14px; padding-inline: 0; }
-.nav { display: grid; gap: 2px; }
+.nav { flex: 0 1 auto; min-height: 140px; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 2px;
+  margin-inline: -4px; padding-inline: 4px; scrollbar-width: thin; }
 .link { position: relative; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 16px; border: 1px solid transparent;
-  color: var(--text-secondary); text-decoration: none; font-weight: 600; min-height: 46px; }
+  color: var(--text-secondary); text-decoration: none; font-weight: 600; min-height: clamp(40px, 5dvh, 46px); }
 .link:hover { color: var(--text-primary); }
 .link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .active { color: var(--accent-primary-text); }

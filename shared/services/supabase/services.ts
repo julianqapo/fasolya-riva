@@ -12,6 +12,9 @@ import { supabaseCustomers } from "./customers.ts";
 import { supabaseSuppliers } from "./suppliers.ts";
 import { supabaseInventory } from "./inventory.ts";
 import { supabaseExpenses } from "./expenses.ts";
+import { supabaseStaff } from "./staff.ts";
+import { supabaseSettings } from "./settings.ts";
+import { supabaseReports } from "./reports.ts";
 import { browserStaffToken } from "./staff-token.ts";
 
 export function supabaseServices(url: string, publishableKey: string): Services {
@@ -26,5 +29,6 @@ export function supabaseServices(url: string, publishableKey: string): Services 
   return { auth, db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone), menu: supabaseMenu(dataClient, loginGone),
     bills: supabaseBills(dataClient, loginGone), customers: supabaseCustomers(dataClient, loginGone),
     suppliers: supabaseSuppliers(dataClient, loginGone), inventory: supabaseInventory(dataClient, loginGone),
-    expenses: supabaseExpenses(dataClient, loginGone) } };
+    expenses: supabaseExpenses(dataClient, loginGone), staff: supabaseStaff(dataClient, loginGone),
+    settings: supabaseSettings(dataClient, loginGone), reports: supabaseReports(dataClient, loginGone) } };
 }

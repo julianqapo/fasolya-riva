@@ -66,6 +66,10 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
   const [leaving, setLeaving] = useState(false);
   const safety = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(safety.current), []);
+  // the page list scrolls inside the menu when there are many pages: the open one is always brought into view
+  const navRef = useRef<HTMLElement>(null);
+  const activeHref = nav.find((n) => n.active)?.href;
+  useEffect(() => { navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" }); }, [activeHref]);
 
   // a click on another page's link: the page starts leaving, and the next one is asked for 50ms before it is gone
   const go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -78,7 +82,7 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
     safety.current = setTimeout(() => setLeaving(false), 1500);
   };
   const links = (compact: boolean) => (
-    <nav className={styles.nav} aria-label={businessName}>
+    <nav ref={navRef} className={styles.nav} aria-label={businessName}>
       {nav.map((n) => (
         <Link key={`${n.href}|${n.label}`} href={n.href} className={[styles.link, n.active && styles.active].filter(Boolean).join(" ")}
           aria-current={n.active ? "page" : undefined} title={compact ? n.label : undefined} onClick={(e) => go(e, n.href)}>

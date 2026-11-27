@@ -49,5 +49,8 @@
   "nav.customers": "Customers",
   "nav.suppliers": "Suppliers",
   "nav.inventory": "Inventory",
-  "nav.expenses": "Expenses"
+  "nav.expenses": "Expenses",
+  "nav.staff": "Staff",
+  "nav.reports": "Reports",
+  "nav.settings": "Settings"
 }
