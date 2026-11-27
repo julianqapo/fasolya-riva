@@ -52,5 +52,7 @@
   "nav.expenses": "ܢܦܩ̈ܬܐ",
   "nav.staff": "ܦܠܚ̈ܐ",
   "nav.reports": "ܡܘܕܥܢܘ̈ܬܐ",
-  "nav.settings": "ܛܘܟܣ̈ܐ"
+  "nav.settings": "ܛܘܟܣ̈ܐ",
+  "nav.logs": "ܣܘܥܪܢܐ ܕܥܒܕ̈ܐ",
+  "nav.dashboard": "ܠܘܚܐ ܕܝܘܡܢܐ"
 }

@@ -76,6 +76,11 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-27, Dashboard and Activity log: on the real development database every card matched the data (sales 39.20, drawer
+52.70, customers 9.00, suppliers 8.75, 37 changes) and the log read each change plainly; on pretend data both pages
+scanned at 360×640, 390×844, 820×1180, 1180×820, 1280×720, 1440×900 (English) and 390×844, 1280×720 (Arabic): no page
+scroll, no sideways scroll, nothing cut; the phone's cards were fixed to keep titles and numbers whole.
+
 2026-11-27, the real development database (owner signed in, business "Meeting Point", in Chrome): every write tried and
 saved: a table; two products; a bill (send, 10% discount, card payment, kitchen ready, close with cash and change); a
 takeaway closed on a new customer's debt and the debt part-paid; a supplier, an invoice, stock received, an invoice

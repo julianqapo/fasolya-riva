@@ -52,5 +52,7 @@
   "nav.expenses": "خەرجییەکان",
   "nav.staff": "کارمەندان",
   "nav.reports": "ڕاپۆرتەکان",
-  "nav.settings": "ڕێکخستنەکان"
+  "nav.settings": "ڕێکخستنەکان",
+  "nav.logs": "تۆماری چالاکی",
+  "nav.dashboard": "داشبۆرد"
 }

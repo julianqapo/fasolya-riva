@@ -1,0 +1,34 @@
+/* apps/staff/app/(shared)/logs/logs.module.css — the Activity log's own layout. Tokens only, logical sides only. */
+.split { flex: 1; min-height: 0; gap: 16px; }
+.split > :first-child { --col: 3; }
+.split > :last-child { --col: 2; }
+.split > :first-child:has(> [data-collapsed="false"]) { min-width: 320px; }
+.col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.filters { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding-bottom: 6px;
+  background: var(--bg-card); }
+.list { display: grid; gap: 6px; }
+.row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 16px; border: 1px solid var(--border-hairline);
+  background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
+  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .row:hover { box-shadow: var(--elev-2); transform: translateY(-1px); } }
+.row:active { transform: scale(0.99); }
+.row:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.rowOn { border: 2px solid var(--accent-primary); padding: 8px 11px; }
+.icon { flex: none; width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center; }
+.insert { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+.update { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.delete { background: var(--danger-tint); color: var(--danger-text); }
+.text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.what { font-weight: 700; overflow-wrap: anywhere; }
+.big { font-size: 18px; font-weight: 800; overflow-wrap: anywhere; }
+.meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 13px; color: var(--text-secondary); }
+.detail { display: grid; gap: 12px; }
+.head { display: flex; align-items: center; gap: 12px; }
+.fields { margin: 0; display: grid; gap: 6px; }
+.field { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--bg-surface); }
+.field dt { font-size: 12px; font-weight: 700; color: var(--text-secondary); text-transform: none; }
+.field dd { margin: 0; overflow-wrap: anywhere; color: var(--text-primary); }
+.old { color: var(--text-muted); text-decoration: line-through; }
+.hint { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
+.empty p { margin: 0; max-width: 34ch; }

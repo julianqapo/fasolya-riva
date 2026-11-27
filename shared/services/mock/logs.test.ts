@@ -1,0 +1,23 @@
+// shared/services/mock/logs.test.ts — the pretend history filters and pages like the real one, and fieldChange reads the
+// shapes the database writes.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mockLogs } from "./logs.ts";
+import { fieldChange } from "../logs.ts";
+
+test("filters by person, the system, table and time; pages by id", async () => {
+  const d = mockLogs({ delayMs: 0 });
+  const all = { from: null, who: null, table: null, before: null, limit: 100 };
+  assert.equal((await d.list(all)).length, 6);
+  assert.deepEqual((await d.list({ ...all, who: 2 })).map((r) => r.id), [12, 11]);
+  assert.deepEqual((await d.list({ ...all, who: "system" })).map((r) => r.id), [7]);
+  assert.deepEqual((await d.list({ ...all, table: "staff" })).map((r) => r.id), [8]);
+  assert.deepEqual((await d.list({ ...all, limit: 2, before: 11 })).map((r) => r.id), [10, 9]);
+  assert.equal((await d.list({ ...all, from: new Date(Date.now() - 3600_000) })).length, 3);
+});
+
+test("a changed field gives its old and new values; a plain value is what was saved", () => {
+  assert.deepEqual(fieldChange({ old_value: 1, new_value: 2 }), { old: 1, now: 2, changed: true });
+  assert.deepEqual(fieldChange({ new_value: "x" }), { old: null, now: "x", changed: true });
+  assert.deepEqual(fieldChange(5), { old: null, now: 5, changed: false });
+});

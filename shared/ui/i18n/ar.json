@@ -52,5 +52,7 @@
   "nav.expenses": "المصاريف",
   "nav.staff": "الموظفون",
   "nav.reports": "التقارير",
-  "nav.settings": "الإعدادات"
+  "nav.settings": "الإعدادات",
+  "nav.logs": "سجل النشاط",
+  "nav.dashboard": "لوحة اليوم"
 }

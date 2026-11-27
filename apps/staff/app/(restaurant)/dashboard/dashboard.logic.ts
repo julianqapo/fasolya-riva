@@ -1,0 +1,58 @@
+// apps/staff/app/(restaurant)/dashboard/dashboard.logic.ts — the Dashboard's state: today's summary, one card per area,
+// each loaded on its own through the existing services (sales, tables, kitchen, app orders, drawer, debts, stock, latest
+// changes), so a card this login may not read shows why and never stops the others. Tables, kitchen and app orders stay
+// live (Realtime). Reads only. No JSX.
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useServices } from "@fasolya/services/services";
+import { errorCode, withTimeout } from "@fasolya/services/errors";
+import type { FloorData, KitchenLine } from "@fasolya/services/bills";
+import type { WaitingOrders } from "@fasolya/services/online-orders";
+import type { ReportsData } from "@fasolya/services/reports";
+import type { InventoryData } from "@fasolya/services/inventory";
+import type { LogEntry } from "@fasolya/services/logs";
+
+/** A card's data: loading (undefined), loaded, or the reason it could not be (error.<CODE>). */
+export type Part<T> = { data?: T; error?: string };
+const KNOWN = ["NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
+export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+
+/** Midnight today, in the device's day. shortcut: the device's time zone, not the business's; upgrade with the session's. */
+const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+
+export function useDashboard() {
+  const { db } = useServices();
+  const router = useRouter();
+  const [sales, setSales] = useState<Part<ReportsData>>({});
+  const [floor, setFloor] = useState<Part<FloorData>>({});
+  const [kitchen, setKitchen] = useState<Part<KitchenLine[]>>({});
+  const [orders, setOrders] = useState<Part<WaitingOrders>>({});
+  const [stock, setStock] = useState<Part<InventoryData>>({});
+  const [latest, setLatest] = useState<Part<LogEntry[]>>({});
+  const [now, setNow] = useState(() => Date.now());
+
+  // each card on its own: one that fails keeps its reason, the rest still show
+  const part = useCallback(<T,>(load: () => Promise<T>, set: (p: Part<T>) => void, quiet = false) => {
+    if (!quiet) set({});
+    void withTimeout(load()).then((data) => set({ data })).catch((e) => set({ error: errorKey(errorCode(e)) }));
+  }, []);
+  const loadLive = useCallback((quiet = false) => {
+    part(() => db.bills.floor(), setFloor, quiet);
+    part(() => db.bills.kitchen(), setKitchen, quiet);
+    part(() => db.onlineOrders.listWaiting(), setOrders, quiet);
+  }, [db, part]);
+  const loadAll = useCallback(() => {
+    loadLive();
+    part(() => db.reports.load(today()), setSales);
+    part(() => db.inventory.load(), setStock);
+    part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: 100 }), setLatest);   // up to 100 counted; "100+" past that
+  }, [db, part, loadLive]);
+  useEffect(() => { loadAll(); }, [loadAll]);
+  useEffect(() => db.bills.watch(() => loadLive(true)), [db, loadLive]);
+  useEffect(() => db.onlineOrders.watch(() => part(() => db.onlineOrders.listWaiting(), setOrders, true)), [db, part]);
+  useEffect(() => { const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, []);
+
+  return { sales, floor, kitchen, orders, stock, latest, now, refresh: loadAll, go: (href: string) => router.push(href) };
+}
+export type DashboardState = ReturnType<typeof useDashboard>;

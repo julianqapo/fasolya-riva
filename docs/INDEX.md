@@ -15,11 +15,13 @@ Add one line per page, under its group, when it is built:
 Built:
 - [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password), the guard that closes every other page, log out
 - [Bill](staff/(restaurant)/bill/README.md) — one bill: dishes picked in a window and sent to the kitchen, cancel an item, discount, payments with a number pad, closing (pay, debt, write-off)
+- [Dashboard](staff/(restaurant)/dashboard/README.md) — today at a glance as cards (sales, tables, kitchen, app orders, drawer, debts, stock, changes), each opening its page
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window (the restaurant's home)
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
 - [Staff](staff/(shared)/staff/README.md) — the team, logins and permissions (windows)
 - [Settings](staff/(shared)/settings/README.md) — currencies and rates, closing the business (windows)
+- [Activity log](staff/(shared)/logs/README.md) — who changed what and when; filters by period, person and record; each change field by field
 - [Reports](staff/(shared)/reports/README.md) — sales of a period, money now, month-ends (reads only)
 - [Expenses](staff/(shared)/expenses/README.md) — expenses and their kinds, the cash drawer and tips; every change in a window
 - [Inventory](staff/(shared)/inventory/README.md) — stock left per product and batch; stock out, correct, delete, made here (windows)
@@ -81,6 +83,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase and pretend versions
 - [Staff](shared/services/staff.md) — staff, permissions; Supabase and pretend versions
 - [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase and pretend versions
+- [Logs](shared/services/logs.md) — the change history, filtered and paged; Supabase and pretend versions
 - [Reports](shared/services/reports.md) — sales, totals, month-ends; Supabase and pretend versions
 - [Expenses](shared/services/expenses.md) — expenses, kinds, the drawer and cash moves; Supabase and pretend versions
 - [Inventory](shared/services/inventory.md) — stock, batches, losses, corrections; Supabase and pretend versions

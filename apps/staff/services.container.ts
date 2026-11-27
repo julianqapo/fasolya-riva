@@ -12,6 +12,7 @@ import { mockExpenses } from "@fasolya/services/mock/expenses";
 import { mockStaff } from "@fasolya/services/mock/staff";
 import { mockSettings } from "@fasolya/services/mock/settings";
 import { mockReports } from "@fasolya/services/mock/reports";
+import { mockLogs } from "@fasolya/services/mock/logs";
 import { supabaseServices } from "@fasolya/services/supabase/services";
 
 // The Supabase project comes from the environment, set when the files are built (CLAUDE.md section 2, Keys per
@@ -25,5 +26,5 @@ export function createServices(): Services {
   if (url && key) return supabaseServices(url, key);
   return { auth: mockAuth(), db: { onlineOrders: mockOnlineOrders(), menu: mockMenu(), bills: mockBills(), customers: mockCustomers(),
     suppliers: mockSuppliers(), inventory: mockInventory(), expenses: mockExpenses(),
-    staff: mockStaff(), settings: mockSettings(), reports: mockReports() } };
+    staff: mockStaff(), settings: mockSettings(), reports: mockReports(), logs: mockLogs() } };
 }

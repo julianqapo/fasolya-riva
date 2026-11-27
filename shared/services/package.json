@@ -16,6 +16,7 @@
     "./staff": "./staff.ts",
     "./settings": "./settings.ts",
     "./reports": "./reports.ts",
+    "./logs": "./logs.ts",
     "./auth": "./auth.ts",
     "./text": "./text.ts",
     "./supabase/*": "./supabase/*.ts",
