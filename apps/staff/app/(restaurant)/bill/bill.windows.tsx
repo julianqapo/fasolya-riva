@@ -154,7 +154,7 @@ export function DiscountWindow({ t, language, s, touch }: P) {
             options={[{ id: "percent", label: t("discount.percent") }, { id: "amount", label: t("discount.amount") }]}
             onPick={(v) => s.setDiscountForm("type", v)} />
           {s.discount.type === "percent"
-            ? <Input label={t("discount.percent_value")} touch={touch} inputMode="decimal" dir="ltr" value={s.discount.value}
+            ? <Input label={t("discount.percent_value")} touch={touch} inputMode="numeric" dir="ltr" value={s.discount.value}
                 onChange={(e) => s.setDiscountForm("value", e.target.value)} />
             : <AmountPad value={s.discount.value} onChange={(v) => s.setDiscountForm("value", v)} label={t("discount.amount_value")}
                 currency={b.base.code} decimals={b.base.decimals} eraseLabel={t("erase")} touch={touch} />}

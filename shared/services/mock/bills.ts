@@ -133,7 +133,7 @@ export function mockBills({ delayMs = 300, now = () => Date.now() }: { delayMs?:
     setDiscount: (idBill, d) => wait(() => {
       const b = openBill(idBill);
       if (!(d.value > 0)) throw new DbError("NEGATIVE_VALUE");
-      if (d.type === "percent" && d.value > 100) throw new DbError("INVALID_VALUE");
+      if (!Number.isInteger(d.value) || (d.type === "percent" && d.value > 100)) throw new DbError("INVALID_VALUE");   // value is bigint
       b.discount = { ...d };
       changed();
     }),

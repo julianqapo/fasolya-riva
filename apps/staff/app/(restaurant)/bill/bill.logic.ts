@@ -21,7 +21,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 const KNOWN = ["BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
   "BILL_UNPAID", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
-  "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CART_EMPTY", "PERCENT_TOO_BIG",
+  "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CART_EMPTY", "PERCENT_INVALID",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -141,8 +141,9 @@ export function useBill(t: T, language: string) {
   // ── the discount ──
   const discountValue = (): number | null => {
     if (discount.type === "percent") {
+      // a percent is a whole number (reservation_discount.value is bigint): 12.5 is refused, never rounded silently
       const n = Number(discount.value.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace("٫", "."));
-      return discount.value.trim() && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+      return discount.value.trim() && Number.isFinite(n) && n > 0 ? n : null;
     }
     return parseAmount(discount.value, base?.decimals ?? 0);
   };
@@ -157,7 +158,7 @@ export function useBill(t: T, language: string) {
     if (!bill) return;
     const value = discountValue();
     if (value === null || value <= 0) return setProblem("AMOUNT_REQUIRED");
-    if (discount.type === "percent" && value > 100) return setProblem("PERCENT_TOO_BIG");
+    if (discount.type === "percent" && (value > 100 || !Number.isInteger(value))) return setProblem("PERCENT_INVALID");
     setBusy(true); setProblem(null);
     try { await withTimeout(db.bills.setDiscount(bill.id, { type: discount.type, value })); toast(t("toast.discount")); setWin(null); await load(true); }
     catch (e) { fail(e); } finally { setBusy(false); }

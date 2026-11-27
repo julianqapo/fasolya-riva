@@ -116,7 +116,6 @@
   "error.CUSTOMER_REQUIRED": "ܓܒܝ ܡܢܘ ܚܝܒ، ܐܘ ܐܘܣܦ ܙܒܘܢܐ ܚܕܬܐ.",
   "error.NAME_REQUIRED": "ܟܬܘܒ ܫܡܐ ܕܙܒܘܢܐ.",
   "error.CART_EMPTY": "ܕܘܫ ܡܐܟܘܠܬܐ ܠܡܘܣܦܘ ܠܘܩܕܡ.",
-  "error.PERCENT_TOO_BIG": "ܡܢܬܐ ܠܐ ܝܬܝܪܐ ܡܢ 100.",
   "help.title": "ܥܘܕܪܢܐ: ܦܬܩܐ",
   "help.purpose": "ܦܬܩܐ ܕܦܬܘܪܐ ܚܕ: ܡܐ ܕܐܫܬܕܪ، ܡܐ ܕܐܬܦܪܥ، ܡܐ ܕܦܫ.",
   "help.step.1": "ܕܘܫ ܐܘܣܦ ܡܐܟܘܠܬ̈ܐ، ܓܒܝ ܘܕܘܫ ܫܕܪ ܠܒܝܬ ܒܘܫܠܐ.",
@@ -190,5 +189,6 @@
   "help.retry.summary": "ܛܥܢ ܦܬܩܐ ܬܘܒ ܒܬܪ ܩܛܪܐ.",
   "help.retry.step.1": "ܒܨܝ ܐܝܢܛܪܢܛ، ܘܕܘܫ ܠܗ.",
   "pay_short": "ܦܪܘܥ",
-  "close_short": "ܐܚܘܕ"
+  "close_short": "ܐܚܘܕ",
+  "error.PERCENT_INVALID": "ܡܢܬܐ ܡܢܝܢܐ ܫܠܡܐ ܗܝ ܡܢ 1 ܥܕܡܐ 100."
 }

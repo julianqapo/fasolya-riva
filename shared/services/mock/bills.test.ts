@@ -54,6 +54,7 @@ test("a discount takes money off; a cancelled payment counts no more; a cancelle
   await d.setDiscount(1, { type: "percent", value: 10 });
   assert.equal((await d.bill(1)).finalTotal, Math.round(b0.total * 0.9));
   assert.equal(await code(d.setDiscount(1, { type: "percent", value: 120 })), "INVALID_VALUE");
+  assert.equal(await code(d.setDiscount(1, { type: "percent", value: 12.5 })), "INVALID_VALUE");   // a whole percent only (bigint)
   const pay = (await d.bill(2)).money[0];
   await d.cancelMoney(pay.id, "typed twice");
   assert.equal((await d.bill(2)).paid, 0);
