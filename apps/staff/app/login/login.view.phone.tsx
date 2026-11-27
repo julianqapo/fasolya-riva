@@ -3,6 +3,7 @@
 // form with a tall button within thumb reach. Props in, callbacks out; no data access.
 import { m } from "motion/react";
 import { Brand, LoginForm, LoginHeader, LoginTabs, ModeHint } from "./login.sections.tsx";
+import { PreferencesBar } from "@fasolya/ui/components/PreferencesBar";
 import type { ViewProps } from "./login.view.shared.ts";
 import styles from "./login.module.css";
 
@@ -16,6 +17,7 @@ export function LoginPhone({ t, rtl, s }: ViewProps) {
         <LoginTabs t={t} s={s} />
         <ModeHint t={t} s={s} />
         <LoginForm t={t} s={s} touch rtl={rtl} />
+        <PreferencesBar t={t} />
       </m.div>
     </main>
   );

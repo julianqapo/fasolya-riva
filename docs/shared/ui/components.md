@@ -33,6 +33,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `AppearanceCard` — three short rows: a round swatch per theme of the business's list (its card colour with its accent
   in the middle, the chosen one ringed and named) plus "Automatic" (sun and moon); "Reduce animations" (a switch); the
   language. Why short: it is on every page, and the navigation needs the sidebar.
+- `PreferencesBar` — the theme swatches and the language in one quiet row, for pages outside the menu (the login);
+  the same choices as the Appearance card, saved in this browser (`fasolya:appearance`, `fasolya:language`). A
+  browser keeps them per address: `localhost` and `restaurant.localhost` are two places.
 - `Button` variant `quietDanger` — red words on a plain button, for an action that cannot be undone next to the main
   one (Reject next to Approve), so it never looks like the main action.
 - Fitting the screen (`AppShell`, CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS): on tablet

@@ -60,7 +60,8 @@ in 10 minutes; ignore it if you did not ask". Pasted into each Supabase project;
 
 ## Layouts (THREE APPS, ONE PER SCREEN; centred: owner, 2026-11-27)
 Every size is one column in the middle of the screen: Fasolya's mark and name, then the login (its centred header with
-the help in the corner, Owner / Staff, one line on how it works, the form). It fades and rises in when the page opens.
+the help in the corner, Owner / Staff, one line on how it works, the form). It fades and rises in when the page opens. Under the login, a quiet row with the theme swatches and the language
+(`PreferencesBar`): the same choices as inside the app, saved in this browser for next time.
 - Desktop: a compact card, 440px.
 - Tablet (either way it is held): a larger mark and a wide card, 520px, touch-sized fields and buttons.
 - Phone: the column fills the width with no box around it; tall fields and button within thumb reach.

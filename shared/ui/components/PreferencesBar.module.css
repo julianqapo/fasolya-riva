@@ -1,0 +1,7 @@
+/* shared/ui/components/PreferencesBar.module.css — the quiet row of theme swatches and the language. */
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; }
+.swatches { display: flex; gap: 8px; }
+.swatch { width: 34px; height: 34px; }
+.language { min-height: 40px; padding-inline: 12px; border-radius: 12px; border: 1px solid var(--border-input); background: var(--bg-canvas);
+  color: var(--text-primary); font: inherit; box-shadow: var(--elev-1); cursor: pointer; }
+.language:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

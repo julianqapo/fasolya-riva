@@ -2,6 +2,7 @@
 // the screen, Fasolya's mark and name above a compact card (440px). Props in, callbacks out; no data access.
 import { m } from "motion/react";
 import { Brand, LoginForm, LoginHeader, LoginTabs, ModeHint } from "./login.sections.tsx";
+import { PreferencesBar } from "@fasolya/ui/components/PreferencesBar";
 import type { ViewProps } from "./login.view.shared.ts";
 import styles from "./login.module.css";
 
@@ -17,6 +18,7 @@ export function LoginDesktop({ t, rtl, s }: ViewProps) {
           <ModeHint t={t} s={s} />
           <LoginForm t={t} s={s} touch={false} rtl={rtl} />
         </div>
+        <PreferencesBar t={t} />
       </m.div>
     </main>
   );
