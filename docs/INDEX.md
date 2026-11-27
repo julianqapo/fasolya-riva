@@ -18,6 +18,7 @@ Built:
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window (the restaurant's home)
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
+- [Customers](staff/(shared)/customers/README.md) — your customers and what each owes per bill; add, edit, take a debt payment, write off (windows)
 - [Menu](staff/(shared)/menu/README.md) — sections, products, prices, kitchen costs, sold now (pretend data; photos and saved notes next)
 - [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
   - [Motion](staff/design/motion/README.md) — every animation of the app in one place (rows, statuses, totals, messages, fields, loading, page changes); a preview too
@@ -30,7 +31,6 @@ Each line becomes a link to its README when the page is built.
 - `(shared)/inventory/` — stock and batches, damage, write-off, expiry
 - `(shared)/suppliers/` — suppliers and invoices: receive stock, pay suppliers
 - `(shared)/expenses/` — expenses and the cash drawer: money in and out
-- `(shared)/customers/` — customers and debts: who owes what, confirmed or denied
 - `(shared)/corrections/` — refund, returned items, fix a wrong payment, write off a debt
 - `(shared)/reports/` — daily and monthly
 - `(shared)/staff/` — staff and their permissions

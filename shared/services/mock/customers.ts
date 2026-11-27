@@ -1,8 +1,14 @@
 // shared/services/mock/customers.ts — pretend customers with debts, answering like the database functions: a phone
 // already used finds that customer, someone who owes cannot be removed (CUSTOMER_HAS_DEBT), a payment or write-off never
-// above what the bill owes (DEBT_OVERPAY), a write-off needs a note (NOTE_REQUIRED).
+// above what the bill owes (DEBT_OVERPAY), a write-off needs a note (NOTE_REQUIRED), a payment in dollars counted in
+// dinars at the pretend rate.
 import { DbError } from "../errors.ts";
 import type { Customer, CustomersDb } from "../customers.ts";
+import type { Currency } from "../bills.ts";
+
+const IQD: Currency = { id: 1, code: "IQD", symbol: "د.ع", decimals: 0, isBase: true };
+const USD: Currency = { id: 2, code: "USD", symbol: "$", decimals: 2, isBase: false };
+const RATE = 1310;   // 1 USD = 1,310 IQD (the same pretend rate as mock/bills.ts); a dollar cent is 13.1 dinars
 
 export function mockCustomers({ delayMs = 300 }: { delayMs?: number } = {}): CustomersDb {
   const people: (Customer & { removed: boolean })[] = [
@@ -29,6 +35,7 @@ export function mockCustomers({ delayMs = 300 }: { delayMs?: number } = {}): Cus
     sync();
   };
   return {
+    currencies: () => wait(() => [IQD, USD]),
     list: () => wait(() => people.filter((p) => !p.removed).map(({ removed: _r, ...p }) => ({ ...p })).sort((a, b) => Number(b.debt > 0) - Number(a.debt > 0))),
     findOrAdd: (name, phone) => wait(() => {
       if (!name.trim() || name.length > 200) throw new DbError("INVALID_VALUE");
@@ -46,7 +53,9 @@ export function mockCustomers({ delayMs = 300 }: { delayMs?: number } = {}): Cus
       Object.assign(p, { name: n.name.trim(), phone: n.phone, note: n.note, isActive: n.isActive, removed: n.removed });
     }),
     debts: (idCustomer) => wait(() => debts.filter((d) => d.idCustomer === idCustomer && d.owed > 0).map(({ idBill, owed, since }) => ({ idBill, owed, since }))),
-    payDebt: (key, idCustomer, idBill, amount) => wait(() => settle(key, idCustomer, idBill, amount)),
+    // paid in dollars: counted in dinars at the owner's rate, as record_debt_payment does
+    payDebt: (key, idCustomer, idBill, amount, idCurrency) => wait(() =>
+      settle(key, idCustomer, idBill, idCurrency === USD.id ? Math.round(amount * RATE / 100) : amount)),
     writeOff: (key, idCustomer, idBill, amount, note) => wait(() => {
       if (!note.trim()) throw new DbError("NOTE_REQUIRED");
       settle(key, idCustomer, idBill, amount);

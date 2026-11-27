@@ -2,7 +2,7 @@
 // business's own customers (business_customer) with what each still owes, the bills that debt comes from
 // (reservation_transaction: debt, debt_payment, debt_write_off), and the functions that change them
 // (find_or_create_business_customer, update_business_customer, record_debt_payment, write_off_debt).
-import type { PaymentMethod } from "./bills.ts";
+import type { Currency, PaymentMethod } from "./bills.ts";
 
 export type Customer = { id: number; name: string; phone: string | null; note: string | null; debt: number; isActive: boolean };
 
@@ -10,6 +10,8 @@ export type Customer = { id: number; name: string; phone: string | null; note: s
 export type CustomerDebt = { idBill: number; owed: number; since: Date };
 
 export interface CustomersDb {
+  /** The business's currencies in use, the base one marked: a debt can be paid in any of them (CURRENCY RULE). */
+  currencies(): Promise<Currency[]>;
   /** The customers still in use, those who owe first. */
   list(): Promise<Customer[]>;
   /** Finds the customer with this phone, or adds one. Errors: INVALID_VALUE, NO_PERMISSION. */

@@ -8,6 +8,11 @@ import { caller } from "./rpc.ts";
 export function supabaseCustomers(client: SupabaseClient, onLoginGone: (code: string) => void): CustomersDb {
   const { call, rows } = caller(client, onLoginGone);
   return {
+    async currencies() {
+      const data = await rows<{ id: number; code: string; symbol: string; decimal_places: number; is_base: boolean }[]>(
+        client.from("currency").select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id"));
+      return data.map((c) => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base }));
+    },
     async list() {
       const data = await rows<{ id: number; name: string; phone_number: string | null; note: string | null; debt: number | string; is_active: boolean }[]>(
         client.from("business_customer").select("id, name, phone_number, note, debt, is_active").eq("is_deleted", false).order("name"));
