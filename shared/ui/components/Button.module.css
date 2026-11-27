@@ -1,26 +1,24 @@
-/* shared/ui/components/Button.module.css — the shared button (ui-instructions.txt section 3). Tokens only. */
+/* shared/ui/components/Button.module.css — the shared button in Apple's style (ui-instructions.txt section 3; owner,
+   2026-11-27): 10px corners; the main one orange, the others a grey fill with orange words. Tokens only. */
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid transparent;
-  font-weight: 700; cursor: pointer; white-space: nowrap;
+  min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent;
+  font-weight: 600; cursor: pointer; white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
     color var(--dur-theme) ease, transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-  box-shadow: var(--elev-1);
 }
-/* DEPTH AND SHADOWS: it rises under the pointer and sinks when pressed, its shadow following */
-@media (hover: hover) { .button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--elev-2); } }
-.button:active:not(:disabled) { transform: translateY(0) scale(0.97); box-shadow: var(--elev-0); transition-duration: var(--dur-instant); }
-.button:disabled { box-shadow: none; }
+/* DEPTH AND SHADOWS: it sinks when pressed */
+.button:active:not(:disabled) { transform: scale(0.97); transition-duration: var(--dur-instant); }
 .button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.button:disabled { opacity: 0.5; cursor: not-allowed; }
-.primary { background: var(--accent-primary); color: var(--on-accent-primary); }
+.button:disabled { opacity: 0.45; cursor: not-allowed; }
+.primary { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
 .primary:hover:not(:disabled) { background: var(--accent-primary-hover); }
-.subtle { background: var(--bg-card); color: var(--text-primary); border-color: var(--border-hairline); }
-.subtle:hover:not(:disabled) { border-color: var(--border-input); }
+.subtle { background: var(--bg-canvas); color: var(--accent-primary-text); }
+@media (hover: hover) { .subtle:hover:not(:disabled) { border-color: var(--border-hairline); } }
 .danger { background: var(--danger-solid); color: var(--on-danger); }
-.quietDanger { background: transparent; color: var(--danger-text); border-color: var(--border-hairline); }
-.quietDanger:hover:not(:disabled) { border-color: var(--danger); background: var(--danger-tint); }
-.touch { min-height: 52px; padding: 0 24px; }
+.quietDanger { background: var(--bg-canvas); color: var(--danger-text); }
+.quietDanger:hover:not(:disabled) { background: var(--danger-tint); }
+.touch { min-height: 48px; padding: 0 20px; }
 /* while loading, the label stays in place (invisible) so the button keeps its size: the layout never jumps */
 .label { display: inline-flex; align-items: center; gap: 8px; }
 .loading .label { visibility: hidden; }

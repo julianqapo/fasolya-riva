@@ -1,8 +1,8 @@
 "use client";
-// shared/ui/components/TileStrip.tsx — a row of tiles on a page's header band (the bright look, 2026-11-27; like a week
-// strip): each tile a name and its count, the chosen one a white tile that glides from tile to tile (layout animation:
-// transforms only). It slides sideways inside itself when there are more tiles than room. Pages pass it as the
-// AppShell's `band`; a TileAdd at its end adds a new one. Used for the Menu's sections.
+// shared/ui/components/TileStrip.tsx — a page's sections or filters in its top bar, as Apple's segmented switch (owner,
+// 2026-11-27): each option a name and its count, the chosen one a white chip that glides from option to option (layout
+// animation: transforms only). It slides sideways inside itself when there are more options than room. Pages pass it
+// as the AppShell's `band`; a TileAdd at its end adds a new one. (Replaced: big white-on-orange tiles on the header band.)
 import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { m } from "motion/react";
 import { Plus } from "lucide-react";
@@ -41,7 +41,7 @@ export function TileStrip({ tiles, selected, onPick, label, "data-help": help, c
   );
 }
 
-/** The dashed "+" tile at the end of a TileStrip. */
+/** The "+" at the end of a TileStrip. */
 export function TileAdd({ label, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button type="button" className={styles.add} aria-label={label} title={label} {...rest}><Icon icon={Plus} /></button>

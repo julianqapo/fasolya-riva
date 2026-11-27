@@ -5,14 +5,14 @@
 .switch:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .switch:disabled { cursor: default; opacity: 0.55; }
 .label { text-align: start; }
-.track { position: relative; flex: none; width: 40px; height: 24px; border-radius: 999px; background: var(--bg-surface);
-  border: 1px solid var(--border-input); box-shadow: var(--elev-1);
+.track { position: relative; flex: none; width: 40px; height: 24px; border-radius: 999px; background: var(--border-input);
+  border: 1px solid var(--border-input);
   transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
-.thumb { position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%;
-  background: var(--text-secondary); box-shadow: var(--elev-1);
+.thumb { position: absolute; top: 1px; inset-inline-start: 1px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--bg-card); box-shadow: var(--elev-1);
   transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
 .on .track { background: var(--accent-primary); border-color: var(--accent-primary); }
-.on .thumb { background: var(--on-accent-primary); transform: translateX(16px); }
+.on .thumb { transform: translateX(16px); }
 :global([dir="rtl"]) .on .thumb { transform: translateX(-16px); }
 @media (hover: hover) { .switch:hover:not(:disabled) .track { box-shadow: var(--elev-2); } }
 .switch:active:not(:disabled) .thumb { transform: scale(0.9); }

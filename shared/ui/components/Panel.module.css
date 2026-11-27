@@ -1,33 +1,38 @@
-/* shared/ui/components/Panel.module.css — a page part: a card that scrolls inside itself and collapses to its title. */
+/* shared/ui/components/Panel.module.css — a page part in the look "Apple-like + Blanc menu" (owner, 2026-11-27): edge to
+   edge, no rounded card, no gap; split from the part beside or under it by a hairline; a slim title bar; it scrolls
+   inside itself and collapses to its title. */
 /* every part has its own share of the height (its --size, set by the page) and scrolls inside itself: what is inside
    one part never changes the size or place of another. Only collapsing changes the shares: a collapsed part keeps its
    title bar and the others grow into the space. Never smaller than the title bar. */
-.panel { display: flex; flex-direction: column; flex: var(--size, 1) 1 0; min-height: 62px; overflow: hidden;
-  background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 26px; box-shadow: var(--elev-2);
-  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), background-color var(--dur-theme) ease; }
+.panel { display: flex; flex-direction: column; flex: var(--size, 1) 1 0; min-height: 44px; overflow: hidden;
+  background: var(--bg-surface); transition: background-color var(--dur-theme) ease; }
+/* stacked parts: a hairline between them (side by side, base.css draws it between the columns) */
+.panel + .panel { border-top: 1px solid var(--border-hairline); }
 .collapsed { flex: 0 0 auto; }
-@media (hover: hover) { .panel:hover { box-shadow: var(--elev-3); } }
-.header { flex: none; display: flex; align-items: center; gap: 10px; padding-block: 12px; padding-inline: 22px 12px; min-height: 62px; }
+.header { flex: none; display: flex; align-items: center; gap: 8px; padding-block: 6px; padding-inline: 14px 8px; min-height: 44px;
+  background: var(--bg-surface); }
 /* an open part's title bar is set off from its content by a line, like a window's */
 .panel:not(.collapsed) > .header { border-bottom: 1px solid var(--border-hairline); }
-.title { margin: 0; flex: 1; min-width: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
-.toggle { flex: none; width: 40px; height: 40px; border-radius: 20px; border: 1px solid transparent; background: transparent;
+.title { margin: 0; flex: 1; min-width: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.toggle { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent;
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-@media (hover: hover) { .toggle:hover { border-color: var(--border-hairline); color: var(--text-primary); } }
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .toggle:hover { background: var(--bg-canvas); color: var(--text-primary); } }
 .toggle:active { transform: scale(0.94); }
 .toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .chevron { display: grid; }
 /* scrolls inside itself; a scroll that reaches the end does not move the page behind */
-.body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 18px 20px; }
-.footer { flex: none; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 20px 20px;
-  border-top: 1px solid var(--border-hairline); }
+.body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 14px 16px; }
+/* a grid of cards (dishes, tickets, tables) sits on the page's grey, so each white card reads as a card */
+.canvas .body { background: var(--bg-canvas); }
+.footer { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px;
+  background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
 
 /* in a PANEL ROW (base.css), a closed part is a slim strip the height of its column: the open button on top, the title
    written down it, its other header things (counts, edit) out of the way; tapping it opens the part again */
 :global([data-panel-row]) > * > .collapsed { flex: 1 1 auto; }
 :global([data-panel-row]) > * > .collapsed > .header { height: 100%; flex-direction: column; justify-content: flex-start; gap: 12px;
-  padding: 12px 0; min-height: 0; border: 0; }
-:global([data-panel-row]) > * > .collapsed .title { flex: none; writing-mode: vertical-rl; white-space: nowrap; font-size: 16px; }
+  padding: 10px 0; min-height: 0; border: 0; }
+:global([data-panel-row]) > * > .collapsed .title { flex: none; writing-mode: vertical-rl; white-space: nowrap; font-size: 14px; }
 :global([data-panel-row]) > * > .collapsed > .header > :not(.title):not(.toggle) { display: none; }
 :global([data-panel-row]) > * > .collapsed .toggle { order: -1; }

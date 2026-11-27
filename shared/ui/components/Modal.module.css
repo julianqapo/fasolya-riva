@@ -12,26 +12,26 @@
 /* the header band: what kind of window, its title, where you are; set apart from the content by tone and a line */
 .header { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 14px; padding-inline: 20px 16px;
   background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); }
-.badge { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+.badge { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .badgeDanger { background: var(--danger-tint); color: var(--danger-text); }
 .heading { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.title { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; overflow-wrap: anywhere; }
+.title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; overflow-wrap: anywhere; }
 .context { margin: 0; font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.back { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding-inline: 8px 12px; border-radius: 10px;
-  border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font-weight: 500; cursor: pointer;
+.back { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding-inline: 6px 10px; border-radius: 10px;
+  border: 0; background: transparent; color: var(--accent-primary-text); font-weight: 500; cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
-@media (hover: hover) { .back:hover { border-color: var(--border-input); } }
+@media (hover: hover) { .back:hover { background: var(--bg-canvas); } }
 .back:active { transform: scale(0.96); }
 .back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .body { padding: 18px 20px 20px; overflow: auto; color: var(--text-secondary); }
 /* the footer band: the window's actions, set apart from the content */
 .footer { flex: none; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding: 14px 20px;
   background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
-.close { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+.close { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--bg-canvas);
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
-@media (hover: hover) { .close:hover { border-color: var(--border-input); color: var(--text-primary); } }
+@media (hover: hover) { .close:hover { color: var(--text-primary); } }
 .close:active { transform: scale(0.94); }
 .close:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* phone: a sheet rising from the bottom edge, with the same line of light along its top */

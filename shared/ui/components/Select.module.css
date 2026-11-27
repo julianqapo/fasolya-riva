@@ -1,8 +1,8 @@
 /* shared/ui/components/Select.module.css — the shared dropdown, matching Input. Logical properties only. */
 .field { position: relative; min-width: 0; }
-.select { width: 100%; min-height: 50px; padding-block: 18px 4px; padding-inline: 14px 40px; border-radius: 16px;
+.select { width: 100%; min-height: 50px; padding-block: 18px 4px; padding-inline: 14px 40px; border-radius: 10px;
   border: 1px solid var(--border-input); background: var(--bg-canvas); color: var(--text-primary); font: inherit;
-  appearance: none; -webkit-appearance: none; cursor: pointer; box-shadow: var(--elev-1);
+  appearance: none; -webkit-appearance: none; cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-theme) ease; }
 .touch .select { min-height: 52px; }
 .select:focus { outline: none; border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-primary-tint); }

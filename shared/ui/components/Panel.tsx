@@ -1,5 +1,6 @@
 "use client";
-// shared/ui/components/Panel.tsx — every part of a page (a bill, a list, a form): a card that, on tablet and desktop,
+// shared/ui/components/Panel.tsx — every part of a page (a bill, a list, a form): edge to edge with its neighbours, split from
+// them by a hairline (the look "Apple-like + Blanc menu", 2026-11-27), with a slim title bar; on tablet and desktop it
 // takes its share of the screen and scrolls inside itself, and that collapses to its title bar so the other parts
 // get the space (CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS). The choice is remembered
 // on this device per page and panel. Side by side (a PANEL ROW, base.css) a closed part becomes a slim strip with its
@@ -26,12 +27,13 @@ type Props = {
   size?: number;                // its share of the column's height, against the other panels' (default 1)
   collapsible?: boolean;
   className?: string;
+  tone?: "plain" | "canvas";    // plain: white, for lists and details; canvas: the page's grey, for a grid of cards (dishes, tickets)
   children: ReactNode;
 };
 
 const move = { duration: duration.base / 1000, ease: easing.inOut };
 
-export function Panel({ page, id, title, t, actions, footer, size = 1, collapsible = true, className, children }: Props) {
+export function Panel({ page, id, title, t, actions, footer, size = 1, collapsible = true, className, tone = "plain", children }: Props) {
   const [stored, store] = useStored(`fasolya:panel:${page}/${id}`, "open");
   const collapsed = collapsible && stored === "closed";
   const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
@@ -39,7 +41,7 @@ export function Panel({ page, id, title, t, actions, footer, size = 1, collapsib
   return (
     <m.section layout transition={move} aria-label={title}
       data-collapsed={collapsed ? "true" : "false"}
-      className={[styles.panel, collapsed && styles.collapsed, className].filter(Boolean).join(" ")}
+      className={[styles.panel, collapsed && styles.collapsed, tone === "canvas" && styles.canvas, className].filter(Boolean).join(" ")}
       style={{ "--size": size } as React.CSSProperties}>
       <m.header layout="position" transition={move} className={styles.header}>
         <h2 className={styles.title}>{title}</h2>

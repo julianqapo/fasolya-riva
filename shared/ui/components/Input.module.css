@@ -1,7 +1,7 @@
 /* shared/ui/components/Input.module.css — the shared text field. The label floats with transform only; the ring grows
    with the focus. Logical properties, and the label floats from the reading side in right-to-left languages. */
 .field { position: relative; min-width: 0; }
-.input { width: 100%; min-height: 50px; padding: 18px 14px 4px; border-radius: 16px; border: 1px solid var(--border-input);
+.input { width: 100%; min-height: 50px; padding: 18px 14px 4px; border-radius: 10px; border: 1px solid var(--border-input);
   background: var(--bg-canvas); color: var(--text-primary);
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-theme) ease; }
 .touch .input { min-height: 52px; }
