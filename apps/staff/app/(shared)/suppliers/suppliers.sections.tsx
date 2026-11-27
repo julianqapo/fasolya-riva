@@ -142,7 +142,7 @@ export function InvoiceDetail({ t, language, s, touch }: P) {
                 <span className={styles.name}>{pickText(b.name, language)}</span>
                 <span className={styles.meta}>{b.unit ? t(`unit.${b.unit}`) : ""}{b.expiry ? ` · ${t("expires", { date: b.expiry })}` : ""}</span>
               </span>
-              <span className={`numeric ${styles.amount}`}>{money(b.totalCost, c, language)}</span>
+              <span className={`numeric ${styles.amount}`}>{b.totalCost === null ? "—" : money(b.totalCost, c, language)}</span>
             </div>
           </ListRow>
         ))}

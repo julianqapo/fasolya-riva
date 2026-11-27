@@ -8,6 +8,7 @@ import type { Unit } from "../menu.ts";
 import type { Invoice, InvoiceMoney, SuppliersDb } from "../suppliers.ts";
 import type { LocalText } from "../text.ts";
 import { caller } from "./rpc.ts";
+import { errorCode } from "../errors.ts";
 
 type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
 type InvoiceRow = { id: number; inv_num: number; id_supplier: number; id_currency: number; total: number | string; final_total: number | string;
@@ -17,6 +18,17 @@ const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? nul
 
 export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: string) => void): SuppliersDb {
   const { call, rows } = caller(client, onLoginGone);
+  // the batches' totals from read_costs (COST READ RULE); a batch saved before total_cost existed has only its unit cost,
+  // so its total is that times the quantity. Someone not allowed to see costs gets none (the invoice still shows).
+  const batchCosts = async (ids: number[]) => {
+    const out = new Map<number, { cost: number; total: number | null }>();
+    if (!ids.length) return out;
+    try {
+      const data = await call<{ id: number; cost: number | string; total_cost: number | string | null }[]>("read_costs", { p_kind: "batch", p_ids: ids });
+      for (const c of data ?? []) out.set(c.id, { cost: Number(c.cost), total: c.total_cost === null ? null : Number(c.total_cost) });
+    } catch (e) { if (errorCode(e) !== "NO_PERMISSION") throw e; }
+    return out;
+  };
   const currencies = async () => (await rows<CurrencyRow[]>(client.from("currency")
     .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id"))).map(currency);
   const invoice = (r: InvoiceRow, cur: Currency[]): Invoice => ({ id: r.id, number: r.inv_num, idSupplier: r.id_supplier,
@@ -55,9 +67,10 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
       const [inv, discount, batches, money, cur] = await Promise.all([
         rows<InvoiceRow>(client.from("invoice").select("id, inv_num, id_supplier, id_currency, total, final_total, amount_paid, is_paid, created_at").eq("id", id).single()),
         rows<{ type: "amount" | "percent"; value: number | string } | null>(client.from("invoice_discount").select("type, value").eq("id_invoice", id).maybeSingle()),
-        rows<{ id: number; id_product: number; quantity: number | string; total_cost: number | string | null; cost: number | string;
-          expiry_date: string | null; created_at: string; product: { name: LocalText; unit: Unit } | { name: LocalText; unit: Unit }[] | null }[]>(
-          client.from("product_finish").select("id, id_product, quantity, total_cost, cost, expiry_date, created_at, product:product!product_finish_product_fkey(name, unit)")
+        // the cost columns are not readable from the table (COST READ RULE): read_costs gives them below
+        rows<{ id: number; id_product: number; quantity: number | string; expiry_date: string | null; created_at: string;
+          product: { name: LocalText; unit: Unit } | { name: LocalText; unit: Unit }[] | null }[]>(
+          client.from("product_finish").select("id, id_product, quantity, expiry_date, created_at, product:product!product_finish_product_fkey(name, unit)")
             .eq("id_invoice", id).order("id")),
         rows<{ id: number; type: InvoiceMoney["type"]; payment_method: InvoiceMoney["method"]; amount: number | string; id_currency: number;
           id_reversed_transaction: number | null; note: string | null; created_at: string }[]>(client.from("invoice_transaction")
@@ -65,13 +78,13 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
         currencies(),
       ]);
       const reversed = new Set(money.map((m) => m.id_reversed_transaction).filter((x): x is number => x !== null));
+      const costs = await batchCosts(batches.map((b) => b.id));
       return {
         invoice: invoice(inv, cur),
         discount: discount ? { type: discount.type, value: Number(discount.value) } : null,
-        // a batch saved before total_cost existed has only its unit cost: its total is that times the quantity
         batches: batches.map((b) => ({ id: b.id, idProduct: b.id_product, name: one(b.product)?.name ?? {}, unit: one(b.product)?.unit ?? null,
-          quantity: Number(b.quantity), totalCost: b.total_cost === null ? Math.round(Number(b.cost) * Number(b.quantity)) : Number(b.total_cost),
-          expiry: b.expiry_date, createdAt: new Date(b.created_at) })),
+          quantity: Number(b.quantity),
+          totalCost: ((c) => (c ? c.total ?? Math.round(c.cost * Number(b.quantity)) : null))(costs.get(b.id)), expiry: b.expiry_date, createdAt: new Date(b.created_at) })),
         money: money.map((m) => ({ id: m.id, type: m.type, method: m.payment_method, amount: Math.abs(Number(m.amount)),
           currency: cur.find((c) => c.id === m.id_currency) ?? cur[0], note: m.note, isReversal: m.id_reversed_transaction !== null,
           cancelled: reversed.has(m.id), createdAt: new Date(m.created_at) })),

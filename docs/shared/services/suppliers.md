@@ -2,7 +2,8 @@
 
 What it is for: what the Suppliers page needs from the database, as one interface (`SuppliersDb`).
 
-- Reads: the suppliers with what is due to each (business_supplier_summary, summed in the base currency), a supplier's
+- Reads: batch totals only through read_costs('batch', ids) (COST READ RULE: the cost columns are not readable from the
+  table; a login without the right sees none, and the invoice still shows). The suppliers with what is due to each (business_supplier_summary, summed in the base currency), a supplier's
   invoices, one invoice with its discount, batches (product_finish on the invoice) and money rows (reversals marked),
   and the products kept in stock.
 - Writes, only through the database functions: `addSupplier`/`updateSupplier` (create_supplier, update_supplier),

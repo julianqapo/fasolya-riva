@@ -56,3 +56,26 @@ for (const file of files) {
     }
   });
 }
+
+// COST READ RULE (sql/rpc/read_costs.sql): no login may read the cost and profit columns from their tables; a screen reads
+// the rows, then asks read_costs for those ids. A select of one of them fails on the real database (column privilege), so
+// it is caught here, in every adapter, at the top level and inside an embedded table.
+const HIDDEN: Record<string, string[]> = {
+  product_finish: ["cost", "cost_base", "total_cost"], reservation_order: ["price_buy"], reservation: ["profit", "final_profit"],
+};
+for (const file of files) {
+  const src = readFileSync(file, "utf8");
+  test(`${file}: never selects a cost or profit column (COST READ RULE)`, () => {
+    for (const m of src.matchAll(/\.from\("(\w+)"\)\s*\.select\(\s*((?:"[^"]*"\s*\+?\s*)+)/g)) {
+      const list = [...m[2].matchAll(/"([^"]*)"/g)].map((x) => x[1]).join("");
+      for (const [table, cols] of Object.entries(HIDDEN)) {
+        // the columns of this table: the top level when it is the one read, and every embed of it (alias:table!fk(...))
+        const parts = [m[1] === table ? list.replace(/\([^()]*\)/g, "") : "",
+          ...[...list.matchAll(new RegExp(`${table}(?:![\\w]+)?\\(([^()]*)\\)`, "g"))].map((x) => x[1])];
+        for (const part of parts)
+          for (const c of part.split(",").map((x) => x.trim()))
+            assert.ok(!cols.includes(c), `${file}: reads ${table}.${c} directly; use read_costs`);
+      }
+    }
+  });
+}

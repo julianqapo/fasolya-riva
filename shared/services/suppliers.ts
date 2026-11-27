@@ -15,8 +15,9 @@ export type Supplier = { id: number; name: string; email: string | null; isActiv
 export type Invoice = { id: number; number: number; idSupplier: number; currency: Currency; total: number; finalTotal: number;
   paid: number; isPaid: boolean; createdAt: Date };
 
-/** One batch received on an invoice: the product, how many, and the total the supplier charged for it (invoice currency). */
-export type InvoiceBatch = { id: number; idProduct: number; name: LocalText; unit: Unit | null; quantity: number; totalCost: number;
+/** One batch received on an invoice: the product, how many, and the total the supplier charged for it (invoice currency;
+ *  null when this login may not see costs: COST READ RULE). */
+export type InvoiceBatch = { id: number; idProduct: number; name: LocalText; unit: Unit | null; quantity: number; totalCost: number | null;
   expiry: string | null; createdAt: Date };
 
 export type InvoiceMoneyType = "payment" | "refund" | "write_off";
