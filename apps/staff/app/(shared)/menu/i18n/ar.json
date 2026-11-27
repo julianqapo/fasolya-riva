@@ -116,5 +116,7 @@
   "help.remove_cancel.summary": "يغلق النافذة ويبقيه.",
   "help.remove_cancel.step.1": "لا يُحذف شيء.",
   "help.retry.summary": "يحمّل القائمة مرة أخرى بعد مشكلة.",
-  "help.retry.step.1": "تحقق من الإنترنت، ثم اضغط عليه."
+  "help.retry.step.1": "تحقق من الإنترنت، ثم اضغط عليه.",
+  "error.SECTION_NOT_EMPTY": "لا يزال فيه منتجات. انقلها أو احذفها أولاً، ثم احذف القسم.",
+  "error.SECTION_REMOVED": "حُذف ذلك القسم للتو. اختر قسماً آخر."
 }

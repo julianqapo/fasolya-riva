@@ -171,9 +171,13 @@ SELECT is(pg_temp.direct(format($$INSERT INTO public.customer_push_subscription 
 SELECT is(pg_temp.direct(format($$INSERT INTO public.staff_push_subscription (id_business, id_staff, endpoint, p256dh, auth_secret, language)
   VALUES (901, 5003, 'https://push.example/t22', %L, 'a', 'en')$$, repeat('k', 201))), '23514', 'T22 a staff push key of 201 characters');
 
--- T23 (0085): an app order only for a product the menu shows. Riva removes her only menu section (5000)
-SELECT atk.allowed(atk.owner(901), $$SELECT public.update_menu(5000, '{"en":"Kitchen","ar":"-","syr":"-","ku":"-"}', true)$$,
-  'T23 setup: the restaurant removes its menu section');
+-- T23 (0085): an app order only for a product the menu shows. Riva's only menu section (5000) was removed with its
+-- products still in it, as a shop could before 0123 (SECTION EMPTY RULE now refuses it: T30); the guard is off only to
+-- make that old row
+ALTER TABLE public.menu DISABLE TRIGGER trg_menu_guard;
+UPDATE public.menu SET is_deleted = true, deleted_at = now() WHERE id_business = 901 AND id = 5000;
+ALTER TABLE public.menu ENABLE TRIGGER trg_menu_guard;
+SELECT ok(true, 'T23 setup: the restaurant removed its menu section before 0123');
 SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.get_menu(901)'), '[]'::jsonb, 'T23 setup: the menu shows nothing');
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'takeaway')$$,
   'PRODUCT_UNAVAILABLE', 'T23 a customer orders a product of the removed section');
@@ -246,6 +250,70 @@ SELECT is(pg_temp.direct(format($$INSERT INTO public.join_table (id_business, id
   '23505', 'T29 two open joins of c5, at 903 and 902, written straight in the table');
 SELECT is(pg_temp.direct(format($$INSERT INTO public.join_table (id_business, id_customer, id_reservation, is_discharged, discharged_at)
   VALUES (903, %1$L, 5000, false, NULL), (902, %1$L, 5000, true, now())$$, atk.c(5))), 'saved', 'T29 allowed: one open join and one that already ended');
+
+-- T30 (0123, SECTION EMPTY RULE): a section is removed only when it holds no active product, and no active product is
+-- put in a removed section; through the functions (friendly codes) and straight into the tables (the guards)
+SELECT atk.refused(atk.owner(903), $$SELECT public.update_menu(5000, '{"en":"Kitchen","ar":"-","syr":"-","ku":"-"}', true)$$,
+  'SECTION_NOT_EMPTY', 'T30 remove a section that still holds two products');
+SELECT is(pg_temp.direct($$UPDATE public.menu SET is_deleted = true, deleted_at = now() WHERE id_business = 903 AND id = 5000$$),
+  'SECTION_NOT_EMPTY', 'T30 the same removal written straight into the table');
+SELECT (atk.val(atk.owner(903), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"Bar","ar":"","syr":"","ku":""}')$$) ->> 'id')::bigint AS t30bar \gset
+SELECT atk.allowed(atk.owner(903), format($$SELECT public.update_menu(%s, '{"en":"Bar","ar":"","syr":"","ku":""}', true)$$, :t30bar),
+  'T30 allowed: an empty section is removed');
+SELECT atk.refused(atk.owner(903), format($$SELECT public.create_product(gen_random_uuid(), %s, '{"en":"Beer","ar":"","syr":"","ku":""}', 'piece', false)$$, :t30bar),
+  'NOT_FOUND', 'T30 add a product to the removed section');
+SELECT atk.refused(atk.owner(903), format($$SELECT public.update_product(5000, %s, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false, true, false)$$, :t30bar),
+  'NOT_FOUND', 'T30 move a product into the removed section');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.product (id_business, id_menu, name, unit, is_prepared)
+  VALUES (903, %s, '{"en":"Beer","ar":"","syr":"","ku":""}', 'piece', false)$$, :t30bar)), 'SECTION_REMOVED', 'T30 a product written straight into the removed section');
+SELECT is(pg_temp.direct(format($$UPDATE public.product SET id_menu = %s WHERE id_business = 903 AND id = 5000$$, :t30bar)),
+  'SECTION_REMOVED', 'T30 a product moved straight into the removed section');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.product (id_business, id_menu, name, unit, is_prepared, is_deleted, deleted_at)
+  VALUES (903, %s, '{"en":"Old","ar":"","syr":"","ku":""}', 'piece', false, true, now())$$, :t30bar)), 'saved',
+  'T30 allowed: a removed product may point to a removed section (old bills keep both)');
+SELECT is(pg_temp.direct($$UPDATE public.menu SET is_deleted = true, deleted_at = now() WHERE id_business = 902 AND id = 5000$$),
+  'SECTION_NOT_EMPTY', 'T30 the clinic''s section too (its own products, same ids as 903''s)');
+SELECT (atk.val(atk.owner(903), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"Grill","ar":"","syr":"","ku":""}')$$) ->> 'id')::bigint AS t30grill \gset
+SELECT (atk.val(atk.owner(903), format($$SELECT public.create_product(gen_random_uuid(), %s, '{"en":"Steak","ar":"","syr":"","ku":""}', 'portion', true)$$, :t30grill)) ->> 'id')::bigint AS t30steak \gset
+SELECT atk.allowed(atk.owner(903), format($$SELECT public.update_product(%s, %s, '{"en":"Steak","ar":"","syr":"","ku":""}', 'portion', true, true, true)$$, :t30steak, :t30grill),
+  'T30 allowed: its last product removed first');
+SELECT atk.allowed(atk.owner(903), format($$SELECT public.update_menu(%s, '{"en":"Grill","ar":"","syr":"","ku":""}', true)$$, :t30grill),
+  'T30 allowed: then the section');
+-- 901's section was removed before 0123 with its products still in it (T23): they can still be changed and removed there
+SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5001, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'portion', true, false, false)$$,
+  'T30 allowed: a product left in a section removed before 0123 is still changed (taken off sale)');
+SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5001, 5000, '{"en":"Dish","ar":"-","syr":"-","ku":"-"}', 'portion', true, false, true)$$,
+  'T30 allowed: and removed');
+SELECT is(pg_temp.direct($$INSERT INTO public.menu (id_business, name) VALUES (901, '{"en":"Gone","ar":"","syr":"","ku":""}')$$), 'saved',
+  'T30 allowed: a new section in the same business');
+
+-- T31 (0123, NAME FILLED RULE): a section's or product's name says something in at least one language
+SELECT atk.refused(atk.owner(903), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"","ar":"","syr":"","ku":""}')$$,
+  'NAME_REQUIRED', 'T31 a section with four empty names');
+SELECT atk.refused(atk.owner(903), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"   ","ar":" ","syr":"","ku":""}')$$,
+  'NAME_REQUIRED', 'T31 a section named only with spaces');
+SELECT atk.refused(atk.owner(903), $$SELECT public.update_menu(5000, '{"en":"","ar":"","syr":"","ku":""}', false)$$,
+  'NAME_REQUIRED', 'T31 a section renamed to nothing');
+SELECT atk.refused(atk.owner(903), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"","ar":"","syr":"","ku":""}', 'piece', true)$$,
+  'NAME_REQUIRED', 'T31 a product with four empty names');
+SELECT atk.refused(atk.owner(903), $$SELECT public.update_product(5001, 5000, '{"en":" ","ar":"","syr":"","ku":""}', 'portion', true, true, false)$$,
+  'NAME_REQUIRED', 'T31 a product renamed to a space');
+SELECT atk.refused(atk.staff(903, 5003), $$SELECT public.create_product(gen_random_uuid(), 5000, '{"en":"","ar":"","syr":"","ku":""}', 'piece', true)$$,
+  'NAME_REQUIRED', 'T31 the same by staff with every permission');
+SELECT is(pg_temp.direct($$INSERT INTO public.menu (id_business, name) VALUES (903, '{"en":"","ar":"","syr":"","ku":""}')$$), 'NAME_REQUIRED',
+  'T31 a nameless section written straight into the table');
+SELECT is(pg_temp.direct($$UPDATE public.product SET name = '{"en":"","ar":"","syr":"","ku":""}' WHERE id_business = 903 AND id = 5000$$), 'NAME_REQUIRED',
+  'T31 a product''s name emptied straight in the table');
+SELECT is(pg_temp.direct($$INSERT INTO public.product (id_business, id_menu, name, unit, is_prepared) VALUES (903, 5000, '{"en":"","ar":"\t ","syr":"","ku":""}', 'piece', true)$$),
+  'NAME_REQUIRED', 'T31 a nameless product written straight into the table');
+SELECT atk.allowed(atk.owner(903), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"","ar":"","syr":"","ku":"خواردنەوە"}')$$,
+  'T31 allowed: a name in one language only (Kurdish)');
+-- a product saved before 0123 with no name (the guard is off only to make it, as an old shop did) can still be removed
+ALTER TABLE public.product DISABLE TRIGGER trg_product_menu_guard;
+INSERT INTO public.product (id, id_business, id_menu, name, unit, is_prepared) VALUES (7100, 903, 5000, '{"en":"","ar":"","syr":"","ku":""}', 'piece', true);
+ALTER TABLE public.product ENABLE TRIGGER trg_product_menu_guard;
+SELECT atk.allowed(atk.owner(903), $$SELECT public.update_product(7100, 5000, '{"en":"","ar":"","syr":"","ku":""}', 'piece', true, true, true)$$,
+  'T31 allowed: an old nameless product is removed with its name unchanged');
 
 SELECT * FROM finish();
 ROLLBACK;

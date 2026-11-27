@@ -116,5 +116,7 @@
   "help.remove_cancel.summary": "ܐܚܕ ܟܘܬܐ ܘܢܛܪ ܠܗ.",
   "help.remove_cancel.step.1": "ܡܕܡ ܠܐ ܡܫܬܩܠ.",
   "help.retry.summary": "ܡܛܥܢ ܡܢܝܘ ܬܘܒ ܒܬܪ ܥܩܬܐ.",
-  "help.retry.step.1": "ܚܙܝ ܐܝܢܛܪܢܝܛ، ܘܕܘܫ ܥܠܘܗܝ."
+  "help.retry.step.1": "ܚܙܝ ܐܝܢܛܪܢܝܛ، ܘܕܘܫ ܥܠܘܗܝ.",
+  "error.SECTION_NOT_EMPTY": "ܐܝܬ ܒܗ ܥܕܟܝܠ ܡܐܟܘ̈ܠܬܐ. ܫܢܝ ܐܘ ܫܩܘܠ ܐܢܝܢ ܩܕܡܝܐ، ܘܒܬܪܟܢ ܫܩܘܠ ܡܢܬܐ.",
+  "error.SECTION_REMOVED": "ܗܝ ܡܢܬܐ ܗܫܐ ܐܫܬܩܠܬ. ܓܒܝ ܐܚܪܬܐ."
 }

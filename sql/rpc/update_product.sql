@@ -7,13 +7,14 @@
 -- INPUTS:    the product; its section, name, unit, prepared flag, sold now, removed (all as they should be now)
 -- OUTPUT:    {"id": the row}
 -- TABLES:    product (update), menu (read), log
--- LOCKS:     business lock and staff row; the changed row FOR UPDATE
--- CHECKS:    permission 'manage_menu'; product and section in this business (NOT_FOUND); a valid name (INVALID_VALUE); a removed
+-- LOCKS:     business lock and staff row; the product FOR UPDATE, then its new section FOR SHARE
+-- CHECKS:    permission 'manage_menu'; product and section in this business, the section still in use unless it is the
+--            product's own (NOT_FOUND, 0123); a valid name (INVALID_VALUE) filled in at least one language (NAME_REQUIRED); a removed
 --            product is never brought back (INVALID_VALUE); PRODUCT_LOCKED (by trigger)
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, PRODUCT_LOCKED
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, NAME_REQUIRED, PRODUCT_LOCKED
 
 CREATE FUNCTION public.update_product(p_id_product bigint, p_id_menu bigint, p_name jsonb, p_unit public.product_unit, p_is_prepared boolean,
   p_is_active boolean, p_is_deleted boolean)
@@ -31,10 +32,17 @@ BEGIN
   END IF;
   SELECT pg_catalog.to_jsonb(p) INTO v_old FROM public.product p WHERE p.id_business = l.o_id_business AND p.id = p_id_product FOR UPDATE;
   IF v_old IS NULL THEN PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('product %s not found', p_id_product), 'product', p_id_product); END IF;
+  -- only a changed name is checked, so a row saved before 0123 with an empty name can still be removed
+  IF p_name IS DISTINCT FROM v_old -> 'name' AND NOT public.fn_name_filled(p_name) THEN
+    PERFORM public.fn_raise('NAME_REQUIRED', 'write the name in at least one language', NULL, NULL);
+  END IF;
   IF (v_old ->> 'is_deleted')::boolean AND NOT COALESCE(p_is_deleted, true) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a removed product is not brought back; add a new one', 'product', p_id_product);
   END IF;
-  PERFORM 1 FROM public.menu WHERE id_business = l.o_id_business AND id = p_id_menu;
+  -- a product moves only into a section still in use (SECTION EMPTY RULE, 0123); one already in a removed section (saved
+  -- before 0123) may stay there while it is changed or removed
+  PERFORM 1 FROM public.menu WHERE id_business = l.o_id_business AND id = p_id_menu
+     AND (NOT is_deleted OR id = (v_old ->> 'id_menu')::bigint) FOR SHARE;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('menu %s not found', p_id_menu), 'menu', p_id_menu); END IF;
   UPDATE public.product SET id_menu = p_id_menu, name = p_name, unit = COALESCE(p_unit, unit), is_prepared = COALESCE(p_is_prepared, is_prepared),
          is_active = COALESCE(p_is_active, is_active), is_deleted = COALESCE(p_is_deleted, is_deleted),

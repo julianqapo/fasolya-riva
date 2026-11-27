@@ -20,12 +20,25 @@ test("a product is added once per tap, even when the tap is sent again", async (
   assert.equal(soup.price, null);                                          // not sold until it has a price
 });
 
-test("a product cannot go into a removed section", async () => {
+test("a section is removed only when empty, and nothing goes into a removed one (SECTION EMPTY RULE)", async () => {
   const d = db();
   const s = (await d.load()).sections[1];
+  assert.equal(await code(d.removeSection(s)), "SECTION_NOT_EMPTY");       // Tea, Cola and Orange juice are in it
+  for (const p of (await d.load()).products.filter((x) => x.idMenu === s.id)) await d.removeProduct(p);
   await d.removeSection(s);
   assert.ok(!(await d.load()).sections.some((x) => x.id === s.id));
   assert.equal(await code(d.addProduct("k", { idMenu: s.id, name: { en: "x" }, unit: "piece", isPrepared: true })), "NOT_FOUND");
+  const hummus = (await d.load()).products.find((p) => p.id === 3)!;
+  assert.equal(await code(d.updateProduct(3, { ...hummus, idMenu: s.id })), "NOT_FOUND");   // nor moved into it
+});
+
+test("a name says something in at least one language (NAME FILLED RULE)", async () => {
+  const d = db();
+  assert.equal(await code(d.addSection("s1", { en: " ", ar: "\t" })), "NAME_REQUIRED");
+  assert.equal(await code(d.addProduct("p1", { idMenu: 1, name: {}, unit: "piece", isPrepared: true })), "NAME_REQUIRED");
+  const kebab = (await d.load()).products.find((p) => p.id === 2)!;
+  assert.equal(await code(d.updateProduct(2, { ...kebab, name: { en: "" } })), "NAME_REQUIRED");
+  assert.equal(await code(d.addSection("s2", { ku: "خواردنەوە" })), "OK");   // one language is enough
 });
 
 test("unit and kind lock once a product has stock, a cost or a sale; other changes still work", async () => {

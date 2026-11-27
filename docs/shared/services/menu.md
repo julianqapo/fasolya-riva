@@ -8,6 +8,8 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
   left, and `locked` (stock or a cost: its kind and unit can no longer change).
 - `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`.
   The adds take a request key (REQUEST KEY RULE). No input is a business, a staff member or a total (MINIMUM INPUT RULE).
+- The database holds the NAME FILLED RULE (NAME_REQUIRED) and the SECTION EMPTY RULE (SECTION_NOT_EMPTY; a product
+  into a removed section: NOT_FOUND), and so does the pretend menu.
 - `fullName()` — the four language keys the database needs (CHECK `name ?& en, ar, syr, ku`); an empty one is saved
   empty and shown as another filled language (`pickText`).
 - `supabase/menu.ts` — reads through the staff read policies (one business, from the login), writes only through the

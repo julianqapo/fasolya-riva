@@ -116,5 +116,7 @@
   "help.remove_cancel.summary": "Closes the window and keeps it.",
   "help.remove_cancel.step.1": "Nothing is removed.",
   "help.retry.summary": "Loads the menu again after a problem.",
-  "help.retry.step.1": "Check the internet, then tap it."
+  "help.retry.step.1": "Check the internet, then tap it.",
+  "error.SECTION_NOT_EMPTY": "It still holds products. Move or remove them first, then remove the section.",
+  "error.SECTION_REMOVED": "That section was just removed. Choose another one."
 }

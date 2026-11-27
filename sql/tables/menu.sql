@@ -18,17 +18,22 @@
 --   id           (bigint) row number
 --   id_business  (bigint) the business
 --   -name (JSONB {en, ar, syr, ku})   -- e.g. {"en": "Kitchen", "ar": "المطبخ", "syr": "…", "ku": "چێشتخانە"}
---   -is_deleted (boolean, NOT NULL, default false. SOFT-DELETE RULE: products and old order lines
---               (reservation_order.id_menu) still point to a removed section.)
+--   -is_deleted (boolean, NOT NULL, default false. SOFT-DELETE RULE: removed products and old order lines
+--               (reservation_order.id_menu) still point to a removed section; an active product never does,
+--               SECTION EMPTY RULE, 0123.)
 --   -deleted_at (timestamp, nullable. filled when is_deleted → true)
 -- TRIGGERS:
 --   a_sync_enqueue              AFTER INSERT/UPDATE/DELETE, local server only → triggers/fn_sync_enqueue.sql
 --   trg_menu_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_menu_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
--- FUNCTIONS:     rpc/create_menu.sql, rpc/update_menu.sql
+--   trg_menu_guard  BEFORE INSERT/UPDATE, skips sync pushes → triggers/fn_menu_guard.sql (NAME FILLED RULE: NAME_REQUIRED;
+--                   SECTION EMPTY RULE: removed only when no active product is in it, SECTION_NOT_EMPTY; 0123)
+-- FUNCTIONS:     rpc/create_menu.sql, rpc/update_menu.sql, rpc/fn_name_filled.sql (the name test)
 -- RULES:
---   CHECK name has the four language keys.
+--   CHECK name has the four language keys; at least one of them filled (NAME FILLED RULE, trg_menu_guard, 0123).
+--   A section is removed only when it holds no active product (SECTION EMPTY RULE, trg_menu_guard, 0123). Why: a
+--     removed section still holding Beer keeps selling it and printing at its printer, with no section the owner sees.
 --   CHECK deleted_at set exactly when is_deleted.
 --   # business menu, for example the restaurant will have (kitchen, bar, ...etc) each one will have its own printer to print the receipts
 --

@@ -176,5 +176,30 @@ race "two payments at the same second: two months in a row" \
   "SELECT (SELECT subscribed_until FROM public.business WHERE id = 903) = '$U17'::timestamptz + interval '1 month' + interval '1 month'
       AND (SELECT count(*) FROM public.business_subscription WHERE id_business = 903 AND payment_ref LIKE 'race_17_%') = 2"
 
+# 18. a menu section removed while a product is added to it at the same second (SECTION EMPTY RULE, 0123): never an
+#     active product left in a removed section. Through the functions (they also take the business lock).
+S18=$("${P[@]}" -c "SELECT atk.val($OWN901, \$\$SELECT public.create_menu(gen_random_uuid(), '{\"en\":\"Race bar\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}')\$\$) ->> 'id'")
+race "remove a section while a product is added to it: never a product in a removed section" \
+  "$R($OWN901, 'SELECT public.update_menu($S18, ''{\"en\":\"Race bar\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}'', true)')" \
+  "$R($OWN901, 'SELECT public.create_product(gen_random_uuid(), $S18, ''{\"en\":\"Race beer\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}'', ''piece'', false)')" \
+  "SELECT NOT EXISTS (SELECT 1 FROM public.menu m JOIN public.product p ON p.id_business = m.id_business AND p.id_menu = m.id
+      WHERE m.id_business = 901 AND m.id = $S18 AND m.is_deleted AND NOT p.is_deleted)"
+
+# 19. the same race written straight into the tables, past the functions and the business lock (DATABASE IS THE GATE):
+#     the guards' own locks (the section's row, FOR SHARE from the product guard) make one of the two wait and refuse.
+"${P[@]}" -c "CREATE FUNCTION atk.exec(p_sql text) RETURNS text LANGUAGE plpgsql AS \$f\$ BEGIN EXECUTE p_sql; RETURN 'saved'; END \$f\$" >/dev/null
+S19=$("${P[@]}" -c "SELECT atk.val($OWN901, \$\$SELECT public.create_menu(gen_random_uuid(), '{\"en\":\"Race grill\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}')\$\$) ->> 'id'")
+race "a product inserted while its section is removed, both straight in the tables: one refused" \
+  "atk.exec('INSERT INTO public.product (id_business, id_menu, name, unit, is_prepared) VALUES (901, $S19, ''{\"en\":\"Race steak\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}'', ''portion'', true)')" \
+  "atk.exec('UPDATE public.menu SET is_deleted = true, deleted_at = now() WHERE id_business = 901 AND id = $S19')" \
+  "SELECT NOT EXISTS (SELECT 1 FROM public.menu m JOIN public.product p ON p.id_business = m.id_business AND p.id_menu = m.id
+      WHERE m.id_business = 901 AND m.id = $S19 AND m.is_deleted AND NOT p.is_deleted)"
+S19B=$("${P[@]}" -c "SELECT atk.val($OWN901, \$\$SELECT public.create_menu(gen_random_uuid(), '{\"en\":\"Race tea\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}')\$\$) ->> 'id'")
+race "a section removed while a product is inserted into it, both straight in the tables: one refused" \
+  "atk.exec('UPDATE public.menu SET is_deleted = true, deleted_at = now() WHERE id_business = 901 AND id = $S19B')" \
+  "atk.exec('INSERT INTO public.product (id_business, id_menu, name, unit, is_prepared) VALUES (901, $S19B, ''{\"en\":\"Race chai\",\"ar\":\"\",\"syr\":\"\",\"ku\":\"\"}'', ''piece'', true)')" \
+  "SELECT NOT EXISTS (SELECT 1 FROM public.menu m JOIN public.product p ON p.id_business = m.id_business AND p.id_menu = m.id
+      WHERE m.id_business = 901 AND m.id = $S19B AND m.is_deleted AND NOT p.is_deleted)"
+
 echo "Concurrency: $n races, $fail failed."
 [[ $fail -eq 0 ]]

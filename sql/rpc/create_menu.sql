@@ -6,11 +6,12 @@
 -- OUTPUT:    {"id": the row}
 -- TABLES:    menu (insert), log
 -- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
--- CHECKS:    permission 'manage_menu'; a name in the four languages (INVALID_VALUE)
+-- CHECKS:    permission 'manage_menu'; a name in the four languages (INVALID_VALUE), filled in at least one (NAME_REQUIRED,
+--            NAME FILLED RULE, 0123; trg_menu_guard holds it in the table too)
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, REQUEST_KEY_*
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, NAME_REQUIRED, REQUEST_KEY_*
 
 CREATE FUNCTION public.create_menu(p_request_key uuid, p_name jsonb)
 RETURNS jsonb
@@ -26,6 +27,9 @@ BEGIN
 
   IF p_name IS NULL OR NOT (p_name ?& ARRAY['en', 'ar', 'syr', 'ku']) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'the name needs en, ar, syr and ku', NULL, NULL);
+  END IF;
+  IF NOT public.fn_name_filled(p_name) THEN
+    PERFORM public.fn_raise('NAME_REQUIRED', 'write the name in at least one language', NULL, NULL);
   END IF;
   INSERT INTO public.menu (id_business, name) VALUES (l.o_id_business, p_name) RETURNING id INTO v_id;
   PERFORM public.fn_log(l.o_id_business, 'menu', v_id, 'insert', pg_catalog.jsonb_build_object('name', p_name), l.o_id_staff, NULL);

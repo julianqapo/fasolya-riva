@@ -15,11 +15,13 @@ first job after sign-up: nothing can be sold until a product has a price.
 ## What the owner sees and does
 - **Sections:** pick one to see its products, with how many each holds. Add a section (a name, in the owner's language
   first and the other three when asked). The pencil beside the products' title renames the open section; Remove works
-  only when the section holds no product (the app stops it; the database does not yet: pending-issues.md).
+  only when the section holds no product: the page turns it off, and the database refuses it too, whatever writes it
+  (SECTION EMPTY RULE, 0123: SECTION_NOT_EMPTY).
 - **Products:** each row shows the name (a long name wraps, never cut), its unit and, for stock, how many are left,
   the price (or "No price": not sold yet), and a **Sold now** switch: one tap marks it sold out for today, or back.
   The search looks in every section.
-- **The product form:** name (own language first, the other three folded), section, **Made here** (a dish: no stock,
+- **The product form:** name (own language first, the other three folded; at least one filled, held by the database too:
+  NAME FILLED RULE), section, **Made here** (a dish: no stock,
   an optional cost to make one) or **From stock** (bought ready: counted by supplier bills), the unit it is sold by,
   the price in the base currency, and Sold now. Kind and unit lock once the product has stock, a cost or a sale
   (PRODUCT_LOCKED), and say so. A price can be changed but not emptied (PRICE_KEEP). Amounts are read as people type
@@ -38,7 +40,8 @@ Measured with a product open at 1920×1080, 1440×900, 1366×600, 1280×800, 118
 in English and Arabic, light and dark: the page's height equals the window, nothing past the bottom, nothing cut.
 
 ## Answers
-NAME_REQUIRED, SECTION_REQUIRED, PRICE_INVALID, COST_INVALID, PRICE_KEEP (checked before sending), PRODUCT_LOCKED,
+NAME_REQUIRED (checked before sending, and by the database), SECTION_REQUIRED, PRICE_INVALID, COST_INVALID, PRICE_KEEP
+(checked before sending), SECTION_NOT_EMPTY, SECTION_REMOVED (a section removed on another device), PRODUCT_LOCKED,
 NOT_FOUND (removed on another device: the menu refreshes), NEGATIVE_VALUE, INVALID_VALUE, NO_PERMISSION,
 SUBSCRIPTION_EXPIRED, STAFF_INACTIVE, TIMEOUT, OFFLINE; anything else UNKNOWN.
 

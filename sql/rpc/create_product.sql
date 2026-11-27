@@ -5,12 +5,14 @@
 -- INPUTS:    p_request_key; its menu section; its name in en, ar, syr, ku; its unit; made in the kitchen or finished goods
 -- OUTPUT:    {"id": the row}
 -- TABLES:    menu (read), product (insert), log
--- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
--- CHECKS:    permission 'manage_menu'; an active menu section of this business (NOT_FOUND); a name in the four languages and a unit (INVALID_VALUE)
+-- LOCKS:     business lock and staff row, request_key; the section FOR SHARE (a section removed at the same second waits,
+--            then refuses with SECTION_NOT_EMPTY)
+-- CHECKS:    permission 'manage_menu'; an active menu section of this business (NOT_FOUND); a name in the four languages and a unit (INVALID_VALUE),
+--            the name filled in at least one (NAME_REQUIRED, 0123). trg_product_menu_guard holds both in the table too.
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, REQUEST_KEY_*
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, NAME_REQUIRED, REQUEST_KEY_*
 
 CREATE FUNCTION public.create_product(p_request_key uuid, p_id_menu bigint, p_name jsonb, p_unit public.product_unit, p_is_prepared boolean)
 RETURNS jsonb
@@ -27,10 +29,13 @@ BEGIN
   IF p_name IS NULL OR NOT (p_name ?& ARRAY['en', 'ar', 'syr', 'ku']) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'the name needs en, ar, syr and ku', NULL, NULL);
   END IF;
+  IF NOT public.fn_name_filled(p_name) THEN
+    PERFORM public.fn_raise('NAME_REQUIRED', 'write the name in at least one language', NULL, NULL);
+  END IF;
   IF p_unit IS NULL OR p_is_prepared IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose a unit and whether it is made in the kitchen', NULL, NULL);
   END IF;
-  PERFORM 1 FROM public.menu WHERE id_business = l.o_id_business AND id = p_id_menu AND NOT is_deleted;
+  PERFORM 1 FROM public.menu WHERE id_business = l.o_id_business AND id = p_id_menu AND NOT is_deleted FOR SHARE;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('menu %s not found', p_id_menu), 'menu', p_id_menu); END IF;
   INSERT INTO public.product (id_business, id_menu, name, unit, is_prepared) VALUES (l.o_id_business, p_id_menu, p_name, p_unit, p_is_prepared)
   RETURNING id INTO v_id;

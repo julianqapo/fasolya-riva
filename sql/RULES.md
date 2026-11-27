@@ -317,9 +317,33 @@ WRITE-FLOW RULE:
        and debt answers are final (0069). Tested by writing each bad row straight into its table
        (sql_test/attack/22_database_gate.sql). Held by the functions and RLS, as point 4 says: permissions and logins,
        "you are not seated", weak passwords, request keys, the owner's fresh email login, and the sync checks.
+       Since then: a menu section's or product's name filled in at least one language, a section removed only when it
+       holds no active product, and no active product put in a removed section (0123: NAME FILLED RULE, SECTION EMPTY
+       RULE).
   Why: a function can be skipped or broken by the next change; a table rule cannot. Example: "no overlapping bookings"
   lived only in create_booking and update_booking; a future "move booking" function that forgot it would have let room
   12 be booked Mon–Wed and Tue–Thu, both guests paying deposits. Since 0067 the table refuses it.
+
+  NAME FILLED RULE (owner's decision, 2026-11-27, 0123): a name the business writes in its languages ({en, ar, syr, ku}:
+  a menu section, a product) says something in at least one of them; blanks (spaces, tabs, new lines) count as nothing.
+  The four keys must still all be there (an empty one is saved empty and shown as another filled language). Held by the
+  tables (trg_menu_guard, trg_product_menu_guard, both through fn_name_filled, skipping sync pushes), checked first by
+  create_menu, update_menu, create_product and update_product (NAME_REQUIRED); the Menu page asks for it before sending.
+  Only a new or changed name is checked, so a row saved before 0123 with no name can still be removed.
+  Why: a product with no name is an empty line on the bill and the kitchen ticket. Example: a "Try again" from an old app
+  saves {"en":"","ar":"","syr":"","ku":""}; the waiter sees an empty row and cannot tell what the table ordered.
+
+  SECTION EMPTY RULE (owner's decision, 2026-11-27, 0123): a menu section is removed only when no active product is in
+  it (SECTION_NOT_EMPTY), and an active product is never put in a removed section, new or moved (the functions:
+  NOT_FOUND; the table: SECTION_REMOVED). Held by the tables (trg_menu_guard, trg_product_menu_guard, skipping sync
+  pushes), checked first by update_menu, create_product and update_product; the Menu page turns Remove off while a
+  section holds a product. Locks: update_menu locks the section FOR UPDATE before counting its products; create_product,
+  update_product and the product guard take it FOR SHARE, so a removal and an addition at the same second never both
+  pass (sql_test/attack/concurrency.sh races 18-20). A product left in a removed section before 0123 can still be changed
+  and removed there.
+  Why: a removed section that still holds products keeps selling them and printing their orders on its printer, while
+  the owner can no longer see or rename it. Example: Ali removes "Bar" with Beer still in it; Beer stays on sale and
+  prints at the bar, but no screen shows the Bar any more.
 
   REQUEST VALIDATION RULE (closed decision, STRICT — no exceptions): no request is ever
   trusted. Every function, for every table, first validates the request against the actual
@@ -517,7 +541,8 @@ WRITE-FLOW RULE:
     circle (a deadlock, which Postgres resolves by cancelling one cashier's action):
       business lock (fn_block_on_lockdown, both servers)
       → place (a booking's place, BOOKING OVERLAP RULE) → booking → Reservation (the bill) → business_customer → customer_order_tracking
-      → product → product_finish (batch) → product_price (read with FOR SHARE) → Invoice
+      → product → menu (the product's section, FOR SHARE: SECTION EMPTY RULE, 0123) → product_finish (batch)
+      → product_price (read with FOR SHARE) → Invoice
       → business_supplier_summary → business_summary (the row's own currency first,
         the base-currency row last).
     An app customer's own Customer row (cloud) comes right after the business lock and before any bill:

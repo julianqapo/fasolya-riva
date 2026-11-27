@@ -1,11 +1,15 @@
 // shared/services/mock/menu.ts — a pretend restaurant menu, so the Menu page can be built and tested with no database
 // (CLAUDE.md section 5: every interface has a mock). It answers like the database functions: the same checks, the same
-// error codes (NOT_FOUND, PRODUCT_LOCKED, NEGATIVE_VALUE, INVALID_VALUE), and a request key makes a repeated "add"
+// error codes (NOT_FOUND, PRODUCT_LOCKED, NEGATIVE_VALUE, INVALID_VALUE, NAME_REQUIRED, SECTION_NOT_EMPTY: NAME FILLED RULE and
+// SECTION EMPTY RULE), and a request key makes a repeated "add"
 // return the first one (REQUEST KEY RULE). One dish has already been sold, so its unit and kind are locked.
 import { DbError } from "../errors.ts";
 import { fullName, type MenuDb, type MenuProduct, type MenuSection, type ProductInput } from "../menu.ts";
 
 type Row = MenuProduct & { removed: boolean; sold: boolean };
+
+/** NAME FILLED RULE (fn_name_filled): something other than blanks in at least one language. */
+const filled = (n: Record<string, string | undefined>) => Object.values(n).some((v) => /\S/.test(v ?? ""));
 
 export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
   const sections: (MenuSection & { removed: boolean })[] = [
@@ -52,6 +56,7 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
       products: products.filter((p) => !p.removed).map(view),
     })),
     addSection: (key, name) => wait(() => once(key, () => {
+      if (!filled(name)) throw new DbError("NAME_REQUIRED");
       const id = Math.max(0, ...sections.map((s) => s.id)) + 1;
       sections.push({ id, name: fullName(name), removed: false });
       return id;
@@ -59,14 +64,17 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
     renameSection: (id, name) => wait(() => {
       const s = sections.find((x) => x.id === id);
       if (!s) throw new DbError("NOT_FOUND");
+      if (JSON.stringify(fullName(name)) !== JSON.stringify(fullName(s.name)) && !filled(name)) throw new DbError("NAME_REQUIRED");
       s.name = fullName(name);
     }),
     removeSection: (section) => wait(() => {
       const s = sections.find((x) => x.id === section.id);
       if (!s) throw new DbError("NOT_FOUND");
+      if (products.some((p) => p.idMenu === s.id && !p.removed)) throw new DbError("SECTION_NOT_EMPTY");
       s.removed = true;
     }),
     addProduct: (key, p: ProductInput) => wait(() => once(key, () => {
+      if (!filled(p.name)) throw new DbError("NAME_REQUIRED");
       if (!sections.some((s) => s.id === p.idMenu && !s.removed)) throw new DbError("NOT_FOUND");
       const id = Math.max(0, ...products.map((x) => x.id)) + 1;
       products.push({ id, idMenu: p.idMenu, name: fullName(p.name), unit: p.unit, isPrepared: p.isPrepared, isActive: true,
@@ -76,7 +84,9 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
     updateProduct: (id, p) => wait(() => {
       const row = find(id);
       if (row.removed) throw new DbError("INVALID_VALUE");   // a removed product is never brought back
-      if (!sections.some((s) => s.id === p.idMenu)) throw new DbError("NOT_FOUND");
+      if (JSON.stringify(fullName(p.name)) !== JSON.stringify(fullName(row.name)) && !filled(p.name)) throw new DbError("NAME_REQUIRED");
+      // a product moves only into a section still in use (or stays in its own)
+      if (!sections.some((s) => s.id === p.idMenu && (!s.removed || s.id === row.idMenu))) throw new DbError("NOT_FOUND");
       if ((p.unit !== row.unit || p.isPrepared !== row.isPrepared) && isLocked(row)) throw new DbError("PRODUCT_LOCKED");
       Object.assign(row, { idMenu: p.idMenu, name: fullName(p.name), unit: p.unit, isPrepared: p.isPrepared, isActive: p.isActive });
     }),

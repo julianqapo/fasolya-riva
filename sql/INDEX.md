@@ -268,6 +268,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_request_key_finish](rpc/fn_request_key_finish.sql) — saves a function's result on its request key
 - [fn_booking_overlap_check](rpc/fn_booking_overlap_check.sql) — refuses a booking that overlaps another of the same place (BOOKING OVERLAP RULE)
 - [fn_bill_open_debt](rpc/fn_bill_open_debt.sql) — what a customer still owes on one bill
+- [fn_name_filled](rpc/fn_name_filled.sql) — whether a name in the four languages says something in at least one (NAME FILLED RULE)
 - [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
 - [fn_has_permission](rpc/fn_has_permission.sql) — true when a staff member is the owner or holds a permission
@@ -484,6 +485,8 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_transaction_debt_customer_active](triggers/fn_reservation_transaction_debt_customer_active.sql) — a new debt only on an active customer (DATABASE IS THE GATE RULE)
 - [fn_product_finish_not_prepared](triggers/fn_product_finish_not_prepared.sql) — no stock for a dish cooked to order (DATABASE IS THE GATE RULE)
 - [fn_booking_guard](triggers/fn_booking_guard.sql) — only a pending booking changes; no cancel while its deposit bill is open (DATABASE IS THE GATE RULE)
+- [fn_menu_guard](triggers/fn_menu_guard.sql) — a section has a name and is removed only when it holds no active product (NAME FILLED RULE, SECTION EMPTY RULE)
+- [fn_product_menu_guard](triggers/fn_product_menu_guard.sql) — a product has a name and is never put in a removed section (NAME FILLED RULE, SECTION EMPTY RULE)
 - [fn_reservation_place_available](triggers/fn_reservation_place_available.sql) — an open bill only on an available place (DATABASE IS THE GATE RULE)
 - [fn_place_guard_open_bill](triggers/fn_place_guard_open_bill.sql) — a place with an open bill is not closed or removed (DATABASE IS THE GATE RULE)
 - [fn_reservation_order_pending_available](triggers/fn_reservation_order_pending_available.sql) — (cloud) a new app order only for an open business and a product the menu shows (0085)
@@ -647,3 +650,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0120_business_location_near_city](migrations/0120_business_location_near_city.sql) — cloud: a business's map point is at most 50 km from the city it chose, held by the table (trigger) and set_business_location; one distance formula, fn_distance_km, also for search (BUSINESS DIRECTORY RULE)
 - [0121_chargeback_ends_month](migrations/0121_chargeback_ends_month.sql) — cloud: a lost chargeback marks its month reversed (business_subscription.reversed_at, reversal_ref), the paid time moves back, the next payment starts at once; reverse_subscription_payment for the billing role (SUBSCRIPTION RULE point 8)
 - [0122_register_business_on_localhost](migrations/0122_register_business_on_localhost.sql) — cloud: sign-up also takes the business type from http://<type>.localhost, so the email-code sign-up can be tried on a developer's computer
+- [0123_menu_section_and_name_guards](migrations/0123_menu_section_and_name_guards.sql) — both: names filled in one language and sections removed only when empty, held by the tables and checked first by the functions
