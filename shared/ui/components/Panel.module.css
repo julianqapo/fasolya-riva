@@ -22,3 +22,12 @@
 .body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 18px 20px; }
 .footer { flex: none; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 20px 20px;
   border-top: 1px solid var(--border-hairline); }
+
+/* in a PANEL ROW (base.css), a closed part is a slim strip the height of its column: the open button on top, the title
+   written down it, its other header things (counts, edit) out of the way; tapping it opens the part again */
+:global([data-panel-row]) > * > .collapsed { flex: 1 1 auto; }
+:global([data-panel-row]) > * > .collapsed > .header { height: 100%; flex-direction: column; justify-content: flex-start; gap: 12px;
+  padding: 12px 0; min-height: 0; border: 0; }
+:global([data-panel-row]) > * > .collapsed .title { flex: none; writing-mode: vertical-rl; white-space: nowrap; font-size: 16px; }
+:global([data-panel-row]) > * > .collapsed > .header > :not(.title):not(.toggle) { display: none; }
+:global([data-panel-row]) > * > .collapsed .toggle { order: -1; }

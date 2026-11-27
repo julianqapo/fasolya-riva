@@ -7,6 +7,7 @@ import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { RejectedLine, WaitingOrder, WaitingOrders } from "@fasolya/services/online-orders";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { useStored } from "@fasolya/ui/stored";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -33,6 +34,8 @@ export function useOnlineOrders(t: T) {
   const [rejectReason, setRejectReason] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const known = useRef<Set<string> | null>(null);
+  // the open order's part (Panel "online-orders/detail"): picking an order opens it if it was folded
+  const [, setDetailPart] = useStored("fasolya:panel:online-orders/detail", "open");
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) { setLoadError(null); setData(null); }
@@ -122,9 +125,10 @@ export function useOnlineOrders(t: T) {
   }, [orders, rejecting, rejectReason, answer]);
 
   const pick = useCallback((group: string | null) => {
+    if (group) setDetailPart("open");
     setSelected(group);
     if (group) setFresh((f) => { const n = new Set(f); n.delete(group); return n; });
-  }, []);
+  }, [setDetailPart]);
 
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(),

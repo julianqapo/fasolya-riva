@@ -55,6 +55,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - Moving between pages (`AppShell`): the active item's highlight slides to the new item; the old page fades and moves
   12px away, the new one comes in from 12px, overlapping by 50ms, mirrored in right-to-left. If the page does not
   change (offline), the old page comes back after 1.5s instead of staying faded.
+  Side by side, the parts' row carries `data-panel-row` (base.css, PANEL ROW): each column takes its share (`--col`),
+  and a column whose parts are all closed shrinks to a 68px strip (the open button on top, the title written down it),
+  so the open parts widen into its space. Stacked, a closed part folds to its title bar. Each part says its state in
+  `data-collapsed`.
 - `Reveal` and `SmoothHeight` (`Reveal.tsx`) — nothing changes size at once: `Reveal` opens and closes a message,
   field or part that comes and goes (its parent's gap included); `SmoothHeight` glides a box to its new height when
   its content changes (the login card when the form switches). Used for every error box, the reason field under a

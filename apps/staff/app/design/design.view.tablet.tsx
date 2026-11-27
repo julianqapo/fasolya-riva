@@ -14,7 +14,7 @@ export function DesignTablet({ t, language, rtl, s }: ViewProps) {
       headerActions={<HelpButton help={designHelp} t={t} rtl={rtl} />}>
       <div className={styles.fill}>
         <Stats t={t} language={language} columns={2} />
-        <div className={styles.tabletCols}>
+        <div className={styles.tabletCols} data-panel-row>
           <div className={styles.col}><Bill t={t} language={language} /></div>
           <div className={styles.col}><Actions t={t} s={s} touch /></div>
         </div>

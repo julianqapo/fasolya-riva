@@ -2,7 +2,8 @@
 // shared/ui/components/Panel.tsx — every part of a page (a bill, a list, a form): a card that, on tablet and desktop,
 // takes its share of the screen and scrolls inside itself, and that collapses to its title bar so the other parts
 // get the space (CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS). The choice is remembered
-// on this device per page and panel. Each panel has its own share of the height (`size`) and scrolls inside itself, so
+// on this device per page and panel. Side by side (a PANEL ROW, base.css) a closed part becomes a slim strip with its
+// title written down it, and its column hands its width to the others; stacked it folds to its title bar. Each panel has its own share of the height (`size`) and scrolls inside itself, so
 // what is in one panel never changes the size or place of another; only collapsing hands its space to the others. Collapsing moves the panels with layout animations (transforms), never by animating height.
 import { useId, type ReactNode } from "react";
 import { AnimatePresence, m } from "motion/react";
@@ -37,6 +38,7 @@ export function Panel({ page, id, title, t, actions, footer, size = 1, collapsib
   const bodyId = useId();
   return (
     <m.section layout transition={move} aria-label={title}
+      data-collapsed={collapsed ? "true" : "false"}
       className={[styles.panel, collapsed && styles.collapsed, className].filter(Boolean).join(" ")}
       style={{ "--size": size } as React.CSSProperties}>
       <m.header layout="position" transition={move} className={styles.header}>

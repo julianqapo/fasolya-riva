@@ -64,3 +64,11 @@ button, label, nav a { font-weight: 500; }
 :root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after {
   transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
 }
+
+/* PANEL ROW (the owner, 2026-11-27: "closing a component does not help if its space stays unused"): parts side by side
+   are columns of a row marked data-panel-row; each column takes its share (--col, default 1), and a column whose parts
+   are all closed shrinks to a slim strip, so the open ones widen into its space. Stacked layouts need nothing: a closed
+   part already folds to its title bar and the others grow. */
+[data-panel-row] { display: flex; }
+[data-panel-row] > * { flex: var(--col, 1) 1 0; min-width: 0; }   /* the parts glide to their new widths: their own layout animation (Panel) */
+[data-panel-row] > :not(:has(> :not([data-collapsed="true"]))) { flex: 0 0 68px; min-width: 0 !important; }

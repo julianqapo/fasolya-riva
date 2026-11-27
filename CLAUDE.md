@@ -972,7 +972,9 @@ One line each; the full rule with its why is below in this section (and section 
 2. **FITS THE SCREEN:** on every size, phones included, the page never scrolls; sizes follow the screen's height
    (`dvh`, `clamp()`), less important lines step aside on short screens, and each part scrolls inside itself.
 3. **COLLAPSES TO FOCUS:** every part that can collapse has a collapse button (shared `Panel`, `AppShell`), remembered
-   on the device, animated.
+   on the device, animated, and its space always goes to the others: stacked, it folds to its title bar; side by side,
+   it folds to a slim strip and the other parts widen (parts side by side sit in a `data-panel-row`, base.css). A tap
+   that needs a folded part (opening a product, picking an order) opens it again.
 4. **CLEAR CONTAINERS:** related things sit together in a clear container (card or `Panel`) with a header band and
    dividing lines; a lone form is centred on the screen; nothing floats loose on the page.
 5. **CLEAR HEADERS:** every page has icon, title, a one-line subtitle; every window has icon, title, where you are,
@@ -1141,7 +1143,9 @@ checked by hand, every time.
   the important parts always fit. Each part of it (a list, a bill, a form, a panel, the sidebar) has its own fixed space and
   scrolls inside itself when its content is longer: what is inside one part never changes the size or place
   of another. Every part that can be collapsed has a collapse button: collapsed, it
-  shrinks to its title bar (the sidebar to its icons) and the other parts grow into the space; tapped again,
+  shrinks to its title bar (the sidebar to its icons), or, side by side, to a slim strip with its title written down
+  it, and the other parts grow into the space (owner, 2026-11-27: a closed part whose space stays empty helps
+  nobody); tapped again,
   it expands back. The choice is remembered on that device. Collapsing and expanding animate smoothly. All of
   it is built once, in the shared `Panel` and `AppShell`, never per page. On the phone the top bar, the page
   and the bottom action bar share the screen's height; the parts still collapse.

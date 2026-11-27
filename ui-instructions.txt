@@ -200,7 +200,8 @@ works well on only one size, is not finished. (CLAUDE.md section 6, THREE APPS, 
 focus.** On every size, phone included, the page fits the screen exactly and never scrolls as a whole (its sizes adapt to the screen's height); each part
 (list, bill, form, panel, sidebar) has its own fixed space and scrolls inside itself; what is inside one part never
 changes the size or place of another. Every part that can be collapsed has a collapse button: it
-shrinks to its title bar (the sidebar to its icons), the other parts grow into the space, and it expands back when
+shrinks to its title bar (the sidebar to its icons), or side by side to a slim strip with its title written down it
+(a `data-panel-row`, base.css), the other parts grow into the space, and it expands back when
 tapped again; remembered on the device, animated smoothly. Built once in the shared `Panel` and `AppShell`. The phone fits too (top bar, page and action bar share its height), and its parts still collapse. (CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE,
 COLLAPSES TO FOCUS.)
 - Three layout classes: large (desktop), tablet, phone. One mechanism (a `useLayoutClass()` hook plus layout

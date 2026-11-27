@@ -14,7 +14,7 @@ export function DesignDesktop({ t, language, rtl, s }: ViewProps) {
       headerActions={<HelpButton help={designHelp} t={t} rtl={rtl} />}>
       <div className={styles.fill}>
         <Stats t={t} language={language} columns={3} />
-        <div className={styles.cols}>
+        <div className={styles.cols} data-panel-row>
           <div className={styles.col}><Bill t={t} language={language} /></div>
           <div className={styles.col}><Actions t={t} s={s} touch={false} /></div>
         </div>

@@ -13,7 +13,7 @@ export function MotionDesktop({ t, language, rtl, s }: ViewProps) {
   return (
     <AppShell businessName="Riva Restaurant" nav={designNav(t, "motion")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={motionHelp} t={t} rtl={rtl} />}>
-      <div className={styles.grid}>
+      <div className={styles.grid} data-panel-row>
         <div className={styles.col}><Lines {...p} /></div>
         <div className={styles.col}><Messages {...p} /><Reload {...p} /></div>
       </div>

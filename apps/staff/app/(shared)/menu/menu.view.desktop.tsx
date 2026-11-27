@@ -15,7 +15,7 @@ export function MenuDesktop({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/menu/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={menuHelp} t={t} rtl={rtl} />} band={<SectionStrip t={t} language={language} s={s} />}>
-      <div className={styles.desk}>
+      <div className={styles.desk} data-panel-row>
         <div className={styles.col}>
           <Panel page="menu" id="products" title={productsTitle(t, s)} t={t} actions={<EditSection t={t} s={s} touch={false} />}
             footer={<AddProduct t={t} s={s} touch={false} />}>

@@ -13,7 +13,7 @@ export function OnlineOrdersDesktop({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/online-orders/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={onlineOrdersHelp} t={t} rtl={rtl} />}>
-      <div className={styles.split}>
+      <div className={styles.split} data-panel-row>
         <div className={styles.col}><OrderList t={t} language={language} s={s} touch={false} current={currentGroup(s)} /></div>
         <div className={styles.col}><DetailPanel t={t} language={language} s={s} touch={false} size={1} /></div>
       </div>
