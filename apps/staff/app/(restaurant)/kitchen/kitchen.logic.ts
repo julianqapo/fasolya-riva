@@ -1,0 +1,74 @@
+// apps/staff/app/(restaurant)/kitchen/kitchen.logic.ts — the Kitchen page's state and actions: every dish still to cook,
+// grouped by bill (one ticket per table or takeaway order, oldest first), live; which tickets are shown (all, tables,
+// takeaway); marking one dish or a whole ticket ready (set_line_done). Data only through useServices(). No JSX.
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useServices } from "@fasolya/services/services";
+import { errorCode, withTimeout } from "@fasolya/services/errors";
+import type { KitchenLine } from "@fasolya/services/bills";
+import { useToast } from "@fasolya/ui/components/Toast";
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+/** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
+const KNOWN = ["BILL_CLOSED", "NOT_FOUND", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
+export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+
+export type Filter = "all" | "tables" | "takeaway";
+/** One ticket: a bill's dishes still to cook, and when its oldest one came in. */
+export type Ticket = { idBill: number; placeNumber: number | null; takeaway: boolean; since: Date; lines: KitchenLine[] };
+
+/** After this many minutes a ticket is late and turns orange. */
+export const LATE_MINUTES = 15;
+
+export function useKitchen(t: T) {
+  const { db } = useServices();
+  const toast = useToast();
+  const [lines, setLines] = useState<KitchenLine[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [doing, setDoing] = useState<Set<number>>(new Set());   // the dishes being marked now: one tap = one request
+  const [now, setNow] = useState(() => Date.now());
+
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) { setLoadError(null); setLines(null); }
+    try { setLines(await withTimeout(db.bills.kitchen())); setLoadError(null); }
+    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
+  }, [db]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
+  useEffect(() => { const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, []);
+
+  const all = useMemo((): Ticket[] => {
+    const by = new Map<number, Ticket>();
+    for (const l of lines ?? []) {
+      const tk = by.get(l.idBill) ?? { idBill: l.idBill, placeNumber: l.placeNumber, takeaway: l.orderType !== "on_site", since: l.createdAt, lines: [] };
+      tk.lines.push(l);
+      if (l.createdAt < tk.since) tk.since = l.createdAt;
+      by.set(l.idBill, tk);
+    }
+    return [...by.values()].sort((a, b) => a.since.getTime() - b.since.getTime());
+  }, [lines]);
+  const tickets = useMemo(() => all.filter((x) => filter === "all" || (filter === "takeaway") === x.takeaway), [all, filter]);
+  const counts = useMemo(() => ({ all: all.length, tables: all.filter((x) => !x.takeaway).length, takeaway: all.filter((x) => x.takeaway).length }), [all]);
+  const minutes = (d: Date) => Math.max(0, Math.floor((now - d.getTime()) / 60_000));
+
+  // marks dishes ready; each one is its own request (set_line_done), and one that fails stays on the ticket
+  const done = useCallback(async (ids: number[]) => {
+    const todo = ids.filter((id) => !doing.has(id));
+    if (!todo.length) return;
+    setDoing((d) => new Set([...d, ...todo]));
+    const results = await Promise.allSettled(todo.map((id) => withTimeout(db.bills.setDone(id, true))));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    setDoing((d) => { const n = new Set(d); todo.forEach((id) => n.delete(id)); return n; });
+    if (failed) toast(t(errorKey(errorCode(failed.reason))), "danger");
+    else toast(t("toast.ready", { n: todo.length }));
+    await load(true);
+  }, [db, doing, toast, t, load]);
+
+  return {
+    loading: lines === null && loadError === null, loadError, retry: () => void load(),
+    tickets, counts, filter, setFilter, minutes, done, doing,
+  };
+}
+export type KitchenState = ReturnType<typeof useKitchen>;

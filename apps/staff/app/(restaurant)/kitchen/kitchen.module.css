@@ -1,0 +1,35 @@
+/* apps/staff/app/(restaurant)/kitchen/kitchen.module.css — the Kitchen page's own layout. Tokens only, logical sides only. */
+/* the tickets: as many columns as there is room for, each a white card */
+.grid { display: grid; gap: 16px; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.ticket { display: flex; flex-direction: column; border-radius: 24px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+  box-shadow: var(--elev-1); overflow: hidden; transition: box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.late { border: 2px solid var(--accent-highlight); }
+.ticketHead { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); }
+.badge { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 800;
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.late .badge { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
+.headText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.title { font-size: 17px; font-weight: 800; overflow-wrap: anywhere; }
+.wait { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-secondary); }
+.late .wait { color: var(--accent-highlight-text); font-weight: 700; }
+.lines { list-style: none; margin: 0; padding: 10px; display: grid; gap: 8px; }
+/* a dish: one big row to tap when it is ready */
+.line { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px;
+  border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
+  box-shadow: var(--elev-1); transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
+@media (hover: hover) { .line:hover:not(:disabled) { box-shadow: var(--elev-2); transform: translateY(-1px); } }
+.line:active:not(:disabled) { transform: scale(0.98); }
+.line:disabled { opacity: 0.5; cursor: progress; }
+.line:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.qty { flex: none; min-width: 44px; height: 44px; padding-inline: 6px; border-radius: 22px; display: grid; place-items: center;
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 17px; font-weight: 800; }
+.lineText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.name { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.note { font-size: 14px; font-weight: 600; color: var(--accent-highlight-text); overflow-wrap: anywhere; }
+.tick { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; border: 2px solid var(--border-input);
+  color: var(--text-muted); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .line:hover .tick { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); border-color: var(--accent-secondary); } }
+.ticketFoot { display: flex; padding: 0 10px 12px; }
+.grow { flex: 1; }
+.empty { display: grid; justify-items: center; gap: 12px; padding: 48px 12px; color: var(--text-muted); text-align: center; }
+.empty p { margin: 0; max-width: 34ch; }

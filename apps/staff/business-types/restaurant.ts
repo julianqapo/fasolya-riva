@@ -2,7 +2,7 @@
 // pages and its home page (CLAUDE.md section 1, Business types: the only place that decides what a type sees). A page
 // joins the menu here when it is built (docs/INDEX.md lists the planned ones). The Bill is opened from the Floor, so it
 // is not in the menu (it marks Floor as the open page).
-import { LayoutGrid, ShoppingBag, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { ChefHat, LayoutGrid, ShoppingBag, UtensilsCrossed, type LucideIcon } from "lucide-react";
 
 export type TypePage = { href: string; label: string; icon: LucideIcon };   // label: a translation key (shared/ui/i18n)
 
@@ -10,6 +10,7 @@ export const restaurant = {
   home: "/floor/",
   pages: [
     { href: "/floor/", label: "nav.floor", icon: LayoutGrid },
+    { href: "/kitchen/", label: "nav.kitchen", icon: ChefHat },
     { href: "/online-orders/", label: "nav.online_orders", icon: ShoppingBag },
     { href: "/menu/", label: "nav.menu", icon: UtensilsCrossed },
   ] satisfies TypePage[],

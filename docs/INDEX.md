@@ -15,6 +15,7 @@ Add one line per page, under its group, when it is built:
 Built:
 - [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password), the guard that closes every other page, log out
 - [Bill](staff/(restaurant)/bill/README.md) — one bill: dishes picked in a window and sent to the kitchen, cancel an item, discount, payments with a number pad, closing (pay, debt, write-off)
+- [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window (the restaurant's home)
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
 - [Menu](staff/(shared)/menu/README.md) — sections, products, prices, kitchen costs, sold now (pretend data; photos and saved notes next)
@@ -23,7 +24,6 @@ Built:
 
 **Planned: the restaurant (owner's list, 2026-11-26; the restaurant is built first, CLAUDE.md Build order).**
 Each line becomes a link to its README when the page is built.
-- `(restaurant)/kitchen/` — the items to cook; tap "Done"
 - `(restaurant)/bookings/` — reserve a table for a time
 - `(shared)/online-orders/` — built (above); still to add: delivery status after approval
 - `(shared)/menu/` — built (above); still to add: photos, saved notes (shortcuts)
