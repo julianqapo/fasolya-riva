@@ -41,5 +41,6 @@
   "account.staff": "Signed in as staff",
   "help.sign_out.summary": "Logs you out of this device.",
   "help.sign_out.step.1": "Tap it at the bottom of the menu. To use the app again, log in.",
-  "error.OFFLINE": "No internet connection. Check it and try again."
+  "error.OFFLINE": "No internet connection. Check it and try again.",
+  "theme": "Theme"
 }

@@ -59,12 +59,13 @@ the email is opened (it returns to this login page, which goes on as after a typ
 in 10 minutes; ignore it if you did not ask". Pasted into each Supabase project; see `cloud/email-templates/README.md`.
 
 ## Layouts (THREE APPS, ONE PER SCREEN; centred: owner, 2026-11-27)
-Every size is one column in the middle of the screen: Fasolya's mark and name, then the login (its centred header with
-the help in the corner, Owner / Staff, one line on how it works, the form). It fades and rises in when the page opens. Under the login, a quiet row with the theme swatches and the language
+Every size is one column in the middle of the screen: Fasolya's mark and name; then the login in its own card (its
+centred header over a hairline, Owner / Staff, one line on how it works, the form); then the theme and language in a
+card of their own, two labelled rows split by a line. It fades and rises in when the page opens. Under the login, the theme and language card
 (`PreferencesBar`): the same choices as inside the app, saved in this browser for next time.
 - Desktop: a compact card, 440px.
 - Tablet (either way it is held): a larger mark and a wide card, 520px, touch-sized fields and buttons.
-- Phone: the column fills the width with no box around it; tall fields and button within thumb reach.
+- Phone: the column fills the width, the cards with smaller padding; tall fields and button within thumb reach.
 Under the tabs, one line says how the chosen way in works ("We email you a 6-digit code. No password." / "Use the
 username and password your owner gave you."), cross-fading when the tab changes.
 

@@ -5,7 +5,8 @@
 .desktopColumn { max-width: 440px; }
 .tabletColumn { max-width: 520px; gap: 32px; }
 .phone { padding: max(28px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); }
-.phoneColumn { max-width: 420px; gap: 20px; }
+.phoneColumn { max-width: 420px; gap: 18px; }
+.phoneColumn .card { padding: 22px 18px; gap: 18px; border-radius: 22px; }
 .card { display: grid; gap: 20px; padding: 28px; border-radius: 20px; background: var(--bg-card);
   border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
 .tabletColumn .card { padding: 32px; gap: 22px; }
@@ -21,8 +22,8 @@
 .phone .mark { width: 64px; height: 64px; border-radius: 20px; font-size: 32px; }
 .phone .brandTitle { font-size: 24px; }
 
-/* the login's header: centred (its help is in the screen's corner) */
-.header { display: grid; justify-items: center; gap: 2px; text-align: center; }
+/* the login's header: centred, a line under it to set it off from the form (its help is in the screen's corner) */
+.header { display: grid; justify-items: center; gap: 2px; text-align: center; padding-bottom: 18px; border-bottom: 1px solid var(--border-hairline); }
 .title { margin: 0; font-size: 22px; }
 .subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
 
