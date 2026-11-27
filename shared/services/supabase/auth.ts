@@ -60,6 +60,10 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
         options: { shouldCreateUser: true, emailRedirectTo: back } }));
       if (error) {
         const msg = error.message.toLowerCase();
+        // two different refusals: the project's email sender has used up its emails for the hour (Supabase's built-in
+        // one allows only a few: pending-issues.md, the code emails need Fasolya's own sender), or this email asked
+        // again within the minute
+        if (error.code === "over_email_send_rate_limit" || msg.includes("email rate limit")) throw new DbError("EMAIL_LIMIT", error.message);
         if (error.status === 429 || msg.includes("security purposes") || msg.includes("rate limit")) throw new DbError("CODE_TOO_SOON", error.message);
         if (msg.includes("signups not allowed") || msg.includes("not found")) throw new DbError("NOT_STAFF", error.message);
         if (msg.includes("invalid") && msg.includes("email")) throw new DbError("INVALID_VALUE", error.message);

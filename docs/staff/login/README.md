@@ -47,7 +47,8 @@ The step change slides in from the reading direction. Each request runs once (bu
 on a failure.
 
 ## Every answer
-NOT_STAFF (no account, or an account with no business: signed out at once), CODE_TOO_SOON, INVALID_VALUE (not an
+CODE_TOO_SOON (this email asked again within the minute), EMAIL_LIMIT (the email sender has sent all it may this hour:
+Supabase's built-in one allows only a few), INVALID_VALUE (not an
 email), WRONG_CODE (wrong or older than 10 minutes), LOGIN_BLOCKED, OFFLINE, TIMEOUT, FIELDS_REQUIRED and
 CODE_REQUIRED (checked before sending), anything else UNKNOWN.
 
