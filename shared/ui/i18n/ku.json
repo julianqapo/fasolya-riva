@@ -56,5 +56,13 @@
   "nav.logs": "تۆماری چالاکی",
   "nav.dashboard": "داشبۆرد",
   "you.context": "ڕووکار یان زمان بگۆڕە، یان بچۆ دەرەوە",
-  "help.you.title": "کارتەکەت: ڕووکار، زمان، چوونەدەرەوە"
+  "help.you.title": "کارتەکەت: ڕووکار، زمان، چوونەدەرەوە",
+  "nav.group.service": "خزمەتگوزاری",
+  "nav.group.business": "کار",
+  "role.owner": "خاوەن",
+  "role.staff": "کارمەند",
+  "type.restaurant": "چێشتخانە",
+  "type.hotel": "هوتێل",
+  "type.clinic": "کلینیک",
+  "type.retailer": "دووکان"
 }

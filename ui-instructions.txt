@@ -174,7 +174,8 @@ animated smoothly. Built once in the shared `Panel` and `AppShell`. (CLAUDE.md s
 header set off by a line. Page: its top bar with title, one line saying what it is for, its tools and help (its icon
 is the one lit in the side menu, owner 2026-11-27). Window: an icon for its kind (red for something that cannot be
 undone), title, one line saying where you are, Back when it was opened from another window, Close; its buttons in a
-footer band. Panel: its title bar over a line. The page subtitle and the window icon and context are required props.
+footer band. A part: on a page designed in `parked/apple-design/`, the detail column's own heading (the working area is
+named by the top bar); elsewhere the `Panel`'s title bar over a line. The page subtitle and the window icon and context are required props.
 (CLAUDE.md section 6, CLEAR HEADERS.) (Replaced 2026-11-27: the solid accent header band with the parts overlapping
 its edge, the 272px rounded side menu with the Appearance card, and the white tab bar.)
 

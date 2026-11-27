@@ -10,6 +10,7 @@ export type StaffSession = {
   idBusiness: number;
   idStaff: number;
   isOwner: boolean;
+  username: string | null;   // the staff login's name, shown on the user card; the owner logs in by email and has none
   business: { name: string; slug: string; type: string };
 };
 

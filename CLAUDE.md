@@ -976,10 +976,11 @@ One line each; the full rule with its why is below in this section (and section 
    arrangement and navigation; never one design stretched, squeezed or stacked.
 2. **FITS THE SCREEN:** on every size, phones included, the page never scrolls; sizes follow the screen's height
    (`dvh`, `clamp()`), less important lines step aside on short screens, and each part scrolls inside itself.
-3. **COLLAPSES TO FOCUS:** every part that can collapse has a collapse button (shared `Panel`, `AppShell`), remembered
-   on the device, animated, and its space always goes to the others: stacked, it folds to its title bar; side by side,
-   it folds to a slim strip and the other parts widen (parts side by side sit in a `data-panel-row`, base.css). A tap
-   that needs a folded part (opening a product, picking an order) opens it again.
+3. **COLLAPSES TO FOCUS:** the side menu collapses to its icons (shared `AppShell`), remembered on the device and
+   animated, and the page widens into its space. A page's parts follow its design in `parked/apple-design/`: the pages
+   designed there (Bill, Floor, Inventory, Kitchen) have fixed parts with no title bars, as in the playground (owner,
+   2026-11-27); a page not yet designed there keeps the shared `Panel`, whose parts collapse (stacked, to their title bar;
+   side by side, to a slim strip in a `data-panel-row`, base.css) until it is.
 4. **CLEAR CONTAINERS:** related things sit together in a clear container (a `Panel` with its title bar, or a card)
    split from its neighbours by a hairline; a lone form is centred on the screen; nothing floats loose on the page.
 5. **CLEAR HEADERS:** every page has its slim top bar: title and a one-line subtitle (its icon is in the side menu);
@@ -1016,7 +1017,10 @@ One line each; the full rule with its why is below in this section (and section 
     Then compare the screenshots with REJECTED BEFORE below and pass the rest of that checklist.
 16. **ADD AND CHANGE IN A WINDOW:** adding or changing something (a product, a payment, an expense, an invoice, a
     supplier, stock, a table, a staff member) happens in a window (the shared `Modal`; a sheet on the phone), never in a
-    form kept open on the page; the page shows the things themselves. Each window is designed for what it records (a
+    form kept open on the page; the page shows the things themselves. One exception, the Bill (owner, 2026-11-27, as
+    designed in `parked/apple-design/`): its dishes are added by tapping them in the menu beside the bill; each tap puts
+    one under "Not sent yet", and Send sends them all in one go (SEND ORDER RULE). Why: a waiter taking an order taps
+    dish after dish; a window per order would hide the bill they are building. Each window is designed for what it records (a
     number pad for money, cards to pick from, the total in view) and fits every screen (owner, 2026-11-27: "keep the
     screen as clean as possible").
 
@@ -1172,7 +1176,8 @@ checked by hand, every time.
   nobody); tapped again,
   it expands back. The choice is remembered on that device. Collapsing and expanding animate smoothly. All of
   it is built once, in the shared `Panel` and `AppShell`, never per page. On the phone the top bar, the page
-  and the bottom action bar share the screen's height; the parts still collapse.
+  and the bottom action bar share the screen's height; the parts still collapse. (Owner, 2026-11-27: on the pages
+  designed in `parked/apple-design/` only the side menu collapses; their parts are fixed, as in the playground.)
   - Why: scrolling the whole page up and down to reach the bill, then back to the menu, is slow and annoying
     in a rush, and a waiter loses their place. Example: on the bill screen, the menu list scrolls in its own
     panel while the bill and "Send" stay in view; collapsing the sidebar and the table's details gives the
@@ -1187,7 +1192,9 @@ checked by hand, every time.
     when it leads to something that cannot be undone, its title, one line saying where you are (the page, or the
     window it was opened from), Back when it was opened from another window, and Close; its buttons sit in a
     footer band of their own;
-  - a part of a page (Panel): its title bar, set off from its content by a line.
+  - a part of a page: on a page designed in `parked/apple-design/`, the working area is named by the page's top bar and
+    the detail column by its own heading (what is chosen: "Bill — Table 5", "Chicken breast"); elsewhere the shared
+    `Panel`'s title bar, set off from its content by a line.
   It is built once in the shared `AppShell`, `Modal` and `Panel`, and the page's subtitle and the window's icon and
   context are required props: a page or window without them does not compile.
   - Why: a title alone in plain text does not look like a header. Example: a waiter taps "?" and then "Approve"; a

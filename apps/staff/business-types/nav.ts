@@ -6,11 +6,12 @@ import { restaurant, type TypePage } from "./restaurant.ts";
 
 // shortcut: the design previews sit in the menu while the design is reviewed; remove these two before launch
 const PREVIEWS: TypePage[] = [
-  { href: "/design/", label: "nav.design", icon: Palette },
-  { href: "/design/motion/", label: "nav.motion", icon: Sparkles },
+  { href: "/design/", label: "nav.design", icon: Palette, group: "business" },
+  { href: "/design/motion/", label: "nav.motion", icon: Sparkles, group: "business" },
 ];
 
 /** The menu for the page at `current` (its path, e.g. "/online-orders/"). */
 export function staffNav(t: (key: string) => string, current: string): NavItem[] {
-  return [...restaurant.pages, ...PREVIEWS].map((p) => ({ href: p.href, label: t(p.label), icon: p.icon, active: p.href === current }));
+  return [...restaurant.pages, ...PREVIEWS].map((p) => ({ href: p.href, label: t(p.label), icon: p.icon, active: p.href === current,
+    group: t(`nav.group.${p.group}`) }));
 }

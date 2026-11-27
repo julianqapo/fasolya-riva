@@ -56,5 +56,13 @@
   "nav.logs": "ܣܘܥܪܢܐ ܕܥܒܕ̈ܐ",
   "nav.dashboard": "ܠܘܚܐ ܕܝܘܡܢܐ",
   "you.context": "ܫܚܠܦ ܚܙܘܐ ܐܘ ܠܫܢܐ، ܐܘ ܦܘܩ",
-  "help.you.title": "ܟܪܛܝܣܟ: ܚܙܘܐ، ܠܫܢܐ، ܦܘܩ"
+  "help.you.title": "ܟܪܛܝܣܟ: ܚܙܘܐ، ܠܫܢܐ، ܦܘܩ",
+  "nav.group.service": "ܬܫܡܫܬܐ",
+  "nav.group.business": "ܥܒܕܐ",
+  "role.owner": "ܡܪܐ",
+  "role.staff": "ܦܠܚܐ",
+  "type.restaurant": "ܒܝܬ ܡܐܟܘܠܬܐ",
+  "type.hotel": "ܦܘܢܕܩܐ",
+  "type.clinic": "ܒܝܬ ܐܣܝܘܬܐ",
+  "type.retailer": "ܚܢܘܬܐ"
 }

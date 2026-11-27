@@ -11,7 +11,7 @@
 // On every size the shell is exactly the screen's height: the page never scrolls, its parts and the side menu scroll
 // inside themselves, and the side menu collapses to its icons, remembered on the device (CLAUDE.md section 6, FITS THE
 // SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
-import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { m } from "motion/react";
@@ -19,7 +19,7 @@ import { Menu, LogOut, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRigh
   ChevronsUpDown } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
-import { MonogramBadge } from "./MonogramBadge.tsx";
+import { MonogramBadge, initials } from "./MonogramBadge.tsx";
 import { AppearanceCard } from "./AppearanceCard.tsx";
 import { useLayoutClass } from "../useLayoutClass.ts";
 import { useLanguage } from "../language.tsx";
@@ -30,15 +30,17 @@ import { useStored } from "../stored.ts";
 import { sidebarHelp, signOutHelp } from "../help.ts";
 import styles from "./AppShell.module.css";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon; active?: boolean };
+// group: the section title the item sits under (a new title starts where the group changes); count: how many wait there
+export type NavItem = { href: string; label: string; icon: LucideIcon; active?: boolean; group?: string; count?: number };
 
 /** Who is signed in, and how to sign out: the user card at the bottom of the side menu on every signed-in page. */
-export type Account = { label: string; onSignOut: () => void; signOutLabel: string };
+export type Account = { label: string; detail?: string; onSignOut: () => void; signOutLabel: string };
 
 export type AppShellProps = Props;
 type Props = {
   account?: Account;          // signed-in pages: the person and Log out
   businessName: string;
+  businessDetail?: string;    // under the business's name in the side menu: its kind ("Restaurant")
   nav: NavItem[];
   title: string;              // the page's title (the top bar; the phone's large title)
   subtitle: string;           // one line: what the page is for (CLEAR HEADERS), under the title
@@ -55,7 +57,7 @@ const portraitStore = {
   get: () => window.innerHeight > window.innerWidth,
 };
 
-export function AppShell({ businessName, nav, title, subtitle, t, headerActions, band, phoneActions, width = "full", account, children }: Props) {
+export function AppShell({ businessName, businessDetail, nav, title, subtitle, t, headerActions, band, phoneActions, width = "full", account, children }: Props) {
   const layout = useLayoutClass();
   const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
   const [menuOpen, setMenuOpen] = useState(false);   // the phone's More, or the rail's menu
@@ -87,8 +89,11 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
   // each page with its icon in a small square; the chosen one tinted orange, its square solid orange (Blanc's menu)
   const links = (compact: boolean) => (
     <nav ref={navRef} className={styles.nav} aria-label={businessName}>
-      {nav.map((n) => (
-        <Link key={`${n.href}|${n.label}`} href={n.href} className={[styles.link, n.active && styles.active].filter(Boolean).join(" ")}
+      {nav.map((n, i) => (
+        <Fragment key={`${n.href}|${n.label}`}>
+        {/* the section's small title where a new group starts (not on the narrow rail) */}
+        {!compact && n.group && n.group !== nav[i - 1]?.group && <span className={styles.group}>{n.group}</span>}
+        <Link href={n.href} className={[styles.link, n.active && styles.active].filter(Boolean).join(" ")}
           aria-current={n.active ? "page" : undefined} title={compact ? n.label : undefined} onClick={(e) => go(e, n.href)}>
           {n.active && <m.span layoutId={`nav-active-${compact ? "rail" : "list"}`} className={styles.indicator}
             transition={{ duration: duration.base / 1000, ease: easing.inOut }} aria-hidden />}
@@ -96,8 +101,10 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
           <span className={styles.linkInside}>
             <span className={styles.linkIcon}><Icon icon={n.icon} /></span>
             {compact ? <span className={styles.railLabel}>{n.label}</span> : <span className={styles.linkLabel}>{n.label}</span>}
+            {n.count ? <span className={compact ? styles.railCount : styles.count}>{n.count}</span> : null}
           </span>
         </Link>
+        </Fragment>
       ))}
     </nav>
   );
@@ -106,8 +113,10 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
   const youCard = (compact: boolean) => (
     <button type="button" className={[styles.you, compact && styles.youCompact].filter(Boolean).join(" ")} data-help={signOutHelp.id}
       aria-haspopup="dialog" aria-expanded={youOpen} aria-label={youLabel} title={compact ? youLabel : undefined} onClick={() => setYouOpen(true)}>
-      <span className={styles.avatar} aria-hidden><Icon icon={UserRound} /></span>
-      {!compact && <><span className={styles.youLabel}>{youLabel}</span><span className={styles.youMore} aria-hidden><Icon icon={ChevronsUpDown} /></span></>}
+      <span className={styles.avatar} aria-hidden>{account ? initials(account.label) || <Icon icon={UserRound} /> : <Icon icon={UserRound} />}</span>
+      {!compact && <><span className={styles.youText}><span className={styles.youLabel}>{youLabel}</span>
+        {account?.detail && <span className={styles.youDetail}>{account.detail}</span>}</span>
+        <span className={styles.youMore} aria-hidden><Icon icon={ChevronsUpDown} /></span></>}
     </button>
   );
   const prefs = (
@@ -182,7 +191,8 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
         <m.div layout="position" transition={move} className={styles.sideInner}>
           <div className={styles.brand}>
             <MonogramBadge name={businessName} />
-            {!rail && <span className={styles.brandName}>{businessName}</span>}
+            {!rail && <span className={styles.brandText}><span className={styles.brandName}>{businessName}</span>
+              {businessDetail && <span className={styles.brandDetail}>{businessDetail}</span>}</span>}
           </div>
           {links(rail)}
           <div className={styles.bottom}>{youCard(rail)}</div>

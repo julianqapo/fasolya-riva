@@ -56,5 +56,13 @@
   "nav.logs": "سجل النشاط",
   "nav.dashboard": "لوحة اليوم",
   "you.context": "غيّر المظهر أو اللغة، أو سجّل الخروج",
-  "help.you.title": "بطاقتك: المظهر واللغة وتسجيل الخروج"
+  "help.you.title": "بطاقتك: المظهر واللغة وتسجيل الخروج",
+  "nav.group.service": "الخدمة",
+  "nav.group.business": "العمل",
+  "role.owner": "المالك",
+  "role.staff": "موظف",
+  "type.restaurant": "مطعم",
+  "type.hotel": "فندق",
+  "type.clinic": "عيادة",
+  "type.retailer": "متجر"
 }

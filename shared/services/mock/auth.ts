@@ -4,7 +4,7 @@
 import type { AuthService, StaffSession } from "../auth.ts";
 import { DbError } from "../errors.ts";
 
-const RIVA: StaffSession = { idBusiness: 1, idStaff: 1, isOwner: true, business: { name: "Riva Restaurant", slug: "riva", type: "restaurant" } };
+const RIVA: StaffSession = { idBusiness: 1, idStaff: 1, isOwner: true, username: null, business: { name: "Riva Restaurant", slug: "riva", type: "restaurant" } };
 
 export function mockAuth(): AuthService {
   let session: StaffSession | null = RIVA;
@@ -28,7 +28,7 @@ export function mockAuth(): AuthService {
     },
     async signInStaff(slug, username, password) {
       if (slug.trim() !== "riva" || username.trim() !== "sara" || password !== "Sara#2026") throw new DbError("WRONG_LOGIN");
-      const s = { ...RIVA, idStaff: 2, isOwner: false };
+      const s = { ...RIVA, idStaff: 2, isOwner: false, username: "sara" };
       set(s);
       return s;
     },

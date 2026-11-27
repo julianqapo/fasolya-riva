@@ -56,5 +56,13 @@
   "nav.logs": "Activity log",
   "nav.dashboard": "Dashboard",
   "you.context": "Change the look or the language, or log out",
-  "help.you.title": "Your card: look, language, Log out"
+  "help.you.title": "Your card: look, language, Log out",
+  "nav.group.service": "Service",
+  "nav.group.business": "Business",
+  "role.owner": "Owner",
+  "role.staff": "Staff",
+  "type.restaurant": "Restaurant",
+  "type.hotel": "Hotel",
+  "type.clinic": "Clinic",
+  "type.retailer": "Shop"
 }
