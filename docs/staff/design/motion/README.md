@@ -13,7 +13,7 @@ between Design and Motion is itself the demo of the page change and the sliding 
   - the total counts to its new value (`AnimatedNumber`);
   - a message slides in, shows its time left, and leaves (`Toast`);
   - the note field's border, ring and floating label (`Input`);
-  - "Reload" shows solid placeholders, then the numbers fade in (`Skeleton`, `Loading`); the numbers tilt toward the
+  - "Reload" shows solid placeholders, then the numbers fade in (`Skeleton`, `Loading`); the numbers lift under the
     mouse (`Tilt`);
   - the "?" pulses until its help is opened once.
 - Buttons (each in `motion.help.ts`, words in `i18n/`): Add item, Add 8 at once, Sort by price (a second tap sorts the

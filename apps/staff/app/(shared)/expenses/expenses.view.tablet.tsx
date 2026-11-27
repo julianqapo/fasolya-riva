@@ -1,4 +1,4 @@
-// apps/staff/app/(shared)/expenses/expenses.view.tablet.tsx — Expenses on a tablet: the kinds as tiles on the band, the
+// apps/staff/app/(shared)/expenses/expenses.view.tablet.tsx — Expenses on a tablet: the kinds as a switch in the top bar, the
 // expenses beside the drawer (3 : 2); each part scrolls inside itself and folds to a slim strip. Every change opens its
 // window. Props in, callbacks out; no data access.
 import { StaffShell } from "../../staff-shell.tsx";

@@ -12,7 +12,7 @@ import styles from "./dashboard.module.css";
 export function DashboardTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/dashboard/")} title={t("title")} subtitle={t("subtitle")} t={t} headerActions={<HelpButton help={dashboardHelp} t={t} rtl={rtl} />}>
-      <Panel page="dashboard" id="today" title={t("today")} t={t} collapsible={false} actions={<RefreshButton t={t} s={s} touch={true} />}>
+      <Panel page="dashboard" id="today" tone="canvas" title={t("today")} t={t} collapsible={false} actions={<RefreshButton t={t} s={s} touch={true} />}>
         <div className={styles.wrap}><Cards t={t} language={language} rtl={rtl} s={s} /></div>
       </Panel>
     </StaffShell>

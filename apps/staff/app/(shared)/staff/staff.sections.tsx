@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/staff/staff.sections.tsx — the Staff page's parts and windows, the same in every layout: the
-// filter tiles on the header band, the team, the picked person with what they may do, and the windows (a person, their
+// filter switch in the top bar, the team, the picked person with what they may do, and the windows (a person, their
 // permissions). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Crown, KeyRound, Pencil, ShieldCheck, Trash2, TriangleAlert, UserPlus, UserRound, Users } from "lucide-react";

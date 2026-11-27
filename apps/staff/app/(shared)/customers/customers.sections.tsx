@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/customers/customers.sections.tsx — the Customers page's parts, the same in every layout: the
-// filter tiles on the header band, the list with its search, the picked customer with what each bill still owes, and
+// filter switch in the top bar, the list with its search, the picked customer with what each bill still owes, and
 // the windows (add or change a customer, take a debt payment, write off). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
 import { Banknote, CircleCheck, CreditCard, HandCoins, Landmark, NotebookPen, Pencil, Phone, Receipt, Search, Trash2,
@@ -26,7 +26,7 @@ const money = (n: number, c: Currency | null, language: Language) => (c ? format
 // shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
 const day = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { dateStyle: "medium" });
 
-/** All and Owe money on the header band, each with its count. */
+/** All and Owe money in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
   const tiles = (["all", "owe"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
   return <TileStrip label={t("filter.label")} data-help="customers-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;

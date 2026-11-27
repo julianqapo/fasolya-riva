@@ -1,4 +1,4 @@
-// apps/staff/app/(shared)/expenses/expenses.view.phone.tsx — Expenses on a phone: the kinds as tiles on the band, the
+// apps/staff/app/(shared)/expenses/expenses.view.phone.tsx — Expenses on a phone: the kinds as a switch in the top bar, the
 // expenses over the drawer (each folds to its title bar), Cash and Add expense in the bar under the thumb; every change
 // opens as a sheet. Props in, callbacks out; no data access.
 import { StaffShell } from "../../staff-shell.tsx";

@@ -14,11 +14,11 @@ before real pages use it (ui-instructions.txt deliverables 5 and 6). It saves no
   - Cancel item — the red danger button; shows its spinner for 1.5s and cannot be tapped twice.
   - The "?" — the page's help, with every button explained.
   - Split bill has its own help entry too.
-  - The Appearance card — the three themes, Automatic, Reduce animations, and the language.
+  - The user card at the bottom of the side menu — Light, Dark, Automatic, Reduce animations, and the language.
   - The navigation — Design and Motion are real pages (moving between them shows the page change); the other items
     stand for the restaurant's future pages and lead back here.
 - Also on it: the search field is the shared `Input` (floating label), the statuses are `StatusPill`s, and the three
-  numbers tilt toward the mouse (`Tilt`, 3D depth).
+  numbers lift under the mouse (`Tilt`, depth).
 - Files: `page.tsx` (picks the view), `design.logic.ts` (which modal is open, the pretend delete),
   `design.view.desktop.tsx` / `.tablet.tsx` / `.phone.tsx`, `design.sections.tsx` and `design.view.shared.tsx` (the
   parts each view arranges), `design.module.css`, `design.help.ts`, `i18n/`.

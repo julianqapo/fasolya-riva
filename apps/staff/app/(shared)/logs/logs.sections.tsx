@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/logs/logs.sections.tsx — the Activity log's parts, the same in every layout: the period tiles on
-// the header band, the filters (who, what), the changes newest first ("sara · Added a payment", when), Load older, and
+// the top bar, the filters (who, what), the changes newest first ("sara · Added a payment", when), Load older, and
 // one change in detail (each field: was → now). Reads only. Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
 import { Bot, ChevronsDown, History, Minus, PencilLine, Plus, TriangleAlert, UserRound } from "lucide-react";

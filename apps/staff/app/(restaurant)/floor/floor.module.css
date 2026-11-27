@@ -1,13 +1,12 @@
 /* apps/staff/app/(restaurant)/floor/floor.module.css — the Floor page's own layout. Tokens only, logical properties only. */
 /* the tables as cards: as many columns as the part has room for */
-.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr)); }
-.card { position: relative; height: 100%; border-radius: 24px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+.grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr)); }
+.card { position: relative; height: 100%; border-radius: 12px; border: 0; background: var(--bg-card);
   box-shadow: var(--elev-1); transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .card:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
-.busy { border: 2px solid var(--accent-primary); }
 .closed { opacity: 0.6; }
-.cardMain { width: 100%; height: 100%; min-height: 150px; padding: 16px; border: 0; border-radius: 24px; background: transparent;
+.cardMain { width: 100%; height: 100%; min-height: 150px; padding: 16px; border: 0; border-radius: 12px; background: transparent;
   color: var(--text-primary); font: inherit; display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
   text-align: start; cursor: pointer; }
 .cardMain:disabled { cursor: default; }
@@ -29,9 +28,9 @@
 .cardMeta { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-secondary); }
 .free .cardMeta { color: var(--accent-secondary-text); font-weight: 600; }
 .total { font-size: 17px; font-weight: 800; color: var(--accent-primary-text); }
-.edit { position: absolute; top: 12px; inset-inline-end: 12px; width: 36px; height: 36px; border-radius: 18px;
-  border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-secondary); display: grid; place-items: center;
-  cursor: pointer; box-shadow: var(--elev-1); transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.edit { position: absolute; top: 10px; inset-inline-end: 10px; width: 32px; height: 32px; border-radius: 16px;
+  border: 0; background: var(--bg-canvas); color: var(--text-secondary); display: grid; place-items: center;
+  cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .edit:hover { color: var(--text-primary); transform: translateY(-1px); } }
 .edit:active { transform: scale(0.94); }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 40px 12px; color: var(--text-muted); text-align: center; }
@@ -41,4 +40,4 @@
 .form { display: grid; gap: 12px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
-.error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--danger-tint); color: var(--danger-text); }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }

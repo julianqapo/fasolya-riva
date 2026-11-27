@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/inventory/inventory.sections.tsx — the Inventory page's parts, the same in every layout; each
-// view arranges them: the filter tiles on the header band, the products with what is left, and the picked product's
+// view arranges them: the filter switch in the top bar, the products with what is left, and the picked product's
 // batches (each with Stock out, Correct, Delete) and the losses recorded on them. Every change opens a window
 // (inventory.windows.tsx). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
@@ -26,7 +26,7 @@ export const qty = (n: number, language: Language) => formatNumber(n, language, 
 // shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
 const day = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { dateStyle: "medium" });
 
-/** All, In stock and Out on the header band, each with its count. */
+/** All, In stock and Out in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
   const tiles = (["all", "in", "out"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
   return <TileStrip label={t("filter.label")} data-help="inventory-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;

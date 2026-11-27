@@ -33,8 +33,8 @@ first job after sign-up: nothing can be sold until a product has a price.
 ## Each device (THREE APPS, ONE PER SCREEN; measured, page never scrolls)
 - **Large screen:** the products as cards across the whole width, scrolling inside their part; a product, new or
   changed, opens in its window (ADD AND CHANGE IN A WINDOW, owner 2026-11-27), Save always in view.
-- **Every size:** the sections as tiles on the header band (the bright look), the open one a white tile, "+" adds one;
-  the products as white cards with their kind in a ring, the switch and the price.
+- **Every size:** the sections as a segmented switch in the top bar, the open one raised in white, "+" adds one;
+  the products as white cards on the page's grey, with their kind in a ring, the switch and the price.
 - **Tablet:** the same, touch-sized; the product window opens over the cards.
 - **Phone:** the products two cards to a row with their switch under the thumb, Add product in the
   bottom bar; a product opens as a sheet from the bottom with Save under the thumb.

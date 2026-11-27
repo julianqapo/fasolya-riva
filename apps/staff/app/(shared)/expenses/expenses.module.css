@@ -1,16 +1,16 @@
 /* apps/staff/app/(shared)/expenses/expenses.module.css — the Expenses page's own layout. Tokens only, logical sides only. */
-.split { flex: 1; min-height: 0; gap: 16px; }
+.split { flex: 1; min-height: 0; gap: 0; }
 .split > :first-child { --col: 3; }
 .split > :last-child { --col: 2; }
 .split > :first-child:has(> [data-collapsed="false"]) { min-width: 320px; }
-.col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.col { min-height: 0; display: flex; flex-direction: column; gap: 0; }
 .stack { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 
-.list { display: grid; gap: 8px; }
-.row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; border: 1px solid var(--border-hairline);
-  background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
+.list { display: grid; gap: 2px; }
+.row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; border: 0;
+  background: transparent; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: none;
   transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
-@media (hover: hover) { .row:not(:disabled):hover { box-shadow: var(--elev-2); transform: translateY(-1px); } }
+@media (hover: hover) { .row:not(:disabled):hover { background: var(--bg-canvas); } }
 .row:active:not(:disabled) { transform: scale(0.99); }
 .row:disabled { cursor: default; }
 .row:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
@@ -23,7 +23,7 @@
 .meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .amount { flex: none; font-weight: 800; }
 .cash { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.cashCard { display: grid; gap: 4px; padding: 14px; border-radius: 18px; background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+.cashCard { display: grid; gap: 4px; padding: 14px; border-radius: 12px; background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
 .cashValue { font-size: clamp(18px, 2.8dvh, 24px); font-weight: 800; color: var(--text-primary); white-space: nowrap; }
 .tips { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: var(--accent-highlight-text); }
 .sub { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--text-secondary); }
@@ -35,10 +35,10 @@
 
 /* the windows */
 .form { display: grid; gap: clamp(10px, 1.4dvh, 14px); align-content: start; min-width: 0; }
-.error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--danger-tint); color: var(--danger-text); }
-.warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--accent-highlight-tint);
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
+.warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 14px; }
-.fact { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--bg-surface); color: var(--text-secondary); }
+.fact { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--bg-surface); color: var(--text-secondary); }
 .fact strong { color: var(--text-primary); font-size: 17px; }
 .wrap { container-type: inline-size; }
 .grid2 { display: grid; gap: 16px; }

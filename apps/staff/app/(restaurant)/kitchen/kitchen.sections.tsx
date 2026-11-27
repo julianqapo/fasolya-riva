@@ -1,5 +1,5 @@
 // apps/staff/app/(restaurant)/kitchen/kitchen.sections.tsx — the Kitchen page's parts, the same in every layout: the
-// filter tiles on the header band and the tickets, one per table or takeaway order, oldest first, each dish a big row
+// filter switch in the top bar and the tickets, one per table or takeaway order, oldest first, each dish a big row
 // to tap when it is ready. Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
 import { Check, CheckCheck, ChefHat, Clock, ShoppingBag, TriangleAlert, Utensils } from "lucide-react";
@@ -16,7 +16,7 @@ import styles from "./kitchen.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: KitchenState; touch: boolean };
 
-/** All, tables and takeaway on the header band, each with how many tickets wait. */
+/** All, tables and takeaway in the top bar, each with how many tickets wait. */
 export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
   const tiles = (["all", "tables", "takeaway"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
   return <TileStrip label={t("filter.label")} data-help="kitchen-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;

@@ -16,14 +16,14 @@
 .search { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding-bottom: 4px;
   background: var(--bg-card); color: var(--text-muted); }
 .search > :last-child { flex: 1; min-width: 0; }
-/* the products as cards (the bright look): as many columns as the part has room for, never a cut name */
-.rows { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
-.product { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 22px; border: 1px solid var(--border-hairline);
+/* the products as cards: as many columns as the part has room for, never a cut name */
+.rows { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
+.product { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; border: 0;
   background: var(--bg-card); box-shadow: var(--elev-1);
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out),
     opacity var(--dur-base) var(--ease-out); }
 @media (hover: hover) { .product:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
-.open { border: 2px solid var(--accent-primary); padding: 13px; box-shadow: var(--elev-2); }
+.open { outline: 2px solid var(--accent-primary); outline-offset: -2px; box-shadow: var(--elev-2); }
 .off { opacity: 0.6; }
 .cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 /* the kind in a ring: orange for made here, the accent for from stock */
@@ -40,7 +40,7 @@
 .price { margin-top: 4px; font-size: 17px; font-weight: 800; color: var(--accent-primary-text); }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 32ch; }
-.skeleton { height: 220px; border-radius: 14px; background: var(--bg-surface); animation: pulse 1.4s var(--ease-in-out) infinite; }
+.skeleton { height: 220px; border-radius: 10px; background: var(--bg-surface); animation: pulse 1.4s var(--ease-in-out) infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
 
 /* the product form */
@@ -52,7 +52,7 @@
 .chev { display: grid; }
 .otherNames { display: grid; gap: 8px; padding-top: 4px; }
 .fieldGroup { display: grid; gap: 6px; }
-.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg-surface);
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-surface);
   border: 1px solid var(--border-hairline); }
 .kind { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding-inline: 8px;
   border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text-secondary); font: inherit;

@@ -1,4 +1,4 @@
-// apps/staff/app/(shared)/menu/menu.view.tablet.tsx — Menu on a tablet: the sections as tiles on the header band, the
+// apps/staff/app/(shared)/menu/menu.view.tablet.tsx — Menu on a tablet: the sections as a switch in the top bar, the
 // products as touch-sized cards across the page; a product opens in its window. The page never scrolls; the cards
 // scroll inside their part. Props in, callbacks out; no data access.
 import { StaffShell } from "../../staff-shell.tsx";
@@ -13,7 +13,7 @@ export function MenuTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/menu/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={menuHelp} t={t} rtl={rtl} />} band={<SectionStrip t={t} language={language} s={s} />}>
-      <Panel page="menu" id="products" title={productsTitle(t, s)} t={t} collapsible={false} actions={<EditSection t={t} s={s} touch />}
+      <Panel page="menu" id="products" tone="canvas" title={productsTitle(t, s)} t={t} collapsible={false} actions={<EditSection t={t} s={s} touch />}
         footer={<AddProduct t={t} s={s} touch />}>
         <ProductList t={t} language={language} s={s} touch />
       </Panel>

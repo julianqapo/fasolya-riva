@@ -10,8 +10,8 @@ restaurant's menu (the home page is the Dashboard, `business-types/restaurant.ts
   of a bill anywhere refreshes the floor (Realtime).
 
 ## What staff see and do
-- **The header band:** All, Busy and Free as tiles with their counts; the chosen one shows only those tables.
-- **The tables:** a card each: its number in a circle (green when free, violet when busy, grey when closed), how long a
+- **The top bar:** All, Busy and Free as a segmented switch with their counts; the chosen one shows only those tables.
+- **The tables:** a white card each on the page's grey: its number in a circle (green when free, orange when busy, grey when closed), how long a
   busy table's bill has been open and its total; a ring around a busy table's number fills as its bill is paid.
   Tapping a free table opens its bill and goes to it (two waiters tapping it at once land on one bill: open_bill);
   a busy one goes to its bill. Open takeaway bills follow the tables, with a bag icon.

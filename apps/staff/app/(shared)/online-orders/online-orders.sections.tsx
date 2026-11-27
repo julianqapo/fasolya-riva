@@ -36,7 +36,7 @@ function TimeLeft({ t, s, o }: { t: T; s: OnlineOrdersState; o: WaitingOrder }) 
 }
 
 /** How the order reaches the customer (its icon), inside a ring that fills as its 30 minutes pass and turns orange,
- *  then red, so the oldest stands out (the bright look, 2026-11-27). It moves on every 5 seconds by a sliver too small to
+ *  then red, so the oldest stands out. It moves on every 5 seconds by a sliver too small to
  *  see jump, so it needs no animation of its own. */
 const RING = 2 * Math.PI * 22;
 function TimeRing({ t, s, o }: { t: T; s: OnlineOrdersState; o: WaitingOrder }) {

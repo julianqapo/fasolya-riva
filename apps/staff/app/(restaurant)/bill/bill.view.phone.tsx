@@ -1,4 +1,4 @@
-// apps/staff/app/(restaurant)/bill/bill.view.phone.tsx — Bill on a phone: the totals on the band, the items over the money
+// apps/staff/app/(restaurant)/bill/bill.view.phone.tsx — Bill on a phone: the totals in the top bar, the items over the money
 // (each folds to its title bar), and Pay, Close bill and Add in the bar under the thumb. Every change opens as a sheet.
 // Props in, callbacks out; no data access.
 import { StaffShell } from "../../staff-shell.tsx";

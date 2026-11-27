@@ -1,17 +1,17 @@
 /* apps/staff/app/(restaurant)/dashboard/dashboard.module.css — the Dashboard's cards. Tokens only, logical sides only. */
 /* as many columns as fit: 4 on a large screen, 2–3 on a tablet, 2 on a phone; the cards fill the part's height */
-.grid { display: grid; gap: clamp(10px, 1.6dvh, 16px); grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
+.grid { display: grid; gap: clamp(8px, 1.4dvh, 12px); grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
 @container (max-width: 460px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .card { container-type: inline-size; min-width: 0; min-height: clamp(118px, 16dvh, 160px); display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px 16px;
-  border-radius: 22px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start;
+  border-radius: 12px; border: 0; background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start;
   cursor: pointer; box-shadow: var(--elev-1); transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .card:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
 .card:active { transform: scale(0.98); }
 .card:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.main { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); box-shadow: var(--elev-2); }
+.main { background: var(--accent-primary); color: var(--on-accent-primary); }
 .main .icon { background: color-mix(in srgb, var(--on-accent-primary) 18%, transparent); color: var(--on-accent-primary); }
 .main .line { color: color-mix(in srgb, var(--on-accent-primary) 82%, transparent); }
-.alert { border: 2px solid var(--accent-highlight); }
+.alert { outline: 2px solid var(--accent-highlight); outline-offset: -2px; }
 .top { display: flex; align-items: center; gap: 10px; }
 .icon { flex: none; width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .alert .icon { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }

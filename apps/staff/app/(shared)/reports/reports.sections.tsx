@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/reports/reports.sections.tsx — the Reports page's parts, the same in every layout: the period
-// tiles on the header band, the sales (bills, total, average, discounts), the money now per currency (cash, tips, owed to
+// switch in the top bar, the sales (bills, total, average, discounts), the money now per currency (cash, tips, owed to
 // suppliers, owed by customers) and the month-ends. Reads only: nothing here changes data. Props in; no data access.
 import { CalendarDays, HandCoins, Receipt, TrendingUp, Truck, TriangleAlert, Users, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";

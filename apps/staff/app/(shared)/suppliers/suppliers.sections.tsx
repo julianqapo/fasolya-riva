@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/suppliers/suppliers.sections.tsx — the Suppliers page's parts, the same in every layout; each
-// view arranges them: the filter tiles on the header band, the suppliers, the picked supplier's invoices, and the
+// view arranges them: the filter switch in the top bar, the suppliers, the picked supplier's invoices, and the
 // picked invoice with the stock received and the money paid. Every change opens a window (suppliers.windows.tsx).
 // Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
@@ -24,7 +24,7 @@ export const money = (n: number, c: Currency | null, language: Language) => (c ?
 // shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
 export const day = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { dateStyle: "medium" });
 
-/** All and Owed money on the header band, each with its count. */
+/** All and Owed money in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
   const tiles = (["all", "due"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
   return <TileStrip label={t("filter.label")} data-help="suppliers-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;

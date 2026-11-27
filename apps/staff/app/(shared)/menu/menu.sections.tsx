@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/menu/menu.sections.tsx — the Menu page's parts, the same in every layout; each view arranges
-// them: the sections (tiles on the header band), the products of the open section as cards with their
+// them: the sections (a switch in the top bar), the products of the open section as cards with their
 // "sold now" switch, the product form, and the windows (a section's name, removing). Props in, callbacks out; no data access.
 import { AnimatePresence, m } from "motion/react";
 import { ChefHat, ChevronDown, Package, Pencil, Plus, Search, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
@@ -25,8 +25,8 @@ type P = { t: T; language: Language; s: MenuState; touch: boolean };
 
 const money = (s: MenuState, language: Language, n: number) => formatMoney(n, s.currency.code, s.currency.decimals, language);
 
-/** The sections on the page's header band, every size: one tile each with how many products it holds, the open one a
- *  white tile; the dashed "+" adds a section (the bright look, 2026-11-27). */
+/** The sections in the page's top bar, every size: a segmented switch, each with how many products it holds, the open
+ *  one raised in white; the "+" adds a section. */
 export function SectionStrip({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   return (
     <TileStrip label={t("sections")} data-help="section-pick" selected={s.query ? null : s.section?.id ?? null}
@@ -93,7 +93,7 @@ export function ProductList({ t, language, s, touch }: P) {
 }
 
 /** One product as a card: its kind in a ring (made here or from stock), the "sold now" switch, its name (wrapping, never
- *  cut), its unit and stock left, and its price (the bright look, 2026-11-27). */
+ *  cut), its unit and stock left, and its price. */
 function ProductRow({ t, language, s, touch, p }: P & { p: MenuProduct }) {
   const open = s.editing === p.id;
   return (

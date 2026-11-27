@@ -58,7 +58,7 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Page change and the sliding menu highlight: smooth; a tap during a transition answers at once.
 - [ ] Theme change: colours fade in 0.25s, nothing moves.
 - [ ] A tap shows a response within 0.1s (press, spinner); no animation delays a tap.
-- [ ] "Reduce animations" on, and the device's own reduced-motion setting on: only short fades, no tilt, no
+- [ ] "Reduce animations" on, and the device's own reduced-motion setting on: only short fades, no lift, no
       flicker of spinners or pulses, the toast's time line hidden.
 
 ## 6. Accessibility
@@ -76,6 +76,14 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-27, the new look "Apple-like + Blanc menu" on every page (pretend data): all 16 signed-in pages measured at
+360×640, 390×844, 820×1180, 1180×820, 1280×720 and 1440×900 in English, and 390×844 and 1280×720 in Arabic: no page
+scroll, no sideways scroll on any of them. Seen by eye: every page on the large screen (light), the login, the user card's
+window, Floor, Bill, Menu and Kitchen on the phone (light), Inventory and Kitchen on an upright tablet in Arabic and dark.
+Fixed from it: names under the rail's icons overlapped (grid rows now fit their content); grey gaps between the parts of
+Suppliers, Online orders (tablet) and the design pages. Not checked: Syriac and Kurdish by eye, every window (modal) one
+by one, landscape tablet in dark.
+
 2026-11-27, Dashboard and Activity log: on the real development database every card matched the data (sales 39.20, drawer
 52.70, customers 9.00, suppliers 8.75, 37 changes) and the log read each change plainly; on pretend data both pages
 scanned at 360×640, 390×844, 820×1180, 1180×820, 1280×720, 1440×900 (English) and 390×844, 1280×720 (Arabic): no page

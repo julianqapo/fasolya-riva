@@ -2,29 +2,29 @@
    logical properties only. */
 /* desktop: the list beside the open order; each scrolls inside itself */
 /* side by side as a PANEL ROW (base.css): a closed part becomes a slim strip and the other one widens into its space */
-.split { flex: 1; min-height: 0; gap: 16px; }
+.split { flex: 1; min-height: 0; gap: 0; }
 .split > :first-child { --col: 2; }
 .split > :first-child:has(> [data-collapsed="false"]) { min-width: 300px; }
 .split > :last-child { --col: 3; }
-.col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.col { min-height: 0; display: flex; flex-direction: column; gap: 0; }
 /* tablet: above each other held upright (the wrappers step aside so each part has its share), beside held sideways */
-.tabletSplit { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.tabletSplit { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
 .tabletSplit > * { display: contents; }
 @media (orientation: landscape) { .tabletSplit { flex-direction: row; } .tabletSplit > :first-child { --col: 2; } .tabletSplit > :last-child { --col: 3; }
   .tabletSplit > * { display: flex; } }
 
 .count { min-width: 28px; height: 24px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); font-weight: 600; font-size: 13px; }
-.rows { display: grid; gap: 10px; }
-/* each waiting order: a white card (the bright look); the open one outlined in the accent and lifted */
-.order { position: relative; overflow: hidden; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 22px;
-  text-align: start; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); cursor: pointer;
-  min-height: 72px; box-shadow: var(--elev-1);
+.rows { display: grid; gap: 2px; }
+/* each waiting order: a white card; the open one outlined in the accent and lifted */
+.order { position: relative; overflow: hidden; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
+  text-align: start; border: 0; background: transparent; color: var(--text-primary); cursor: pointer;
+  min-height: 72px; box-shadow: none;
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
-@media (hover: hover) { .order:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
+@media (hover: hover) { .order:hover { background: var(--bg-canvas); } }
 .order:active { transform: scale(0.985); }
 .order:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.order[aria-pressed="true"] { border: 2px solid var(--accent-primary); padding: 11px 13px; box-shadow: var(--elev-2); }
+.order[aria-pressed="true"] { background: var(--accent-primary-tint); }
 /* the time ring around the order's icon: its track, and the part used of the 30 minutes in the urgency colour */
 .ring { position: relative; flex: none; width: 52px; height: 52px; display: grid; place-items: center; color: var(--accent-primary-text); }
 .ringSvg { position: absolute; inset: 0; width: 100%; height: 100%; }

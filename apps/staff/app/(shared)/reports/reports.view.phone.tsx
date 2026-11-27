@@ -1,4 +1,4 @@
-// apps/staff/app/(shared)/reports/reports.view.phone.tsx — Reports on a phone: the period tiles on the band, then the
+// apps/staff/app/(shared)/reports/reports.view.phone.tsx — Reports on a phone: the period switch in the top bar, then the
 // sales, the money now and the month-ends one over another (each folds to its title bar). Reads only. Props in.
 import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
@@ -15,9 +15,9 @@ export function ReportsPhone({ t, language, rtl, s }: ViewProps) {
     <StaffShell nav={staffNav(t, "/reports/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={reportsHelp} t={t} rtl={rtl} />} band={<PeriodStrip t={t} s={s} />}>
       <div className={styles.stack}>
-        <Panel page="reports" id="sales" title={t("sales_title")} t={t} size={2}><SalesPart {...p} /></Panel>
-        <Panel page="reports" id="money" title={t("money_now")} t={t} size={2}><MoneyPart {...p} /></Panel>
-        <Panel page="reports" id="months" title={t("months")} t={t} size={1}><MonthsPart {...p} /></Panel>
+        <Panel tone="canvas" page="reports" id="sales" title={t("sales_title")} t={t} size={2}><SalesPart {...p} /></Panel>
+        <Panel tone="canvas" page="reports" id="money" title={t("money_now")} t={t} size={2}><MoneyPart {...p} /></Panel>
+        <Panel tone="canvas" page="reports" id="months" title={t("months")} t={t} size={1}><MonthsPart {...p} /></Panel>
       </div>
     </StaffShell>
   );

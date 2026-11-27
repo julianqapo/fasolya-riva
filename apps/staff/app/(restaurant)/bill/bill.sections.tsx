@@ -1,5 +1,5 @@
 // apps/staff/app/(restaurant)/bill/bill.sections.tsx — the Bill page's parts, the same in every layout; each view arranges
-// them: the totals on the header band (with Back to the floor), the items sent, the money taken, and the actions under
+// them: the totals in the top bar (with Back to the floor), the items sent, the money taken, and the actions under
 // each. Every change opens a window (bill.windows.tsx). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, BadgePercent, Ban, ChefHat, CircleCheck, Coins, Lock, Plus, Receipt, TriangleAlert, Wallet } from "lucide-react";
@@ -29,7 +29,7 @@ export function billTitle(t: T, language: Language, s: BillState) {
   return t("takeaway_bill", { n: formatNumber(b.id, language) });
 }
 
-/** On the header band: Back to the floor, and the bill's total, what was paid and what is left. */
+/** In the top bar: Back to the floor, and the bill's total, what was paid and what is left. */
 export function BillBand({ t, language, rtl, s, back = true }: Omit<P, "touch"> & { back?: boolean }) {
   const b = s.bill;
   const c = s.base;

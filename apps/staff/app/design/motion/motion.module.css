@@ -1,11 +1,11 @@
 /* apps/staff/app/design/motion/motion.module.css — the motion page's own layout. Tokens only, logical properties only. */
 /* tablet and desktop: the page fills the screen; the bill takes the free height and its rows scroll inside it */
-.grid { flex: 1; min-height: 0; gap: 16px; }   /* a PANEL ROW (base.css) */
+.grid { flex: 1; min-height: 0; gap: 0; }   /* a PANEL ROW (base.css) */
 .grid > :first-child, .tabletGrid > :first-child { --col: 3; }
 .grid > :last-child, .tabletGrid > :last-child { --col: 2; }
-.col { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.col { min-height: 0; display: flex; flex-direction: column; gap: 0; }
 /* tablet: one column held upright, two side by side when held sideways */
-.tabletGrid { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.tabletGrid { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
 .tabletGrid > * { display: contents; }
 @media (orientation: landscape) { .tabletGrid { flex-direction: row; }
   .tabletGrid > * { display: flex; } }

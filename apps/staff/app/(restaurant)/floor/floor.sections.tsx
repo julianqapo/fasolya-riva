@@ -1,5 +1,5 @@
 // apps/staff/app/(restaurant)/floor/floor.sections.tsx — the Floor page's parts, the same in every layout; each view arranges
-// them: the filter tiles on the header band, the tables and takeaway bills as cards, the bottom actions, and the table
+// them: the filter switch in the top bar, the tables and takeaway bills as cards, the bottom actions, and the table
 // window (ADD AND CHANGE IN A WINDOW). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
 import { Armchair, Clock, Pencil, Plus, ShoppingBag, Trash2, TriangleAlert, Wrench } from "lucide-react";
@@ -19,7 +19,7 @@ import styles from "./floor.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: FloorState; touch: boolean };
 
-/** All, busy and free on the header band, each with its count. */
+/** All, busy and free in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   const tiles = (["all", "busy", "free"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
   return <TileStrip label={t("filter.label")} data-help="floor-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;

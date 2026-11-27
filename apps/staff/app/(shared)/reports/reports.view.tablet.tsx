@@ -1,4 +1,4 @@
-// apps/staff/app/(shared)/reports/reports.view.tablet.tsx — Reports on a tablet: the period tiles on the band, the sales over the
+// apps/staff/app/(shared)/reports/reports.view.tablet.tsx — Reports on a tablet: the period switch in the top bar, the sales over the
 // money now on one side, the month-ends beside them; each part scrolls inside itself and folds. Reads only. Props in.
 import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
@@ -16,10 +16,10 @@ export function ReportsTablet({ t, language, rtl, s }: ViewProps) {
       headerActions={<HelpButton help={reportsHelp} t={t} rtl={rtl} />} band={<PeriodStrip t={t} s={s} />}>
       <div className={styles.split} data-panel-row>
         <div className={styles.col}>
-          <Panel page="reports" id="sales" title={t("sales_title")} t={t} size={1}><SalesPart {...p} /></Panel>
-          <Panel page="reports" id="money" title={t("money_now")} t={t} size={2}><MoneyPart {...p} /></Panel>
+          <Panel tone="canvas" page="reports" id="sales" title={t("sales_title")} t={t} size={1}><SalesPart {...p} /></Panel>
+          <Panel tone="canvas" page="reports" id="money" title={t("money_now")} t={t} size={2}><MoneyPart {...p} /></Panel>
         </div>
-        <div className={styles.col}><Panel page="reports" id="months" title={t("months")} t={t}><MonthsPart {...p} /></Panel></div>
+        <div className={styles.col}><Panel tone="canvas" page="reports" id="months" title={t("months")} t={t}><MonthsPart {...p} /></Panel></div>
       </div>
     </StaffShell>
   );

@@ -73,7 +73,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 - [Motion tokens and base styles](shared/ui/motion.md) — every duration and easing, the font, page colors and the 0.25s theme change
 - [Languages and direction](shared/ui/i18n.md) — the four languages, right to left, the translate function with type words, money and dates, the key check
 - [Test checklist](shared/ui/test-checklist.md) — what every screen must pass: automatic checks, themes, layouts, languages, motion, accessibility, failures; and its last run
-- [Components and providers](shared/ui/components.md) — the shell (header band, side menu, phone tab bar), Tile strip, Appearance card, Modal (light opening, modals on top), Help button, Button, Icon, Monogram badge, Panel (scrolls inside, collapses), Input, StatusPill, AnimatedNumber, ListRow, Toast, Skeleton, Tilt; appearance, language, reduce-animations and screen-size providers
+- [Components and providers](shared/ui/components.md) — the shell (Blanc side menu, Apple top bar, phone tab bar), Tile strip (segmented switch), the user card's look window, Modal (light opening, modals on top), Help button, Button, Icon, Monogram badge, Panel (scrolls inside, collapses), Input, StatusPill, AnimatedNumber, ListRow, Toast, Skeleton, Tilt; appearance, language, reduce-animations and screen-size providers
 
 ## Services (`shared/services/`)
 

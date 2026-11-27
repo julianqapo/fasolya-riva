@@ -13,8 +13,8 @@ kitchen, what was paid, what is left, and closing it.
 - The id is read in the browser (the staff app is plain files: no path part per bill, CLAUDE.md section 2).
 
 ## What staff see and do
-- **Header band:** the total, what was paid and what is left, as white tiles; Back to the floor (large screen, tablet;
-  the phone has the Floor tab).
+- **Top bar:** Back to the floor, then the total, what was paid and what is left as small grey tiles (large screen,
+  tablet; the phone shows the totals under the large title and has the Floor tab).
 - **Items:** each line with how many, its note, Cooking or Ready, and its amount; the discount under them. Tapping a line
   opens its window: **Cancel, not made** (stock goes back) or **Cancel, wasted** (stays used), with the warning that it
   cannot be undone.

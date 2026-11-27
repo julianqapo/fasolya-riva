@@ -1,4 +1,4 @@
-// apps/staff/app/(shared)/logs/logs.view.desktop.tsx — Activity log on a large screen: the period tiles on the band, the changes
+// apps/staff/app/(shared)/logs/logs.view.desktop.tsx — Activity log on a large screen: the period switch in the top bar, the changes
 // (with who and what filters) beside the picked one's detail (3 : 2); each part scrolls inside itself and folds. Reads
 // only. Props in, callbacks out; no data access.
 import { StaffShell } from "../../staff-shell.tsx";

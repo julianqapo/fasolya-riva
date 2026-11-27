@@ -1,4 +1,4 @@
-// apps/staff/app/(restaurant)/bill/bill.view.desktop.tsx — Bill on a large screen: the totals on the header band, the items on one side and the money beside them, each part
+// apps/staff/app/(restaurant)/bill/bill.view.desktop.tsx — Bill on a large screen: the totals in the top bar, the items on one side and the money beside them, each part
 // with its actions in view; each scrolls inside itself and folds to a slim strip when closed.
 // Every change opens its window. Props in, callbacks out; no data access.
 import { StaffShell } from "../../staff-shell.tsx";

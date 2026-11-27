@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/expenses/expenses.sections.tsx — the Expenses page's parts, the same in every layout; each view
-// arranges them: the kinds of expense as tiles on the header band, the expenses, and the drawer (cash per currency, the
+// arranges them: the kinds of expense as a switch in the top bar, the expenses, and the drawer (cash per currency, the
 // staff's tips, cash put in or taken out). Every change opens a window (expenses.windows.tsx). Props in, callbacks out.
 import { AnimatePresence } from "motion/react";
 import { ArrowDownToLine, ArrowUpFromLine, Ban, HandCoins, Plus, Receipt, Settings2, TriangleAlert, Wallet } from "lucide-react";
@@ -19,7 +19,7 @@ export const money = (n: number, c: Currency | null, language: Language) => (c ?
 // shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
 const when = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { dateStyle: "medium", timeStyle: "short" });
 
-/** All and each kind of expense on the header band, each with its count. */
+/** All and each kind of expense in the top bar, each with its count. */
 export function KindStrip({ t, language, s }: Omit<P, "touch">) {
   const tiles = [{ id: "all" as number | string, label: t("all"), count: formatNumber(s.counts.all ?? 0, language) },
     ...(s.data?.types ?? []).map((x) => ({ id: x.id as number | string, label: x.name, count: formatNumber(s.counts[x.id] ?? 0, language) }))];

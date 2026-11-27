@@ -29,10 +29,10 @@
 .phone { padding-top: max(clamp(10px, 2.5dvh, 28px), env(safe-area-inset-top)); padding-bottom: max(clamp(10px, 2dvh, 24px), env(safe-area-inset-bottom)); }
 .phoneColumn { max-width: 420px; }
 .card { container-type: inline-size; display: grid; gap: clamp(8px, 1.6dvh, 20px); padding: clamp(14px, 2.8dvh, 28px) clamp(16px, 2.8dvh, 28px);
-  border-radius: 20px; background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
+  border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-2); }
 .modeHint { margin: -6px 0 0; text-align: center; font-size: 14px; color: var(--text-secondary); }
 
-.brand { display: grid; justify-items: center; padding-inline: 52px; gap: clamp(4px, 1.2dvh, 10px); text-align: center; }
+.brand { display: grid; justify-items: center; gap: clamp(4px, 1.2dvh, 10px); text-align: center; }
 .mark { width: clamp(44px, 9dvh, 76px); height: clamp(44px, 9dvh, 76px); border-radius: clamp(14px, 2.6dvh, 22px); display: grid;
   place-items: center; font-size: clamp(22px, 4.4dvh, 38px); font-weight: 700;
   background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-2); }
@@ -40,20 +40,22 @@
 .brandLine { margin: 0; color: var(--text-secondary); max-width: 32ch; }
 
 
-/* the login's header: centred, a line under it to set it off from the form (its help is in the screen's corner) */
-.headerText { display: grid; justify-items: center; gap: 2px; }
-.header { display: grid; justify-items: center; gap: 2px; text-align: center; padding-bottom: clamp(8px, 1.8dvh, 18px); border-bottom: 1px solid var(--border-hairline); }
+/* the login's header: its title centred, the "?" at its reading end (HELP AT THE END OF THE TOP BAR: the card's header is
+   this page's top bar), a line under it to set it off from the form */
+.headerText { grid-column: 2; display: grid; justify-items: center; gap: 2px; }
+.header { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: center; gap: 4px; text-align: center;
+  padding-bottom: clamp(8px, 1.8dvh, 18px); border-bottom: 1px solid var(--border-hairline); }
+.header > :last-child { grid-column: 3; }
 .title { margin: 0; font-size: clamp(18px, 2.8dvh, 22px); }
 .subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
 
-/* Owner | Staff: a segmented control; the chosen one is a raised card (DEPTH AND SHADOWS) */
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg-surface);
-  border: 1px solid var(--border-hairline); }
-.tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid transparent;
-  border-radius: 10px; background: transparent; color: var(--text-secondary); font-weight: 600; cursor: pointer;
+/* Owner | Staff: Apple's segmented switch; the chosen one raised in white (DEPTH AND SHADOWS) */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg-canvas); }
+.tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border: 0;
+  border-radius: 7px; background: transparent; color: var(--text-secondary); font-weight: 600; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .tab:hover { color: var(--text-primary); } }
-.tab[aria-selected="true"] { background: var(--bg-card); color: var(--text-primary); border-color: var(--border-hairline); box-shadow: var(--elev-1); }
+.tab[aria-selected="true"] { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
 .tab:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .passwordRow { display: flex; gap: 8px; align-items: stretch; }
 .password { flex: 1; }
@@ -79,7 +81,7 @@
 .finish { grid-area: finish; display: grid; }
 .pair { display: grid; gap: clamp(8px, 1.6dvh, 14px); }
 .why { grid-area: why; display: grid; align-content: start; padding: clamp(14px, 2.2dvh, 20px);
-  border-radius: 16px; background: var(--bg-surface); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
+  border-radius: 12px; background: var(--bg-surface); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
 .whyHead { display: flex; align-items: center; gap: 12px; padding-bottom: clamp(10px, 1.6dvh, 14px); border-bottom: 1px solid var(--border-hairline);
   transition: padding var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out); }
 .whyClosed .whyHead { padding-bottom: 0; border-bottom-color: transparent; }

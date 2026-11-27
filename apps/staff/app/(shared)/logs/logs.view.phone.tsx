@@ -1,4 +1,4 @@
-// apps/staff/app/(shared)/logs/logs.view.phone.tsx — Activity log on a phone: the period tiles on the band, the changes
+// apps/staff/app/(shared)/logs/logs.view.phone.tsx — Activity log on a phone: the period switch in the top bar, the changes
 // with their filters filling the screen; a tapped change opens as a sheet with what changed. Reads only. Props in.
 import { History } from "lucide-react";
 import { StaffShell } from "../../staff-shell.tsx";
