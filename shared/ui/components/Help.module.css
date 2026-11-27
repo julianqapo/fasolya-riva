@@ -1,6 +1,12 @@
 /* shared/ui/components/Help.module.css — the help button and help modal (ui-instructions.txt section 7). */
-.button { width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card);
-  color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; }
+/* HELP IN THE CORNER (CLAUDE.md section 7): always the top corner at the reading end of the screen (top right in English,
+   top left in Arabic, Syriac and Kurdish), on every page and size, and it stays there when the page scrolls, so nobody
+   has to look for it. Above the page, below windows. */
+.button { position: fixed; top: max(14px, env(safe-area-inset-top)); inset-inline-end: 14px; z-index: 50;
+  width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+  color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; box-shadow: var(--elev-2);
+  transition: box-shadow var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .button:hover { color: var(--text-primary); box-shadow: var(--elev-3); } }
 .pulse { animation: helpPulse 2.4s var(--ease-in-out) infinite; }
 @keyframes helpPulse { 50% { background-color: var(--accent-primary-tint); border-color: var(--accent-primary); } }
 .button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

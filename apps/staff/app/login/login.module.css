@@ -21,11 +21,10 @@
 .phone .mark { width: 64px; height: 64px; border-radius: 20px; font-size: 32px; }
 .phone .brandTitle { font-size: 24px; }
 
-/* the login's header: centred, its help in the corner */
-.header { position: relative; display: grid; justify-items: center; gap: 2px; text-align: center; padding-inline: 48px; }
+/* the login's header: centred (its help is in the screen's corner) */
+.header { display: grid; justify-items: center; gap: 2px; text-align: center; }
 .title { margin: 0; font-size: 22px; }
 .subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
-.helpCorner { position: absolute; inset-inline-end: 0; top: 0; }
 
 /* Owner | Staff: a segmented control; the chosen one is a raised card (DEPTH AND SHADOWS) */
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg-surface);

@@ -26,13 +26,13 @@ export function Brand({ t }: { t: T }) {
   );
 }
 
-/** The login's header (CLEAR HEADERS): what this page is and for whom, centred, with its help in the corner. */
+/** The login's header (CLEAR HEADERS): what this page is and for whom, centred; its help sits in the screen's corner. */
 export function LoginHeader({ t, rtl }: { t: T; rtl: boolean }) {
   return (
     <header className={styles.header}>
       <h2 className={styles.title}>{t("title")}</h2>
       <p className={styles.subtitle}>{t("subtitle")}</p>
-      <span className={styles.helpCorner}><HelpButton help={loginHelp} t={t} rtl={rtl} /></span>
+      <HelpButton help={loginHelp} t={t} rtl={rtl} />
     </header>
   );
 }

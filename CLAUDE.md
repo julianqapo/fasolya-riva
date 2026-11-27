@@ -1200,7 +1200,11 @@ raises.
 
 Goal: anyone can understand any page in a few seconds, with no training.
 
-- Every page has a `?` icon in the same place in its header (shared `HelpButton`).
+- **HELP IN THE CORNER — strict (owner, 2026-11-27).** Every page has its `?` (shared `HelpButton`) in exactly the
+  same place on every page and every size: the top corner at the reading end of the screen (top right in English, top
+  left in Arabic, Syriac and Kurdish), fixed, so it stays there when the page scrolls. The button's own style puts it
+  there, so no page can move it; headers and top bars leave room for it. Why: help that moves from page to page has to
+  be searched for, and a person who needs help is exactly the one who will not find it.
 - Clicking it makes the icon rotate, then opens a help modal that says: what this page is for, what you can do here,
   how to do it step by step, and what you cannot do here.
 - The help modal lists **every button on the page**. Clicking one opens a second modal that

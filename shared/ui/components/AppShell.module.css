@@ -42,7 +42,8 @@
 .fit .content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .reading { max-width: 896px; margin-inline: auto; }
 /* the page's header band: icon, title and what the page is for, set off from the page by a line */
-.pageHeader { flex: none; display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 18px;
+/* room at the reading end for the "?", which sits fixed in the screen's corner (HELP IN THE CORNER) */
+.pageHeader { flex: none; display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 18px; padding-inline-end: 52px;
   border-bottom: 1px solid var(--border-hairline); }
 .pageIcon { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); box-shadow: var(--elev-1); }
@@ -51,7 +52,7 @@
 .pageSubtitle { margin: 0; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* phone: a top bar instead of the sidebar */
 .phone { flex-direction: column; }
-.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 16px; padding-inline-end: 68px;
   padding-top: max(10px, env(safe-area-inset-top)); background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); }
 .topbarHeading { flex: 1; min-width: 0; display: grid; }
 .topbarTitle { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }

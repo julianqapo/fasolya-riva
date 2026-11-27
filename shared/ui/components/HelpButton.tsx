@@ -1,5 +1,6 @@
 "use client";
-// shared/ui/components/HelpButton.tsx — the "?" in the same place on every page's header (CLAUDE.md section 7). Tapped,
+// shared/ui/components/HelpButton.tsx — the "?" of every page, always in the top corner at the reading end of the screen
+// (CLAUDE.md section 7, HELP IN THE CORNER): wherever a page puts it, its own style fixes it there. Tapped,
 // the icon turns, then the help modal opens from it: what the page is for, what you can and cannot do, how, and every
 // button; each button opens its own explanation on top (a sub-modal), with a red warning if it cannot be undone.
 // Until its help has been opened once on this device, the "?" gently pulses (ui-instructions.txt section 6).

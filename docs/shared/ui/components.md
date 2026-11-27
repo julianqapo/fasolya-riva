@@ -78,7 +78,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   closing starts, the modal stops catching taps and gives back focus and scrolling (a waiter taps again at once).
   A modal opened from a modal sits on top; the one under it moves back; Escape closes the top one only; Tab stays
   inside; phones get a sheet from the bottom. Reduced motion: a plain fade. (`modal-stack.ts` keeps the order.)
-- `HelpButton` — the "?" of every page: turns, then opens the page's help (what it is for, what you can and cannot
+- `HelpButton` — the "?" of every page, always fixed in the top corner at the reading end of the screen (HELP IN THE
+  CORNER; `AppShell` leaves room for it in the page header and the phone's top bar): turns, then opens the page's help (what it is for, what you can and cannot
   do, how, every button); each button opens its own explanation on top, with a red warning when it cannot be undone.
   The help's shape is `PageHelp` / `HelpEntry` in `help.ts`; every text is a translation key. Until its help has been
   opened once on the device, the "?" gently pulses (remembered per page, `PageHelp.page`).
