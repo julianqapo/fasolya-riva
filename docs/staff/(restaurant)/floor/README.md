@@ -1,7 +1,7 @@
 # Floor (`apps/staff/app/(restaurant)/floor/`)
 
-What it is for: the restaurant's tables and takeaway orders at a glance; the waiter's starting point (the restaurant's
-home page, `business-types/restaurant.ts`).
+What it is for: the restaurant's tables and takeaway orders at a glance; the waiter's starting point, second in the
+restaurant's menu (the home page is the Dashboard, `business-types/restaurant.ts`).
 
 - Who sees it: restaurant staff; opening a bill needs `take_orders`, adding or changing a table `manage_places` (the
   database refuses otherwise: NO_PERMISSION).

@@ -7,7 +7,7 @@ import { BarChart3, Boxes, ChefHat, Gauge, History, Receipt, Settings, UserCog, 
 export type TypePage = { href: string; label: string; icon: LucideIcon };   // label: a translation key (shared/ui/i18n)
 
 export const restaurant = {
-  home: "/floor/",
+  home: "/dashboard/",   // owner, 2026-11-27: the Dashboard opens after login; waiters reach the Floor in one tap
   pages: [
     { href: "/dashboard/", label: "nav.dashboard", icon: Gauge },
     { href: "/floor/", label: "nav.floor", icon: LayoutGrid },

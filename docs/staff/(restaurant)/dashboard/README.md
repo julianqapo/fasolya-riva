@@ -1,6 +1,7 @@
 # Dashboard (`apps/staff/app/(restaurant)/dashboard/`)
 
-What it is for: today at a glance, as cards; each card opens the page behind it. First in the restaurant's menu.
+What it is for: today at a glance, as cards; each card opens the page behind it. The restaurant's home page: it opens
+after login and on `/` (owner's decision, 2026-11-27), and it is first in the menu.
 
 - Who sees it: everyone; each card shows only what the login may read. A card the database refuses says why (for
   example "no permission") and never stops the other cards.
