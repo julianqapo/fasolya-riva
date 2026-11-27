@@ -56,7 +56,7 @@ export function Currencies({ t, language, s, touch }: P) {
 }
 
 export function AddCurrency({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  return <Button variant="primary" touch={touch} className={styles.grow} data-help="currency-add" disabled={!s.list}
+  return <Button variant="primary" touch={touch} data-help="currency-add" disabled={!s.list}
     onClick={(e) => s.open({ kind: "currency", currency: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_currency")}</Button>;
 }
 
@@ -66,7 +66,7 @@ export function DangerZone({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
     <div className={styles.list}>
       <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("close.what")}</p>
       <p className={styles.hint}>{t("close.keep")}</p>
-      <Button variant="danger" touch={touch} data-help="close-business" onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}>
+      <Button variant="danger" touch={touch} className={styles.endButton} data-help="close-business" onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}>
         <Icon icon={DoorClosed} />{t("close.button")}</Button>
     </div>
   );

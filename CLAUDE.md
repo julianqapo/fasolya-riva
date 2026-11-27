@@ -1024,9 +1024,11 @@ One line each; the full rule with its why is below in this section (and section 
     number pad for money, cards to pick from, the total in view) and fits every screen (owner, 2026-11-27: "keep the
     screen as clean as possible").
 17. **WORD-WIDE BUTTONS:** no button is wider than its words or taller than 34px (48px on touch); a window's buttons sit
-    at the reading end of its footer (only the phone's sheet shares the width), the number pad stays compact (at most
+    at the reading end of its footer (only the phone's sheet shares the width), a page's buttons at the reading end of
+    their row, the phone's action bar included, the number pad stays compact (at most
     264px) and a wide window is at most 760px (owner, 2026-11-27: "no button should be that big"). Example: "Add to
-    stock" stretched across a 930px window, with 140px number keys beside it, looked like a banner.
+    stock" stretched across a 930px window, with 140px number keys beside it, looked like a banner; "Add expense" and
+    "Cash in or out" stretched across their whole column.
 
 **REJECTED BEFORE — the owner has already refused each of these; never show one again:** the desktop design squeezed
 onto a phone; a login off to one side instead of centred; things floating loose with no container or dividing line;
@@ -1036,7 +1038,7 @@ grows or switches at once; a page or window without its header; a phone screen w
 
 Checked automatically on every commit (`shared/ui/design-rules.test.ts`): no raw colors or shadows in a style file, no
 `left`/`right` sides, no `transition: all`, no on-screen text longer than 140 characters outside help (rule 13), no
-stretched window button and a compact number pad (rule 17), and
+stretched window or page button and a compact number pad (rule 17), and
 every page folder has its `page.tsx`, logic, three views, help and the four languages. Everything else on this list is
 checked by hand, every time.
 

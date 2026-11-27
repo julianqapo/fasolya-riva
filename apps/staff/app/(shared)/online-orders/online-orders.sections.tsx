@@ -168,7 +168,7 @@ export function OrderActions({ t, language, s, o, touch }: P & { o: WaitingOrder
       <div className={styles.answer}>
         <Button variant="quietDanger" touch={touch} disabled={busy} data-help="reject"
           onClick={(e) => s.openReject(o.orderGroup, e.currentTarget.getBoundingClientRect())}>{t("reject")}</Button>
-        <Button variant={none ? "danger" : "primary"} touch className={styles.approve} loading={busy} data-help="approve"
+        <Button variant={none ? "danger" : "primary"} touch loading={busy} data-help="approve"
           onClick={() => s.approve(o)}>
           {none ? t("reject_unticked") : some ? t("approve_some") : t("approve")}
         </Button>

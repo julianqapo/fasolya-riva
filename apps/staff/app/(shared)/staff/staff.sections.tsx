@@ -54,7 +54,7 @@ export function TeamList({ t, language, s, touch }: P) {
 }
 
 export function AddPerson({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  return <Button variant="primary" touch={touch} className={styles.grow} data-help="person-add" disabled={!s.data}
+  return <Button variant="primary" touch={touch} data-help="person-add" disabled={!s.data}
     onClick={(e) => s.open({ kind: "person", person: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={UserPlus} />{t("add")}</Button>;
 }
 
@@ -90,7 +90,7 @@ export function PersonDetail({ t, language, s, touch }: P) {
 }
 
 export function PermissionsButton({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  return <Button variant="primary" touch={touch} className={styles.grow} data-help="permissions" disabled={!s.current || s.current.isOwner}
+  return <Button variant="primary" touch={touch} data-help="permissions" disabled={!s.current || s.current.isOwner}
     onClick={(e) => s.current && s.open({ kind: "permissions", person: s.current }, e.currentTarget.getBoundingClientRect())}>
     <Icon icon={KeyRound} />{t("permissions")}</Button>;
 }

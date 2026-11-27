@@ -65,7 +65,7 @@ export function SupplierList({ t, language, s, touch }: P) {
 }
 
 export function AddSupplier({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  return <Button variant="primary" touch={touch} className={styles.grow} data-help="supplier-add"
+  return <Button variant="primary" touch={touch} data-help="supplier-add"
     onClick={(e) => s.open({ kind: "supplier", supplier: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={Truck} />{t("add_supplier")}</Button>;
 }
 
@@ -111,7 +111,7 @@ export function InvoiceList({ t, language, s, touch }: P) {
 }
 
 export function NewInvoice({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  return <Button touch={touch} className={styles.grow} data-help="invoice-add" disabled={!s.current || !s.current.isActive}
+  return <Button touch={touch} data-help="invoice-add" disabled={!s.current || !s.current.isActive}
     onClick={(e) => s.open({ kind: "invoice" }, e.currentTarget.getBoundingClientRect())}><Icon icon={FilePlus2} />{t("new_invoice")}</Button>;
 }
 
@@ -180,7 +180,7 @@ export function InvoiceActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
         onClick={(e) => s.open({ kind: "discount" }, e.currentTarget.getBoundingClientRect())}><Icon icon={BadgePercent} />{t("discount")}</Button>
       <Button touch={touch} data-help="invoice-pay" disabled={none}
         onClick={(e) => s.open({ kind: "pay" }, e.currentTarget.getBoundingClientRect())}><Icon icon={HandCoins} />{t("pay")}</Button>
-      <Button variant="primary" touch={touch} className={styles.grow} data-help="receive" disabled={none}
+      <Button variant="primary" touch={touch} data-help="receive" disabled={none}
         onClick={(e) => s.open({ kind: "receive" }, e.currentTarget.getBoundingClientRect())}><Icon icon={PackagePlus} />{t("receive")}</Button>
     </div>
   );

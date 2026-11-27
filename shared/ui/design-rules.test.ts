@@ -104,3 +104,26 @@ test("window buttons are word-wide and the number pad is compact", () => {
     }
   }
 });
+
+// Page buttons too (owner, 2026-11-27, repeated): a class put on a <Button> in a page may never stretch it, and no
+// page style may stretch every child of a row of buttons.
+test("page buttons are word-wide", () => {
+  const stretch = /(^|[;{\s])(flex: 1\b|flex: 1 1|flex-grow: [1-9]|width: 100%|inline-size: 100%|justify-self: stretch|align-self: stretch)/;
+  for (const f of globSync("apps/*/app/**/*.sections.tsx").concat(globSync("apps/*/app/**/*.view.*.tsx"))) {
+    const src = readFileSync(f, "utf8");
+    const css = readFileSync(f.replace(/\.(sections|view\.\w+)\.tsx$/, ".module.css"), "utf8");
+    for (const m of src.matchAll(/<Button\b[^>]*?className=\{([^}]*)\}/g)) {
+      for (const c of m[1].matchAll(/styles\.(\w+)/g)) {
+        for (const rule of css.matchAll(new RegExp(`\\.${c[1]}\\b[^{,]*\\{([^}]*)\\}`, "g"))) {
+          assert.doesNotMatch(rule[1], stretch, `${f}: .${c[1]} stretches a button (STRICT SCREEN RULES 17)`);
+        }
+      }
+    }
+    assert.doesNotMatch(css, /> \* \{ flex: 1/, `${f}: a row may not stretch every child (STRICT SCREEN RULES 17)`);
+    // a row of buttons (…Bar, …Actions, acts, answer, tools) never shares its width out in grid columns
+    assert.doesNotMatch(css, /^\.(\w*(Bar|bar|Actions|actions)|acts|answer|tools) \{[^}]*grid-template-columns:[^;}]*fr\b/m,
+      `${f}: a row of buttons may not stretch them in grid columns (STRICT SCREEN RULES 17)`);
+  }
+  const shell = readFileSync("shared/ui/components/AppShell.module.css", "utf8");
+  assert.match(shell, /\.actionBar > :not\(button\) \{ flex: 1; \}/, "the phone action bar never stretches a button");
+});

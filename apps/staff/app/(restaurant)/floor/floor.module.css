@@ -41,14 +41,12 @@
 .row > span { color: var(--text-secondary); }
 .tot { flex: none; padding: 12px 16px; border-top: 1px solid var(--border-hairline); }
 .big { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 22px; font-weight: 700; }
-.acts { flex: none; display: flex; gap: 8px; padding: 0 16px 16px; }
-.acts > * { flex: 1; }
+.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
 .tot + .acts, .lines + .acts { padding-top: 12px; }
 /* the two actions in the top bar: small, like Apple's toolbar buttons */
 .actions { display: flex; gap: 8px; }
 .small { min-height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
-.actionsTouch { width: 100%; display: flex; gap: 10px; align-items: center; }
-.grow { flex: 1; }
+.actionsTouch { width: 100%; display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
 /* tablet: touch-sized */
 .touchPage .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .touchPage .tile { min-height: 104px; }

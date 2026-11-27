@@ -28,7 +28,7 @@
 .lineText { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .name { overflow-wrap: anywhere; }
 .note { font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
-.allReady { margin: 10px 12px; }
+.allReady { align-self: flex-end; margin: 10px 12px; }
 /* under the tickets: how many are left, and what the tint means */
 .legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; border-top: 1px solid var(--border-hairline);
   background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }

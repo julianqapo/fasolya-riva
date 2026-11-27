@@ -66,6 +66,4 @@
 .pair { display: grid; gap: clamp(10px, 1.6dvh, 14px); }
 .soldNow { justify-self: start; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
-.actions { width: 100%; display: flex; gap: 10px; align-items: center; }
-.grow { flex: 1; }
-.wide { width: 100%; }
+.actions { width: 100%; display: flex; justify-content: flex-end; gap: 10px; align-items: center; }

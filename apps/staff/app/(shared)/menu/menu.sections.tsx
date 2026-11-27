@@ -119,7 +119,7 @@ function ProductRow({ t, language, s, touch, p }: P & { p: MenuProduct }) {
 /** The add-a-product button (a panel's footer, or the phone's bottom bar). */
 export function AddProduct({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return (
-    <Button variant="primary" touch={touch} className={styles.wide} data-help="product-add" disabled={s.sections.length === 0}
+    <Button variant="primary" touch={touch} data-help="product-add" disabled={s.sections.length === 0}
       onClick={s.newProduct}><Icon icon={Plus} />{t("product.add")}</Button>
   );
 }

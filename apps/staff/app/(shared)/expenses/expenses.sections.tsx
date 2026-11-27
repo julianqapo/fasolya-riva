@@ -62,7 +62,7 @@ export function ExpenseActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
     <div className={styles.actions}>
       <Button touch={touch} data-help="kinds" disabled={!s.data} onClick={(e) => s.open({ kind: "types" }, e.currentTarget.getBoundingClientRect())}>
         <Icon icon={Settings2} />{t("kinds")}</Button>
-      <Button variant="primary" touch={touch} className={styles.grow} data-help="expense-add" disabled={!s.data}
+      <Button variant="primary" touch={touch} data-help="expense-add" disabled={!s.data}
         onClick={(e) => s.open({ kind: "expense" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_expense")}</Button>
     </div>
   );
@@ -106,7 +106,7 @@ export function DrawerPart({ t, language, s, touch }: P) {
 }
 
 export function DrawerActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  return <Button variant="primary" touch={touch} className={styles.grow} data-help="cash-add" disabled={!s.data}
+  return <Button variant="primary" touch={touch} data-help="cash-add" disabled={!s.data}
     onClick={(e) => s.open({ kind: "cash" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Wallet} />{t("cash_in_out")}</Button>;
 }
 

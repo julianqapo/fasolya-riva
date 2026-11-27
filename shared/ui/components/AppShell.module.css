@@ -107,7 +107,9 @@
 /* the page's main action floats above the tab bar, within the thumb's reach */
 .actionBar { flex: none; z-index: 10; display: flex; gap: 10px; margin: 0 10px 8px; padding: 8px; border-radius: 16px;
   background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
-.actionBar > * { flex: 1; }
+/* a wrapper row fills the bar; a button stays as wide as its words, at the reading end (STRICT SCREEN RULES 17) */
+.actionBar { justify-content: flex-end; }
+.actionBar > :not(button) { flex: 1; }
 /* the tab bar: frosted, a hairline on top, icons with their names; the chosen tab's icon sits on an orange pill */
 .tabBar { flex: none; z-index: 10; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 6px 6px;
   padding-bottom: max(6px, env(safe-area-inset-bottom));

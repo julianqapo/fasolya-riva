@@ -76,7 +76,7 @@ export function CustomerList({ t, language, s, touch }: P) {
 /** Add customer: under the list (the phone: in the bottom bar). */
 export function AddCustomer({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return (
-    <Button variant="primary" touch={touch} className={styles.grow} data-help="customer-add"
+    <Button variant="primary" touch={touch} data-help="customer-add"
       onClick={(e) => s.open({ kind: "customer", customer: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={UserPlus} />{t("add")}</Button>
   );
 }
@@ -118,7 +118,7 @@ export function CustomerDetail({ t, language, s, touch }: P) {
               <div className={styles.debtActions}>
                 <Button touch={touch} variant="quietDanger" data-help="debt-write-off"
                   onClick={(e) => s.open({ kind: "write_off", debt: d }, e.currentTarget.getBoundingClientRect())}>{t("write_off")}</Button>
-                <Button touch={touch} variant="primary" className={styles.grow} data-help="debt-pay"
+                <Button touch={touch} variant="primary" data-help="debt-pay"
                   onClick={(e) => s.open({ kind: "pay", debt: d }, e.currentTarget.getBoundingClientRect())}><Icon icon={HandCoins} />{t("take_payment")}</Button>
               </div>
             </div>

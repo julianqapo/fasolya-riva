@@ -27,7 +27,7 @@
 .table tr.sel .bar, .insetRow.sel .bar { background: color-mix(in srgb, var(--on-accent-primary) 30%, transparent); }
 .table tr.sel .bar i, .insetRow.sel .bar i { background: var(--on-accent-primary); }
 .table tr.sel .badge, .insetRow.sel .badge { background: var(--bg-surface); }
-.r { text-align: end; }
+.r, .table .r { text-align: end; }  /* a number column: its heading lines up with its values */
 .legendEnd { margin-inline-start: auto; }
 .subCell { font-size: 12px; color: var(--text-secondary); }
 .off { opacity: 0.6; }
@@ -65,7 +65,7 @@
 .sec { padding: 14px 16px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
 /* Stock out, Correct, Delete: three grey buttons in a row under the heading, for the chosen batch */
 .tools { flex: none; display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border-hairline); }
-.tools > .tool { flex: 1 1 0; min-width: 0; min-height: 30px; padding: 0 8px; font-size: 12px; }
+.tools > .tool { flex: none; min-height: 30px; padding: 0 10px; font-size: 12px; }
 .touchPage .tools > .tool, .level .tools > .tool { min-height: 40px; font-size: 15px; }
 /* a batch: tap to choose it for the three buttons; the chosen one marked by an orange edge */
 .batch { width: 100%; display: flex; flex-direction: column; gap: 5px; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);

@@ -121,8 +121,7 @@
 .link:disabled { color: var(--text-muted); cursor: default; }
 .link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
-.submit { width: 100%; min-height: 52px; font-size: 17px; }
-.phone .submit { min-height: 56px; }
+.submit { justify-self: end; }
 .hint { margin: -6px 0 0; padding-inline: 4px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
 .hint strong { color: var(--accent-primary-text); }
 

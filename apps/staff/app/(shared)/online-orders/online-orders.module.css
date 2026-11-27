@@ -81,8 +81,7 @@
 .totalLabel small { color: var(--text-muted); font-size: 13px; font-weight: 400; }
 .totalBig { font-size: 28px; line-height: 1.1; }
 /* Approve wide and plain to see; Reject quiet, at the other end */
-.answer { display: flex; gap: 12px; align-items: center; }
-.approve { flex: 1; min-height: 52px; font-size: 17px; }
+.answer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; align-items: center; }
 .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-hairline); background: var(--bg-canvas);
   color: var(--text-primary); cursor: pointer; font-weight: 500;

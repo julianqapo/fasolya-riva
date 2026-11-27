@@ -38,7 +38,7 @@ export function FloorActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
     <div className={touch ? styles.actionsTouch : styles.actions}>
       <Button touch={touch} className={touch ? undefined : styles.small} data-help="table-add"
         onClick={(e) => s.openTable(null, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("table.add")}</Button>
-      <Button variant="primary" touch={touch} className={touch ? styles.grow : styles.small} data-help="takeaway" loading={s.opening === "takeaway"}
+      <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="takeaway" loading={s.opening === "takeaway"}
         onClick={() => void s.takeaway()}><Icon icon={ShoppingBag} />{t("takeaway")}</Button>
     </div>
   );
@@ -128,7 +128,7 @@ export function TableDetail({ t, language, s, touch }: P) {
           <Button touch={touch} data-help="table-edit" onClick={(e) => s.openTable(x.place, e.currentTarget.getBoundingClientRect())}>
             <Icon icon={Pencil} />{t("table.edit")}</Button>
         )}
-        <Button variant="primary" touch={touch} className={styles.grow} data-help="open-bill" disabled={state === "closed"} loading={opening}
+        <Button variant="primary" touch={touch} data-help="open-bill" disabled={state === "closed"} loading={opening}
           onClick={() => void s.tap(x)}>{t("open_bill")}</Button>
       </div>
     </aside>

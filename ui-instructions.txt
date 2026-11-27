@@ -189,7 +189,9 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
   `34px` high, `14px` words (`48px` high, `15px` on touch); hover `--accent-primary-hover`.
 - **WORD-WIDE BUTTONS (owner, 2026-11-27: "no button should be that big"):** a button is as wide as its words. A
   window's buttons sit at the reading end of its footer band (the shared `Modal` holds this, so no page can stretch
-  them); only on the phone's sheet do they share the width, under the thumb. A wide window is at most `760px`.
+  them); only on the phone's sheet do they share the width, under the thumb. A page's buttons (an action row, the phone's
+  action bar, a list's last button, the login's submit) sit at the reading end of their row, as wide as their words.
+  A wide window is at most `760px`.
   Example: "Add to stock" stretched across a 930px window looked like a banner, not a button.
 - **Number pad** (`AmountPad`): at most `264px` wide (`300px` on touch), keys `40px` high (`48px` on touch), `18px`
   digits; never stretched to fill its column.
