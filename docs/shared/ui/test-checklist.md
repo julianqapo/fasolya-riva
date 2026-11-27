@@ -26,7 +26,8 @@ Sizes: phone 375×812, 390×844, 430×932; tablet upright 768×1024, 820×1180; 
 computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
 - [ ] Each layout looks designed for its device: the phone is not the desktop shrunk.
 - [ ] No sideways scrolling anywhere, no cut-off text, in LTR and RTL.
-- [ ] Tablet and computer: the page itself never scrolls; each part scrolls inside itself; adding rows to one part
+- [ ] Every size, phones included: the page itself never scrolls (measure: the page's scroll height equals the
+      screen's height); each part scrolls inside itself; adding rows to one part
       never moves another.
 - [ ] Every part collapses to its title and opens again; the others take the space; the choice is remembered.
 - [ ] The sidebar collapses to icons and back; a tablet starts with icons; upright it always shows icons.

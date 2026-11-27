@@ -1070,14 +1070,16 @@ raises.
     Example: a bill with four columns of buttons on a phone forces sideways scrolling in a rush; the phone
     version puts "Send" under the thumb and the lines in one column.
 - **FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS — strict, non-negotiable, followed literally (owner,
-  2026-11-26).** On the tablet and the large screen, a page always fits the screen exactly: the page itself
-  never scrolls. Each part of it (a list, a bill, a form, a panel, the sidebar) has its own fixed space and
+  2026-11-26; phones included, owner 2026-11-27).** On EVERY size, phone, tablet and large screen, a page always
+  fits the screen exactly: the page itself never scrolls. Its sizes (images, gaps, padding, type) adapt to the
+  screen's height, and on a short screen the less important lines (a tagline, a second line) step aside first, so
+  the important parts always fit. Each part of it (a list, a bill, a form, a panel, the sidebar) has its own fixed space and
   scrolls inside itself when its content is longer: what is inside one part never changes the size or place
   of another. Every part that can be collapsed has a collapse button: collapsed, it
   shrinks to its title bar (the sidebar to its icons) and the other parts grow into the space; tapped again,
   it expands back. The choice is remembered on that device. Collapsing and expanding animate smoothly. All of
-  it is built once, in the shared `Panel` and `AppShell`, never per page. The phone keeps one column that
-  scrolls as a whole, and its parts still collapse.
+  it is built once, in the shared `Panel` and `AppShell`, never per page. On the phone the top bar, the page
+  and the bottom action bar share the screen's height; the parts still collapse.
   - Why: scrolling the whole page up and down to reach the bill, then back to the menu, is slow and annoying
     in a rush, and a waiter loses their place. Example: on the bill screen, the menu list scrolls in its own
     panel while the bill and "Send" stay in view; collapsing the sidebar and the table's details gives the
@@ -1367,7 +1369,7 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       for its own device (THREE APPS, ONE PER SCREEN), with animation, hover, smooth transitions and 3D depth.
 - [ ] Every page, window and part has its clear header: icon, title, what it is or where you are, Back for a
       window opened from a window (CLEAR HEADERS).
-- [ ] On tablet and desktop the page fits the screen with no page scroll; each part scrolls inside itself, and
+- [ ] On every size (phone included) the page fits the screen with no page scroll; each part scrolls inside itself, and
       every part that can collapse does (FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
 - [ ] Every button has a help entry; help text and all strings exist in en, ar, syr, ku.
 - [ ] Only the shared `Modal` and `Table` are used; tables keep column reordering.

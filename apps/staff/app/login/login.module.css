@@ -1,30 +1,33 @@
 /* apps/staff/app/login/login.module.css — the login page. Tokens only, logical properties only. */
 /* every size: one column in the middle of the screen, Fasolya above the login (owner's decision, 2026-11-27: centred) */
-.center { min-height: 100dvh; display: grid; place-items: center; padding: 40px 24px; }
-.column { width: 100%; display: grid; justify-items: stretch; gap: 28px; }
+/* FITS THE SCREEN on every size: the column is exactly the screen's height at most, and every size below follows the
+   screen's height (dvh), so the whole login fits without scrolling; on short screens the less important lines step
+   aside (media queries at the end). Scrolling is left only as a last resort for a screen too small for the fields. */
+.center { height: 100dvh; display: grid; place-items: center; padding: clamp(12px, 3dvh, 40px) 20px; overflow: hidden; }
+/* the column never grows past the screen: when its content is longer (the sign-up step with the currency explanation),
+   the login card scrolls inside itself while Fasolya and the appearance card stay put (SCROLLS INSIDE) */
+.column { width: 100%; max-height: 100%; display: grid; grid-template-rows: auto minmax(0, auto) auto; justify-items: stretch;
+  gap: clamp(8px, 1.8dvh, 26px); }
+.column > .card { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .desktopColumn { max-width: 440px; }
-.tabletColumn { max-width: 520px; gap: 32px; }
-.phone { padding: max(28px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); }
-.phoneColumn { max-width: 420px; gap: 18px; }
-.phoneColumn .card { padding: 22px 18px; gap: 18px; border-radius: 22px; }
-.card { display: grid; gap: 20px; padding: 28px; border-radius: 20px; background: var(--bg-card);
-  border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
-.tabletColumn .card { padding: 32px; gap: 22px; }
+.tabletColumn { max-width: 520px; }
+.phone { padding-top: max(clamp(10px, 2.5dvh, 28px), env(safe-area-inset-top)); padding-bottom: max(clamp(10px, 2dvh, 24px), env(safe-area-inset-bottom)); }
+.phoneColumn { max-width: 420px; }
+.card { display: grid; gap: clamp(8px, 1.6dvh, 20px); padding: clamp(14px, 2.8dvh, 28px) clamp(16px, 2.8dvh, 28px);
+  border-radius: 20px; background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
 .modeHint { margin: -6px 0 0; text-align: center; font-size: 14px; color: var(--text-secondary); }
 
-.brand { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.mark { width: 72px; height: 72px; border-radius: 22px; display: grid; place-items: center; font-size: 36px; font-weight: 700;
+.brand { display: grid; justify-items: center; gap: clamp(4px, 1.2dvh, 10px); text-align: center; }
+.mark { width: clamp(44px, 9dvh, 76px); height: clamp(44px, 9dvh, 76px); border-radius: clamp(14px, 2.6dvh, 22px); display: grid;
+  place-items: center; font-size: clamp(22px, 4.4dvh, 38px); font-weight: 700;
   background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-2); }
-.brandTitle { margin: 0; font-size: 28px; }
+.brandTitle { margin: 0; font-size: clamp(19px, 3.3dvh, 28px); }
 .brandLine { margin: 0; color: var(--text-secondary); max-width: 32ch; }
-.tabletColumn .mark { width: 84px; height: 84px; border-radius: 26px; font-size: 42px; }
-.tabletColumn .brandTitle { font-size: 32px; }
-.phone .mark { width: 64px; height: 64px; border-radius: 20px; font-size: 32px; }
-.phone .brandTitle { font-size: 24px; }
+
 
 /* the login's header: centred, a line under it to set it off from the form (its help is in the screen's corner) */
-.header { display: grid; justify-items: center; gap: 2px; text-align: center; padding-bottom: 18px; border-bottom: 1px solid var(--border-hairline); }
-.title { margin: 0; font-size: 22px; }
+.header { display: grid; justify-items: center; gap: 2px; text-align: center; padding-bottom: clamp(8px, 1.8dvh, 18px); border-bottom: 1px solid var(--border-hairline); }
+.title { margin: 0; font-size: clamp(18px, 2.8dvh, 22px); }
 .subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
 
 /* Owner | Staff: a segmented control; the chosen one is a raised card (DEPTH AND SHADOWS) */
@@ -44,7 +47,7 @@
 @media (hover: hover) { .show:hover { transform: translateY(-1px); box-shadow: var(--elev-2); } }
 .show:active { transform: scale(0.95); }
 .show:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.form { display: grid; gap: 14px; }
+.form { display: grid; gap: clamp(8px, 1.6dvh, 14px); }
 
 /* the code: six large digits, spaced, so it is read and typed at a glance */
 .code input { font-size: 30px; font-weight: 600; letter-spacing: 0.45em; text-align: center; font-variant-numeric: tabular-nums;
@@ -68,3 +71,11 @@
 .explain { display: flex; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--accent-primary-tint);
   color: var(--accent-primary-text); font-size: 14px; line-height: 1.55; }
 .explain > :first-child { flex: none; margin-top: 2px; }
+
+/* short screens: the less important lines step aside first, so the fields and the button always fit */
+@media (max-height: 880px) { .brandLine { display: none; } }
+@media (max-height: 780px) {
+  .subtitle, .modeHint { display: none; }
+  .brand { grid-auto-flow: column; align-items: center; justify-content: center; }   /* the mark beside the name */
+}
+@media (max-height: 620px) { .header { display: none; } }

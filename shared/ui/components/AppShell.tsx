@@ -5,9 +5,10 @@
 // title and a menu button; the page's main actions sit in a bar at the bottom, within thumb reach.
 // Moving between pages (section 6, Page changes): the active item's highlight slides to the new item, the old page
 // fades and moves 12px away, and the new one comes in from 12px, overlapping by 50ms; mirrored in right-to-left.
-// On tablet and desktop the shell is exactly the screen's height: the page never scrolls, its parts (Panel) and the
-// sidebar scroll inside themselves, and the sidebar collapses to its icons to give the page more space, remembered on
-// the device (CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS). The phone scrolls as a whole.
+// On every size the shell is exactly the screen's height: the page never scrolls, its parts (Panel) and the sidebar
+// scroll inside themselves, and the sidebar collapses to its icons to give the page more space, remembered on the
+// device (CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS). On the phone the top bar, the page
+// and the action bar share the screen's height.
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -126,7 +127,7 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
 
   if (layout === "phone") {
     return (
-      <div className={`${styles.shell} ${styles.phone}`}>
+      <div className={`${styles.shell} ${styles.phone} ${styles.fit}`}>
         <header className={styles.topbar}>
           <MonogramBadge name={businessName} />
           <div className={styles.topbarHeading}>

@@ -37,7 +37,7 @@
    as a last resort, so nothing is ever cut off */
 .fit .main { height: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
 .tabletMain { padding: 24px 32px 32px; }
-/* only tablet and desktop fill the screen; on the phone the page is one column that scrolls, each part at its own height */
+/* every size fills the screen: the page is a column whose parts share its height and scroll inside themselves */
 .fit .page { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
 .fit .content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .reading { max-width: 896px; margin-inline: auto; }
@@ -63,8 +63,10 @@
 @media (hover: hover) { .iconButton:hover { border-color: var(--border-input); } }
 .iconButton:active { transform: scale(0.94); }
 .iconButton:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.phoneMain { flex: 1; padding: 20px; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-.actionBar { position: fixed; inset-inline: 0; bottom: 0; z-index: 10; display: flex; gap: 10px; padding: 12px 16px;
+/* the page between the top bar and the action bar: its parts share the height; only if a screen is too short even for
+   their title bars does it scroll, as a last resort */
+.phoneMain { flex: 1; min-height: 0; padding: 16px; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+.actionBar { flex: none; z-index: 10; display: flex; gap: 10px; padding: 12px 16px;
   padding-bottom: max(12px, env(safe-area-inset-bottom)); background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
 .actionBar > * { flex: 1; }
 /* the Appearance card */

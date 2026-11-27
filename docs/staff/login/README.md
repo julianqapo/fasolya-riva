@@ -66,6 +66,12 @@ card of their own, two labelled rows split by a line. It fades and rises in when
 - Desktop: a compact card, 440px.
 - Tablet (either way it is held): a larger mark and a wide card, 520px, touch-sized fields and buttons.
 - Phone: the column fills the width, the cards with smaller padding; tall fields and button within thumb reach.
+The whole page fits the screen on every size, phones included, with no page scroll (FITS THE SCREEN): every size
+(the mark, gaps, padding, type) follows the screen's height, and on short screens the less important lines step aside
+first: the tagline below 880px of height, the header's second line and the hint below 780px (the mark then sits beside
+the name), the header itself below 620px. When the content is still longer (the sign-up step), the login card scrolls
+inside itself. Measured with no overflow at 360×600, 375×667, 390×844, 430×932, 820×1180, 1180×820, 1024×768, 1280×680
+and 1440×900.
 Under the tabs, one line says how the chosen way in works ("We email you a 6-digit code. No password." / "Use the
 username and password your owner gave you."), cross-fading when the tab changes.
 
