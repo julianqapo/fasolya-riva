@@ -236,7 +236,7 @@ export function MoveWindow({ t, language, s, touch }: Omit<P, "touch"> & { touch
           </div>
         )}
         <Reveal show={!!s.problem} gap={14}>
-          <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(errorKey(s.problem)) : ""}</p>
+          <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(s.problem === "PLACE_TAKEN" || s.problem === "PLACE_UNAVAILABLE" ? `error.move.${s.problem}` : errorKey(s.problem)) : ""}</p>
         </Reveal>
       </div>
     </Modal>

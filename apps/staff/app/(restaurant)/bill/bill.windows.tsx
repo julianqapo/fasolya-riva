@@ -2,7 +2,7 @@
 // what it records: one dish not sent yet (how many, its note), the phone's bill as a sheet, one item (cancel:
 // put back or wasted), the discount (percent or amount, the new total in view), a payment (currency, method, a number
 // pad, the change), one money row (cancel it), and closing the bill. Props in, callbacks out; no data access.
-import { Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, Minus, PackageX, Plus, Receipt, Search, Send,
+import { ArrowRightLeft, Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, Minus, PackageX, Plus, Receipt, Search, Send,
   ShoppingBasket, Trash2, TriangleAlert, Undo2, UserPlus, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
@@ -69,7 +69,42 @@ export function SheetWindow({ t, language, s, touch }: P) {
   return (
     <Modal open={s.win?.kind === "sheet"} onClose={s.close} title={t("bill_of", { name: billTitle(t, language, s) })} icon={Receipt}
       context={t("subtitle")} closeLabel={t("close")} origin={s.origin}>
-      <div className={styles.sheet}><BillColumn t={t} language={language} s={s} touch={touch} /></div>
+      <div className={styles.sheet}>
+        {/* the phone's "Wants bill" and Move (the Floor's details column has them on a tablet and a large screen) */}
+        {s.bill && !s.bill.isClosed && (
+          <div className={styles.sheetTools}>
+            <Button touch={touch} data-help="bill-ask" disabled={s.busy} aria-pressed={!!s.bill.billRequestedAt} onClick={() => void s.requestBill()}>
+              <Icon icon={HandCoins} />{t(s.bill.billRequestedAt ? "bill_unask" : "bill_ask")}</Button>
+            {s.bill.place && <Button touch={touch} data-help="bill-move" disabled={s.busy}
+              onClick={(e) => s.open({ kind: "move" }, e.currentTarget.getBoundingClientRect())}><Icon icon={ArrowRightLeft} />{t("move")}</Button>}
+          </div>
+        )}
+        <BillColumn t={t} language={language} s={s} touch={touch} />
+      </div>
+    </Modal>
+  );
+}
+
+// ── Move: the free tables as small cards; a tap moves the bill there with everything on it (move_bill) ─────────────
+export function MoveWindow({ t, language, s, touch }: P) {
+  return (
+    <Modal open={s.win?.kind === "move"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined}
+      title={t("move_title", { n: s.bill?.place ? formatNumber(s.bill.place.number, language) : "" })} icon={ArrowRightLeft}
+      context={billTitle(t, language, s)} closeLabel={t("close")} origin={s.origin}>
+      <div className={styles.form}>
+        <p className={styles.hint}>{t("move_hint")}</p>
+        {s.freePlaces === null ? <Skeleton height={64} radius={12} /> : s.freePlaces.length === 0 ? <p className={styles.hint}>{t("move_none")}</p> : (
+          <div className={styles.moveGrid}>
+            {s.freePlaces.map((p) => (
+              <button key={p.id} type="button" className={styles.moveTable} data-help="move-to" disabled={s.busy} onClick={() => void s.moveTo(p)}>
+                {`${formatNumber(p.number, language)}${p.label ? ` ${p.label}` : ""}`}</button>
+            ))}
+          </div>
+        )}
+        <Reveal show={!!s.problem} gap={14}>
+          <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(s.problem === "PLACE_TAKEN" || s.problem === "PLACE_UNAVAILABLE" ? `error.move.${s.problem}` : errorKey(s.problem)) : ""}</p>
+        </Reveal>
+      </div>
     </Modal>
   );
 }

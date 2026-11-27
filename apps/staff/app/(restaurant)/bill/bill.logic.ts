@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { leftToPay, type BillDetail, type BillLine, type BillMoney, type Currency, type PaymentMethod } from "@fasolya/services/bills";
+import { leftToPay, type BillDetail, type BillLine, type BillMoney, type Currency, type PaymentMethod, type Place } from "@fasolya/services/bills";
 import type { MenuData } from "@fasolya/services/menu";
 import type { Customer } from "@fasolya/services/customers";
 import { pickText } from "@fasolya/services/text";
@@ -23,7 +23,8 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 const KNOWN = ["BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
   "BILL_UNPAID", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
-  "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CART_EMPTY", "PERCENT_INVALID",
+  "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
+  "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -32,7 +33,7 @@ export type CloseWay = "pay" | "debt" | "write_off";
 type PayForm = { idCurrency: number; method: PaymentMethod; amount: string };
 type BillWindow =
   | { kind: "add" } | { kind: "line"; line: BillLine } | { kind: "discount" } | { kind: "pay" }
-  | { kind: "money"; money: BillMoney } | { kind: "close" } | { kind: "cart"; idProduct: number } | { kind: "sheet" };
+  | { kind: "money"; money: BillMoney } | { kind: "close" } | { kind: "cart"; idProduct: number } | { kind: "sheet" } | { kind: "move" };
 
 export function useBill(t: T, language: string) {
   const { db } = useServices();
@@ -58,6 +59,7 @@ export function useBill(t: T, language: string) {
   const [way, setWay] = useState<CloseWay>("pay");
   const [customers, setCustomers] = useState<Customer[] | null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
+  const [freePlaces, setFreePlaces] = useState<Place[] | null>(null);   // the Move window's free tables
   const [customer, setCustomer] = useState<number | "new" | null>(null);
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "" });
   // REQUEST KEY RULE: one key per action, kept in memory; "Try again" reuses it, a new action gets a new one
@@ -111,6 +113,40 @@ export function useBill(t: T, language: string) {
   const close = useCallback(() => { fromSheet.current = false; setWin(null); }, []);
   const done = useCallback(() => { setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, []);
   const fail = (e: unknown) => setProblem(errorCode(e));
+
+  // ── "Wants bill" and Move (the phone has them here; the Floor's details column on a tablet and a large screen) ──
+  const requestBill = useCallback(async () => {
+    if (!bill) return;
+    setBusy(true); setProblem(null);
+    try {
+      await withTimeout(db.bills.requestBill(bill.id, !bill.billRequestedAt));
+      toast(t(bill.billRequestedAt ? "toast.bill_unasked" : "toast.bill_asked"));
+      await load(true);
+    } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
+    finally { setBusy(false); }
+  }, [bill, db, toast, t, load]);
+  // the free tables are read when the Move window opens, so they are the floor as it is now
+  useEffect(() => {
+    if (win?.kind !== "move") return;
+    setFreePlaces(null);
+    let live = true;
+    withTimeout(db.bills.floor()).then((f) => { if (live) setFreePlaces(f.places.filter((p) => p.available && !f.bills.some((b) => b.idPlace === p.id))); },
+      (e) => { if (live) { setFreePlaces([]); fail(e); } });
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening of the window
+  }, [win?.kind, db]);
+  const moveTo = useCallback(async (place: Place) => {
+    if (!bill) return;
+    setBusy(true); setProblem(null);
+    try {
+      await withTimeout(db.bills.moveBill(bill.id, place.id));
+      toast(t("toast.moved", { n: place.label ? `${place.number} ${place.label}` : place.number }));
+      done();
+      await load(true);
+    } catch (e) { fail(e); }
+    finally { setBusy(false); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fail only sets the problem
+  }, [bill, db, toast, t, done, load]);
 
   // ── the dish picker and Send ──
   const products = useMemo(() => {
@@ -259,7 +295,7 @@ export function useBill(t: T, language: string) {
     way, chooseWay, customers, customerSearch, setCustomerSearch, shownCustomers, customer,
     setCustomer: (c: number | "new") => { setCustomer(c); setProblem(null); },
     newCustomer, setNewCustomer: (k: "name" | "phone", v: string) => { setNewCustomer((n) => ({ ...n, [k]: v })); setProblem(null); },
-    closeBill, back: () => router.push("/floor/"),
+    closeBill, back: () => router.push("/floor/"), requestBill, freePlaces, moveTo,
   };
 }
 export type BillState = ReturnType<typeof useBill>;

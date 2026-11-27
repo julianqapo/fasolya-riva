@@ -125,6 +125,7 @@ export function mockBills({ delayMs = 300, now = () => Date.now() }: { delayMs?:
       const p = placeOf(b.idPlace);
       // the pretend dishes are all put on by the pretend waiter Sara
       return { id: b.id, place: p ? strip(p) : null, orderType: b.orderType, isClosed: b.closed, openedAt: b.createdAt,
+        billRequestedAt: t.finalTotal > 0 && t.paid >= t.finalTotal ? null : b.requestedAt ?? null,
         waiter: b.lines.length ? { name: "Sara", isOwner: false } : null, ...t, discount: b.discount,
         lines: b.lines.filter((l) => !l.removed).map(({ removed: _r, ...l }) => ({ ...l })),
         money: b.money.map(({ idCurrency, ...m }) => ({ ...m, currency: idCurrency === USD.id ? USD : IQD, cancelled: reversed.has(m.id) })),

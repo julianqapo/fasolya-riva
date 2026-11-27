@@ -39,6 +39,10 @@ kitchen, what was paid, what is left, and closing it.
 - Phone: the large title with Floor and `?` above it, the sections as chips, the dishes in two columns; a floating bar
   shows the total and what is not sent yet ("tap to see the bill") and Send to kitchen. Tapping it opens the bill as a
   sheet; a window opened from the sheet has Back ("Bill") and returns to the sheet when done.
+  At the top of the sheet: **Wants bill** (the waiter marks the table, or takes the mark off; it ends by itself once the
+  bill is paid, set_bill_request) and, for a bill at a table, **Move** (a window with the free tables; a tap moves the
+  bill there with everything on it, move_bill). Why here: on the phone a tap on a table opens its bill, so the Floor's
+  details column, where a tablet and a large screen have them, does not exist.
 
 ## Answers
 BILL_CLOSED, PRODUCT_UNAVAILABLE, PRICE_MISSING, INSUFFICIENT_STOCK, INVALID_VALUE, NEGATIVE_VALUE,

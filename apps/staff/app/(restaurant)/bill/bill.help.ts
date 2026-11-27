@@ -9,6 +9,9 @@ export const billHelp: PageHelp = {
   steps: ["help.step.1", "help.step.2", "help.step.3"],
   notes: ["help.note.1", "help.note.2"],
   buttons: [
+    { id: "bill-ask", title: "bill_ask", summary: "help.ask.summary", steps: ["help.ask.step.1"] },
+    { id: "bill-move", title: "move", summary: "help.move.summary", steps: ["help.move.step.1"] },
+    { id: "move-to", title: "move", summary: "help.moveto.summary", steps: ["help.moveto.step.1"] },
     { id: "back", title: "back", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "picker-section", title: "help.section.title", summary: "help.section.summary", steps: ["help.section.step.1"] },
     { id: "picker-dish", title: "help.dish.title", summary: "help.dish.summary", steps: ["help.dish.step.1"] },

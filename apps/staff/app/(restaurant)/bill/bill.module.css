@@ -150,3 +150,13 @@
 .titleButton { min-height: 40px; }
 /* under "In the kitchen" when the bill has nothing yet: in line with the section titles */
 .emptyLine { margin: 0; padding: 2px 16px 12px; font-size: 13px; color: var(--text-secondary); }
+/* the phone's sheet: "Wants bill" and Move above the bill, word-wide at the reading end */
+.sheetTools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
+/* the Move window: the free tables as small cards */
+.moveGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px; }
+.moveTable { min-height: 64px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-card); box-shadow: var(--elev-1);
+  color: var(--text-primary); font: inherit; font-size: 20px; font-weight: 700; cursor: pointer;
+  transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .moveTable:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }
+.moveTable:active { transform: scale(0.97); }
+.moveTable:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
