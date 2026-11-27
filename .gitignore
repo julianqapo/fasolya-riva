@@ -8,6 +8,7 @@
 node_modules/
 .next/
 .next-mock/
+.next-*/
 out/
 *.tsbuildinfo
 # macOS folder settings files

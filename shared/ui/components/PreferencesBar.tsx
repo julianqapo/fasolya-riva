@@ -1,7 +1,7 @@
 "use client";
 // shared/ui/components/PreferencesBar.tsx — the theme and the language in their own card, for pages outside the app's
-// menu (the login): two labelled rows split by a line, Theme (the swatches) and Language. The same choices as the
-// Appearance card, saved the same way in this browser (boot.ts, stored.ts), so a person who picks Arabic and Amber here
+// menu (the login): two labelled rows split by a line, Theme (Light, Dark, Automatic) and Language. The same choices as the
+// user card's window, saved the same way in this browser (boot.ts, stored.ts), so a person who picks Arabic and Dark here
 // finds them again next time, before and after logging in.
 import { SunMoon } from "lucide-react";
 import { useAppearance } from "../appearance.tsx";
@@ -19,17 +19,14 @@ export function PreferencesBar({ t }: { t: (key: string) => string }) {
     <section className={styles.card} aria-label={t("appearance")}>
       <div className={styles.row}>
         <div className={styles.label}><span>{t("theme")}</span><small>{chosen ? chosen.name[language] : t("automatic")}</small></div>
-        <div className={styles.swatches}>
+        {/* each theme by its name, then Automatic; the chosen one raised (Apple's segmented switch) */}
+        <div className={shell.segment}>
           {list.themes.map((th) => (
-            <button key={th.id} type="button" className={`${shell.swatch} ${styles.swatch}`} aria-pressed={choice === th.id}
-              aria-label={th.name[language]} title={th.name[language]} onClick={() => choose(th.id)}
-              style={{ background: th.tokens["bg-card"], borderColor: th.tokens["border-input"] }}>
-              <span className={shell.swatchDot} style={{ background: th.tokens["accent-primary"] }} />
-            </button>
+            <button key={th.id} type="button" className={shell.segmentOption} aria-pressed={choice === th.id}
+              onClick={() => choose(th.id)}>{th.name[language]}</button>
           ))}
-          <button type="button" className={`${shell.swatch} ${shell.autoSwatch} ${styles.swatch}`} aria-pressed={choice === "automatic"}
-            aria-label={t("automatic")} title={t("automatic")} onClick={() => choose("automatic")}>
-            <Icon icon={SunMoon} />
+          <button type="button" className={shell.segmentOption} aria-pressed={choice === "automatic"} onClick={() => choose("automatic")}>
+            <Icon icon={SunMoon} />{t("automatic")}
           </button>
         </div>
       </div>

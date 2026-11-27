@@ -1,15 +1,13 @@
 "use client";
-// shared/ui/components/HelpButton.tsx — the "?" of every page, always in the top corner at the reading end of the screen
-// (CLAUDE.md section 7, HELP IN THE CORNER): wherever a page puts it, its own style fixes it there. Tapped,
+// shared/ui/components/HelpButton.tsx — the "?" of every page, always the last thing in the page's top bar, at its reading
+// end (CLAUDE.md section 7, HELP AT THE END OF THE TOP BAR): pages hand it to the shell (headerActions), which puts it there. Tapped,
 // the icon turns, then the help modal opens from it with only what matters (owner, 2026-11-27): what the page is for in
 // one line, at most 3 steps, at most 2 things good to know, and the page's buttons folded behind one row; each button
 // opens its own explanation on top (a sub-modal), with a red warning if it cannot be undone.
 // Until its help has been opened once on this device, the "?" gently pulses (ui-instructions.txt section 6).
-// The button is drawn straight on the page's body (a portal), not where the page puts it. Why: a fixed button inside a
-// part that moves (a page sliding in, a card settling) is fixed to that part instead of the screen, so the "?" rode
-// along with every page change and jumped back when it ended.
-import { useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+// It sits in the top bar, which stays put when the page changes (only the page's content slides), so the "?" never rides
+// along with a page animation. (Replaced 2026-11-27: fixed in the screen's corner, drawn on the body through a portal.)
+import { useRef, useState } from "react";
 import { m } from "motion/react";
 import { CircleHelp, ChevronRight, ChevronLeft, ChevronDown, TriangleAlert } from "lucide-react";
 import { Icon } from "./Icon.tsx";
@@ -31,16 +29,13 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
   const [entry, setEntry] = useState<{ e: HelpEntry; from: DOMRect } | null>(null);
   const Next = rtl ? ChevronLeft : ChevronRight;   // points the reading direction
 
-  // the portal needs the browser's document; the static build draws the button on the first frame in the browser
-  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
-
   return (
     <>
-      {mounted && createPortal(<m.button ref={ref} type="button" className={[styles.button, seen !== "1" && styles.pulse].filter(Boolean).join(" ")} aria-label={t(help.title)} data-help="page-help"
+      <m.button ref={ref} type="button" className={[styles.button, seen !== "1" && styles.pulse].filter(Boolean).join(" ")} aria-label={t(help.title)} data-help="page-help"
         animate={{ rotate: turns * 180 }} transition={{ duration: duration.base / 1000, ease: easing.out }}
         onClick={() => { setTurns((n) => n + 1); setOpen(true); setSeen("1"); }}>
         <Icon icon={CircleHelp} />
-      </m.button>, document.body)}
+      </m.button>
 
       <Modal open={open} onClose={() => setOpen(false)} title={t(help.title)} icon={CircleHelp} context={t("help.context")}
         closeLabel={t("close")} origin={ref.current?.getBoundingClientRect()}>

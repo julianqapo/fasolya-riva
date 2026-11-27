@@ -74,9 +74,14 @@ for (const file of wordFiles) {
   });
 }
 
-// HELP IN THE CORNER: the "?" is drawn on the body through a portal; inside a moving part (a page sliding in) a fixed
-// button follows that part and leaves the corner for the length of the animation (owner found it, 2026-11-27).
-test("the help button is drawn through a portal, so page animations never move it", () => {
-  const source = readFileSync("shared/ui/components/HelpButton.tsx", "utf8");
-  assert.match(source, /createPortal\(<m\.button/, "HelpButton must render its button with createPortal(…, document.body)");
+// HELP AT THE END OF THE TOP BAR (CLAUDE.md section 7): the shell draws the page's "?" (headerActions) as the last thing
+// in its top bar, and the top bar sits outside the part that slides when the page changes, so the "?" never moves with
+// an animation and never floats over the page (owner, 2026-11-27).
+test("the help button sits at the end of the shell's top bar, outside the sliding page", () => {
+  const shell = readFileSync("shared/ui/components/AppShell.tsx", "utf8");
+  const bar = shell.slice(shell.indexOf("<header className={styles.topBar}>"), shell.indexOf("</header>", shell.indexOf("<header className={styles.topBar}>")));
+  assert.match(bar, /<span className=\{styles\.spacer\} \/>\s*\{headerActions\}\s*$/, "the top bar must end with {headerActions}");
+  const help = readFileSync("shared/ui/components/HelpButton.tsx", "utf8");
+  assert.doesNotMatch(help, /createPortal|position:\s*fixed/, "the ? is drawn in place, not floated");
+  assert.doesNotMatch(readFileSync("shared/ui/components/Help.module.css", "utf8"), /position:\s*fixed/, "the ? never floats over the page");
 });

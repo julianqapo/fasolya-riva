@@ -37,8 +37,8 @@
   "sign_out": "ܦܘܩ",
   "account.owner": "ܥܠܝܠ ܐܝܟ ܡܪܐ",
   "account.staff": "ܥܠܝܠ ܐܝܟ ܦܠܚܐ",
-  "help.sign_out.summary": "ܡܦܩ ܠܟ ܡܢ ܗܢܐ ܡܐܢܐ.",
-  "help.sign_out.step.1": "ܕܘܫ ܥܠܘܗܝ ܒܬܚܬ ܡܐܢܝܘ. ܠܡܦܠܚ ܬܘܟܠܐ ܬܘܒ، ܥܘܠ.",
+  "help.sign_out.summary": "ܦܬܚ ܚܙܘܐ، ܠܫܢܐ، ܒܨܪ ܙܘܥܐ ܘܦܘܩ.",
+  "help.sign_out.step.1": "ܕܘܫ ܥܠ ܟܪܛܝܣܟ ܒܬܚܬ ܡܐܢܝܘ ܕܓܢܒܐ (ܝܬܝܪ ܒܬܠܝܦܘܢ).",
   "error.OFFLINE": "ܠܝܬ ܐܝܢܬܪܢܝܬ. ܒܨܝ ܘܢܣܝ ܬܘܒ.",
   "theme": "ܓܘܢ̈ܐ",
   "help.notes": "ܛܒ ܠܡܕܥ",
@@ -54,5 +54,7 @@
   "nav.reports": "ܡܘܕܥܢܘ̈ܬܐ",
   "nav.settings": "ܛܘܟܣ̈ܐ",
   "nav.logs": "ܣܘܥܪܢܐ ܕܥܒܕ̈ܐ",
-  "nav.dashboard": "ܠܘܚܐ ܕܝܘܡܢܐ"
+  "nav.dashboard": "ܠܘܚܐ ܕܝܘܡܢܐ",
+  "you.context": "ܫܚܠܦ ܚܙܘܐ ܐܘ ܠܫܢܐ، ܐܘ ܦܘܩ",
+  "help.you.title": "ܟܪܛܝܣܟ: ܚܙܘܐ، ܠܫܢܐ، ܦܘܩ"
 }

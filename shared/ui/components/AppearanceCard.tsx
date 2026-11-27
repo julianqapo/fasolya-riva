@@ -1,8 +1,8 @@
 "use client";
-// shared/ui/components/AppearanceCard.tsx — the card at the bottom of the sidebar (or in the menu): one row of round
-// swatches, one per theme of the business's own list (its card colour with its accent in the middle) and "Automatic",
-// with the chosen one's name; "Reduce animations" (for slow devices, ui-instructions.txt section 6); and the language.
-// Three short rows, so the navigation keeps the sidebar (section 2; CLAUDE.md section 6: each user chooses).
+// shared/ui/components/AppearanceCard.tsx — the look, Reduce animations and the language, in the window the user card opens
+// (and in the phone's More): the business's themes (Light, Dark) and "Automatic" as one segmented switch; "Reduce
+// animations" (for slow devices, ui-instructions.txt section 6); and the language (CLAUDE.md section 6: each user
+// chooses; STRICT SCREEN RULES 9). (Replaced 2026-11-27: one round swatch per theme, at the bottom of the sidebar.)
 import { useAppearance } from "../appearance.tsx";
 import { useLanguage } from "../language.tsx";
 import { useReduceMotionSetting } from "../reduce-motion.tsx";
@@ -22,18 +22,14 @@ export function AppearanceCard({ t }: { t: (key: string) => string }) {
         <span className={styles.appearanceTitle}>{t("appearance")}</span>
         <span className={styles.chosenName}>{chosen ? chosen.name[language] : t("automatic")}</span>
       </div>
-      {/* one round swatch per theme: its card colour with its accent in the middle; the chosen one is ringed */}
-      <div className={styles.swatches}>
+      {/* each theme by its name, then Automatic (follows the device); the chosen one raised */}
+      <div className={styles.segment}>
         {list.themes.map((th) => (
-          <button key={th.id} type="button" className={styles.swatch} aria-pressed={choice === th.id}
-            aria-label={th.name[language]} title={th.name[language]} onClick={() => choose(th.id)}
-            style={{ background: th.tokens["bg-card"], borderColor: th.tokens["border-input"] }}>
-            <span className={styles.swatchDot} style={{ background: th.tokens["accent-primary"] }} />
-          </button>
+          <button key={th.id} type="button" className={styles.segmentOption} aria-pressed={choice === th.id}
+            onClick={() => choose(th.id)}>{th.name[language]}</button>
         ))}
-        <button type="button" className={`${styles.swatch} ${styles.autoSwatch}`} aria-pressed={choice === "automatic"}
-          aria-label={t("automatic")} title={t("automatic")} onClick={() => choose("automatic")}>
-          <Icon icon={SunMoon} />
+        <button type="button" className={styles.segmentOption} aria-pressed={choice === "automatic"} onClick={() => choose("automatic")}>
+          <Icon icon={SunMoon} />{t("automatic")}
         </button>
       </div>
       <button type="button" role="switch" aria-checked={reduce.setting}

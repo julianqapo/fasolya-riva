@@ -1,19 +1,22 @@
 "use client";
-// shared/ui/components/AppShell.tsx — the shell around every signed-in page, in the bright look (ui-instructions.txt section 2).
-// Desktop: the 288px sidebar (monogram, navigation, Appearance card) and the main canvas. Tablet: the same; in
-// portrait the sidebar narrows to icons and the menu opens as a sheet. Phone: a top bar with the monogram, the page
-// title and a menu button; the page's main actions sit in a bar at the bottom, within thumb reach.
-// Moving between pages (section 6, Page changes): the active item's highlight slides to the new item, the old page
-// fades and moves 12px away, and the new one comes in from 12px, overlapping by 50ms; mirrored in right-to-left.
-// On every size the shell is exactly the screen's height: the page never scrolls, its parts (Panel) and the sidebar
-// scroll inside themselves, and the sidebar collapses to its icons to give the page more space, remembered on the
-// device (CLAUDE.md section 6, FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS). On the phone the top bar, the page
-// and the action bar share the screen's height.
+// shared/ui/components/AppShell.tsx — the shell around every signed-in page, in the look "Apple-like + Blanc menu"
+// (owner, 2026-11-27; ui-instructions.txt section 2). Desktop: Blanc's white side menu (the business's initials, the
+// pages, the user card) and the page: a slim top bar (title, what the page is for, the page's own tools, the "?" at its
+// end) over the page's parts, edge to edge. Tablet: the same; upright, the side menu narrows to a rail of icons with
+// their names. Phone: a row with the page's tools and the "?", the large title, the page, its main action in a floating
+// bar, and a frosted tab bar whose chosen tab sits on an orange pill.
+// Moving between pages (ui-instructions.txt section 6, Page changes): the active item's highlight slides to the new
+// item; the page's content fades and moves 12px away, and the new one comes in from 12px, overlapping by 50ms; mirrored
+// in right-to-left. The top bar stays put (only its words change), so the "?" never moves with an animation.
+// On every size the shell is exactly the screen's height: the page never scrolls, its parts and the side menu scroll
+// inside themselves, and the side menu collapses to its icons, remembered on the device (CLAUDE.md section 6, FITS THE
+// SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { m } from "motion/react";
-import { Menu, LayoutGrid, LogOut, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon, MoreHorizontal } from "lucide-react";
+import { Menu, LogOut, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon, MoreHorizontal, UserRound,
+  ChevronsUpDown } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
 import { MonogramBadge } from "./MonogramBadge.tsx";
@@ -29,7 +32,7 @@ import styles from "./AppShell.module.css";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; active?: boolean };
 
-/** Who is signed in, and how to sign out: shown at the bottom of the menu on every signed-in page. */
+/** Who is signed in, and how to sign out: the user card at the bottom of the side menu on every signed-in page. */
 export type Account = { label: string; onSignOut: () => void; signOutLabel: string };
 
 export type AppShellProps = Props;
@@ -37,12 +40,12 @@ type Props = {
   account?: Account;          // signed-in pages: the person and Log out
   businessName: string;
   nav: NavItem[];
-  title: string;              // the page's title (phone top bar, page header)
+  title: string;              // the page's title (the top bar; the phone's large title)
   subtitle: string;           // one line: what the page is for (CLEAR HEADERS), under the title
   t: (key: string) => string;
-  headerActions?: ReactNode;  // e.g. the HelpButton: same place on every page
-  band?: ReactNode;           // what sits on the header band under the title: a TileStrip of sections or filters
-  phoneActions?: ReactNode;   // the page's main actions, at the bottom on phones
+  headerActions?: ReactNode;  // the HelpButton: always the last thing in the top bar (CLAUDE.md section 7)
+  band?: ReactNode;           // the page's own tools in the top bar: a filter (segmented switch), sections, search
+  phoneActions?: ReactNode;   // the page's main actions, in the floating bar above the tab bar on phones
   width?: "reading" | "full"; // reading pages center at 896px; working pages use the full width
   children: ReactNode;
 };
@@ -55,11 +58,11 @@ const portraitStore = {
 export function AppShell({ businessName, nav, title, subtitle, t, headerActions, band, phoneActions, width = "full", account, children }: Props) {
   const layout = useLayoutClass();
   const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const pageIcon = nav.find((n) => n.active)?.icon ?? LayoutGrid;
+  const [menuOpen, setMenuOpen] = useState(false);   // the phone's More, or the rail's menu
+  const [youOpen, setYouOpen] = useState(false);     // the user card's window: look, language, Log out
   const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
   const away = rtl ? 12 : -12;   // "back" in the reading direction
-  // a tablet starts with the sidebar as icons (its screen is narrow), a computer with it open; the user's choice wins
+  // a tablet starts with the side menu as icons (its screen is narrow), a computer with it open; the user's choice wins
   const [sidebar, storeSidebar] = useStored("fasolya:sidebar", layout === "tablet" ? "closed" : "open");
   const router = useRouter();
   const pathname = usePathname();
@@ -81,6 +84,7 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
     // if the page does not change (offline, same page), show it again instead of leaving it faded out
     safety.current = setTimeout(() => setLeaving(false), 1500);
   };
+  // each page with its icon in a small square; the chosen one tinted orange, its square solid orange (Blanc's menu)
   const links = (compact: boolean) => (
     <nav ref={navRef} className={styles.nav} aria-label={businessName}>
       {nav.map((n) => (
@@ -89,79 +93,77 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
           {n.active && <m.span layoutId={`nav-active-${compact ? "rail" : "list"}`} className={styles.indicator}
             transition={{ duration: duration.base / 1000, ease: easing.inOut }} aria-hidden />}
           {/* the narrow rail shows each page's name under its icon, so no icon has to be guessed */}
-          <span className={styles.linkInside}><Icon icon={n.icon} />{compact ? <span className={styles.railLabel}>{n.label}</span> : n.label}</span>
+          <span className={styles.linkInside}>
+            <span className={styles.linkIcon}><Icon icon={n.icon} /></span>
+            {compact ? <span className={styles.railLabel}>{n.label}</span> : <span className={styles.linkLabel}>{n.label}</span>}
+          </span>
         </Link>
       ))}
     </nav>
   );
-  // the signed-in person and Log out, under the Appearance card (as an icon on the narrow rail)
-  const accountRow = (compact: boolean) => account && (
-    <div className={[styles.account, compact && styles.accountCompact].filter(Boolean).join(" ")}>
-      {!compact && <span className={styles.accountLabel}>{account.label}</span>}
-      <button type="button" className={styles.signOut} data-help={signOutHelp.id} onClick={account.onSignOut}
-        aria-label={account.signOutLabel} title={account.signOutLabel}>
-        <Icon icon={LogOut} />{!compact && account.signOutLabel}
-      </button>
-    </div>
+  // the user card: who is signed in; tapped, the window with the look, the language and Log out (STRICT SCREEN RULES 9)
+  const youLabel = account?.label ?? t("appearance");
+  const youCard = (compact: boolean) => (
+    <button type="button" className={[styles.you, compact && styles.youCompact].filter(Boolean).join(" ")} data-help={signOutHelp.id}
+      aria-haspopup="dialog" aria-expanded={youOpen} aria-label={youLabel} title={compact ? youLabel : undefined} onClick={() => setYouOpen(true)}>
+      <span className={styles.avatar} aria-hidden><Icon icon={UserRound} /></span>
+      {!compact && <><span className={styles.youLabel}>{youLabel}</span><span className={styles.youMore} aria-hidden><Icon icon={ChevronsUpDown} /></span></>}
+    </button>
+  );
+  const prefs = (
+    <>
+      <AppearanceCard t={t} />
+      {account && (
+        <button type="button" className={styles.signOut} onClick={account.onSignOut}>
+          <Icon icon={LogOut} />{account.signOutLabel}
+        </button>
+      )}
+    </>
+  );
+  const youWindow = (
+    <Modal open={youOpen} onClose={() => setYouOpen(false)} title={youLabel} icon={UserRound} context={t("you.context")} closeLabel={t("close")}>
+      <div className={styles.prefs}>{prefs}</div>
+    </Modal>
   );
   const menu = (
     <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={businessName} icon={Menu} context={t("menu.context")}
       closeLabel={t("close")}>
       {links(false)}
-      <div className={styles.bottom}><AppearanceCard t={t} />{account && accountRow(false)}</div>
+      <div className={styles.prefs}>{prefs}</div>
     </Modal>
   );
-  const page = (
-    <m.div className={[styles.page, width === "reading" && styles.reading].filter(Boolean).join(" ")}
+  // the page's content: only this moves when the page changes; the top bar above it stays put
+  const content = (
+    <m.div className={[styles.content, width === "reading" && styles.reading].filter(Boolean).join(" ")}
       initial={{ opacity: 0, x: -away }}
       animate={leaving ? { opacity: 0, x: away, transition: { duration: duration.fast / 1000, ease: easing.in } }
         : { opacity: 1, x: 0, transition: { duration: duration.base / 1000, ease: easing.out } }}>
-      {layout !== "phone" && (
-        // the page's header band (the bright look, 2026-11-27): a solid accent band with the page's icon, title, what it is
-        // for, and what the page puts on it (a strip of sections); the page's parts overlap its rounded bottom edge
-        <header className={styles.band}>
-          <div className={styles.bandRow}>
-            <span className={styles.pageIcon}><Icon icon={pageIcon} /></span>
-            <div className={styles.pageHeading}>
-              <p className={styles.pageSubtitle}>{subtitle}</p>
-              <h1 className={styles.pageTitle}>{title}</h1>
-            </div>
-            {headerActions}
-          </div>
-          {band}
-        </header>
-      )}
-      <div className={styles.content}>{children}</div>
+      {children}
     </m.div>
   );
 
   if (layout === "phone") {
-    // the first four pages in the tab bar, under the thumb; the rest, the appearance and Log out behind More
+    // the first four pages in the tab bar, under the thumb; the rest, the look and Log out behind More
     const tabs = nav.slice(0, 4);
     return (
       <div className={`${styles.shell} ${styles.phone} ${styles.fit}`}>
-        <header className={`${styles.band} ${styles.phoneBand}`}>
-          <div className={styles.bandRow}>
-            <MonogramBadge name={businessName} />
-            <div className={styles.pageHeading}>
-              <p className={styles.pageSubtitle}>{subtitle}</p>
-              <h1 className={styles.pageTitle}>{title}</h1>
-            </div>
-            {headerActions}
-          </div>
-          {band}
+        <header className={styles.phoneHead}>
+          <div className={styles.phoneRow}><MonogramBadge name={businessName} /><span className={styles.spacer} />{headerActions}</div>
+          <h1 className={styles.largeTitle}>{title}</h1>
+          <p className={styles.subtitle}>{subtitle}</p>
+          {band && <div className={styles.phoneTools}>{band}</div>}
         </header>
-        <main className={styles.phoneMain}>{page}</main>
+        <main className={styles.phoneMain}>{content}</main>
         {phoneActions && <div className={styles.actionBar}>{phoneActions}</div>}
         <nav className={styles.tabBar} aria-label={businessName}>
           {tabs.map((n) => (
             <Link key={`${n.href}|${n.label}`} href={n.href} className={[styles.tab, n.active && styles.tabActive].filter(Boolean).join(" ")}
               aria-current={n.active ? "page" : undefined} onClick={(e) => go(e, n.href)}>
-              <Icon icon={n.icon} /><span>{n.label}</span>
+              <span className={styles.tabIcon}><Icon icon={n.icon} /></span><span>{n.label}</span>
             </Link>
           ))}
           <button type="button" className={styles.tab} aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-            <Icon icon={MoreHorizontal} /><span>{t("more")}</span>
+            <span className={styles.tabIcon}><Icon icon={MoreHorizontal} /></span><span>{t("more")}</span>
           </button>
         </nav>
         {menu}
@@ -179,24 +181,32 @@ export function AppShell({ businessName, nav, title, subtitle, t, headerActions,
       <m.aside layout transition={move} className={[styles.sidebar, rail && styles.rail].filter(Boolean).join(" ")}>
         <m.div layout="position" transition={move} className={styles.sideInner}>
           <div className={styles.brand}>
-            <MonogramBadge name={businessName} />{!rail && <span className={styles.brandName}>{businessName}</span>}
-            {!forced && (
-              <button type="button" className={styles.iconButton} data-help={sidebarHelp.id} aria-expanded={!rail}
-                aria-label={t(rail ? "expand_sidebar" : "collapse_sidebar")} title={t(rail ? "expand_sidebar" : "collapse_sidebar")}
-                onClick={() => storeSidebar(rail ? "open" : "closed")}><Icon icon={Toggle} /></button>
-            )}
+            <MonogramBadge name={businessName} />
+            {!rail && <span className={styles.brandName}>{businessName}</span>}
           </div>
           {links(rail)}
-          <div className={styles.bottom}>
-            {rail
-              ? <button type="button" className={styles.iconButton} aria-label={t("menu")} onClick={() => setMenuOpen(true)}><Icon icon={Menu} /></button>
-              : <AppearanceCard t={t} />}
-            {account && accountRow(rail)}
-          </div>
+          <div className={styles.bottom}>{youCard(rail)}</div>
         </m.div>
       </m.aside>
-      <main className={[styles.main, layout === "tablet" && styles.tabletMain].filter(Boolean).join(" ")}>{page}</main>
-      {rail && menu}
+      <main className={styles.main}>
+        {/* the slim top bar: collapse the menu, the title and what the page is for, the page's tools, the "?" last */}
+        <header className={styles.topBar}>
+          {!forced && (
+            <button type="button" className={styles.iconButton} data-help={sidebarHelp.id} aria-expanded={!rail}
+              aria-label={t(rail ? "expand_sidebar" : "collapse_sidebar")} title={t(rail ? "expand_sidebar" : "collapse_sidebar")}
+              onClick={() => storeSidebar(rail ? "open" : "closed")}><Icon icon={Toggle} /></button>
+          )}
+          <div className={styles.heading}>
+            <h1 className={styles.title}>{title}</h1>
+            <p className={styles.subtitle}>{subtitle}</p>
+          </div>
+          {band && <div className={styles.tools}>{band}</div>}
+          <span className={styles.spacer} />
+          {headerActions}
+        </header>
+        {content}
+      </main>
+      {youWindow}
     </div>
   );
 }
