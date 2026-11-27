@@ -10,7 +10,6 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { Batch, InventoryData, LossKind, Movement } from "@fasolya/services/inventory";
 import { pickText } from "@fasolya/services/text";
 import { amountText, parseAmount } from "@fasolya/ui/i18n";
-import { useStored } from "@fasolya/ui/stored";
 import { useToast } from "@fasolya/ui/components/Toast";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -30,7 +29,9 @@ export const quantityOf = (text: string) => {
   return text.trim() && Number.isFinite(n) && n > 0 && Math.round(n * 1000) === n * 1000 ? n : null;
 };
 
-export function useInventory(t: T, language: string) {
+// autoPick: a large screen and a tablet show the first product's batches at once, as in parked/apple-design/; a phone
+// opens a product only when it is tapped (its batches are a second screen)
+export function useInventory(t: T, language: string, autoPick = false) {
   const { db } = useServices();
   const toast = useToast();
   const [data, setData] = useState<InventoryData | null>(null);
@@ -46,7 +47,6 @@ export function useInventory(t: T, language: string) {
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState<{ kind: LossKind; quantity: string; total: string; expiry: string; note: string }>(
     { kind: "damaged", quantity: "", total: "", expiry: "", note: "" });
-  const [, setDetailPart] = useStored("fasolya:panel:inventory/detail", "open");
   // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= crypto.randomUUID());
@@ -61,7 +61,7 @@ export function useInventory(t: T, language: string) {
     setDetail(null); setDetailError(null);
     try { setDetail(await withTimeout(db.inventory.product(id))); } catch (e) { setDetailError(errorKey(errorCode(e))); }
   }, [db]);
-  const pick = useCallback((id: number) => { setPicked(id); setDetailPart("open"); void loadDetail(id); }, [loadDetail, setDetailPart]);
+  const pick = useCallback((id: number) => { setPicked(id); void loadDetail(id); }, [loadDetail]);
   const back = useCallback(() => { setPicked(null); setDetail(null); }, []);
 
   const shown = useMemo(() => {
@@ -72,6 +72,7 @@ export function useInventory(t: T, language: string) {
   const counts = useMemo(() => ({ all: data?.items.length ?? 0, in: data?.items.filter((i) => i.left > 0).length ?? 0,
     out: data?.items.filter((i) => i.left <= 0).length ?? 0 }), [data]);
   const current = data?.items.find((i) => i.id === picked) ?? null;
+  useEffect(() => { if (autoPick && picked === null && shown.length) pick(shown[0].id); }, [autoPick, picked, shown, pick]);
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;

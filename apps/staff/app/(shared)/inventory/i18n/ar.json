@@ -132,5 +132,14 @@
   "unit.g": "غ",
   "unit.l": "لتر",
   "unit.ml": "مل",
-  "unit.tray": "صينية"
+  "unit.tray": "صينية",
+  "col.product": "المنتج",
+  "col.unit": "الوحدة",
+  "col.left": "المتبقي",
+  "state.out": "نفد",
+  "state.off": "متوقف",
+  "kept_in": "يُحفظ بـ{unit}",
+  "left_line": "باقٍ {n} {unit}",
+  "of_line": "{left} من {n} {unit}",
+  "legend.count": "{n} منتجات"
 }

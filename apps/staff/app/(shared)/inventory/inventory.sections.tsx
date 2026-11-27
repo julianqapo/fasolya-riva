@@ -1,18 +1,18 @@
-// apps/staff/app/(shared)/inventory/inventory.sections.tsx — the Inventory page's parts, the same in every layout; each
-// view arranges them: the filter switch in the top bar, the products with what is left, and the picked product's
-// batches (each with Stock out, Correct, Delete) and the losses recorded on them. Every change opens a window
-// (inventory.windows.tsx). Props in, callbacks out; no data access.
+// apps/staff/app/(shared)/inventory/inventory.sections.tsx — the Inventory page's parts, as designed in parked/apple-design/
+// (owner, 2026-11-27); each view arranges them: the filter, the search and Made here in the top bar; the products as one
+// dense table (large screen) or a rounded list (tablet, phone) with what is left; and the chosen product on the right:
+// its batches (a bar of what is left, Stock out, Correct, Delete) and the stock taken out of them. Every change opens a
+// window (inventory.windows.tsx). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Ban, Boxes, CalendarClock, ChefHat, FileText, Minus, Package, PackageMinus, Pencil, Plus, Search,
-  Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Boxes, ChevronLeft, ChevronRight, Plus, Search, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
-import { Input } from "@fasolya/ui/components/Input";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
+import type { StockItem } from "@fasolya/services/inventory";
 import { pickText } from "@fasolya/services/text";
 import type { InventoryState } from "./inventory.logic.ts";
 import styles from "./inventory.module.css";
@@ -32,27 +32,76 @@ export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
   return <TileStrip label={t("filter.label")} data-help="inventory-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;
 }
 
-/** The products kept in stock with what is left, a search above them. */
-export function StockList({ t, language, s, touch }: P) {
-  if (s.loadError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+/** The search: Apple's grey field (in the top bar on a large screen; under the large title on a tablet and a phone). */
+export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: boolean }) {
   return (
-    <div className={styles.list}>
-      <label className={styles.search}><Icon icon={Search} size={18} />
-        <Input label={t("search")} touch={touch} value={s.search} onChange={(e) => s.setSearch(e.target.value)} /></label>
-      {s.loading && [0, 1, 2, 3].map((i) => <Skeleton key={i} height={64} radius={18} />)}
+    <label className={wide ? styles.searchWide : styles.search}><Icon icon={Search} size={15} />
+      <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.search}
+        onChange={(e) => s.setSearch(e.target.value)} /></label>
+  );
+}
+
+/** Made here: a batch made in-house (bought stock comes in on a supplier's invoice). Small in the top bar, or under the thumb. */
+export function ProduceButton({ t, s, touch, small = false }: Pick<P, "t" | "s" | "touch"> & { small?: boolean }) {
+  return <Button touch={touch} className={small ? styles.small : styles.grow} data-help="produce" disabled={!s.current}
+    onClick={(e) => s.open({ kind: "produce" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("produce")}</Button>;
+}
+
+/** Out or Off beside a product, never colour alone. */
+function State({ t, x }: { t: T; x: StockItem }) {
+  if (x.left <= 0) return <span className={`${styles.badge} ${styles.badgeOut}`}>{t("state.out")}</span>;
+  if (!x.isActive) return <span className={styles.badge}>{t("state.off")}</span>;
+  return null;
+}
+
+function Problem({ t, s, touch }: Omit<P, "language">) {
+  return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
+    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+}
+
+/** The large screen: every product in one dense table, as in the playground: Product, Unit, Left and its state. */
+export function StockTable({ t, language, s }: Omit<P, "touch">) {
+  if (s.loadError) return <Problem t={t} s={s} touch={false} />;
+  return (
+    <div className={styles.tableWrap}>
+      <table className={styles.table}>
+        <thead><tr><th>{t("col.product")}</th><th>{t("col.unit")}</th><th className={styles.r}>{t("col.left")}</th><th /></tr></thead>
+        <tbody>
+          {s.loading && [0, 1, 2, 3].map((i) => <tr key={i}><td colSpan={4}><Skeleton height={20} radius={6} /></td></tr>)}
+          {s.shown.map((x) => (
+            <tr key={x.id} className={`${s.picked === x.id ? styles.sel : ""} ${x.isActive ? "" : styles.off}`} data-help="stock-item"
+              aria-selected={s.picked === x.id} tabIndex={0} onClick={() => s.pick(x.id)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(x.id); } }}>
+              <td><b>{pickText(x.name, language)}</b></td>
+              <td className={styles.subCell}>{t(`unit.${x.unit}`)}</td>
+              <td className={`numeric ${styles.r}`}>{qty(x.left, language)}</td>
+              <td className={styles.r}><State t={t} x={x} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Boxes} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>}
+    </div>
+  );
+}
+
+/** The tablet and the phone: the products in one rounded white list on the page's grey; the chosen one (tablet) filled. */
+export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { rtl: boolean; chosen?: boolean }) {
+  if (s.loadError) return <Problem t={t} s={s} touch={touch} />;
+  const Next = rtl ? ChevronLeft : ChevronRight;
+  return (
+    <div className={styles.inset}>
+      {s.loading && [0, 1, 2, 3].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
       {!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Boxes} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>}
       <AnimatePresence mode="popLayout" initial={false}>
         {s.shown.map((x, i) => (
           <ListRow key={x.id} index={i}>
-            <button type="button" className={`${styles.row} ${s.picked === x.id ? styles.rowOn : ""} ${x.isActive ? "" : styles.off}`}
-              data-help="stock-item" aria-pressed={s.picked === x.id} onClick={() => s.pick(x.id)}>
-              <span className={`${styles.avatar} ${x.left <= 0 ? styles.avatarOut : ""}`}><Icon icon={Package} size={20} /></span>
-              <span className={styles.rowText}>
-                <span className={styles.name}>{pickText(x.name, language)}</span>
-                <span className={styles.meta}>{t(`unit.${x.unit}`)}</span>
-              </span>
-              <span className={`numeric ${styles.left} ${x.left <= 0 ? styles.leftOut : ""}`}>{qty(x.left, language)}</span>
+            <button type="button" className={`${styles.insetRow} ${chosen && s.picked === x.id ? styles.sel : ""} ${x.isActive ? "" : styles.off}`}
+              data-help="stock-item" aria-pressed={chosen ? s.picked === x.id : undefined} onClick={() => s.pick(x.id)}>
+              <span className={styles.rowText}><span>{pickText(x.name, language)}</span><span className={styles.subCell}>{t(`unit.${x.unit}`)}</span></span>
+              <State t={t} x={x} />
+              <span className="numeric">{qty(x.left, language)}</span>
+              <span className={styles.chev}><Icon icon={Next} size={16} /></span>
             </button>
           </ListRow>
         ))}
@@ -61,80 +110,77 @@ export function StockList({ t, language, s, touch }: P) {
   );
 }
 
-/** The picked product: what is left in all, each batch (oldest units sell first) and the losses recorded. */
-export function StockDetail({ t, language, s, touch }: P) {
+/** The chosen product: its heading, its batches (newest first) and the stock taken out of them. */
+export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl: boolean } }) {
   const c = s.current;
-  if (!c) return <div className={styles.empty}><Icon icon={Boxes} /><p>{t("pick")}</p></div>;
-  if (s.detailError) return <div className={styles.empty} role="alert"><p>{t(s.detailError)}</p>
-    <Button touch={touch} data-help="retry" onClick={() => s.retryDetail()}>{t("retry")}</Button></div>;
+  if (!c) return <aside className={styles.detail}><div className={styles.empty}><Icon icon={Boxes} /><p>{t("pick")}</p></div></aside>;
   const d = s.detail;
   const unit = t(`unit.${c.unit}`);
   return (
-    <div className={styles.list}>
-      <div className={styles.total}><span>{t("left_total", { name: pickText(c.name, language) })}</span>
-        <strong className="numeric">{qty(c.left, language)} {unit}</strong></div>
-      <h3 className={styles.sub}>{t("batches")}</h3>
-      {!d && [0, 1].map((i) => <Skeleton key={i} height={120} radius={20} />)}
-      {d?.batches.length === 0 && <p className={styles.hint}>{t("empty.batches")}</p>}
-      <AnimatePresence mode="popLayout" initial={false}>
-        {d?.batches.map((b, i) => {
-          const used = b.quantity > 0 ? Math.min(1, Math.max(0, (b.quantity - b.left) / b.quantity)) : 0;
-          return (
-            <ListRow key={b.id} index={i}>
-              <article className={`${styles.batch} ${b.left <= 0 ? styles.batchEmpty : ""}`}>
-                <div className={styles.batchTop}>
-                  <span className={styles.chip}><Icon icon={b.source === "purchase" ? FileText : ChefHat} size={14} />
-                    {b.source === "purchase" ? t("bought", { n: formatNumber(b.invoiceNumber ?? 0, language) }) : t("made_here")}</span>
-                  <span className={styles.meta}>{day(b.createdAt, language)}</span>
-                  {b.expiry && <span className={styles.meta}><Icon icon={CalendarClock} size={14} />{t("expires", { date: b.expiry })}</span>}
-                </div>
-                <div className={styles.batchMid}>
-                  <span className={`numeric ${styles.batchLeft}`}>{qty(b.left, language)}</span>
-                  <span className={styles.meta}>{t("of", { n: qty(b.quantity, language), unit })}</span>
-                  {b.costBase !== null && <span className={`numeric ${styles.cost}`}>{t("per_unit", { n: money(b.costBase, s.base, language) })}</span>}
-                </div>
-                <span className={styles.bar} aria-hidden><span className={styles.barFill} style={{ transform: `scaleX(${1 - used})` }} /></span>
-                <div className={styles.batchActions}>
-                  <Button touch={touch} variant="quietDanger" data-help="batch-remove" disabled={b.left < b.quantity}
-                    onClick={(e) => s.open({ kind: "remove", batch: b }, e.currentTarget.getBoundingClientRect())}><Icon icon={Trash2} />{t("delete")}</Button>
-                  <Button touch={touch} data-help="batch-correct"
-                    onClick={(e) => s.open({ kind: "correct", batch: b }, e.currentTarget.getBoundingClientRect())}><Icon icon={Pencil} />{t("correct")}</Button>
-                  <Button touch={touch} variant="primary" className={styles.grow} data-help="batch-loss" disabled={b.left <= 0}
-                    onClick={(e) => s.open({ kind: "loss", batch: b }, e.currentTarget.getBoundingClientRect())}><Icon icon={PackageMinus} />{t("stock_out")}</Button>
-                </div>
-              </article>
-            </ListRow>
-          );
-        })}
-      </AnimatePresence>
-      <h3 className={styles.sub}>{t("losses")}</h3>
-      {d && d.movements.filter((m) => !m.isReversal).length === 0 && <p className={styles.hint}>{t("empty.losses")}</p>}
-      <AnimatePresence mode="popLayout" initial={false}>
-        {d?.movements.filter((m) => !m.isReversal).map((m, i) => (
-          <ListRow key={m.id} index={i}>
-            <button type="button" className={`${styles.row} ${m.cancelled ? styles.cancelled : ""}`} data-help="loss" disabled={m.cancelled}
-              onClick={(e) => s.open({ kind: "movement", movement: m }, e.currentTarget.getBoundingClientRect())}>
-              <span className={styles.docIcon}><Icon icon={m.cancelled ? Ban : Minus} size={18} /></span>
-              <span className={styles.rowText}>
-                <span className={styles.name}>{t(`kind.${m.type}`)}</span>
-                <span className={styles.meta}>{m.cancelled ? t("cancelled") : [day(m.createdAt, language), m.note ?? ""].filter(Boolean).join(" · ")}</span>
-              </span>
-              <span className={`numeric ${styles.amount}`}>−{qty(m.quantity, language)} {unit}</span>
-            </button>
-          </ListRow>
-        ))}
-      </AnimatePresence>
-    </div>
+    <aside className={styles.detail}>
+      <div className={styles.head}>
+        {back && <button type="button" className={styles.back} data-help="back" onClick={s.back}>
+          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("back")}</button>}
+        <span className={styles.headSub}>{t("kept_in", { unit })}</span>
+        <b className={styles.headTitle}>{pickText(c.name, language)}</b>
+        <span className={`numeric ${styles.headLine}`}>{t("left_line", { n: qty(c.left, language), unit })}</span>
+      </div>
+      <div className={styles.lines}>
+        {s.detailError ? (
+          <div className={styles.empty} role="alert"><p>{t(s.detailError)}</p>
+            <Button touch={touch} data-help="retry" onClick={() => s.retryDetail()}>{t("retry")}</Button></div>
+        ) : (
+          <>
+            <div className={styles.sec}>{t("batches")}</div>
+            {!d && [0, 1].map((i) => <div key={i} className={styles.batch}><Skeleton height={44} radius={6} /></div>)}
+            {d?.batches.length === 0 && <p className={styles.hint}>{t("empty.batches")}</p>}
+            <AnimatePresence mode="popLayout" initial={false}>
+              {d?.batches.map((b, i) => {
+                const share = b.quantity > 0 ? Math.min(1, Math.max(0, b.left / b.quantity)) : 0;
+                return (
+                  <ListRow key={b.id} index={i}>
+                    <div className={`${styles.batch} ${b.left <= 0 ? styles.batchEmpty : ""}`}>
+                      <div className={styles.top2}>
+                        <b>{b.source === "purchase" ? t("bought", { n: formatNumber(b.invoiceNumber ?? 0, language) }) : t("made_here")}</b>
+                        <span className={styles.subCell}>{day(b.createdAt, language)}</span>
+                      </div>
+                      <span className={`${styles.bar} ${share < 0.25 ? styles.barLow : ""}`} aria-hidden><i style={{ transform: `scaleX(${share})` }} /></span>
+                      <div className={styles.top2}>
+                        <span className="numeric">{t("of_line", { left: qty(b.left, language), n: qty(b.quantity, language), unit })}</span>
+                        <span className={styles.subCell}>{[b.costBase !== null ? t("per_unit", { n: money(b.costBase, s.base, language) }) : "",
+                          b.expiry ? t("expires", { date: b.expiry }) : ""].filter(Boolean).join(" · ")}</span>
+                      </div>
+                      <div className={styles.batchActions}>
+                        <button type="button" className={styles.link} data-help="batch-loss" disabled={b.left <= 0}
+                          onClick={(e) => s.open({ kind: "loss", batch: b }, e.currentTarget.getBoundingClientRect())}>{t("stock_out")}</button>
+                        <button type="button" className={styles.link} data-help="batch-correct"
+                          onClick={(e) => s.open({ kind: "correct", batch: b }, e.currentTarget.getBoundingClientRect())}>{t("correct")}</button>
+                        <button type="button" className={`${styles.link} ${styles.linkDanger}`} data-help="batch-remove" disabled={b.left < b.quantity}
+                          onClick={(e) => s.open({ kind: "remove", batch: b }, e.currentTarget.getBoundingClientRect())}>{t("delete")}</button>
+                      </div>
+                    </div>
+                  </ListRow>
+                );
+              })}
+            </AnimatePresence>
+            <div className={styles.sec}>{t("losses")}</div>
+            {d && d.movements.filter((m) => !m.isReversal).length === 0 && <p className={styles.hint}>{t("empty.losses")}</p>}
+            <AnimatePresence mode="popLayout" initial={false}>
+              {d?.movements.filter((m) => !m.isReversal).map((m, i) => (
+                <ListRow key={m.id} index={i}>
+                  <button type="button" className={`${styles.loss} ${m.cancelled ? styles.cancelled : ""}`} data-help="loss" disabled={m.cancelled}
+                    onClick={(e) => s.open({ kind: "movement", movement: m }, e.currentTarget.getBoundingClientRect())}>
+                    <span className={`${styles.badge} ${styles[`kind_${m.type}`] ?? ""}`}>{t(`kind.${m.type}`)}</span>
+                    <span className={styles.rowText}><span className="numeric">{qty(m.quantity, language)} {unit}</span>
+                      <span className={styles.subCell}>{m.cancelled ? t("cancelled") : m.note ?? ""}</span></span>
+                    <span className={styles.subCell}>{day(m.createdAt, language)}</span>
+                  </button>
+                </ListRow>
+              ))}
+            </AnimatePresence>
+          </>
+        )}
+      </div>
+    </aside>
   );
-}
-
-/** Made here: a batch made in-house (bought stock comes in on a supplier's invoice). */
-export function ProduceButton({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  return <Button touch={touch} className={styles.grow} data-help="produce" disabled={!s.current}
-    onClick={(e) => s.open({ kind: "produce" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("produce")}</Button>;
-}
-
-/** The phone's Back, in the product's title bar. */
-export function BackButton({ t, s, rtl }: Pick<P, "t" | "s"> & { rtl: boolean }) {
-  return <Button className={styles.titleButton} data-help="back" onClick={s.back}><Icon icon={rtl ? ArrowRight : ArrowLeft} />{t("back")}</Button>;
 }

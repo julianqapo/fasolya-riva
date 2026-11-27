@@ -132,5 +132,14 @@
   "unit.g": "g",
   "unit.l": "litre",
   "unit.ml": "ml",
-  "unit.tray": "tray"
+  "unit.tray": "tray",
+  "col.product": "Product",
+  "col.unit": "Unit",
+  "col.left": "Left",
+  "state.out": "Out",
+  "state.off": "Off",
+  "kept_in": "Kept in {unit}",
+  "left_line": "{n} {unit} left",
+  "of_line": "{left} of {n} {unit}",
+  "legend.count": "{n} products"
 }

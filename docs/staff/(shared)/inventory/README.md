@@ -11,11 +11,15 @@ than by sale. Every business type uses it.
   record_consumption, record_return_to_supplier, cancel_movement, correct_batch, delete_unused_batch.
 
 ## What staff see and do
-- **Header band:** All, In stock and Out as tiles with their counts.
-- **Products:** a search; each with its unit and what is left (orange when run out).
-- **Batches** of the picked product, newest first: bought on invoice N (its number, the same one Suppliers shows) or made here, the date, the expiry, what is left
-  of how many, as a bar that shrinks, the cost of one unit (base currency), and **Delete** (only an untouched batch),
-  **Correct**, **Stock out**. Under them the stock outs recorded (a cancelled one stays, struck through).
+As designed in `parked/apple-design/` (owner, 2026-11-27).
+- **Top bar:** All, In stock and Out as a segmented switch with their counts, the search (large screen), and Made here.
+- **Products:** on a large screen one dense table (Product, Unit, Left, and Out or Off), the chosen row filled orange, the
+  number of products under it; on a tablet and a phone a rounded list under the search, each with its unit and what is
+  left. A large screen and a tablet show the first product's batches at once; on a phone a tap opens them, Back returns.
+- **The chosen product (on the right):** what it is kept in, its name and what is left; its batches, newest first: bought
+  on invoice N (its number, the same one Suppliers shows) or made here, the date, a bar of what is left, how many of how
+  many, the cost of one unit (base currency) and the expiry, then **Stock out**, **Correct** and **Delete** (only an
+  untouched batch). Under them the stock outs recorded, each with its kind (a cancelled one stays, faded).
 - **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired, used, or returned for a bought batch;
   how many; a note), correct (the right quantity and the paper's total on the number pad, with the warning that the
   cost of what was sold changes too: BATCH CORRECTION RULE), delete (a warning), cancel a stock out (the units go

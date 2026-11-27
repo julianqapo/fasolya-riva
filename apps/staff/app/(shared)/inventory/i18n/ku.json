@@ -132,5 +132,14 @@
   "unit.g": "گم",
   "unit.l": "لیتر",
   "unit.ml": "مل",
-  "unit.tray": "سینی"
+  "unit.tray": "سینی",
+  "col.product": "بەرهەم",
+  "col.unit": "یەکە",
+  "col.left": "ماوە",
+  "state.out": "نەماوە",
+  "state.off": "ڕاگیراو",
+  "kept_in": "بە {unit} هەڵدەگیرێت",
+  "left_line": "{n} {unit} ماوە",
+  "of_line": "{left} لە {n} {unit}",
+  "legend.count": "{n} بەرهەم"
 }

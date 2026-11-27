@@ -132,5 +132,14 @@
   "unit.g": "ܓ",
   "unit.l": "ܠܝܬܪܐ",
   "unit.ml": "ܡܠ",
-  "unit.tray": "ܛܒܠܝܬܐ"
+  "unit.tray": "ܛܒܠܝܬܐ",
+  "col.product": "ܡܥܒܕܢܘܬܐ",
+  "col.unit": "ܚܕܝܘܬܐ",
+  "col.left": "ܦܫܝܫܐ",
+  "state.out": "ܫܠܡ",
+  "state.off": "ܡܛܦܝܐ",
+  "kept_in": "ܢܛܝܪܐ ܒ{unit}",
+  "left_line": "{n} {unit} ܦܫܝܫܐ",
+  "of_line": "{left} ܡܢ {n} {unit}",
+  "legend.count": "{n} ܡܥܒܕܢܘ̈ܬܐ"
 }

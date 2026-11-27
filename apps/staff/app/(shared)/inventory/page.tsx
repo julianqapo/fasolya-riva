@@ -21,7 +21,7 @@ export default function InventoryPage() {
   const layout = useLayoutClass();
   const { language } = useLanguage();
   const t = useT(WORDS);
-  const s = useInventory(t, language);
+  const s = useInventory(t, language, layout !== "phone");
   const props = { t, language, rtl: LANGUAGES[language].dir === "rtl", s };
   return layout === "phone" ? <InventoryPhone {...props} /> : layout === "tablet" ? <InventoryTablet {...props} /> : <InventoryDesktop {...props} />;
 }
