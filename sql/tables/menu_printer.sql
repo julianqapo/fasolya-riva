@@ -22,7 +22,7 @@
 --   trg_menu_printer_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_menu_printer_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
--- FUNCTIONS:     rpc/set_menu_printer.sql, rpc/remove_menu_printer.sql
+-- FUNCTIONS:     rpc/set_menu_printer.sql, rpc/remove_menu_printer.sql, rpc/list_printers.sql (reads)
 -- RULES:
 --   UNIQUE (id_business, id_menu, printer_name): the same printer is not mapped twice to a section.
 --   May be hard-deleted any time (SOFT-DELETE RULE). Why safe: nothing points to it.

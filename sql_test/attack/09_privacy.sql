@@ -321,6 +321,17 @@ SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_currencies('code',
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_currencies('code', false, 0)$$, 'NO_PERMISSION', 'N22 a customer reads the currencies');
 SELECT atk.refused(atk.owner(901), format('SELECT public.list_currencies(%s)', a), 'INVALID_VALUE', 'N22 list_currencies(' || a || ')')
   FROM unnest(ARRAY[$$'colour', true, 0$$, $$NULL, true, 0$$, $$'code', NULL, 0$$, $$'code', true, -1$$, $$'code', true, 100001$$]) a;
+-- N23 list_printers (TABLE READ RULE, 0137): every staff member reads the business's own printers
+SELECT is((atk.val(atk.staff(901, 5001), $$SELECT public.list_printers('name', false, 0)$$) ->> 'total')::bigint,
+  (SELECT count(DISTINCT p.printer_name) FROM public.menu_printer p JOIN public.menu m ON m.id_business = p.id_business AND m.id = p.id_menu AND NOT m.is_deleted
+    WHERE p.id_business = 901), 'N23 allowed: the waiter reads 901''s printers, and only 901''s');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_printers('name', false, 0)$$) -> 'rows') r,
+  jsonb_array_elements(r -> 'sections') x WHERE NOT EXISTS (SELECT 1 FROM public.menu_printer p WHERE p.id_business = 901 AND p.id = (x ->> 'id')::bigint)),
+  0::bigint, 'N23 ... never another business''s');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_printers('name', false, 0)$$, 'STAFF_INACTIVE', 'N23 a suspended login reads the printers');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_printers('name', false, 0)$$, 'NO_PERMISSION', 'N23 a customer reads the printers');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_printers(%s)', a), 'INVALID_VALUE', 'N23 list_printers(' || a || ')')
+  FROM unnest(ARRAY[$$'colour', true, 0$$, $$NULL, true, 0$$, $$'name', NULL, 0$$, $$'name', true, -1$$, $$'name', true, 100001$$]) a;
 -- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
 -- a money permission, so a new cost column cannot be left open to every staff member
 SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c

@@ -17,6 +17,7 @@
     "./settings": "./settings.ts",
     "./reports": "./reports.ts",
     "./logs": "./logs.ts",
+    "./printers": "./printers.ts",
     "./auth": "./auth.ts",
     "./text": "./text.ts",
     "./supabase/*": "./supabase/*.ts",

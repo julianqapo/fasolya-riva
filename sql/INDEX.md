@@ -295,6 +295,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_logs](rpc/list_logs.sql) — the Change history table: log rows of today, 7 or 30 days, everyone's or one person's, sorted, counted and paged by the database, 50 a page, as the LOG READ RULE allows (TABLE READ RULE)
 - [list_month_ends](rpc/list_month_ends.sql) — the Reports month-end table: one row per month and currency, sorted, counted and paged by the database, 50 a page, for the owner and view_reports (TABLE READ RULE)
 - [list_currencies](rpc/list_currencies.sql) — the Settings currency table: currencies with their rate to the base, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
+- [list_printers](rpc/list_printers.sql) — the Printers table: each printer the business set with the sections it prints, sorted, counted and paged by the database, 50 a page, and the sections no printer prints (TABLE READ RULE)
 - [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
 - [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
@@ -675,4 +676,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0134_list_logs](migrations/0134_list_logs.sql) — both: list_logs, the Change history table sorted, counted and paged in the database (TABLE READ RULE)
 - [0135_list_month_ends](migrations/0135_list_month_ends.sql) — both: list_month_ends, the Reports month-end table sorted, counted and paged in the database (TABLE READ RULE)
 - [0136_list_currencies](migrations/0136_list_currencies.sql) — both: list_currencies, the Settings currency table sorted, counted and paged in the database (TABLE READ RULE)
+- [0137_list_printers](migrations/0137_list_printers.sql) — both: list_printers, the Printers table sorted, counted and paged in the database (TABLE READ RULE)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

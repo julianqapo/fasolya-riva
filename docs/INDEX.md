@@ -22,6 +22,7 @@ Built:
 - [Staff](staff/(shared)/staff/README.md) — the team beside the chosen person; Can log in and each permission a switch saved at once
 - [Settings](staff/(shared)/settings/README.md) — the currencies as a sorted table beside the one picked, rates, closing the business (windows)
 - [Change history](staff/(shared)/logs/README.md) — who changed what and when, as a sorted table 50 at a time; by period and person; each change field by field
+- [Printers](staff/(shared)/printers/README.md) — which printer prints which section, as a sorted table beside the printer picked; the sections no printer prints
 - [Reports](staff/(shared)/reports/README.md) — four cards (sales of a period, cash, what you owe and are owed) over the month-end table (reads only)
 - [Expenses](staff/(shared)/expenses/README.md) — the expenses as a sorted table, 50 at a time, beside the cash drawer and tips; every change in a window
 - [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry, sorted by any column and loaded 50 at a time; batches with supplier; stock out, correct, delete, made here (windows)
@@ -37,7 +38,6 @@ Each line becomes a link to its README when the page is built.
 - `(shared)/online-orders/` — built (above); still to add: delivery status after approval
 - `(shared)/menu/` — built (above); still to add: photos, saved notes (shortcuts)
 - `(shared)/corrections/` — refund, returned items, fix a wrong payment, write off a debt
-- `(shared)/printers/` — which printer prints which menu section
 
 ## Customer app pages (`apps/customer/`)
 
@@ -84,6 +84,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Staff](shared/services/staff.md) — staff, permissions; Supabase and pretend versions
 - [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase and pretend versions
 - [Logs](shared/services/logs.md) — the change history, filtered and paged; Supabase and pretend versions
+- [Printers](shared/services/printers.md) — the printers, their sections and what the shop computer finds; Supabase and pretend versions
 - [Reports](shared/services/reports.md) — sales, totals, month-ends; Supabase and pretend versions
 - [Expenses](shared/services/expenses.md) — expenses, kinds, the drawer and cash moves; Supabase and pretend versions
 - [Inventory](shared/services/inventory.md) — stock, batches, losses, corrections; Supabase and pretend versions
