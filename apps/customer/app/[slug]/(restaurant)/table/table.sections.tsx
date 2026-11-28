@@ -82,7 +82,7 @@ export function AskRow({ t, lang, s, first }: P & { first?: boolean }) {
   const asked = s.bill?.askedAt;
   return asked ? (
     <div className={`${styles.link} ${styles.done} ${first ? styles.first : ""}`}>
-      <Icon icon={Clock} size={16} /><span className={ui.grow}>{t("asked_at", { time: clock(asked, lang) })}<span className={ui.sub}>{t("waiter_coming")}</span></span>
+      <Icon icon={Clock} size={16} /><div className={ui.grow}>{t("asked_at", { time: clock(asked, lang) })}<div className={ui.sub}>{t("waiter_coming")}</div></div>
     </div>
   ) : (
     <button type="button" className={`${styles.link} ${first ? styles.first : ""}`} data-help="ask-bill" onClick={() => void s.askForBill()}>
@@ -215,7 +215,7 @@ export function TableWindows({ t, lang, s }: P) {
   const p = s.o.place;
   const gift = s.win && typeof s.win === "object" ? s.win.gift : null;
   const d = gift ? s.o.dishes.find((x) => x.id === gift.idProduct) : null;
-  const err = s.error && <p className={ui.err} role="alert">{t(s.error)}</p>;
+  const err = s.winError && <p className={ui.err} role="alert">{t(s.winError)}</p>;
   return (
     <>
       <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={LogOut} tone="danger" context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")}

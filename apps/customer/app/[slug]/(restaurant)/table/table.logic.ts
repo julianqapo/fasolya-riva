@@ -45,6 +45,9 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   const [orderOpen, setOrderOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // a window's own refusal (leave, wish, gift): kept apart from `error`, which every successful reload clears, so the
+  // reason stays in the window until it is closed (CLEAR ERRORS). Example: Make a wish without a nickname said nothing.
+  const [winError, setWinError] = useState<string | null>(null);
   const sending = useRef(false);
 
   const id = o.place?.id ?? null;
@@ -76,7 +79,7 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     if (sending.current) return false;
     sending.current = true; setBusy(true);
     try { await work(); if (done) toast(t(done)); await load(); return true; }
-    catch (e) { const k = tableErrorKey(e instanceof DbError ? e.code : errorCode(e)); if (inWindow) setError(k); else toast(t(k), "danger"); await load(); return false; }
+    catch (e) { const k = tableErrorKey(e instanceof DbError ? e.code : errorCode(e)); if (inWindow) setWinError(k); else toast(t(k), "danger"); await load(); return false; }
     finally { sending.current = false; setBusy(false); }
   }, [toast, t, load]);
 
@@ -94,10 +97,10 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   return {
     o, seat, here, tab, setTab: (x: Tab) => { setTabValue(x); setOrderOpen(false); setChatId(x === "chat" ? chatId : null); },
     bill, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, messages, draft, setDraft,
-    win, wishPick, setWishPick, error, busy, orderOpen, retry: load, back: () => router.push(`/${slug}`),
+    win, wishPick, setWishPick, error, winError, busy, orderOpen, retry: load, back: () => router.push(`/${slug}`),
     openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false),
     openChat: (c: Chat) => { setChatId(c.id); setTabValue("chat"); }, closeChat: () => setChatId(null),
-    openWin: (w: Win) => { setError(null); setWishPick(null); setWin(w); }, closeWin: () => setWin(null),
+    openWin: (w: Win) => { setWinError(null); setWishPick(null); setWin(w); }, closeWin: () => { setWin(null); setWinError(null); },
     placeOrder: async () => { if (await o.send()) { setOrderOpen(false); toast(t("order_sent_table")); void load(); } },
     askForBill: () => id !== null && run(() => table.askForBill(id), "bill_asked"),
     leave: () => id !== null && run(async () => { await table.leave(id); setWin(null); router.replace(`/${slug}`); }, "left", true),
