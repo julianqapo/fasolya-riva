@@ -714,7 +714,7 @@ function draw(){
   h=`${v==='ipad'?'<div class="sbar"><span>9:41  Fri 27 Nov</span><span>Wi‑Fi  100%</span></div>':''}<div class="cshell">
    <header class="ctop"><div class="cbrand"><i>F</i><b>Fasolya</b></div>
     <nav class="ctabs">${nav().map(([k,i,t])=>`<span class="${k===navOn?'on':''}" data-a="go:${k}">${t}${k==='orders'&&activeOrders()?`<em>${activeOrders()}</em>`:''}</span>`).join('')}</nav>
-    <div class="ctools">${R.tools||''}${scan}${bell}${help}<span class="av-me" data-a="go:account" title="Account">${meAv()}</span></div></header>
+    <div class="ctools">${R.tools||''}${scan}${bell}<span class="av-me" data-a="go:account" title="Account">${meAv()}</span>${help}</div></header>
    <div class="cmain"><section class="cpage"><div class="chead">${R.back?`<span class="cback flip" data-a="go:${R.back}">${ic('back')} ${PAGES[R.back].title}</span>`:''}
      <h1>${greet?'Good evening, Lana':pg.title}</h1><p>${greet?'What would you like today? Order from any place on Fasolya.':pg.sub}</p></div>
     ${R.top||''}<div class="body ${enter}" data-k="b">${R.body}</div></section>
