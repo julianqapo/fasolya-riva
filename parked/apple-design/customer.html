@@ -1,0 +1,678 @@
+<!doctype html>
+<!-- parked/apple-design/customer.html — the customer app's design studio (go.fasolya.com): the chosen look "Apple-like + Blanc menu"
+     (studio.css, same as studio.html) as one clickable app on iPhone, iPad and MacBook, light/dark, LTR/RTL.
+     Here the customer layout is designed and settled before it is built in apps/customer. Not part of the app.
+     Works: Places (cover cards, pinned row on top, search, type, near me), a restaurant's menu and cart, placing an order, following it
+     in Orders, Account (theme, delete account window). A hotel, clinic or shop page says "Not designed yet".
+     Pass (proposal, 2026-11-27): a second new layout (PASS below): each place a card in its own colour, menu as big photos.
+     Fresh (proposal, 2026-11-27): a new layout, not only a new skin; its own page drawings (FRESH below), same data.
+     Looks (owner, 2026-11-27, not decided yet): Fresh, Blanc shop, Market, Poster, Soft, Photo first, Menu card, Tiles, Mono, switched with "Look" above the device;
+     the same pages and data in each, only the frame and feel change (one CSS block per look, class look-<id> on the device). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fasolya — customer app studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="studio.css">
+<style>
+/* customer-only parts; everything else comes from studio.css */
+.logo{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:800 15px var(--f);color:#fff;flex:none}
+.pin{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--label3);font-size:18px;cursor:pointer;flex:none}
+.pin.on{color:var(--accent)}.pin.on svg{fill:currentColor}
+.sfield{height:36px;border-radius:10px;background:var(--fill);display:flex;align-items:center;gap:6px;padding:0 10px;color:var(--label2);flex:1;min-width:0}
+.sfield input{border:0;background:none;outline:0;font:15px var(--f);color:var(--label);flex:1;min-width:0}
+.mac .sfield{height:30px;flex:none;width:240px}.mac .sfield input{font-size:13px}
+.hero{display:flex;gap:14px;align-items:center;padding:14px;background:var(--bg);border-bottom:.5px solid var(--sep)}
+.iphone .hero{padding:0 0 12px;background:none;border:0}
+.hero .logo{width:56px;height:56px;font-size:19px;border-radius:15px}
+.banner{margin:12px 14px 0;padding:10px 14px;border-radius:12px;background:rgba(184,58,99,.12);color:var(--hl);font:600 13px var(--f)}
+.iphone .banner{margin:0 0 10px}
+.step{display:flex;gap:12px;align-items:flex-start;padding:10px 16px;font:14px var(--f)}
+.step i{width:22px;height:22px;border-radius:50%;border:2px solid var(--label3);flex:none;display:grid;place-items:center;font-size:12px;color:var(--on-accent)}
+.step.done i{background:var(--accent);border-color:var(--accent)}.step.now i{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-tint)}
+.step.now b{color:var(--accent-text)}.step:not(.done):not(.now){color:var(--label3)}
+.qbtn{width:26px;height:26px;border-radius:8px;background:var(--fill);color:var(--accent-text);display:grid;place-items:center;font:700 15px var(--f);cursor:pointer;flex:none}
+.danger{color:var(--red-t)}
+.add{position:absolute;inset-inline-end:8px;top:8px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 17px var(--f);box-shadow:var(--e2)}
+.prod{position:relative}
+.prod .inc{position:absolute;inset-inline-end:8px;top:8px;min-width:28px;height:28px;border-radius:99px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 13px var(--f);padding:0 8px;box-shadow:var(--e2)}
+/* Places: pinned places as a row of icons on top, every place as a big cover card below (owner's choice, 2026-11-27) */
+.prow{display:flex;gap:12px;overflow:auto;padding:2px 2px 6px}
+.ptile{flex:none;width:92px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;text-align:center;font:600 12px var(--f)}
+.ptile .logo{width:52px;height:52px;font-size:17px;border-radius:15px}
+.ccgrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}.iphone .ccgrid{grid-template-columns:1fr}
+.cover{overflow:hidden;display:flex;flex-direction:column}
+.iphone .cover .top{aspect-ratio:3/1}
+.cover .top{aspect-ratio:16/7;display:grid;place-items:center;position:relative}
+.cover .top .logo{width:56px;height:56px;font-size:19px;border-radius:16px;box-shadow:var(--e2);border:3px solid var(--bg)}
+.cover .top .pin{position:absolute;top:8px;inset-inline-end:8px;background:var(--bg);box-shadow:var(--e1)}
+.cover .bot{display:flex;align-items:center;gap:8px;padding:10px 12px}
+.cover .bot b{display:block;font:600 15px var(--f)}
+/* ===== The customer app's own look: same orange and system font as the staff app, a different frame =====
+   Staff: side menu, grey page, parts edge to edge (a tool for work). Customer: white page, a top bar with three tabs on
+   large screens, a floating tab bar on the phone, rounder cards, a greeting (a place to shop). */
+.cust{--canvas:#fff}.cust.dark{--canvas:#000}
+.cust .scr,.cust .pshell .body{background:var(--canvas)}.cust .pshell{background:var(--canvas)}
+.cust .card{border-radius:18px}.cust .ph{border-radius:12px}
+.cust .area{font:700 19px var(--f);text-transform:none;letter-spacing:-.01em;color:var(--label);padding:18px 2px 10px}
+.cshell{display:flex;flex-direction:column;height:100%}
+.ctop{flex:none;height:64px;display:flex;align-items:center;gap:20px;padding:0 28px;border-bottom:.5px solid var(--sep)}
+.ipad .ctop{height:70px}
+.cbrand{display:flex;align-items:center;gap:9px;font:800 19px var(--f);letter-spacing:-.02em}
+.cbrand i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font:800 16px var(--f)}
+.ctabs{display:flex;gap:4px;margin-inline:auto;background:var(--fill);border-radius:99px;padding:4px}
+.ctabs span{font:600 14px var(--f);padding:7px 20px;border-radius:99px;cursor:pointer;color:var(--label2);display:flex;gap:6px;align-items:center;transition:background .2s,color .2s}
+.ipad .ctabs span{font-size:16px;padding:9px 24px}
+.ctabs span.on{background:var(--bg);color:var(--label);box-shadow:var(--e1)}
+.ctabs em{font-style:normal;font:700 11px var(--f);background:var(--accent);color:var(--on-accent);border-radius:99px;padding:1px 6px}
+.ctools{display:flex;align-items:center;gap:10px}
+.ctools .av{width:34px;height:34px;cursor:pointer}
+.cust .sfield{border-radius:99px}
+.cmain{flex:1;min-height:0;display:flex;gap:24px;padding:0 28px 22px;width:100%;max-width:1240px;margin:0 auto}
+.cpage{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.chead{padding:22px 0 6px}
+.chead h1{font:800 30px var(--f);letter-spacing:-.025em}.chead p{font:15px var(--f);color:var(--label2);margin-top:2px}
+.cback{display:inline-flex;align-items:center;gap:2px;color:var(--accent-text);font:600 14px var(--f);cursor:pointer;margin-bottom:6px}
+.cpage .chips{background:none;border:0;padding:8px 0 4px}
+.cpage .grid,.cpage .body>div{padding-inline:0!important}
+.cpage .body{margin-inline:-6px;padding-inline:6px}
+.cpage .hero{background:none;border:0;padding:6px 0 4px}.cpage .hero b{font-size:30px!important;font-weight:800!important;letter-spacing:-.025em}
+.chead:has(+.hero) :is(h1,p){display:none}.chead:has(+.hero){padding-bottom:0}
+.cpage .banner{margin:8px 0 0}
+.cdetail{width:350px;margin-top:22px;border-radius:22px;background:var(--bg);box-shadow:var(--e3),0 0 0 .5px var(--sep);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.cust.dark .cdetail{background:#1C1C1E}
+.cdetail .head{padding:16px 18px 12px;border-bottom:.5px solid var(--sep)}.cdetail .head b{display:block;font:700 20px var(--f)}
+.cdetail .lines{flex:1;overflow:auto}
+.cust .inset{border-radius:18px;box-shadow:0 0 0 .5px var(--sep)}
+/* phone: a floating tab bar, the chosen tab in orange with no pill */
+.cust .tabs{margin:0 14px 24px;height:62px;border-radius:31px;border:0;padding:0 6px;align-items:center;box-shadow:var(--e3),0 0 0 .5px var(--sep)}
+.cust .tab svg{padding:0;background:none!important}.cust .tab.on{color:var(--accent)}.cust .tab.on svg{color:var(--accent)}
+.cust .lt{font-weight:800}
+.studio-btn{margin:8px 16px;border:1px dashed var(--label3);background:none;color:var(--label2)}
+
+/* ===== Looks to compare (owner, 2026-11-27): same pages and data, a different frame and feel each. Not decided yet. =====
+   blanc: the first try (white page, pill tabs, cover cards). The others below, picked with "Look" above the device. */
+/* Market: a warm page, everything as lists (places as rows, dishes as menu lines with the photo at the end), flat docked tab bar */
+.look-market{--canvas:#FAF7F2}.look-market.dark{--canvas:#0E0C0A}
+.look-market .ccgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.look-market.iphone .ccgrid{grid-template-columns:1fr;gap:8px}
+.look-market .cover{flex-direction:row;align-items:center;position:relative;padding:10px;gap:4px}
+.look-market .cover .top{position:static;width:72px;aspect-ratio:1!important;border-radius:14px;flex:none}
+.look-market .cover .top .logo{width:44px;height:44px;font-size:15px;border-radius:12px;border:0}
+.look-market .cover .top .pin{top:50%;translate:0 -50%;inset-inline-end:10px;box-shadow:none;background:none}
+.look-market .cover .bot{padding-inline-end:44px;flex-direction:column;align-items:flex-start;gap:4px}
+.look-market .pgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.look-market.iphone .pgrid{grid-template-columns:1fr!important;gap:8px}
+.look-market .prod{display:grid;grid-template-columns:1fr 92px;grid-template-areas:"n ph" "p ph";column-gap:12px;padding:10px 10px 10px 14px;align-items:center}
+.look-market .ph{grid-area:ph;aspect-ratio:1!important;border-radius:12px;font-size:36px}
+.look-market .pn{grid-area:n;align-self:end;font-size:16px}.look-market .pp{grid-area:p;align-self:start;font-size:14px}
+.look-market .prod .add,.look-market .prod .inc{top:auto;bottom:6px;inset-inline-end:6px}
+.look-market .tabs{margin:0;border-radius:0;height:83px;align-items:flex-start;padding-top:8px;box-shadow:none;border-top:.5px solid var(--sep);background:var(--bg)}
+.look-market .ctabs{background:none;gap:26px;padding:0}
+.look-market .ctabs span{border-radius:0;padding:21px 0 19px;box-shadow:none!important;background:none!important}
+.look-market .ctabs span.on{color:var(--accent-text);box-shadow:inset 0 -3px 0 var(--accent)!important}
+.look-market .ptile{background:var(--bg)}
+/* Poster: big heavy type, each place a full block of its colour with its initials, outlined chips, an inverted tab bar */
+.look-poster .lt{font-size:38px;font-weight:900;letter-spacing:-.035em}
+.look-poster .chead h1,.look-poster .cpage .hero b{font-size:44px!important;font-weight:900!important;letter-spacing:-.04em}
+.look-poster .area{font-size:24px;font-weight:900;letter-spacing:-.03em}
+.look-poster .card{border-radius:8px}.look-poster .ph{border-radius:4px;font-size:40px}
+.look-poster .cover .top .logo{position:absolute;inset:0;width:auto;height:auto;border-radius:0;border:0;box-shadow:none;font-size:64px;font-weight:900;letter-spacing:-.04em}
+.look-poster.iphone .cover .top .logo{font-size:48px}
+.look-poster .cover .top .pin{z-index:1}
+.look-poster .ptile .logo{border-radius:6px}
+.look-poster .chip{background:none;box-shadow:inset 0 0 0 1.5px var(--label);font-weight:700}
+.look-poster .chip.on{background:var(--label);color:var(--canvas);box-shadow:none}
+.look-poster .tabs{background:var(--label);box-shadow:var(--e3)}
+.look-poster .tab{color:var(--label3);filter:invert(0)}.look-poster .tab{color:color-mix(in srgb,var(--canvas) 55%,transparent)}
+.look-poster .tab.on,.look-poster .tab.on svg{color:var(--accent)}
+.look-poster .ctabs{background:none;gap:6px;padding:0}
+.look-poster .ctabs span{border-radius:8px;font-weight:800}.look-poster .ctabs span.on{background:var(--label);color:var(--canvas)}
+.look-poster .cbrand i{border-radius:8px}
+/* Soft: a sand page, the device's rounded font, very round cards with no outline, an icon-only floating dock on the phone */
+.look-soft{--canvas:#F7F1EA;--f:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Arabic","Noto Sans Syriac",sans-serif}
+.look-soft.dark{--canvas:#15110E}
+.look-soft .card{border-radius:26px;box-shadow:var(--e2)}.look-soft .card:hover{box-shadow:var(--e3)}
+.look-soft .ph{border-radius:20px;background:var(--accent-tint)}
+.look-soft .inset{border-radius:24px;box-shadow:var(--e2)}
+.look-soft .cover .top{margin:8px;border-radius:20px}.look-soft .cover .top .logo{border-radius:50%}
+.look-soft .ptile .logo{border-radius:50%}
+.look-soft .chip{background:var(--bg);box-shadow:var(--e1)}.look-soft .chip.on{background:var(--accent)}
+.look-soft .sfield{background:var(--bg);box-shadow:var(--e1)}
+.look-soft .tabs{width:228px;margin:0 auto 24px;height:60px;border-radius:30px;padding:0 8px}
+.look-soft .tab{font-size:0;gap:0;width:auto;color:var(--label2)}
+.look-soft .tab svg{font-size:22px;padding:11px!important;border-radius:50%}
+.look-soft .tab.on svg{background:var(--accent)!important;color:var(--on-accent)}
+.look-soft .ctabs{background:var(--bg);box-shadow:var(--e1)}.look-soft .ctabs span.on{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.look-soft .cdetail{border-radius:30px}
+.look-soft .btn{border-radius:99px}
+/* Photo: the pictures lead. Big covers with the name on a frosted strip, round "story" circles for pinned places, big square dishes */
+.look-photo .ccgrid{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+.look-photo .cover{position:relative}
+.look-photo .cover .top{aspect-ratio:16/10!important}.look-photo.iphone .cover .top{aspect-ratio:16/9!important}
+.look-photo .cover .top .logo{width:84px;height:84px;font-size:28px;border-radius:24px;translate:0 -18px}
+.look-photo .cover .bot{position:absolute;inset:auto 8px 8px;border-radius:12px;background:var(--toolbar);backdrop-filter:blur(20px);box-shadow:var(--e1)}
+.look-photo .ptile{background:none;box-shadow:none;width:76px;padding:4px 0}
+.look-photo .ptile .logo{border-radius:50%;width:62px;height:62px;box-shadow:0 0 0 3px var(--canvas),0 0 0 5px var(--accent)}
+.look-photo .pgrid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))!important}.look-photo.iphone .pgrid{grid-template-columns:1fr 1fr!important}
+.look-photo .prod{padding:0;overflow:hidden;gap:2px}.look-photo .prod .pn{padding:8px 12px 0}.look-photo .prod .pp{padding:0 12px 10px}
+.look-photo .ph{aspect-ratio:1!important;border-radius:0;font-size:64px}
+.look-photo .tabs{margin:0;border-radius:0;height:83px;align-items:flex-start;padding-top:8px;box-shadow:none;border-top:.5px solid var(--sep)}
+/* Menu card: like a printed menu. A serif font, dishes as lines with dots to the price, small round photos, no shadows */
+.look-menu{--canvas:#FBF8F3;--f:ui-serif,"New York",Georgia,"Noto Naskh Arabic","Noto Sans Syriac",serif}.look-menu.dark{--canvas:#12100D}
+.look-menu .card{box-shadow:0 0 0 1px var(--sep);border-radius:6px}.look-menu .card:hover{box-shadow:0 0 0 1px var(--label3)}
+.look-menu .area{font-style:italic;font-weight:600;border-bottom:1px solid var(--sep);margin-bottom:10px}
+.look-menu .pgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;column-gap:32px;row-gap:0}.look-menu.iphone .pgrid{grid-template-columns:1fr!important}
+.look-menu .prod{flex-direction:row;align-items:center;gap:10px;box-shadow:none;background:none;border-radius:0;border-bottom:1px dotted var(--label3);padding:12px 0}
+.look-menu .prod:hover{transform:none;box-shadow:none}
+.look-menu .ph{width:48px;aspect-ratio:1!important;border-radius:50%;font-size:22px;flex:none}
+.look-menu .pn{flex:1;font-size:16px}.look-menu .pp{font-size:15px;color:var(--label);font-weight:600;padding-inline-end:36px}
+.look-menu .prod .add,.look-menu .prod .inc{top:50%;translate:0 -50%;inset-inline-end:0}
+.look-menu .cover .top{aspect-ratio:3/1!important}.look-menu .cover .top .logo{border-radius:50%}
+.look-menu .chip{background:none;border-radius:0;box-shadow:inset 0 -1px var(--sep)}.look-menu .chip.on{background:none;color:var(--accent-text);box-shadow:inset 0 -2px var(--accent)}
+.look-menu .ctabs{background:none}.look-menu .ctabs span.on{background:none;box-shadow:none;color:var(--accent-text);text-decoration:underline 2px;text-underline-offset:6px}
+.look-menu .tabs{margin:0;border-radius:0;height:83px;align-items:flex-start;padding-top:8px;box-shadow:none;border-top:1px solid var(--sep);background:var(--canvas)}
+/* Tiles: small square tiles like apps on a home screen, three across on the phone, the name under each; many places in view at once */
+.look-tiles .ccgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.look-tiles.iphone .ccgrid{grid-template-columns:repeat(3,1fr);gap:10px}
+.look-tiles .cover{background:none;box-shadow:none}.look-tiles .cover:hover{box-shadow:none}
+.look-tiles .cover .top{aspect-ratio:1!important;border-radius:22px;box-shadow:var(--e1)}
+.look-tiles .cover .top .logo{width:58%;height:58%;font-size:20px;border:0;border-radius:24%}
+.look-tiles .cover .top .pin{width:26px;height:26px;font-size:14px;top:6px;inset-inline-end:6px}
+.look-tiles .cover .bot{padding:6px 2px 0;justify-content:center;text-align:center}
+.look-tiles .cover .bot .sub,.look-tiles .cover .bot .badge{display:none}.look-tiles .cover .bot b{font-size:13px}
+.look-tiles .pgrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))!important}.look-tiles.iphone .pgrid{grid-template-columns:repeat(3,1fr)!important;gap:8px}
+.look-tiles .ph{aspect-ratio:1!important;border-radius:16px}.look-tiles.iphone .pn{font-size:13px}
+.look-tiles .tabs{margin:0 14px 24px;height:62px;border-radius:20px}
+/* Mono: black and white only, orange kept for buttons; hairlines instead of shadows, grey blocks instead of colours */
+.look-mono .card,.look-mono .inset{box-shadow:0 0 0 1px var(--sep);border-radius:12px}.look-mono .card:hover{box-shadow:0 0 0 1px var(--label)}
+.look-mono .cover .top{background:var(--fill)!important}.look-mono .logo{background:var(--label)!important;color:var(--canvas)!important}
+.look-mono .chip.on{background:var(--label);color:var(--canvas)}
+.look-mono .ctabs{background:none;box-shadow:0 0 0 1px var(--sep)}.look-mono .ctabs span.on{background:var(--label);color:var(--canvas);box-shadow:none}
+.look-mono .cbrand i{background:var(--label);color:var(--canvas)}
+.look-mono .tabs{box-shadow:0 0 0 1px var(--sep)}.look-mono .tab.on,.look-mono .tab.on svg{color:var(--label)!important}
+.look-mono .badge{background:none!important;box-shadow:inset 0 0 0 1px currentColor}
+/* ===== Fresh (proposal 2026-11-27): a new layout, not only a new skin. The place leads. =====
+   Home: your live order on top, then every place as a plain row, pinned ones first (cards on large screens), and on
+   large screens a "Your orders" column beside them. A place: how you order (table, takeaway, delivery) chosen first, the
+   menu in sections with photos at the end of each line, a section list on the side on large screens, the order beside it. */
+.look-fresh .area{font:700 17px var(--f);padding:16px 2px 8px}
+.fr-lives{display:flex;flex-direction:column;gap:10px}
+.fr-live{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--bg);box-shadow:var(--e2),0 0 0 .5px var(--sep);cursor:pointer;transition:transform .2s,box-shadow .2s}
+.fr-live:hover{transform:translateY(-2px);box-shadow:var(--e3),0 0 0 .5px var(--sep)}
+.fr-live.sel{box-shadow:0 0 0 2px var(--accent),var(--e2)}
+.fr-live b{font:600 15px var(--f)}
+.fr-live .logo{width:44px;height:44px}
+.fr-track{display:flex;gap:4px;margin-top:8px}.fr-track i{flex:1;height:4px;border-radius:2px;background:var(--fill);transition:background .3s}.fr-track i.on{background:var(--accent)}
+.fr-list{display:flex;flex-direction:column}
+.fr-place{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:.5px solid var(--sep);cursor:pointer;transition:transform .2s,box-shadow .2s}
+.fr-place:last-child{border-bottom:0}
+.fr-place b{display:block;font:600 16px var(--f)}
+.fr-place .logo{width:52px;height:52px;font-size:17px;border-radius:14px}
+.fr-off{display:block;font:600 12px var(--f);color:var(--hl);margin-top:2px}
+.ipad .fr-list,.mac .fr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.ipad .fr-place,.mac .fr-place{border:0;padding:14px;border-radius:18px;background:var(--bg);box-shadow:var(--e1),0 0 0 .5px var(--sep)}
+.mac .fr-place:hover,.mac .fr-dish:hover{transform:translateY(-2px);box-shadow:var(--e2),0 0 0 .5px var(--sep)}
+.fr-place:active,.fr-live:active,.fr-dish:active{transform:scale(.97)}
+.fr-cover{display:flex;align-items:center;gap:16px;padding:16px 0 8px}
+.fr-cover .logo{width:64px;height:64px;font-size:22px;border-radius:18px}
+.fr-cover b{display:block;font:800 30px var(--f);letter-spacing:-.025em}
+.fr-how{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.fr-where{font-size:12px}
+.chead:has(+.fr-cover) :is(h1,p){display:none}.chead:has(+.fr-cover){padding-bottom:0}
+.fr-split{display:flex;gap:22px;align-items:flex-start}
+.fr-rail{position:sticky;top:0;width:150px;flex:none;display:flex;flex-direction:column;gap:2px;padding-top:12px}
+.fr-rail span{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;font:600 14px var(--f);color:var(--label2);cursor:pointer;transition:background .2s,color .2s}
+.fr-rail span.on{background:var(--accent-tint);color:var(--accent-text)}
+.fr-h{font:700 17px var(--f);padding:14px 2px 4px}
+.fr-dishes{display:flex;flex-direction:column}
+.fr-dish{display:flex;gap:14px;align-items:center;padding:12px 2px;border-bottom:.5px solid var(--sep);cursor:pointer;transition:transform .2s,box-shadow .2s}
+.fr-dish:last-child{border-bottom:0}
+.fr-dish b{display:block;font:600 16px var(--f)}.fr-dish .sub{display:block;margin:2px 0 6px}.fr-dish .amt{font:600 15px var(--f)}
+.fr-ph{position:relative;width:84px;height:84px;border-radius:16px;display:grid;place-items:center;font-size:40px;flex:none}
+.fr-ph .add,.fr-ph .inc{top:auto;bottom:-6px;inset-inline-end:-6px}
+.fr-ph .inc{position:absolute;min-width:28px;height:28px;border-radius:99px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 13px var(--f);padding:0 8px;box-shadow:var(--e2)}
+.ipad .fr-dishes,.mac .fr-dishes{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.ipad .fr-dish,.mac .fr-dish{border:0;padding:12px 12px 12px 16px;border-radius:18px;background:var(--bg);box-shadow:var(--e1),0 0 0 .5px var(--sep)}
+.look-fresh .row .logo{width:36px;height:36px;font-size:13px;border-radius:10px}
+/* the bell (every look): a count of what waits; its window lists each alert with its own answer buttons */
+.nbt{display:flex;gap:6px}
+/* notifications look like the phone's own (owner, 2026-11-27): each one its own frosted card, stacked from the top (under the
+   status bar on the phone, under the bell on large screens), each sliding down in turn; a tap outside closes them */
+.nveil{place-items:start end;padding:70px 20px 20px;background:rgba(0,0,0,.18);transition:opacity .2s}.ipad .nveil{padding-top:94px}
+.iphone .nveil{display:flex;justify-content:flex-start;align-items:stretch;padding:92px 8px 0}
+.nstack{display:flex;flex-direction:column;gap:8px;width:380px;max-height:100%;overflow:auto;padding:2px}.iphone .nstack{width:auto}
+.ncard{display:flex;gap:11px;padding:12px 14px;border-radius:22px;background:var(--bg);box-shadow:var(--e3),0 0 0 .5px var(--sep)}
+.ncard b{font:600 15px var(--f)}.ncard .sub{display:block;font-size:14px}
+.n-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.n-top .sub{font-size:13px;flex:none}
+.n-ic{width:38px;height:38px;border-radius:10px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;flex:none}
+.n-ic.n-debt{background:var(--hl);color:#fff}
+.n-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.n-acts:empty{display:none}
+/* opening: the stack grows out of the bell (its transform-origin is set to the bell's spot when drawn), then each card
+   settles in turn; closing plays it back into the bell, faster. Only the first draw animates, not each answer. */
+.nveil.open{animation:fade .2s var(--ease)}
+.nveil.open .nstack{animation:fromBell .42s cubic-bezier(.2,.9,.25,1.05) both}
+.nveil.open .ncard{animation:ncard .36s var(--ease) both}
+.nveil.closing{opacity:0}.nveil.closing .nstack{transition:transform .2s var(--ease),opacity .2s;transform:scale(.1);opacity:0}
+@keyframes fromBell{from{opacity:0;transform:scale(.1)}60%{opacity:1}}
+@keyframes ncard{from{opacity:0;transform:translateY(-10px)}}
+@media (prefers-reduced-motion:reduce){.nveil.open .nstack,.nveil.open .ncard{animation:none}.nveil.closing .nstack{transition:none}}
+/* the scan window: the camera fills a square with a frame to aim at; blocked, it turns grey with an × */
+.cam{position:relative;aspect-ratio:1;width:min(100%,300px);flex:none;margin:0 auto;border-radius:18px;background:#1C1C1E;display:grid;place-items:center;overflow:hidden}
+.cam-frame{width:62%;aspect-ratio:1;border-radius:20px;box-shadow:0 0 0 2000px rgba(0,0,0,.35);outline:3px solid #fff;outline-offset:-3px;animation:aim 1.6s ease-in-out infinite alternate}
+@keyframes aim{to{transform:scale(.94)}}
+@media (prefers-reduced-motion:reduce){.cam-frame{animation:none}}
+.cam>span{position:absolute;color:#fff;font-size:34px}.cam.off .cam-frame{outline-color:rgba(255,255,255,.3)}
+.tool.bell{position:relative}.tool.bell em{position:absolute;top:-3px;inset-inline-end:-4px;min-width:17px;height:17px;border-radius:99px;background:var(--accent);color:var(--on-accent);font:700 10px/17px var(--f);font-style:normal;text-align:center;padding:0 4px}
+/* ===== Pass (proposal 2026-11-27): each place a card in its own colour, like a pass in a wallet. Its page takes that colour
+   (the phone's whole top, a band on large screens), the menu is big photos two or more across, orders are receipts.
+   The place's colour is darkened to 68% so white text on it stays readable (4.5:1 even for the orange #FF9500); buttons stay orange. ===== */
+.look-pass .area{font:700 17px var(--f);padding:16px 2px 8px}
+.ps-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.ipad .ps-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mac .ps-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.ps-card,.ps-band{--solid:color-mix(in srgb,var(--pc) 68%,#000);background:var(--solid);color:#fff;border-radius:20px;box-shadow:var(--e2)}
+.ps-card{padding:14px 16px;display:flex;flex-direction:column;gap:14px;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.mac .ps-card:hover{transform:translateY(-2px);box-shadow:var(--e3)}.ps-card:active,.ps-dish:active,.ps-receipt:active{transform:scale(.97)}
+.ps-row{display:flex;align-items:center;gap:12px}
+.ps-card b,.ps-band b{display:block;font:800 19px var(--f);letter-spacing:-.01em}
+.ps-card .ps-row span:not(.logo):not(.pin),.ps-band span:not(.logo):not(.pin),.ps-foot span{font:13px var(--f);opacity:.85}
+.ps-card .logo,.ps-band .logo{background:#fff;width:48px;height:48px;font-size:16px;border-radius:14px}
+.ps-card .pin,.ps-band .pin{color:rgba(255,255,255,.6)}.ps-card .pin.on,.ps-band .pin.on{color:#fff}
+.ps-foot{border-top:1px solid rgba(255,255,255,.22);padding-top:10px}
+.ps-foot .fr-track i{background:rgba(255,255,255,.25)}.ps-foot .fr-track i.on{background:#fff}
+.ps-band{display:flex;align-items:center;gap:16px;padding:16px 18px;margin-top:6px}
+.ps-band b{font-size:26px}.ps-band .logo{width:60px;height:60px;font-size:21px;border-radius:17px}
+.ps-band .mseg,.look-pass .pshell:has(.ps-menu) .ptop .mseg{background:rgba(255,255,255,.18);width:auto}
+.ps-band .mseg span,.look-pass .pshell:has(.ps-menu) .ptop .mseg span{color:#fff}
+.ps-band .mseg span.on,.look-pass .pshell:has(.ps-menu) .ptop .mseg span.on{background:#fff;color:#1D1D1F}
+.chead:has(+.ps-band) :is(h1,p){display:none}.chead:has(+.ps-band){padding-bottom:0}
+.look-pass .pshell:has(.ps-menu) .ptop{background:color-mix(in srgb,var(--pc) 68%,#000);color:#fff;padding-bottom:12px}
+.look-pass .pshell:has(.ps-menu) .ptop :is(.psub,.fr-where,.bk,.tool,.pin){color:rgba(255,255,255,.85)}
+.look-pass .pshell:has(.ps-menu) .ptop .pin.on{color:#fff}
+.look-pass .pshell:has(.ps-menu) .ptop .chip{background:rgba(255,255,255,.18);color:#fff}
+.look-pass .pshell:has(.ps-menu) .ptop .chip.on{background:#fff;color:#1D1D1F}
+.ps-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;padding-top:12px}
+.ipad .ps-menu{grid-template-columns:repeat(3,minmax(0,1fr))}.mac .ps-menu{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.ps-dish{display:flex;flex-direction:column;gap:2px;cursor:pointer;transition:transform .2s}
+.ps-dish b{font:600 15px var(--f);margin-top:6px}.ps-dish .amt{font:14px var(--f);color:var(--label2)}
+.ps-ph{position:relative;aspect-ratio:1;border-radius:18px;display:grid;place-items:center;font-size:54px;box-shadow:var(--e1)}
+.mac .ps-dish:hover .ps-ph{transform:translateY(-2px);box-shadow:var(--e2)}.ps-ph{transition:transform .2s,box-shadow .2s}
+.ps-ph .add,.ps-ph .inc{top:auto;bottom:8px;inset-inline-end:8px}
+.ps-ph .inc{position:absolute;min-width:28px;height:28px;border-radius:99px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 13px var(--f);padding:0 8px;box-shadow:var(--e2)}
+.ps-receipts{display:flex;flex-direction:column;gap:12px;padding-top:8px}
+.ps-receipt{background:var(--bg);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--e1),0 0 0 .5px var(--sep);border-top:5px solid color-mix(in srgb,var(--pc) 68%,#000);cursor:pointer;transition:transform .2s,box-shadow .2s}
+.ps-receipt.sel{box-shadow:0 0 0 2px var(--accent),var(--e2)}
+.ps-receipt b{display:block;font:600 16px var(--f)}.ps-receipt .logo{width:40px;height:40px;font-size:14px;border-radius:11px}
+.ps-sum{display:flex;justify-content:space-between;align-items:baseline;border-top:1px dashed var(--sep);padding-top:8px}
+</style>
+</head>
+<body>
+<div class="pick">
+  <div class="seg"><button onclick="location.href='index.html'">Staff looks</button><button onclick="location.href='studio.html'">Staff studio</button><button class="on" onclick="location.href='customer.html'">Customer looks</button></div>
+  <div class="seg" id="look"><button class="on" data-v="fresh">Fresh (new layout)</button><button data-v="pass">Pass (new layout)</button><button data-v="blanc">Blanc shop</button><button data-v="market">Market (lists)</button><button data-v="poster">Poster (bold)</button><button data-v="soft">Soft (rounded)</button><button data-v="photo">Photo first</button><button data-v="menu">Menu card</button><button data-v="tiles">Tiles</button><button data-v="mono">Mono</button></div>
+  <div class="seg" id="dev"><button data-v="mac">MacBook</button><button data-v="ipad">iPad</button><button class="on" data-v="iphone">iPhone</button></div>
+  <div class="seg" id="mode"><button class="on" data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  <div class="seg" id="dir"><button class="on" data-v="ltr">LTR</button><button data-v="rtl">RTL</button></div>
+  <div class="seg"><button id="reset">Reset data</button></div>
+</div>
+<div class="stage" id="stage"><div class="device iphone" id="device"></div></div>
+<script>
+const P={home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+ bag:'<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+ star:'<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+ pin:'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ help:'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+ back:'<path d="m15 18-6-6 6-6"/>', next:'<path d="m9 18 6-6-6-6"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>',
+ sidebar:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+ trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+ phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+ chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+ wallet:'<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+ globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+ scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
+ bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+ gift:'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'};
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24">${P[n]}</svg>`;
+const f=n=>Math.round(n).toLocaleString('en')+' IQD';
+
+// ---------- sample data (made up) ----------
+const TYPES=['All','Restaurants','Hotels','Clinics','Shops'],TYPEOF={restaurant:1,hotel:2,clinic:3,retailer:4};
+const TNAME={restaurant:'Restaurant',hotel:'Hotel',clinic:'Clinic',retailer:'Shop'};
+const SECS=['All','Grills','Salads','Mezze','Drinks','Desserts'];
+const FOOD=[['🍢','Mixed grill',15000,1],['🍗','Chicken tikka',11000,1],['🥩','Lamb chops',18000,1],['🥙','Shawarma plate',9000,1],
+ ['🥗','Fattoush',5000,2],['🥬','Tabbouleh',4500,2],['🧆','Falafel',4000,3],['🫓','Hummus',3500,3],['🍚','Rice & beans',6000,3],
+ ['🥤','Ayran',1500,4],['🍋','Lemon mint',2500,4],['☕','Turkish coffee',2000,4],['🍮','Kunafa',5500,5],['🍨','Ice cream',3000,5],['🍰','Baklava',4000,5]];
+function seed(){return {
+ places:[['riva','Riva','restaurant','Erbil',0.8,1,1,'#CC4B0B'],['adam','Adam Grill','restaurant','Erbil',2.1,1,0,'#B83A63'],['zagros','Zagros Hotel','hotel','Erbil',3.4,1,0,'#5856D6'],
+  ['kaf','Kaf Café','restaurant','Erbil',1.2,0,0,'#8E8E93'],['shifa','Shifa Clinic','clinic','Duhok',140,1,0,'#34A853'],['nawroz','Nawroz Market','retailer','Sulaymaniyah',180,1,1,'#FF9500']]
+  .map(([slug,n,t,city,km,open,pinned,col])=>({slug,n,t,city,km,open:!!open,pinned:!!pinned,col})),
+ cart:{}, // slug -> {foodIndex: qty}
+ orders:[{id:1041,slug:'riva',kind:'Takeaway',lines:[[1,'Mixed grill',15000],[2,'Ayran',1500]],step:4,time:'Yesterday 20:14'},
+  {id:988,slug:'adam',kind:'At my table',lines:[[2,'Chicken tikka',11000],[1,'Fattoush',5000],[2,'Lemon mint',2500]],step:4,time:'Sat 22 Nov 21:05'},
+  {id:902,slug:'kaf',kind:'At my table',lines:[[2,'Turkish coffee',2000],[1,'Baklava',4000]],step:4,time:'Thu 20 Nov 17:40'},
+  {id:871,slug:'riva',kind:'At my table',lines:[[1,'Lamb chops',18000],[1,'Hummus',3500],[1,'Kunafa',5500]],step:4,time:'Sun 16 Nov 20:30'},
+  {id:640,slug:'adam',kind:'Delivery',lines:[[1,'Shawarma plate',9000]],step:4,time:'Mon 3 Nov 13:10'}],
+ // the bell: what waits for the customer's answer or eye (owner, 2026-11-27): a chat request or message, a gift, a debt to confirm
+ alerts:[{k:'debt',slug:'adam',t:'Adam Grill put 12,000 IQD on your account',s:'Bill #988 · Confirm only if you agreed to pay later',time:'10 min'},
+  {k:'chat',t:'Sara wants to chat',s:'Also at Riva, table 4',time:'25 min'},
+  {k:'gift',t:'Omar sent you a Kunafa',s:'At Riva · It comes to your table',time:'1 h'}]};}
+
+const STEPS=['Sent','Approved','Preparing','Ready','Done'];
+let S,U={look:'fresh',hsel:'riva',v:'iphone',dark:false,rtl:false,page:'home',slug:'riva',last:'',type:0,near:false,q:'',sec:0,kind:0,osel:0,pd:false,modal:null,toast:''};
+const place=s=>S.places.find(p=>p.slug===s);
+const ini=n=>n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+const cart=s=>S.cart[s]||(S.cart[s]={});
+const cartLines=s=>Object.entries(cart(s)).filter(([,q])=>q>0).map(([i,q])=>[q,...FOOD[i].slice(1,3),+i]);
+const cartSum=s=>cartLines(s).reduce((a,[q,,p])=>a+q*p,0),cartQty=s=>cartLines(s).reduce((a,[q])=>a+q,0);
+const seg=(list,on,key)=>`<div class="mseg">${list.map((x,i)=>`<span class="${i===on?'on':''}" data-a="${key}:${i}">${x}</span>`).join('')}</div>`;
+const empty=(i,t,s)=>`<div class="empty"><div class="box"><div class="ic">${ic(i)}</div><b>${t}</b><div class="sub" style="font-size:14px">${s}</div></div></div>`;
+const logo=p=>`<span class="logo" style="background:${p.col}">${ini(p.n)}</span>`;
+const activeOrders=()=>S.orders.filter(o=>o.step<4&&!o.cancelled).length;
+
+// ---------- the pages: add a page = one entry here ----------
+const PAGES={
+ home:{title:'Places',sub:'Order from any place, pinned first',help:{what:'Every place on Fasolya. Your pinned ones come first.',steps:['Search by name or city, or tap Near me.','Tap a place to see its menu.','Tap the star to pin a place.']},
+  render(v){
+   const q=U.q.trim().toLowerCase(),ok=p=>(!U.type||TYPEOF[p.t]===U.type)&&(!q||(p.n+' '+p.city).toLowerCase().includes(q));
+   let L=S.places.filter(ok);if(U.near)L=[...L].sort((a,b)=>a.km-b.km);
+   const search=`<label class="sfield">${ic('search')}<input data-focus="q" placeholder="Search name or city" value="${U.q.replace(/"/g,'&quot;')}"></label>`;
+   const chips=TYPES.map((x,i)=>`<span class="chip ${i===U.type?'on':''}" data-a="type:${i}">${x}</span>`).join('')+`<span class="chip ${U.near?'on':''}" data-a="near">${ic('pin')} Near me</span>`;
+   const pad=v==='iphone'?'0':'0 14px 14px';
+   const top=v==='iphone'?'':`<div class="chips">${chips}</div>`,ptools=v==='iphone'?`<div style="display:flex;flex-direction:column;gap:10px;width:100%">${search}<div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`:'';
+   const none=empty('search','No place found','Try another name or city, or clear the filters.');
+    const cov=p=>`<div class="card cover" data-a="open:${p.slug}"><div class="top" style="background:color-mix(in srgb,${p.col} 22%,var(--bg))">${logo(p)}<span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span></div>
+      <div class="bot"><div class="grow"><b>${p.n}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span></div>${p.open?'<span class="badge b-g">Open</span>':'<span class="badge b-r">Not taking orders</span>'}</div></div>`;
+    const pins=S.places.filter(p=>p.pinned);
+    return {tools:v==='iphone'?'':search,top,ptools,body:`<div style="padding:${pad}">${pins.length&&!q?`<div class="area">Pinned</div><div class="prow">${pins.map(p=>`<div class="card ptile" data-a="open:${p.slug}">${logo(p)}${p.n}</div>`).join('')}</div>`:''}
+     ${L.length?`<div class="area">${U.near?'Nearest first':'All places'}</div><div class="grid ccgrid" style="padding:0">${L.map(cov).join('')}</div>`:none}</div>`};
+  }},
+ place:{nav:'home',get title(){return place(U.slug).n},get sub(){return 'go.fasolya.com/'+U.slug},help:{what:'This place\'s menu. Order from your table, take away, or have it delivered.',steps:['Tap a dish to add it to your order.','Choose at my table, takeaway or delivery.','Tap Place order; the place approves it.']},
+  render(v){
+   const p=place(U.slug);
+   if(p.t!=='restaurant')return {back:'home',body:empty('home',`${TNAME[p.t]} page not designed yet`,`What a customer does at a ${TNAME[p.t].toLowerCase()} (rooms, appointments, a shop) is designed here later.`)};
+   const c=cart(p.slug),L=cartLines(p.slug),n=cartQty(p.slug);
+   const prods=FOOD.map(([e,nm,pr,s],i)=>U.sec&&s!==U.sec?'':`<div class="card prod" data-a="${p.open?'add:'+i:'toast:'+p.n+' is not taking orders right now'}"><div class="ph">${e}</div><div class="pn">${nm}</div><div class="pp amt">${f(pr)}</div>${c[i]?`<span class="inc">${c[i]}</span>`:p.open?'<span class="add">+</span>':''}</div>`).join('');
+   const chips=SECS.map((x,i)=>`<span class="chip ${i===U.sec?'on':''}" data-a="sec:${i}">${x}</span>`).join('');
+   const hero=`<div class="hero">${logo(p)}<div class="grow"><b style="font:700 18px var(--f)">${p.n}</b><div class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</div></div><span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span></div>`;
+   const lines=L.length?L.map(([q,nm,pr,i])=>`<div class="row"><div class="grow">${nm}<div class="sub amt">${f(pr)}</div></div><span class="qbtn" data-a="dec:${i}">−</span><b class="amt" style="min-width:18px;text-align:center">${q}</b><span class="qbtn" data-a="add:${i}">+</span></div>`).join('')
+     :'<div class="empty" style="height:auto;padding:40px 16px"><div class="sub">Tap a dish to add it to your order.</div></div>';
+   const kinds=['At my table','Takeaway','Delivery'];
+   const where=['Table 5 · from the QR code on your table','Pick it up at Riva, about 20 min','To: Home · 60 Meter St, Erbil'][U.kind];
+   return {back:'home',tools:'',top:v==='iphone'?'':hero+(p.open?'':`<div class="banner">${p.n} is not taking orders right now.</div>`)+`<div class="chips">${chips}</div>`,
+    ptools:v==='iphone'?`<div style="width:100%">${(p.open?'':`<div class="banner">Not taking orders right now.</div>`)}<div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`:'',
+    body:`<div class="grid pgrid">${prods}</div>`,
+    detail:`<div class="head"><div class="sub">${p.n}</div><b>Your order</b></div><div class="lines">${lines}
+      ${L.length?`<div class="sec">How</div><div style="padding:0 16px">${seg(kinds,U.kind,'kind')}</div><div class="row" style="border:0"><span class="sub">${where}</span></div>`:''}</div>
+     <div class="tot"><div class="big"><span>Total</span><span class="amt">${f(cartSum(p.slug))}</span></div><div class="sub">You pay at ${['the table','pick up','the door'][U.kind]}. Prices as shown.</div></div>
+     <div class="acts"><button class="btn btn-p" data-a="order" ${n&&p.open?'':'disabled'}>Place order</button></div>`,
+    pbar:n?`<div class="pbar" data-a="pd"><div class="qty" style="background:var(--accent);color:var(--on-accent)">${n}</div><div class="grow"><b class="amt">${f(cartSum(p.slug))}</b><span class="sub">Tap to see your order</span></div><button class="btn btn-p">View</button></div>`:''};
+  }},
+ orders:{title:'Orders',sub:'What you ordered, and where it is now',help:{what:'Your orders and where each one is now.',steps:['Tap an order to follow it.','You get a notification when it is ready.','You can cancel only before the place approves it.']},
+  render(v){
+   if(!S.orders.length)return {body:empty('bag','No orders yet','Your orders appear here as soon as you place one.')};
+   const o=S.orders[U.osel],p=place(o.slug),tot=o.lines.reduce((a,[q,,pr])=>a+q*pr,0);
+   const st=o=>o.cancelled?'<span class="badge b-r">Cancelled</span>':o.step===4?'<span class="badge b-g">Done</span>':o.step===3?'<span class="badge b-g">Ready</span>':o.step===0?'<span class="badge b-o">Waiting</span>':`<span class="badge" style="background:var(--accent-tint);color:var(--accent-text)">${STEPS[o.step]}</span>`;
+   const list=S.orders.map((o,i)=>{const p=place(o.slug);return `<div class="row ${i===U.osel&&v!=='iphone'?'sel':''}" data-a="osel:${i}">${logo(p).replace('logo"','logo" style="width:36px;height:36px;font-size:13px;background:'+p.col+'"')}<div class="grow">${p.n} · #${o.id}<div class="sub">${o.kind} · ${o.time}</div></div>${st(o)}</div>`}).join('');
+   return {body:`<div style="padding:${v==='iphone'?0:'14px'}"><div class="inset">${list}</div></div>`,back:v==='iphone'&&U.pd?'orders':null,
+    detail:`<div class="head"><div class="sub">${p.n} · ${o.kind} · ${o.time}</div><b>Order #${o.id}</b></div><div class="lines">
+     ${o.cancelled?'<div class="banner" style="margin:12px 16px">You cancelled this order.</div>':`<div class="sec">Where it is</div>${STEPS.map((s,i)=>`<div class="step ${i<o.step||o.step===4?'done':i===o.step?'now':''}"><i>${i<o.step||o.step===4?'✓':''}</i><div><b>${s}</b>${i===o.step&&o.step<4?`<div class="sub">${['Waiting for '+p.n+' to approve','Approved, it goes to the kitchen','The kitchen is cooking it','Ready: '+(o.kind==='Delivery'?'on its way':'come and get it')][i]}</div>`:''}</div></div>`).join('')}
+      ${o.step<4?'<button class="btn studio-btn" data-a="next">Studio only: move to the next step</button>':''}`}
+     <div class="sec">What you ordered</div>${o.lines.map(([q,n,pr])=>`<div class="row"><span class="qty">${q}</span><span class="grow">${n}</span><span class="amt">${f(q*pr)}</span></div>`).join('')}</div>
+     <div class="tot"><div class="big"><span>Total</span><span class="amt">${f(tot)}</span></div></div>
+     <div class="acts">${o.step===0&&!o.cancelled?'<button class="btn btn-s" data-a="cancel">Cancel order</button>':`<button class="btn btn-s" data-a="open:${o.slug}">Order again</button>`}</div>`};
+  }},
+ account:{title:'Account',sub:'You, your choices, your data',help:{what:'Your details and choices, on every device you sign in on.',steps:['Choose light, dark or automatic.','Add a phone or an address for delivery.','Delete your account removes your data.']},
+  render(v){
+   const row=(i,t,x,a)=>`<div class="row" data-a="${a||'toast:'+t+': not designed yet'}">${ic(i)}<span class="grow">${t}</span><span class="sub">${x||''}</span><span class="sub">${ic('next','flip')}</span></div>`;
+   const pad=v==='iphone'?'0':'14px';
+   return {body:`<div style="padding:${pad};max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:6px">
+     <div class="inset"><div class="row" style="min-height:72px"><span class="logo" style="background:#C2643A;border-radius:50%">LA</span><div class="grow"><b>Lana Aziz</b><div class="sub">lana@example.com</div></div></div></div>
+     <div class="area">Choices</div><div class="inset"><div class="row">${ic('sun')}<span class="grow">Theme</span>${seg(['Light','Dark','Auto'],U.dark?1:0,'theme')}</div>${row('globe','Language','English')}${row('download','Install app','')}</div>
+     <div class="area">For orders</div><div class="inset">${row('phone','Phone numbers','1')}${row('pin','Addresses','Home')}${row('wallet','Debts to confirm','0')}${row('chat','Chats','')}</div>
+     <div class="area">Your data</div><div class="inset"><div class="row danger" data-a="delacc">${ic('trash')}<span class="grow">Delete my account</span></div><div class="row" data-a="toast:Log out: not designed yet"><span class="grow">Log out</span></div></div></div>`};
+  }}};
+
+// ---------- Fresh (proposal 2026-11-27): the same data drawn with a new layout; the other looks keep PAGES ----------
+const DESC=['Lamb, chicken and kofta, with grilled tomato','Marinated chicken, rice and garlic sauce','Four chops, grilled to order','Chicken shawarma, fries and pickles',
+ 'Greens, toasted bread, sumac','Parsley, bulgur, lemon','Six pieces with tahini','Chickpeas, tahini, olive oil','Rice with white beans in tomato',
+ 'Cold yoghurt drink','Fresh lemon and mint','With cardamom','Warm, with syrup and pistachio','Two scoops','Four pieces, walnut'];
+const isLive=o=>o.step<4&&!o.cancelled;
+const nowText=o=>{const p=place(o.slug);return ['Waiting for '+p.n+' to approve','Approved, it goes to the kitchen','The kitchen is cooking it','Ready: '+(o.kind==='Delivery'?'on its way':'come and get it')][o.step]};
+const track=o=>`<div class="fr-track">${STEPS.map((s,i)=>`<i class="${i<=o.step?'on':''}"></i>`).join('')}</div>`;
+const liveCard=(o,i,act,sel)=>{const p=place(o.slug);return `<div class="fr-live ${sel?'sel':''}" data-a="${act}:${i}">${logo(p)}<div class="grow"><b>${p.n} · ${STEPS[o.step]}</b><div class="sub">${nowText(o)}</div>${track(o)}</div><span class="sub">${ic('next','flip')}</span></div>`};
+// The order card beside the menu (large screens) or behind "View order" (phone); shared by Fresh and Pass.
+const orderBits=p=>{const L=cartLines(p.slug),n=cartQty(p.slug);
+   const kinds=['At my table','Takeaway','Delivery'],where=['Table 5, from the QR code','Pick it up in about 20 min','To Home, 60 Meter St'][U.kind];
+   const lines=L.length?L.map(([q,nm,pr,i])=>`<div class="row"><div class="grow">${nm}<div class="sub amt">${f(pr)}</div></div><span class="qbtn" data-a="dec:${i}">−</span><b class="amt" style="min-width:18px;text-align:center">${q}</b><span class="qbtn" data-a="add:${i}">+</span></div>`).join('')
+     :'<div class="empty" style="height:auto;padding:40px 16px"><div class="sub">Tap a dish to add it to your order.</div></div>';
+   const detail=`<div class="head"><div class="sub">${p.n} · ${kinds[U.kind]}</div><b>Your order</b></div><div class="lines">${lines}</div>
+     <div class="tot"><div class="big"><span>Total</span><span class="amt">${f(cartSum(p.slug))}</span></div><div class="sub">${where}. You pay at ${['the table','pick up','the door'][U.kind]}.</div></div>
+     <div class="acts"><button class="btn btn-p" data-a="order" ${n&&p.open?'':'disabled'}>Place order</button></div>`;
+   const pbar=n?`<div class="pbar" data-a="pd"><div class="qty" style="background:var(--accent);color:var(--on-accent)">${n}</div><div class="grow"><b class="amt">${f(cartSum(p.slug))}</b><span class="sub">${kinds[U.kind]}</span></div><button class="btn btn-p">View order</button></div>`:'';
+   return {kinds,where,detail,pbar}};
+const FRESH={
+ home:{...PAGES.home,render(v){
+   const q=U.q.trim().toLowerCase(),ok=p=>(!U.type||TYPEOF[p.t]===U.type)&&(!q||(p.n+' '+p.city).toLowerCase().includes(q));
+   // pinned places lead the one list (owner, 2026-11-27: a separate row of round logos wasted space); Near me sorts by distance
+   let L=S.places.filter(ok);L=[...L].sort(U.near?(a,b)=>a.km-b.km:(a,b)=>b.pinned-a.pinned);
+   const search=`<label class="sfield">${ic('search')}<input data-focus="q" placeholder="Search name or city" value="${U.q.replace(/"/g,'&quot;')}"></label>`;
+   const chips=TYPES.map((x,i)=>`<span class="chip ${i===U.type?'on':''}" data-a="type:${i}">${x}</span>`).join('')+`<span class="chip ${U.near?'on':''}" data-a="near">${ic('pin')} Near me</span>`;
+   const act=S.orders.map((o,i)=>[o,i]).filter(([o])=>isLive(o));
+   const row=p=>`<div class="fr-place" data-a="open:${p.slug}">${logo(p)}<div class="grow"><b>${p.n}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span>${p.open?'':'<span class="fr-off">Not taking orders now</span>'}</div><span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span></div>`;
+   const list=L.length?`<div class="area">${U.near?'Nearest first':'All places'}</div><div class="fr-list">${L.map(row).join('')}</div>`:empty('search','No place found','Try another name or city, or clear the filters.');
+   const lives=act.length?`<div class="fr-lives">${act.map(([o,i])=>liveCard(o,i,'live')).join('')}</div>`:'';
+   if(v==='iphone')return {ptools:`<div style="display:flex;flex-direction:column;gap:10px;width:100%">${search}<div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`,body:`<div style="padding-top:4px">${lives}${list}</div>`};
+   const done=[...new Set(S.orders.filter(o=>o.step===4).map(o=>o.slug))].map(place);
+   return {tools:search,top:`<div class="chips">${chips}</div>`,body:`<div>${list}</div>`,
+    detail:`<div class="head"><div class="sub">Right now</div><b>Your orders</b></div><div class="lines"><div style="padding:12px">${lives||'<div class="sub">Nothing on its way. An order you place shows here, with where it is.</div>'}</div>
+     ${done.length?`<div class="sec">Order again</div>${done.map(p=>`<div class="row" data-a="open:${p.slug}">${logo(p)}<span class="grow">${p.n}</span><span class="sub">${ic('next','flip')}</span></div>`).join('')}`:''}</div>`};
+  }},
+ place:{nav:'home',get title(){return place(U.slug).n},get sub(){const p=place(U.slug);return `${TNAME[p.t]} · ${p.city} · ${p.km} km`},help:PAGES.place.help,
+  render(v){
+   const p=place(U.slug);if(p.t!=='restaurant')return PAGES.place.render(v);
+   const c=cart(p.slug),L=cartLines(p.slug),n=cartQty(p.slug);
+   const {kinds,where,detail,pbar}=orderBits(p);
+   const dish=i=>{const [e,nm,pr]=FOOD[i];return `<div class="fr-dish" data-a="${p.open?'add:'+i:'toast:'+p.n+' is not taking orders right now'}"><div class="grow"><b>${nm}</b><span class="sub">${DESC[i]}</span><span class="amt">${f(pr)}</span></div>
+     <div class="fr-ph" style="background:color-mix(in srgb,${p.col} 14%,var(--bg))">${e}${c[i]?`<span class="inc">${c[i]}</span>`:p.open?'<span class="add">+</span>':''}</div></div>`};
+   const secs=SECS.slice(1).map((s,k)=>({s,k:k+1,items:FOOD.map((x,i)=>x[3]===k+1?i:-1).filter(i=>i>=0)}));
+   const menu=secs.filter(x=>!U.sec||x.k===U.sec).map(x=>`<div class="fr-h">${x.s}</div><div class="fr-dishes">${x.items.map(dish).join('')}</div>`).join('');
+   const star=`<span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span>`;
+   const closed=p.open?'':`<div class="banner">${p.n} is not taking orders right now.</div>`;
+   if(v==='iphone'){const chips=SECS.map((x,i)=>`<span class="chip ${i===U.sec?'on':''}" data-a="sec:${i}">${x}</span>`).join('');
+    return {back:'home',detail,pbar,body:`<div>${menu}</div>`,ptools:`<div style="width:100%;display:flex;flex-direction:column;gap:8px">${closed}<div style="display:flex;gap:8px;align-items:center"><div class="grow">${seg(kinds,U.kind,'kind')}</div>${star}</div><div class="sub fr-where">${where}</div><div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`}}
+   const rail=SECS.map((x,i)=>`<span class="${i===U.sec?'on':''}" data-a="sec:${i}">${x}<em class="sub">${i?secs[i-1].items.length:FOOD.length}</em></span>`).join('');
+   return {back:'home',tools:'',detail,top:`<div class="fr-cover">${logo(p)}<div class="grow"><b>${p.n}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span></div>${star}<div class="fr-how">${seg(kinds,U.kind,'kind')}<span class="sub fr-where">${where}</span></div></div>${closed}`,
+    body:`<div class="fr-split"><nav class="fr-rail">${rail}</nav><div class="grow">${menu}</div></div>`};
+  }},
+ orders:{...PAGES.orders,render(v){
+   if(!S.orders.some(isLive))U.pd=false;const R=PAGES.orders.render(v);
+   if(S.orders[U.osel]&&!isLive(S.orders[U.osel])){const k=S.orders.findIndex(isLive);if(k>=0){U.osel=k;return FRESH.orders.render(v)}R.detail=null}
+   const all=S.orders.map((o,i)=>[o,i]),act=all.filter(([o])=>isLive(o)),old=all.filter(([o])=>!isLive(o));
+   const row=([o,i])=>{const p=place(o.slug);return `<div class="row ${i===U.osel&&v!=='iphone'?'sel':''}" data-a="osel:${i}">${logo(p)}<div class="grow">${p.n} · #${o.id}<div class="sub">${o.kind} · ${o.time}</div></div>${o.cancelled?'<span class="badge b-r">Cancelled</span>':'<span class="badge b-g">Done</span>'}</div>`};
+   return {...R,body:`<div>${act.length?`<div class="area">On its way</div><div class="fr-lives">${act.map(([o,i])=>liveCard(o,i,'osel',i===U.osel&&v!=='iphone')).join('')}</div>`:''}
+     ${act.length?'':empty('bag','Nothing on its way','Finished orders are in History.')}<div class="sub" style="padding:14px 2px">Finished orders are in <span style="color:var(--accent-text);cursor:pointer" data-a="go:history">History</span>.</div></div>`};
+  }},
+ history:{title:'History',sub:'Places you visited and what you ordered',help:{what:'Every place you ordered from, and what you had each time.',steps:['Tap a place to see your visits there.','Each visit shows what you ordered and paid.','Tap Order again to open its menu.']},
+  render(v){
+   const past=S.orders.filter(o=>!isLive(o)&&!o.cancelled),slugs=[...new Set(past.map(o=>o.slug))];
+   if(!slugs.length)return {body:empty('clock','No visits yet','Places you order from show here, with what you had.')};
+   if(!slugs.includes(U.hsel))U.hsel=slugs[0];
+   const sum=o=>o.lines.reduce((a,[q,,pr])=>a+q*pr,0);
+   const row=sl=>{const p=place(sl),vs=past.filter(o=>o.slug===sl);return `<div class="row ${sl===U.hsel&&v!=='iphone'?'sel':''}" data-a="hsel:${sl}">${logo(p)}<div class="grow">${p.n}<div class="sub">${vs.length} ${vs.length>1?'visits':'visit'} · last ${vs[0].time}</div></div><span class="amt sub">${f(vs.reduce((a,o)=>a+sum(o),0))}</span></div>`};
+   const p=place(U.hsel),vs=past.filter(o=>o.slug===U.hsel);
+   const visit=o=>`<div class="sec">${o.time} · ${o.kind}</div>${o.lines.map(([q,n,pr])=>`<div class="row"><span class="qty">${q}</span><span class="grow">${n}</span><span class="amt">${f(q*pr)}</span></div>`).join('')}<div class="row"><span class="grow sub">#${o.id}</span><b class="amt">${f(sum(o))}</b></div>`;
+   return {body:`<div><div class="area">${slugs.length} places</div><div class="inset">${slugs.map(row).join('')}</div></div>`,
+    detail:`<div class="head"><div class="sub">${TNAME[p.t]} · ${p.city}</div><b>${p.n}</b></div><div class="lines">${vs.map(visit).join('')}</div>
+     <div class="acts"><button class="btn btn-p" data-a="open:${p.slug}">Order again</button></div>`};
+  }},
+ account:PAGES.account};
+// ---------- Pass (proposal 2026-11-27): every place is a card in its own colour, like a pass in a wallet; its page takes that
+// colour, the menu is big photos, orders are receipts. Same data, same order card as Fresh. ----------
+const passTop=p=>`<span class="logo" style="color:${p.col}">${ini(p.n)}</span>`;
+const PASS={
+ home:{...PAGES.home,render(v){
+   const q=U.q.trim().toLowerCase(),ok=p=>(!U.type||TYPEOF[p.t]===U.type)&&(!q||(p.n+' '+p.city).toLowerCase().includes(q));
+   let L=S.places.filter(ok);if(U.near)L=[...L].sort((a,b)=>a.km-b.km);
+   const search=`<label class="sfield">${ic('search')}<input data-focus="q" placeholder="Search name or city" value="${U.q.replace(/"/g,'&quot;')}"></label>`;
+   const chips=TYPES.map((x,i)=>`<span class="chip ${i===U.type?'on':''}" data-a="type:${i}">${x}</span>`).join('')+`<span class="chip ${U.near?'on':''}" data-a="near">${ic('pin')} Near me</span>`;
+   const card=p=>{const oi=S.orders.findIndex(o=>o.slug===p.slug&&isLive(o)),o=S.orders[oi];
+    return `<div class="ps-card" style="--pc:${p.col}" data-a="${o?'live:'+oi:'open:'+p.slug}"><div class="ps-row">${passTop(p)}<div class="grow"><b>${p.n}</b><span>${TNAME[p.t]} · ${p.city} · ${p.km} km</span></div><span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span></div>
+     <div class="ps-foot">${o?`<span>Your order · ${STEPS[o.step]}</span>${track(o)}`:`<span>${p.open?'Open, taking orders':'Not taking orders now'}</span>`}</div></div>`};
+   const pins=L.filter(p=>p.pinned),rest=L.filter(p=>!p.pinned||q);
+   const body=L.length?`${pins.length&&!q?`<div class="area">Pinned</div><div class="ps-grid">${pins.map(card).join('')}</div>`:''}
+     ${rest.length?`<div class="area">${U.near?'Nearest first':pins.length&&!q?'More places':'All places'}</div><div class="ps-grid">${rest.filter(p=>q||!p.pinned).map(card).join('')}</div>`:''}`
+     :empty('search','No place found','Try another name or city, or clear the filters.');
+   if(v==='iphone')return {ptools:`<div style="display:flex;flex-direction:column;gap:10px;width:100%">${search}<div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`,body:`<div>${body}</div>`};
+   return {tools:search,top:`<div class="chips">${chips}</div>`,body:`<div>${body}</div>`};
+  }},
+ place:{nav:'home',get title(){return FRESH.place.title},get sub(){return FRESH.place.sub},help:PAGES.place.help,render(v){
+   const p=place(U.slug);if(p.t!=='restaurant')return PAGES.place.render(v);
+   const c=cart(p.slug),{kinds,where,detail,pbar}=orderBits(p);
+   const shown=FOOD.map((x,i)=>i).filter(i=>!U.sec||FOOD[i][3]===U.sec);
+   const tile=i=>{const [e,nm,pr]=FOOD[i];return `<div class="ps-dish" data-a="${p.open?'add:'+i:'toast:'+p.n+' is not taking orders right now'}"><div class="ps-ph" style="background:color-mix(in srgb,${p.col} 14%,var(--bg))">${e}${c[i]?`<span class="inc">${c[i]}</span>`:p.open?'<span class="add">+</span>':''}</div><b>${nm}</b><span class="amt">${f(pr)}</span></div>`};
+   const chips=SECS.map((x,i)=>`<span class="chip ${i===U.sec?'on':''}" data-a="sec:${i}">${x}</span>`).join('');
+   const star=`<span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span>`;
+   const closed=p.open?'':`<div class="banner">${p.n} is not taking orders right now.</div>`;
+   const menu=`<div class="ps-menu">${shown.map(tile).join('')}</div>`;
+   if(v==='iphone')return {back:'home',detail,pbar,body:`<div>${closed}${menu}</div>`,
+    ptools:`<div style="width:100%;display:flex;flex-direction:column;gap:8px"><div style="display:flex;gap:8px;align-items:center"><div class="grow">${seg(kinds,U.kind,'kind')}</div>${star}</div><div class="fr-where">${where}</div><div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`};
+   return {back:'home',tools:'',detail,top:`<div class="ps-band" style="--pc:${p.col}">${passTop(p)}<div class="grow"><b>${p.n}</b><span>${TNAME[p.t]} · ${p.city} · ${p.km} km · ${where}</span></div>${star}${seg(kinds,U.kind,'kind')}</div>${closed}<div class="chips">${chips}</div>`,body:menu};
+  }},
+ orders:{...PAGES.orders,render(v){
+   const R=PAGES.orders.render(v);if(!S.orders.length)return R;
+   const rc=(o,i)=>{const p=place(o.slug),tot=o.lines.reduce((a,[q,,pr])=>a+q*pr,0);
+    const st=o.cancelled?'<span class="badge b-r">Cancelled</span>':o.step===4?'<span class="badge b-g">Done</span>':`<span class="badge" style="background:var(--accent-tint);color:var(--accent-text)">${STEPS[o.step]}</span>`;
+    return `<div class="ps-receipt ${i===U.osel&&v!=='iphone'?'sel':''}" style="--pc:${p.col}" data-a="osel:${i}"><div class="ps-row">${logo(p)}<div class="grow"><b>${p.n}</b><span class="sub">#${o.id} · ${o.kind} · ${o.time}</span></div>${st}</div>
+     ${isLive(o)?`<div class="sub">${nowText(o)}</div>${track(o)}`:''}<div class="ps-sum"><span class="sub">${o.lines.reduce((a,[q])=>a+q,0)} items</span><b class="amt">${f(tot)}</b></div></div>`};
+   return {...R,body:`<div class="ps-receipts">${S.orders.map(rc).join('')}</div>`};
+  }},
+ account:PAGES.account};
+const pages=()=>U.look==='fresh'?FRESH:U.look==='pass'?PASS:PAGES;
+
+const NAV=[['home','home','Places'],['orders','bag','Orders'],['account','user','Account']];
+// Fresh adds History as a fourth tab (owner, 2026-11-27); the other looks keep three
+const nav=()=>U.look==='fresh'?[NAV[0],NAV[1],['history','clock','History'],NAV[2]]:NAV;
+
+// ---------- drawing ----------
+const dev=document.getElementById('device');
+function draw(){
+ const keep={};dev.querySelectorAll('[data-k]').forEach(e=>keep[e.dataset.k]=e.scrollTop);
+ const foc=document.activeElement?.dataset?.focus,caret=document.activeElement?.selectionStart;
+ const v=U.v,pg=pages()[U.page],R=pg.render(v),enter=U.last!==U.page+U.slug+U.pd?'enter':'';U.last=U.page+U.slug+U.pd;
+ const navOn=pg.nav||U.page,help=`<div class="tool help" data-a="help" title="Help">${ic('help')}</div>`;
+ const scan=`<div class="tool" data-a="scan" title="Scan the table's QR code">${ic('scan')}</div>`;
+ const bell=`<div class="tool bell" data-a="alerts" title="Notifications">${ic('bell')}${S.alerts.length?`<em>${S.alerts.length}</em>`:''}</div>`;
+ dev.className=`device cust look-${U.look} ${v}${U.dark?' dark':''}`;dev.dir=U.rtl?'rtl':'ltr';
+ dev.style.setProperty('--pc',place(U.slug).col); // the open place's colour (Pass look)
+ let h='';
+ if(v==='iphone'){
+  const det=U.pd&&R.detail,back=det?U.page:R.back,title=det?(U.page==='place'?'Your order':U.page==='history'?place(U.hsel).n:'Order #'+S.orders[U.osel].id):U.page==='home'?'Good evening, Lana':pg.title;
+  h=`<div class="island"></div><div class="sbar"><span>9:41</span><span>●●● 100%</span></div><div class="pshell">
+   <div class="ptop"><div class="nb">${back?`<span class="bk flip" data-a="${det?'pdx':'go:'+back}">${ic('back')} ${det?pg.title:PAGES[back].title}</span>`:'<span></span>'}<span class="nbt">${scan}${bell}${help}</span></div>
+    <div class="lt">${title}</div><div class="psub">${det?'':U.page==='home'?'What would you like today?':pg.sub}</div>${!det&&R.ptools?`<div class="ptools">${R.ptools}</div>`:''}</div>
+   <div class="body ${enter} ${det?'detail-in':''}" data-k="pb" style="${det?'padding:0;background:var(--bg);display:flex;flex-direction:column':''}">${det?R.detail:R.body}</div>
+   ${!det&&R.pbar?R.pbar:''}
+   <nav class="tabs">${nav().map(([k,i,t])=>`<div class="tab ${k===navOn?'on':''}" data-a="go:${k}">${ic(i)}${t}</div>`).join('')}</nav></div><div class="home"></div>`;
+ }else{
+  // Large screens: no side menu. A top bar like a shop's website (logo, three tabs, search, you), the page centred below it,
+  // and the order as a floating card beside it. Why: the customer app must not look like the staff app.
+  const greet=U.page==='home';
+  h=`${v==='ipad'?'<div class="sbar"><span>9:41  Fri 27 Nov</span><span>Wi‑Fi  100%</span></div>':''}<div class="cshell">
+   <header class="ctop"><div class="cbrand"><i>F</i><b>Fasolya</b></div>
+    <nav class="ctabs">${nav().map(([k,i,t])=>`<span class="${k===navOn?'on':''}" data-a="go:${k}">${t}${k==='orders'&&activeOrders()?`<em>${activeOrders()}</em>`:''}</span>`).join('')}</nav>
+    <div class="ctools">${R.tools||''}${scan}${bell}${help}<span class="av" data-a="go:account" title="Account">LA</span></div></header>
+   <div class="cmain"><section class="cpage"><div class="chead">${R.back?`<span class="cback flip" data-a="go:${R.back}">${ic('back')} ${PAGES[R.back].title}</span>`:''}
+     <h1>${greet?'Good evening, Lana':pg.title}</h1><p>${greet?'What would you like today? Order from any place on Fasolya.':pg.sub}</p></div>
+    ${R.top||''}<div class="body ${enter}" data-k="b">${R.body}</div></section>
+   ${R.detail?`<aside class="cdetail ${enter}" data-k="d">${R.detail}</aside>`:''}</div></div>`;
+ }
+ if(U.modal)h+=modal();
+ if(U.toast)h+=`<div class="toast">${U.toast}</div>`;
+ dev.innerHTML=`<div class="scr">${h}</div>`;
+ dev.querySelectorAll('[data-k]').forEach(e=>{if(keep[e.dataset.k]&&!enter)e.scrollTop=keep[e.dataset.k]});
+ if(foc){const e=dev.querySelector(`[data-focus="${foc}"]`);if(e){e.focus();e.setSelectionRange(caret,caret)}}
+ document.body.classList.toggle('dk',U.dark);fit();
+ // the notifications grow out of the bell: put the stack's transform-origin exactly on the bell
+ const st=dev.querySelector('.nstack'),bl=dev.querySelector('.tool.bell');
+ if(st&&bl){st.style.animation='none'; // measure the stack at its real size, then let the animation start
+  const a=st.getBoundingClientRect(),b=bl.getBoundingClientRect(),k=a.width/st.offsetWidth;
+  st.style.transformOrigin=`${(b.left+b.width/2-a.left)/k}px ${(b.top+b.height/2-a.top)/k}px`;st.style.animation=''}
+}
+
+// ---------- windows (the shared modal from studio.css) ----------
+function modal(){
+ const m=U.modal,win=(icon,title,where,body,foot,red)=>`<div class="veil" data-a="close"><div class="win">
+  <div class="wh"><span class="wi ${red?'red':''}">${ic(icon)}</span><div class="grow"><b>${title}</b><span class="sub">${where}</span></div><div class="tool" data-a="close" title="Close">${ic('x')}</div></div>
+  <div class="wb">${body}</div>${foot?`<div class="wf">${foot}</div>`:''}</div></div>`;
+ if(m.k==='help'){const hp=pages()[U.page].help;return win('help',`Help — ${pages()[U.page].title}`,'This page',`<div style="font:600 15px var(--f)">${hp.what}</div>
+  <div class="steps">${hp.steps.map((s,i)=>`<div><i>${i+1}</i><span>${s}</span></div>`).join('')}</div>`,'<button class="btn btn-p" data-a="close">Got it</button>')}
+ // notifications look like the phone's own (owner, 2026-11-27): separate cards dropping from the top, no window around them
+ if(m.k==='alerts'){const btn=(i,a,t,p)=>`<button class="btn ${p?'btn-p':'btn-s'}" data-a="${a}:${i}">${t}</button>`;
+  const acts={debt:i=>btn(i,'alno','Deny')+btn(i,'alyes','Confirm',1),chat:i=>btn(i,'alno','Decline')+btn(i,'alyes','Accept',1),gift:i=>btn(i,'alyes','Thank Omar',1)};
+  const card=(a,i)=>`<div class="ncard" style="animation-delay:${120+i*60}ms"><span class="n-ic ${a.k==='debt'?'n-debt':''}">${ic(a.k==='debt'?'wallet':a.k)}</span><div class="grow"><div class="n-top"><b>${a.t}</b><span class="sub">${a.time}</span></div><span class="sub">${a.s}</span><div class="n-acts">${acts[a.k](i)}</div></div></div>`;
+  const first=!m.seen;m.seen=true;
+  return `<div class="veil nveil ${first?'open':''}" data-a="close"><div class="nstack">${S.alerts.length?S.alerts.map(card).join(''):'<div class="ncard"><span class="n-ic">'+ic('bell')+'</span><div class="grow"><b>No new notifications</b><span class="sub">Messages, gifts and debts to confirm show here.</span></div></div>'}</div></div>`}
+ if(m.k==='scan'){const msg={ok:'',blocked:'The camera is blocked. Allow it in your browser\'s settings, then try again.',bad:'This is not a Fasolya table code. Ask the staff for the table\'s QR code.'}[m.st||'ok'];
+  return win('scan','Scan to join a table',pages()[U.page].title,`<div class="cam ${m.st==='blocked'?'off':''}"><div class="cam-frame"></div><span>${m.st==='blocked'?ic('x'):''}</span></div>
+   <div class="sub" style="text-align:center;margin-top:10px">Point at the QR code on your table. You join it as soon as it is read.</div>${msg?`<div class="banner" style="margin:10px 0 0">${msg}</div>`:''}
+   <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px"><button class="btn studio-btn" style="margin:0" data-a="scanok">Studio: read Riva table 5</button><button class="btn studio-btn" style="margin:0" data-a="scanst:bad">Studio: not a table code</button><button class="btn studio-btn" style="margin:0" data-a="scanst:blocked">Studio: camera blocked</button></div>`,
+   '<button class="btn btn-s" data-a="close">Cancel</button>')}
+ if(m.k==='delacc')return win('trash','Delete my account','Account',`<div style="font:600 15px var(--f)">This cannot be undone.</div>
+  <div class="steps"><div><i>1</i><span>Your name, phones, addresses and chats are erased.</span></div><div><i>2</i><span>Places keep the bills they need, without your name.</span></div><div><i>3</i><span>Finish or cancel open orders first.</span></div></div>`,
+  `<button class="btn btn-s" data-a="close">Keep my account</button><button class="btn btn-p" data-a="delok" style="background:var(--red);color:#fff" ${activeOrders()?'disabled':''}>Delete</button>`,1);
+}
+
+// ---------- taps ----------
+let toastT;
+const toast=s=>{U.toast=s;clearTimeout(toastT);toastT=setTimeout(()=>{U.toast='';draw()},2400)};
+dev.addEventListener('input',e=>{if(e.target.dataset.focus==='q'){U.q=e.target.value;draw()}});
+dev.addEventListener('click',e=>{
+ const el=e.target.closest('[data-a]');if(!el)return;
+ if(el.classList.contains('veil')&&e.target.closest('.win,.ncard'))return; // a tap inside the window is not a tap on the veil
+ const [a,x]=el.dataset.a.split(':'),n=+x;
+ switch(a){
+  case 'go':U.page=x;U.pd=false;break;
+  case 'open':U.page='place';U.slug=x;U.sec=0;U.pd=false;break;
+  case 'pin':{e.stopPropagation();const p=place(x);p.pinned=!p.pinned;toast(p.pinned?`${p.n} pinned`:`${p.n} unpinned`);break}
+  case 'type':U.type=n;break;case 'near':U.near=!U.near;break;case 'sec':U.sec=n;break;case 'kind':U.kind=n;break;
+  case 'add':{const c=cart(U.slug);c[n]=(c[n]||0)+1;break}
+  case 'dec':{const c=cart(U.slug);c[n]--;if(!cartQty(U.slug))U.pd=false;break}
+  case 'order':{const p=place(U.slug);S.orders.unshift({id:1042+S.orders.length,slug:p.slug,kind:['At my table','Takeaway','Delivery'][U.kind],lines:cartLines(p.slug).map(([q,n,pr])=>[q,n,pr]),step:0,time:'Today '+new Date().toTimeString().slice(0,5)});
+   S.cart[p.slug]={};U.page='orders';U.osel=0;U.pd=U.v==='iphone';toast(`Order sent to ${p.n}`);break}
+  case 'live':U.page='orders';U.osel=n;U.pd=U.v==='iphone';break;
+  case 'osel':U.osel=n;if(U.v==='iphone')U.pd=true;break;
+  case 'next':{const o=S.orders[U.osel];o.step++;toast(STEPS[o.step]+(o.step===3?' — you would get a notification':''));break}
+  case 'cancel':S.orders[U.osel].cancelled=true;toast('Order cancelled');break;
+  case 'theme':U.dark=n===1;document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='dark')===U.dark));break;
+  case 'delacc':U.modal={k:'delacc'};break;
+  case 'delok':U.modal=null;toast('Account deleted (studio: nothing really deleted)');break;
+  case 'help':U.modal={k:'help'};break;
+  case 'close':if(U.modal?.k==='alerts'){{const nv=dev.querySelector('.nveil');nv?.classList.remove('open');nv?.offsetWidth;nv?.classList.add('closing')}setTimeout(()=>{U.modal=null;draw()},200);return}U.modal=null;break;
+  case 'alerts':U.modal={k:'alerts'};break;
+  case 'scan':U.modal={k:'scan'};break;case 'scanst':U.modal={k:'scan',st:x};break;
+  case 'scanok':U.modal=null;U.page='place';U.slug='riva';U.sec=0;U.kind=0;U.pd=false;toast('You joined table 5 at Riva');break;
+  case 'alyes':case 'alno':{const al=S.alerts.splice(n,1)[0];toast({debt:a==='alyes'?'Debt confirmed':'Debt denied: the place is told',chat:a==='alyes'?'Chat with Sara opened (not designed yet)':'Request declined',gift:'Thank-you sent to Omar'}[al.k]);break}
+  case 'hsel':U.hsel=x;if(U.v==='iphone')U.pd=true;break;
+  case 'pd':U.pd=true;break;case 'pdx':U.pd=false;break;
+  case 'toast':toast(el.dataset.a.slice(6));break;
+ }
+ draw();
+});
+
+// ---------- studio controls ----------
+const stage=document.getElementById('stage');
+function fit(){dev.style.transform='';const w=dev.offsetWidth,h=dev.offsetHeight;
+ const s=Math.min(1,(innerWidth-28)/w,(innerHeight-stage.offsetTop-14)/h);dev.style.transform=`scale(${s})`;stage.style.height=h*s+'px'}
+const pickSeg=(id,fn)=>document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v);localStorage.setItem('customer:'+id,b.dataset.v);draw()});
+pickSeg('look',x=>U.look=x);pickSeg('dev',x=>{U.v=x;U.pd=false});pickSeg('mode',x=>U.dark=x==='dark');pickSeg('dir',x=>U.rtl=x==='rtl');
+document.getElementById('reset').onclick=()=>{S=seed();U.modal=null;U.osel=0;draw()};
+addEventListener('resize',fit);
+S=seed();
+['look','dev','mode','dir'].forEach(id=>{const v=localStorage.getItem('customer:'+id);if(v)document.querySelector(`#${id} [data-v="${v}"]`)?.click()});
+draw();
+</script>
+</body>
+</html>
