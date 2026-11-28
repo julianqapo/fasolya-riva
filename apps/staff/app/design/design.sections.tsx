@@ -1,60 +1,68 @@
-// apps/staff/app/design/design.sections.tsx — the design page's parts, drawn the same way in every layout; each view
-// file arranges them for its screen. Props in, callbacks out; no data access.
+// apps/staff/app/design/design.sections.tsx — the design page's parts, as designed in parked/apple-design/studio.html
+// (owner, 2026-11-27): every kind of part the pages are built from, each in a small card of its own (buttons, switches and
+// choices, chips, statuses, a field, a window, the colours), the same on every device; and the windows "A window" opens.
+// Props in, callbacks out; no data access.
+import type { ReactNode } from "react";
+import { m } from "motion/react";
 import { Receipt, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { Input } from "@fasolya/ui/components/Input";
-import { Tilt } from "@fasolya/ui/components/Tilt";
-import { Panel } from "@fasolya/ui/components/Panel";
-import { StatusPill, type Tone } from "@fasolya/ui/components/StatusPill";
-import { formatMoney, type Language } from "@fasolya/ui/i18n";
+import { StatusPill } from "@fasolya/ui/components/StatusPill";
+import { Switch } from "@fasolya/ui/components/Switch";
+import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import type { DesignState } from "./design.logic.ts";
 import styles from "./design.module.css";
 
 type T = (key: string) => string;
+type P = { t: T; s: DesignState; touch: boolean };
 
-export function Stats({ t, language, columns }: { t: T; language: Language; columns: 1 | 2 | 3 }) {
-  const cls = [styles.stats, columns === 2 && styles.statsTwo, columns === 1 && styles.statsOne].filter(Boolean).join(" ");
+/** One card: its small title, then the parts it shows. */
+function Card({ title, index, children }: { title: string; index: number; children: ReactNode }) {
   return (
-    <div className={cls}>
-      <Tilt className={styles.card}><p className={styles.muted}>{t("open_bills")}</p><p className={`numeric ${styles.big}`}>12</p></Tilt>
-      <Tilt className={styles.card}><p className={styles.muted}>{t("today")}</p><p className={`numeric ${styles.big}`}>{formatMoney(1845000, "IQD", 0, language)}</p></Tilt>
-      <Tilt className={styles.card}><p className={styles.muted}>{t("waiting")}</p><p className={`numeric ${styles.big}`}>04:27</p></Tilt>
-    </div>
+    <m.section className={styles.card} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.035, duration: 0.22 }}>
+      <h2 className={styles.cardTitle}>{title}</h2>
+      <div className={styles.parts}>{children}</div>
+    </m.section>
   );
 }
 
-const LINES = [["grilled_chicken", 2, "done", 30000], ["lemon_mint", 3, "waiting", 9000], ["burger", 1, "out", 12000], ["tea", 1, "new", 1500]] as const;
-const TONE: Record<(typeof LINES)[number][2], Tone> = { done: "secondary", waiting: "highlight", out: "danger", new: "primary" };
+// the colours every page uses: the accent, the green, the highlight, the second text colour and the grey fill
+const SWATCHES = ["--accent-primary", "--accent-secondary", "--accent-highlight", "--text-secondary", "--bg-canvas"];
 
-export function Bill({ t, language }: { t: T; language: Language }) {
+/** Every card, in the studio's order. */
+export function Cards({ t, s, touch }: P) {
   return (
-    <Panel page="design" id="bill" title={t("table_5")} t={t} size={3}>
-      <div className={styles.lines}>
-        {LINES.map(([name, qty, status, price]) => (
-          <div key={name} style={{ display: "contents" }}>
-            <span>{t(name)} <span className={styles.secondary}>× {qty}</span></span>
-            <span><StatusPill tone={TONE[status]} label={t(`status.${status}`)} /></span>
-            <span className="numeric">{formatMoney(price, "IQD", 0, language)}</span>
-          </div>
-        ))}
-      </div>
-      <p className={styles.muted} style={{ marginTop: 14 }}>{t("waiter")}</p>
-    </Panel>
-  );
-}
-
-export function Actions({ t, s, touch }: { t: T; s: DesignState; touch: boolean }) {
-  return (
-    <Panel page="design" id="actions" title={t("actions.title")} t={t}>
-      <div className={styles.row}>
-        <Input className={styles.input} label={t("search")} touch={touch} />
-        <Button variant="primary" touch={touch} data-help="send">{t("send")}</Button>
-        <Button touch={touch} data-help="split">{t("split")}</Button>
-        <Button variant="danger" touch={touch} loading={s.deleting} onClick={s.pretendDelete} data-help="delete">{t("delete")}</Button>
+    <div className={styles.cards}>
+      <Card index={0} title={t("card.buttons")}>
+        <Button variant="primary" touch={touch} data-help="send">{t("button.main")}</Button>
+        <Button touch={touch} data-help="split">{t("button.other")}</Button>
+        <Button variant="danger" touch={touch} loading={s.deleting} onClick={s.pretendDelete} data-help="delete">{t("button.danger")}</Button>
+        <Button variant="primary" touch={touch} disabled data-help="off">{t("button.off")}</Button>
+      </Card>
+      <Card index={1} title={t("card.choices")}>
+        <TileStrip label={t("card.choices")} data-help="choice" tiles={["one", "two", "three"].map((id) => ({ id, label: t(`choice.${id}`) }))}
+          selected={s.choice} onPick={(id) => s.setChoice(String(id))} />
+        <Switch on={s.on} label={t("switch")} hideLabel touch={touch} data-help="switch" onChange={s.setOn} />
+        <Switch on={!s.on} label={t("switch")} hideLabel touch={touch} data-help="switch" onChange={(v) => s.setOn(!v)} />
+      </Card>
+      <Card index={2} title={t("card.chips")}>
+        {["grill", "drinks", "salads", "desserts"].map((id, i) => <span key={id} className={`${styles.chip} ${i === 0 ? styles.chipOn : ""}`}>{t(`chip.${id}`)}</span>)}
+      </Card>
+      <Card index={3} title={t("card.badges")}>
+        <StatusPill tone="secondary" label={t("badge.sent")} /><StatusPill tone="primary" label={t("badge.new")} />
+        <StatusPill tone="danger" label={t("badge.out")} /><StatusPill tone="highlight" label={t("badge.expired")} />
+      </Card>
+      <Card index={4} title={t("card.field")}>
+        <Input className={styles.field} label={t("field.name")} touch={touch} />
+      </Card>
+      <Card index={5} title={t("card.window")}>
         <Button touch={touch} data-help="open-modal" onClick={(e) => s.openModal(e.currentTarget.getBoundingClientRect())}>{t("open_modal")}</Button>
-      </div>
-    </Panel>
+      </Card>
+      <Card index={6} title={t("card.colours")}>
+        {SWATCHES.map((v) => <span key={v} className={styles.swatch} style={{ background: `var(${v})` }} title={v} />)}
+      </Card>
+    </div>
   );
 }
 

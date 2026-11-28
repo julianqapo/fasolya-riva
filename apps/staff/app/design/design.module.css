@@ -1,28 +1,14 @@
-/* apps/staff/app/design/design.module.css — the design page's own layout. Tokens only, logical properties only. */
-.stats { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.statsTwo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.statsOne { grid-template-columns: 1fr; }
-.stack { display: grid; gap: 16px; }
-/* tablet and desktop: the page fills the screen; the bill takes the free height and scrolls inside itself */
-.fill { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
-.fill > * { flex: none; }
-.cols { flex: 1 1 0 !important; min-height: 0; gap: 0; }   /* a PANEL ROW (base.css) */
-.cols > :first-child, .tabletCols > :first-child { --col: 3; }
-.cols > :last-child, .tabletCols > :last-child { --col: 2; }
-.col { min-height: 0; display: flex; flex-direction: column; gap: 0; }
-/* tablet: the bill above the buttons held upright, beside them held sideways */
-.tabletCols { flex: 1 1 0 !important; min-height: 0; display: flex; flex-direction: column; gap: 0; }
-.tabletCols > * { display: contents; }
-@media (orientation: landscape) { .tabletCols { flex-direction: row; }
-  .tabletCols > * { display: flex; } }
-.card { background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 10px; padding: 20px;
-  box-shadow: var(--elev-1); transition: box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
-/* a number card lifts under the pointer: its shadow grows with it (DEPTH AND SHADOWS) */
-@media (hover: hover) { .card:hover { border-color: var(--border-input); box-shadow: var(--elev-3); } }
-.muted { color: var(--text-muted); margin: 0; }
-.big { font-size: 30px; margin: 2px 0 0; }
-.cardTitle { margin: 0 0 12px; font-size: 18px; }
-.lines { display: grid; grid-template-columns: 1fr auto auto; gap: 12px 16px; align-items: center; }
-.secondary { color: var(--text-secondary); }
-.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.input { flex: 1 1 220px; }
+/* apps/staff/app/design/design.module.css — the design page's own layout, as designed in parked/apple-design/studio.html:
+   small white cards on the grey page colour, each holding one kind of part. Tokens only, logical properties only. */
+.body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px; background: var(--bg-canvas); }
+.phoneBody { padding: 8px 16px 10px; }
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; }
+.phoneBody .cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+.card { display: grid; gap: 10px; align-content: start; padding: 14px; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--elev-1); }
+.cardTitle { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-secondary); }
+.parts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.field { width: 100%; }
+/* a filter chip as the pages draw them: grey, the chosen one orange */
+.chip { padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--bg-canvas); color: var(--text-secondary); }
+.chipOn { background: var(--accent-primary); color: var(--on-accent-primary); }
+.swatch { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border-hairline); }
