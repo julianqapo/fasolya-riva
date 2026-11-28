@@ -6,7 +6,7 @@
 // list of cards (the phone and tablet views of a table), and SortPicker the same sort for such a list, which has no headings. The page gives its words through t(); the shared ones are in
 // shared/ui/i18n. tableHelp (shared/ui/help.ts) explains the headings once.
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { formatNumber, type Language } from "../i18n.ts";
 import { tableHelp } from "../help.ts";
@@ -85,6 +85,18 @@ export function Table({ t, language, columns, sort, onSort, paging, children, em
 
 /** The sort of a list of cards (a table on the phone and tablet, which has no headings to tap): the column, and the
  *  arrow that turns the order around, as a heading's arrow does. */
+/** A choice as a small grey chip with its chevron ("Everyone ▾"), as the studio draws a filter in the top bar: the chosen
+ *  word only, as wide as it. Built here beside the sort picker, which looks the same. */
+export function ChipSelect({ label, value, options, onChange, "data-help": help }: { label: string; value: string; options: { value: string; label: string }[];
+  onChange: (value: string) => void; "data-help": string }) {
+  return (
+    <label className={styles.pick}>
+      <select className={styles.select} aria-label={label} data-help={help} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select><Icon icon={ChevronDown} size={13} /></label>
+  );
+}
+
 export function SortPicker({ t, columns, sort, onSort }: { t: T; columns: Column[]; sort: Sort; onSort: (next: Sort) => void }) {
   return (
     <span className={styles.picker}>

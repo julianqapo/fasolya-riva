@@ -1,6 +1,6 @@
-// apps/staff/app/(shared)/logs/logs.help.ts — the help of the Activity log and of every button on it (CLAUDE.md section 7,
+// apps/staff/app/(shared)/logs/logs.help.ts — the help of the Change history and of every button on it (CLAUDE.md section 7,
 // ONLY WHAT MATTERS).
-import { panelHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const logsHelp: PageHelp = {
   page: "logs",
@@ -11,9 +11,10 @@ export const logsHelp: PageHelp = {
   buttons: [
     { id: "log-period", title: "period.label", summary: "help.period.summary", steps: ["help.period.step.1"] },
     { id: "log-row", title: "help.row.title", summary: "help.row.summary", steps: ["help.row.step.1"] },
-    { id: "log-more", title: "older", summary: "help.more.summary", steps: ["help.more.step.1"] },
+    { id: "log-who", title: "filter.who", summary: "help.who.summary", steps: ["help.who.step.1"] },
+    { id: "back", title: "back", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    panelHelp,
+    tableHelp,
     sidebarHelp,
     signOutHelp,
   ],

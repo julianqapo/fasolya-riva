@@ -21,7 +21,7 @@ Built:
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
 - [Staff](staff/(shared)/staff/README.md) — the team beside the chosen person; Can log in and each permission a switch saved at once
 - [Settings](staff/(shared)/settings/README.md) — currencies and rates, closing the business (windows)
-- [Activity log](staff/(shared)/logs/README.md) — who changed what and when; filters by period, person and record; each change field by field
+- [Change history](staff/(shared)/logs/README.md) — who changed what and when, as a sorted table 50 at a time; by period and person; each change field by field
 - [Reports](staff/(shared)/reports/README.md) — sales of a period, money now, month-ends (reads only)
 - [Expenses](staff/(shared)/expenses/README.md) — the expenses as a sorted table, 50 at a time, beside the cash drawer and tips; every change in a window
 - [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry, sorted by any column and loaded 50 at a time; batches with supplier; stock out, correct, delete, made here (windows)

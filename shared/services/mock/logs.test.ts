@@ -21,3 +21,14 @@ test("a changed field gives its old and new values; a plain value is what was sa
   assert.deepEqual(fieldChange({ new_value: "x" }), { old: null, now: "x", changed: true });
   assert.deepEqual(fieldChange(5), { old: null, now: 5, changed: false });
 });
+
+test("the table: one person or everyone, sorted by the column asked, the system last", async () => {
+  const d = mockLogs({ delayMs: 0, now: () => new Date(2026, 10, 27, 12).getTime() });
+  const all = await d.page({ period: "30_days", who: null, sort: "when", descending: true, offset: 0 });
+  assert.equal(all.total, 6);
+  assert.deepEqual(all.rows.map((r) => r.id), [12, 11, 10, 9, 8, 7]);
+  assert.deepEqual((await d.page({ period: "30_days", who: 2, sort: "when", descending: true, offset: 0 })).rows.map((r) => r.id), [12, 11]);
+  const byWho = (await d.page({ period: "30_days", who: null, sort: "who", descending: false, offset: 0 })).rows;
+  assert.equal(byWho[byWho.length - 1]!.who.id, null);
+  assert.equal((await d.page({ period: "30_days", who: null, sort: "when", descending: true, offset: 50 })).rows.length, 0);
+});

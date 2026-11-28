@@ -33,7 +33,7 @@
 --   trg_monthly_business_summary_snapshot_mirror_guard  BEFORE INSERT/UPDATE/DELETE → triggers/fn_mirror_guard.sql (the cloud
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_monthly_business_summary_snapshot_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
--- FUNCTIONS:     rpc/make_monthly_snapshots.sql (internal job)
+-- FUNCTIONS:     rpc/make_monthly_snapshots.sql (internal job); rpc/list_month_ends.sql (reads)
 -- RULES:
 --   CHECK period_month is the 1st of a month.
 --   FK to currency ON DELETE RESTRICT. Why: a currency with past snapshots was used, so it can never

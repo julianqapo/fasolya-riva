@@ -1,4 +1,4 @@
-// apps/staff/app/(shared)/logs/logs.view.shared.ts — the props the three Logs views share.
+// apps/staff/app/(shared)/logs/logs.view.shared.ts — the props the three Change history views share.
 import type { Language } from "@fasolya/ui/i18n";
 import type { LogsState } from "./logs.logic.ts";
 

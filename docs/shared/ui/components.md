@@ -111,7 +111,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   load); the rows come 50 at a time as the person scrolls, and the end says "Loading more…", "All 64 loaded", or why the
   next 50 did not come with Try again (never retried by itself). `sort`, `onSort` and `paging` are required. `PageEnd`
   is the same end for a list of cards, `SortPicker` the same sort for it (a list has no headings), `loadedOf` the "50 of
-  64" for the footer. The database sorts and counts (sql/RULES.md: TABLE READ RULE). Help: `tableHelp`. Why: a sorted,
+  64" for the footer, `ChipSelect` a filter chip in the top bar that looks the same ("Everyone ▾", a `data-help` like a
+  button). The database sorts and counts (sql/RULES.md: TABLE READ RULE). Help: `tableHelp`. Why: a sorted,
   counted table is read at a glance; sorting only the rows loaded would put the wrong row on top.
 - `Modal` — every modal, sheet and confirm dialog (`wide`: up to 760px on a large screen, for a window with a list
   beside its form, such as a payment's choices beside its pad). Its footer's buttons are as wide as their words at the reading end; a page class cannot stretch them; on the phone's sheet they share the width (rule 17). Opening: a point of light at the button that opened it, a line,

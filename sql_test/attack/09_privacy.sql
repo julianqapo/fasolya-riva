@@ -284,6 +284,34 @@ SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_expenses('date', t
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_expenses('date', true, 0)$$, 'NO_PERMISSION', 'N19 a customer reads the expenses');
 SELECT atk.refused(atk.owner(901), format('SELECT public.list_expenses(%s)', a), 'INVALID_VALUE', 'N19 list_expenses(' || a || ')')
   FROM unnest(ARRAY[$$'colour', false, 0$$, $$NULL, false, 0$$, $$'date', NULL, 0$$, $$'date', false, -1$$, $$'date', false, 100001$$, $$'date', false, NULL$$]) a;
+-- N20 list_logs (TABLE READ RULE, 0134): the owner and view_reports read every log row of their business, other staff
+-- only their own actions (LOG READ RULE): the waiter 5001 has no view_reports, 5003 every permission
+SELECT is((atk.val(atk.staff(901, 5001), $$SELECT public.list_logs('30_days', NULL, 'when', true, 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.log WHERE id_business = 901 AND id_staff = 5001
+     AND created_at >= (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 901)) - interval '29 days')
+                       AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 901)),
+  'N20 the waiter reads only their own changes');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_logs('30_days', NULL, 'when', true, 0)$$) -> 'rows') r
+  WHERE (r ->> 'id_staff') IS DISTINCT FROM '5001'), 0::bigint, 'N20 ... and no row of anyone else''s');
+SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.list_logs('30_days', NULL, 'when', true, 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.log WHERE id_business = 901
+     AND created_at >= (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 901)) - interval '29 days')
+                       AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 901)),
+  'N20 allowed: view_reports reads every change of 901, and only 901''s');
+SELECT atk.refused(atk.owner(901), $$SELECT public.list_logs('today', 999999, 'when', true, 0)$$, 'NOT_FOUND', 'N20 a person of another business');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_logs('today', NULL, 'when', true, 0)$$, 'STAFF_INACTIVE', 'N20 a suspended login reads the history');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_logs('today', NULL, 'when', true, 0)$$, 'NO_PERMISSION', 'N20 a customer reads the history');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_logs(%s)', a), 'INVALID_VALUE', 'N20 list_logs(' || a || ')')
+  FROM unnest(ARRAY[$$'year', NULL, 'when', true, 0$$, $$NULL, NULL, 'when', true, 0$$, $$'today', NULL, 'colour', true, 0$$, $$'today', NULL, NULL, true, 0$$,
+    $$'today', NULL, 'when', NULL, 0$$, $$'today', NULL, 'when', true, -1$$, $$'today', NULL, 'when', true, 100001$$]) a;
+-- N21 list_month_ends (TABLE READ RULE, 0135): only the owner and view_reports read the month-ends (FINANCE READ RULE)
+SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.list_month_ends('month', true, 0)$$, 'NO_PERMISSION', 'N21 the waiter reads the month-ends');
+SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.list_month_ends('cash', true, 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.monthly_business_summary_snapshot WHERE id_business = 901), 'N21 allowed: view_reports reads 901''s month-ends, and only 901''s');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_month_ends('month', true, 0)$$, 'STAFF_INACTIVE', 'N21 a suspended login reads the month-ends');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_month_ends('month', true, 0)$$, 'NO_PERMISSION', 'N21 a customer reads the month-ends');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_month_ends(%s)', a), 'INVALID_VALUE', 'N21 list_month_ends(' || a || ')')
+  FROM unnest(ARRAY[$$'colour', true, 0$$, $$NULL, true, 0$$, $$'month', NULL, 0$$, $$'month', true, -1$$, $$'month', true, 100001$$]) a;
 -- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
 -- a money permission, so a new cost column cannot be left open to every staff member
 SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c

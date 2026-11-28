@@ -62,6 +62,22 @@ SELECT test.eq((:'le'::jsonb ->> 'month')::bigint, (SELECT sum(e.amount_in_base_
   AND e.id_reversed_transaction IS NULL AND NOT EXISTS (SELECT 1 FROM public.expenditure r WHERE r.id_business = 1 AND r.id_reversed_transaction = e.id))::bigint,
   'this month leaves the cancelled expense out');
 SELECT test.expect_error($$SELECT public.list_expenses('colour', false, 0)$$, 'INVALID_VALUE');
+-- list_logs: the Change history table, sorted, counted and paged by the database (TABLE READ RULE, 0134); the 55 expenses above are 55 rows
+SELECT public.list_logs('today', NULL, 'when', true, 0) AS lg \gset
+SELECT test.eq((:'lg'::jsonb ->> 'total')::bigint, (SELECT count(*) FROM public.log WHERE id_business = 1 AND created_at >=
+  (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1))) AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1)),
+  'list_logs counts every change of today');
+SELECT test.eq(jsonb_array_length(:'lg'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50 changes');
+SELECT test.eq((SELECT count(DISTINCT r ->> 'id') FROM (SELECT jsonb_array_elements(public.list_logs('today', NULL, 'what', false, 0) -> 'rows') r
+  UNION ALL SELECT jsonb_array_elements(public.list_logs('today', NULL, 'what', false, 50) -> 'rows')) t),
+  least((:'lg'::jsonb ->> 'total')::bigint, 100), 'the two pages never share a change, even where the table ties');
+SELECT test.eq((SELECT (r ->> 'id')::bigint FROM jsonb_array_elements(:'lg'::jsonb -> 'rows') r LIMIT 1),
+  (SELECT max(id) FROM public.log WHERE id_business = 1), 'newest first');
+SELECT test.eq((public.list_logs('30_days', :owner, 'who', false, 0) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.log WHERE id_business = 1 AND id_staff = :owner AND created_at >=
+    (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1)) - interval '29 days') AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1)),
+  'one person: only their changes');
+SELECT test.expect_error($$SELECT public.list_logs('year', NULL, 'when', true, 0)$$, 'INVALID_VALUE');
 
 -- a booking with a 10,000 deposit: it cannot be cancelled while the deposit bill is open
 SELECT (public.create_booking(gen_random_uuid(), NULL, now() + interval '2 days', 2, 'Sara', NULL) ->> 'id')::bigint AS bk \gset

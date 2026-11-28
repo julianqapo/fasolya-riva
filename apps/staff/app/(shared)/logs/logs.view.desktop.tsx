@@ -1,23 +1,24 @@
-// apps/staff/app/(shared)/logs/logs.view.desktop.tsx — Activity log on a large screen: the period switch in the top bar, the changes
-// (with who and what filters) beside the picked one's detail (3 : 2); each part scrolls inside itself and folds. Reads
-// only. Props in, callbacks out; no data access.
+// apps/staff/app/(shared)/logs/logs.view.desktop.tsx — Change history on a large screen, as designed in
+// parked/apple-design/studio.html: the period and Everyone ▾ at the end of the top bar; the changes as the shared Table,
+// 50 at a time, with the legend under them; the change picked in the detail column. Reads only. Props in, callbacks out.
 import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
-import { Panel } from "@fasolya/ui/components/Panel";
 import { staffNav } from "../../../business-types/nav.ts";
 import { logsHelp } from "./logs.help.ts";
-import { Filters, LogDetail, LogList, PeriodStrip } from "./logs.sections.tsx";
+import { Legend, LogDetail, LogTable, PeriodStrip, WhoChip } from "./logs.sections.tsx";
 import type { ViewProps } from "./logs.view.shared.ts";
 import styles from "./logs.module.css";
 
 export function LogsDesktop({ t, language, rtl, s }: ViewProps) {
-  const p = { t, language, s, touch: false };
   return (
     <StaffShell nav={staffNav(t, "/logs/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={logsHelp} t={t} rtl={rtl} />} band={<PeriodStrip t={t} s={s} />}>
-      <div className={styles.split} data-panel-row>
-        <div className={styles.col}><Panel page="logs" id="list" title={t("changes")} t={t}><Filters {...p} /><LogList {...p} /></Panel></div>
-        <div className={styles.col}><Panel page="logs" id="detail" title={t("detail")} t={t}><LogDetail {...p} /></Panel></div>
+      headerActions={<HelpButton help={logsHelp} t={t} rtl={rtl} />} bandEnd band={<span className={styles.tools}><PeriodStrip t={t} s={s} /><WhoChip t={t} s={s} /></span>}>
+      <div className={styles.page}>
+        <section className={styles.main}>
+          <div className={styles.tableArea}><LogTable t={t} language={language} s={s} /></div>
+          <Legend t={t} language={language} s={s} />
+        </section>
+        <LogDetail t={t} language={language} s={s} />
       </div>
     </StaffShell>
   );

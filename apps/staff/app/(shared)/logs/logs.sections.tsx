@@ -1,16 +1,18 @@
-// apps/staff/app/(shared)/logs/logs.sections.tsx — the Activity log's parts, the same in every layout: the period tiles on
-// the top bar, the filters (who, what), the changes newest first ("sara · Added a payment", when), Load older, and
-// one change in detail (each field: was → now). Reads only. Props in, callbacks out; no data access.
+// apps/staff/app/(shared)/logs/logs.sections.tsx — the Change history's parts, as designed in parked/apple-design/studio.html
+// (owner, 2026-11-27); each view arranges them: Today, 7 days or 30 days and Everyone ▾ in the top bar; the changes as the
+// shared Table (large screen: When, Who, What, Which, Change; newest first, 50 at a time, sorted by the heading tapped) or a
+// list (tablet, phone); "50 of 312 changes" under it; the change picked in the detail column (each field: was → now). Reads
+// only. Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { Bot, ChevronsDown, History, Minus, PencilLine, Plus, TriangleAlert, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, History, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Select } from "@fasolya/ui/components/Select";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import { formatDateTime, formatMoney, type Language } from "@fasolya/ui/i18n";
-import { fieldChange, type LogEntry } from "@fasolya/services/logs";
+import { ChipSelect, loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
+import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
+import { fieldChange, type LogEntry, type LogPeriod } from "@fasolya/services/logs";
 import { MONEY_FIELDS, fieldWords, valueText } from "./logs.period.ts";
 import type { LogsState } from "./logs.logic.ts";
 import styles from "./logs.module.css";
@@ -30,93 +32,144 @@ const HIDDEN_FIELD = (k: string) => k === "old_value" || k === "new_value" || k 
 /** Words the database saves (payment, damaged, cash…) shown in the person's language. */
 const VALUES = ["payment", "debt", "debt_payment", "write_off", "debt_write_off", "refund", "tip", "damaged", "consumed", "returned_to_supplier", "sold",
   "purchase", "production", "cash", "card", "transfer", "percent", "on_site", "takeaway", "delivery", "available", "not_available"];
-const ICON = { insert: Plus, update: PencilLine, delete: Minus };
 // shortcut: times in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const when = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { dateStyle: "medium", timeStyle: "short" });
+const when = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone,
+  { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-export const tableName = (t: T, table: string) => (TABLES.includes(table) ? t(`table.${table}`) : fieldWords(table));
+const tableName = (t: T, table: string) => (TABLES.includes(table) ? t(`table.${table}`) : fieldWords(table));
 const who = (t: T, e: LogEntry) => (e.who.id === null ? t("system") : e.who.name || t("owner"));
 /** "Added a payment", "Changed a product price". */
-export const sentence = (t: T, e: LogEntry) => t(`action.${e.action}`, { what: tableName(t, e.table) });
+const sentence = (t: T, e: LogEntry) => t(`action.${e.action}`, { what: tableName(t, e.table) });
+const fieldName = (t: T, k: string) => (FIELDS.includes(k) ? t(`field.${k}`) : fieldWords(k));
 
-export function PeriodStrip({ t, s }: Pick<P, "t" | "s">) {
-  const tiles = (["today", "week", "month", "all"] as const).map((p) => ({ id: p, label: t(`period.${p}`) }));
-  return <TileStrip label={t("period.label")} data-help="log-period" tiles={tiles} selected={s.period} onPick={(id) => s.setPeriod(id as typeof s.period)} />;
-}
-
-/** Who and what, over the list. */
-export function Filters({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  return (
-    <div className={styles.filters}>
-      <Select label={t("filter.who")} touch={touch} value={s.who === null ? "" : String(s.who)}
-        options={[{ value: "", label: t("filter.everyone") }, ...s.people.map((p) => ({ value: String(p.id), label: p.name || t("owner") })),
-          { value: "system", label: t("system") }]}
-        onChange={(e) => s.setWho(e.target.value === "" ? null : e.target.value === "system" ? "system" : Number(e.target.value))} />
-      <Select label={t("filter.what")} touch={touch} value={s.table ?? ""}
-        options={[{ value: "", label: t("filter.everything") }, ...[...new Set([...s.tables, ...(s.table ? [s.table] : [])])].map((x) => ({ value: x, label: tableName(t, x) }))]}
-        onChange={(e) => s.setTable(e.target.value || null)} />
-    </div>
-  );
-}
-
-export function LogList({ t, language, s, touch }: P) {
-  if (s.loadError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
-  if (s.loading) return <div className={styles.list}>{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height={60} radius={16} />)}</div>;
-  if (!s.rows!.length) return <div className={styles.empty}><Icon icon={History} /><p>{t("empty")}</p></div>;
-  return (
-    <div className={styles.list}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        {s.rows!.map((e, i) => (
-          <ListRow key={e.id} index={Math.min(i, 12)}>
-            <button type="button" className={`${styles.row} ${s.picked === e.id ? styles.rowOn : ""}`} data-help="log-row" aria-pressed={s.picked === e.id}
-              onClick={() => s.pick(e.id)}>
-              <span className={`${styles.icon} ${styles[e.action]}`}><Icon icon={ICON[e.action]} size={16} /></span>
-              <span className={styles.text}>
-                <span className={styles.what}>{sentence(t, e)}</span>
-                <span className={styles.meta}><Icon icon={e.who.id === null ? Bot : UserRound} size={13} /><span dir="auto">{who(t, e)}</span> · {when(e.at, language)}</span>
-              </span>
-            </button>
-          </ListRow>
-        ))}
-      </AnimatePresence>
-      {s.more && <Button touch={touch} data-help="log-more" loading={s.loadingMore} onClick={() => void s.loadOlder()}><Icon icon={ChevronsDown} />{t("older")}</Button>}
-    </div>
-  );
-}
-
-/** One change: who, when, and each field (was → now). */
-export function LogDetail({ t, language, s }: Omit<P, "touch">) {
-  const e = s.current;
-  if (!e) return <div className={styles.empty}><Icon icon={History} /><p>{t("pick")}</p></div>;
-  const cur = s.currencies.find((c) => c.id === Number(e.details.id_currency)) ?? s.base;
-  const show = (field: string, v: unknown) => (MONEY_FIELDS.has(field) && typeof v === "number" && cur
-    ? formatMoney(v, cur.code, cur.decimals, language) : typeof v === "string" && VALUES.includes(v) ? t(`value.${v}`) : valueText(v, t("yes"), t("no"), "—"));
-  // a whole old row (old_value: {…}) repeats every column, and an internal row number ("id_invoice: 163") means nothing to
-  // a person: only the fields named on their own are shown, the currency by its code
-  const fields = Object.entries(e.details).filter(([k, v]) => !HIDDEN_FIELD(k) && !(k === "type" && typeof v === "number"))
+/** A change's fields a person reads: a whole old row (old_value: {…}) and internal row numbers are left out; the currency
+ *  shows by its code. */
+function fieldsOf(s: LogsState, e: LogEntry): [string, unknown][] {
+  return Object.entries(e.details).filter(([k, v]) => !HIDDEN_FIELD(k) && !(k === "type" && typeof v === "number"))
     .map(([k, v]): [string, unknown] => (k === "id_currency" ? [k, s.currencies.find((c) => c.id === Number(v))?.code ?? v] : [k, v]));
+}
+/** One value as words: money with its currency, a saved word in the person's language, yes or no. */
+function shown(t: T, language: Language, s: LogsState, e: LogEntry, field: string, v: unknown) {
+  const cur = s.currencies.find((c) => c.id === Number(e.details.id_currency)) ?? s.base;
+  return MONEY_FIELDS.has(field) && typeof v === "number" && cur ? formatMoney(v, cur.code, cur.decimals, language)
+    : typeof v === "string" && VALUES.includes(v) ? t(`value.${v}`) : valueText(v, t("yes"), t("no"), "—");
+}
+/** The Change column: the first field with a value, "14,000 → 15,000 IQD" when it changed, else "Price: 15,000 IQD". */
+function summary(t: T, language: Language, s: LogsState, e: LogEntry) {
+  const fields = fieldsOf(s, e);
+  const f = fields.find(([, v]) => v !== null && v !== "") ?? fields[0];
+  if (!f) return "—";
+  const c = fieldChange(f[1]);
+  return c.changed ? `${shown(t, language, s, e, f[0], c.old)} → ${shown(t, language, s, e, f[0], c.now)}` : `${fieldName(t, f[0])}: ${shown(t, language, s, e, f[0], c.now)}`;
+}
+const which = (language: Language, e: LogEntry) => (e.recordId === null ? "—" : `#${formatNumber(e.recordId, language)}`);
+
+/** Today, 7 days or 30 days, as Apple's segmented switch. */
+export function PeriodStrip({ t, s }: Pick<P, "t" | "s">) {
+  const tiles = (["today", "7_days", "30_days"] as const).map((p) => ({ id: p, label: t(`period.${p}`) }));
+  return <TileStrip label={t("period.label")} data-help="log-period" tiles={tiles} selected={s.period} onPick={(id) => s.setPeriod(id as LogPeriod)} />;
+}
+
+/** Everyone ▾: everyone's changes, or one person's. */
+export function WhoChip({ t, s }: Pick<P, "t" | "s">) {
+  return <ChipSelect label={t("filter.who")} data-help="log-who" value={s.who === null ? "" : String(s.who)} onChange={(v) => s.setWho(v === "" ? null : Number(v))}
+    options={[{ value: "", label: t("filter.everyone") }, ...s.people.map((p) => ({ value: String(p.id), label: p.name || t("owner") }))]} />;
+}
+
+const columns = (t: T): Column[] => [{ id: "when", label: t("col.when"), sortable: true }, { id: "who", label: t("col.who"), sortable: true },
+  { id: "what", label: t("col.what"), sortable: true }, { id: "which", label: t("col.which"), sortable: true }, { id: "change", label: t("col.change") }];
+const empty = (t: T) => <div className={styles.empty}><Icon icon={History} /><p>{t("empty")}</p></div>;
+function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+  return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
+    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+}
+
+/** The large screen: the changes in the shared Table, as designed. */
+export function LogTable({ t, language, s }: Omit<P, "touch">) {
+  if (s.loadError) return <Failed t={t} s={s} touch={false} />;
   return (
-    <div className={styles.detail}>
-      <div className={styles.head}>
-        <span className={`${styles.icon} ${styles[e.action]}`}><Icon icon={ICON[e.action]} size={18} /></span>
-        <span className={styles.text}>
-          <span className={styles.big}>{sentence(t, e)}</span>
-          <span className={styles.meta}><span dir="auto">{who(t, e)}</span> · {when(e.at, language)}</span>
-        </span>
+    <Table t={t} language={language} columns={columns(t)} sort={s.sort} onSort={s.setSort} paging={s.paging}
+      empty={!s.loading && s.rows.length === 0 && empty(t)}>
+      {s.loading && [0, 1, 2].map((i) => <tr key={i}><td colSpan={5}><Skeleton height={20} radius={6} /></td></tr>)}
+      {s.rows.map((e) => (
+        <tr key={e.id} data-help="log-row" aria-selected={s.current?.id === e.id} tabIndex={0} onClick={() => s.pick(e.id)}
+          onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); s.pick(e.id); } }}>
+          <td className={`numeric ${styles.subCell}`}>{when(e.at, language)}</td>
+          <td><b className={styles.cellName} dir="auto">{who(t, e)}</b></td>
+          <td>{sentence(t, e)}</td>
+          <td className="numeric">{which(language, e)}</td>
+          <td className={styles.change}>{isolate(summary(t, language, s, e))}</td>
+        </tr>
+      ))}
+    </Table>
+  );
+}
+
+/** The tablet and the phone: the same changes as one rounded list, its sort and "50 of 312" above it. */
+export function LogList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
+  if (s.loadError) return <Failed t={t} s={s} touch />;
+  const Next = rtl ? ChevronLeft : ChevronRight;
+  return (
+    <>
+      <div className={styles.listHead}>
+        <SortPicker t={t} columns={columns(t)} sort={s.sort} onSort={s.setSort} />
+        {s.paging.total > 0 && <span className={styles.listCount}>{loadedOf(t, language, s.paging)}</span>}
       </div>
-      {fields.length === 0 && <p className={styles.hint}>{t("no_details")}</p>}
-      <dl className={styles.fields}>
+      <div className={styles.inset}>
+        {s.loading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
+        {!s.loading && s.rows.length === 0 && empty(t)}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {s.rows.map((e, i) => (
+            <ListRow key={e.id} index={Math.min(i, 12)}>
+              <button type="button" className={`${styles.insetRow} ${chosen && s.current?.id === e.id ? styles.sel : ""}`} data-help="log-row"
+                aria-pressed={chosen ? s.current?.id === e.id : undefined} onClick={() => s.pick(e.id)}>
+                <span className={styles.rowText}><span>{sentence(t, e)} <span className="numeric">{which(language, e)}</span></span>
+                  <span className={styles.subCell}><span dir="auto">{who(t, e)}</span> · {when(e.at, language)}</span></span>
+                <span className={styles.chev}><Icon icon={Next} size={16} /></span>
+              </button>
+            </ListRow>
+          ))}
+        </AnimatePresence>
+      </div>
+      <PageEnd t={t} language={language} paging={s.paging} />
+    </>
+  );
+}
+
+/** Under the table: how many are loaded of how many. */
+export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
+  return <div className={styles.legend}><span>{t("legend", { n: loadedOf(t, language, s.paging) })}</span></div>;
+}
+
+/** The change picked, in the detail column (on the phone, its own screen with Back): when and who, what it was, and each
+ *  field (was → now). */
+export function LogDetail({ t, language, s, back }: Omit<P, "touch"> & { back?: { rtl: boolean } }) {
+  const e = s.current;
+  if (!e) return <aside className={styles.detail}>{!s.loading && <div className={styles.empty}><Icon icon={History} /><p>{t("pick")}</p></div>}</aside>;
+  const fields = fieldsOf(s, e);
+  return (
+    <aside className={styles.detail}>
+      <div className={styles.head}>
+        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
+          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        <span className={styles.headSub}>{when(e.at, language)} · <span dir="auto">{who(t, e)}</span></span>
+        <b className={styles.headTitle}>{sentence(t, e)} <span className="numeric">{which(language, e)}</span></b>
+      </div>
+      <div className={styles.lines}>
+        <div className={styles.sec}>{t(`kind.${e.action}`)}</div>
+        {fields.length === 0 && <div className={styles.line}><span className={styles.subCell}>{t("no_details")}</span></div>}
         {fields.map(([k, v]) => {
           const c = fieldChange(v);
           return (
-            <div key={k} className={styles.field}>
-              <dt>{FIELDS.includes(k) ? t(`field.${k}`) : fieldWords(k)}</dt>
-              <dd>{c.changed ? <><span className={styles.old}>{show(k, c.old)}</span> → <strong>{show(k, c.now)}</strong></> : <strong>{show(k, c.now)}</strong>}</dd>
+            <div key={k} className={styles.line}>
+              <span className={styles.key}>{fieldName(t, k)}</span>
+              <span className={styles.value}>{c.changed
+                ? <><span className={styles.old}>{shown(t, language, s, e, k, c.old)}</span> → <b>{shown(t, language, s, e, k, c.now)}</b></>
+                : <b>{shown(t, language, s, e, k, c.now)}</b>}</span>
             </div>
           );
         })}
-      </dl>
-    </div>
+      </div>
+    </aside>
   );
 }

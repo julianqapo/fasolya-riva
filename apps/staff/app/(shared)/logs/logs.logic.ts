@@ -1,65 +1,72 @@
-// apps/staff/app/(shared)/logs/logs.logic.ts — the Activity log's state: the period (today, 7 days, 30 days, all), the
-// person and the kind of record filtered on, the changes loaded a page of 60 at a time (Load older), and the one picked.
-// Reads only, through useServices(): the database shows each login only the rows the LOG READ RULE allows. No JSX.
+// apps/staff/app/(shared)/logs/logs.logic.ts — the Change history's state, as designed in parked/apple-design/studio.html:
+// the period (today, 7 days, 30 days) and the person (everyone or one), the changes as a table loaded 50 at a time and sorted
+// by the column tapped, newest first at the start (the database does it: list_logs, TABLE READ RULE), and the change picked
+// (the first until one is tapped). Reads only, through useServices(): the database shows each login only the rows the LOG
+// READ RULE allows. No JSX.
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { Currency } from "@fasolya/services/bills";
-import type { LogEntry, LogPerson } from "@fasolya/services/logs";
-import { useStored } from "@fasolya/ui/stored";
-import { periodStart, type Period } from "./logs.period.ts";
+import type { LogPage, LogPeriod, LogPerson, LogSort } from "@fasolya/services/logs";
+import type { Sort } from "@fasolya/ui/components/Table";
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
+const KNOWN = ["NO_PERMISSION", "NOT_FOUND", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-const PAGE = 60;
-export type { Period };
-
-export function useLogs() {
+export function useLogs(t: T) {
   const { db } = useServices();
-  const [period, setPeriod] = useState<Period>("today");
-  const [who, setWho] = useState<number | "system" | null>(null);
-  const [table, setTable] = useState<string | null>(null);
-  const [rows, setRows] = useState<LogEntry[] | null>(null);
-  const [more, setMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [period, setPeriod] = useState<LogPeriod>("today");
+  const [who, setWho] = useState<number | null>(null);
+  const [sort, setSort] = useState<Sort>({ by: "when", descending: true });   // newest first, its arrow from the first load
+  const [page, setPage] = useState<LogPage | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const asked = useRef(0);
   const [people, setPeople] = useState<LogPerson[]>([]);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
-  const [, setDetailPart] = useStored("fasolya:panel:logs/detail", "open");
 
-  const query = useCallback((before: number | null) => ({ from: periodStart(period), who, table, before, limit: PAGE }), [period, who, table]);
+  const ask = useCallback((offset: number) => withTimeout(db.logs.page({ period, who, sort: sort.by as LogSort, descending: sort.descending, offset })),
+    [db, period, who, sort]);
+  // a new period, person or sort starts again from the top
   const load = useCallback(async () => {
-    setLoadError(null); setRows(null); setPicked(null);
-    try { const r = await withTimeout(db.logs.list(query(null))); setRows(r); setMore(r.length === PAGE); }
-    catch (e) { setLoadError(errorKey(errorCode(e))); }
-  }, [db, query]);
+    const n = ++asked.current;
+    setLoadError(null); setMoreError(null); setPage(null); setPicked(null);
+    try { const p = await ask(0); if (n === asked.current) setPage(p); }
+    catch (e) { if (n === asked.current) setLoadError(errorKey(errorCode(e))); }
+  }, [ask]);
   useEffect(() => { void load(); }, [load]);
-  // the names for the filter and the currencies for amounts; a login that may not read them still sees the history
+  const more = useCallback(async () => {
+    if (!page || loadingMore || page.rows.length >= page.total) return;
+    const n = asked.current;
+    setLoadingMore(true); setMoreError(null);
+    try {
+      const next = await ask(page.rows.length);
+      if (n !== asked.current) return;
+      setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows.filter((r) => !p.rows.some((x) => x.id === r.id))] });
+    } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
+    finally { setLoadingMore(false); }
+  }, [page, loadingMore, ask]);
+  // the names for the person chip and the currencies for amounts; a login that may not read them still sees the history
   useEffect(() => {
     void withTimeout(db.logs.people()).then(setPeople).catch(() => setPeople([]));
     void withTimeout(db.customers.currencies()).then(setCurrencies).catch(() => setCurrencies([]));
   }, [db]);
 
-  const loadOlder = useCallback(async () => {
-    if (!rows?.length) return;
-    setLoadingMore(true);
-    try { const r = await withTimeout(db.logs.list(query(rows[rows.length - 1].id))); setRows([...rows, ...r]); setMore(r.length === PAGE); }
-    catch (e) { setLoadError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
-  }, [db, rows, query]);
-
-  const tables = useMemo(() => [...new Set((rows ?? []).map((r) => r.table))].sort(), [rows]);
-  const current = rows?.find((r) => r.id === picked) ?? null;
+  const rows = useMemo(() => page?.rows ?? [], [page]);
+  const current = rows.find((r) => r.id === picked) ?? rows[0] ?? null;
   const base = currencies.find((c) => c.isBase) ?? null;
 
   return {
-    period, setPeriod, who, setWho, table, setTable, tables, people, currencies, base,
-    rows, loading: rows === null && loadError === null, loadError, retry: () => void load(), more, loadingMore, loadOlder,
-    picked, pick: (id: number) => { setPicked(id); setDetailPart("open"); }, close: () => setPicked(null), current,
+    period, setPeriod, who, setWho, people, currencies, base,
+    rows, loading: page === null && loadError === null, loadError, retry: () => void load(),
+    sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
+    picked, pick: (id: number | null) => setPicked(id), current,
   };
 }
 export type LogsState = ReturnType<typeof useLogs>;

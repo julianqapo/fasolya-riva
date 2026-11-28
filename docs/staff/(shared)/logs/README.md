@@ -1,21 +1,28 @@
-# Activity log (`apps/staff/app/(shared)/logs/`)
+# Change history (`apps/staff/app/(shared)/logs/`)
 
 What it is for: who changed what, and when: every change the database functions save (the log table). Reads only:
-nobody can edit or delete this history.
+nobody can edit or delete this history. (Named "Activity log" until 2026-11-27; the studio's design calls it Change
+history.)
 
 - Who sees what: the database decides (LOG READ RULE): the owner and staff with `view_reports` see every change; other
   staff see only their own.
-- Data: `shared/services/logs.ts` (`list`, `people`): reads `log` with who made each row (`staff`), newest first, 60 at a
-  time; `customers.currencies` for amounts.
+- Data: `shared/services/logs.ts` (`page`: list_logs; `people`): the log rows with who made each, sorted, counted and
+  paged by the database (TABLE READ RULE); `customers.currencies` for amounts.
 
 ## What staff see and do
-- **Header band:** Today, 7 days, 30 days, All.
-- **Changes:** filters by who (everyone, a person, the system) and by what (the kinds of record in view); each change as
-  "Added a bill payment", who and when. **Load older** for the next 60.
-- **What changed:** the picked change, field by field: a value saved, or was → now (crossed out → bold). Amounts in their
-  currency, the currency by its code, the database's words in the person's language (payment, damaged, cash…). Internal
-  row numbers and whole old rows are left out: they mean nothing to a person.
+As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
+- **Top bar:** Today, 7 days, 30 days (from midnight where the business is), and **Everyone ▾** (everyone's changes, the
+  nightly check's included, or one person's).
+- **Changes:** the shared Table (large screen: When, Who, What, Which, Change), newest first with its arrow from the first
+  load; a tap on a heading sorts every change of the period by it in the database, 50 load at a time. Change shows the
+  first field with a value ("14,000 → 15,000 IQD", or "Name: Kebab"). Under it: "50 of 312 changes". Why: the page used
+  to load 60 at a time with Load older, so a sort or a count saw only what was loaded.
+- **The change picked** (the detail column; the first until one is tapped): when and who, "Changed a price #12", then
+  field by field: a value saved, or was → now (crossed out → bold). Amounts in their currency, the currency by its code,
+  the database's words in the person's language. Internal row numbers and whole old rows are left out.
+- The record-kind filter is gone: the studio's design has none, and the table sorts by What.
 
 ## Each device
-Large screen and tablet: the changes beside what changed (3 : 2). Phone: the changes fill the screen; a tapped one opens
-as a sheet.
+Large screen: the table beside the change picked (340px column). Tablet: the changes as one list with its sort picker
+beside it. Phone: the list, then the change with Back, each sliding in. Measured with no page scroll at 390×844, 820×1180
+and 1180×820.

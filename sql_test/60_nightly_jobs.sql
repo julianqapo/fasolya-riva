@@ -58,3 +58,24 @@ SELECT test.eq((SELECT last_day FROM public.daily_job_run WHERE id_business = 2)
 SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE error_source = 'cron_job'), :logs::bigint, 'and nothing is logged for it');
 UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 2;
 \endif
+
+-- list_month_ends: the Reports month-end table, sorted, counted and paged by the database (TABLE READ RULE, 0135); 55 made-up
+-- finished months in the base currency, written as the database owner with triggers off (as the job would have made them)
+SET session_replication_role = replica;
+INSERT INTO public.monthly_business_summary_snapshot (id_business, id_currency, period_month, balance, debt, customer_debt, tips)
+SELECT 1, (SELECT id FROM public.currency WHERE id_business = 1 AND is_base), (date '2020-01-01' + make_interval(months => i))::date, 1000 * i, 7, 0, i % 3
+  FROM generate_series(0, 54) i;
+SET session_replication_role = origin;
+SELECT id AS owner1 FROM public.staff WHERE id_business = 1 AND is_admin \gset
+SELECT test.login(1, :owner1);
+SET ROLE authenticated;
+SELECT public.list_month_ends('month', true, 0) AS me \gset
+SELECT test.eq((:'me'::jsonb ->> 'total')::bigint, (SELECT count(*) FROM public.monthly_business_summary_snapshot WHERE id_business = 1), 'list_month_ends counts every month-end');
+SELECT test.eq(jsonb_array_length(:'me'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50 month-ends');
+SELECT test.eq((:'me'::jsonb -> 'rows' -> 0 ->> 'period_month'), '2024-07-01', 'the newest month first');
+SELECT test.eq((SELECT count(DISTINCT (r ->> 'period_month') || (r ->> 'id_currency')) FROM (SELECT jsonb_array_elements(public.list_month_ends('debt', false, 0) -> 'rows') r
+  UNION ALL SELECT jsonb_array_elements(public.list_month_ends('debt', false, 50) -> 'rows')) t), (:'me'::jsonb ->> 'total')::bigint,
+  'the two pages hold every month-end once, even where what was owed ties');
+SELECT test.eq((public.list_month_ends('cash', true, 0) -> 'rows' -> 0 ->> 'balance')::bigint, 54000::bigint, 'sorted by cash, largest first');
+SELECT test.expect_error($$SELECT public.list_month_ends('colour', true, 0)$$, 'INVALID_VALUE');
+RESET ROLE;
