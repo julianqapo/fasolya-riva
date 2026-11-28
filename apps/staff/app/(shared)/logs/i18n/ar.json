@@ -117,5 +117,10 @@
   "help.who.step.1": "النظام هو الفحص الليلي.",
   "help.back.summary": "يعود إلى القائمة على الهاتف.",
   "help.back.step.1": "يبقى مكانك في القائمة.",
-  "help.period.step.1": "7 و30 يوماً تشمل اليوم."
+  "help.period.step.1": "7 و30 يوماً تشمل اليوم.",
+  "table.product_img": "صورة منتج",
+  "table.shortcut_order": "ملاحظة محفوظة",
+  "table.menu_printer": "طابعة قسم",
+  "table.business_sync": "إعداد المزامنة",
+  "table.business_email_change": "بريد العمل"
 }

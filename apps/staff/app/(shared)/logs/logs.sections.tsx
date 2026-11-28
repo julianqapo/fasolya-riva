@@ -24,11 +24,13 @@ export type P = { t: T; language: Language; s: LogsState; touch: boolean };
 const TABLES = ["reservation", "reservation_order", "reservation_transaction", "reservation_discount", "place", "menu", "product", "product_price",
   "product_prep", "product_finish", "product_finish_movement", "supplier", "invoice", "invoice_transaction", "invoice_discount", "expenditure",
   "expenditure_type", "add_take_money", "business_customer", "staff", "access_permission", "currency", "exchange_rate", "business", "booking",
-  "business_summary", "order_status", "customer_order_tracking"];
+  "business_summary", "order_status", "customer_order_tracking", "product_img", "shortcut_order", "menu_printer", "business_sync",
+  "business_email_change"];
 const FIELDS = ["amount", "price", "total", "total_cost", "quantity", "note", "type", "method", "name", "username", "is_active", "is_deleted", "status",
   "permission", "rate", "code", "balance", "id_currency", "id_product", "id_invoice", "reason"];
-/** Internal row numbers and whole rows are left out of a change's detail (the currency is shown by its code). */
-const HIDDEN_FIELD = (k: string) => k === "old_value" || k === "new_value" || k === "reversed_by" || (k.startsWith("id_") && k !== "id_currency");
+/** Internal row numbers, whole rows and file paths are left out of a change's detail (the currency is shown by its code). */
+const HIDDEN_FIELD = (k: string) => k === "old_value" || k === "new_value" || k === "reversed_by" || k === "cloud_path" || k === "local_path"
+  || (k.startsWith("id_") && k !== "id_currency");
 /** Words the database saves (payment, damaged, cash…) shown in the person's language. */
 const VALUES = ["payment", "debt", "debt_payment", "write_off", "debt_write_off", "refund", "tip", "damaged", "consumed", "returned_to_supplier", "sold",
   "purchase", "production", "cash", "card", "transfer", "percent", "on_site", "takeaway", "delivery", "available", "not_available"];

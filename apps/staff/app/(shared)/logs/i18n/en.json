@@ -117,5 +117,10 @@
   "help.who.step.1": "The system is the nightly check.",
   "help.back.summary": "Goes back to the list on the phone.",
   "help.back.step.1": "Your place in the list is kept.",
-  "help.period.step.1": "7 and 30 days include today."
+  "help.period.step.1": "7 and 30 days include today.",
+  "table.product_img": "a product photo",
+  "table.shortcut_order": "a saved note",
+  "table.menu_printer": "a section's printer",
+  "table.business_sync": "the sync setting",
+  "table.business_email_change": "the business email"
 }

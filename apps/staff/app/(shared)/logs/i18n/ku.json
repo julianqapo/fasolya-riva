@@ -117,5 +117,10 @@
   "help.who.step.1": "سیستەم پشکنینی شەوانەیە.",
   "help.back.summary": "دەگەڕێتەوە بۆ لیستەکە لە مۆبایل.",
   "help.back.step.1": "شوێنەکەت لە لیستەکەدا دەمێنێتەوە.",
-  "help.period.step.1": "7 و 30 ڕۆژ ئەمڕۆش دەگرنەوە."
+  "help.period.step.1": "7 و 30 ڕۆژ ئەمڕۆش دەگرنەوە.",
+  "table.product_img": "وێنەی بەرهەم",
+  "table.shortcut_order": "تێبینییەکی پاشەکەوتکراو",
+  "table.menu_printer": "چاپکەری بەشێک",
+  "table.business_sync": "ڕێکخستنی هاوکاتکردن",
+  "table.business_email_change": "ئیمەیڵی کارەکە"
 }
