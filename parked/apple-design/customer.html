@@ -272,7 +272,7 @@
 .tb-stline{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.tb-stline i{width:7px;height:7px;border-radius:50%;flex:none}
 .dot-g{background:var(--green,#34C759)}.dot-o{background:var(--accent)}.dot-x{background:var(--label3)}
 .rbtn{width:34px;height:34px;border-radius:50%;border:0;background:var(--fill);color:var(--label2);display:grid;place-items:center;cursor:pointer;transition:transform .15s}
-.rbtn.yes{background:var(--accent);color:var(--on-accent)}.rbtn:active{transform:scale(.92)}.iphone .rbtn{width:40px;height:40px}.tb-person.off{opacity:.55}
+.rbtn.yes{background:var(--accent);color:var(--on-accent)}.rbtn:active{transform:scale(.92)}.iphone .rbtn{width:40px;height:40px}.tb-person.tb-off{opacity:.55}
 .tb-st{font-weight:600}.tb-st.b-g{color:var(--green-t,#248A3D)}.tb-st.b-o{color:var(--accent-text)}
 .tb-note{padding:8px 2px 0;font-size:12px}
 .tb-chead{display:flex;align-items:center;gap:10px}.tb-chead b{font-size:17px!important}
@@ -321,7 +321,7 @@
 .cam-frame{width:62%;aspect-ratio:1;border-radius:20px;box-shadow:0 0 0 2000px rgba(0,0,0,.35);outline:3px solid #fff;outline-offset:-3px;animation:aim 1.6s ease-in-out infinite alternate}
 @keyframes aim{to{transform:scale(.94)}}
 @media (prefers-reduced-motion:reduce){.cam-frame{animation:none}}
-.cam>span{position:absolute;color:#fff;font-size:34px}.cam.off .cam-frame{outline-color:rgba(255,255,255,.3)}
+.cam>span{position:absolute;color:#fff;font-size:34px}.cam.cam-off .cam-frame{outline-color:rgba(255,255,255,.3)}
 .tool.bell{position:relative}.tool.bell em{position:absolute;top:-3px;inset-inline-end:-4px;min-width:17px;height:17px;border-radius:99px;background:var(--accent);color:var(--on-accent);font:700 10px/17px var(--f);font-style:normal;text-align:center;padding:0 4px}
 /* ===== Pass (proposal 2026-11-27): each place a card in its own colour, like a pass in a wallet. Its page takes that colour
    (the phone's whole top, a band on large screens), the menu is big photos two or more across, orders are receipts.
@@ -569,7 +569,7 @@ const FRESH={
    const all=S.orders.map((o,i)=>[o,i]),act=all.filter(([o])=>isLive(o)),old=all.filter(([o])=>!isLive(o));
    const row=([o,i])=>{const p=place(o.slug);return `<div class="row ${i===U.osel&&v!=='iphone'?'sel':''}" data-a="osel:${i}">${logo(p)}<div class="grow">${p.n} · #${o.id}<div class="sub">${o.kind} · ${o.time}</div></div>${o.cancelled?'<span class="badge b-r">Cancelled</span>':'<span class="badge b-g">Done</span>'}</div>`};
    return {...R,body:`<div>${act.length?`<div class="area">On its way</div><div class="fr-lives">${act.map(([o,i])=>liveCard(o,i,'osel',i===U.osel&&v!=='iphone')).join('')}</div>`:''}
-     ${act.length?'':empty('bag','Nothing on its way','Finished orders are in History.')}<div class="sub" style="padding:14px 2px">Finished orders are in <span style="color:var(--accent-text);cursor:pointer" data-a="go:history">History</span>.</div></div>`};
+     ${act.length?`<div class="sub" style="padding:14px 2px">Finished orders are in <span style="color:var(--accent-text);cursor:pointer" data-a="go:history">History</span>.</div>`:empty('bag','Nothing on its way','Finished orders are in History.')}</div>`};
   }},
  history:{title:'History',sub:'Places you visited and what you ordered',help:{what:'Every place you ordered from, and what you had each time.',steps:['Tap a place to see your visits there.','Each visit shows what you ordered and paid.','Tap Order again to open its menu.']},
   render(v){
@@ -659,7 +659,7 @@ FRESH.table={nav:'home',get title(){return S.seat?`Table ${S.seat.table}`:'Your 
   const stl={none:['Available','g'],sent:['Request sent','o'],in:['Wants to chat','o'],chat:['Chatting','g'],declined:['Not available','x']};
   const pbtn=x=>x.st==='none'?`<button class="btn btn-s" data-a="ask:${x.j}">Ask to chat</button>`:x.st==='chat'?`<button class="btn btn-p" data-a="chat:${x.j}">Open</button>`
    :x.st==='in'?`<button class="rbtn" data-a="no:${x.j}" title="Decline" aria-label="Decline">${ic('x')}</button><button class="rbtn yes" data-a="yes:${x.j}" title="Accept" aria-label="Accept">${ic('check')}</button>`:'';
-  const people=`<div class="area">People here</div><div class="inset">${S.people.map(x=>`<div class="row tb-person ${x.st==='declined'?'off':''} ${U.chat===x.j&&v!=='iphone'?'sel':''}"><span class="me-ini tb-av">${x.n[0]}</span><div class="grow">${x.n}<div class="sub tb-stline">Table ${x.t} · <i class="dot-${stl[x.st][1]}"></i>${stl[x.st][0]}</div></div><span class="tb-btns">${pbtn(x)}</span></div>`).join('')}</div>
+  const people=`<div class="area">People here</div><div class="inset">${S.people.map(x=>`<div class="row tb-person ${x.st==='declined'?'tb-off':''} ${U.chat===x.j&&v!=='iphone'?'sel':''}"><span class="me-ini tb-av">${x.n[0]}</span><div class="grow">${x.n}<div class="sub tb-stline">Table ${x.t} · <i class="dot-${stl[x.st][1]}"></i>${stl[x.st][0]}</div></div><span class="tb-btns">${pbtn(x)}</span></div>`).join('')}</div>
    <div class="sub tb-note">Only people who chose a nickname are listed. A chat starts only when the other person says yes, and it is deleted when either of you leaves.</div>`;
   const c=U.chat&&who(U.chat),msgs=c?S.chats[c.j]||[]:[];
   const chat=c&&c.st==='chat'?`<div class="head tb-chead"><span class="me-ini tb-av">${c.n[0]}</span><div class="grow"><b>${c.n}</b><div class="sub">Table ${c.t} · deleted when either of you leaves</div></div><button class="btn btn-s" data-a="block:${c.j}">Block</button></div>
@@ -689,6 +689,7 @@ const nav=()=>U.look==='fresh'?[NAV[0],NAV[1],['history','clock','History'],NAV[
 // ---------- drawing ----------
 const dev=document.getElementById('device');
 function draw(){
+ if(!pages()[U.page]){U.page='home';U.pd=false} // History and Table exist only in Fresh: another look opens on Places, never a blank screen
  const keep={};dev.querySelectorAll('[data-k]').forEach(e=>keep[e.dataset.k]=e.scrollTop);
  const foc=document.activeElement?.dataset?.focus,caret=document.activeElement?.selectionStart;
  const v=U.v,pg=pages()[U.page],R=pg.render(v),enter=U.last!==U.page+U.slug+U.pd+U.ttab?'enter':'';U.last=U.page+U.slug+U.pd+U.ttab; // a new page, detail or table tab slides in
@@ -747,7 +748,7 @@ function modal(){
   const first=!m.seen;m.seen=true;
   return `<div class="veil nveil ${first?'open':''}" data-a="close"><div class="nstack">${S.alerts.length?S.alerts.map(card).join(''):'<div class="ncard"><span class="n-ic">'+ic('bell')+'</span><div class="grow"><b>No new notifications</b><span class="sub">Messages, gifts and debts to confirm show here.</span></div></div>'}</div></div>`}
  if(m.k==='scan'){const msg={ok:'',blocked:'The camera is blocked. Allow it in your browser\'s settings, then try again.',bad:'This is not a Fasolya table code. Ask the staff for the table\'s QR code.'}[m.st||'ok'];
-  return win('scan','Scan to join a table',pages()[U.page].title,`<div class="cam ${m.st==='blocked'?'off':''}"><div class="cam-frame"></div><span>${m.st==='blocked'?ic('x'):''}</span></div>
+  return win('scan','Scan to join a table',pages()[U.page].title,`<div class="cam ${m.st==='blocked'?'cam-off':''}"><div class="cam-frame"></div><span>${m.st==='blocked'?ic('x'):''}</span></div>
    <div class="sub" style="text-align:center;margin-top:10px">Point at the QR code on your table. You join it as soon as it is read.</div>${msg?`<div class="banner" style="margin:10px 0 0">${msg}</div>`:''}
    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px"><button class="btn studio-btn" style="margin:0" data-a="scanok">Studio: read Riva table 5</button><button class="btn studio-btn" style="margin:0" data-a="scanst:bad">Studio: not a table code</button><button class="btn studio-btn" style="margin:0" data-a="scanst:blocked">Studio: camera blocked</button></div>`,
    '<button class="btn btn-s" data-a="close">Cancel</button>')}
