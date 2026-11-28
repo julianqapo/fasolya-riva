@@ -4,20 +4,29 @@ What it is for: how the business is doing: the sales of a period, the money now 
 Every business type uses it. Reads only: nothing here changes data, so it has no windows.
 
 - Who sees it: staff with `view_reports` (the read policies give the others nothing).
-- Data: `shared/services/reports.ts` (`load`): reads `reservation` (closed bills: totals and final totals, never profit:
-  COST READ RULE), `business_summary`, `monthly_business_summary_snapshot`, `currency`.
+- Data: `shared/services/reports.ts` (`load`, `months`): reads `reservation` (closed bills: totals and final totals, never
+  profit: COST READ RULE), `business_summary`, `business_supplier_summary` and `business_customer` (how many are owed),
+  `currency`; the month-ends through list_month_ends (sorted, counted and paged by the database, TABLE READ RULE).
 
 ## What staff see
-- **Header band:** Today, 7 days, 30 days and This year (`reports.period.ts`, tested).
-- **Sales:** the total (after discounts), bills closed, the average bill, discounts given. Only bills that had something on
-  them count: an empty bill opened by mistake and closed at 0 is not a sale (found on the first real-database run).
-- **Money now:** per currency, the cash in the drawer, the staff's tips, owed to suppliers, owed by customers.
-- **Month ends:** the last month-end snapshots.
+As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
+- **Top bar:** Today, 7 days, This month (from the 1st) and This year (`reports.period.ts`, tested).
+- **Four cards**, each a small white card with its icon, title, one big number and its lines: **Sales** (after discounts;
+  bills, discounts; only bills that had something on them count: an empty bill opened by mistake is not a sale);
+  **Cash on hand** (the base currency's drawer; of which tips; each other currency's drawer); **You owe suppliers** (how
+  many suppliers); **Customers owe you** (how many customers).
+- **At each month's end:** the shared Table (Month, Cash, Owed to suppliers, Tips, Customers owe), newest first with its
+  arrow from the first load, sorted by the heading tapped, 50 at a time; a month in another currency names it under the
+  month. Why a table: the screen used to read the last 48 snapshots only.
 
 ## Each device
-Large screen and tablet: sales over money now, beside the month-ends. Phone: the three parts one over another, each folding.
+Large screen and tablet: the four cards in one row over the month-end table. Phone: the cards two by two, the month-ends as
+one list with its sort picker, scrolling inside itself. Measured with no page scroll at 390×844, 820×1180, 1180×820 and
+1366×768.
 
 ## Known limits
 The period starts in the device's time zone, and the sales are summed in the browser from at most 5,000 bills
 (shortcut comments in the code); both move to a database report function when the session carries the business's time
 zone and a period holds more bills.
+How many customers owe is counted from the customer list, which a login with view_reports alone may not read: it then
+shows 0 (shortcut comment in the code) until a count function gives it.

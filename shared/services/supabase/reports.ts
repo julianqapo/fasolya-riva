@@ -1,6 +1,6 @@
 // shared/services/supabase/reports.ts — the Reports service on the cloud: reads the closed bills of a period, the
-// running totals per currency and the month-end snapshots (their read policies limit them to the login's business and
-// view_reports). Profit is a cost column (COST READ RULE): this service never reads it.
+// running totals per currency, how many suppliers and customers are owed (their read policies limit them to the login's
+// business and permissions), and the month-end table through list_month_ends (sorted and paged by the database). Profit is a cost column (COST READ RULE): this service never reads it.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Currency } from "../bills.ts";
 import type { ReportsDb } from "../reports.ts";
@@ -10,32 +10,43 @@ type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: n
 const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base });
 
 export function supabaseReports(client: SupabaseClient, onLoginGone: (code: string) => void): ReportsDb {
-  const { rows } = caller(client, onLoginGone);
+  const { call, rows } = caller(client, onLoginGone);
+  const currencies = async () => {
+    const list = (await rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").order("id"))).map(currency);
+    const base = list.find((c) => c.isBase) ?? list[0];
+    return { list, base, of: (id: number) => list.find((c) => c.id === id) ?? base };
+  };
   return {
     async load(from) {
-      const [cur, bills, summary, months] = await Promise.all([
-        rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").order("id")),
+      const [{ base, of }, bills, summary, owed, owing] = await Promise.all([
+        currencies(),
         // shortcut: sums at most 5,000 bills in the browser; upgrade to a database report function when a period holds more
         rows<{ total: number | string; final_total: number | string }[]>(client.from("reservation").select("total, final_total")
           .eq("is_discharged", true).gt("total", 0).gte("created_at", from.toISOString()).limit(5000)),   // an empty bill is not a sale
         rows<{ id_currency: number; balance: number | string; tips: number | string; debt: number | string; customer_debt: number | string }[]>(
           client.from("business_summary").select("id_currency, balance, tips, debt, customer_debt")),
-        rows<{ id_currency: number; period_month: string; balance: number | string; debt: number | string; customer_debt: number | string; tips: number | string }[]>(
-          client.from("monthly_business_summary_snapshot").select("id_currency, period_month, balance, debt, customer_debt, tips")
-            .order("period_month", { ascending: false }).limit(48)),
+        // how many suppliers are owed: their summaries with something due (a supplier has one per currency)
+        rows<{ id_supplier: number }[]>(client.from("business_supplier_summary").select("id_supplier").gt("total_due", 0)).catch(() => null),
+        // how many customers owe: counted by the database. shortcut: a login whose read policy hides the customer list
+        // (view_reports without take_payment, manage_customers or corrections) counts 0; upgrade with a count function
+        client.from("business_customer").select("id", { count: "exact", head: true }).eq("is_deleted", false).gt("debt", 0)
+          .then((r) => (r.error ? null : r.count ?? 0)),
       ]);
-      const list = cur.map(currency);
-      const base = list.find((c) => c.isBase) ?? list[0];
-      const of = (id: number) => list.find((c) => c.id === id) ?? base;
       return {
         base,
         sales: { bills: bills.length, total: bills.reduce((s, b) => s + Number(b.final_total), 0),
           discounts: bills.reduce((s, b) => s + Number(b.total) - Number(b.final_total), 0) },
         totals: summary.map((t) => ({ currency: of(t.id_currency), balance: Number(t.balance), tips: Number(t.tips), debt: Number(t.debt),
           customerDebt: Number(t.customer_debt) })).sort((a, b) => Number(b.currency.isBase) - Number(a.currency.isBase)),
-        months: months.map((m) => ({ month: m.period_month, currency: of(m.id_currency), balance: Number(m.balance), debt: Number(m.debt),
-          customerDebt: Number(m.customer_debt), tips: Number(m.tips) })),
+        suppliersOwed: owed === null ? null : new Set(owed.map((x) => x.id_supplier)).size, customersOwing: owing,
       };
+    },
+    async months(q) {
+      const [{ of }, r] = await Promise.all([currencies(), call<{ rows: { period_month: string; id_currency: number; balance: number | string;
+        debt: number | string; tips: number | string; customer_debt: number | string }[]; total: number }>("list_month_ends",
+        { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset })]);
+      return { total: r.total, rows: r.rows.map((m) => ({ month: m.period_month, currency: of(m.id_currency), balance: Number(m.balance), debt: Number(m.debt),
+        customerDebt: Number(m.customer_debt), tips: Number(m.tips) })) };
     },
   };
 }

@@ -19,7 +19,7 @@ export default function ReportsPage() {
   const layout = useLayoutClass();
   const { language } = useLanguage();
   const t = useT(WORDS);
-  const s = useReports();
+  const s = useReports(t);
   const props = { t, language, rtl: LANGUAGES[language].dir === "rtl", s };
   return layout === "phone" ? <ReportsPhone {...props} /> : layout === "tablet" ? <ReportsTablet {...props} /> : <ReportsDesktop {...props} />;
 }

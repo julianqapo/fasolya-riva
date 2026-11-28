@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/reports/reports.help.ts — the help of the Reports page and of every button on it (CLAUDE.md
 // section 7, ONLY WHAT MATTERS).
-import { panelHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const reportsHelp: PageHelp = {
   page: "reports",
@@ -11,7 +11,7 @@ export const reportsHelp: PageHelp = {
   buttons: [
     { id: "period", title: "period.label", summary: "help.period.summary", steps: ["help.period.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    panelHelp,
+    tableHelp,
     sidebarHelp,
     signOutHelp,
   ],

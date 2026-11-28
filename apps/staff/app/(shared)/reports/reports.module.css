@@ -1,23 +1,31 @@
-/* apps/staff/app/(shared)/reports/reports.module.css — the Reports page's own layout. Tokens only, logical sides only. */
-.split { flex: 1; min-height: 0; gap: 0; }
-.split > :first-child { --col: 3; }
-.split > :last-child { --col: 2; }
-.col { min-height: 0; display: flex; flex-direction: column; gap: 0; }
-.stack { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.stats { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
-.stat { display: grid; gap: 6px; padding: 14px 16px; border-radius: 12px; background: var(--bg-card); box-shadow: var(--elev-1); }
-.main { grid-column: 1 / -1; background: var(--accent-primary); color: var(--on-accent-primary); }
-.statLabel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
-.statValue { font-size: clamp(18px, 3dvh, 26px); font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
-.list { display: grid; gap: 2px; }
-.card { display: grid; gap: 10px; padding: 14px 16px; border-radius: 12px; border: 0; background: var(--bg-card); box-shadow: var(--elev-1); }
-.cardTitle { margin: 0; font-size: 15px; font-weight: 800; }
-.rows { display: grid; gap: 6px; }
-.row { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-secondary); }
-.row strong { margin-inline-start: auto; color: var(--text-primary); font-size: 16px; }
-.monthRow { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 0; background: var(--bg-card); box-shadow: var(--elev-1); }
-.monthName { font-weight: 700; }
-.meta { font-size: 13px; color: var(--text-secondary); }
-.meta strong { color: var(--text-primary); }
+/* apps/staff/app/(shared)/reports/reports.module.css — the Reports page's own layout, as designed in
+   parked/apple-design/studio.html. Tokens only, logical sides only. */
+/* the page: the cards over the month-end table, edge to edge on the grey page colour */
+.body { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(10px, 1.6dvh, 14px); padding: 14px;
+  background: var(--bg-canvas); }
+.phoneBody { padding: 8px 16px 10px; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.phoneBody .cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+.card { display: grid; gap: 6px; align-content: start; padding: 14px; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--elev-1); }
+.cardTitle { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-secondary); }
+.big { font-size: clamp(18px, 2.8dvh, 24px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phoneBody .big { font-size: 17px; }
+.line { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.months { min-height: 0; display: flex; flex-direction: column; }
+.sec { padding: 0 4px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+/* the table's cells (the table itself is the shared Table) */
+.cellName { font-weight: 600; }
+.subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
+.r { text-align: end; }
+/* the list on the phone */
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 8px; }
+.listCount { font-size: 12px; color: var(--text-secondary); }
+.inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.insetRow { min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border-hairline); font-size: 15px; }
+.insetRow:last-child { border-bottom: 0; }
+.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.amount { flex: none; font-weight: 700; white-space: nowrap; }
 .empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
