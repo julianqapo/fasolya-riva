@@ -12,11 +12,13 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 - **What goes wrong:** the installed staff app's icon (and the install window's) is a stand-in: a white "F" on the
   accent orange (`apps/staff/public/types/<type>/`, drawn from its `icon.svg`). The decision is that it is Fasolya's own
-  logo (ui-instructions.txt section 1, file kept in `shared/ui/brand/`), and that file is not in the repo yet.
+  logo (ui-instructions.txt section 1). Its design is chosen (the "F of four", owner 2026-11-28), but only as drafts in
+  `parked/apple-design/logos/`; the final files are not in `shared/ui/brand/` yet.
 - **Example:** a waiter installs the app on the restaurant's tablet; its home screen shows an orange "F", not the logo
   the owner will put on the website.
-- **Proposed fix:** the owner adds the logo file to `shared/ui/brand/`; from it, the 180, 192 and 512 pixel icons are
-  made for each type's `apps/staff/public/types/<type>/` and the "F" in `InstallGuide.tsx` (`AppIcon`) is replaced by it.
+- **Proposed fix:** once the owner approves the final shapes, the files move to `shared/ui/brand/`; from them, the 180,
+  192 and 512 pixel icons are made for each type's `apps/staff/public/types/<type>/`, the customer app gets the coffee
+  brand icon, and the "F" in `InstallGuide.tsx` (`AppIcon`) is replaced by it.
 
 
 ## A customer's "wants bill" in hybrid mode never reaches the shop

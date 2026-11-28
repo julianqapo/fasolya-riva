@@ -141,6 +141,7 @@ the phone, never the staff side menu. Why: a customer must never feel they opene
 Places, Orders, History and Account (owner, 2026-11-27; replaced: three tabs, before History was added). Why History is a
 tab of its own: a customer looks back at the places they visited and what they had there, apart from the order on its
 way now. Example: Lana wants the grill she had at Adam Grill last week; History shows it under Adam Grill with Order again.
+`logos.html` (owner, 2026-11-28) shows the logo family, its files in `logos/` (ui-instructions.txt: the logo line).
 
 ---
 

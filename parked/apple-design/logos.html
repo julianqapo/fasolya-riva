@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- parked/apple-design/logos.html — the Fasolya logo family (owner, 2026-11-28): the F of four.
+     Coffee beans = the main brand (fasolya.com, go.fasolya.com, business.fasolya.com).
+     Warm orange = each business type's own address (<type>.fasolya.com), with that type's pieces.
+     Files in logos/, made by logos/make.py (python3 logos/make.py logos). Open through a local server. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fasolya — logos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;padding:32px;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#F2F2F7;color:#1D1D1F}
+body.dark{background:#000;color:#F5F5F7}
+h1{font-size:22px;margin:0 0 4px}p{margin:0 0 24px;color:#6E6E73}
+button{font:inherit;padding:6px 14px;border-radius:10px;border:0;background:#E5E5EA;color:#CC4B0B;cursor:pointer;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.card{background:#fff;border:1px solid rgba(60,60,67,.18);border-radius:16px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px}
+body.dark .card{background:#1C1C1E;border-color:rgba(84,84,88,.55)}
+.card.brand{border-color:#8B6B4E}
+img{display:block}
+.big{width:160px;height:160px;border-radius:36px}
+.row{display:flex;align-items:center;gap:12px}
+.s64{width:64px;height:64px;border-radius:15px}.s32{width:32px;height:32px;border-radius:8px}.s16{width:16px;height:16px;border-radius:4px}
+b{font-weight:600}small{color:#8E8E93;text-align:center}
+</style>
+</head>
+<body>
+<h1>Fasolya logos</h1>
+<p>The F of four. Coffee is the main brand; warm orange is each business type's own app.</p>
+<button id="mode">Dark</button>
+<div class="grid" id="grid"></div>
+<script>
+const logos=[
+  ['brand','Fasolya','fasolya.com · go.fasolya.com · business.fasolya.com'],
+  ['restaurant','Restaurant','restaurant.fasolya.com · beans'],
+  ['clinic','Clinic','clinic.fasolya.com · capsules'],
+  ['hotel','Hotel','hotel.fasolya.com · buildings'],
+  ['retailer','Retailer','retailer.fasolya.com · price tags'],
+];
+let dark=false;
+function draw(){
+  const m=dark?'dark':'light';
+  document.getElementById('grid').innerHTML=logos.map(([f,n,where])=>{
+    const src=`logos/${f}-${m}.svg`;
+    return `<div class="card ${f==='brand'?'brand':''}"><img class="big" src="${src}" alt="${n} logo">
+      <div class="row"><img class="s64" src="${src}" alt=""><img class="s32" src="${src}" alt=""><img class="s16" src="${src}" alt=""></div>
+      <b>${n}</b><small>${where}</small></div>`;
+  }).join('');
+  document.body.classList.toggle('dark',dark);
+  document.getElementById('mode').textContent=dark?'Light':'Dark';
+}
+document.getElementById('mode').onclick=()=>{dark=!dark;draw()};
+draw();
+</script>
+</body>
+</html>
