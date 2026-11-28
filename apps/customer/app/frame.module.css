@@ -17,8 +17,8 @@
 .body { flex: 1; min-width: 0; }
 .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .top small { font-size: 13px; color: var(--text-secondary); flex: none; }
-.ic { width: 38px; height: 38px; border-radius: 10px; background: var(--accent-primary); color: var(--on-accent-primary); display: grid; place-items: center; flex: none; }
-.ic.debt { background: var(--accent-highlight); }
+.card .ic { width: 38px; height: 38px; border-radius: 10px; background: var(--accent-primary); color: var(--on-accent-primary); display: grid; place-items: center; flex: none; }
+.card .ic.debt { background: var(--accent-highlight); }
 .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
 .acts:empty { display: none; }
 /* the camera: a square with a frame to aim at; blocked, it turns grey */

@@ -31,7 +31,8 @@ button.row:hover, a.row:hover { background: var(--bg-canvas); }
 .sfield:focus-within { background: var(--bg-card); box-shadow: var(--elev-2); border: 1px solid var(--border-hairline); }
 .sfield input { border: 0; background: none; outline: 0; font-size: 17px; color: var(--text-primary); flex: 1; min-width: 0; }
 .sfield input::placeholder { color: var(--text-muted); }
-[data-layout="desktop"] .sfield, [data-layout="tablet"] .sfield { height: 36px; width: 280px; border-radius: 10px; }
+/* in the top bar the search gives way first (down to 140px), so the scan, the bell, the photo and the "?" always fit */
+[data-layout="desktop"] .sfield, [data-layout="tablet"] .sfield { height: 36px; width: 280px; flex: 0 1 280px; min-width: 140px; border-radius: 10px; }
 [data-layout="desktop"] .sfield input { font-size: 14px; }
 .sclear { width: 24px; height: 24px; border-radius: 50%; background: var(--bg-canvas); display: grid; place-items: center; color: var(--text-secondary);
   cursor: pointer; flex: none; border: 0; padding: 0; }

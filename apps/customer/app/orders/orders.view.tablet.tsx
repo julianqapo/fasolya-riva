@@ -8,7 +8,7 @@ import { OrderDetail, OrderList, type ViewProps } from "./orders.sections.tsx";
 export function OrdersTablet({ t, rtl, lang, s }: ViewProps) {
   return (
     <CustomerShell t={t} rtl={rtl} layout="tablet" help={ordersHelp} title={t("title")} subtitle={t("subtitle")} buttons={<Frame t={t} />}
-      detail={<OrderDetail t={t} lang={lang} s={s} />}>
+      detail={s.item ? <OrderDetail t={t} lang={lang} s={s} /> : undefined}>
       <OrderList t={t} s={s} large />
     </CustomerShell>
   );
