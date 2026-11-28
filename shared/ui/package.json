@@ -20,7 +20,9 @@
     "./stored": "./stored.ts",
     "./reduce-motion": "./reduce-motion.tsx",
     "./view-only": "./view-only.ts",
-    "./to-webp": "./to-webp.ts"
+    "./to-webp": "./to-webp.ts",
+    "./install": "./install.ts",
+    "./install-state": "./install-state.tsx"
   },
   "peerDependencies": {
     "react": "^19.3.0",

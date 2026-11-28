@@ -1,6 +1,6 @@
 // apps/staff/app/(restaurant)/floor/floor.help.ts — the help of the Floor page and of every button on it (CLAUDE.md
 // section 7, ONLY WHAT MATTERS). Removing a table carries a warning.
-import { sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const floorHelp: PageHelp = {
   page: "floor",
@@ -22,6 +22,7 @@ export const floorHelp: PageHelp = {
     { id: "table-available", title: "field.available", summary: "help.available.summary", steps: ["help.available.step.1"] },
     { id: "table-remove", title: "remove", summary: "help.remove.summary", steps: ["help.remove.step.1"], warnings: ["help.remove.warning"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

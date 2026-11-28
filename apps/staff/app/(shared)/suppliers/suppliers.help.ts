@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/suppliers/suppliers.help.ts — the help of the Suppliers page and of every button on it
 // (CLAUDE.md section 7, ONLY WHAT MATTERS). Cancelling money and removing a supplier carry a warning.
-import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const suppliersHelp: PageHelp = {
   page: "suppliers",
@@ -36,6 +36,7 @@ export const suppliersHelp: PageHelp = {
     { id: "back", title: "back", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     tableHelp,
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

@@ -1,6 +1,6 @@
 // apps/staff/app/(restaurant)/bill/bill.help.ts — the help of the Bill page and of every button on it (CLAUDE.md section 7,
 // ONLY WHAT MATTERS). Cancelling an item or a payment and writing off what is left carry a warning.
-import { sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const billHelp: PageHelp = {
   page: "bill",
@@ -42,6 +42,7 @@ export const billHelp: PageHelp = {
     { id: "close-new-customer", title: "close.new_customer", summary: "help.new_customer.summary", steps: ["help.new_customer.step.1"] },
     { id: "close-confirm", title: "help.confirm.title", summary: "help.confirm.summary", steps: ["help.confirm.step.1"], warnings: ["help.confirm.warning"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

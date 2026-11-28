@@ -15,7 +15,7 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type Mouse
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { m } from "motion/react";
-import { Menu, LogOut, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon, MoreHorizontal, UserRound,
+import { Download, Menu, LogOut, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, type LucideIcon, MoreHorizontal, UserRound,
   ChevronsUpDown } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
@@ -28,7 +28,10 @@ import { LANGUAGES } from "../i18n.ts";
 import { duration, easing } from "../motion.ts";
 import { reduceMotionNow } from "../reduce-motion.tsx";
 import { useStored } from "../stored.ts";
-import { sidebarHelp, signOutHelp } from "../help.ts";
+import { installHelp, sidebarHelp, signOutHelp } from "../help.ts";
+import { useInstall } from "../install-state.tsx";
+import { InstallBanner, InstallWindow } from "./InstallGuide.tsx";
+import { NewVersionNotice } from "./AppStatus.tsx";
 import styles from "./AppShell.module.css";
 
 // group: the section title the item sits under (a new title starts where the group changes); count: how many wait there
@@ -117,6 +120,20 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
       ))}
     </nav>
   );
+  // "Install app": always in the menu while this device has not installed the app (CLAUDE.md section 6, Install guide);
+  // it opens the one install window, in an app that has the install provider
+  const inst = useInstall();
+  const installRow = (compact: boolean) => inst?.available ? (
+    <button type="button" className={`${styles.link} ${styles.installRow}`} data-help={installHelp.id} title={compact ? t("install.menu") : undefined}
+      onClick={(e) => { setMenuOpen(false); inst.open(e.currentTarget.getBoundingClientRect()); }}>
+      <span className={styles.linkInside}><span className={styles.linkIcon}><Icon icon={Download} /></span>
+        {compact ? <span className={styles.railLabel}>{t("install.menu")}</span> : <span className={styles.linkLabel}>{t("install.menu")}</span>}</span>
+    </button>
+  ) : null;
+  // the install window, drawn once by the shell on every signed-in page; the banner and "New version ready" are slim lines
+  // under the top bar that push the page down, so they never cover a button
+  const installParts = inst ? <InstallWindow /> : null;
+  const notices = <>{inst && <InstallBanner />}<NewVersionNotice /></>;
   // the user card: who is signed in; tapped, the window with the look, the language and Log out (STRICT SCREEN RULES 9)
   const youLabel = account?.label ?? t("appearance");
   const youCard = (compact: boolean) => (
@@ -148,6 +165,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
     <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={businessName} icon={Menu} context={t("menu.context")}
       closeLabel={t("close")}>
       {links(false)}
+      {installRow(false)}
       <div className={styles.prefs}>{prefs}</div>
     </Modal>
   );
@@ -172,6 +190,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
           <p className={styles.subtitle}>{subtitle}</p>
           {band && <div className={styles.phoneTools}>{band}</div>}
         </header>
+        {notices}
         <main className={styles.phoneMain}>{content}</main>
         {phoneActions && <div className={styles.actionBar}>{phoneActions}</div>}
         <nav className={styles.tabBar} aria-label={businessName}>
@@ -186,6 +205,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
           </button>
         </nav>
         {menu}
+        {installParts}
       </div>
     );
   }
@@ -206,7 +226,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
               {businessDetail && <span className={styles.brandDetail}>{businessDetail}</span>}</span>}
           </div>
           {links(rail)}
-          <div className={styles.bottom}>{youCard(rail)}</div>
+          <div className={styles.bottom}>{installRow(rail)}{youCard(rail)}</div>
         </m.div>
       </m.aside>}
       <main className={styles.main}>
@@ -231,9 +251,11 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
           {band && bandEnd && <div className={styles.tools}>{band}</div>}
           {headerActions}
         </header>
+        {notices}
         {content}
       </main>
       {youWindow}
+      {installParts}
     </div>
   );
 }

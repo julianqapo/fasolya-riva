@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/printers/printers.help.ts — the help of the Printers page and of every button on it (CLAUDE.md
 // section 7, ONLY WHAT MATTERS). Forgetting a printer carries a warning.
-import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const printersHelp: PageHelp = {
   page: "printers",
@@ -16,6 +16,7 @@ export const printersHelp: PageHelp = {
     { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     tableHelp,
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

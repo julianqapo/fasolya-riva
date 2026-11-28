@@ -17,12 +17,30 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   the device, drawn before the first frame by `boot.ts` (`data-reduce-motion` on `<html>`), so base.css shortens every
   CSS animation and Framer Motion keeps only its fades. `useReduceMotion()` is true when the switch or the device's
   setting is on. Why: low-end tablets stay smooth, and people who get dizzy from movement can turn it off.
+- `install-state.tsx` — `InstallProvider` (the app's name, and an optional line before the steps) and `useInstall()`:
+  whether this device can still install the app (not opened as the installed app, `isStandalone`), which case this
+  browser is (`install.ts`: the browser's own install event first, then its name; an iPad that says Mac is an iPad), the
+  one install window both the menu row and the banner open, and the banner's "Not now" (30 days, `localStorage`). The
+  browser's install event is caught as soon as the file loads, before any screen. Why: an iPhone user told "install the
+  app" looks for a button Safari does not have; the guide shows the three taps instead.
 
 ## Components
+- `InstallGuide` — the install window (one tap where the browser has its own install window; this browser's steps with
+  their icons on iPhone, iPad, Mac Safari and Firefox on Android; "open in Chrome, Edge or Safari" with Copy link
+  elsewhere, and inside WhatsApp or Instagram "open in your phone's browser") and the banner, a slim line under the top
+  bar with Not now and Install. Why a line and not a floating card: the card covered the Floor's Open bill button. The
+  app's icon is a stand-in "F" until the owner's logo is in `shared/ui/brand/` (pending-issues.md).
+- `AppStatus` — `OfflineScreen`: a card over the whole screen while the device has no network (the page stays under
+  it, so nothing typed is lost; it leaves by itself, Try again asks the address); `NewVersionNotice`: a slim line under
+  the top bar when `/version.json` names another version than the running build's (`NEXT_PUBLIC_APP_VERSION`), checked
+  when the app opens, every 30 minutes and when it comes back to the front; it never refreshes by itself.
 - `Icon` — Lucide icons at a 1.8px stroke; decorative unless given a label.
 - `Button` — Apple's style, `10px` corners, `34px` high (`48px` touch), as wide as its words (CLAUDE.md rule 17): primary (orange), subtle (a grey fill with orange words) or danger; `loading`
   keeps its size, shows a spinner and blocks a second tap (one tap = one request, CLAUDE.md section 9); `touch` makes it
   48px tall.
+- `AppShell`'s **Install app** row: under the pages, above the user card (an icon on the narrow rail, a row in the
+  phone's More), while the app is not installed; it opens `InstallGuide`. Every page lists `installHelp` (the help check
+  refuses one that does not). The shell also draws the install window, the banner and "New version ready".
 - `MonogramBadge` — the business's initials (`monogram.ts`) in an orange square, the image-free stand-in for a logo.
 - `AppShell` — the shell, in the look "Apple-like + Blanc menu" (owner, 2026-11-27). Desktop: Blanc's white 220px side
   menu (the business's initials in an orange square and its name; each page's icon in a small square, the chosen page
@@ -140,7 +158,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   handled by a page or has a shared message, and every code a page handles has its words in all four languages.
 - The help check (`help-check.ts`, `help-check.test.ts`): reads each page's view files with the TypeScript parser and
   fails the commit when a button (or a file input, which opens the photo picker) has no `data-help`, its id is not in the page's help, a help entry has no button
-  left, a page using `Panel` or `AppShell` does not list `panelHelp` / `sidebarHelp` (`help.ts`), or a help text is
+  left, a page using `Panel` or `AppShell` does not list `panelHelp` / `sidebarHelp` / `installHelp` (`help.ts`), or a help text is
   missing in a language.
 
 ## Checked

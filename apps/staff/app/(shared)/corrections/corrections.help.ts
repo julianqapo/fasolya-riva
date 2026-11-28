@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/corrections/corrections.help.ts — the help of the Corrections page and of every button on it
 // (CLAUDE.md section 7, ONLY WHAT MATTERS). Every correction carries a warning: it cannot be undone.
-import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const correctionsHelp: PageHelp = {
   page: "corrections",
@@ -23,6 +23,7 @@ export const correctionsHelp: PageHelp = {
     { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     tableHelp,
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

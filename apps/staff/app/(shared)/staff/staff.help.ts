@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/staff/staff.help.ts — the help of the Staff page and of every button on it (CLAUDE.md section 7,
 // ONLY WHAT MATTERS). Removing a person carries a warning.
-import { sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const staffHelp: PageHelp = {
   page: "staff",
@@ -19,6 +19,7 @@ export const staffHelp: PageHelp = {
     { id: "person-remove-confirm", title: "remove", summary: "help.remove_confirm.summary", steps: ["help.remove_confirm.step.1"], warnings: ["help.remove.warning"] },
     { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

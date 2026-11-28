@@ -39,6 +39,9 @@ export const signOutHelp: HelpEntry = { id: "sign-out", title: "help.you.title",
   steps: ["help.sign_out.step.1"] };
 export const sidebarHelp: HelpEntry = { id: "sidebar-toggle", title: "help.sidebar.title", summary: "help.sidebar.summary",
   steps: ["help.sidebar.step.1"] };
+// "Install app" in the menu (AppShell): the install window, with one tap or this browser's steps (CLAUDE.md section 6)
+export const installHelp: HelpEntry = { id: "install-app", title: "help.install.title", summary: "help.install.summary",
+  steps: ["help.install.step.1", "help.install.step.2"] };
 // the headings of the shared Table (STRICT SCREEN RULES 18): tapped, they sort the whole table
 export const tableHelp: HelpEntry = { id: "table-sort", title: "help.sort.title", summary: "help.sort.summary",
   steps: ["help.sort.step.1", "help.sort.step.2"] };

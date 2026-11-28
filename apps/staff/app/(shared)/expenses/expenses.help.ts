@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/expenses/expenses.help.ts — the help of the Expenses page and of every button on it (CLAUDE.md
 // section 7, ONLY WHAT MATTERS). Cancelling and removing a kind carry a warning.
-import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const expensesHelp: PageHelp = {
   page: "expenses",
@@ -25,6 +25,7 @@ export const expensesHelp: PageHelp = {
     { id: "cancel-confirm", title: "cancel_it", summary: "help.cancel.summary", steps: ["help.cancel.step.1"], warnings: ["help.cancel.warning"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     tableHelp,
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

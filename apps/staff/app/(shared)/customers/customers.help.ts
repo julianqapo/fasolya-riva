@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/customers/customers.help.ts — the help of the Customers page and of every button on it (CLAUDE.md
 // section 7, ONLY WHAT MATTERS). A write-off and removing a customer carry a warning.
-import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const customersHelp: PageHelp = {
   page: "customers",
@@ -25,6 +25,7 @@ export const customersHelp: PageHelp = {
     { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     tableHelp,
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

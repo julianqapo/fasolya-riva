@@ -1,6 +1,6 @@
 // apps/staff/app/(restaurant)/dashboard/dashboard.help.ts — the help of the Dashboard and of every button on it (CLAUDE.md
 // section 7, ONLY WHAT MATTERS).
-import { sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const dashboardHelp: PageHelp = {
   page: "dashboard",
@@ -10,6 +10,7 @@ export const dashboardHelp: PageHelp = {
   notes: ["help.note.1", "help.note.2"],
   buttons: [
     { id: "card", title: "help.card.title", summary: "help.card.summary", steps: ["help.card.step.1"] },
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

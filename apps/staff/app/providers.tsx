@@ -3,8 +3,9 @@
 // CLAUDE.md section 6; domMax because lists and the navigation move rows with layout animations), the user's theme
 // from the business type's list, the user's language, "Reduce animations", the toasts, the services
 // (services.container.ts), who is signed in (session.tsx), and the guard that shows nothing but the login page to a
-// device that is not signed in (auth-gate.tsx).
-import { useState, type ReactNode } from "react";
+// device that is not signed in (auth-gate.tsx); installing the app (staff-install.tsx) and the offline screen
+// (shared/ui/components/AppStatus.tsx), on every screen, the login included.
+import { useEffect, useState, type ReactNode } from "react";
 import { LazyMotion, domMax } from "motion/react";
 import { AppearanceProvider } from "@fasolya/ui/appearance";
 import { LanguageProvider } from "@fasolya/ui/language";
@@ -15,16 +16,24 @@ import themes from "../themes/index.ts";
 import { createServices } from "../services.container.ts";
 import { SessionProvider } from "./session.tsx";
 import { AuthGate } from "./auth-gate.tsx";
+import { StaffInstall } from "./staff-install.tsx";
+import { OfflineScreen } from "@fasolya/ui/components/AppStatus";
 
 import { APP_TYPE as BUSINESS_TYPE } from "../business-types/current.ts";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [services] = useState(createServices);   // once per app start
+  // the service worker (public/sw.js): the installed app opens without internet. Not while developing, where a kept copy
+  // would hide each change.
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  }, []);
   return (
     <LazyMotion features={domMax} strict>
       <ReduceMotionProvider>
         <AppearanceProvider list={themes[BUSINESS_TYPE]}>
-          <LanguageProvider businessType={BUSINESS_TYPE}><ToastProvider><ServicesProvider services={services}><SessionProvider><AuthGate>{children}</AuthGate></SessionProvider></ServicesProvider></ToastProvider></LanguageProvider>
+          <LanguageProvider businessType={BUSINESS_TYPE}><ToastProvider><ServicesProvider services={services}><SessionProvider><StaffInstall><AuthGate>{children}</AuthGate></StaffInstall></SessionProvider>
+            <OfflineScreen /></ServicesProvider></ToastProvider></LanguageProvider>
         </AppearanceProvider>
       </ReduceMotionProvider>
     </LazyMotion>

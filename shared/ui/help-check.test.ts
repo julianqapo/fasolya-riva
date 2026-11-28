@@ -9,7 +9,7 @@ import { globSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { findButtons } from "./help-check.ts";
-import { helpKeys, panelHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "./help.ts";
+import { helpKeys, installHelp, panelHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "./help.ts";
 import { LANGUAGES } from "./i18n.ts";
 
 const SHARED_WORDS = Object.fromEntries(Object.keys(LANGUAGES).map((l) =>
@@ -19,7 +19,9 @@ const pages = globSync("apps/*/app/**/*.help.ts");
 
 /** The customer app's shared parts and the help ids of the buttons they draw themselves. */
 const CUSTOMER_PARTS: Record<string, string[]> = {
-  CustomerShell: ["tabs", "brand", "back"], SearchField: ["search"], PinStar: ["pin"], Failure: ["retry"],
+  CustomerShell: ["tabs", "brand", "back"], Frame: ["scan", "bell", "alert"], SearchField: ["search"], PinStar: ["pin"], Failure: ["retry"],
+  MenuList: ["dish"], SectionChips: ["section"], SectionRail: ["section"], KindSwitch: ["kind"], Cover: ["kind"], OrderCard: ["qty", "place-order"],
+  OrderBar: ["view-order"],
 };
 
 test("pages with help are found", () => assert.ok(pages.length >= 3));
@@ -33,7 +35,7 @@ for (const helpFile of pages) {
     const ids = new Set(help.buttons.map((b) => b.id));
     assert.equal(ids.size, help.buttons.length, `${helpFile}: a help id is listed twice`);
 
-    const views = globSync(`${dir}/*.tsx`);
+    const views = globSync("*.tsx", { cwd: dir }).map((f) => `${dir}/${f}`);   // cwd: a [slug] folder's brackets are not a pattern
     const used = new Set<string>();
     for (const view of views) {
       const source = readFileSync(view, "utf8");
@@ -45,6 +47,8 @@ for (const helpFile of pages) {
       if (/<Panel\b/.test(source)) used.add(panelHelp.id), assert.ok(ids.has(panelHelp.id), `${view} uses Panel: list panelHelp in ${helpFile}`);
       if (/<(Table|SortPicker|PageEnd)\b/.test(source)) used.add(tableHelp.id), assert.ok(ids.has(tableHelp.id), `${view} uses Table, SortPicker or PageEnd: list tableHelp in ${helpFile}`);
       if (/<(AppShell|StaffShell)\b/.test(source)) used.add(sidebarHelp.id), assert.ok(ids.has(sidebarHelp.id), `${view} uses AppShell: list sidebarHelp in ${helpFile}`);
+      // the shell's "Install app" row (shared/ui/install-state.tsx): every page that has the shell explains it
+      if (/<(AppShell|StaffShell)\b/.test(source)) used.add(installHelp.id), assert.ok(ids.has(installHelp.id), `${view} uses AppShell: list installHelp in ${helpFile}`);
       if (/<StaffShell\b/.test(source)) used.add(signOutHelp.id), assert.ok(ids.has(signOutHelp.id), `${view} uses StaffShell: list signOutHelp in ${helpFile}`);
       // the customer app's frame and its small shared parts draw their own buttons (apps/customer/app/customer-shell.tsx,
       // ui.tsx): a page using one lists their help (frameHelp, and the part's own id)
@@ -60,7 +64,7 @@ for (const helpFile of pages) {
     for (const lang of Object.keys(LANGUAGES)) {
       const page = JSON.parse(readFileSync(`${dir}/i18n/${lang}.json`, "utf8")) as Record<string, string>;
       // a customer page also speaks with its frame's words (apps/customer/app/frame.ts: withFrame)
-      if (dir.startsWith("apps/customer/")) Object.assign(page, { ...JSON.parse(readFileSync(`apps/customer/app/frame-i18n/${lang}.json`, "utf8")), ...page });
+      if (dir.startsWith("apps/customer/")) Object.assign(page, { ...JSON.parse(readFileSync(`apps/customer/app/i18n/${lang}.json`, "utf8")), ...page });
       for (const key of helpKeys(help))
         assert.ok(key in page || key in SHARED_WORDS[lang], `${helpFile}: "${key}" has no ${lang} text (${dir}/i18n/${lang}.json)`);
     }
@@ -77,7 +81,7 @@ for (const helpFile of pages) {
     assert.ok(help.steps.length <= 3, `${helpFile}: ${help.steps.length} steps; at most 3`);
     assert.ok(help.notes.length <= 2, `${helpFile}: ${help.notes.length} notes; at most 2`);
     for (const b of help.buttons) assert.ok(b.steps.length <= 2, `${helpFile}: "${b.id}" has ${b.steps.length} steps; at most 2`);
-    const frame = dir.startsWith("apps/customer/") ? JSON.parse(readFileSync("apps/customer/app/frame-i18n/en.json", "utf8")) as Record<string, string> : {};
+    const frame = dir.startsWith("apps/customer/") ? JSON.parse(readFileSync("apps/customer/app/i18n/en.json", "utf8")) as Record<string, string> : {};
     const en = { ...SHARED_WORDS.en, ...frame, ...JSON.parse(readFileSync(`${dir}/i18n/en.json`, "utf8")) as Record<string, string> };
     for (const key of helpKeys(help))
       assert.ok((en[key] ?? "").length <= 120, `${helpFile}: "${key}" is ${en[key]?.length} characters; at most 120`);

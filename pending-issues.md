@@ -8,6 +8,18 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## The app's icon waits for Fasolya's logo
+
+- **What goes wrong:** the installed staff app's icon (and the install window's) is a stand-in: a white "F" on the
+  accent orange (`apps/staff/public/icons/`, drawn from `restaurant.svg`). The decision is that it is Fasolya's own
+  logo (ui-instructions.txt section 1, file kept in `shared/ui/brand/`), and that file is not in the repo yet.
+- **Example:** a waiter installs the app on the restaurant's tablet; its home screen shows an orange "F", not the logo
+  the owner will put on the website.
+- **Proposed fix:** the owner adds the logo file to `shared/ui/brand/`; from it, the 180, 192 and 512 pixel icons are
+  made for `apps/staff/public/icons/` and the "F" in `InstallGuide.tsx` (`AppIcon`) is replaced by it. Only the
+  restaurant has a manifest today; each new type adds its own (and its `vercel.json` host rewrite) when it is built.
+
+
 ## A customer's "wants bill" in hybrid mode never reaches the shop
 
 - **What goes wrong:** a customer asks for the bill in the app (ask_for_bill). The phone talks only to the cloud, so for

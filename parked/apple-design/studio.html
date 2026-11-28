@@ -46,7 +46,13 @@ const P={grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3"
  help:'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
  back:'<path d="m15 18-6-6 6-6"/>', next:'<path d="m9 18 6-6-6-6"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>',
  sidebar:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
- more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'};
+ more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+ download:'<path d="M12 15V3M7 10l5 5 5-5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+ share:'<path d="M12 2v13M8 6l4-4 4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>',
+ plusbox:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8M8 12h8"/>',
+ wifioff:'<path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2.3-1.7M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 11 5M2 2l20 20"/>',
+ refresh:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
+ copy:'<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/>'};
 const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24">${P[n]}</svg>`;
 const f=n=>Math.round(n).toLocaleString('en')+' IQD';
 
@@ -79,11 +85,11 @@ function seed(){
 const NAV=[['Service',[['floor','grid','Floor'],['kitchen','chef','Kitchen'],['online','bag','Online orders'],['bookings','calendar','Bookings']]],
  ['Business',[['dashboard','home','Dashboard'],['menu','fork','Menu'],['inventory','box','Inventory'],['suppliers','truck','Suppliers'],['customers','users','Customers'],['corrections','undo','Corrections'],
   ['expenses','wallet','Expenses'],['reports','chart','Reports'],['logs','list','Change history'],['staff','staff','Staff'],['printers','printer','Printers'],['settings','cog','Settings']]],
- ['App',[['login','help','Log in'],['design','grid','Design']]]];
+ ['App',[['install','download','Install app'],['offline','wifioff','Offline screen'],['login','help','Log in'],['design','grid','Design']]]];
 const ALL=NAV.flatMap(([,l])=>l);
 const TABS=['floor','kitchen','online','menu'];
 
-let S,U={v:'mac',dark:false,rtl:false,page:'floor',last:'',tsel:5,tf:0,sec:0,kf:0,pf:0,psel:0,col:false,pd:false,modal:null,toast:''};
+let S,U={v:'mac',dark:false,rtl:false,page:'floor',last:'',tsel:5,tf:0,sec:0,kf:0,pf:0,psel:0,col:false,pd:false,modal:null,toast:'',banner:true,update:true,ib:0};
 const tbl=()=>S.tables.find(t=>t.n===U.tsel);
 const sum=t=>t.lines.reduce((a,l)=>a+l.q*l.p,0);
 const notSent=t=>t.lines.filter(l=>!l.s).reduce((a,l)=>a+l.q,0);
@@ -180,6 +186,7 @@ const WINS={
  price:()=>fwin('wallet','Change price — '+sel(menuRows()).n,'Menu',fpad('New price',f(sel(menuRows()).p))+fnote('Bills already sent keep the price they had.'),'Save price'),
  photo:()=>fwin('fork','Photo of '+sel(menuRows()).n,'Menu',`<div class="ph-big">${sel(menuRows()).e}</div>`+fnote('Customers see the main photo on the menu.'),'Remove photo',1),
  'photo-add':()=>fwin('plus','Add a photo of '+sel(menuRows()).n,'Menu',fnote('Choose a photo from this device. It is made smaller before it is saved.')+`<div class="ph-big ph-pick">${ic('plus')}<span>Choose photo</span></div>`,'Save photo'),
+ install:()=>({k:'install'}),
  'remove-product':()=>fwin('minus','Remove '+sel(menuRows()).n,'Menu',fwarn('It leaves the menu for good. Past bills keep it.'),'Remove',1),
  cust:()=>fwin('users','New customer','Customers',fp(fi('Name','Ahmed Ali',1),fi('Phone','0750 …',1))+fi('Note','Pays on Fridays',1),'Add customer'),
  'cust-edit':()=>fwin('users','Edit customer','Customers',fp(fi('Name',sel(D.customers)[0]),fi('Phone',sel(D.customers)[1]||'—'))+fi('Note',sel(D.customers)[3]||'—')+`<div class="row" style="border:0">Can buy on credit<span class="sw on" style="margin-inline-start:auto"></span></div>`,'Save'),
@@ -523,6 +530,12 @@ const PAGES={
     ${card('Colours',['var(--accent)','var(--green)','var(--hl,#D6336C)','var(--label2)','var(--fill)'].map(c=>`<span class="swatch" style="background:${c}"></span>`).join(''))}
    </div></div>`};
   }},
+ offline:{title:'Offline screen',sub:'When the internet is gone',bare:true,help:{what:'Shown when this device cannot reach Fasolya.',steps:['Nothing typed is lost.','It comes back by itself when the internet returns.']},
+  render(){return {bare:`<div class="off"><div class="off-ic">${ic('wifioff')}</div><b>No connection to Fasolya</b>
+   <div class="off-l">${ic('refresh')}<span>It comes back by itself when the internet returns.</span></div>
+   <div class="off-l">${ic('list')}<span>What you typed stays on this screen.</span></div>
+   <div class="off-l off-hl">${ic('wifioff')}<span>Check the Wi‑Fi or the cable of this device.</span></div>
+   <button class="btn btn-p" data-a="toast:Trying again…">Try again</button></div>`}}},
  more:{title:'More',sub:'Every other page, and your choices',help:{what:'The pages that are not in the tab bar.',steps:['Tap a page to open it.']},
   render(){return {body:`<div class="inset more">${ALL.filter(([k])=>!TABS.includes(k)).map(([k,i,t])=>`<div class="row" data-a="go:${k}">${ic(i)}<span class="grow">${t}</span><span class="sub">${ic('next','flip')}</span></div>`).join('')}</div>
    <div class="sec" style="padding-inline:4px">Signed in</div><div class="inset"><div class="row"><span class="av">SA</span><span class="grow">Sara<div class="sub">Waiter · Riva</div></div></div></div>`}}}
@@ -540,6 +553,8 @@ function draw(){
  const navOn=pg.nav||U.page,help=`<div class="tool help" data-a="help" title="Help">${ic('help')}</div>`;
  dev.className=`device ${v}${U.dark?' dark':''}`;dev.dir=U.rtl?'rtl':'ltr';
  let h='';
+ const notes=(U.banner?`<div class="ibanner"><span class="appic sm">F</span><div class="grow"><b>Install Fasolya on this device</b><div class="sub">Full screen, with order alerts</div></div><button class="btn btn-s" data-a="notnow">Not now</button><button class="btn btn-p" data-a="go:install">Install</button></div>`:'')
+  +(U.update?`<div class="ibanner upd"><span class="wi">${ic('refresh')}</span><div class="grow"><b>New version ready</b><div class="sub">Refresh when you finish what you are typing</div></div><button class="btn btn-p" data-a="refresh">Refresh</button></div>`:'');
  if(R.bare){   // the login: a centred card, no menu (owner: a lone form is centred on the screen)
   h=(v==='iphone'?'<div class="island"></div><div class="sbar"><span>9:41</span><span>●●● 100%</span></div>':v==='ipad'?'<div class="sbar"><span>9:41  Fri 27 Nov</span><span>Wi‑Fi  100%</span></div>':'')+`<div class="bare" style="${v==='mac'?'':'height:calc(100% - 24px)'}">${R.bare}</div>${v==='iphone'?'<div class="home"></div>':''}`;
  }else if(v==='iphone'){
@@ -548,7 +563,7 @@ function draw(){
   h=`<div class="island"></div><div class="sbar"><span>9:41</span><span>●●● 100%</span></div><div class="pshell">
    <div class="ptop"><div class="nb">${back?`<span class="bk flip" data-a="${det?'pdx':'go:'+back}">${ic('back')} ${det?pg.title:PAGES[back].title}</span>`:'<span></span>'}${help}</div>
     <div class="lt">${title}</div><div class="psub">${det?'':pg.sub}</div>${!det&&R.tools?`<div class="ptools">${R.tools}</div>`:''}</div>
-   <div class="body ${enter} ${det?'detail-in':''}" data-k="pb" style="${det?'padding:0;background:var(--bg);display:flex;flex-direction:column':''}">${det?R.detail:R.body}</div>
+   ${det?'':notes}<div class="body ${enter} ${det?'detail-in':''}" data-k="pb" style="${det?'padding:0;background:var(--bg);display:flex;flex-direction:column':''}">${det?R.detail:R.body}</div>
    ${!det&&R.pbar?R.pbar:''}
    <nav class="tabs">${[...TABS.map(k=>ALL.find(x=>x[0]===k)),['more','more','More']].map(([k,i,t])=>`<div class="tab ${k===navOn||(k==='more'&&!TABS.includes(navOn)&&navOn!=='floor')?'on':''}" data-a="go:${k}">${ic(i)}${t==='Online orders'?'Online':t}</div>`).join('')}</nav></div><div class="home"></div>`;
  }else{
@@ -558,7 +573,7 @@ function draw(){
   h=`${v==='ipad'?'<div class="sbar"><span>9:41  Fri 27 Nov</span><span>Wi‑Fi  100%</span></div>':''}<div class="shell ${U.col?'col':''}">${side}
    <section class="page"><div class="tb"><div class="tool" data-a="col" title="Collapse menu">${ic('sidebar')}</div>${R.back?`<div class="tool flip" data-a="go:${R.back}">${ic('back')}</div>`:''}
     <div><div class="t">${pg.title}${U.page==='bill'?' — Table '+U.tsel:''}</div><div class="s">${pg.sub}</div></div><div class="tools">${R.tools||''}${help}</div></div>
-    ${R.top||''}<div class="body ${enter}" data-k="b">${R.body}</div>${R.legend?`<div class="legend">${R.legend}</div>`:''}</section>
+    ${notes}${R.top||''}<div class="body ${enter}" data-k="b">${R.body}</div>${R.legend?`<div class="legend">${R.legend}</div>`:''}</section>
    ${R.detail?`<aside class="detail ${enter}" data-k="d">${R.detail}</aside>`:''}</div>`;
  }
  if(U.modal)h+=modal();
@@ -576,6 +591,18 @@ function modal(){
   <div class="wb">${body}</div>${foot?`<div class="wf">${foot}</div>`:''}</div></div>`;
  const amt=+m.pad||0;
  if(m.k==='form')return win(m.icon,m.title,m.where,`<div style="display:grid;gap:12px">${m.fields}</div>`,`<button class="btn btn-s" data-a="close">Cancel</button><button class="btn ${m.red?'btn-d':'btn-p'}" data-a="fok">${m.ok}</button>`,m.red);
+ if(m.k==='install'){const c=U.ib,icon='<span class="appic">F</span>';
+  const pick=`<div class="ib-pick">${seg(['Chrome or Edge','iPhone Safari','Inside WhatsApp'],c,'ib')}<span class="sub">Studio only: what each browser sees</span></div>`;
+  const body=c===0?`<div class="app-card">${icon}<div><b>Fasolya Restaurant</b><div class="sub">Opens full screen, with its own icon</div></div></div>
+    <div class="off-l">${ic('bag')}<span>New online orders reach you even with the screen off.</span></div>`
+   :c===1?`<div class="app-card">${icon}<div><b>Fasolya Restaurant</b><div class="sub">Three taps in Safari</div></div></div>
+    <div class="steps"><div><i>1</i><span>Tap Share ${ic('share','inl')} at the bottom of Safari.</span></div><div><i>2</i><span>Tap Add to Home Screen ${ic('plusbox','inl')}.</span></div><div><i>3</i><span>Tap Add.</span></div></div>
+    <div class="off-l off-hl">${ic('bag')}<span>Then open it from the home screen icon to get notifications.</span></div>`
+   :`<div class="app-card">${icon}<div><b>Open this page in your phone's browser</b><div class="sub">WhatsApp's own browser cannot install apps</div></div></div>
+    <div class="steps"><div><i>1</i><span>Tap ⋮ at the top of the page.</span></div><div><i>2</i><span>Tap Open in browser.</span></div></div>`;
+  const foot=c===0?'<button class="btn btn-p" data-a="installed">Install</button>':c===1?'<button class="btn btn-p" data-a="close">Done</button>'
+   :`<button class="btn btn-s" data-a="toast:Link copied">${ic('copy','inl')} Copy link</button>`;
+  return win('download','Install Fasolya','This device',pick+body,foot)}
  if(m.k==='help'){const hp=PAGES[U.page].help;return win('help',`Help — ${PAGES[U.page].title}`,'This page',`<div style="font:600 15px var(--f)">${hp.what}</div>
   <div class="steps">${hp.steps.map((s,i)=>`<div><i>${i+1}</i><span>${s}</span></div>`).join('')}</div>`,'<button class="btn btn-p" data-a="close">Got it</button>')}
  if(m.k==='pay'){const t=tbl(),tot=sum(t),cash=m.method===0,ok=!cash||amt>=tot;
@@ -597,7 +624,7 @@ dev.addEventListener('click',e=>{
  if(el.classList.contains('veil')&&e.target.closest('.win'))return; // a tap inside the window is not a tap on the veil
  const [a,x,y]=el.dataset.a.split(':'),n=+x,t=tbl();
  switch(a){
-  case 'go':U.page=x;U.pd=false;if(x==='bill'&&t.st==='free'){t.st='open';t.min=0;t.g=2}break;
+  case 'go':if(x==='install'){U.modal={k:'install'};U.banner=false;break}U.page=x;U.pd=false;if(x==='bill'&&t.st==='free'){t.st='open';t.min=0;t.g=2}break;
   case 'tbl':U.tsel=n;if(U.v==='iphone')U.page='bill',U.pd=false;break;
   case 'tf':U.tf=n;break;case 'kf':U.kf=n;break;case 'pf':U.pf=n;break;case 'sec':U.sec=n;break;
   case 'add':{const [,nm,p]=FOOD[n],l=t.lines.find(l=>!l.s&&l.n===nm&&!l.no);if(l)l.q++;else t.lines.push({q:1,n:nm,p,s:0,no:''});if(t.st==='free')t.st='open';break}
@@ -616,6 +643,10 @@ dev.addEventListener('click',e=>{
   case 'outok':{const r=S.inv[U.psel],q=+U.modal.pad;r.l=Math.round((r.l-q)*100)/100;r.outs.unshift({k:['Damaged','Expired','Used','Returned'][U.modal.reason],q});U.modal=null;toast(`${q} ${r.u} ${r.n} taken out`);break}
   case 'help':U.modal={k:'help'};break;
   case 'close':U.modal=null;break;
+  case 'ib':U.ib=n;break;
+  case 'installed':U.modal=null;U.banner=false;toast('Fasolya Restaurant is installed');break;
+  case 'notnow':U.banner=false;toast('Hidden for 30 days. Install app stays in the menu.');break;
+  case 'refresh':U.update=false;toast('Updated to the new version');break;
   case 'col':U.col=!U.col;localStorage.setItem('studio:col',U.col?1:'');break;
   case 'pd':U.pd=true;break;case 'pdx':U.pd=false;break;
   case 'toast':toast(x);break;

@@ -292,3 +292,24 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .ph-add svg{inline-size:18px;block-size:18px}
 .ph-big{block-size:min(40dvh,260px);border-radius:12px;background:var(--bg-grouped);border:1px solid var(--sep);display:grid;place-items:center;font-size:96px;margin-block-end:10px}
 .ph-pick{font:600 14px var(--f);color:var(--accent-text);border-style:dashed;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px}
+
+/* Installing the app (owner, 2026-11-27): the app's icon, the install window, the small banner after the first action,
+   the "New version ready" notice and the offline screen. */
+.appic{inline-size:52px;block-size:52px;border-radius:12px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 26px var(--f);box-shadow:var(--e1);flex:none}
+.appic.sm{inline-size:34px;block-size:34px;border-radius:8px;font-size:17px}
+.app-card{display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;background:var(--bg-grouped)}
+.app-card b{font:600 15px var(--f)}
+.ib-pick{display:grid;gap:4px;justify-items:start;padding-block-end:4px;border-block-end:1px dashed var(--sep)}
+.i.inl{inline-size:16px;block-size:16px;vertical-align:-3px;color:var(--accent-text)}
+.ibanner{display:flex;gap:10px;align-items:center;padding:8px 14px;background:var(--bg);border-block-end:.5px solid var(--sep)}
+.ibanner.upd{background:var(--accent-tint)}
+.ibanner.upd .wi{inline-size:34px;block-size:34px;border-radius:8px;display:grid;place-items:center;background:var(--bg);color:var(--accent-text)}
+.ibanner b{font:600 13px var(--f)}.ibanner .sub{font-size:12px}
+.device.iphone .ibanner .sub{display:none}
+.off{margin:auto;display:grid;gap:10px;justify-items:center;text-align:center;max-inline-size:360px;padding:24px;background:var(--bg);border-radius:16px;box-shadow:var(--e1),0 0 0 .5px var(--sep)}
+.off>b{font:700 20px var(--f)}
+.off-ic{inline-size:64px;block-size:64px;border-radius:16px;background:var(--bg-grouped);display:grid;place-items:center;color:var(--label2)}
+.off-ic .i{inline-size:30px;block-size:30px}
+.off-l{display:flex;gap:10px;align-items:center;text-align:start;font-size:14px;inline-size:100%;padding:8px 10px;border-radius:10px}
+.off-l .i{flex:none;color:var(--label2)}
+.off-hl{background:var(--accent-tint);color:var(--accent-text)}.off-hl .i{color:var(--accent-text)}

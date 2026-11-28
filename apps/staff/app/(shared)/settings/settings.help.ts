@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/settings/settings.help.ts — the help of the Settings page and of every button on it (CLAUDE.md
 // section 7, ONLY WHAT MATTERS). Deleting a currency and closing the business carry a warning.
-import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const settingsHelp: PageHelp = {
   page: "settings",
@@ -36,6 +36,7 @@ export const settingsHelp: PageHelp = {
     { id: "note-remove", title: "notes.title", summary: "help.note_remove.summary", steps: ["help.note_remove.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     tableHelp,
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

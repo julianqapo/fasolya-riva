@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/menu/menu.help.ts — the help of the Menu page and of every button on it (CLAUDE.md section 7,
 // ONLY WHAT MATTERS). Removing a product or a section cannot be undone, so those carry a warning.
-import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
+import { installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const menuHelp: PageHelp = {
   page: "menu",
@@ -38,6 +38,7 @@ export const menuHelp: PageHelp = {
     { id: "remove-cancel", title: "cancel", summary: "help.remove_cancel.summary", steps: ["help.remove_cancel.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     tableHelp,
+    installHelp,
     sidebarHelp,
     signOutHelp,
   ],

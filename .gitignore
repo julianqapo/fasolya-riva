@@ -15,3 +15,6 @@ out/
 
 # Made by Next.js on every build
 next-env.d.ts
+
+# Written by each staff app build (apps/staff/next.config.ts): its version, for "New version ready"
+apps/staff/public/version.json
