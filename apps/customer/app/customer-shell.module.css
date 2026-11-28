@@ -1,0 +1,51 @@
+/* apps/customer/app/customer-shell.module.css — the customer app's frame, exactly as parked/apple-design/customer.html
+   ("Fresh") draws it: a white page, the phone's large title and floating tab bar, the large screens' top bar with the
+   tabs in a pill and the detail as a floating card. Tokens only (the studio's --label is --text-primary, --label2
+   --text-secondary, --label3 --text-muted, --sep --border-hairline, --fill --bg-canvas, --bg --bg-card). */
+
+/* ===== Phone ===== */
+.pshell { display: flex; flex-direction: column; height: 100dvh; padding-top: max(env(safe-area-inset-top), 10px);
+  background: var(--bg-surface); overflow: hidden; }
+.ptop { flex: none; padding: 0 16px; }
+.nb { display: flex; justify-content: space-between; align-items: center; height: 34px; color: var(--accent-primary-text); font-size: 17px; }
+.bk { display: flex; align-items: center; gap: 2px; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; padding: 0; }
+.nbt { display: flex; gap: 6px; align-items: center; }
+.lt { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.psub { margin: 0; font-size: 13px; color: var(--text-secondary); padding: 1px 0 8px; }
+.ptools { padding: 0 0 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pshell .body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 12px; }
+.pshell .detailIn { padding: 0; background: var(--bg-card); display: flex; flex-direction: column; }
+/* the floating tab bar: frosted, round, the chosen tab in orange */
+.tabs { flex: none; margin: 0 14px max(env(safe-area-inset-bottom), 14px); height: 62px; border-radius: 31px; padding: 0 6px;
+  display: flex; justify-content: space-around; align-items: center;
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent); backdrop-filter: blur(20px);
+  box-shadow: var(--elev-3); border: 1px solid var(--border-hairline); }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 500;
+  color: var(--text-secondary); width: 70px; text-decoration: none; transition: color var(--dur-fast) var(--ease-out); }
+.tab.on { color: var(--accent-primary); }
+
+/* ===== Tablet and desktop ===== */
+.cshell { display: flex; flex-direction: column; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
+.ctop { flex: none; height: 64px; display: flex; align-items: center; gap: 20px; padding: 0 28px; border-bottom: 0.5px solid var(--border-hairline); }
+.cshell[data-layout="tablet"] .ctop { height: 70px; }
+.cbrand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
+.cbrand i { font-style: normal; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-primary); color: var(--on-accent-primary); font-size: 16px; font-weight: 800; }
+.ctabs { display: flex; gap: 4px; margin-inline: auto; background: var(--bg-canvas); border-radius: 99px; padding: 4px; }
+.ctabs a { font-size: 14px; font-weight: 600; padding: 7px 20px; border-radius: 99px; color: var(--text-secondary); text-decoration: none;
+  display: flex; gap: 6px; align-items: center; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+.cshell[data-layout="tablet"] .ctabs a { font-size: 16px; padding: 9px 24px; }
+.ctabs a.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
+.ctools { display: flex; align-items: center; gap: 10px; }
+.avMe { display: grid; cursor: pointer; }
+.cmain { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 0 28px 22px; width: 100%; max-width: 1240px; margin: 0 auto; }
+.cpage { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.chead { padding: 22px 0 6px; }
+.chead.chNo { padding-bottom: 0; }
+.chead h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.025em; display: flex; align-items: center; gap: 6px; }
+.chead p { margin: 2px 0 0; font-size: 15px; color: var(--text-secondary); }
+.cback { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-primary-text); font-size: 14px; font-weight: 600;
+  cursor: pointer; margin-bottom: 6px; border: 0; background: none; padding: 0; }
+.cpage .body { flex: 1; min-height: 0; overflow: auto; margin-inline: -6px; padding-inline: 6px; padding-bottom: 6px; }
+.cdetail { width: 350px; margin-top: 22px; border-radius: 22px; background: var(--bg-card); box-shadow: var(--elev-3); border: 1px solid var(--border-hairline);
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; flex: none; }

@@ -1,0 +1,18 @@
+# Login (`apps/customer/app/login/`, go.fasolya.com/login)
+
+**For:** signing up and logging in. Customers never have a password (EMAIL CODE LOGIN RULE).
+**Who:** anyone; every business type.
+
+Not drawn in the customer studio: it uses the staff app's login look (Fasolya's mark and name above one centred card,
+the theme and language in a card under it), so both apps greet people the same way.
+
+| Step | What happens |
+|---|---|
+| Email → **Send me a code** | A 6-digit code is emailed; an email with no account gets one (sign-up = log-in). |
+| Code → **Log in** | The sixth digit sends it by itself. **Send the code again** after a minute; **Use another email**. |
+| Name (new email only) → **Start** | `register_customer` through the cloud API: the name, and an optional nickname (at most 30 characters) other customers see for chat and gifts. |
+
+Then back to the page that sent the person here (`?next=`, only a page of this app), or Places.
+Logic: `useLogin()` (`login.logic.ts`) → `auth` (`shared/services/customer.ts`). Errors: CODE_TOO_SOON, EMAIL_LIMIT,
+SIGNUPS_CLOSED, INVALID_VALUE, WRONG_CODE, LOGIN_BLOCKED, NAME_REQUIRED, NICKNAME_LONG, NO_PERMISSION, OFFLINE, TIMEOUT —
+each its own message (CLEAR ERRORS).

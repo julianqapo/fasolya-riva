@@ -1,0 +1,17 @@
+// apps/customer/app/places/places.view.tablet.tsx — Places on a tablet (Fresh): the search in the top bar, the type
+// chips under the greeting, every place as a card (two across), and "Right now · Your orders" beside them.
+// Props in, callbacks out.
+import { CustomerShell } from "../customer-shell.tsx";
+import { Frame } from "../frame.tsx";
+import { placesHelp } from "./places.help.ts";
+import { Chips, PlaceList, RightNow, Search_, type ViewProps } from "./places.sections.tsx";
+import ui from "../ui.module.css";
+
+export function PlacesTablet({ t, rtl, lang, greeting, s }: ViewProps) {
+  return (
+    <CustomerShell t={t} rtl={rtl} layout="tablet" help={placesHelp} title={greeting} subtitle={t("subtitle.large")} buttons={<Frame t={t} />}
+      tools={<Search_ t={t} s={s} />} top={<div className={ui.chips}><Chips t={t} s={s} /></div>} detail={<RightNow t={t} />}>
+      <PlaceList t={t} lang={lang} s={s} />
+    </CustomerShell>
+  );
+}

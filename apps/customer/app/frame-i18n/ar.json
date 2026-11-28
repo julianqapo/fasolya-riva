@@ -1,0 +1,17 @@
+{
+  "tabs": "الصفحات",
+  "tab.places": "الأماكن",
+  "tab.orders": "الطلبات",
+  "tab.history": "السجل",
+  "tab.account": "الحساب",
+  "back": "رجوع",
+  "clear": "مسح",
+  "help.tabs.title": "التبويبات",
+  "help.tabs.summary": "تنقّل بين الأماكن والطلبات والسجل والحساب.",
+  "help.tabs.step.1": "اضغط واحداً. الذي أنت فيه برتقالي.",
+  "help.brand.title": "فاصوليا",
+  "help.brand.summary": "يرجع إلى الأماكن.",
+  "help.brand.step.1": "اضغطه من أي صفحة.",
+  "help.back.summary": "يرجع إلى الصفحة التي جئت منها.",
+  "help.back.step.1": "اضغطه فوق العنوان أو قبله."
+}

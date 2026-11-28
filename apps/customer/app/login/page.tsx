@@ -1,0 +1,26 @@
+"use client";
+// apps/customer/app/login/page.tsx — the customer's login and sign-up (go.fasolya.com/login): their email and a 6-digit
+// code, then, the first time, their name (EMAIL CODE LOGIN RULE). Entry only: picks the view for the screen and wires
+// the logic to it.
+import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
+import { useLanguage, useT } from "@fasolya/ui/language";
+import { LANGUAGES } from "@fasolya/ui/i18n";
+import { useLogin } from "./login.logic.ts";
+import { LoginDesktop } from "./login.view.desktop.tsx";
+import { LoginTablet } from "./login.view.tablet.tsx";
+import { LoginPhone } from "./login.view.phone.tsx";
+import en from "./i18n/en.json";
+import ar from "./i18n/ar.json";
+import syr from "./i18n/syr.json";
+import ku from "./i18n/ku.json";
+
+const WORDS = { en, ar, syr, ku };
+
+export default function LoginPage() {
+  const layout = useLayoutClass();
+  const { language } = useLanguage();
+  const t = useT(WORDS);
+  const s = useLogin();
+  const props = { t, rtl: LANGUAGES[language].dir === "rtl", s };
+  return layout === "phone" ? <LoginPhone {...props} /> : layout === "tablet" ? <LoginTablet {...props} /> : <LoginDesktop {...props} />;
+}

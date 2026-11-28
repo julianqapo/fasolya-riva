@@ -1,0 +1,93 @@
+// apps/customer/app/login/login.sections.tsx — the customer login page's parts, the same in every layout; each view
+// arranges them. The look is the staff app's login (parked/apple-design/: Fasolya's mark and name above one centred
+// card), with the customer's three steps: email, code, name. Props in, callbacks out; no data access.
+import { m } from "motion/react";
+import { MailCheck, TriangleAlert } from "lucide-react";
+import { Button } from "@fasolya/ui/components/Button";
+import { HelpButton } from "@fasolya/ui/components/HelpButton";
+import { Icon } from "@fasolya/ui/components/Icon";
+import { Input } from "@fasolya/ui/components/Input";
+import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
+import { loginHelp } from "./login.help.ts";
+import type { LoginState } from "./login.logic.ts";
+import styles from "./login.module.css";
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+/** Fasolya and what the app is for: the first thing a person sees before logging in. */
+export function Brand({ t }: { t: T }) {
+  return (
+    <div className={styles.brand}>
+      <span className={styles.mark} aria-hidden>F</span>
+      <h1 className={styles.brandTitle}>{t("brand.title")}</h1>
+      <p className={styles.brandLine}>{t("brand.line")}</p>
+    </div>
+  );
+}
+
+/** The card's header (CLEAR HEADERS): "Log in", or the name step's title and line; the words cross-fade. */
+export function LoginHeader({ t, rtl, s }: { t: T; rtl: boolean; s: LoginState }) {
+  const naming = s.step === "name";
+  return (
+    <header className={styles.header}>
+      <m.div key={naming ? "name" : "login"} className={styles.headerText} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.24 }}>
+        <h2 className={styles.title}>{t(naming ? "name.title" : "title")}</h2>
+        {naming && <p className={styles.subtitle}>{t("name.subtitle")}</p>}
+      </m.div>
+      <HelpButton help={loginHelp} t={t} rtl={rtl} />
+    </header>
+  );
+}
+
+/** The step's form. The next step slides in from the reading direction; the card glides to the new height. */
+export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: boolean; rtl: boolean }) {
+  const enter = rtl ? -24 : 24;
+  return (
+    <SmoothHeight>
+      {s.step === "email" ? (
+        <m.form key="email" className={styles.form} onSubmit={s.sendCode} noValidate initial={{ opacity: 0, x: -enter }} animate={{ opacity: 1, x: 0 }}>
+          <Input label={t("email")} type="email" autoComplete="email" inputMode="email" dir="ltr" touch={touch}
+            value={s.email} onChange={(e) => s.setEmail(e.target.value)} />
+          <Problem t={t} error={s.error} />
+          <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} data-help="send-code">{t("send_code")}</Button>
+        </m.form>
+      ) : s.step === "code" ? (
+        <m.form key="code" className={styles.form} onSubmit={s.submitCode} noValidate initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }}>
+          <div className={styles.sent}>
+            <span className={styles.sentIcon}><Icon icon={MailCheck} /></span>
+            <p>{t("code_sent")} <strong dir="ltr">{s.email}</strong></p>
+            <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>{t("change_email")}</button>
+          </div>
+          <Input className={styles.code} label={t("code")} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
+            touch value={s.code} onChange={(e) => s.setCode(e.target.value)} autoFocus />
+          <Problem t={t} error={s.error} />
+          <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} data-help="log-in">{t("log_in")}</Button>
+          <button type="button" className={styles.link} data-help="resend" disabled={s.resendIn > 0 || s.busy} onClick={s.resend}>
+            {s.resendIn > 0 ? t("resend_in", { n: s.resendIn }) : t("resend")}
+          </button>
+        </m.form>
+      ) : (
+        <m.form key="name" className={styles.form} onSubmit={s.start} noValidate initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }}>
+          <div className={styles.who}>
+            <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>
+            <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>{t("change_email")}</button>
+          </div>
+          <Input label={t("name")} autoComplete="name" touch={touch} maxLength={80} value={s.name} onChange={(e) => s.setName(e.target.value)} autoFocus />
+          <Input label={t("nickname")} autoComplete="nickname" touch={touch} maxLength={30} value={s.nickname} onChange={(e) => s.setNickname(e.target.value)} />
+          <p className={styles.hint}>{t("nickname.hint")}</p>
+          <Problem t={t} error={s.error} />
+          <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} data-help="start">{t("start")}</Button>
+        </m.form>
+      )}
+    </SmoothHeight>
+  );
+}
+
+function Problem({ t, error }: { t: T; error: string | null }) {
+  return (
+    <Reveal show={!!error} gap={14}>
+      <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{error ? t(error) : ""}</p>
+    </Reveal>
+  );
+}

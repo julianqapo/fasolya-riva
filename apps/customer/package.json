@@ -1,0 +1,26 @@
+{
+  "name": "@fasolya/customer",
+  "private": true,
+  "description": "The customer app, go.fasolya.com (CLAUDE.md section 1). A Next.js server on the cloud only: section 2, How each app is served.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3200",
+    "build": "next build",
+    "start": "next start --port 3200",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fasolya/services": "*",
+    "@fasolya/ui": "*",
+    "@supabase/supabase-js": "^2.119.2",
+    "lucide-react": "^1.80.0",
+    "motion": "^14.14.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
+  }
+}

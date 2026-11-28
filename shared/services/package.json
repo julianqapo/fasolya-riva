@@ -24,7 +24,9 @@
     "./text": "./text.ts",
     "./supabase/*": "./supabase/*.ts",
     "./services": "./services.tsx",
-    "./mock/*": "./mock/*.ts"
+    "./mock/*": "./mock/*.ts",
+    "./customer": "./customer.ts",
+    "./customer-services": "./customer-services.tsx"
   },
   "peerDependencies": {
     "react": "^19.3.0",

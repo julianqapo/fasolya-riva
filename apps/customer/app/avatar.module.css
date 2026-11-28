@@ -1,0 +1,7 @@
+/* apps/customer/app/avatar.module.css — the customer's picture: a circle with a hairline, the photo or the initials. */
+.av { border-radius: 50%; flex: none; display: grid; place-items: center; object-fit: cover; border: 1px solid var(--border-hairline); }
+.ini { background: var(--accent-primary); color: var(--on-accent-primary); font-weight: 700; }
+.top { width: 34px; height: 34px; font-size: 13px; }
+.tab { width: 26px; height: 26px; font-size: 11px; margin: 1px 0; }
+.big { width: 52px; height: 52px; font-size: 18px; }
+.huge { width: 160px; height: 160px; font-size: 52px; }

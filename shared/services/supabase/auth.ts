@@ -9,6 +9,7 @@ import type { AuthService, StaffSession } from "../auth.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import type { StaffToken } from "./staff-token.ts";
+import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
 
 /** The claims inside a login (a JWT's middle part). */
 export function claimsOf(jwt: string | null | undefined): Record<string, unknown> | null {
@@ -57,35 +58,15 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     },
 
     async sendOwnerCode(email) {
-      // an email with no account gets one: owners sign up with the same code they log in with (EMAIL CODE LOGIN RULE)
-      // the email also has a button that logs in on the device where it is opened: it comes back to this login page
-      const back = typeof window === "undefined" ? undefined : `${window.location.origin}/login/`;
-      const { error } = await withTimeout(authClient.auth.signInWithOtp({ email: email.trim().toLowerCase(),
-        options: { shouldCreateUser: true, emailRedirectTo: back } }));
-      if (error) {
-        const msg = error.message.toLowerCase();
-        // two different refusals: the project's email sender has used up its emails for the hour (Supabase's built-in
-        // one allows only a few: pending-issues.md, the code emails need Fasolya's own sender), or this email asked
-        // again within the minute
-        if (error.code === "over_email_send_rate_limit" || msg.includes("email rate limit")) throw new DbError("EMAIL_LIMIT", error.message);
-        if (error.status === 429 || msg.includes("security purposes") || msg.includes("rate limit")) throw new DbError("CODE_TOO_SOON", error.message);
-        // the project refuses new accounts (sign-ups switched off in Supabase): a new owner cannot get a code
-        if (error.code === "otp_disabled" || msg.includes("signups not allowed")) throw new DbError("SIGNUPS_CLOSED", error.message);
-        if (msg.includes("invalid") && msg.includes("email")) throw new DbError("INVALID_VALUE", error.message);
-        throw toDbError(error);
-      }
+      // the email's own button logs in on the device where it is opened: it comes back to this login page
+      await sendEmailCode(authClient, email, typeof window === "undefined" ? undefined : `${window.location.origin}/login/`);
     },
 
     async verifyOwnerCode(email, code) {
-      const { data, error } = await withTimeout(authClient.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: "email" }));
-      if (error) {
-        if (error.status === 429) throw new DbError("LOGIN_BLOCKED", error.message);
-        if (/expired|invalid|token/i.test(error.message)) throw new DbError("WRONG_CODE", error.message);
-        throw toDbError(error);
-      }
+      const session = await verifyEmailCode(authClient, email, code);
       staffToken.clear();   // one login per device
       // null: signed in, but no business yet (a new owner, or a customer's account): the page asks for the business
-      return ownerSession(data.session);
+      return ownerSession(session);
     },
 
     async pendingOwner() {

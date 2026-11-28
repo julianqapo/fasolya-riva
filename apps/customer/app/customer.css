@@ -1,0 +1,3 @@
+/* apps/customer/app/customer.css — the customer app's page colour: a white page (black in dark), never the staff app's
+   grey canvas (CLAUDE.md section 0, parked/: the customer app has its own frame). Tokens only. */
+body { background-color: var(--bg-surface); }

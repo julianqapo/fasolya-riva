@@ -39,14 +39,15 @@ Each line becomes a link to its README when the page is built.
 
 ## Customer app pages (`apps/customer/`)
 
-_None built yet._ Add one line per page, under its group, when it is built:
-`- [Page name](customer/[slug]/(<group>)/<page>/README.md) — what it is for`
+Built exactly as the customer studio's Fresh layout (owner, 2026-11-27); the frame and its rules: [Customer app](customer/README.md).
+- [Login](customer/login/README.md) — sign up and log in with an email code, then your name and nickname
+- [Places](customer/places/README.md) — every place, pinned first; search, type, near me, pin (shown at go.fasolya.com)
 
 **Planned: the restaurant (owner's list, 2026-11-26).** The top-level pages use only names already on the reserved
 list (sql/RULES.md: SLUG RULE: login, account, orders), so no business link can hide them.
 - `page.tsx` (go.fasolya.com) — login and install; signed in: search, favourites, near me
 - `login/` — sign in
-- `orders/` — my orders: status, "ready", cancel
+- `orders/` — my orders: status, "ready", cancel; `orders/history/` — every place visited and what was had there (History tab)
 - `account/` — profile: name, phones, addresses, theme, delete account; `account/debts/` — confirm or deny a debt
 - `[slug]/(restaurant)/menu/` — the restaurant's page and menu, open before signing in
 - `[slug]/(restaurant)/cart/` — cart and checkout: at the table, takeaway or delivery
@@ -90,6 +91,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Inventory](shared/services/inventory.md) — stock, batches, losses, corrections; Supabase and pretend versions
 - [Suppliers](shared/services/suppliers.md) — suppliers, invoices, stock received, invoice money; Supabase and pretend versions
 - [Customers](shared/services/customers.md) — the business's customers and their debts per bill; Supabase and pretend versions
+- [Customer services](shared/services/customer.md) — the customer app's sign-in, account and places; reads direct, writes through the customer cloud API
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
 - [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase and pretend versions
 

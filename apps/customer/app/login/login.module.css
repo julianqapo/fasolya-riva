@@ -1,0 +1,136 @@
+/* apps/customer/app/login/login.module.css — the customer login page: the staff login's look (one centred column, the card), shared by design. Tokens only, logical properties only. */
+/* every size: one column in the middle of the screen, Fasolya above the login (owner's decision, 2026-11-27: centred) */
+/* FITS THE SCREEN on every size: the column is exactly the screen's height at most, and every size below follows the
+   screen's height (dvh), so the whole login fits without scrolling; on short screens the less important lines step
+   aside (media queries at the end). Scrolling is left only as a last resort for a screen too small for the fields. */
+/* one row exactly the screen's height (minmax(0, 1fr)), so the column's max-height: 100% means the screen, not its content */
+.center { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center; padding: clamp(12px, 3dvh, 40px) 20px; overflow: hidden; }
+/* the column never grows past the screen: when its content is longer (the sign-up step with the currency explanation),
+   the login card scrolls inside itself while Fasolya and the appearance card stay put (SCROLLS INSIDE) */
+/* a flex column, not a grid: a grid with only max-height still sizes its rows to their whole content, so the long steps
+   pushed the appearance card off the screen; a flex column gives the card only the height that is left */
+.column { width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: stretch;
+  gap: clamp(8px, 1.8dvh, 26px); }
+.column > * { flex: none; }
+.column > .card { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.desktopColumn { max-width: 400px; }   /* the studio's login card (owner, 2026-11-27) */
+/* a new owner creating their business: the card widens where the screen allows, so the form and the currency card sit
+   side by side instead of one long column (owner, 2026-11-27: use the space); the appearance card keeps its size */
+.desktopColumn.wide { max-width: 960px; }
+.tabletColumn.wide { max-width: 900px; }   /* held either way: even upright (768px) the form and the currency card fit side by side */
+.wide > :last-child { align-self: center; width: min(100%, 440px); }
+/* creating the business needs the height for the form, so Fasolya's mark sits beside its name, smaller: a slim top row
+   level with the help button (Brand glides there with a layout animation) */
+.brandCompact { grid-auto-flow: column; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }
+.brandCompact .mark { width: 40px; height: 40px; border-radius: 12px; font-size: 20px; }
+.brandCompact .brandTitle { font-size: clamp(17px, 2.6dvh, 22px); }
+.phone .wide .subtitle { display: none; }   /* the phone keeps the title only (the card fades in new, so nothing jumps) */
+.tabletColumn { max-width: 520px; }
+.phone { padding-top: max(clamp(10px, 2.5dvh, 28px), env(safe-area-inset-top)); padding-bottom: max(clamp(10px, 2dvh, 24px), env(safe-area-inset-bottom)); }
+.phoneColumn { max-width: 420px; }
+.card { container-type: inline-size; display: grid; gap: clamp(8px, 1.6dvh, 20px); padding: clamp(14px, 2.8dvh, 28px) clamp(16px, 2.8dvh, 28px);
+  border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-2); }
+.modeHint { margin: -6px 0 0; text-align: center; font-size: 14px; color: var(--text-secondary); }
+
+.brand { display: grid; justify-items: center; gap: clamp(4px, 1.2dvh, 10px); text-align: center; }
+.mark { width: clamp(44px, 9dvh, 76px); height: clamp(44px, 9dvh, 76px); border-radius: clamp(14px, 2.6dvh, 22px); display: grid;
+  place-items: center; font-size: clamp(22px, 4.4dvh, 38px); font-weight: 700;
+  background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-2); }
+.brandTitle { margin: 0; font-size: clamp(19px, 3.3dvh, 28px); }
+.brandLine { margin: 0; color: var(--text-secondary); max-width: 32ch; }
+
+
+/* the login's header, as the studio draws it: "Log in" at the reading start, the "?" at its end (HELP AT THE END OF THE TOP
+   BAR: the card's header is this page's top bar) */
+.headerText { display: grid; gap: 2px; text-align: start; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.title { margin: 0; font-size: 17px; font-weight: 700; }
+.subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
+
+/* Owner | Staff: Apple's segmented switch; the chosen one raised in white (DEPTH AND SHADOWS) */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg-canvas); }
+.tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border: 0;
+  border-radius: 7px; background: transparent; color: var(--text-secondary); font-weight: 600; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .tab:hover { color: var(--text-primary); } }
+.tab[aria-selected="true"] { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
+.tab:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.passwordRow { display: flex; gap: 8px; align-items: stretch; }
+.password { flex: 1; }
+.show { flex: none; width: 52px; border-radius: 12px; border: 1px solid var(--border-input); background: var(--bg-canvas);
+  color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; box-shadow: var(--elev-1);
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .show:hover { transform: translateY(-1px); box-shadow: var(--elev-2); } }
+.show:active { transform: scale(0.95); }
+.show:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.form { display: grid; gap: clamp(8px, 1.6dvh, 14px); }
+.choice { display: grid; gap: clamp(8px, 1.6dvh, 20px); }
+
+/* creating the business: who is signed in, the fields, the currency card, then the button; side by side when the card
+   is wide enough (a container query: it follows the card, so every layout gets it whenever it has the room) */
+.business { grid-template-areas: "who" "fields" "why" "finish"; gap: clamp(10px, 1.8dvh, 16px); }
+.who { grid-area: who; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px;
+  padding-block: 6px; padding-inline: 14px 6px; border-radius: 12px; background: var(--bg-surface);
+  border: 1px solid var(--border-hairline); color: var(--text-secondary); font-size: 14px; }
+.who p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.who strong { color: var(--text-primary); }
+.who .link { min-height: 36px; }
+.fields { grid-area: fields; display: grid; gap: clamp(8px, 1.6dvh, 14px); align-content: start; }
+.finish { grid-area: finish; display: grid; }
+.pair { display: grid; gap: clamp(8px, 1.6dvh, 14px); }
+.why { grid-area: why; display: grid; align-content: start; padding: clamp(14px, 2.2dvh, 20px);
+  border-radius: 12px; background: var(--bg-surface); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
+.whyHead { display: flex; align-items: center; gap: 12px; padding-bottom: clamp(10px, 1.6dvh, 14px); border-bottom: 1px solid var(--border-hairline);
+  transition: padding var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out); }
+.whyClosed .whyHead { padding-bottom: 0; border-bottom-color: transparent; }
+.whyTitle { flex: 1; min-width: 0; text-align: start; font-size: 16px; }
+.whyRequired { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.whyToggle { width: 100%; margin: 0; padding-inline: 0; padding-top: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; cursor: pointer; border-radius: 10px; }
+.whyToggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 4px; }
+.whyChevron { flex: none; display: grid; color: var(--text-secondary); }
+.whyBody { display: grid; gap: clamp(10px, 1.6dvh, 14px); padding-top: clamp(10px, 1.6dvh, 14px); }
+.whyIcon { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); box-shadow: var(--elev-1); }
+.whyList { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(8px, 1.4dvh, 12px); }
+.whyList li { display: flex; gap: 10px; font-size: 14px; line-height: 1.5; }
+.whyList li > svg { flex: none; margin-top: 2px; color: var(--text-secondary); }
+.whyChoose { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px;
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 14px; font-weight: 600; line-height: 1.45; }
+.whyChoose > svg { flex: none; margin-top: 1px; }
+@container (min-width: 640px) {
+  .business { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "who why" "fields why" "finish why";
+    grid-template-rows: auto auto 1fr; column-gap: 28px; align-items: start; }
+  .pair { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }   /* currency and time zone side by side */
+  .finish { align-self: end; }
+}
+
+/* the code: six large digits, spaced, so it is read and typed at a glance */
+.code input { font-size: 30px; font-weight: 600; letter-spacing: 0.45em; text-align: center; font-variant-numeric: tabular-nums;
+  padding-inline-start: calc(12px + 0.45em); }
+.sent { display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--text-secondary); }
+.sent p { margin: 0; }
+.sent strong { color: var(--text-primary); overflow-wrap: anywhere; }
+.sentIcon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--accent-secondary-tint); color: var(--accent-secondary-text); box-shadow: var(--elev-1); }
+.link { justify-self: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--accent-primary-text); font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .link:hover:not(:disabled) { background: var(--accent-primary-tint); } }
+.link:disabled { color: var(--text-muted); cursor: default; }
+.link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
+.submit { justify-self: end; }
+.hint { margin: -6px 0 0; padding-inline: 4px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.hint strong { color: var(--accent-primary-text); }
+
+
+/* short screens: the less important lines step aside first, so the fields and the button always fit */
+@media (max-height: 700px) { .brandLine { display: none; } }
+@media (max-height: 780px) {
+  .subtitle, .modeHint { display: none; }
+  .brand { grid-auto-flow: column; align-items: center; justify-content: center; }   /* the mark beside the name */
+}
+/* the title and its line step aside, never the header itself: it holds the help button, which stays in the corner */
+@media (max-height: 620px) { .subtitle { display: none; } }
+/* the phone: the currency card a little tighter, so the whole create-business step fits a 390×844 phone */
+.phone .why { padding: 12px 14px; }
