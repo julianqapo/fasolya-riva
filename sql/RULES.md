@@ -2440,6 +2440,22 @@ publication supabase_realtime, so their changes are sent live (0037):
   Why: without it no change is ever sent. Example: a customer orders from the app and the
   online-orders screen stays empty until someone reloads it.
 
+CUSTOMER PHOTO RULE (owner's decision, 2026-11-27; 0148): the customer's picture on their Account, the phone's Account
+tab and the large screens' top bar. Three choices (customer.photo_choice):
+  - 'default': Fasolya's own illustration, the same picture for everyone (an app file, never stored per customer). Every
+    new account starts with it, and a reopened account gets it again (register_customer).
+  - 'own': their own photo. The app makes it a small WebP (at most 1 MB), uploads it to their own folder in the private
+    bucket 'customer-photos' ('<their login id>/<random id>.webp'), then names it with set_my_photo, which refuses a
+    path outside their folder (INVALID_VALUE) or a file that has not arrived (PHOTO_NOT_UPLOADED). The bucket's
+    policies let each customer read, write and delete only their own folder: no business and no other customer can
+    open it. The app removes the old file after the new choice is saved.
+  - 'none': no picture; their initials show instead.
+  The table holds it (customer_photo_choice_check, customer_photo_path_check: a path only with 'own', in their own
+  folder, a WebP). Deleting the account erases the choice and path (customer_erased_photo_check), and the cloud API
+  removes the files in their folder right after (CUSTOMER ACCOUNT DELETION RULE).
+  Why: the app is theirs, and their own face says at a glance whose account is open. Example: Lana uploads her photo
+  and sees it on her Account tab on any device she signs in on; her photo's file opens for nobody else.
+
 CUSTOMER CHAT RULE (closed decision, restaurant business type only):
   Customers in the same restaurant can chat one to one. There is no group chat.
   "In the restaurant" = an open join (join_table.is_discharged = false) on an open bill of

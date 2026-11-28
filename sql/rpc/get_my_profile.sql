@@ -5,7 +5,8 @@
 --            profile and settings. Logins cannot read a customer's name or email from the table (CUSTOMER NAME READ RULE),
 --            so the customer reads their own through this function.
 -- INPUTS:    none
--- OUTPUT:    {id, name, email, nickname, theme_id, color_mode}, or NULL when the account has no customer row yet
+-- OUTPUT:    {id, name, email, nickname, theme_id, color_mode, photo_choice, photo_path}, or NULL when the account has no
+--            customer row yet (photo: 0148)
 -- TABLES:    customer (read)
 -- LOCKS:     none (a read)
 -- CHECKS:    a customer login (fn_customer_login: not staff, not a server, not a deleted account)
@@ -25,7 +26,8 @@ DECLARE v_me uuid;
 BEGIN
   v_me := public.fn_customer_login();
   RETURN (SELECT pg_catalog.jsonb_build_object('id', c.id, 'name', c.name, 'email', c.email, 'nickname', c.nickname,
-            'theme_id', c.theme_id, 'color_mode', c.color_mode) FROM public.customer c WHERE c.id = v_me);
+            'theme_id', c.theme_id, 'color_mode', c.color_mode,
+            'photo_choice', c.photo_choice, 'photo_path', c.photo_path) FROM public.customer c WHERE c.id = v_me);
 END
 $$;
 ALTER FUNCTION public.get_my_profile() OWNER TO fasolya_api;

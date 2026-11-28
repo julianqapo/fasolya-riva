@@ -5,6 +5,8 @@
 -- -nickname
 -- -theme_id
 -- -color_mode
+-- -photo_choice
+-- -photo_path
 -- -is_deleted
 -- -deleted_at
 -- -created_at
@@ -51,8 +53,14 @@
 --   -is_deleted (boolean, default false. soft-delete: preserves order history, business_customer rows)
 --   -deleted_at (timestamp, nullable. filled when is_deleted → true)
 --   -created_at (timestamptz, NOT NULL, default now(). When the account was made.)
+--   -photo_choice (text, 'default' | 'own' | 'none'; 0148. The customer's picture on Account, the phone's Account tab and
+--      the top bar: 'default' = Fasolya's own illustration (every new account starts with it, owner 2026-11-27), 'own' =
+--      their uploaded photo (photo_path), 'none' = their initials. Why: the app is theirs, and a face says at a glance
+--      whose account is open; a customer who wants no picture can say so.)
+--   -photo_path (text, NULL unless 'own'. Where their photo is: '<their id>/<random id>.webp' in the private bucket
+--      'customer-photos', which only they can read or write (its storage policies). set_my_photo checks the file is there.)
 -- TRIGGERS:      none
--- FUNCTIONS:     rpc/register_customer.sql, rpc/update_my_profile.sql, rpc/delete_customer_account.sql,
+-- FUNCTIONS:     rpc/register_customer.sql, rpc/update_my_profile.sql, rpc/set_my_photo.sql, rpc/delete_customer_account.sql,
 --                rpc/request_chat.sql and rpc/block_customer.sql (lock two rows, smaller id first)
 -- RULES:
 --   CHECK a deleted account keeps no name, email or nickname.
@@ -76,13 +84,21 @@ CREATE TABLE public.customer (
   nickname   varchar(30)  NULL,
   theme_id   varchar(60)  NULL,
   color_mode public.color_mode NOT NULL DEFAULT 'system',
+  photo_choice text       NOT NULL DEFAULT 'default',
+  photo_path text         NULL,
   is_deleted boolean      NOT NULL DEFAULT false,
   deleted_at timestamptz  NULL,
   created_at timestamptz  NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT customer_pkey PRIMARY KEY (id),
   CONSTRAINT customer_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL)),
   CONSTRAINT customer_erased_check CHECK (NOT is_deleted OR (email IS NULL AND name IS NULL AND nickname IS NULL)),
-  CONSTRAINT customer_nickname_check CHECK (nickname IS NULL OR pg_catalog.char_length(nickname) BETWEEN 1 AND 30)
+  CONSTRAINT customer_nickname_check CHECK (nickname IS NULL OR pg_catalog.char_length(nickname) BETWEEN 1 AND 30),
+  -- 0148: the picture: a known choice; a path only with 'own', always in the customer's own folder, a WebP file
+  CONSTRAINT customer_photo_choice_check CHECK (photo_choice IN ('default', 'own', 'none')),
+  CONSTRAINT customer_photo_path_check CHECK ((photo_choice = 'own') = (photo_path IS NOT NULL)
+    AND (photo_path IS NULL OR photo_path ~ ('^' || id::text || '/[0-9a-f-]{36}\.webp$'))),
+  -- a deleted account keeps no photo (CUSTOMER ACCOUNT DELETION RULE)
+  CONSTRAINT customer_erased_photo_check CHECK (NOT is_deleted OR photo_path IS NULL)
 );
 
 CREATE UNIQUE INDEX customer_email_key ON public.customer (email) WHERE NOT is_deleted AND email IS NOT NULL;

@@ -4,8 +4,10 @@
 -- PURPOSE:   The bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the
 --            join code for friends. Never costs or profit.
 -- INPUTS:    the business
--- OUTPUT:    {id_reservation, join_token, lines, final_total, paid, …} or NULL
--- TABLES:    join_table, reservation, reservation_order, product (read)
+-- OUTPUT:    {id_reservation, join_token, lines, total, final_total, paid, place, since, bill_requested_at} or NULL
+--            place: the table's name ("5", "A12"); since: when the customer sat down; bill_requested_at: when they asked
+--            for the bill (0147: the table page's title, "since 20:40", and "You asked for the bill at …")
+-- TABLES:    join_table, reservation, reservation_order, product, place (read)
 -- LOCKS:     none (a read)
 -- CHECKS:    a customer login
 -- CALLED BY: the customer app
@@ -19,15 +21,16 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_me uuid; v_id bigint; v_prev jsonb; v_join bigint; v_bill bigint;
+DECLARE v_me uuid; v_id bigint; v_prev jsonb; v_join bigint; v_bill bigint; v_since timestamptz;
 BEGIN
   v_me := public.fn_customer_login();
-  SELECT j.id, j.id_reservation INTO v_join, v_bill FROM public.join_table j
+  SELECT j.id, j.id_reservation, j.created_at INTO v_join, v_bill, v_since FROM public.join_table j
     JOIN public.reservation r ON r.id_business = j.id_business AND r.id = j.id_reservation AND NOT r.is_discharged
    WHERE j.id_business = p_id_business AND j.id_customer = v_me AND NOT j.is_discharged;
   IF v_bill IS NULL THEN RETURN NULL; END IF;
   RETURN (SELECT pg_catalog.jsonb_build_object('id_reservation', r.id, 'join_token', r.join_token, 'total', r.total, 'final_total', r.final_total,
-           'paid', r.paid, 'lines', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_product', x.id_product, 'quantity', x.q,
+           'paid', r.paid, 'place', (SELECT COALESCE(pl.characters, '') || pl.number FROM public.place pl WHERE pl.id_business = r.id_business AND pl.id = r.id_place),
+           'since', v_since, 'bill_requested_at', r.bill_requested_at, 'lines', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_product', x.id_product, 'quantity', x.q,
              'price', x.price_sell)) FROM (SELECT id_product, price_sell, SUM(quantity) q FROM public.reservation_order
              WHERE id_business = r.id_business AND id_reservation = r.id AND NOT is_deleted GROUP BY id_product, price_sell) x), '[]'::jsonb))
             FROM public.reservation r WHERE r.id_business = p_id_business AND r.id = v_bill);

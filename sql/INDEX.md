@@ -271,6 +271,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_booking_overlap_check](rpc/fn_booking_overlap_check.sql) — refuses a booking that overlaps another of the same place (BOOKING OVERLAP RULE)
 - [fn_bill_open_debt](rpc/fn_bill_open_debt.sql) — what a customer still owes on one bill
 - [fn_name_filled](rpc/fn_name_filled.sql) — whether a name in the four languages says something in at least one (NAME FILLED RULE)
+- [fn_description_ok](rpc/fn_description_ok.sql) — the table rule behind product.description: empty, or {en, ar, syr, ku} texts of 1 to 120 characters
 - [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
 - [fn_has_permission](rpc/fn_has_permission.sql) — true when a staff member is the owner or holds a permission
@@ -315,6 +316,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [cancel_movement](rpc/cancel_movement.sql) — undoes a damage (including a wasted or broken line), write-off, consumption or return; a sale is undone only by cancelling the line
 - [create_product](rpc/create_product.sql) — [K] adds a product (a dish, a drink, a room night, an item)
 - [update_product](rpc/update_product.sql) — changes a product: its section, name, whether it is sold now, or removes it (soft delete)
+- [set_product_description](rpc/set_product_description.sql) — the owner writes a dish's short line for the customer app's menu, per language ('manage_menu')
+- [set_my_photo](rpc/set_my_photo.sql) — the customer's picture: Fasolya's illustration, their own photo, or none (0148)
 - [set_product_price](rpc/set_product_price.sql) — sets a product's current price in the base currency (0 = free)
 - [set_product_prep_cost](rpc/set_product_prep_cost.sql) — sets the cost of one unit of a product made in the kitchen (base currency), used as the line cost
 - [create_menu](rpc/create_menu.sql) — [K] adds a menu section that prints its own tickets (kitchen, bar)
@@ -402,9 +405,11 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos; a visitor who is not signed in may call it (0119)
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and theme (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
+- [get_my_seat](rpc/get_my_seat.sql) — where the customer sits now, at any business: the place, the table and since when (0147)
 - [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE); only the current account's (0082)
 - [answer_debt](rpc/answer_debt.sql) — (cloud) the customer confirms or denies a debt; final; never changes the business's books (DEBT CONFIRMATION RULE); only the current account's (0082)
 - [list_my_orders](rpc/list_my_orders.sql) — (cloud) the customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway orders with their current step; only the current account's (0082)
+- [list_my_visits](rpc/list_my_visits.sql) — the customer's History: every closed bill they were on, with its dishes and total, 20 a page (0147)
 - [fn_server_login](rpc/fn_server_login.sql) — (cloud) the first line of every function a business's local server calls on the cloud: the login must be that business's sync account or printer server (login_kind 'sync' or 'server'), and its server id must be the business's one active local server (ONE ACTIVE SERVER RULE)
 - [approve_online_order_cloud](rpc/approve_online_order_cloud.sql) — (cloud) cloud mode: staff approve one whole app order in ONE transaction (WHO MAY CALL IT): lock this business's waiting rows of the order, put the approved ones on one bill (approve_online_order, with the rows' own values), mark them approved and the unticked ones rejected with their reason; refused while the business has no paid time (SUBSCRIPTION RULE)
 - [set_pending_order_status](rpc/set_pending_order_status.sql) — (cloud) hybrid "Approval order" step 2, the APPROVAL CHECK and rejects: the business's own local server sets waiting app orders approved or rejected on the cloud, each ONLY IF it is still waiting, and learns what each row is now; hybrid businesses only (0078)
@@ -691,4 +696,7 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0143_checkout_item_limit](migrations/0143_checkout_item_limit.sql) — cloud: checkout_order refuses more than 1,000 different items (TOO_MANY_ITEMS, INPUT SIZE RULE)
 - [0144_clear_number_errors](migrations/0144_clear_number_errors.sql) — both: fn_check_quantity and fn_check_amount; every function and money trigger that takes a quantity or an amount refuses odd ones with a clear code (NUMBER LIMIT RULE)
 - [0145_checkout_quantity_errors](migrations/0145_checkout_quantity_errors.sql) — cloud: checkout_order checks each quantity the same way (NUMBER LIMIT RULE)
+- [0146_product_description](migrations/0146_product_description.sql) — product.description, its table rule, set_product_description, list_menu_products returns it (both)
+- [0147_customer_reads](migrations/0147_customer_reads.sql) — cloud: currency in get_business, description in get_menu, table in get_my_bill, dishes in list_my_orders; get_my_seat, list_my_visits
+- [0148_customer_photo](migrations/0148_customer_photo.sql) — cloud: the customer's picture (photo_choice, photo_path), its private bucket, set_my_photo
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

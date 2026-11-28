@@ -3,6 +3,7 @@
 -- -id_business
 -- -id_menu
 -- -name
+-- -description
 -- -is_active
 -- -is_deleted
 -- -deleted_at
@@ -26,6 +27,10 @@
 --   id_business  (bigint) the business
 --   id_menu      (bigint) the section that prints it
 --   -name (JSONB {en, ar, syr, ku})
+--   -description (jsonb, NULL = none. The short line under a dish in the customer app's menu, per language:
+--      {en, ar, syr, ku}, any of them, each 1 to 120 characters (product_description_check, fn_description_ok). Written
+--      by the owner in the Menu page's product window (set_product_description, 0146); shown by get_menu. Why: a
+--      customer chooses a dish they understand; "Mixed grill" alone does not say what is on the plate.)
 --   -is_active (boolean. false = not sold right now, e.g. sold out or off the menu for today;
 --               fn_place_order_line refuses it with PRODUCT_UNAVAILABLE)
 --   -is_deleted (boolean, default false. soft-delete: preserves order history and references;
@@ -84,13 +89,14 @@
 --   trg_product_menu_guard  BEFORE INSERT / UPDATE OF id_menu, name, skips sync pushes → triggers/fn_product_menu_guard.sql
 --                 (NAME FILLED RULE: NAME_REQUIRED; SECTION EMPTY RULE: an active product never in a removed section,
 --                 SECTION_REMOVED; 0123)
--- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/fn_name_filled.sql (the name test), rpc/fn_place_order_line.sql (reads),
+-- FUNCTIONS:     rpc/create_product.sql, rpc/update_product.sql, rpc/set_product_description.sql, rpc/fn_description_ok.sql (its table rule), rpc/fn_name_filled.sql (the name test), rpc/fn_place_order_line.sql (reads),
 --                triggers/fn_product_apply_item_left.sql (keeps item_left), rpc/fn_reconcile_fix.sql (nightly recount, run_daily_jobs)
 -- RULES:
 --   CHECK item_left a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).
 --   CHECK a prepared product has no stock (item_left = 0).
 --   CHECK name has the four language keys; deleted_at set exactly when is_deleted.
+--   CHECK description empty or {en, ar, syr, ku} texts of 1 to 120 characters (0146, NOT VALID: no old row has one).
 --   Its name is filled in at least one language (NAME FILLED RULE, trg_product_menu_guard, 0123). Why: a nameless
 --     product is an empty line on the bill and the kitchen ticket.
 --   An active product is never put in a removed section, new or moved (SECTION EMPTY RULE, trg_product_menu_guard, 0123).
@@ -127,6 +133,7 @@ CREATE TABLE public.product (
   id_business bigint        NOT NULL,
   id_menu     bigint        NOT NULL,
   name        jsonb         NOT NULL,
+  description jsonb,
   is_active   boolean       NOT NULL DEFAULT true,
   is_deleted  boolean       NOT NULL DEFAULT false,
   deleted_at  timestamptz   NULL,
@@ -137,6 +144,7 @@ CREATE TABLE public.product (
   CONSTRAINT product_menu_fkey FOREIGN KEY (id_business, id_menu)
     REFERENCES public.menu (id_business, id) ON DELETE RESTRICT,
   CONSTRAINT product_name_languages_check CHECK (name ?& ARRAY['en', 'ar', 'syr', 'ku']),
+  CONSTRAINT product_description_check CHECK (public.fn_description_ok(description)),
   CONSTRAINT product_deleted_check CHECK (is_deleted = (deleted_at IS NOT NULL)),
   CONSTRAINT product_item_left_check CHECK (item_left >= 0),
   CONSTRAINT product_prepared_no_stock_check CHECK (NOT is_prepared OR item_left = 0),

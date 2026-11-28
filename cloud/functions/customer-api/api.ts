@@ -8,7 +8,7 @@
  *  read changes nothing, so there is nothing to log. Why a list: the API runs only what is named here, so a request can
  *  never reach a staff function or an internal one through it. */
 export const WRITES = new Set([
-  "register_customer", "update_my_profile", "delete_customer_account",
+  "register_customer", "update_my_profile", "set_my_photo", "delete_customer_account",
   "add_contact", "remove_contact", "add_location", "remove_location",
   "add_favourite_business", "remove_favourite_business",
   "checkout_order", "cancel_pending_order",

@@ -12,6 +12,8 @@ import { allowedOrigin, businessOf, codeOf, customerOf, loggableInputs, readCall
 const URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
+// only for what the database asks after an account is deleted (CUSTOMER ACCOUNT DELETION RULE): its photo files and its login
+const admin = createClient(URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
 Deno.serve(async (req) => {
   const origin = allowedOrigin(req.headers.get("origin"));
@@ -34,7 +36,10 @@ Deno.serve(async (req) => {
   // the customer's own login is passed on: the database sees exactly who calls, as on a direct call
   const db = createClient(URL, ANON, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
   const { data, error } = await db.rpc(call.fn, call.args);
-  if (!error) return reply(200, data);
+  if (!error) {
+    if (call.fn === "delete_customer_account") await afterDeletion(customerOf(authorization), data as { delete_login?: boolean });
+    return reply(200, data);
+  }
 
   // a forged or expired login never reaches the database (PostgREST answers PGRST3xx): nothing to log
   if (!error.code?.startsWith("PGRST")) {
@@ -47,3 +52,19 @@ Deno.serve(async (req) => {
   // the same shape as the database's own answer, so the app reads the code the same way (ERROR LAYERS RULE)
   return reply(400, { message: error.message, details: error.details ?? null, code: error.code ?? null });
 });
+
+/** After an account is deleted: the files in its photo folder go (CUSTOMER PHOTO RULE), and its login too when the
+ *  database says delete_login (false when the same email owns a business: ONE LOGIN TWO APPS RULE). A failure here is
+ *  logged and does not undo the deletion, which already happened in the database. */
+async function afterDeletion(id: string | null, answer: { delete_login?: boolean } | null) {
+  if (!id) return;
+  try {
+    const { data: files } = await admin.storage.from("customer-photos").list(id, { limit: 1000 });
+    if (files?.length) await admin.storage.from("customer-photos").remove(files.map((f) => `${id}/${f.name}`));
+    if (answer?.delete_login) await admin.auth.admin.deleteUser(id);
+  } catch (e) {
+    console.error("customer-api: after deletion", e instanceof Error ? e.message : e);
+    try { await sql`SELECT public.log_system_error(0, 'api', 'DELETION_CLEANUP_FAILED', ${e instanceof Error ? e.message : String(e)},
+      ${sql.json({ function: "delete_customer_account" })}, 'critical'::public.error_severity, NULL, NULL, NULL, ${id}::uuid)`; } catch { /* nothing more to do */ }
+  }
+}

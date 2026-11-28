@@ -14,7 +14,7 @@
 --            p_language    the language names are sorted in: 'en', 'ar', 'syr' or 'ku' (a name missing in it sorts
 --                          by Arabic, then English, as the screen shows it)
 --            p_offset      how many rows the screen already has (0 for the first page)
--- OUTPUT:    {"rows": [{id, id_menu, name, section, unit, is_prepared, is_active, price, cost, stock, locked}],
+-- OUTPUT:    {"rows": [{id, id_menu, name, description, section, unit, is_prepared, is_active, price, cost, stock, locked}],
 --             "total": rows matching section and search, "costs_seen": bool}
 --            price null when it has none yet; cost null without the permission or when none is set; locked = it has a
 --            batch, a kitchen cost or a sale, so its unit and kind can no longer change (the same test as
@@ -60,7 +60,7 @@ BEGIN
   END IF;
 
   WITH shown AS (
-    SELECT p.id, p.id_menu, p.name, m.name AS section, p.unit, p.is_prepared, p.is_active, pr.price,
+    SELECT p.id, p.id_menu, p.name, p.description, m.name AS section, p.unit, p.is_prepared, p.is_active, pr.price,
            CASE WHEN v_costs THEN pp.cost END AS cost, p.item_left AS stock,
            (pp.id IS NOT NULL
             OR EXISTS (SELECT 1 FROM public.product_finish f WHERE f.id_business = p.id_business AND f.id_product = p.id)
@@ -90,7 +90,7 @@ BEGIN
       FROM shown
   )
   SELECT pg_catalog.jsonb_build_object(
-    'rows', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', id, 'id_menu', id_menu, 'name', name, 'section', section,
+    'rows', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', id, 'id_menu', id_menu, 'name', name, 'description', description, 'section', section,
               'unit', unit, 'is_prepared', is_prepared, 'is_active', is_active, 'price', price, 'cost', cost, 'stock', stock, 'locked', locked) ORDER BY n)
               FROM ranked WHERE n > p_offset AND n <= p_offset + 50), '[]'::jsonb),
     'total', (SELECT pg_catalog.count(*) FROM shown),

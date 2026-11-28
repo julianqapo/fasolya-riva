@@ -4,7 +4,7 @@
 -- PURPOSE:   A business's menu for customers: active products with their section, name, unit, price and uploaded photos. Never
 --            costs or stock numbers.
 -- INPUTS:    the business
--- OUTPUT:    [{id, id_menu, name, unit, price, photos}]
+-- OUTPUT:    [{id, id_menu, section, name, description, unit, price, available, photos}] (description: 0146, the line under the dish)
 -- TABLES:    business, menu, product, product_price, product_img (read)
 -- LOCKS:     none (a read)
 -- CHECKS:    a customer login, or a visitor who is not signed in (anon, 0119: look before signing in, BUSINESS DIRECTORY RULE); the business exists (NOT_FOUND) and is not closed (BUSINESS_CLOSED, 0085: CLOSED BUSINESS RULE)
@@ -32,7 +32,7 @@ BEGIN
     PERFORM public.fn_raise('BUSINESS_CLOSED', pg_catalog.format('business %s is closed', p_id_business), 'business', p_id_business);
   END IF;
 
-  RETURN COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', p.id, 'id_menu', p.id_menu, 'section', m.name, 'name', p.name,
+  RETURN COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', p.id, 'id_menu', p.id_menu, 'section', m.name, 'name', p.name, 'description', p.description,
            'unit', p.unit, 'price', pp.price, 'available', p.is_prepared OR p.item_left > 0,
            'photos', (SELECT COALESCE(pg_catalog.jsonb_agg(i.cloud_path ORDER BY i.is_main DESC, i.id), '[]'::jsonb) FROM public.product_img i
                        WHERE i.id_business = p.id_business AND i.id_product = p.id AND i.is_uploaded)) ORDER BY m.id, p.id)

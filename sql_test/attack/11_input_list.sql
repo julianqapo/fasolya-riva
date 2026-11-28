@@ -90,6 +90,9 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_my_blocks', '', NULL),
   ('list_my_debts', '', NULL),
   ('list_my_orders', '', NULL),
+  ('get_my_seat', '', NULL),   -- 0147
+  ('set_my_photo', 'p_choice:choice p_path:text', NULL),   -- 0148
+  ('list_my_visits', 'p_offset:count', NULL),   -- 0147
   ('list_people_here', 'p_id_business:row', NULL),
   ('mark_booking_arrived', 'p_id_booking:row p_id_place:row', NULL),
   ('mark_lines_printed_cloud', 'p_ids:server', NULL),
@@ -149,6 +152,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('set_owner_pos_login', 'p_username:text p_password:text', NULL),
   ('set_pending_order_status', 'p_items:server', NULL),
   ('set_product_prep_cost', 'p_id_product:row p_cost:price_setting', NULL),
+  ('set_product_description', 'p_id_product:row p_description:text', NULL),   -- 0146
   ('set_product_price', 'p_id_product:row p_price:price_setting', NULL),
   ('set_staff_permission', 'p_id_staff:row p_id_access_list:row p_is_active:choice', NULL),
   ('switch_step', 'p_step:server', NULL),
