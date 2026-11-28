@@ -60,8 +60,8 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
     },
     async bill(id) {
       const [bill, lines, money, discount, cur] = await Promise.all([
-        rows<(BillRow & { bill_requested_at: string | null; place: PlaceRow | PlaceRow[] | null })>(client.from("reservation")
-          .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, bill_requested_at, place:place!reservation_place_fkey(id, number, characters, status)")
+        rows<(BillRow & { bill_requested_at: string | null; join_token: string; place: PlaceRow | PlaceRow[] | null })>(client.from("reservation")
+          .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, bill_requested_at, join_token, place:place!reservation_place_fkey(id, number, characters, status)")
           .eq("id", id).single()),
         rows<{ id: number; id_product: number; quantity: number | string; price_sell: number | string; note: string | null; is_done: boolean;
           created_at: string; product: { name: LocalText } | { name: LocalText }[] | null; staff: StaffName | StaffName[] | null }[]>(client.from("reservation_order")
@@ -79,7 +79,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
       const p = one(bill.place);
       return {
         id: bill.id, place: p ? place(p) : null, orderType: bill.order_type, isClosed: bill.is_discharged, openedAt: new Date(bill.created_at),
-        billRequestedAt: bill.bill_requested_at ? new Date(bill.bill_requested_at) : null,
+        billRequestedAt: bill.bill_requested_at ? new Date(bill.bill_requested_at) : null, joinToken: bill.join_token,
         waiter: ((w) => (w ? { name: w.username, isOwner: w.is_admin } : null))(lines.length ? one(lines[0].staff) : null),
         total: Number(bill.total), finalTotal: Number(bill.final_total), paid: Number(bill.paid),
         discount: discount ? { type: discount.type, value: Number(discount.value) } : null,

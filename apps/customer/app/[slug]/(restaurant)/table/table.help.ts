@@ -18,6 +18,8 @@ export const tableHelp: PageHelp = {
     b("table-tab", "help.table-tab.title"),
     b("cancel-waiting", "cancel_this_order"),
     b("ask-bill", "ask_for_bill"),
+    b("invite", "invite"),
+    b("copy-invite", "copy_link"),
     b("leave", "leave_table", true),
     b("stay", "stay"),
     b("make-wish", "make_wish"),

@@ -19,6 +19,12 @@ kitchen, what was paid, what is left, and closing it.
   yet** in the bill beside it (CLAUDE.md section 6, rule 16's one exception: a waiter taps dish after dish, and a window
   per dish would hide the bill they are building). Prices come from the menu: the page never sends a price (MINIMUM
   INPUT RULE).
+- **Table QR code:** a QR icon at the end of "Bill — Table 5" (on the phone, in the top row before the "?") opens the
+  table's join code, `go.fasolya.com/<slug>/join/<bill>/<code>` (HOW A CUSTOMER JOINS A BILL, sql/tables/join_table.sql).
+  The guest scans it with their phone's camera, joins this bill, sees it and orders from their phone. Only on an open
+  bill at a table (a takeaway has nobody seated to join); the code stops working when the bill closes (JOIN CODE RULE).
+  Why: without it no guest can join a table, so the customer app's table page, gifts and chat are never reached.
+  The customer app's address comes from `NEXT_PUBLIC_CUSTOMER_URL` (`http://localhost:3200` while developing).
 - **The bill column (right):** "Bill — Table 5", then **Not sent yet** (each with how many and "New"; tapping one opens
   its window: − / +, a note for the kitchen with the saved notes as chips under it (a tap adds one: Settings, Notes),
   Remove, Done), **In the kitchen** (each sent line with Cooking or Ready;

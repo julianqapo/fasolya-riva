@@ -146,7 +146,8 @@ export interface AccountService {
 }
 
 /** The bill the seated customer joined (get_my_bill). */
-export type MyBill = { idReservation: number; table: string | null; since: string; askedAt: string | null; total: number; paid: number;
+/** joinToken: the bill's join code, for the QR a friend scans to join the same table (JOIN CODE RULE). */
+export type MyBill = { idReservation: number; joinToken: string; table: string | null; since: string; askedAt: string | null; total: number; paid: number;
   lines: { idProduct: number; quantity: number; price: number }[] };
 export type Wish = { id: number; nickname: string; idProduct: number; table: string | null };
 export type Person = { idJoin: number; nickname: string; table: string | null };

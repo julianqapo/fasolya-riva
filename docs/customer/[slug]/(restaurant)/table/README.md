@@ -16,6 +16,7 @@ opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
 
 | Button | What it does |
 |---|---|
+| Invite a friend | Shows the bill's join QR (`get_my_bill`'s join code) with Copy link; a friend scans it or opens the link and joins this table while the bill is open (JOIN CODE RULE: sharing the code is how guests invite). |
 | Cancel this order | Cancels an order still waiting (`cancel_pending_order`). |
 | Ask for the bill | `ask_for_bill`; then shows when you asked. |
 | Leave table | Window first (chats are deleted for both, the QR code is needed again), then `leave_table`. |

@@ -1,0 +1,5 @@
+/* shared/ui/components/QrCode.module.css — the QR code: dark on light in every theme (a camera reads that best), on
+   its own rounded card with the hairline. Tokens only: in a dark theme the card and the squares swap tokens. */
+.qr { display: block; border-radius: 14px; border: 1px solid var(--border-hairline); box-shadow: var(--elev-1);
+  background: var(--bg-card); fill: var(--text-primary); max-width: 100%; height: auto; }
+.qr.dark { background: var(--text-primary); fill: var(--bg-card); }

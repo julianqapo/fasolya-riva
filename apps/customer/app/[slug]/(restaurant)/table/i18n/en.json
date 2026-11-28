@@ -128,5 +128,16 @@
   "error.CHAT_EXISTS": "You already have a chat or request with this person.",
   "error.CHAT_UNAVAILABLE": "This person cannot chat now.",
   "error.NO_PERMISSION": "You cannot do this here.",
-  "error.UNKNOWN": "Something went wrong. Try again."
+  "error.UNKNOWN": "Something went wrong. Try again.",
+  "invite": "Invite a friend",
+  "invite_qr": "QR code to join your table",
+  "invite.1": "A friend scans this code, or opens the link you send.",
+  "invite.2": "They join your table while the bill is open, and order too.",
+  "copy_link": "Copy link",
+  "link_copied": "Link copied",
+  "copy_failed": "Could not copy. Show the code instead.",
+  "help.invite.summary": "Shows your table's code, so a friend can join it.",
+  "help.invite.step.1": "They scan it, or you send the link.",
+  "help.copy-invite.summary": "Copies your table's join link to send.",
+  "help.copy-invite.step.1": "Paste it in a message to your friend."
 }

@@ -5,7 +5,7 @@
 // Other changes open a window (bill.windows.tsx). Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Ban, ChefHat, ChevronLeft, ChevronRight, Lock, Package, Search, Send, TriangleAlert, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, ChefHat, ChevronLeft, ChevronRight, Lock, Package, QrCode, Search, Send, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
@@ -39,6 +39,16 @@ export function BillBack({ t, rtl, s, compact = false }: Pick<P, "t" | "rtl" | "
     <button type="button" className={compact ? styles.backIcon : styles.backButton} data-help="back" onClick={s.back}
       aria-label={t("to_floor")} title={t("to_floor")}>
       <Icon icon={compact ? (rtl ? ChevronRight : ChevronLeft) : (rtl ? ArrowRight : ArrowLeft)} size={16} />{!compact && t("floor")}</button>
+  );
+}
+
+/** The table's QR icon: opens its join code, so a customer scans it and orders from their own phone (HOW A CUSTOMER
+ *  JOINS A BILL). Only on an open bill at a table. */
+export function JoinQrButton({ t, s }: Pick<P, "t" | "s">) {
+  if (!s.joinLink) return null;
+  return (
+    <button type="button" className={styles.backIcon} data-help="join-qr" aria-label={t("join_qr")} title={t("join_qr")}
+      onClick={(e) => s.open({ kind: "join" }, e.currentTarget.getBoundingClientRect())}><Icon icon={QrCode} size={16} /></button>
   );
 }
 
@@ -184,6 +194,7 @@ export function BillHead({ t, language, s }: Omit<P, "touch" | "rtl">) {
       <span className={styles.headSub}>{s.bill?.isClosed ? t("closed") : s.bill ? t("open_since", { time: formatDateTime(s.bill.openedAt, language,
         businessZone(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) }) : t("subtitle")}</span>
       <b className={styles.headTitle}>{t("bill_of", { name: billTitle(t, language, s) })}</b>
+      <span className={styles.headQr}><JoinQrButton t={t} s={s} /></span>
     </div>
   );
 }

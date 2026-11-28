@@ -37,6 +37,8 @@ export type Discount = { type: "amount" | "percent"; value: number };
  *  while it has none (the Floor's details column, as designed in parked/apple-design/). */
 export type BillDetail = {
   id: number; place: Place | null; orderType: OrderType; isClosed: boolean; openedAt: Date; billRequestedAt: Date | null;
+  /** The bill's join code, shown only inside its QR (HOW A CUSTOMER JOINS A BILL, sql/tables/join_table.sql). */
+  joinToken: string;
   waiter: { name: string | null; isOwner: boolean } | null;
   total: number; finalTotal: number; paid: number;     // base currency: before and after the discount, and paid so far
   discount: Discount | null; lines: BillLine[]; money: BillMoney[]; currencies: Currency[]; base: Currency;

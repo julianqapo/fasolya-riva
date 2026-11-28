@@ -3,11 +3,12 @@
 // orders waiting for the place, the bill with Ask for the bill and Leave table as rows, the gift card and the wishes
 // here, the people here with each one's state and answer buttons, the chat, and the windows (leave, make a wish, gift a
 // wish). Props in, callbacks out; no data access.
-import { Armchair, Ban, Check, Clock, Gift, LogOut, Receipt, X } from "lucide-react";
+import { Armchair, Ban, Check, Clock, Gift, LogOut, QrCode as QrIcon, Receipt, UserPlus, X } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Modal } from "@fasolya/ui/components/Modal";
+import { QrCode } from "@fasolya/ui/components/QrCode";
 import type { Language } from "@fasolya/ui/i18n";
 import type { Person } from "@fasolya/services/customer";
 import { Empty, Failure } from "../../../ui.tsx";
@@ -94,7 +95,10 @@ export function AskRow({ t, lang, s, first }: P & { first?: boolean }) {
 export function LeaveRow({ t, s }: { t: T; s: TableState }) {
   return (
     <div className={`${ui.inset} ${styles.leave}`}>
-      <button type="button" className={`${styles.link} ${styles.red} ${styles.first}`} data-help="leave" onClick={() => s.openWin("leave")}>
+      {s.inviteLink && <button type="button" className={`${styles.link} ${styles.first}`} data-help="invite" onClick={() => s.openWin("invite")}>
+        <Icon icon={UserPlus} size={16} /><span className={ui.grow}>{t("invite")}</span>
+      </button>}
+      <button type="button" className={`${styles.link} ${styles.red} ${s.inviteLink ? "" : styles.first}`} data-help="leave" onClick={() => s.openWin("leave")}>
         <Icon icon={LogOut} size={16} /><span className={ui.grow}>{t("leave_table")}</span>
       </button>
     </div>
@@ -223,6 +227,11 @@ export function TableWindows({ t, lang, s }: P) {
           <Button variant="danger" data-help="leave" loading={s.busy} onClick={() => void s.leave()}>{t("leave_table")}</Button></>}>
         <ol className={styles.steps}><li>{t("leave.1")}</li><li>{t("leave.2")}</li><li>{t("leave.3")}</li></ol>
         {err}
+      </Modal>
+      <Modal open={s.win === "invite"} onClose={s.closeWin} title={t("invite")} icon={QrIcon} context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")}
+        footer={<Button variant="primary" data-help="copy-invite" onClick={() => void s.copyInvite()}>{t("copy_link")}</Button>}>
+        <div className={styles.qr}>{s.inviteLink && <QrCode text={s.inviteLink} label={t("invite_qr")} size={220} />}</div>
+        <ol className={styles.steps}><li>{t("invite.1")}</li><li>{t("invite.2")}</li></ol>
       </Modal>
       <Modal open={s.win === "wish"} onClose={s.closeWin} title={t("make_wish")} icon={Gift} context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")} wide
         footer={<><Button data-help="stay" onClick={s.closeWin}>{t("cancel")}</Button>

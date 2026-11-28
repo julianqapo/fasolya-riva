@@ -13,6 +13,7 @@ export const billHelp: PageHelp = {
     { id: "bill-move", title: "move", summary: "help.move.summary", steps: ["help.move.step.1"] },
     { id: "move-to", title: "move", summary: "help.moveto.summary", steps: ["help.moveto.step.1"] },
     { id: "back", title: "back", summary: "help.back.summary", steps: ["help.back.step.1"] },
+    { id: "join-qr", title: "join_qr", summary: "help.join_qr.summary", steps: ["help.join_qr.step.1"] },
     { id: "picker-section", title: "help.section.title", summary: "help.section.summary", steps: ["help.section.step.1"] },
     { id: "picker-dish", title: "help.dish.title", summary: "help.dish.summary", steps: ["help.dish.step.1"] },
     { id: "cart-line", title: "help.cart.title", summary: "help.cart.summary", steps: ["help.cart.step.1"] },

@@ -56,3 +56,4 @@
 .wishpick em { font-size: 12px; font-style: normal; color: var(--text-secondary); }
 .steps { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .cols { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
+.qr { display: grid; place-items: center; padding-block: 6px; }

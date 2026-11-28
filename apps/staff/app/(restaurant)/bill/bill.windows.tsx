@@ -4,7 +4,7 @@
 // pad, the change), one money row (cancel it), and closing the bill. Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { ArrowRightLeft, Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, Minus, PackageX, Plus, Receipt, Search, Send,
-  ShoppingBasket, Trash2, TriangleAlert, Undo2, UserPlus, Users } from "lucide-react";
+  ShoppingBasket, Trash2, TriangleAlert, Undo2, UserPlus, Users, QrCode as QrIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
@@ -12,6 +12,7 @@ import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { Modal } from "@fasolya/ui/components/Modal";
+import { QrCode } from "@fasolya/ui/components/QrCode";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { amountText, formatNumber } from "@fasolya/ui/i18n";
@@ -97,6 +98,21 @@ export function SheetWindow({ t, language, s, touch }: P) {
 }
 
 // ── Move: the free tables as small cards; a tap moves the bill there with everything on it (move_bill) ─────────────
+/** The table's join code: the customer scans it with their phone's camera (or the app's Scan) and joins this bill, to
+ *  order from their phone and see it (HOW A CUSTOMER JOINS A BILL). It stays the same while the bill is open, and stops
+ *  working once it is closed (JOIN CODE RULE). */
+export function JoinWindow({ t, language, s }: P) {
+  return (
+    <Modal open={s.win?.kind === "join"} onClose={s.close} title={t("join_qr")} icon={QrIcon} context={billTitle(t, language, s)}
+      closeLabel={t("close")} origin={s.origin}>
+      <div className={styles.form}>
+        <div className={styles.qrBox}>{s.joinLink && <QrCode text={s.joinLink} label={t("join_qr")} size={240} />}</div>
+        <p className={styles.hint}>{t("join_hint")}</p>
+      </div>
+    </Modal>
+  );
+}
+
 export function MoveWindow({ t, language, s, touch }: P) {
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   return (

@@ -242,5 +242,9 @@
   "error.move.PLACE_UNAVAILABLE": "This table was just closed. Pick another free table.",
   "help.saved_note.title": "A saved note",
   "help.saved_note.summary": "Adds this note to the dish.",
-  "help.saved_note.step.1": "The owner saves notes in Settings, Notes."
+  "help.saved_note.step.1": "The owner saves notes in Settings, Notes.",
+  "join_qr": "Table QR code",
+  "join_hint": "The guest scans it with their phone's camera to see this bill and order from their phone. It stops working when the bill closes.",
+  "help.join_qr.summary": "Shows this table's code; a guest scans it to order from their phone.",
+  "help.join_qr.step.1": "Hold the screen up; their camera opens the link."
 }

@@ -200,7 +200,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string): C
     async join(idBusiness, idReservation, token) { await api("join_reservation", { p_id_business: idBusiness, p_id_reservation: idReservation, p_join_token: token }); },
     async bill(idBusiness) {
       const r = await call<Record<string, unknown> | null>("get_my_bill", { p_id_business: idBusiness });
-      return r ? { idReservation: Number(r.id_reservation), table: (r.place as string | null) ?? null, since: String(r.since),
+      return r ? { idReservation: Number(r.id_reservation), joinToken: String(r.join_token), table: (r.place as string | null) ?? null, since: String(r.since),
         askedAt: (r.bill_requested_at as string | null) ?? null, total: Number(r.final_total ?? r.total ?? 0), paid: Number(r.paid ?? 0),
         lines: ((r.lines as Record<string, unknown>[]) ?? []).map((l) => ({ idProduct: Number(l.id_product), quantity: Number(l.quantity), price: Number(l.price ?? 0) })) } : null;
     },

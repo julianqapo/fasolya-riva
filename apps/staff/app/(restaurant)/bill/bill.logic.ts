@@ -16,6 +16,7 @@ import type { Customer } from "@fasolya/services/customers";
 import { pickText } from "@fasolya/services/text";
 import { amountText, parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { useSession } from "../../session.tsx";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -33,7 +34,11 @@ export type CloseWay = "pay" | "debt" | "write_off";
 type PayForm = { idCurrency: number; method: PaymentMethod; amount: string };
 type BillWindow =
   | { kind: "add" } | { kind: "line"; line: BillLine } | { kind: "discount" } | { kind: "pay" }
-  | { kind: "money"; money: BillMoney } | { kind: "close" } | { kind: "cart"; idProduct: number } | { kind: "sheet" } | { kind: "move" };
+  | { kind: "money"; money: BillMoney } | { kind: "close" } | { kind: "cart"; idProduct: number } | { kind: "sheet" } | { kind: "move" }
+  | { kind: "join" };
+
+/** The customer app's address the join QR points to: go.fasolya.com, or the development one from the environment. */
+const CUSTOMER_URL = (process.env.NEXT_PUBLIC_CUSTOMER_URL || "https://go.fasolya.com").replace(/\/+$/, "");
 
 export function useBill(t: T, language: string) {
   const { db } = useServices();
@@ -286,8 +291,14 @@ export function useBill(t: T, language: string) {
     } catch (e) { fail(e); } finally { setBusy(false); }
   }, [bill, left, way, pay, change, note, customer, newCustomer, db, toast, t, router]);
 
+  // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join
+  // (HOW A CUSTOMER JOINS A BILL). Example: the waiter shows it at table 5, and Sara scans it to order from her phone.
+  const { session } = useSession();
+  const joinLink = bill && !bill.isClosed && bill.place && session
+    ? `${CUSTOMER_URL}/${session.business.slug}/join/${bill.id}/${bill.joinToken}` : null;
+
   return {
-    id, bill, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
+    id, bill, joinLink, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
     win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem,
     menu, menuError, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,
     cancelLine,

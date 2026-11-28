@@ -22,7 +22,7 @@ const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_SEATED", "BILL_CLOSED", "NICKNAME_REQU
 export const tableErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 export const TABS = ["menu", "bill", "gifts", "chat"] as const;
 export type Tab = (typeof TABS)[number];
-export type Win = null | "leave" | "wish" | { gift: Wish };
+export type Win = null | "leave" | "wish" | "invite" | { gift: Wish };
 
 export function useTable(slug: string, t: (k: string, v?: Record<string, string | number>) => string) {
   const { place: placeSvc, table, orders } = useCustomerServices();
@@ -91,16 +91,22 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     return (mine?.waiting ?? []).find((w) => w.idBusiness === id && w.isGiftWish && w.status === "approved"
       && new Date(w.createdAt).getMonth() === now.getMonth() && new Date(w.createdAt).getFullYear() === now.getFullYear()) ?? null;
   }, [mine, id]);
+  // the bill's join link, for the QR a friend scans to join this table (JOIN CODE RULE: sharing it is how guests invite)
+  const inviteLink = bill && typeof window !== "undefined" ? `${window.location.origin}/${slug}/join/${bill.idReservation}/${bill.joinToken}` : null;
   const chatOf = (idJoin: number) => chats.find((c) => c.idJoin === idJoin) ?? null;
   const chat = chats.find((c) => c.id === chatId) ?? null;
 
   return {
     o, seat, here, tab, setTab: (x: Tab) => { setTabValue(x); setOrderOpen(false); setChatId(x === "chat" ? chatId : null); },
-    bill, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, messages, draft, setDraft,
+    bill, inviteLink, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, messages, draft, setDraft,
     win, wishPick, setWishPick, error, winError, busy, orderOpen, retry: load, back: () => router.push(`/${slug}`),
     openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false),
     openChat: (c: Chat) => { setChatId(c.id); setTabValue("chat"); }, closeChat: () => setChatId(null),
     openWin: (w: Win) => { setWinError(null); setWishPick(null); setWin(w); }, closeWin: () => { setWin(null); setWinError(null); },
+    copyInvite: async () => {
+      if (!inviteLink) return;
+      try { await navigator.clipboard.writeText(inviteLink); toast(t("link_copied")); } catch { toast(t("copy_failed"), "danger"); }
+    },
     placeOrder: async () => { if (await o.send()) { setOrderOpen(false); toast(t("order_sent_table")); void load(); } },
     askForBill: () => id !== null && run(() => table.askForBill(id), "bill_asked"),
     leave: () => id !== null && run(async () => { await table.leave(id); setWin(null); router.replace(`/${slug}`); }, "left", true),

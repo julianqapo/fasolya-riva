@@ -168,3 +168,7 @@
 .noteChip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .noteChipOn { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 @media (pointer: coarse) { .noteChip { min-height: 44px; } }
+/* the table's QR icon at the end of the bill's heading, and its code centred in its window */
+.head { position: relative; }
+.headQr { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; }
+.qrBox { display: grid; place-items: center; }
