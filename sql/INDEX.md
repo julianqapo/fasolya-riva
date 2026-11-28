@@ -712,4 +712,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0148_customer_photo](migrations/0148_customer_photo.sql) — cloud: the customer's picture (photo_choice, photo_path), its private bucket, set_my_photo
 - [0149_list_my_chats](migrations/0149_list_my_chats.sql) — cloud: list_my_chats, each chat with the other person as the people list shows them
 - [0150_push_outbox](migrations/0150_push_outbox.sql) — cloud: the push queue (push_outbox), its event triggers, push_batch / push_done for the sender, the paid-time reminders and wake_push_sender every 10 seconds; pg_net turned on
+- [0151_chat_asker_nickname](migrations/0151_chat_asker_nickname.sql) — cloud: request_chat refuses an asker with no nickname (NICKNAME_REQUIRED), whose request the other person could never see
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

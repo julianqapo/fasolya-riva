@@ -2506,10 +2506,15 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
      exchange a gift, and the row stays readable to them, live, like their own orders.
   2. REQUEST — request_chat(p_id_business, p_id_join_table): the person picked from the list,
      by their join number (PERSON PICK RULE). Creates a
-     customer_chat row with status 'requested'. Refused when: either one has blocked the
+     customer_chat row with status 'requested'. Refused when: the caller has no nickname
+     (NICKNAME_REQUIRED, 0151); either one has blocked the
      other (the caller sees only "this person isn't available for chat"); a chat between the
      two already exists here; or the other person already declined the caller during this
      visit. No message can be sent yet.
+       Why the caller's nickname (0151): the other person's lists show only people with a
+       nickname, so a request from someone without one was saved but never seen, and the
+       one-chat-per-pair rule stopped them asking again. Example: Sara, with no nickname, asked
+       Lana; Sara's screen said "Request sent" for the whole evening and Lana saw nothing.
      LOCK BEFORE READ: first lock both Customer rows (FOR UPDATE, the smaller id first),
      then check blocks and existing chats, then insert. block_customer takes the same two
      locks, so a request and a block between the same two people never pass at the same
@@ -2852,7 +2857,7 @@ ERROR LAYERS RULE (closed decision):
   (system_error_log: rows sent again after a cloud restore, SYNC POSITION RULE), SYNC_ROW_FAILED
   (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE),
   SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
-  needs a nickname), WISH_EXISTS (one open wish at a time), WISH_MONTH_USED (a gift already received here
+  and a chat request need a nickname), WISH_EXISTS (one open wish at a time), WISH_MONTH_USED (a gift already received here
   this month), WISH_TAKEN (someone else gifted it first, or it is no longer open), WISH_ALREADY_GIFTED
   (cancelling a wish someone gifted), CHAT_UNAVAILABLE (a block either way), CHAT_EXISTS (already asked this
   visit), ORDER_ACTIVE (delete_customer_account with an unfinished order), HYBRID_READ_ONLY (a write on the cloud copy of a hybrid business, SYNC LOCK GUARD),
