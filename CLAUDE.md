@@ -299,7 +299,8 @@ app/
 - Shared things go in `shared/ui/` (Button, Modal, Table, HelpButton, …). A page never builds its
   own button, input or modal. Use the shared ones so the design stays consistent across all the apps.
   Every modal, sheet and confirm dialog in every app is the one shared `Modal`. If a page needs
-  something it cannot do, extend the shared `Modal` — never make a page-only copy.
+  something it cannot do, extend the shared `Modal` — never make a page-only copy. The one thing that is not a window
+  is the bell's notification cards (section 8, The bell): one shared component of their own, never built per page.
 
 ## 2. Architecture
 
@@ -995,6 +996,7 @@ One line each; the full rule with its why is below in this section (and section 
    split from its neighbours by a hairline; a lone form is centred on the screen; nothing floats loose on the page.
 5. **CLEAR HEADERS:** every page has its slim top bar: title and a one-line subtitle (its icon is in the side menu);
    every window has icon, title, where you are, Back when opened from a window, Close, and a footer band for its buttons.
+   The bell's notification cards are not a window and have none of these (section 8, The bell).
 6. **HELP AT THE END OF THE TOP BAR:** the shared `HelpButton` (`?`) is the last thing in the page's top bar, at its
    reading end, on every page and size; every button has its help entry.
 7. **DEPTH AND SHADOWS:** soft, thin shadows (`--elev-1..4` only, with the `1px` hairline); hover lifts a card a
@@ -1227,6 +1229,9 @@ checked by hand, every time.
     `Panel`'s title bar, set off from its content by a line.
   It is built once in the shared `AppShell`, `Modal` and `Panel`, and the page's subtitle and the window's icon and
   context are required props: a page or window without them does not compile.
+  - One exception (owner, 2026-11-27): the bell's notification cards are not a window, so they have no header, no
+    Close and no footer band; each card says itself what it is (section 8, The bell). Why: a notification wrapped in a
+    window with a title bar looked strange; people know notifications from their phone, as separate cards.
   - Why: a title alone in plain text does not look like a header. Example: a waiter taps "?" and then "Approve"; a
     window titled only "Approve" opens, and they cannot tell whether they approved something or are reading help.
 - The three layouts:
@@ -1397,6 +1402,20 @@ know without watching the screen.
   is turned on from an iPhone or iPad in the browser, the app opens the shared install guide
   (section 6, Install guide).
 - Push is a bonus, not the only signal: the order also appears on screen in realtime.
+- **The bell (owner, 2026-11-27, designed in `parked/apple-design/customer.html`):** in the app, what waits for the person
+  (a chat request, a chat accepted, a gift received, a debt to confirm) is counted on a bell in the top bar, just before
+  the `?`. Tapped, it shows them like the phone's own notifications, never as a window:
+  - each one is its own solid card (never see-through): its icon, what happened in one bold line, when, one short line
+    more, and its own answer buttons (Accept / Decline, Confirm / Deny, Open chat); answering removes it and lowers the
+    count;
+  - the cards stack from the top: under the status bar on the phone, under the bell on large screens;
+  - they grow out of the bell when it is tapped and settle one after another, and shrink back into it when the person
+    taps outside; only opening animates, not each answer; `prefers-reduced-motion` and the in-app setting turn it off;
+  - no header, no Close, no footer band (the one exception to CLEAR HEADERS, section 6);
+  - built once in `shared/ui/` as its own component (not the shared `Modal`), used by every page.
+  Why: people know notifications from their phone; a window around them, or cards rising from the bottom, looked
+  strange. Example: Sara at table 4 asks Lana to chat; Lana sees one card "Sara wants to chat" with Decline and Accept,
+  the same way her phone shows a message.
   Why: push can be late, blocked or turned off by the user.
 
 ## 9. Error handling — never fail, never get stuck
@@ -1512,7 +1531,7 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Desktop, tablet and phone views all updated and checked; LTR and RTL both work. Each is designed
       for its own device (THREE APPS, ONE PER SCREEN), with animation, hover, smooth transitions and 3D depth.
 - [ ] Every page, window and part has its clear header: title, what it is or where you are (a window also its icon), Back for a
-      window opened from a window (CLEAR HEADERS).
+      window opened from a window (CLEAR HEADERS). The bell's notification cards are the one exception (section 8).
 - [ ] On every size (phone included) the page fits the screen with no page scroll; each part scrolls inside itself, and
       every part that can collapse does (FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
 - [ ] Every button has a help entry; help text and all strings exist in en, ar, syr, ku.

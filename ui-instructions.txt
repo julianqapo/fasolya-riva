@@ -229,7 +229,8 @@ its edge, the 272px rounded side menu with the Appearance card, and the white ta
 - Language can be switched at runtime without a reload.
 
 ## 5. Modal animation (sci-fi "AI" style)
-Every modal, sheet and sub-modal uses one shared `Modal` component with this sequence.
+Every modal, sheet and sub-modal uses one shared `Modal` component with this sequence. The bell's notification cards
+are not a modal and do not use it: they grow out of the bell instead (CLAUDE.md section 8, The bell).
 
 **Opening (about 520ms total):**
 1. 0-120ms, spark: a tiny point of light (6px, color `--glow`, the theme's accent) appears at the trigger's position, or at the screen center if there is none. It fades in with a soft radial glow, and the backdrop dims and blurs slightly (opacity 0 to 0.55, blur 0 to 6px).
