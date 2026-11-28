@@ -5,3 +5,6 @@ body { background-color: var(--bg-surface); }
    1.2), not base.css's 1.55 (shared with the staff app). With 1.55 every row, chip and title was taller than designed, and
    "You're at Meeting Point · Table 1" wrapped onto two lines on the phone. */
 body { line-height: normal; }
+/* a window's footer band in dark is the black page colour, as designed (the customer app's dark grey fill is lighter than the
+   staff app's, so the shared Modal's default would show a grey band) */
+html[data-theme="dark"] { --window-footer: var(--bg-surface); }

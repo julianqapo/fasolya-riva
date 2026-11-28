@@ -150,12 +150,20 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   64" for the footer, `ChipSelect` a filter chip in the top bar that looks the same ("Everyone ▾", a `data-help` like a
   button). The database sorts and counts (sql/RULES.md: TABLE READ RULE). Help: `tableHelp`. Why: a sorted,
   counted table is read at a glance; sorting only the rows loaded would put the wrong row on top.
-- `Modal` — every modal, sheet and confirm dialog (`wide`: up to 760px on a large screen, for a window with a list
-  beside its form, such as a payment's choices beside its pad). Its footer's buttons are as wide as their words at the reading end; a page class cannot stretch them; on the phone's sheet they share the width (rule 17). Opening: a point of light at the button that opened it, a line,
+- `Modal` — every modal, sheet and confirm dialog: 440px wide with 16px corners (`wide`: up to 760px on a large screen,
+  for a window with a list beside its form, such as a payment's choices beside its pad), sized as designed in
+  parked/apple-design/studio.css (.win): a 34px icon, a 16px title with a 12px line under it, a plain 32x30 Close, a grey
+  footer band, 22px corners on the phone's sheet with its 39px buttons, and a 28% dark veil behind it. Why the design's
+  sizes: the owner compares every window with the design; a 560px window with bigger type looked like another app. Its footer's buttons are as wide as their words at the reading end; a page class cannot stretch them; on the phone's sheet they share the width (rule 17). Opening: a point of light at the button that opened it, a line,
   then the card; content fades in. Closing: the content fades in 0.1s and the card collapses in 0.3s; the moment
   closing starts, the modal stops catching taps and gives back focus and scrolling (a waiter taps again at once).
   A modal opened from a modal sits on top; the one under it moves back; Escape closes the top one only; Tab stays
   inside; phones get a sheet from the bottom. Reduced motion: a plain fade. (`modal-stack.ts` keeps the order.)
+- `Notifications` — the bell's notification cards, the one thing that is not a window (CLAUDE.md section 8, The bell):
+  each notice its own solid card (icon, one bold line, when, one line more, its answer buttons, 31px), stacked from the
+  top, under the bell's row on the phone and under the top bar on large screens; they grow out of the bell (`from`) and
+  shrink back into it on a tap outside. The app gives the notices and what their buttons do (the customer app:
+  frame.tsx, alerts.logic.ts). Why shared: one bell, the same on every page of every app.
 - `HelpButton` — the "?" of every page, always the last thing in the page's top bar (HELP AT THE END OF THE TOP BAR;
   pages pass it as `headerActions`, and `AppShell` puts it there, on the phone at the end of the row above the large
   title): turns, then opens the page's help with only what matters (the purpose in one line, at most 3

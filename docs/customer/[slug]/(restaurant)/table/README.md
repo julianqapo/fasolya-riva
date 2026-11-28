@@ -26,7 +26,7 @@ opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
 | Make a wish / Wish for it | One dish (`create_gift_wish`); one gift a month at each restaurant (GIFT WISH RULE). |
 | Cancel my wish | Takes the wish back before anyone gifts it. |
 | Gift it | Window first (the price goes on your own bill), then `gift_wish`. |
-| Ask to chat / ✓ / × | `request_chat`, `answer_chat`; every chat starts with a request (CUSTOMER CHAT RULE). |
+| Ask to chat / ✓ / × | `request_chat`, `answer_chat`; every chat starts with a request (CUSTOMER CHAT RULE). Asking needs your own nickname: without one it says "Set a nickname in Account first" (`NICKNAME_REQUIRED`, 0151). Why: the other person sees only people with a nickname, so the request would wait unseen. |
 | Open / Send / Block | The chat, a message (`send_chat_message`), blocking (`block_customer`). |
 
 Reads every 20 seconds (bill, wishes, people, chats) and live through Realtime while seated (chat changes, messages).

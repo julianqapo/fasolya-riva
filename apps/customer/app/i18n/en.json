@@ -114,7 +114,7 @@
   "step.done": "Done",
   "now.0": "Waiting for {name} to approve",
   "now.1": "Approved, it goes to the kitchen",
-  "now.2": "The kitchen is making it",
+  "now.2": "The kitchen is cooking it",
   "now.on_way": "Ready: on its way",
   "now.come": "Ready: come and get it",
   "ended.rejected": "Not accepted",

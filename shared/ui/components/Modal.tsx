@@ -92,7 +92,8 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
 
   const open = s(duration.modal);
   const close = 0.3;
-  const width = typeof window === "undefined" ? 560 : Math.min(560, window.innerWidth - 32);
+  const full = wide ? 760 : 440;   // the card's own width (Modal.module.css), so the line of light spans exactly the window
+  const width = typeof window === "undefined" ? full : Math.min(full, window.innerWidth - 32);
   const from = origin && typeof window !== "undefined"
     ? { x: origin.left + origin.width / 2 - window.innerWidth / 2, y: origin.top + origin.height / 2 - window.innerHeight / 2 }
     : { x: 0, y: 0 };
@@ -128,12 +129,12 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
               <Icon icon={rtl ? ChevronRight : ChevronLeft} />{back.label}
             </button>
           )}
-          <span className={[styles.badge, tone === "danger" && styles.badgeDanger].filter(Boolean).join(" ")}><Icon icon={icon} /></span>
+          <span className={[styles.badge, tone === "danger" && styles.badgeDanger].filter(Boolean).join(" ")}><Icon icon={icon} size={18} /></span>
           <div className={styles.heading}>
             <h2 id={`${id}-title`} className={styles.title}>{title}</h2>
             <p className={styles.context}>{context}</p>
           </div>
-          <button type="button" className={styles.close} onClick={onClose} aria-label={closeLabel}><Icon icon={X} /></button>
+          <button type="button" className={styles.close} onClick={onClose} aria-label={closeLabel}><Icon icon={X} size={17} /></button>
         </Part>
         <Part reduce={reduce} className={styles.body}>{children}</Part>
         {footer && <Part reduce={reduce} className={styles.footer}>{footer}</Part>}

@@ -94,7 +94,7 @@
   "gift.3": "يرى {name} أنه منك، الطاولة {table}.",
   "not_now": "ليس الآن",
   "people_here": "الموجودون هنا",
-  "state.none": "يمكنه الدردشة",
+  "state.none": "متاح",
   "state.sent": "طلبت، بانتظار الرد",
   "state.in": "يريد الدردشة",
   "state.chat": "في دردشة",

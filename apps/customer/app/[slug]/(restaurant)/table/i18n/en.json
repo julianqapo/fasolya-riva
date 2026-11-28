@@ -94,7 +94,7 @@
   "gift.3": "{name} sees it is from you, table {table}.",
   "not_now": "Not now",
   "people_here": "People here",
-  "state.none": "Can chat",
+  "state.none": "Available",
   "state.sent": "Asked, waiting",
   "state.in": "Wants to chat",
   "state.chat": "Chatting",

@@ -31,7 +31,9 @@ export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolea
         <h2 className={ui.area}>{t("ended_today")}</h2>
         <div className={live.lives}>{ended.map(card)}</div>
       </>}
-      <p className={styles.note}>{t("finished_in")} <Link href="/orders/history" data-help="history-link">{t("tab.history")}</Link>.</p>
+      {/* as designed: with nothing on its way the empty state itself says where finished orders are, so the link line
+          shows only under orders on their way, never twice */}
+      {on.length > 0 && <p className={styles.note}>{t("finished_in")} <Link href="/orders/history" data-help="history-link">{t("tab.history")}</Link>.</p>}
     </div>
   );
 }

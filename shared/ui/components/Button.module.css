@@ -13,10 +13,10 @@
 .button:disabled { opacity: 0.45; cursor: not-allowed; }
 .primary { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
 .primary:hover:not(:disabled) { background: var(--accent-primary-hover); }
-.subtle { background: var(--bg-canvas); color: var(--accent-primary-text); }
+.subtle { background: var(--fill); color: var(--accent-primary-text); }   /* see-through, as designed (base.css --fill) */
 @media (hover: hover) { .subtle:hover:not(:disabled) { border-color: var(--border-hairline); } }
 .danger { background: var(--danger-solid); color: var(--on-danger); }
-.quietDanger { background: var(--bg-canvas); color: var(--danger-text); }
+.quietDanger { background: var(--fill); color: var(--danger-text); }
 .quietDanger:hover:not(:disabled) { background: var(--danger-tint); }
 .touch { min-height: 48px; padding: 0 18px; font-size: 15px; }   /* the 48px touch target, never wider than its words */
 /* while loading, the label stays in place (invisible) so the button keeps its size: the layout never jumps */

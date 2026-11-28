@@ -10,7 +10,7 @@
 //   floating card beside it.
 // The page never scrolls; its body and the detail scroll inside themselves (FITS THE SCREEN). Changing page slides the
 // new one in (NOTHING POPS IN). Pages give their words, help and parts; this file decides where they sit.
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { m } from "motion/react";
@@ -76,7 +76,15 @@ export type ShellProps = {
   children: ReactNode;
 };
 
+/** The open page's title, for the windows the frame opens (Scan): their header line says where you are (CLEAR HEADERS),
+ *  as designed ("Places", "Riva", "Table 5"). */
+export const PageTitle = createContext("");
+
 export function CustomerShell(p: ShellProps) {
+  return <PageTitle.Provider value={p.title}><Shell {...p} /></PageTitle.Provider>;
+}
+
+function Shell(p: ShellProps) {
   const path = usePathname();
   const on = tabOf(path);
   const { session, photoUrl } = useSession();

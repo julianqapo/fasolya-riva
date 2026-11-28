@@ -1,0 +1,19 @@
+/* shared/ui/components/Notifications.module.css — the bell's notification cards (Notifications.tsx), exactly as designed in
+   parked/apple-design/customer.html: solid cards (never see-through) stacked from the top, under the bell's row on the
+   phone, under the top bar on large screens, at the bell's side. Tokens only, logical sides only. */
+.veil { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--shadow) 18%, transparent); display: flex; justify-content: flex-end;
+  align-items: flex-start; padding: 70px 20px 20px; }
+.stack { display: flex; flex-direction: column; gap: 8px; width: 380px; max-height: 100%; overflow: auto; padding: 2px; }
+/* phone (below the tablet breakpoint, layout-class.ts): under the row with the bell, as designed (the top edge, the 34px
+   row, then 8px), never over the bell */
+@media (max-width: 767px) { .veil { padding: calc(max(env(safe-area-inset-top), 10px) + 42px) 8px 0; justify-content: stretch; } .stack { width: 100%; } }
+.card { display: flex; gap: 11px; padding: 12px 14px; border-radius: 22px; background: var(--bg-card); box-shadow: var(--elev-3); border: 1px solid var(--border-hairline); }
+.card b { font-size: 15px; font-weight: 600; }
+.line { display: block; font-size: 14px; color: var(--text-secondary); }
+.body { flex: 1; min-width: 0; }
+.top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.top small { font-size: 13px; color: var(--text-secondary); flex: none; }
+.ic { width: 38px; height: 38px; border-radius: 10px; background: var(--accent-primary); color: var(--on-accent-primary); display: grid; place-items: center; flex: none; }
+.ic.highlight { background: var(--accent-highlight); }
+.acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.acts button { min-height: 31px; font-size: 13px; }   /* as designed: 31px buttons, 13px words */

@@ -8,7 +8,7 @@
   background: var(--bg-surface); overflow: hidden; }
 .ptop { flex: none; padding: 0 16px; }
 .nb { display: flex; justify-content: space-between; align-items: center; height: 34px; color: var(--accent-primary-text); font-size: 17px; }
-.bk { display: flex; align-items: center; gap: 2px; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; padding: 0; }
+.bk { display: flex; align-items: center; gap: 2px; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; padding: 0; }
 .nbt { display: flex; gap: 6px; align-items: center; }
 .lt { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 .psub { margin: 0; font-size: 13px; color: var(--text-secondary); padding: 1px 0 8px; }

@@ -1,47 +1,50 @@
 /* shared/ui/components/Modal.module.css — the one modal and sheet of every app (ui-instructions.txt section 5). The
    open modal sits at the top height, --elev-4 (DEPTH AND SHADOWS). Only transform, opacity and the backdrop's blur move. */
 .layer { position: fixed; inset: 0; display: grid; place-items: center; z-index: 100; padding: 16px; }
-.backdrop { position: absolute; inset: 0; background: var(--bg-canvas); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--shadow) 40%, transparent);   /* shown at 0.7: the design's 28% dark veil */
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .light { position: absolute; top: 50%; inset-inline-start: 50%; width: 6px; height: 6px; margin-block-start: -3px; margin-inline-start: -3px; border-radius: 3px;
   background: var(--glow); pointer-events: none; }
-.card { position: relative; width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column;
-  background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 14px; overflow: hidden;
+/* sizes as designed (parked/apple-design/studio.css .win, measured): 440px, 16px corners */
+.card { position: relative; width: min(440px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column;
+  background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 16px; overflow: hidden;
   box-shadow: var(--elev-4); }
 .card:focus { outline: none; }
 .wide { width: min(760px, 100%); }   /* a form beside the number pad or a short list: never wider (owner, 2026-11-27) */
 /* the header band: what kind of window, its title, where you are; set apart from the content by tone and a line */
-.header { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 14px; padding-inline: 20px 16px;
-  background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); }
-.badge { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+.header { flex: none; display: flex; align-items: center; gap: 10px; padding-block: 14px 12px; padding-inline: 16px 14px;
+  background: transparent; border-bottom: 1px solid var(--border-hairline); }
+.badge { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .badgeDanger { background: var(--danger-tint); color: var(--danger-text); }
 .heading { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; overflow-wrap: anywhere; }
-.context { margin: 0; font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.context { margin: 0; font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding-inline: 6px 10px; border-radius: 10px;
   border: 0; background: transparent; color: var(--accent-primary-text); font-weight: 500; cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 @media (hover: hover) { .back:hover { background: var(--bg-canvas); } }
 .back:active { transform: scale(0.96); }
 .back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.body { padding: 18px 20px 20px; overflow: auto; color: var(--text-secondary); }
+.body { padding: 14px 16px; overflow: auto; color: var(--text-secondary); }
 /* the footer band: the window's actions, set apart from the content */
-.footer { flex: none; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding: 14px 20px;
-  background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
+.footer { flex: none; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 12px 16px;
+  background: var(--window-footer, var(--bg-canvas));   /* the design's grouped grey; an app whose dark grey fill is lighter sets --window-footer */
+  border-top: 1px solid var(--border-hairline); }
 /* WORD-WIDE BUTTONS (owner, 2026-11-27: "no button should be that big"): a window's buttons are as wide as their words,
    at the reading end, as in Apple's windows. Element selectors under .footer outweigh any page class, so no page can
    stretch them; a page's own row of buttons inside the footer is lined up the same way. */
-.footer > div { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: flex-end; }
+.footer > div { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; }
 .footer button { flex: 0 0 auto; width: auto; }
-.close { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--bg-canvas);
+.close { flex: none; width: 32px; height: 30px; border-radius: 7px; border: 0; background: transparent;
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
-@media (hover: hover) { .close:hover { color: var(--text-primary); } }
+@media (hover: hover) { .close:hover { color: var(--text-primary); background: var(--bg-canvas); } }
 .close:active { transform: scale(0.94); }
 .close:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* phone: a sheet rising from the bottom edge, with the same line of light along its top */
 .sheetLayer { place-items: end stretch; padding: 0; }
 /* the phone's one exception: under the thumb the buttons share the sheet's width (never taller than 48px) */
-.sheet .footer button { flex: 1 1 0; min-width: 0; }
-.sheet { width: 100%; max-height: 92dvh; border-radius: 14px 14px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+.sheet .footer button { flex: 1 1 0; min-width: 0; min-height: 39px; font-size: 13px; }   /* as designed: 39px, 13px words */
+.sheet { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
 .sheetLine { position: absolute; top: 0; inset-inline: 0; height: 2px; background: var(--glow); pointer-events: none; }

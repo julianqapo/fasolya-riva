@@ -28,7 +28,9 @@
 .ph { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; font-weight: 700; flex: none;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; flex: none;
-  background: var(--text-muted); color: var(--bg-card); }
+  background: var(--accent-primary); color: var(--on-accent-primary); }   /* as designed: initials on the orange of a person's picture, as Account's */
+/* dark: the design keeps a picture's deep orange with white letters (never the bright orange with dark ones) */
+:global(html[data-theme="dark"]) .av { background: color-mix(in srgb, var(--accent-primary) 75%, var(--shadow)); color: var(--text-primary); }
 .person { flex-wrap: wrap; padding-block: 6px; }
 .off { opacity: 0.55; }
 .state { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }

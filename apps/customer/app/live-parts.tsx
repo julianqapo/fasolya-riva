@@ -31,6 +31,7 @@ export function LiveCard({ t, i, selected, onOpen }: { t: T; i: OrderItem; selec
         <div className={i.ended ? styles.ended : ui.sub}>{nowText(t, i)}</div>
         {!i.ended && <div className={styles.track}>{STEPS.map((k, n) => <i key={k} className={n <= i.step ? styles.on : ""} />)}</div>}
       </div>
+      <span className={`${ui.sub} ${styles.next}`}><Icon icon={ChevronRight} size={16} /></span>   {/* as designed: an arrow at the end */}
     </button>
   );
 }

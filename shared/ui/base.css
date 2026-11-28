@@ -45,6 +45,10 @@ h1, h2, h3, h4 {
             0 18px 40px color-mix(in srgb, var(--shadow) calc(14% * var(--shadow-strength, 1)), transparent);
   --elev-4: 0 10px 24px color-mix(in srgb, var(--shadow) calc(14% * var(--shadow-strength, 1)), transparent),
             0 32px 80px color-mix(in srgb, var(--shadow) calc(22% * var(--shadow-strength, 1)), transparent);
+  /* Apple's see-through grey fill (the design's --fill): a quiet button or chip shows darker on a grey band than on a
+     white card, as in the design. 12% of the muted grey in light themes, about 16% in dark ones. Why see-through: a
+     solid grey the same as the window's footer made "Cancel" disappear into it. */
+  --fill: color-mix(in srgb, var(--text-muted) calc(9% + 3% * var(--shadow-strength, 1)), transparent);
 }
 
 /* Numbers that change (totals, counters, timers) keep each digit's width, so they never jiggle. */
