@@ -4,7 +4,7 @@
 import type { AuthService, StaffSession } from "../auth.ts";
 import { DbError } from "../errors.ts";
 
-const RIVA: StaffSession = { idBusiness: 1, idStaff: 1, isOwner: true, username: null, business: { name: "Riva Restaurant", slug: "riva", type: "restaurant", syncType: "cloud" } };
+const RIVA: StaffSession = { idBusiness: 1, idStaff: 1, isOwner: true, username: null, business: { name: "Riva Restaurant", slug: "riva", type: "restaurant", syncType: "cloud", timeZone: "Asia/Baghdad" } };
 
 export function mockAuth(): AuthService {
   let session: StaffSession | null = RIVA;

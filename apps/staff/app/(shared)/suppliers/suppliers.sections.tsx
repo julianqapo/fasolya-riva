@@ -5,6 +5,7 @@
 // (what you owe them, their invoices newest first, Edit and New invoice); and an invoice opened in its window (the stock
 // received, the money paid; Discount, Pay and Receive stock). Every change opens a window (suppliers.windows.tsx).
 // Props in, callbacks out; no data access.
+import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, BadgePercent, Ban, ChevronLeft, ChevronRight, FilePlus2, FileText, HandCoins, PackagePlus, Plus, Truck,
   TriangleAlert, Undo2 } from "lucide-react";
@@ -24,8 +25,8 @@ import styles from "./suppliers.module.css";
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SuppliersState; touch: boolean };
 export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
-// shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
-export const day = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { day: "numeric", month: "short" });
+// dates in the business's own time zone (zone.ts), wherever the device is
+export const day = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short" });
 
 function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => void; touch: boolean }) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(text)}</p>

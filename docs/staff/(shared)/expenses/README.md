@@ -40,4 +40,4 @@ ones; anything else UNKNOWN.
 
 ## Known limits
 The receiver is a name; picking a staff member as the receiver (p_id_staff_receiver) waits for the Staff page. Dates show
-in the device's time zone.
+in the business's own time zone (`shared/services/zone.ts`), wherever the device is.

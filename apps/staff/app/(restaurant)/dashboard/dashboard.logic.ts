@@ -3,6 +3,7 @@
 // changes), so a card this login may not read shows why and never stops the others. Tables, kitchen and app orders stay
 // live (Realtime). Reads only. No JSX.
 "use client";
+import { businessZone, startOfDay } from "@fasolya/services/zone";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
@@ -18,8 +19,8 @@ export type Part<T> = { data?: T; error?: string };
 const KNOWN = ["NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-/** Midnight today, in the device's day. shortcut: the device's time zone, not the business's; upgrade with the session's. */
-const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+/** Midnight today, in the business's own day (its time zone). */
+const today = () => startOfDay(new Date(), businessZone());
 
 export function useDashboard() {
   const { db } = useServices();

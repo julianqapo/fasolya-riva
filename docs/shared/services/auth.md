@@ -3,7 +3,8 @@
 What it is for: who is using the staff app on this device.
 
 - `current()` — the signed-in person and their business (`StaffSession`: business id, staff id, owner or not, the
-  business's name, link name and type), or null. Built from the login's own claims (`id_business`, `id_staff`) and
+  business's name, link name, type, mode and time zone), or null. The session sets the time zone for every screen
+  (`zone.ts`: `setBusinessZone`) before any page sees it. Built from the login's own claims (`id_business`, `id_staff`) and
   the rows the database lets that login read, never from what the app sends.
 - `sendOwnerCode(email)` — emails a 6-digit code (Supabase email OTP, never a password: EMAIL CODE LOGIN RULE); an email
   with no account gets one (owners sign up this way). Answers: CODE_TOO_SOON, EMAIL_LIMIT, SIGNUPS_CLOSED, INVALID_VALUE,

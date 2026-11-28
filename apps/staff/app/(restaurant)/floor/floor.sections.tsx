@@ -3,6 +3,7 @@
 // small white tiles on the page's grey (a coloured dot and the state, the bill's total), the legend under them, the chosen
 // table in the details column (what its bill holds, Edit and Open bill), and the table window (ADD AND CHANGE IN A
 // WINDOW). Props in, callbacks out; no data access.
+import { businessZone } from "@fasolya/services/zone";
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
 import { Armchair, ArrowRightLeft, HandCoins, Pencil, Plus, Search, ShoppingBag, Trash2, TriangleAlert } from "lucide-react";
@@ -26,8 +27,8 @@ type P = { t: T; language: Language; s: FloorState; touch: boolean };
 // a tile's state, as the playground colours it: closed for repair, wants the bill, open, reserved later today, or free
 const stateOf = (x: Tile) => (x.kind === "table" && !x.place.available ? "closed" : x.bill?.billRequestedAt ? "bill"
   : x.bill ? "busy" : x.kind === "table" && x.booking ? "reserved" : "free");
-// shortcut: times in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const clock = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone,
+// times in the business's own time zone (zone.ts), wherever the device is
+const clock = (d: Date, language: Language) => formatDateTime(d, language, businessZone(),
   { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const nameOf = (x: Tile, t: T, language: Language) => (x.kind === "table"
   ? t("table", { n: `${formatNumber(x.place.number, language)}${x.place.label ? ` ${x.place.label}` : ""}` })
@@ -131,7 +132,7 @@ export function TableDetail({ t, language, s, touch }: P) {
   const opening = s.opening === (x.kind === "table" ? x.place.id : -1);
   const waiter = d?.waiter ? (d.waiter.name ?? t("owner")) : null;
   const items = d ? d.lines.reduce((n, l) => n + l.quantity, 0) : 0;
-  // shortcut: the opening time in the device's time zone (the session does not carry the business's yet); upgrade when it does
+  // the opening time in the business's own time zone (zone.ts)
   const at = (date: Date) => clock(date, language);
   const dishes = (done: boolean) => (d?.lines ?? []).filter((l) => l.isDone === done)
     .map((l) => `${pickText(l.name, language)}${l.quantity > 1 ? ` ×${formatNumber(l.quantity, language)}` : ""}`).join(", ");

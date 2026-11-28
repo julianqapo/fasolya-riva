@@ -2,6 +2,7 @@
 // parked/apple-design/studio.html (owner, 2026-11-27): sales today, the Floor, the Kitchen, online orders and stock, each a
 // small white card with its icon and title, one big number and two lines under it; and the latest changes across the
 // width. Each card shows its own loading or its own reason, and opens its page. Reads only. Props in, callbacks out.
+import { businessZone } from "@fasolya/services/zone";
 import type { ReactNode } from "react";
 import { m } from "motion/react";
 import type { LucideIcon } from "lucide-react";
@@ -44,7 +45,7 @@ function Big({ value, lines }: { value: ReactNode; lines: [string, ReactNode][] 
 export function Cards({ t, language, s }: Omit<P, "touch">) {
   const n = (x: number) => formatNumber(x, language);
   const c = { t, s };
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;   // shortcut: the device's time zone; upgrade with the session's
+  const zone = businessZone();   // the business's own time zone (zone.ts)
   return (
     <div className={styles.grid}>
       <Card {...c} index={0} part={s.sales} icon={TrendingUp} title={t("sales")} href="/reports/">

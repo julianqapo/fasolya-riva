@@ -3,6 +3,7 @@
 // shared Table (large screen: When, Who, What, Which, Change; newest first, 50 at a time, sorted by the heading tapped) or a
 // list (tablet, phone); "50 of 312 changes" under it; the change picked in the detail column (each field: was → now). Reads
 // only. Props in, callbacks out; no data access.
+import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, History, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
@@ -34,8 +35,8 @@ const HIDDEN_FIELD = (k: string) => k === "old_value" || k === "new_value" || k 
 /** Words the database saves (payment, damaged, cash…) shown in the person's language. */
 const VALUES = ["payment", "debt", "debt_payment", "write_off", "debt_write_off", "refund", "tip", "damaged", "consumed", "returned_to_supplier", "sold",
   "purchase", "production", "cash", "card", "transfer", "percent", "on_site", "takeaway", "delivery", "available", "not_available"];
-// shortcut: times in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const when = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone,
+// times in the business's own time zone (zone.ts), wherever the device is
+const when = (d: Date, language: Language) => formatDateTime(d, language, businessZone(),
   { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 const tableName = (t: T, table: string) => (TABLES.includes(table) ? t(`table.${table}`) : fieldWords(table));

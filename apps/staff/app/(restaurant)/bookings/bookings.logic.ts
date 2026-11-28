@@ -4,6 +4,7 @@
 // one is tapped), and the windows (ADD AND CHANGE IN A WINDOW): a booking (new or edit), its deposit, they arrived (the
 // table), cancel (cancelled or no-show). Data only through useServices(); every add carries a request key. No JSX.
 "use client";
+import { businessZone, dateField, fromFields, timeField, zonedParts, zonedTime } from "@fasolya/services/zone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
@@ -23,10 +24,14 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 
 type Win = { kind: "booking"; booking: Booking | null } | { kind: "deposit"; booking: Booking } | { kind: "arrived"; booking: Booking }
   | { kind: "cancel"; booking: Booking };
-const pad2 = (n: number) => String(n).padStart(2, "0");
-// the date and time fields, in the device's own day (shortcut: the device's time zone; upgrade with the business's)
-const dateText = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-const timeText = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+// the date and time fields read and write in the business's own time zone (zone.ts): a booking for 21:00 is 21:00 there
+const dateText = (d: Date) => dateField(d, businessZone());
+const timeText = (d: Date) => timeField(d, businessZone());
+/** A new booking's suggested time: the next whole hour, today or tomorrow, on the business's clock. */
+function nextHour(tomorrow: boolean) {
+  const tz = businessZone(), p = zonedParts(new Date(), tz);
+  return zonedTime(p.y, p.m, p.d + (tomorrow ? 1 : 0), p.h + 1, 0, tz);
+}
 
 export function useBookings(t: T) {
   const { db } = useServices();
@@ -84,7 +89,7 @@ export function useBookings(t: T) {
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
     const b = w.booking;
-    const when = b?.at ?? (() => { const d = new Date(); d.setDate(d.getDate() + (day === "tomorrow" ? 1 : 0)); d.setHours(d.getHours() + 1, 0, 0, 0); return d; })();
+    const when = b?.at ?? nextHour(day === "tomorrow");
     const people = b?.people ?? 2;
     setForm({ date: dateText(when), time: timeText(when), people: Math.min(people, 8), morePeople: people >= 8 ? String(people) : "",
       idPlace: b?.idPlace ?? null, name: b?.name ?? "", phone: b?.phone ?? "", note: w.kind === "cancel" ? "" : b?.note ?? "",
@@ -100,8 +105,8 @@ export function useBookings(t: T) {
 
   const saveBooking = useCallback(async () => {
     if (win?.kind !== "booking") return;
-    const at = new Date(`${form.date}T${form.time}`);
-    if (!form.date || !form.time || Number.isNaN(at.getTime())) return setProblem("TIME_REQUIRED");
+    const at = fromFields(form.date, form.time, businessZone());
+    if (!at) return setProblem("TIME_REQUIRED");
     if (!form.name.trim() && !form.phone.trim()) return setProblem("WHO_REQUIRED");
     const people = form.people >= 8 ? Number(form.morePeople) : form.people;
     if (!Number.isInteger(people) || people < 1) return setProblem("PEOPLE_REQUIRED");

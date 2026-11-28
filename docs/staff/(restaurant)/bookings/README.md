@@ -35,6 +35,7 @@ NEGATIVE_VALUE, BILL_CLOSED, and the page's own TIME_REQUIRED, WHO_REQUIRED, PEO
 shared ones; anything else UNKNOWN.
 
 ## Known limits
-Times are typed and shown in the device's time zone (shortcut comment in the code); the day buckets are the business's.
+Times are typed and shown in the business's own time zone (`shared/services/zone.ts`), wherever the device is, the same as the day buckets. Why: a booking typed as 21:00 on a phone set to another
+zone must still mean 21:00 at the restaurant.
 Giving a deposit back, or keeping it as a fee, is done on the booking's bill (the Bill page), which opens from the Floor
 once the booking has a table.

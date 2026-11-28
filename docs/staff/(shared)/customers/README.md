@@ -36,4 +36,4 @@ INVALID_VALUE, NOT_FOUND, CUSTOMER_HAS_DEBT, DEBT_OVERPAY, NEGATIVE_VALUE, RATE_
 NAME_REQUIRED, AMOUNT_REQUIRED, plus the shared ones; anything else UNKNOWN.
 
 ## Known limit
-Dates show in the device's time zone: the session does not carry the business's time zone yet.
+Dates show in the business's own time zone (`shared/services/zone.ts`), wherever the device is.

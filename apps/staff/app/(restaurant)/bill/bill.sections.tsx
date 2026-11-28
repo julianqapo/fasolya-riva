@@ -3,6 +3,7 @@
 // where a tap puts a dish under "Not sent yet"; the bill (what is not sent yet, what is in the kitchen, the money taken,
 // the totals, Pay and Send to kitchen or Close bill) on the right, or on the phone a floating bar that opens it as a sheet.
 // Other changes open a window (bill.windows.tsx). Props in, callbacks out; no data access.
+import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Ban, ChefHat, ChevronLeft, ChevronRight, Lock, Package, Search, Send, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
@@ -181,7 +182,7 @@ export function BillHead({ t, language, s }: Omit<P, "touch" | "rtl">) {
   return (
     <div className={styles.head}>
       <span className={styles.headSub}>{s.bill?.isClosed ? t("closed") : s.bill ? t("open_since", { time: formatDateTime(s.bill.openedAt, language,
-        Intl.DateTimeFormat().resolvedOptions().timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) }) : t("subtitle")}</span>
+        businessZone(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) }) : t("subtitle")}</span>
       <b className={styles.headTitle}>{t("bill_of", { name: billTitle(t, language, s) })}</b>
     </div>
   );

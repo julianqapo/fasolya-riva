@@ -4,6 +4,7 @@
 // badges; the earliest first, 50 at a time), on the tablet and phone a list; "4 of 4 bookings · 8 people still to come"
 // under it; the booking picked in the detail column (people, table, phone, deposit, note; Cancel, Edit, Deposit and Arrived
 // while it waits); and the windows (a booking, its deposit, they arrived, cancel). Props in, callbacks out; no data access.
+import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Ban, Banknote, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, CreditCard, Landmark, Plus, TriangleAlert,
   Wallet, Armchair } from "lucide-react";
@@ -26,8 +27,8 @@ import styles from "./bookings.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: BookingsState; touch: boolean };
 
-// shortcut: times in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+// times in the business's own time zone (zone.ts), wherever the device is
+const zone = () => businessZone();
 const time = (d: Date, language: Language) => formatDateTime(d, language, zone(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dayTime = (d: Date, language: Language, day: BookingDay) =>
   formatDateTime(d, language, zone(), day === "later" ? { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }

@@ -42,5 +42,5 @@ ALREADY_CANCELLED, ALREADY_A_REVERSAL, and the page's own NAME_REQUIRED, AMOUNT_
 PRODUCT_REQUIRED, PERCENT_INVALID, plus the shared ones; anything else UNKNOWN.
 
 ## Known limits
-Dates show in the device's time zone (the session does not carry the business's yet). A return to the supplier is done
+Dates show in the business's own time zone (`shared/services/zone.ts`), wherever the device is. A return to the supplier is done
 from the stock page (record_return_to_supplier works on a batch).
