@@ -17,7 +17,8 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Example:** a waiter installs the app on the restaurant's tablet; its home screen shows an orange "F", not the logo
   the owner will put on the website.
 - **Proposed fix:** once the owner approves the final shapes, the files move to `shared/ui/brand/`; from them, the 180,
-  192 and 512 pixel icons are made for each type's `apps/staff/public/types/<type>/`, the customer app gets the coffee
+  192 and 512 pixel icons are made for each type's `apps/staff/public/types/<type>/` (the full square for the
+  phone's home screen, the rounded file for the browser tab and the computer, ui-instructions.txt section 1), the customer app gets the coffee
   brand icon, and the "F" in `InstallGuide.tsx` (`AppIcon`) is replaced by it.
 
 

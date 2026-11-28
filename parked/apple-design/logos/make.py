@@ -36,8 +36,13 @@ files = {"brand": (bean, COFFEE, COFFEE_DARK), "restaurant": (bean, WARM, WARM_D
          "hotel": (bldg, WARM, WARM_DARK), "retailer": (tags, WARM, WARM_DARK)}
 for name, (draw, light, dark) in files.items():
     for mode, p in (("light", light), ("dark", dark)):
-        # Full square, no rounded corners: each system rounds the icon itself (same as the current icon.svg).
-        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">'
-               f'<rect width="512" height="512" fill="{p["w"]}"/><g transform="translate(256 256) scale(3.4)">{draw(p)}</g></svg>\n')
-        (out / f"{name}-{mode}.svg").write_text(svg)
+        # Two files per logo:
+        # - "<name>-<mode>.svg", a full square: for the phone's home screen. iPhone fills see-through corners with black,
+        #   and Android cuts its own shape, so both must get a full square and round it themselves.
+        # - "<name>-<mode>-rounded.svg", rounded corners with see-through edges: for the browser tab, the computer's
+        #   installed app (Chrome and Edge show it as drawn) and inside the apps.
+        for suffix, rx in (("", 0), ("-rounded", 115)):  # 115 of 512 = the corner of Apple's app icons
+            svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">'
+                   f'<rect width="512" height="512" rx="{rx}" fill="{p["w"]}"/><g transform="translate(256 256) scale(3.4)">{draw(p)}</g></svg>\n')
+            (out / f"{name}-{mode}{suffix}.svg").write_text(svg)
 print(sorted(f.name for f in out.iterdir()))
