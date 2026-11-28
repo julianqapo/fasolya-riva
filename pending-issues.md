@@ -79,10 +79,11 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 - **Where it stands (2026-11-28):** switched. fasolya.com is in the Cloudflare account support@fasolya.com on the Free
   plan (zone f066e611e4c23e124d87190428bd56ae), and Namecheap's nameservers are set to aisha.ns.cloudflare.com and
-  ashton.ns.cloudflare.com. Before the switch, Cloudflare's records were compared with Namecheap's Advanced DNS line by
-  line: all 14 are in Cloudflare, DNS only: the website (fasolya.com and www), the Firebase addresses customer, owner,
-  sale and staff (added 2026-11-28; they were missing from the copy of 2026-11-26), and Microsoft 365 email (MX, SPF,
-  autodiscover, DKIM selector1 and selector2, and the MS, hosting-site and Google verification TXT records).
+  ashton.ns.cloudflare.com. All of Namecheap's records were copied first, so nothing broke at the switch. Kept:
+  Microsoft 365 email (MX, SPF, autodiscover, DKIM selector1 and selector2, the MS and Google verification TXT records)
+  and Resend's records. Removed (owner, 2026-11-28): the old Firebase apps' records (fasolya.com A, www, customer,
+  owner, sale, staff, and the hosting-site TXT); the apps built here replace them, so fasolya.com and those names answer
+  nothing until the new apps are on Vercel. The Firebase projects themselves were left as they are.
 - **What is left:** Cloudflare shows the zone as active once it sees the new nameservers (usually within hours); if it
   still says "pending" after a day, press "Check nameservers now" on the zone's Overview page. From now on, every DNS
   record is changed in Cloudflare only; Namecheap's Advanced DNS page no longer counts.
