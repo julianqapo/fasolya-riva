@@ -1,7 +1,7 @@
 // apps/staff/app/login/login.sections.tsx — the login page's parts, the same in every layout; each view arranges them.
 // Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { Eye, EyeOff, MailCheck, TriangleAlert, UserRound, Store, Coins, ArrowLeftRight, Lock, RotateCcw, CircleCheck, ChevronDown } from "lucide-react";
+import { Eye, EyeOff, MailCheck, TriangleAlert, Coins, ArrowLeftRight, Lock, RotateCcw, CircleCheck, ChevronDown } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -32,8 +32,9 @@ export function Brand({ t, compact = false }: { t: T; compact?: boolean }) {
 /** True while a new owner creates their business: the card then is that step alone, wider where the screen allows. */
 export const creatingBusiness = (s: LoginState) => s.mode === "owner" && s.step === "business";
 
-/** The login's header (CLEAR HEADERS): what this page is and for whom, centred; its help sits in the screen's corner.
- *  While a new owner creates their business it says so instead, and the words cross-fade. */
+/** The login's header (CLEAR HEADERS), as the studio draws it: "Log in" at the reading start, its help at the end (what the
+ *  page is for is the line under Fasolya's name). While a new owner creates their business it says so instead, with its
+ *  line, and the words cross-fade. */
 export function LoginHeader({ t, rtl, s }: { t: T; rtl: boolean; s: LoginState }) {
   const biz = creatingBusiness(s);
   return (
@@ -41,7 +42,7 @@ export function LoginHeader({ t, rtl, s }: { t: T; rtl: boolean; s: LoginState }
       <m.div key={biz ? "business" : "login"} className={styles.headerText} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24 }}>
         <h2 className={styles.title}>{t(biz ? "business.title" : "title")}</h2>
-        <p className={styles.subtitle}>{t(biz ? "business.subtitle" : "subtitle")}</p>
+        {biz && <p className={styles.subtitle}>{t("business.subtitle")}</p>}
       </m.div>
       <HelpButton help={loginHelp} t={t} rtl={rtl} />
     </header>
@@ -73,9 +74,9 @@ export function LoginTabs({ t, s }: { t: T; s: LoginState }) {
   return (
     <div className={styles.tabs} role="tablist" aria-label={t("title")}>
       <button type="button" role="tab" aria-selected={s.mode === "owner"} className={styles.tab} data-help="login-owner"
-        onClick={() => s.setMode("owner")}><Icon icon={Store} />{t("tab.owner")}</button>
+        onClick={() => s.setMode("owner")}>{t("tab.owner")}</button>
       <button type="button" role="tab" aria-selected={s.mode === "staff"} className={styles.tab} data-help="login-staff"
-        onClick={() => s.setMode("staff")}><Icon icon={UserRound} />{t("tab.staff")}</button>
+        onClick={() => s.setMode("staff")}>{t("tab.staff")}</button>
     </div>
   );
 }

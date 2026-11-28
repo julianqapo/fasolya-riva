@@ -13,7 +13,7 @@
   gap: clamp(8px, 1.8dvh, 26px); }
 .column > * { flex: none; }
 .column > .card { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.desktopColumn { max-width: 440px; }
+.desktopColumn { max-width: 400px; }   /* the studio's login card (owner, 2026-11-27) */
 /* a new owner creating their business: the card widens where the screen allows, so the form and the currency card sit
    side by side instead of one long column (owner, 2026-11-27: use the space); the appearance card keeps its size */
 .desktopColumn.wide { max-width: 960px; }
@@ -40,13 +40,11 @@
 .brandLine { margin: 0; color: var(--text-secondary); max-width: 32ch; }
 
 
-/* the login's header: its title centred, the "?" at its reading end (HELP AT THE END OF THE TOP BAR: the card's header is
-   this page's top bar), a line under it to set it off from the form */
-.headerText { grid-column: 2; display: grid; justify-items: center; gap: 2px; }
-.header { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: center; gap: 4px; text-align: center;
-  padding-bottom: clamp(8px, 1.8dvh, 18px); border-bottom: 1px solid var(--border-hairline); }
-.header > :last-child { grid-column: 3; }
-.title { margin: 0; font-size: clamp(18px, 2.8dvh, 22px); }
+/* the login's header, as the studio draws it: "Log in" at the reading start, the "?" at its end (HELP AT THE END OF THE TOP
+   BAR: the card's header is this page's top bar) */
+.headerText { display: grid; gap: 2px; text-align: start; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.title { margin: 0; font-size: 17px; font-weight: 700; }
 .subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
 
 /* Owner | Staff: Apple's segmented switch; the chosen one raised in white (DEPTH AND SHADOWS) */
@@ -127,12 +125,12 @@
 
 
 /* short screens: the less important lines step aside first, so the fields and the button always fit */
-@media (max-height: 880px) { .brandLine { display: none; } }
+@media (max-height: 700px) { .brandLine { display: none; } }
 @media (max-height: 780px) {
   .subtitle, .modeHint { display: none; }
   .brand { grid-auto-flow: column; align-items: center; justify-content: center; }   /* the mark beside the name */
 }
 /* the title and its line step aside, never the header itself: it holds the help button, which stays in the corner */
-@media (max-height: 620px) { .title, .subtitle { display: none; } .header { padding: 0; border: 0; } }
+@media (max-height: 620px) { .subtitle { display: none; } }
 /* the phone: the currency card a little tighter, so the whole create-business step fits a 390×844 phone */
 .phone .why { padding: 12px 14px; }
