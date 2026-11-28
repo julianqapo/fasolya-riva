@@ -3,7 +3,7 @@
 // checks, the same error codes. One order has a price that changed (PRICE_CHANGED), and a new order arrives a while
 // after the page opens, so every state of the page can be seen.
 import { DbError } from "../errors.ts";
-import type { OnlineOrdersDb, RejectedLine, WaitingOrder } from "../online-orders.ts";
+import { nextStep, type ApprovedOrder, type OnlineOrdersDb, type RejectedLine, type WaitingOrder } from "../online-orders.ts";
 
 type Options = { delayMs?: number; newOrderAfterMs?: number; now?: () => number };
 
@@ -41,7 +41,33 @@ export function mockOnlineOrders({ delayMs = 450, newOrderAfterMs = 25_000, now 
     listeners.forEach((l) => l());
   };
 
+  // the approved orders on their way: a delivery on the way, a takeaway ready and paid, a delivery preparing
+  const onWay: ApprovedOrder[] = [
+    { id: 1, idBill: 5122, orderType: "delivery", step: "shipping", since: new Date(now() - 600_000), customer: "Zainab", phone: "0750", address: "Ankawa", total: 16000, paid: 0 },
+    { id: 2, idBill: 5124, orderType: "takeaway", step: "done", since: new Date(now() - 300_000), customer: "Huda", phone: null, address: null, total: 26000, paid: 26000 },
+    { id: 3, idBill: 5125, orderType: "delivery", step: "preparing", since: new Date(now() - 60_000), customer: null, phone: "0751", address: "Gulan", total: 12500, paid: 0 },
+  ];
   return {
+    approved: (q) => wait(() => {
+      const key = (o: ApprovedOrder) => ({ bill: o.idBill, type: o.orderType === "delivery" ? 1 : 0, step: ["preparing", "done", "shipping"].indexOf(o.step), total: o.total })[q.sort];
+      const live = onWay.filter((o) => o.step === "preparing" || o.step === "done" || o.step === "shipping");
+      const sorted = [...live].sort((a, b) => { const c = key(a) - key(b) || a.idBill - b.idBill; return q.descending ? -c : c; });
+      return { rows: sorted.slice(q.offset, q.offset + 50).map((o) => ({ ...o })), total: live.length };
+    }),
+    setStep: (id, step) => wait(() => {
+      const o = onWay.find((x) => x.id === id);
+      if (!o) throw new DbError("NOT_FOUND");
+      if (nextStep(o) !== step) throw new DbError("STATUS_ALREADY_CHANGED");
+      if (step === "delivered" || step === "picked_up") onWay.splice(onWay.indexOf(o), 1); else o.step = step;
+    }),
+    cancelOrder: (id, reason) => wait(() => {
+      const o = onWay.find((x) => x.id === id);
+      if (!o) throw new DbError("NOT_FOUND");
+      if (!reason.trim()) throw new DbError("NOTE_REQUIRED");
+      if (o.step === "shipping") throw new DbError("STATUS_ALREADY_CHANGED");
+      if (o.paid > 0) throw new DbError("REFUND_FIRST");
+      onWay.splice(onWay.indexOf(o), 1);
+    }),
     listWaiting: () => wait(() => ({
       currency: { code: "IQD", decimals: 0 },
       orders: orders.filter((o) => o.expiresAt.getTime() > now()).map((o) => ({ ...o, lines: [...o.lines] })),

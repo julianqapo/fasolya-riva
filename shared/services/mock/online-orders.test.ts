@@ -44,3 +44,16 @@ test("a request that never answers fails with TIMEOUT instead of loading forever
   assert.equal(errorCode(new Error("bug")), "UNKNOWN");
   assert.equal(errorCode(new DbError("NO_PERMISSION")), "NO_PERMISSION");
 });
+
+test("approved orders: each moves to its next step only; a paid one is not cancelled; done leaves the list", async () => {
+  const d = mockOnlineOrders({ delayMs: 0 });
+  const p = await d.approved({ sort: "step", descending: false, offset: 0 });
+  assert.deepEqual(p.rows.map((o) => o.step), ["preparing", "done", "shipping"]);
+  const prep = p.rows[0]!, ready = p.rows[1]!, onWay = p.rows[2]!;
+  assert.equal(await code(d.setStep(prep.id, "shipping")), "STATUS_ALREADY_CHANGED");   // not its next step
+  await d.setStep(prep.id, "done");
+  assert.equal(await code(d.cancelOrder(ready.id, "kitchen closed", false)), "REFUND_FIRST");
+  assert.equal(await code(d.cancelOrder(onWay.id, "kitchen closed", false)), "STATUS_ALREADY_CHANGED");
+  await d.setStep(onWay.id, "delivered");
+  assert.equal((await d.approved({ sort: "bill", descending: false, offset: 0 })).total, 2);
+});

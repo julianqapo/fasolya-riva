@@ -29,6 +29,21 @@ export type WaitingOrders = { currency: { code: string; decimals: number }; orde
 /** A line staff unticked, with the reason the customer will see (NOTE_REQUIRED without one). */
 export type RejectedLine = { id: number; reason: string };
 
+/** A step of an approved takeaway or delivery order (order_status): preparing (set by the approval), ready ('done'), on
+ *  the way ('shipping', delivery only), then delivered or picked up; 'cancelled' only through cancelOrder. */
+export type OrderStep = "preparing" | "done" | "shipping" | "delivered" | "picked_up";
+/** An approved order still on its way: its bill, type, step and when that step began, the customer's name (null when not
+ *  readable), the delivery phone and address, the bill's total and what was paid (base currency). */
+export type ApprovedOrder = { id: number; idBill: number; orderType: "takeaway" | "delivery"; step: "preparing" | "done" | "shipping"; since: Date;
+  customer: string | null; phone: string | null; address: string | null; total: number; paid: number };
+export type ApprovedSort = "bill" | "type" | "step" | "total";
+export type ApprovedQuery = { sort: ApprovedSort; descending: boolean; offset: number };
+export type ApprovedPage = { rows: ApprovedOrder[]; total: number };
+/** The next step staff tap: preparing → ready; ready → on the way (delivery) or picked up (takeaway); on the way → delivered. */
+export function nextStep(o: Pick<ApprovedOrder, "step" | "orderType">): OrderStep {
+  return o.step === "preparing" ? "done" : o.step === "done" ? (o.orderType === "delivery" ? "shipping" : "picked_up") : "delivered";
+}
+
 export interface OnlineOrdersDb {
   /** The orders still waiting, oldest first. */
   listWaiting(): Promise<WaitingOrders>;
@@ -37,6 +52,15 @@ export interface OnlineOrdersDb {
    *  Errors: ORDER_NOT_PENDING (already answered, cancelled by the customer, or expired), PRICE_CHANGED (reject it so the
    *  customer orders again), NOTE_REQUIRED, NO_PERMISSION, SUBSCRIPTION_EXPIRED, PRODUCT_UNAVAILABLE, INSUFFICIENT_STOCK. */
   approve(orderGroup: string, rejected: RejectedLine[]): Promise<{ idReservation: number | null }>;
+  /** One page of the approved orders still on their way, sorted and counted by the database (list_app_orders, TABLE READ
+   *  RULE). Errors: NO_PERMISSION. */
+  approved(q: ApprovedQuery): Promise<ApprovedPage>;
+  /** Moves an approved order to its next step (set_order_status). Errors: STATUS_ALREADY_CHANGED (another tablet moved it),
+   *  STATUS_NOT_ALLOWED, NOT_FOUND, NO_PERMISSION. */
+  setStep(id: number, step: OrderStep): Promise<void>;
+  /** Cancels an approved order (cancel_online_order): every line comes off its bill (stock back, or wasted), the customer
+   *  sees the reason. Errors: REFUND_FIRST (something was paid), STATUS_ALREADY_CHANGED (on the way already), NOTE_REQUIRED. */
+  cancelOrder(id: number, reason: string, wasted: boolean): Promise<void>;
   /** Calls onChange when a waiting order arrives, is cancelled or expires (Realtime); returns the way to stop. */
   watch(onChange: () => void): () => void;
 }

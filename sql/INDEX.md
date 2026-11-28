@@ -298,6 +298,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_printers](rpc/list_printers.sql) — the Printers table: each printer the business set with the sections it prints, sorted, counted and paged by the database, 50 a page, and the sections no printer prints (TABLE READ RULE)
 - [list_bookings](rpc/list_bookings.sql) — the Bookings table: one day's bookings (today, tomorrow, later) with their place and deposit bill, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
 - [list_closed_bills](rpc/list_closed_bills.sql) — the Corrections table: the bills closed in a period or the bill of a number, sorted, counted and paged by the database, 50 a page, for corrections (TABLE READ RULE)
+- [list_app_orders](rpc/list_app_orders.sql) — the Online orders page's Approved table: the app's takeaway and delivery orders still on their way, with their step, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
 - [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
 - [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
@@ -683,6 +684,7 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0138_list_bookings](migrations/0138_list_bookings.sql) — both: list_bookings, the Bookings table sorted, counted and paged in the database (TABLE READ RULE)
 - [0139_list_closed_bills](migrations/0139_list_closed_bills.sql) — both: list_closed_bills, the Corrections table sorted, counted and paged in the database (TABLE READ RULE)
 - [0140_paid_debt_stays](migrations/0140_paid_debt_stays.sql) — both: a debt moved or cancelled after part of it was paid on its bill is refused (DEBT_ALREADY_PAID, PAID DEBT STAYS)
+- [0141_list_app_orders](migrations/0141_list_app_orders.sql) — both: list_app_orders, the approved app orders on their way, sorted, counted and paged in the database (TABLE READ RULE)
 - [0142_move_cloud_counters](migrations/0142_move_cloud_counters.sql) — cloud: fn_move_cloud_counters; switch_step('finish_to_cloud') and go_back_to_cloud move the shared id counters past the business's ids first
 - [0143_checkout_item_limit](migrations/0143_checkout_item_limit.sql) — cloud: checkout_order refuses more than 1,000 different items (TOO_MANY_ITEMS, INPUT SIZE RULE)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

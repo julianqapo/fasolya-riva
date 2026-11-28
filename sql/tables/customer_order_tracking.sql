@@ -53,7 +53,7 @@
 --   trg_customer_order_tracking_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 -- FUNCTIONS:     rpc/approve_online_order.sql (creates it), rpc/set_order_status.sql,
 --                rpc/cancel_online_order.sql, rpc/close_bill.sql, rpc/erase_customer_delivery_data.sql,
---                rpc/list_my_orders.sql
+--                rpc/list_my_orders.sql, rpc/list_app_orders.sql (reads)
 -- RULES:
 --   RLS: the customer reads only their rows made since their account started (ONE LOGIN TWO APPS RULE point 4, 0082).
 --   RLS: staff read it only with online_orders, the owner always (DELIVERY READ RULE, 0052). Why: it holds

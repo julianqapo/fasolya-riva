@@ -1,5 +1,6 @@
-// apps/staff/app/(shared)/online-orders/online-orders.logic.ts — the Online orders page's state and actions: the app
-// orders waiting for staff, which one is open, the lines staff unticked with their reasons, approving and rejecting.
+// apps/staff/app/(shared)/online-orders/online-orders.logic.ts — the Online orders page's state and actions: Waiting or
+// Approved (the switch in the top bar); the app orders waiting for staff, which one is open, the lines staff unticked with
+// their reasons, approving and rejecting; the approved orders on their way (online-orders.approved.ts).
 // Data only through useServices() (CLAUDE.md section 5). No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,11 +8,13 @@ import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { RejectedLine, WaitingOrder, WaitingOrders } from "@fasolya/services/online-orders";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { useApproved } from "./online-orders.approved.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for; anything else shows the general message (error.UNKNOWN). */
 const KNOWN = ["ORDER_NOT_PENDING", "PRICE_CHANGED", "NOTE_REQUIRED", "PRODUCT_UNAVAILABLE", "INSUFFICIENT_STOCK",
+  "STATUS_ALREADY_CHANGED", "STATUS_NOT_ALLOWED", "REFUND_FIRST", "NOT_FOUND",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -23,6 +26,9 @@ export function useOnlineOrders(t: T) {
   const [data, setData] = useState<WaitingOrders | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // Waiting or Approved, as designed in parked/apple-design/studio.html
+  const [view, setView] = useState<"waiting" | "approved">("waiting");
+  const approvedPart = useApproved(t, view === "approved");
   // which orders the list shows, as designed in parked/apple-design/studio.html: all, at a table, takeaway, delivery
   const [filter, setFilter] = useState<"all" | WaitingOrder["orderType"]>("all");
   // the lines staff unticked, with their reasons, per order: kept when they look at another order and come back, and
@@ -136,6 +142,7 @@ export function useOnlineOrders(t: T) {
     currency: data?.currency ?? { code: "IQD", decimals: 0 }, orders, shown, counts, filter, setFilter, selected, selectedOrder, pick, fresh,
     minutesWaiting, minutesLeft, usedShare, isTicked, totalOf, countOf, allUnticked, linesOf, toggleLine, setLineReason,
     busy, problem, approve, openReject, closeReject, rejecting, rejectReason, setRejectReason, rejectAll,
+    view, setView, approved: approvedPart,
   };
 }
 export type OnlineOrdersState = ReturnType<typeof useOnlineOrders>;

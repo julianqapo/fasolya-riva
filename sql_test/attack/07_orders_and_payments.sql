@@ -55,6 +55,17 @@ SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.set_order_status
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.set_order_status(%s, 'done')$$, :trk), 'I08 allowed: preparing -> done');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.set_order_status(%s, 'done')$$, :trk), 'STATUS_ALREADY_CHANGED', 'I08 done twice (two tablets)');
 SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.set_order_status(%s, 'preparing')$$, :trk), 'STATUS_NOT_ALLOWED', 'I08 back from done to preparing');
+-- N26 list_app_orders (TABLE READ RULE, 0141): the approved app orders still on their way, for online_orders only
+SELECT is((SELECT r ->> 'status' FROM jsonb_array_elements(atk.val(atk.staff(901, 5003), $$SELECT public.list_app_orders('bill', false, 0)$$) -> 'rows') r
+  WHERE (r ->> 'id')::bigint = :trk), 'done', 'N26 allowed: the order on its way shows with its step');
+SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.list_app_orders('step', true, 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.customer_order_tracking WHERE id_business = 901 AND status IN ('preparing', 'done', 'shipping')), 'N26 only 901''s orders on their way');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(902, 5003), $$SELECT public.list_app_orders('bill', false, 0)$$) -> 'rows') r
+  WHERE (r ->> 'id')::bigint = :trk AND (r ->> 'id_reservation')::bigint = :appbill), 0::bigint, 'N26 another business never sees it');
+SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.list_app_orders('bill', false, 0)$$, 'NO_PERMISSION', 'N26 the waiter (no online_orders) lists app orders');
+SELECT atk.refused(atk.cust(atk.c(5)), $$SELECT public.list_app_orders('bill', false, 0)$$, 'NO_PERMISSION', 'N26 a customer lists app orders');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_app_orders(%s)', a), 'INVALID_VALUE', 'N26 list_app_orders(' || a || ')')
+  FROM unnest(ARRAY[$$'colour', false, 0$$, $$NULL, false, 0$$, $$'bill', NULL, 0$$, $$'bill', false, -1$$, $$'bill', false, 100001$$]) a;
 
 -- I09: cancelling a paid app order needs the refund first
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 30000, 5000, 'cash')$$, :appbill), 'I09 setup: the order is paid');

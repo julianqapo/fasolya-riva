@@ -1,0 +1,93 @@
+// apps/staff/app/(shared)/online-orders/online-orders.approved.ts — the Approved part of the Online orders page, as designed in
+// parked/apple-design/studio.html: the app's takeaway and delivery orders already on a bill and still on their way, as a
+// table sorted by the column tapped (the database does it: list_app_orders, TABLE READ RULE); the order picked (the first
+// until one is tapped) moved to its next step (Ready, On the way, Delivered or Picked up), one tap at a time; and cancelling
+// one in its window (the reason the customer sees, whether the food was already made). Data only through useServices(). No JSX.
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useServices } from "@fasolya/services/services";
+import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { nextStep, type ApprovedOrder, type ApprovedPage, type ApprovedSort } from "@fasolya/services/online-orders";
+import type { Sort } from "@fasolya/ui/components/Table";
+import { useToast } from "@fasolya/ui/components/Toast";
+import { errorKey } from "./online-orders.logic.ts";
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+export function useApproved(t: T, active: boolean) {
+  const { db } = useServices();
+  const toast = useToast();
+  const [page, setPage] = useState<ApprovedPage | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sort, setSort] = useState<Sort>({ by: "bill", descending: false });   // the oldest bill first, its arrow from the first load
+  const asked = useRef(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [cancelling, setCancelling] = useState<{ order: ApprovedOrder; from: DOMRect | null } | null>(null);
+  const [reason, setReason] = useState("");
+  const [wasted, setWasted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const ask = useCallback((offset: number) => withTimeout(db.onlineOrders.approved({ sort: sort.by as ApprovedSort, descending: sort.descending, offset })),
+    [db, sort]);
+  // the first 50, or (quiet, after a change) as many as the screen had
+  const load = useCallback(async (quiet = false) => {
+    const n = ++asked.current;
+    if (!quiet) { setLoadError(null); setMoreError(null); }
+    try {
+      let p = await ask(0);
+      const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
+      while (p.rows.length < Math.min(want, p.total)) {
+        const next = await ask(p.rows.length);
+        if (next.rows.length === 0) break;
+        p = { ...next, rows: [...p.rows, ...next.rows] };
+      }
+      if (n === asked.current) { setPage(p); setLoadError(null); }
+    } catch (e) { if (n === asked.current && !quiet) { setPage(null); setLoadError(errorKey(errorCode(e))); } }
+  }, [ask, page?.rows.length]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- shown, or a new sort: from the top
+  useEffect(() => { if (active) void load(); }, [ask, active]);
+  const more = useCallback(async () => {
+    if (!page || loadingMore || page.rows.length >= page.total) return;
+    setLoadingMore(true); setMoreError(null);
+    try { const next = await ask(page.rows.length); setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows] }); }
+    catch (e) { setMoreError(errorKey(errorCode(e))); }
+    finally { setLoadingMore(false); }
+  }, [page, loadingMore, ask]);
+
+  const rows = useMemo(() => page?.rows ?? [], [page]);
+  const current = rows.find((o) => o.id === picked) ?? rows[0] ?? null;
+
+  // the next step, saved at once; another tablet that moved it first refreshes the list (STATUS_ALREADY_CHANGED)
+  const move = useCallback(async (o: ApprovedOrder) => {
+    if (moving) return;
+    setMoving(true);
+    const step = nextStep(o);
+    try { await withTimeout(db.onlineOrders.setStep(o.id, step)); toast(t(`approved.toast.${step}`, { n: o.idBill })); }
+    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    finally { await load(true); setMoving(false); }
+  }, [moving, db, toast, t, load]);
+
+  const openCancel = useCallback((order: ApprovedOrder, from: DOMRect | null) => { setProblem(null); setReason(""); setWasted(false); setCancelling({ order, from }); }, []);
+  const cancel = useCallback(async () => {
+    if (!cancelling) return;
+    if (!reason.trim()) return setProblem("NOTE_REQUIRED");
+    setBusy(true); setProblem(null);
+    try {
+      await withTimeout(db.onlineOrders.cancelOrder(cancelling.order.id, reason, wasted));
+      toast(t("approved.toast.cancelled", { n: cancelling.order.idBill })); setCancelling(null); setPicked(null);
+    } catch (e) { setProblem(errorCode(e)); }
+    finally { setBusy(false); await load(true); }
+  }, [cancelling, reason, wasted, db, toast, t, load]);
+
+  return {
+    rows, current, picked, pick: setPicked, loading: page === null && loadError === null, loadError, retry: () => void load(),
+    sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
+    moving, move, cancelling, openCancel, closeCancel: () => setCancelling(null), reason, setReason: (v: string) => { setReason(v); setProblem(null); },
+    wasted, setWasted, cancel, busy, problem,
+  };
+}
+export type ApprovedState = ReturnType<typeof useApproved>;

@@ -1,6 +1,7 @@
 // shared/services/supabase/online-orders.ts — the Online orders service on the cloud: reads the waiting app orders
 // (reservation_order_pending, its RLS lets staff with online_orders and the owner read them, DELIVERY READ RULE),
-// answers them through approve_online_order_cloud, and hears new ones through Realtime. The business always comes from
+// answers them through approve_online_order_cloud, and hears new ones through Realtime; the approved orders on their way
+// through list_app_orders, moved through set_order_status and cancel_online_order. The business always comes from
 // the login (RLS, the function), never from this code.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OnlineOrdersDb, OrderType, WaitingOrder } from "../online-orders.ts";
@@ -73,6 +74,32 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
       return { idReservation: (data as { id_reservation: number | null }).id_reservation ?? null };
     },
 
+    async approved(q) {
+      const r = await withTimeout(Promise.resolve(client.rpc("list_app_orders", { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset })));
+      if (r.error) throw fail(r.error);
+      const d = r.data as { rows: { id: number; id_reservation: number; order_type: "takeaway" | "delivery"; status: "preparing" | "done" | "shipping"; since: string;
+        id_customer: string | null; delivery_phone: string | null; delivery_address: string | null; final_total: number | string; paid: number | string }[]; total: number };
+      // the customers' names, as for the waiting orders (customer_staff_read: they ordered at this business)
+      const ids = [...new Set(d.rows.map((x) => x.id_customer).filter((x): x is string => !!x))];
+      const names = new Map<string, string>();
+      if (ids.length) {
+        const c = await client.from("customer").select("id, name").in("id", ids);
+        if (c.error) throw fail(c.error);
+        for (const x of c.data) names.set(x.id, x.name ?? "");
+      }
+      return { total: d.total, rows: d.rows.map((x) => ({ id: x.id, idBill: x.id_reservation, orderType: x.order_type, step: x.status, since: new Date(x.since),
+        customer: (x.id_customer && names.get(x.id_customer)) || null, phone: x.delivery_phone, address: x.delivery_address,
+        total: Number(x.final_total), paid: Number(x.paid) })) };
+    },
+    async setStep(id, step) {
+      const { error } = await withTimeout(Promise.resolve(client.rpc("set_order_status", { p_id_customer_order_tracking: id, p_status: step })));
+      if (error) throw fail(error);
+    },
+    async cancelOrder(id, reason, wasted) {
+      const { error } = await withTimeout(Promise.resolve(client.rpc("cancel_online_order", { p_id_customer_order_tracking: id, p_reason: reason.trim(),
+        p_is_wasted: wasted })));
+      if (error) throw fail(error);
+    },
     watch(onChange) {
       // one channel per page: any insert or change of this business's waiting orders (RLS limits what Realtime sends)
       const channel = client.channel(`online-orders-${Math.random().toString(36).slice(2)}`)

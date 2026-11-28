@@ -1,7 +1,7 @@
 # Online orders (`apps/staff/app/(shared)/online-orders/`)
 
 What it is for: the orders customers send from the customer app wait here until staff answer them (CLAUDE.md section
-2, Customer orders). Staff approve the whole order in one tap (it goes on a new bill and to the kitchen), leave some
+2, Customer orders), and the approved takeaway and delivery orders are followed here until they leave. Staff approve the whole order in one tap (it goes on a new bill and to the kitchen), leave some
 items out with a reason, or reject the whole order with a reason. Why staff approve: the app's orders reach the cloud
 even when the shop is offline; nothing touches money or stock until someone inside says yes.
 
@@ -13,7 +13,8 @@ even when the shop is offline; nothing touches money or stock until someone insi
   `parked/apple-design/studio.html` (owner, 2026-11-27).
 
 ## What staff see and do
-- **The top bar:** at its end, beside the `?`, as designed: All, Table, Takeaway and Delivery, each with how many wait.
+- **The top bar:** at its end, beside the `?`, as designed: Waiting / Approved, then (Waiting only) All, Table,
+  Takeaway and Delivery, each with how many wait.
 - **The list:** every waiting order, oldest first, in one rounded white list on the grey page: how it reaches the
   customer (an icon), the name, where it goes (the table, else the address) and how long ago, the minutes left of its 30
   (orange, raspberry in the last 10, so the one about to expire stands out), and the total. At 30 minutes the cloud
@@ -30,6 +31,21 @@ even when the shop is offline; nothing touches money or stock until someone insi
 - **Approve:** one tap, spinner, and the order leaves the list with "Sara's order is on a new bill".
 - **Reject:** asks for the reason in a window: four common ones with one tap, or typed; Reject stays off until a reason
   is there. It cannot be undone; the help warns.
+
+## Approved: orders on their way (owner, 2026-11-27, as designed in the studio)
+- **The table (large screen) or list (tablet, phone):** every approved takeaway and delivery order not finished yet:
+  Bill, Customer (and since when at this step), Type, Step (Preparing, Ready, On the way) and Total. Sorted by the
+  heading tapped (the database sorts, `list_app_orders`), 50 at a time, "3 of 3 on their way" under it (TABLE READ RULE).
+  Why: an order the customer is waiting for at home must not be forgotten once it left the Waiting list.
+- **The order picked:** its bill, phone, address, total, what was paid, and its steps (✓ done, "Now"). Its next step is
+  one button: Mark ready → Send out (delivery) or Picked up (takeaway) → Delivered (`set_order_status`); the customer
+  sees each step in the app, and a finished order leaves the list. A step cannot be taken back; the help warns.
+- **Cancel order** (until it is on the way): a window with the reason the customer sees (required) and "The food was
+  already made" (stock counted as waste, else it goes back), through `cancel_online_order`. Refused while anything was
+  paid (REFUND_FIRST): the money goes back on the bill first. It cannot be undone; the window and the help warn.
+- **Failures:** another tablet moved it first (STATUS_ALREADY_CHANGED) or it is gone (NOT_FOUND): a message and the
+  list refreshes; a step the order cannot take (STATUS_NOT_ALLOWED); no reason (NOTE_REQUIRED); TIMEOUT keeps the
+  window and what was typed.
 
 ## Every failure, and what the page does (CLAUDE.md section 9)
 - Another tablet answered it first, the customer cancelled it, or it expired (ORDER_NOT_PENDING): a red message says
@@ -49,22 +65,23 @@ even when the shop is offline; nothing touches money or stock until someone insi
 - Large screen: the list beside a 360px detail column, each scrolling inside itself; Reject and Approve always in view
   under the order. The page never scrolls.
 - Tablet: the same, touch-sized, the detail column a little wider.
-- Phone: the filter under the large title and the list; a tap slides the order in as its own screen, with Back, and
+- Phone: Waiting / Approved and the filter under the large title and the list; a tap slides the order in as its own screen, with Back, and
   Reject and Approve under the thumb.
 
 ## Files
 `page.tsx` (picks the view), `online-orders.logic.ts` (`useOnlineOrders`: loading, Realtime, unticked lines, answering,
 error codes), `online-orders.view.desktop.tsx` / `.tablet.tsx` / `.phone.tsx`, `online-orders.view.shared.tsx` (the
-open order's panel), `online-orders.sections.tsx` (list, order, actions, reject window), `online-orders.module.css`,
+open order's panel), `online-orders.sections.tsx` (list, order, actions, reject window), `online-orders.approved.ts`
+(`useApproved`: paging, next step, cancel) and `online-orders.approved.tsx` (its table, list, detail and cancel window), `online-orders.module.css`,
 `online-orders.help.ts` (every button, with warnings for Approve and Reject), `i18n/`.
 
 ## Services, functions, tables
-- `useServices().db.onlineOrders` (`shared/services/online-orders.ts`): `listWaiting`, `approve`, `watch`.
-- Database: reads `reservation_order_pending` (its RLS: online_orders or the owner); writes only through
-  `approve_online_order_cloud` (cloud mode). In hybrid mode the shop PC approves (`approve_online_order`); this page
+- `useServices().db.onlineOrders` (`shared/services/online-orders.ts`): `listWaiting`, `approve`, `watch`, `approved`,
+  `setStep`, `cancelOrder`.
+- Database: reads `reservation_order_pending` (its RLS: online_orders or the owner); reads the approved ones through
+  `list_app_orders` (`customer_order_tracking`); writes only through `approve_online_order_cloud` (cloud mode),
+  `set_order_status` and `cancel_online_order`. In hybrid mode the shop PC approves (`approve_online_order`); this page
   on the cloud address is then view only (CLAUDE.md section 2), which comes with the adapter.
 
 ## Not on this page yet
-- Delivery status after approval (on the way, delivered): planned for this page (docs/INDEX.md), with the order
-  tracking functions.
 - Gift wishes: they have their own flow (GIFT WISH RULE) and screen.
