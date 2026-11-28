@@ -38,6 +38,11 @@
 .prod .inc{position:absolute;inset-inline-end:8px;top:8px;min-width:28px;height:28px;border-radius:99px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 13px var(--f);padding:0 8px;box-shadow:var(--e2)}
 /* Places: pinned places as a row of icons on top, every place as a big cover card below (owner's choice, 2026-11-27) */
 .prow{display:flex;gap:12px;overflow:auto;padding:2px 2px 6px}
+/* rows that slide sideways (chips, sections): no scrollbar, room so a chip is never cut, each chip stops at the edge
+   (owner, 2026-11-27: the scrollbar over the chips looked ugly) */
+.hrow{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 0 4px;margin:-2px 0 -4px;scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain}
+.hrow::-webkit-scrollbar,.chips::-webkit-scrollbar,.prow::-webkit-scrollbar{display:none}.chips,.prow{scrollbar-width:none}
+.hrow>*{scroll-snap-align:start;flex:none}
 .ptile{flex:none;width:92px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;text-align:center;font:600 12px var(--f)}
 .ptile .logo{width:52px;height:52px;font-size:17px;border-radius:15px}
 .ccgrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}.iphone .ccgrid{grid-template-columns:1fr}
@@ -213,7 +218,16 @@
 .fr-place:active,.fr-live:active,.fr-dish:active{transform:scale(.97)}
 .fr-cover{display:flex;align-items:center;gap:16px;padding:16px 0 8px}
 .fr-cover .logo{width:64px;height:64px;font-size:22px;border-radius:18px}
-.fr-cover b{display:block;font:800 30px var(--f);letter-spacing:-.025em}
+.fr-cover b{display:flex;align-items:center;gap:6px;font:800 30px var(--f);letter-spacing:-.025em}
+.look-fresh .lt .pin{display:inline-grid;vertical-align:middle;margin-inline-start:6px;translate:0 -3px}
+/* search (Fresh, owner 2026-11-27): Apple's own search field: a soft grey fill, 42px tall, no outline; while typing it
+   turns white and lifts a little, with × to clear. flex:none so a column never squeezes it (it was 21px tall) */
+.look-fresh .sfield{flex:none;width:100%;height:42px;border-radius:12px;background:var(--fill);box-shadow:none;padding:0 8px 0 12px;gap:8px;transition:background .2s,box-shadow .2s}
+.look-fresh .sfield:focus-within{background:var(--bg);box-shadow:var(--e2),0 0 0 .5px var(--sep)}
+.look-fresh .sfield svg{color:var(--label3)}
+.look-fresh .sfield input{font-size:17px}.look-fresh .sfield input::placeholder{color:var(--label3)}
+.look-fresh.mac .sfield,.look-fresh.ipad .sfield{height:36px;width:280px;border-radius:10px}.look-fresh.mac .sfield input{font-size:14px}
+.sclear{width:24px;height:24px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-size:13px;color:var(--label2);cursor:pointer;flex:none}
 .fr-how{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .fr-where{font-size:12px}
 .chead:has(+.fr-cover) :is(h1,p){display:none}.chead:has(+.fr-cover){padding-bottom:0}
@@ -234,6 +248,54 @@
 .look-fresh .row .logo{width:36px;height:36px;font-size:13px;border-radius:10px}
 /* the bell (every look): a count of what waits; its window lists each alert with its own answer buttons */
 .nbt{display:flex;gap:6px}
+/* At your table (Fresh) */
+.fr-seat{margin-bottom:10px;box-shadow:var(--e2),0 0 0 1.5px var(--accent)}
+.tb-cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}.ipad .tb-cols{grid-template-columns:1fr}
+.tb-acts{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap;padding:10px 0 2px}
+.tb-asked{display:flex;gap:6px;align-items:center;font:600 13px var(--f);color:var(--accent-text);margin-inline-end:auto}
+.tb-gcard{display:flex;flex-direction:column}.tb-gtop{padding:14px}
+.tb-gtop{display:flex;gap:12px;align-items:flex-start}.tb-gtop b{display:block;font:600 15px var(--f)}.tb-gtop .sub{display:block;margin-top:2px}
+.tb-gic{width:38px;height:38px;border-radius:50%;background:var(--accent-tint);color:var(--accent-text);display:grid;place-items:center;flex:none}
+.tb-gcard.used .tb-gic{background:var(--fill);color:var(--label2)}
+.tb-glink{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:.5px solid var(--sep);color:var(--accent-text);font:600 15px var(--f);cursor:pointer;transition:background .15s}
+.tb-glink:hover{background:var(--fill)}.tb-glink:active{background:var(--fill)}.tb-glink.danger{color:var(--red-t)}
+.tb-studio{padding:0 14px 12px}
+.tb-glink.done{color:var(--label);cursor:default;align-items:flex-start}.tb-glink.done:hover{background:none}.tb-glink.done>svg{color:var(--accent);margin-top:2px}.tb-glink.done .sub{display:block;font-weight:400}
+.tb-leave{margin-top:18px}
+.tb-wait{margin-bottom:10px}.tb-whead{display:flex;align-items:center;gap:8px;padding:10px 14px;font:600 13px var(--f);color:var(--accent-text);border-bottom:.5px solid var(--sep)}.tb-whead i{width:7px;height:7px;border-radius:50%;flex:none}
+.tb-tabs{padding:6px 0 4px;max-width:420px}.tb-tabs .mseg span{flex:1;text-align:center}
+.mseg em{font-style:normal;font:700 11px var(--f);background:var(--accent);color:var(--on-accent);border-radius:99px;padding:1px 6px;margin-inline-start:4px}
+.tb-side{padding:14px}.tb-side .tb-glink:first-child{border-top:0}.tb-leave .tb-glink{border-top:0}
+.tb-ph{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:20px;flex:none}
+.tb-av{width:36px;height:36px;font-size:14px;background:var(--av,#8E8E93)}
+.tb-person .btn{flex:none}.tb-btns{display:flex;gap:8px;flex:none}.tb-btns:empty{display:none}.tb-person .grow{min-width:0}
+.tb-stline{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.tb-stline i{width:7px;height:7px;border-radius:50%;flex:none}
+.dot-g{background:var(--green,#34C759)}.dot-o{background:var(--accent)}.dot-x{background:var(--label3)}
+.rbtn{width:34px;height:34px;border-radius:50%;border:0;background:var(--fill);color:var(--label2);display:grid;place-items:center;cursor:pointer;transition:transform .15s}
+.rbtn.yes{background:var(--accent);color:var(--on-accent)}.rbtn:active{transform:scale(.92)}.iphone .rbtn{width:40px;height:40px}.tb-person.off{opacity:.55}
+.tb-st{font-weight:600}.tb-st.b-g{color:var(--green-t,#248A3D)}.tb-st.b-o{color:var(--accent-text)}
+.tb-note{padding:8px 2px 0;font-size:12px}
+.tb-chead{display:flex;align-items:center;gap:10px}.tb-chead b{font-size:17px!important}
+.tb-msgs{display:flex;flex-direction:column;gap:6px;padding:12px 14px;flex:1;min-height:0;overflow:auto}.tb-msgs>*{flex:none}.tb-msgs>:first-child{margin-top:auto}
+.bub{max-width:78%;display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:18px;font:15px var(--f);animation:enter .25s var(--ease)}
+.bub em{font:11px var(--f);opacity:.65;font-style:normal;align-self:flex-end}
+.bub-them{align-self:flex-start;background:var(--fill);border-end-start-radius:6px}
+.bub-me{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-end-end-radius:6px}
+.tb-compose{display:flex;gap:8px;padding:10px 12px;border-top:.5px solid var(--sep);flex:none}
+.tb-compose input{flex:1;min-width:0;height:38px;border-radius:19px;border:0;background:var(--fill);padding:0 14px;font:15px var(--f);color:var(--label);outline:0}
+.iphone .tb-compose{padding-bottom:22px}
+.wishgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;max-height:46dvh;overflow:auto;padding:2px}
+.wishpick{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;text-align:center;cursor:pointer}
+.wishpick span{font-size:28px}.wishpick b{font:600 13px var(--f)}.wishpick em{font:12px var(--f);font-style:normal;color:var(--label2)}
+.wishpick.sel{box-shadow:0 0 0 2px var(--accent)}
+/* the customer's picture: her photo (default) or her initials; a circle everywhere it shows */
+.me-img,.me-ini{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;object-fit:cover;box-shadow:0 0 0 .5px var(--sep)}
+.me-ini{background:#C2643A;color:#fff;font:700 13px var(--f)}
+.me-img.big,.me-ini.big{width:52px;height:52px;font-size:18px}.me-img.huge,.me-ini.huge{width:160px;height:160px;font-size:52px;transition:opacity .2s}
+.me-img.tab{width:26px;height:26px;margin:1px 0}.tab.on .me-img.tab{box-shadow:0 0 0 2px var(--accent)}
+.av-me{cursor:pointer;display:grid}
+/* a switch inside a row (Account's Theme) keeps its own width on the phone, so the row's label is never cut */
+.iphone .row .mseg{width:auto}.iphone .row .mseg span{flex:none;padding:6px 12px}
 /* notifications look like the phone's own (owner, 2026-11-27): each one its own frosted card, stacked from the top (under the
    status bar on the phone, under the bell on large screens), each sliding down in turn; a tap outside closes them */
 .nveil{place-items:start end;padding:70px 20px 20px;background:rgba(0,0,0,.18);transition:opacity .2s}.ipad .nveil{padding-top:94px}
@@ -331,6 +393,9 @@ const P={home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d
  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
  scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
+ receipt:'<path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2l-3 2-3-2-2 2-2-2-3 2z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+ logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
  gift:'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'};
@@ -354,13 +419,23 @@ function seed(){return {
   {id:902,slug:'kaf',kind:'At my table',lines:[[2,'Turkish coffee',2000],[1,'Baklava',4000]],step:4,time:'Thu 20 Nov 17:40'},
   {id:871,slug:'riva',kind:'At my table',lines:[[1,'Lamb chops',18000],[1,'Hummus',3500],[1,'Kunafa',5500]],step:4,time:'Sun 16 Nov 20:30'},
   {id:640,slug:'adam',kind:'Delivery',lines:[[1,'Shawarma plate',9000]],step:4,time:'Mon 3 Nov 13:10'}],
+ me:{photo:true},
+ // at the table (restaurant only; sql/RULES.md: GIFT WISH RULE, CUSTOMER CHAT RULE). Lana scanned table 5 at Riva.
+ seat:{slug:'riva',table:5,asked:null},
+ bill:[[1,'Mixed grill',15000],[2,'Ayran',1500],[1,'Fattoush',5000]],
+ // list_people_here: nickname and table only. st: none = available, sent = she asked, in = they ask her, chat = talking,
+ // declined = they said no this visit (shown as not available)
+ people:[{j:41,n:'Sara',t:4,st:'in'},{j:42,n:'Sam',t:7,st:'none'},{j:43,n:'Omar',t:9,st:'chat'},{j:44,n:'Noor',t:2,st:'declined'},{j:45,n:'Dilan',t:11,st:'none'}],
+ chats:{43:[['them','Hi! Is the kunafa good here?','21:02'],['me','The best in Erbil 😄','21:03'],['them','Then I wish for one 😅','21:03']]},
+ wishes:[{id:7,n:'Sam',t:7,f:13},{id:8,n:'Dilan',t:11,f:14}], // list_gift_wishes: others' open wishes
+ wish:null,       // her own open wish: {f, gifted:false}
+ giftUsed:null,   // the gift she received here this month: {f, t, day}; one per restaurant per month
  // the bell: what waits for the customer's answer or eye (owner, 2026-11-27): a chat request or message, a gift, a debt to confirm
  alerts:[{k:'debt',slug:'adam',t:'Adam Grill put 12,000 IQD on your account',s:'Bill #988 · Confirm only if you agreed to pay later',time:'10 min'},
-  {k:'chat',t:'Sara wants to chat',s:'Also at Riva, table 4',time:'25 min'},
-  {k:'gift',t:'Omar sent you a Kunafa',s:'At Riva · It comes to your table',time:'1 h'}]};}
+  {k:'chat',j:41,t:'Sara wants to chat',s:'At Riva, table 4 · Every chat starts with a yes',time:'2 min'}]};}
 
 const STEPS=['Sent','Approved','Preparing','Ready','Done'];
-let S,U={look:'fresh',hsel:'riva',v:'iphone',dark:false,rtl:false,page:'home',slug:'riva',last:'',type:0,near:false,q:'',sec:0,kind:0,osel:0,pd:false,modal:null,toast:''};
+let S,U={look:'fresh',ttab:0,chat:43,msg:'',hsel:'riva',v:'iphone',dark:false,rtl:false,page:'home',slug:'riva',last:'',type:0,near:false,q:'',sec:0,kind:0,osel:0,pd:false,modal:null,toast:''};
 const place=s=>S.places.find(p=>p.slug===s);
 const ini=n=>n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
 const cart=s=>S.cart[s]||(S.cart[s]={});
@@ -368,6 +443,8 @@ const cartLines=s=>Object.entries(cart(s)).filter(([,q])=>q>0).map(([i,q])=>[q,.
 const cartSum=s=>cartLines(s).reduce((a,[q,,p])=>a+q*p,0),cartQty=s=>cartLines(s).reduce((a,[q])=>a+q,0);
 const seg=(list,on,key)=>`<div class="mseg">${list.map((x,i)=>`<span class="${i===on?'on':''}" data-a="${key}:${i}">${x}</span>`).join('')}</div>`;
 const empty=(i,t,s)=>`<div class="empty"><div class="box"><div class="ic">${ic(i)}</div><b>${t}</b><div class="sub" style="font-size:14px">${s}</div></div></div>`;
+ // the customer's own picture: her photo, or her initials when she chose none
+const meAv=(c='')=>S.me.photo?`<img class="me-img ${c}" src="lana.png" alt="Lana Aziz">`:`<span class="me-ini ${c}">LA</span>`;
 const logo=p=>`<span class="logo" style="background:${p.col}">${ini(p.n)}</span>`;
 const activeOrders=()=>S.orders.filter(o=>o.step<4&&!o.cancelled).length;
 
@@ -380,7 +457,7 @@ const PAGES={
    const search=`<label class="sfield">${ic('search')}<input data-focus="q" placeholder="Search name or city" value="${U.q.replace(/"/g,'&quot;')}"></label>`;
    const chips=TYPES.map((x,i)=>`<span class="chip ${i===U.type?'on':''}" data-a="type:${i}">${x}</span>`).join('')+`<span class="chip ${U.near?'on':''}" data-a="near">${ic('pin')} Near me</span>`;
    const pad=v==='iphone'?'0':'0 14px 14px';
-   const top=v==='iphone'?'':`<div class="chips">${chips}</div>`,ptools=v==='iphone'?`<div style="display:flex;flex-direction:column;gap:10px;width:100%">${search}<div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`:'';
+   const top=v==='iphone'?'':`<div class="chips">${chips}</div>`,ptools=v==='iphone'?`<div style="display:flex;flex-direction:column;gap:10px;width:100%">${search}<div class="hrow">${chips}</div></div>`:'';
    const none=empty('search','No place found','Try another name or city, or clear the filters.');
     const cov=p=>`<div class="card cover" data-a="open:${p.slug}"><div class="top" style="background:color-mix(in srgb,${p.col} 22%,var(--bg))">${logo(p)}<span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span></div>
       <div class="bot"><div class="grow"><b>${p.n}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span></div>${p.open?'<span class="badge b-g">Open</span>':'<span class="badge b-r">Not taking orders</span>'}</div></div>`;
@@ -401,7 +478,7 @@ const PAGES={
    const kinds=['At my table','Takeaway','Delivery'];
    const where=['Table 5 · from the QR code on your table','Pick it up at Riva, about 20 min','To: Home · 60 Meter St, Erbil'][U.kind];
    return {back:'home',tools:'',top:v==='iphone'?'':hero+(p.open?'':`<div class="banner">${p.n} is not taking orders right now.</div>`)+`<div class="chips">${chips}</div>`,
-    ptools:v==='iphone'?`<div style="width:100%">${(p.open?'':`<div class="banner">Not taking orders right now.</div>`)}<div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`:'',
+    ptools:v==='iphone'?`<div style="width:100%">${(p.open?'':`<div class="banner">Not taking orders right now.</div>`)}<div class="hrow">${chips}</div></div>`:'',
     body:`<div class="grid pgrid">${prods}</div>`,
     detail:`<div class="head"><div class="sub">${p.n}</div><b>Your order</b></div><div class="lines">${lines}
       ${L.length?`<div class="sec">How</div><div style="padding:0 16px">${seg(kinds,U.kind,'kind')}</div><div class="row" style="border:0"><span class="sub">${where}</span></div>`:''}</div>
@@ -428,7 +505,7 @@ const PAGES={
    const row=(i,t,x,a)=>`<div class="row" data-a="${a||'toast:'+t+': not designed yet'}">${ic(i)}<span class="grow">${t}</span><span class="sub">${x||''}</span><span class="sub">${ic('next','flip')}</span></div>`;
    const pad=v==='iphone'?'0':'14px';
    return {body:`<div style="padding:${pad};max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:6px">
-     <div class="inset"><div class="row" style="min-height:72px"><span class="logo" style="background:#C2643A;border-radius:50%">LA</span><div class="grow"><b>Lana Aziz</b><div class="sub">lana@example.com</div></div></div></div>
+     <div class="inset"><div class="row" style="min-height:72px" data-a="photo">${meAv('big')}<div class="grow"><b>Lana Aziz</b><div class="sub">lana@example.com</div></div><span class="sub">${ic('next','flip')}</span></div></div>
      <div class="area">Choices</div><div class="inset"><div class="row">${ic('sun')}<span class="grow">Theme</span>${seg(['Light','Dark','Auto'],U.dark?1:0,'theme')}</div>${row('globe','Language','English')}${row('download','Install app','')}</div>
      <div class="area">For orders</div><div class="inset">${row('phone','Phone numbers','1')}${row('pin','Addresses','Home')}${row('wallet','Debts to confirm','0')}${row('chat','Chats','')}</div>
      <div class="area">Your data</div><div class="inset"><div class="row danger" data-a="delacc">${ic('trash')}<span class="grow">Delete my account</span></div><div class="row" data-a="toast:Log out: not designed yet"><span class="grow">Log out</span></div></div></div>`};
@@ -457,15 +534,15 @@ const FRESH={
    const q=U.q.trim().toLowerCase(),ok=p=>(!U.type||TYPEOF[p.t]===U.type)&&(!q||(p.n+' '+p.city).toLowerCase().includes(q));
    // pinned places lead the one list (owner, 2026-11-27: a separate row of round logos wasted space); Near me sorts by distance
    let L=S.places.filter(ok);L=[...L].sort(U.near?(a,b)=>a.km-b.km:(a,b)=>b.pinned-a.pinned);
-   const search=`<label class="sfield">${ic('search')}<input data-focus="q" placeholder="Search name or city" value="${U.q.replace(/"/g,'&quot;')}"></label>`;
+   const search=`<label class="sfield">${ic('search')}<input data-focus="q" placeholder="Search places or cities" value="${U.q.replace(/"/g,'&quot;')}">${U.q?`<span class="sclear" data-a="qclear" title="Clear">${ic('x')}</span>`:''}</label>`;
    const chips=TYPES.map((x,i)=>`<span class="chip ${i===U.type?'on':''}" data-a="type:${i}">${x}</span>`).join('')+`<span class="chip ${U.near?'on':''}" data-a="near">${ic('pin')} Near me</span>`;
    const act=S.orders.map((o,i)=>[o,i]).filter(([o])=>isLive(o));
    const row=p=>`<div class="fr-place" data-a="open:${p.slug}">${logo(p)}<div class="grow"><b>${p.n}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span>${p.open?'':'<span class="fr-off">Not taking orders now</span>'}</div><span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span></div>`;
    const list=L.length?`<div class="area">${U.near?'Nearest first':'All places'}</div><div class="fr-list">${L.map(row).join('')}</div>`:empty('search','No place found','Try another name or city, or clear the filters.');
    const lives=act.length?`<div class="fr-lives">${act.map(([o,i])=>liveCard(o,i,'live')).join('')}</div>`:'';
-   if(v==='iphone')return {ptools:`<div style="display:flex;flex-direction:column;gap:10px;width:100%">${search}<div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`,body:`<div style="padding-top:4px">${lives}${list}</div>`};
+   if(v==='iphone')return {ptools:`<div style="display:flex;flex-direction:column;gap:10px;width:100%">${search}<div class="hrow">${chips}</div></div>`,body:`<div style="padding-top:4px">${seatCard()}${lives}${list}</div>`};
    const done=[...new Set(S.orders.filter(o=>o.step===4).map(o=>o.slug))].map(place);
-   return {tools:search,top:`<div class="chips">${chips}</div>`,body:`<div>${list}</div>`,
+   return {tools:search,top:`<div class="chips">${chips}</div>`,body:`<div>${seatCard()}${list}</div>`,
     detail:`<div class="head"><div class="sub">Right now</div><b>Your orders</b></div><div class="lines"><div style="padding:12px">${lives||'<div class="sub">Nothing on its way. An order you place shows here, with where it is.</div>'}</div>
      ${done.length?`<div class="sec">Order again</div>${done.map(p=>`<div class="row" data-a="open:${p.slug}">${logo(p)}<span class="grow">${p.n}</span><span class="sub">${ic('next','flip')}</span></div>`).join('')}`:''}</div>`};
   }},
@@ -481,9 +558,9 @@ const FRESH={
    const star=`<span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span>`;
    const closed=p.open?'':`<div class="banner">${p.n} is not taking orders right now.</div>`;
    if(v==='iphone'){const chips=SECS.map((x,i)=>`<span class="chip ${i===U.sec?'on':''}" data-a="sec:${i}">${x}</span>`).join('');
-    return {back:'home',detail,pbar,body:`<div>${menu}</div>`,ptools:`<div style="width:100%;display:flex;flex-direction:column;gap:8px">${closed}<div style="display:flex;gap:8px;align-items:center"><div class="grow">${seg(kinds,U.kind,'kind')}</div>${star}</div><div class="sub fr-where">${where}</div><div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`}}
+    return {back:'home',tafter:star,detail,pbar,body:`<div>${S.seat&&S.seat.slug===p.slug&&U.page!=='table'?seatCard():''}${menu}</div>`,ptools:`<div style="width:100%;display:flex;flex-direction:column;gap:8px">${closed}${seg(kinds,U.kind,'kind')}<div class="sub fr-where">${where}</div><div class="hrow">${chips}</div></div>`}}
    const rail=SECS.map((x,i)=>`<span class="${i===U.sec?'on':''}" data-a="sec:${i}">${x}<em class="sub">${i?secs[i-1].items.length:FOOD.length}</em></span>`).join('');
-   return {back:'home',tools:'',detail,top:`<div class="fr-cover">${logo(p)}<div class="grow"><b>${p.n}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span></div>${star}<div class="fr-how">${seg(kinds,U.kind,'kind')}<span class="sub fr-where">${where}</span></div></div>${closed}`,
+   return {back:'home',tools:'',detail,top:`<div class="fr-cover">${logo(p)}<div class="grow"><b>${p.n}${star}</b><span class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</span></div><div class="fr-how">${seg(kinds,U.kind,'kind')}<span class="sub fr-where">${where}</span></div></div>${closed}`,
     body:`<div class="fr-split"><nav class="fr-rail">${rail}</nav><div class="grow">${menu}</div></div>`};
   }},
  orders:{...PAGES.orders,render(v){
@@ -524,7 +601,7 @@ const PASS={
    const body=L.length?`${pins.length&&!q?`<div class="area">Pinned</div><div class="ps-grid">${pins.map(card).join('')}</div>`:''}
      ${rest.length?`<div class="area">${U.near?'Nearest first':pins.length&&!q?'More places':'All places'}</div><div class="ps-grid">${rest.filter(p=>q||!p.pinned).map(card).join('')}</div>`:''}`
      :empty('search','No place found','Try another name or city, or clear the filters.');
-   if(v==='iphone')return {ptools:`<div style="display:flex;flex-direction:column;gap:10px;width:100%">${search}<div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`,body:`<div>${body}</div>`};
+   if(v==='iphone')return {ptools:`<div style="display:flex;flex-direction:column;gap:10px;width:100%">${search}<div class="hrow">${chips}</div></div>`,body:`<div>${body}</div>`};
    return {tools:search,top:`<div class="chips">${chips}</div>`,body:`<div>${body}</div>`};
   }},
  place:{nav:'home',get title(){return FRESH.place.title},get sub(){return FRESH.place.sub},help:PAGES.place.help,render(v){
@@ -537,7 +614,7 @@ const PASS={
    const closed=p.open?'':`<div class="banner">${p.n} is not taking orders right now.</div>`;
    const menu=`<div class="ps-menu">${shown.map(tile).join('')}</div>`;
    if(v==='iphone')return {back:'home',detail,pbar,body:`<div>${closed}${menu}</div>`,
-    ptools:`<div style="width:100%;display:flex;flex-direction:column;gap:8px"><div style="display:flex;gap:8px;align-items:center"><div class="grow">${seg(kinds,U.kind,'kind')}</div>${star}</div><div class="fr-where">${where}</div><div style="display:flex;gap:8px;overflow:auto">${chips}</div></div>`};
+    ptools:`<div style="width:100%;display:flex;flex-direction:column;gap:8px"><div style="display:flex;gap:8px;align-items:center"><div class="grow">${seg(kinds,U.kind,'kind')}</div>${star}</div><div class="fr-where">${where}</div><div class="hrow">${chips}</div></div>`};
    return {back:'home',tools:'',detail,top:`<div class="ps-band" style="--pc:${p.col}">${passTop(p)}<div class="grow"><b>${p.n}</b><span>${TNAME[p.t]} · ${p.city} · ${p.km} km · ${where}</span></div>${star}${seg(kinds,U.kind,'kind')}</div>${closed}<div class="chips">${chips}</div>`,body:menu};
   }},
  orders:{...PAGES.orders,render(v){
@@ -549,6 +626,60 @@ const PASS={
    return {...R,body:`<div class="ps-receipts">${S.orders.map(rc).join('')}</div>`};
   }},
  account:PAGES.account};
+// ---------- At your table (Fresh, owner 2026-11-27): seated after scanning the table's QR code, at a restaurant only.
+// Your bill and Ask for the bill; your gift this month; the wishes here; the people here and whether each can chat; the chat.
+const who=j=>S.people.find(x=>x.j===j);
+const openChat=j=>{U.modal=null;U.page='table';U.ttab=3;U.chat=j;U.pd=U.v==='iphone'};
+const now=()=>new Date().toTimeString().slice(0,5);
+const seatCard=()=>{const st=S.seat;if(!st)return '';const p=place(st.slug);
+ return `<div class="fr-live fr-seat" data-a="seat">${logo(p)}<div class="grow"><b>You're at ${p.n} · Table ${st.table}</b><div class="sub">Your bill, gifts and the people here</div></div><span class="sub">${ic('next','flip')}</span></div>`};
+FRESH.table={nav:'home',get title(){return S.seat?`Table ${S.seat.table}`:'Your table'},get sub(){return S.seat?`At ${place(S.seat.slug).n} · since 20:40`:'Scan a table\'s QR code to sit there'},
+ help:{what:'Your table: order, your bill, gifts and the people here.',steps:['Order from Menu; it goes to your table.','Make a wish; someone here may gift it.','Ask someone to chat; they must say yes first.']},
+ render(v){
+  if(!S.seat)return {back:'home',body:empty('scan','You are not at a table','Scan the QR code on a restaurant table to sit there.')};
+  const p=place(S.seat.slug),tot=S.bill.reduce((a,[q,,pr])=>a+q*pr,0);
+  const askRow=`${S.seat.asked?`<div class="tb-glink done">${ic('clock')}<span class="grow">You asked for the bill at ${S.seat.asked}<span class="sub">A waiter is coming to your table.</span></span></div>`
+      :`<div class="tb-glink" data-a="askbill">${ic('receipt')}<span class="grow">Ask for the bill</span><span class="sub">${ic('next','flip')}</span></div>`}`;
+  const bill=`<div class="area">Your bill</div><div class="inset">${S.bill.map(([q,n,pr])=>`<div class="row"><span class="qty">${q}</span><span class="grow">${n}</span><span class="amt">${f(q*pr)}</span></div>`).join('')}
+    <div class="row"><b class="grow">Total so far</b><b class="amt">${f(tot)}</b></div>${v==='iphone'?askRow:''}</div>`;
+  const waiting=S.orders.map((o,i)=>[o,i]).filter(([o])=>o.slug===S.seat.slug&&o.kind==='At my table'&&o.step===0&&!o.cancelled);
+  const wait=waiting.length?`<div class="area">Waiting for ${p.n}</div>${waiting.map(([o,i])=>`<div class="inset tb-wait"><div class="tb-whead"><i class="dot-o"></i><span class="grow">Sent at ${o.time.replace('Today ','')} · not on your bill yet</span></div>
+    ${o.lines.map(([q,n,pr])=>`<div class="row"><span class="qty">${q}</span><span class="grow">${n}</span><span class="amt">${f(q*pr)}</span></div>`).join('')}
+    <div class="tb-glink danger" data-a="wcancel:${i}">${ic('x')}<span class="grow">Cancel this order</span></div>
+    <div class="tb-studio" style="padding-top:10px"><button class="btn studio-btn" style="margin:0" data-a="wok:${i}">Studio: ${p.n} approves it</button></div></div>`).join('')}`:'';
+  const leave=`<div class="inset tb-leave"><div class="tb-glink danger" data-a="leave">${ic('logout')}<span class="grow">Leave table</span></div></div>`;
+  const g=S.giftUsed,w=S.wish;
+  const giftCard=`<div class="inset tb-gcard ${g?'used':''}"><div class="tb-gtop"><span class="tb-gic">${ic('gift')}</span><div class="grow">${g?`<b>Gift used this month</b><span class="sub">Table ${g.t} gifted you ${FOOD[g.f][1]} on ${g.day}. Your next wish opens on 1 Dec.</span>`
+     :w?`<b>You wished for ${FOOD[w.f][1]}</b><span class="sub">Everyone here sees it. If someone gifts it, it is free for you.</span>`
+     :`<b>Your gift this month is unused</b><span class="sub">Wish for one dish. If someone here gifts it, it is free.</span>`}</div></div>
+    ${g?'':w?`<div class="tb-glink danger" data-a="unwish">${ic('x')}<span class="grow">Cancel my wish</span></div><div class="tb-studio"><button class="btn studio-btn" style="margin:0" data-a="gifted">Studio: table 9 gifts it</button></div>`
+      :`<div class="tb-glink" data-a="wishwin">${ic('gift')}<span class="grow">Make a wish</span><span class="sub">${ic('next','flip')}</span></div>`}</div>`;
+  const wishes=`<div class="area">Wishes here</div><div class="inset">${S.wishes.length?S.wishes.map(x=>`<div class="row"><span class="tb-ph" style="background:color-mix(in srgb,${p.col} 14%,var(--bg))">${FOOD[x.f][0]}</span><div class="grow">${x.n} at table ${x.t}<div class="sub">wishes for ${FOOD[x.f][1]} · ${f(FOOD[x.f][2])}</div></div><button class="btn btn-s" data-a="giftwin:${x.id}">Gift it</button></div>`).join('')
+     :'<div class="row"><span class="sub">No open wishes right now.</span></div>'}</div>`;
+  const stl={none:['Available','g'],sent:['Request sent','o'],in:['Wants to chat','o'],chat:['Chatting','g'],declined:['Not available','x']};
+  const pbtn=x=>x.st==='none'?`<button class="btn btn-s" data-a="ask:${x.j}">Ask to chat</button>`:x.st==='chat'?`<button class="btn btn-p" data-a="chat:${x.j}">Open</button>`
+   :x.st==='in'?`<button class="rbtn" data-a="no:${x.j}" title="Decline" aria-label="Decline">${ic('x')}</button><button class="rbtn yes" data-a="yes:${x.j}" title="Accept" aria-label="Accept">${ic('check')}</button>`:'';
+  const people=`<div class="area">People here</div><div class="inset">${S.people.map(x=>`<div class="row tb-person ${x.st==='declined'?'off':''} ${U.chat===x.j&&v!=='iphone'?'sel':''}"><span class="me-ini tb-av">${x.n[0]}</span><div class="grow">${x.n}<div class="sub tb-stline">Table ${x.t} · <i class="dot-${stl[x.st][1]}"></i>${stl[x.st][0]}</div></div><span class="tb-btns">${pbtn(x)}</span></div>`).join('')}</div>
+   <div class="sub tb-note">Only people who chose a nickname are listed. A chat starts only when the other person says yes, and it is deleted when either of you leaves.</div>`;
+  const c=U.chat&&who(U.chat),msgs=c?S.chats[c.j]||[]:[];
+  const chat=c&&c.st==='chat'?`<div class="head tb-chead"><span class="me-ini tb-av">${c.n[0]}</span><div class="grow"><b>${c.n}</b><div class="sub">Table ${c.t} · deleted when either of you leaves</div></div><button class="btn btn-s" data-a="block:${c.j}">Block</button></div>
+    <div class="lines tb-msgs" data-k="m">${msgs.map(([w,t,tm])=>`<div class="bub bub-${w}"><span>${t}</span><em>${tm}</em></div>`).join('')||'<div class="sub" style="text-align:center;padding:20px">Say hello to '+c.n+'.</div>'}</div>
+    <div class="tb-compose"><input data-focus="msg" placeholder="Message ${c.n}" value="${(U.msg||'').replace(/"/g,'&quot;')}"><button class="btn btn-p" data-a="send">Send</button></div>`
+   :`<div class="head"><div class="sub">${p.n}</div><b>Chat</b></div><div class="lines">${empty('chat','No chat open','Pick someone you are chatting with, or ask someone to chat.')}</div>`;
+  const asks=S.people.filter(x=>x.st==='in').length;
+  const tabs=seg(['Menu','Bill','Gifts',`Chat${asks?` <em>${asks}</em>`:''}`],U.ttab,'ttab');
+  // Menu: the restaurant's own menu, ordering "At my table" (the table is known from the QR code, so no choice is shown)
+  if(U.ttab===0){U.slug=S.seat.slug;U.kind=0;const M=FRESH.place.render(v);
+   const chips=SECS.map((x,i)=>`<span class="chip ${i===U.sec?'on':''}" data-a="sec:${i}">${x}</span>`).join('');
+   if(v==='iphone')return {back:'home',ptools:`<div style="width:100%;display:flex;flex-direction:column;gap:10px">${tabs}<div class="hrow">${chips}</div></div>`,body:M.body,detail:M.detail,pbar:M.pbar};
+   return {back:'home',top:`<div class="tb-tabs">${tabs}</div>`,body:M.body,detail:M.detail}}
+  if(v==='iphone'){const part=[`${wait}${bill}${leave}`,`<div class="area">Gifts at ${p.n}</div>${giftCard}${wishes}`,people][U.ttab-1];
+   return {back:'home',ptools:`<div style="width:100%">${tabs}</div>`,body:`<div class="tb-part">${part}</div>`,detail:U.ttab===3&&c&&c.st==='chat'?chat:null}}
+  // large screens: the list in the page, its card beside it (the bill's total and actions, your gift, the chat)
+  const side=[`<div class="head"><div class="sub">Table ${S.seat.table} · total so far</div><b class="amt">${f(tot)}</b></div><div class="lines tb-side"><div class="inset">${askRow}</div>${leave}</div>`,
+   `<div class="head"><div class="sub">At ${p.n}</div><b>Your gift</b></div><div class="lines tb-side">${giftCard}</div>`,chat][U.ttab-1];
+  return {back:'home',top:`<div class="tb-tabs">${tabs}</div>`,body:`<div class="tb-part">${[wait+bill,wishes,people][U.ttab-1]}</div>`,detail:side};
+ }};
 const pages=()=>U.look==='fresh'?FRESH:U.look==='pass'?PASS:PAGES;
 
 const NAV=[['home','home','Places'],['orders','bag','Orders'],['account','user','Account']];
@@ -560,7 +691,7 @@ const dev=document.getElementById('device');
 function draw(){
  const keep={};dev.querySelectorAll('[data-k]').forEach(e=>keep[e.dataset.k]=e.scrollTop);
  const foc=document.activeElement?.dataset?.focus,caret=document.activeElement?.selectionStart;
- const v=U.v,pg=pages()[U.page],R=pg.render(v),enter=U.last!==U.page+U.slug+U.pd?'enter':'';U.last=U.page+U.slug+U.pd;
+ const v=U.v,pg=pages()[U.page],R=pg.render(v),enter=U.last!==U.page+U.slug+U.pd+U.ttab?'enter':'';U.last=U.page+U.slug+U.pd+U.ttab; // a new page, detail or table tab slides in
  const navOn=pg.nav||U.page,help=`<div class="tool help" data-a="help" title="Help">${ic('help')}</div>`;
  const scan=`<div class="tool" data-a="scan" title="Scan the table's QR code">${ic('scan')}</div>`;
  const bell=`<div class="tool bell" data-a="alerts" title="Notifications">${ic('bell')}${S.alerts.length?`<em>${S.alerts.length}</em>`:''}</div>`;
@@ -568,13 +699,13 @@ function draw(){
  dev.style.setProperty('--pc',place(U.slug).col); // the open place's colour (Pass look)
  let h='';
  if(v==='iphone'){
-  const det=U.pd&&R.detail,back=det?U.page:R.back,title=det?(U.page==='place'?'Your order':U.page==='history'?place(U.hsel).n:'Order #'+S.orders[U.osel].id):U.page==='home'?'Good evening, Lana':pg.title;
+  const det=U.pd&&R.detail,back=det?U.page:R.back,title=det?(U.page==='place'?'Your order':U.page==='history'?place(U.hsel).n:U.page==='table'?(U.ttab===0?'Your order':who(U.chat)?.n||'Chat'):'Order #'+S.orders[U.osel].id):U.page==='home'?'Good evening, Lana':pg.title;
   h=`<div class="island"></div><div class="sbar"><span>9:41</span><span>●●● 100%</span></div><div class="pshell">
    <div class="ptop"><div class="nb">${back?`<span class="bk flip" data-a="${det?'pdx':'go:'+back}">${ic('back')} ${det?pg.title:PAGES[back].title}</span>`:'<span></span>'}<span class="nbt">${scan}${bell}${help}</span></div>
-    <div class="lt">${title}</div><div class="psub">${det?'':U.page==='home'?'What would you like today?':pg.sub}</div>${!det&&R.ptools?`<div class="ptools">${R.ptools}</div>`:''}</div>
+    <div class="lt">${title}${!det&&R.tafter?R.tafter:''}</div><div class="psub">${det?'':U.page==='home'?'What would you like today?':pg.sub}</div>${!det&&R.ptools?`<div class="ptools">${R.ptools}</div>`:''}</div>
    <div class="body ${enter} ${det?'detail-in':''}" data-k="pb" style="${det?'padding:0;background:var(--bg);display:flex;flex-direction:column':''}">${det?R.detail:R.body}</div>
    ${!det&&R.pbar?R.pbar:''}
-   <nav class="tabs">${nav().map(([k,i,t])=>`<div class="tab ${k===navOn?'on':''}" data-a="go:${k}">${ic(i)}${t}</div>`).join('')}</nav></div><div class="home"></div>`;
+   <nav class="tabs">${nav().map(([k,i,t])=>`<div class="tab ${k===navOn?'on':''}" data-a="go:${k}">${k==='account'&&S.me.photo?meAv('tab'):ic(i)}${t}</div>`).join('')}</nav></div><div class="home"></div>`;
  }else{
   // Large screens: no side menu. A top bar like a shop's website (logo, three tabs, search, you), the page centred below it,
   // and the order as a floating card beside it. Why: the customer app must not look like the staff app.
@@ -582,7 +713,7 @@ function draw(){
   h=`${v==='ipad'?'<div class="sbar"><span>9:41  Fri 27 Nov</span><span>Wi‑Fi  100%</span></div>':''}<div class="cshell">
    <header class="ctop"><div class="cbrand"><i>F</i><b>Fasolya</b></div>
     <nav class="ctabs">${nav().map(([k,i,t])=>`<span class="${k===navOn?'on':''}" data-a="go:${k}">${t}${k==='orders'&&activeOrders()?`<em>${activeOrders()}</em>`:''}</span>`).join('')}</nav>
-    <div class="ctools">${R.tools||''}${scan}${bell}${help}<span class="av" data-a="go:account" title="Account">LA</span></div></header>
+    <div class="ctools">${R.tools||''}${scan}${bell}${help}<span class="av-me" data-a="go:account" title="Account">${meAv()}</span></div></header>
    <div class="cmain"><section class="cpage"><div class="chead">${R.back?`<span class="cback flip" data-a="go:${R.back}">${ic('back')} ${PAGES[R.back].title}</span>`:''}
      <h1>${greet?'Good evening, Lana':pg.title}</h1><p>${greet?'What would you like today? Order from any place on Fasolya.':pg.sub}</p></div>
     ${R.top||''}<div class="body ${enter}" data-k="b">${R.body}</div></section>
@@ -610,8 +741,9 @@ function modal(){
   <div class="steps">${hp.steps.map((s,i)=>`<div><i>${i+1}</i><span>${s}</span></div>`).join('')}</div>`,'<button class="btn btn-p" data-a="close">Got it</button>')}
  // notifications look like the phone's own (owner, 2026-11-27): separate cards dropping from the top, no window around them
  if(m.k==='alerts'){const btn=(i,a,t,p)=>`<button class="btn ${p?'btn-p':'btn-s'}" data-a="${a}:${i}">${t}</button>`;
-  const acts={debt:i=>btn(i,'alno','Deny')+btn(i,'alyes','Confirm',1),chat:i=>btn(i,'alno','Decline')+btn(i,'alyes','Accept',1),gift:i=>btn(i,'alyes','Thank Omar',1)};
-  const card=(a,i)=>`<div class="ncard" style="animation-delay:${120+i*60}ms"><span class="n-ic ${a.k==='debt'?'n-debt':''}">${ic(a.k==='debt'?'wallet':a.k)}</span><div class="grow"><div class="n-top"><b>${a.t}</b><span class="sub">${a.time}</span></div><span class="sub">${a.s}</span><div class="n-acts">${acts[a.k](i)}</div></div></div>`;
+  const acts={debt:i=>btn(i,'alno','Deny')+btn(i,'alyes','Confirm',1),chat:i=>btn(i,'alno','Decline')+btn(i,'alyes','Accept',1),
+   chatok:i=>btn(i,'alyes','Open chat',1),msg:i=>btn(i,'alyes','Reply',1),gift:i=>btn(i,'alyes','See your table',1)};
+  const card=(a,i)=>`<div class="ncard" style="animation-delay:${120+i*60}ms"><span class="n-ic ${a.k==='debt'?'n-debt':''}">${ic({debt:'wallet',chatok:'chat',msg:'chat'}[a.k]||a.k)}</span><div class="grow"><div class="n-top"><b>${a.t}</b><span class="sub">${a.time}</span></div><span class="sub">${a.s}</span><div class="n-acts">${acts[a.k](i)}</div></div></div>`;
   const first=!m.seen;m.seen=true;
   return `<div class="veil nveil ${first?'open':''}" data-a="close"><div class="nstack">${S.alerts.length?S.alerts.map(card).join(''):'<div class="ncard"><span class="n-ic">'+ic('bell')+'</span><div class="grow"><b>No new notifications</b><span class="sub">Messages, gifts and debts to confirm show here.</span></div></div>'}</div></div>`}
  if(m.k==='scan'){const msg={ok:'',blocked:'The camera is blocked. Allow it in your browser\'s settings, then try again.',bad:'This is not a Fasolya table code. Ask the staff for the table\'s QR code.'}[m.st||'ok'];
@@ -619,6 +751,15 @@ function modal(){
    <div class="sub" style="text-align:center;margin-top:10px">Point at the QR code on your table. You join it as soon as it is read.</div>${msg?`<div class="banner" style="margin:10px 0 0">${msg}</div>`:''}
    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px"><button class="btn studio-btn" style="margin:0" data-a="scanok">Studio: read Riva table 5</button><button class="btn studio-btn" style="margin:0" data-a="scanst:bad">Studio: not a table code</button><button class="btn studio-btn" style="margin:0" data-a="scanst:blocked">Studio: camera blocked</button></div>`,
    '<button class="btn btn-s" data-a="close">Cancel</button>')}
+ if(m.k==='wishwin'){const p=place(S.seat.slug);return win('gift','Make a wish',`Table ${S.seat.table}`,`<div class="sub" style="margin-bottom:10px">Pick one dish. Everyone here sees your wish; if someone gifts it, it is free for you. One gift per month here.</div>
+  <div class="wishgrid">${FOOD.map(([e,nm,pr],i)=>`<div class="card wishpick ${m.f===i?'sel':''}" data-a="wf:${i}"><span>${e}</span><b>${nm}</b><em class="amt">${f(pr)}</em></div>`).join('')}</div>`,
+  `<button class="btn btn-s" data-a="close">Cancel</button><button class="btn btn-p" data-a="wishok" ${m.f==null?'disabled':''}>Wish for it</button>`)}
+ if(m.k==='giftwin'){const x=S.wishes.find(w=>w.id===m.id);return win('gift',`Gift ${FOOD[x.f][1]} to ${x.n}?`,`Table ${S.seat.table}`,`<div class="steps"><div><i>1</i><span>${f(FOOD[x.f][2])} goes on your bill, table ${S.seat.table}.</span></div><div><i>2</i><span>The restaurant approves it and serves it to table ${x.t}.</span></div><div><i>3</i><span>${x.n} sees that table ${S.seat.table} gifted it.</span></div></div>`,
+  `<button class="btn btn-s" data-a="close">Not now</button><button class="btn btn-p" data-a="giftok:${x.id}">Gift it</button>`)}
+ if(m.k==='leave')return win('x','Leave the table?',`Table ${S.seat.table}`,`<div class="steps"><div><i>1</i><span>Your chats here are deleted for both people.</span></div><div><i>2</i><span>Your open wish ends.</span></div><div><i>3</i><span>Your table's bill stays open for the others.</span></div></div>`,
+  `<button class="btn btn-s" data-a="close">Stay</button><button class="btn btn-p" data-a="leaveok" style="background:var(--red);color:#fff">Leave table</button>`,1);
+ if(m.k==='photo')return win('user','Your photo','Account',`<div style="display:grid;place-items:center;gap:12px;padding:8px 0">${meAv('huge')}<div class="sub">Choose a photo, or none to show your initials.</div></div>`,
+  `${S.me.photo?'<button class="btn btn-s" data-a="nophoto">Remove photo</button>':''}<button class="btn btn-p" data-a="pickphoto">Choose photo</button>`);
  if(m.k==='delacc')return win('trash','Delete my account','Account',`<div style="font:600 15px var(--f)">This cannot be undone.</div>
   <div class="steps"><div><i>1</i><span>Your name, phones, addresses and chats are erased.</span></div><div><i>2</i><span>Places keep the bills they need, without your name.</span></div><div><i>3</i><span>Finish or cancel open orders first.</span></div></div>`,
   `<button class="btn btn-s" data-a="close">Keep my account</button><button class="btn btn-p" data-a="delok" style="background:var(--red);color:#fff" ${activeOrders()?'disabled':''}>Delete</button>`,1);
@@ -627,7 +768,8 @@ function modal(){
 // ---------- taps ----------
 let toastT;
 const toast=s=>{U.toast=s;clearTimeout(toastT);toastT=setTimeout(()=>{U.toast='';draw()},2400)};
-dev.addEventListener('input',e=>{if(e.target.dataset.focus==='q'){U.q=e.target.value;draw()}});
+dev.addEventListener('input',e=>{if(e.target.dataset.focus==='q'){U.q=e.target.value;draw()}if(e.target.dataset.focus==='msg')U.msg=e.target.value});
+dev.addEventListener('keydown',e=>{if(e.target.dataset.focus==='msg'&&e.key==='Enter')dev.querySelector('[data-a="send"]')?.click()});
 dev.addEventListener('click',e=>{
  const el=e.target.closest('[data-a]');if(!el)return;
  if(el.classList.contains('veil')&&e.target.closest('.win,.ncard'))return; // a tap inside the window is not a tap on the veil
@@ -639,11 +781,15 @@ dev.addEventListener('click',e=>{
   case 'type':U.type=n;break;case 'near':U.near=!U.near;break;case 'sec':U.sec=n;break;case 'kind':U.kind=n;break;
   case 'add':{const c=cart(U.slug);c[n]=(c[n]||0)+1;break}
   case 'dec':{const c=cart(U.slug);c[n]--;if(!cartQty(U.slug))U.pd=false;break}
-  case 'order':{const p=place(U.slug);S.orders.unshift({id:1042+S.orders.length,slug:p.slug,kind:['At my table','Takeaway','Delivery'][U.kind],lines:cartLines(p.slug).map(([q,n,pr])=>[q,n,pr]),step:0,time:'Today '+new Date().toTimeString().slice(0,5)});
+  case 'order':if(U.page==='table'){const p=place(S.seat.slug);S.orders.unshift({id:1042+S.orders.length,slug:p.slug,kind:'At my table',lines:cartLines(p.slug).map(([q,n,pr])=>[q,n,pr]),step:0,time:'Today '+now()});
+   S.cart[p.slug]={};U.pd=false;toast('Order sent: it joins your bill once '+p.n+' approves it');break}
+  {const p=place(U.slug);S.orders.unshift({id:1042+S.orders.length,slug:p.slug,kind:['At my table','Takeaway','Delivery'][U.kind],lines:cartLines(p.slug).map(([q,n,pr])=>[q,n,pr]),step:0,time:'Today '+new Date().toTimeString().slice(0,5)});
    S.cart[p.slug]={};U.page='orders';U.osel=0;U.pd=U.v==='iphone';toast(`Order sent to ${p.n}`);break}
   case 'live':U.page='orders';U.osel=n;U.pd=U.v==='iphone';break;
   case 'osel':U.osel=n;if(U.v==='iphone')U.pd=true;break;
-  case 'next':{const o=S.orders[U.osel];o.step++;toast(STEPS[o.step]+(o.step===3?' — you would get a notification':''));break}
+  case 'wok':{const o=S.orders[n];o.step=1;S.bill.push(...o.lines.map(l=>[...l]));toast('Approved: it is on your bill and goes to the kitchen');break}
+  case 'wcancel':S.orders[n].cancelled=true;toast('Order cancelled. Nothing was added to your bill.');break;
+  case 'next':{const o=S.orders[U.osel];if(o.step===0&&o.kind==='At my table'&&S.seat&&o.slug===S.seat.slug)S.bill.push(...o.lines.map(l=>[...l]));o.step++;toast(STEPS[o.step]+(o.step===3?' — you would get a notification':''));break}
   case 'cancel':S.orders[U.osel].cancelled=true;toast('Order cancelled');break;
   case 'theme':U.dark=n===1;document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='dark')===U.dark));break;
   case 'delacc':U.modal={k:'delacc'};break;
@@ -651,9 +797,36 @@ dev.addEventListener('click',e=>{
   case 'help':U.modal={k:'help'};break;
   case 'close':if(U.modal?.k==='alerts'){{const nv=dev.querySelector('.nveil');nv?.classList.remove('open');nv?.offsetWidth;nv?.classList.add('closing')}setTimeout(()=>{U.modal=null;draw()},200);return}U.modal=null;break;
   case 'alerts':U.modal={k:'alerts'};break;
+  case 'qclear':U.q='';break;
+  case 'ttab':U.ttab=n;U.pd=false;break;
+  case 'seat':U.page='table';U.ttab=0;U.sec=0;U.pd=false;break;
+  case 'askbill':S.seat.asked=now();toast('The waiter is told: table '+S.seat.table+' wants the bill');break;
+  case 'leave':U.modal={k:'leave'};break;
+  case 'leaveok':S.seat=null;S.wish=null;S.people.forEach(x=>{if(x.st!=='declined')x.st='none'});S.chats={};U.chat=null;U.modal=null;U.page='home';toast('You left the table. Your chats there are deleted.');break;
+  case 'wishwin':U.modal={k:'wishwin',f:null};break;case 'wf':U.modal.f=n;break;
+  case 'wishok':S.wish={f:U.modal.f};U.modal=null;toast('Your wish is shown to everyone here');break;
+  case 'unwish':S.wish=null;toast('Wish cancelled');break;
+  case 'gifted':S.giftUsed={f:S.wish.f,t:9,day:'27 Nov'};S.alerts.unshift({k:'gift',t:`Table 9 gifted you ${FOOD[S.wish.f][1]}`,s:'At Riva · It comes to your table, free',time:'now'});S.wish=null;break;
+  case 'giftwin':U.modal={k:'giftwin',id:n};break;
+  case 'giftok':{const x=S.wishes.find(w=>w.id===n);S.wishes=S.wishes.filter(w=>w.id!==n);S.bill.push([1,FOOD[x.f][1]+' (gift to table '+x.t+')',FOOD[x.f][2]]);U.modal=null;toast('Gift sent: the restaurant approves it');break}
+  case 'ask':{const x=who(n);x.st='sent';toast('Request sent to '+x.n);setTimeout(()=>{if(x.st!=='sent')return;x.st='chat';S.chats[n]=[];S.alerts.unshift({k:'chatok',j:n,t:x.n+' said yes to your chat',s:'At Riva, table '+x.t,time:'now'});draw()},2500);break}
+  case 'yes':{const x=who(n);x.st='chat';S.chats[n]=S.chats[n]||[];S.alerts=S.alerts.filter(al=>al.j!==n);openChat(n);break}
+  case 'no':{const x=who(n);x.st='none';S.alerts=S.alerts.filter(al=>al.j!==n);toast('Request declined');break}
+  case 'chat':U.chat=n;U.pd=U.v==='iphone';break;
+  case 'send':{const t=(U.msg||'').trim();if(!t||!U.chat)break;const c=U.chat;(S.chats[c]=S.chats[c]||[]).push(['me',t,now()]);U.msg='';
+   setTimeout(()=>{if(!S.chats[c])return;S.chats[c].push(['them','😊 Enjoy your evening!',now()]);draw()},1600);break}
+  case 'block':{const x=who(n);S.people=S.people.filter(y=>y.j!==n);delete S.chats[n];U.chat=null;U.pd=false;toast(x.n+' is blocked. They are not told.');break}
+  case 'photo':U.modal={k:'photo'};break;
+  case 'nophoto':S.me.photo=false;toast('Photo removed: your initials show instead');break;
+  case 'pickphoto':S.me.photo=true;U.modal=null;toast('Studio: the phone\'s photo picker opens here');break;
   case 'scan':U.modal={k:'scan'};break;case 'scanst':U.modal={k:'scan',st:x};break;
-  case 'scanok':U.modal=null;U.page='place';U.slug='riva';U.sec=0;U.kind=0;U.pd=false;toast('You joined table 5 at Riva');break;
-  case 'alyes':case 'alno':{const al=S.alerts.splice(n,1)[0];toast({debt:a==='alyes'?'Debt confirmed':'Debt denied: the place is told',chat:a==='alyes'?'Chat with Sara opened (not designed yet)':'Request declined',gift:'Thank-you sent to Omar'}[al.k]);break}
+  case 'scanok':U.modal=null;S.seat=S.seat||{slug:'riva',table:5,asked:null};U.page='table';U.ttab=0;U.slug='riva';U.sec=0;U.kind=0;U.pd=false;toast('You joined table 5 at Riva');break;
+  case 'alyes':case 'alno':{const al=S.alerts.splice(n,1)[0],yes=a==='alyes';
+   if(al.k==='debt'){toast(yes?'Debt confirmed':'Debt denied: the place is told');break}
+   if(al.k==='chat'){const pp=who(al.j);if(pp)pp.st=yes?'chat':'none';if(yes){S.chats[al.j]=S.chats[al.j]||[];openChat(al.j)}else toast('Request declined');break}
+   if(al.k==='chatok'||al.k==='msg'){openChat(al.j);break}
+   if(al.k==='gift'){U.modal=null;U.page='table';U.ttab=2;U.pd=false;break}
+   break}
   case 'hsel':U.hsel=x;if(U.v==='iphone')U.pd=true;break;
   case 'pd':U.pd=true;break;case 'pdx':U.pd=false;break;
   case 'toast':toast(el.dataset.a.slice(6));break;
