@@ -124,8 +124,15 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   `resend`, a sending-only key) from Resend's test address `onboarding@resend.dev`, at up to 100 emails an hour. Why the
   test address: it needs no domain set up, but it delivers only to the Resend account's own email
   (julian.qapo@gmail.com), so only the owner can test with it.
-- **Still to do before launch:** add fasolya.com in Resend (its DNS records at Cloudflare), send from
-  `support@fasolya.com` (owner's choice), and set the same on the production project.
+- **Done (2026-11-28):** fasolya.com is verified in the Resend team "fasolya" (login support@fasolya.com, owner's rule:
+  every account of the app uses that email), region North Virginia, no click or open tracking. Its records are in
+  Cloudflare, DNS only: TXT `resend._domainkey` (DKIM), CNAME `send` and `rsend` → `*.forge.rmta.net`, TXT `_dmarc`
+  `v=DMARC1; p=none;`, and the TXT `resend-domain-verification=…` that moved the domain from the old Resend team
+  (julian.qapo@gmail.com). Resend's optional "receive" MX was not added: it would take fasolya.com's mail away from
+  Microsoft 365.
+- **Still to do:** the owner makes a sending-only key in the new Resend team (for fasolya.com) and puts it in the
+  development project's SMTP settings, with the sender `support@fasolya.com` (owner's choice); the old team's key no
+  longer may send from fasolya.com. Then the same on the production project before launch.
 
 ## The shop PC program's two missing ways in (settle when the shop PC program is built)
 
