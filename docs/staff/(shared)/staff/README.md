@@ -9,18 +9,23 @@ What it is for: who works here, their POS logins, and what each person may do. E
   goes to the database function once (stored only as a hash there) and is kept nowhere in the app.
 
 ## What staff see and do
-- **Header band:** All, Active and Suspended as tiles with their counts.
-- **Team:** the owner first (a crown; "No POS login yet" until the owner sets a POS username), then each person with how many things they may do, or Suspended.
-- **Person:** username, state, **Edit**; what they may do in four groups (bills, stock and suppliers, money, setup) as
-  chips; **Permissions**. The owner may do everything; nobody can change that (ADMIN_LOCKED).
-- **Windows** (ADD AND CHANGE IN A WINDOW): add staff (username, password with the STAFF PASSWORD RULE shown and checked
-  first), edit (username, a new password or empty to keep it, Active, Remove; a new password or a suspension logs them out
-  everywhere: STAFF TOKEN RULE), permissions (a switch each, by group, saved together; each one refused says why).
+As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
+- **Top bar:** **+ Person** at its end (the phone: under the large title).
+- **Team:** one rounded list, the owner first, each with a badge of the username's first two letters and how many
+  permissions they hold ("Owner · can do everything"); a login switched off is faded with "Off". Under it: "5 people · 4
+  can log in". Few people work in one business, so the team is a list, not a 50-at-a-time table.
+- **The chosen person** (the detail column; the first until one is tapped): "Can log in" and every permission as a switch,
+  each saved the moment it is turned (update_staff, set_staff_permission), one at a time so a double tap is one change; a
+  refusal shows its reason and the switch stays as the database has it. Why: the design says "it works at once"; a
+  permissions window with Save hid what a person may do behind a second tap. The owner may do everything, and their
+  switch cannot be turned (ADMIN_LOCKED). **Remove** and **Edit** at the foot.
+- **Windows** (ADD AND CHANGE IN A WINDOW): a new person (username, password with the STAFF PASSWORD RULE shown and checked
+  first); edit (username, a new password or empty to keep it; a new password or a switch-off logs them out everywhere:
+  STAFF TOKEN RULE); remove (a warning: they can no longer log in, what they did stays in the history).
 
 ## Each device
-Large screen and tablet: the team beside the person (2 : 3), each scrolling inside itself and folding to a strip. Phone:
-the team, then the person with Back, each level sliding in; Add staff or Permissions in the bar under the thumb. The
-permissions window holds 23 switches: on a phone its list scrolls inside the sheet.
+Large screen: the team beside the person (340px column). Tablet: the same, the person's column wider. Phone: the team,
+then the person with Back, each level sliding in. Measured with no page scroll at 390×844, 820×1180 and 1180×820.
 
 ## Answers
 INVALID_VALUE, WEAK_PASSWORD, USERNAME_TAKEN, ADMIN_LOCKED, PERMISSION_NOT_HELD, NOT_FOUND, and the page's own
