@@ -21,7 +21,7 @@ const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSIO
   "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "DEBT_ALREADY_ANSWERED", "ORDER_ACTIVE", "NAME_REQUIRED", "NICKNAME_LONG", "PHONE_REQUIRED", "ADDRESS_REQUIRED"];
 export const accountErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-export type Window = null | "profile" | "language" | "install" | "phones" | "addresses" | "debts" | "blocks" | "delete";
+export type Window = null | "profile" | "name" | "language" | "install" | "phones" | "addresses" | "debts" | "blocks" | "delete";
 
 export function useAccount(t: (k: string, v?: Record<string, string | number>) => string) {
   const { account, profile: profiles } = useCustomerServices();
@@ -55,7 +55,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     } catch (e) { toast(t(accountErrorKey(errorCode(e))), "danger"); }
   }, [account, toast, t]);
   useEffect(() => { void loadLists(); }, [loadLists]);
-  useEffect(() => { if (win === "profile" && me) { setName(me.name); setNickname(me.nickname ?? ""); } }, [win]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (win === "name" && me) { setName(me.name); setNickname(me.nickname ?? ""); } }, [win]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {   // the city list, 250ms after the last key
     if (win !== "addresses") return;
     const h = setTimeout(() => { account.cities(cityText).then(setCities, () => setCities([])); }, 250);
@@ -83,7 +83,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       if (nickname.trim().length > 30) throw new DbError("NICKNAME_LONG");
       const next = { ...me, name: name.trim(), nickname: nickname.trim() || null };
       await profiles.update({ name: next.name, nickname: next.nickname, themeId: next.themeId, colorMode: next.colorMode });
-      setProfile(next); setWin(null);
+      setProfile(next); setWin("profile");   // back to the photo window it was opened from
     }, "saved"),
     pickPhoto: (file: File) => run(async () => {
       if (!me) return;

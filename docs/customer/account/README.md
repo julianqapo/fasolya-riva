@@ -8,7 +8,8 @@ Rows as in the studio, each opening its window (the shared `Modal`; a sheet on t
 - **Choices:** theme (Light, Dark, Automatic, saved on the account), language, install the app.
 - **For orders:** phones, delivery addresses (city search), debts to confirm or deny (DEBT CONFIRMATION RULE), Chats
   (the people you blocked; unblock). Rows as designed: icons as tall as the words, small grey values and arrows,
-  Theme with the sun icon, Log out with no icon.
+  Theme with the sun icon, Delete my account in red, Log out with no icon. The card at the top opens Your photo as
+  designed (the photo, Remove photo, Choose photo); its name row opens Your name (name and nickname, Back to the photo).
 - **Your data:** delete my account (cannot be undone: CUSTOMER ACCOUNT DELETION RULE), log out.
 
 Every write goes through the cloud API. Logic: `useAccount()` → `profile`, `account` (`shared/services/customer.ts`).

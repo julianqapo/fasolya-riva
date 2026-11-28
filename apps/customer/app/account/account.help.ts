@@ -13,7 +13,7 @@ export const accountHelp: PageHelp = {
   steps: ["help.step.1", "help.step.2", "help.step.3"],
   notes: [],
   buttons: [
-    b("profile", "your_profile"), b("choose-photo", "choose_photo"), b("default-photo", "use_default"), b("remove-photo", "remove_photo"),
+    b("profile", "your_profile"), b("choose-photo", "choose_photo"), b("remove-photo", "remove_photo"), b("edit-name", "name_title"),
     b("save-profile", "save"), b("theme", "theme"), b("language", "language"), b("pick-language", "language"), b("install", "install"),
     b("phones", "phones"), b("add-phone", "add_phone"), b("remove-phone", "remove"), b("addresses", "addresses"), b("pick-city", "city"),
     b("add-address", "add_address"), b("remove-address", "remove"), b("debts", "debts"), b("confirm-debt", "confirm", 1, true),

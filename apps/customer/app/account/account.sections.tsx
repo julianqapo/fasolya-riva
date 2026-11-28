@@ -67,7 +67,7 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
 }
 
 /** Every window the rows open, one at a time. */
-export function AccountWindows({ t, lang, photoUrl, s }: ViewProps) {
+export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
   const file = useRef<HTMLInputElement>(null);
   const me = s.me;
   if (!me) return null;
@@ -76,16 +76,25 @@ export function AccountWindows({ t, lang, photoUrl, s }: ViewProps) {
   return (
     <>
       <Modal open={s.win === "profile"} onClose={s.close} title={t("your_profile")} icon={UserRound} context={t("title")} closeLabel={close}
-        footer={<Button variant="primary" data-help="save-profile" loading={s.busy} onClick={() => void s.saveProfile()}>{t("save")}</Button>}>
+        footer={<>{me.photoChoice !== "none" && <Button data-help="remove-photo" loading={s.busy} onClick={() => void s.setPhoto("none")}>{t("remove_photo")}</Button>}
+          <Button variant="primary" data-help="choose-photo" onClick={() => file.current?.click()}>{t("choose_photo")}</Button></>}>
         <div className={styles.photo}>
           <Avatar profile={me} url={photoUrl} size="huge" />
+          <span className={ui.sub}>{t("photo_line")}</span>
           <input ref={file} type="file" accept="image/*" hidden data-help="choose-photo" onChange={(e) => { const f = e.target.files?.[0]; if (f) void s.pickPhoto(f); e.target.value = ""; }} />
-          <div className={styles.photoActs}>
-            <Button data-help="choose-photo" onClick={() => file.current?.click()}><Icon icon={Camera} size={16} />{t("choose_photo")}</Button>
-            {me.photoChoice !== "default" && <Button data-help="default-photo" onClick={() => void s.setPhoto("default")}>{t("use_default")}</Button>}
-            {me.photoChoice !== "none" && <Button variant="quietDanger" data-help="remove-photo" onClick={() => void s.setPhoto("none")}>{t("remove_photo")}</Button>}
-          </div>
         </div>
+        <div className={ui.inset}>
+          <button type="button" className={ui.row} data-help="edit-name" onClick={() => s.open("name")}>
+            <div className={ui.grow}>{me.name}<div className={ui.sub}>{me.nickname ? t("nickname_is", { n: me.nickname }) : t("no_nickname")}</div></div>
+            <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
+          </button>
+        </div>
+        {err}
+      </Modal>
+
+      <Modal open={s.win === "name"} onClose={s.close} title={t("name_title")} icon={UserRound} context={t("your_profile")} closeLabel={close}
+        back={{ label: t("your_profile"), onBack: () => s.open("profile") }}
+        footer={<Button variant="primary" data-help="save-profile" loading={s.busy} onClick={() => void s.saveProfile()}>{t("save")}</Button>}>
         <Input label={t("name")} value={s.name} maxLength={80} onChange={(e) => s.setName(e.target.value)} />
         <Input label={t("nickname")} value={s.nickname} maxLength={30} onChange={(e) => s.setNickname(e.target.value)} />
         <p className={ui.sub}>{t("nickname.hint")}</p>
@@ -103,7 +112,7 @@ export function AccountWindows({ t, lang, photoUrl, s }: ViewProps) {
       </Modal>
 
       <Modal open={s.win === "install"} onClose={s.close} title={t("install")} icon={Download} context={t("title")} closeLabel={close}>
-        <ol className={styles.steps}>
+        <ol className={ui.steps}>
           <li>{t("install.iphone")}</li>
           <li>{t("install.android")}</li>
           <li>{t("install.computer")}</li>
@@ -172,7 +181,7 @@ export function AccountWindows({ t, lang, photoUrl, s }: ViewProps) {
         footer={<><Button data-help="keep-account" onClick={s.close}>{t("keep_account")}</Button>
           <Button variant="danger" data-help="delete-account" loading={s.busy} onClick={() => void s.deleteAccount()}>{t("delete")}</Button></>}>
         <b>{t("cannot_undo")}</b>
-        <ol className={styles.steps}><li>{t("delete.1")}</li><li>{t("delete.2")}</li><li>{t("delete.3")}</li></ol>
+        <ol className={ui.steps}><li>{t("delete.1")}</li><li>{t("delete.2")}</li><li>{t("delete.3")}</li></ol>
         {err}
       </Modal>
     </>
