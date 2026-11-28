@@ -8,7 +8,8 @@
 -- INPUTS:    none
 -- OUTPUT:    none
 -- TABLES:    business_email_change (update: expires old requests), business, customer, customer_order_tracking (read),
---            and those of erase_customer_delivery_data
+--            push_outbox (insert: the paid-time reminders, fn_queue_paid_time_reminders; delete: rows sent or never
+--            sendable more than 7 days ago, PUSH RULE), and those of erase_customer_delivery_data
 -- LOCKS:     those of erase_customer_delivery_data, each in its own transaction
 -- CHECKS:    only cloud-mode, open businesses; only finished orders
 -- CALLED BY: pg_cron every hour, as the database owner (next to run_daily_jobs).
@@ -24,6 +25,11 @@ BEGIN
   -- refuses it after expires_at; this keeps the status true)
   UPDATE public.business_email_change SET status = 'expired', updated_at = pg_catalog.now()
    WHERE status = 'pending' AND expires_at <= pg_catalog.now();
+  COMMIT;
+  -- PUSH RULE: the owner's reminders 7, 3 and 1 days before the paid time ends (SUBSCRIPTION RULE point 5), and the queue
+  -- kept short: a notification sent, or never sendable, more than 7 days ago is history nobody reads
+  PERFORM public.fn_queue_paid_time_reminders();
+  DELETE FROM public.push_outbox WHERE COALESCE(sent_at, created_at) < pg_catalog.now() - interval '7 days';
   COMMIT;
   -- CUSTOMER ACCOUNT DELETION RULE step 2, cloud mode: each cloud-mode business erases its own delivery records of
   -- deleted customers, one business at a time, each erase in its own transaction

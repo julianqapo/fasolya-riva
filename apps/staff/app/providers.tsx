@@ -23,10 +23,10 @@ import { APP_TYPE as BUSINESS_TYPE } from "../business-types/current.ts";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [services] = useState(createServices);   // once per app start
-  // the service worker (public/sw.js): the installed app opens without internet. Not while developing, where a kept copy
-  // would hide each change.
+  // the service worker (public/sw.js): the installed app opens without internet, and push notifications are shown. While
+  // developing it keeps no copies (?dev=1), so each change shows at once.
   useEffect(() => {
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register(process.env.NODE_ENV === "production" ? "/sw.js" : "/sw.js?dev=1").catch(() => undefined);
   }, []);
   return (
     <LazyMotion features={domMax} strict>

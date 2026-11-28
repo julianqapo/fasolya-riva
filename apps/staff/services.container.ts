@@ -13,5 +13,6 @@ export function createServices(): Services {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error("No database set: copy apps/staff/.env.example to apps/staff/.env.local and fill in the development project");
-  return supabaseServices(url, key);
+  // the push key is public (it only lets the cloud's sender sign); without it, push shows as not available
+  return supabaseServices(url, key, process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
 }

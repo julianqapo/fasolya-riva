@@ -87,7 +87,8 @@
 --   rpc/register_business.sql (inserts it), rpc/close_business.sql (sets closed_at),
 --   rpc/confirm_email_change.sql (email), rpc/request_email_change.sql (reads email),
 --   rpc/get_business.sql (customers read name, type, closed, takes orders), fn_require_subscription and
---   apply_sync_batch (read subscribed_until), fn_block_on_lockdown and every
+--   apply_sync_batch (read subscribed_until), fn_queue_paid_time_reminders (reads subscribed_until: the owner's reminders,
+--   PUSH RULE), push_batch (reads the name for the notification), fn_block_on_lockdown and every
 --   staff function (read it), the SYNC BARRIER / switch functions (sync_type).
 -- RULES:
 --   UNIQUE (organization_slug), globally. Why: staff log in with it and it is a web address; two

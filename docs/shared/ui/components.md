@@ -31,6 +31,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   bar with Not now and Install. Why a line and not a floating card: the card covered the Floor's Open bill button. The
   app's icon is a stand-in "F" until the owner's logo is in `shared/ui/brand/` (pending-issues.md). The install files of each business type are in `apps/staff/public/types/<type>/`, chosen by
   the address (docs/staff/business-types/restaurant.md).
+- `PushSwitch` — "Notifications on this device" in the user card's window, drawn like Reduce animations, with one line
+  saying what it does now (on; off; blocked in the browser; install first on iPhone and iPad, where tapping opens the
+  install guide; not available). The app's own hook gives its state (`apps/staff/app/staff-push.ts`).
 - `AppStatus` — `OfflineScreen`: a card over the whole screen while the device has no network (the page stays under
   it, so nothing typed is lost; it leaves by itself; Try again counts any answer from the address as back online); `NewVersionNotice`: a slim line under
   the top bar when `/version.json` names another version than the running build's (`NEXT_PUBLIC_APP_VERSION`), checked

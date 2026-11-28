@@ -32,6 +32,7 @@ import { installHelp, sidebarHelp, signOutHelp } from "../help.ts";
 import { useInstall } from "../install-state.tsx";
 import { InstallBanner, InstallWindow } from "./InstallGuide.tsx";
 import { NewVersionNotice } from "./AppStatus.tsx";
+import { PushSwitch, type PushSwitchProps } from "./PushSwitch.tsx";
 import styles from "./AppShell.module.css";
 
 // group: the section title the item sits under (a new title starts where the group changes); count: how many wait there
@@ -43,6 +44,7 @@ export type Account = { label: string; detail?: string; onSignOut: () => void; s
 export type AppShellProps = Props;
 type Props = {
   account?: Account;          // signed-in pages: the person and Log out
+  notifications?: PushSwitchProps;   // "Notifications on this device", in the user card's window (the app's own push hook)
   businessName: string;
   businessDetail?: string;    // under the business's name in the side menu: its kind ("Restaurant")
   nav: NavItem[];
@@ -67,7 +69,7 @@ const portraitStore = {
   get: () => window.innerHeight > window.innerWidth,
 };
 
-export function AppShell({ businessName, businessDetail, nav, title, subtitle, t, headerActions, band, bandEnd = false, back, phoneActions, width = "full", focus = false, account, children }: Props) {
+export function AppShell({ businessName, businessDetail, nav, title, subtitle, t, headerActions, band, bandEnd = false, back, phoneActions, width = "full", focus = false, account, notifications, children }: Props) {
   const layout = useLayoutClass();
   const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
   const [menuOpen, setMenuOpen] = useState(false);   // the phone's More, or the rail's menu
@@ -149,6 +151,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   const prefs = (
     <ViewOnlyProvider value={false}>
       <AppearanceCard t={t} />
+      {notifications && <PushSwitch {...notifications} />}
       {account && (
         <button type="button" className={styles.signOut} onClick={account.onSignOut}>
           <Icon icon={LogOut} />{account.signOutLabel}

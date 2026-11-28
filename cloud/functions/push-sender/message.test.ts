@@ -1,0 +1,44 @@
+// cloud/functions/push-sender/message.test.ts — each notification says the right thing in each language, opens the right
+// page, and the push service's answers are read right (a gone device is forgotten, a busy service is tried again).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { messageFor, outcome, sameKey, type Event } from "./message.ts";
+
+test("every event has its text in every language, with nothing left unfilled", () => {
+  const events: [Event, "staff" | "owner" | "customer"][] = [["online_order", "staff"], ["order_done", "staff"], ["order_done", "customer"],
+    ["order_cancelled", "customer"], ["debt_question", "customer"], ["debt_denied", "staff"], ["paid_time_ends", "owner"]];
+  const data = { business: "Riva", bill: 412, order_type: "delivery" as const, lines: 3, reason: "the grill broke", amount: 1500000, currency: "IQD",
+    decimals: 0, days: 3 };
+  for (const [e, a] of events) for (const l of ["en", "ar", "syr", "ku"] as const) {
+    const m = messageFor(e, a, data, l);
+    assert.ok(m.title && m.body && m.url.startsWith("/"), `${e} ${a} ${l}`);
+    assert.ok(!/\{\w+\}|undefined/.test(m.title + m.body), `${e} ${a} ${l}: ${m.title} / ${m.body}`);
+  }
+});
+
+test("each says what happened, with its numbers", () => {
+  assert.deepEqual(messageFor("online_order", "staff", { order_type: "takeaway", lines: 2 }, "en"),
+    { title: "New online order", body: "Takeaway · 2 dishes · answer within 30 minutes", url: "/online-orders/" });
+  assert.equal(messageFor("order_done", "customer", { business: "Riva", order_type: "delivery" }, "en").title, "Riva");
+  assert.equal(messageFor("order_done", "customer", { business: "Riva", order_type: "takeaway" }, "en").body, "Your order is ready.");
+  assert.equal(messageFor("debt_question", "customer", { bill: 7, amount: 150, currency: "CAD", decimals: 2 }, "en").body,
+    "Confirm or deny a debt of 1.50 CAD on bill #7.");
+  assert.equal(messageFor("paid_time_ends", "owner", { business: "Riva", days: 1 }, "en").title, "Your paid time ends tomorrow");
+  assert.equal(messageFor("debt_denied", "staff", { bill: 9 }, "ar").url, "/customers/");
+});
+
+test("the push service's answers: gone is forgotten, busy is tried again", () => {
+  assert.equal(outcome(201), "sent");
+  assert.equal(outcome(410), "gone");
+  assert.equal(outcome(404), "gone");
+  assert.equal(outcome(429), "later");
+  assert.equal(outcome(503), "later");
+  assert.equal(outcome(400), "sent");   // a refusal that will not pass: not tried forever
+});
+
+test("only the right key wakes the sender", () => {
+  assert.equal(sameKey("abc", "abc"), true);
+  assert.equal(sameKey("abd", "abc"), false);
+  assert.equal(sameKey(null, "abc"), false);
+  assert.equal(sameKey("abc", undefined), false);
+});

@@ -1,0 +1,38 @@
+"use client";
+// shared/ui/components/PushSwitch.tsx — "Notifications on this device", in the user card's window (CLAUDE.md section 8):
+// the switch and one line saying what it does now. On an iPhone or iPad in the browser it opens the install guide first
+// (push works only in the app opened from the home screen); after a "no" in the browser's own question it says how to
+// allow it there. Props in, a callback out: the app's own hook talks to the push service.
+import { BellRing } from "lucide-react";
+import { Icon } from "./Icon.tsx";
+import { Reveal } from "./Reveal.tsx";
+import { Switch } from "./Switch.tsx";
+import { useT } from "../language.tsx";
+import { useInstall } from "../install-state.tsx";
+import { useLayoutClass } from "../useLayoutClass.ts";
+import styles from "./PushSwitch.module.css";
+
+export type PushSwitchProps = {
+  state: "unsupported" | "needs_install" | "blocked" | "off" | "on" | "loading";
+  busy: boolean;
+  problem: string | null;     // an error code from the last tap (its shared message error.<code>), or null
+  onToggle: (on: boolean) => void;
+};
+
+export function PushSwitch({ state, busy, problem, onToggle }: PushSwitchProps) {
+  const t = useT();
+  const install = useInstall();
+  const touch = useLayoutClass() !== "desktop";
+  const off = state === "unsupported" || state === "blocked" || state === "loading";
+  return (
+    <div className={styles.box}>
+      <div className={styles.row}>
+        <Icon icon={BellRing} size={18} />
+        <Switch className={styles.fill} on={state === "on"} label={t("push.label")} touch={touch} disabled={off || busy}
+          onChange={(on) => (state === "needs_install" ? install?.open(null) : onToggle(on))} />
+      </div>
+      <p className={styles.hint}>{t(`push.hint.${state === "loading" ? "off" : state}`)}</p>
+      <Reveal show={!!problem} gap={6}><p className={styles.problem} role="alert">{problem ? t(`error.${problem}`) : ""}</p></Reveal>
+    </div>
+  );
+}

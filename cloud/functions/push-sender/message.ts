@@ -1,0 +1,78 @@
+// cloud/functions/push-sender/message.ts — what a push notification says, in the receiver's language, and where tapping
+// it opens (CLAUDE.md section 8: translated into the receiver's language; tapping it opens the order). Plain code, no
+// server, so it is tested on its own (message.test.ts, run by npm run check).
+
+export type Language = "en" | "ar" | "syr" | "ku";
+export type Event = "online_order" | "order_done" | "order_cancelled" | "debt_question" | "debt_denied" | "paid_time_ends";
+export type Audience = "staff" | "owner" | "customer";
+/** What push_batch sends for one notification (only what the text says). */
+export type Data = { business?: string; bill?: number; order_type?: "takeaway" | "delivery" | "on_site"; lines?: number; reason?: string;
+  amount?: number; currency?: string; decimals?: number; days?: number };
+export type Message = { title: string; body: string; url: string };
+
+// numbers as the apps write them (shared/ui/i18n.ts LOCALE): Latin digits in every language
+const LOCALE: Record<Language, string> = { ar: "ar-IQ-u-nu-latn", en: "en-IQ", syr: "ar-IQ-u-nu-latn", ku: "ckb-IQ-u-nu-latn" };
+const money = (d: Data, l: Language) => {
+  const n = (d.amount ?? 0) / 10 ** (d.decimals ?? 0);
+  return `${new Intl.NumberFormat(LOCALE[l], { minimumFractionDigits: d.decimals ?? 0, maximumFractionDigits: d.decimals ?? 0 }).format(n)} ${d.currency ?? ""}`.trim();
+};
+
+const W = {
+  type: { takeaway: { en: "Takeaway", ar: "سفري", syr: "ܠܒܪ", ku: "بردن" }, delivery: { en: "Delivery", ar: "توصيل", syr: "ܡܡܛܝܢܘܬܐ", ku: "گەیاندن" },
+    on_site: { en: "At a table", ar: "على طاولة", syr: "ܥܠ ܦܬܘܪܐ", ku: "لەسەر مێز" } },
+  new_order: { en: "New online order", ar: "طلب جديد من التطبيق", syr: "ܛܠܒܐ ܚܕܬܐ ܡܢ ܬܘܠܦܢܐ", ku: "داواکارییەکی نوێ لە ئەپەوە" },
+  dishes: { en: "{n} dishes · answer within 30 minutes", ar: "{n} أصناف · أجب خلال 30 دقيقة", syr: "{n} ܡܐܟܘܠܬ̈ܐ · ܦܢܝ ܒܓܘ 30 ܩܛܝܢ̈ܐ",
+    ku: "{n} خواردن · لە ماوەی 30 خولەکدا وەڵام بدەرەوە" },
+  ready_staff: { en: "Order ready", ar: "طلب جاهز", syr: "ܛܠܒܐ ܡܛܝܒ", ku: "داواکاری ئامادەیە" },
+  ready_staff_body: { en: "Bill #{bill} · {type} is ready.", ar: "الفاتورة #{bill} · {type} جاهزة.", syr: "ܦܬܘܪܬܐ #{bill} · {type} ܡܛܝܒܐ.",
+    ku: "پسوولەی #{bill} · {type} ئامادەیە." },
+  ready: { en: "Your order is ready.", ar: "طلبك جاهز.", syr: "ܛܠܒܟ ܡܛܝܒ.", ku: "داواکارییەکەت ئامادەیە." },
+  ready_delivery: { en: "Your order is ready and will be on its way soon.", ar: "طلبك جاهز وسيخرج إليك قريباً.",
+    syr: "ܛܠܒܟ ܡܛܝܒ ܘܒܥܓܠ ܢܦܩ ܠܘܬܟ.", ku: "داواکارییەکەت ئامادەیە و بەم زووانە دێتە لات." },
+  cancelled: { en: "Your order was cancelled: {reason}", ar: "أُلغي طلبك: {reason}", syr: "ܛܠܒܟ ܐܬܒܛܠ: {reason}", ku: "داواکارییەکەت هەڵوەشێندرایەوە: {reason}" },
+  debt: { en: "Confirm or deny a debt of {amount} on bill #{bill}.", ar: "أكّد أو ارفض ديناً بقيمة {amount} على الفاتورة #{bill}.",
+    syr: "ܫܪܪ ܐܘ ܟܦܘܪ ܚܘܒܐ ܕ{amount} ܥܠ ܦܬܘܪܬܐ #{bill}.", ku: "قەرزێکی {amount} لەسەر پسوولەی #{bill} پشتڕاست بکەرەوە یان ڕەتی بکەرەوە." },
+  denied: { en: "A customer denied a debt", ar: "زبون رفض ديناً", syr: "ܙܒܘܢܐ ܟܦܪ ܚܘܒܐ", ku: "کڕیارێک قەرزێکی ڕەتکردەوە" },
+  denied_body: { en: "Bill #{bill}: the customer says they do not owe it.", ar: "الفاتورة #{bill}: يقول الزبون إنه غير مدين بها.",
+    syr: "ܦܬܘܪܬܐ #{bill}: ܙܒܘܢܐ ܐܡܪ ܕܠܐ ܚܐܒ.", ku: "پسوولەی #{bill}: کڕیار دەڵێت قەرزدار نییە." },
+  ends: { en: "Your paid time ends in {days} days", ar: "ينتهي وقتك المدفوع خلال {days} أيام", syr: "ܙܒܢܟ ܦܪܝܥܐ ܫܠܡ ܒ{days} ܝܘܡ̈ܐ",
+    ku: "کاتی پارەدراوت لە {days} ڕۆژدا تەواو دەبێت" },
+  ends_one: { en: "Your paid time ends tomorrow", ar: "ينتهي وقتك المدفوع غداً", syr: "ܙܒܢܟ ܦܪܝܥܐ ܫܠܡ ܡܚܪ", ku: "کاتی پارەدراوت سبەی تەواو دەبێت" },
+  ends_body: { en: "Pay to keep {business} on the cloud.", ar: "ادفع لتبقى {business} على السحابة.", syr: "ܦܪܘܥ ܕܢܦܘܫ {business} ܥܠ ܥܢܢܐ.",
+    ku: "پارە بدە بۆ ئەوەی {business} لەسەر هەور بمێنێتەوە." },
+} as const;
+
+const fill = (s: string, v: Record<string, string | number | undefined>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+
+/** The notification for one device: its title, its line, and the page tapping it opens (the staff app's or the customer
+ *  app's own page, on the address the device subscribed from). */
+export function messageFor(event: Event, audience: Audience, d: Data, l: Language): Message {
+  const type = d.order_type ? W.type[d.order_type][l] : "";
+  const v = { n: d.lines, bill: d.bill, type, reason: d.reason, amount: money(d, l), days: d.days, business: d.business };
+  const business = d.business ?? "Fasolya";
+  switch (event) {
+    case "online_order": return { title: W.new_order[l], body: `${type} · ${fill(W.dishes[l], v)}`, url: "/online-orders/" };
+    case "order_done": return audience === "customer"
+      ? { title: business, body: (d.order_type === "delivery" ? W.ready_delivery : W.ready)[l], url: "/orders/" }
+      : { title: W.ready_staff[l], body: fill(W.ready_staff_body[l], v), url: "/online-orders/" };
+    case "order_cancelled": return { title: business, body: fill(W.cancelled[l], v), url: "/orders/" };
+    case "debt_question": return { title: business, body: fill(W.debt[l], v), url: "/account/debts/" };
+    case "debt_denied": return { title: W.denied[l], body: fill(W.denied_body[l], v), url: "/customers/" };
+    case "paid_time_ends": return { title: d.days === 1 ? W.ends_one[l] : fill(W.ends[l], v), body: fill(W.ends_body[l], v), url: "/settings/" };
+  }
+}
+
+/** The push service's answer for a device: gone (forget it), done, or try later. */
+export function outcome(status: number): "gone" | "sent" | "later" {
+  if (status === 404 || status === 410) return "gone";
+  if (status >= 200 && status < 300) return "sent";
+  return status === 429 || status >= 500 ? "later" : "sent";   // any other refusal will not get better by trying again
+}
+
+/** The sender's key, compared in constant time (only wake_push_sender knows it). */
+export function sameKey(given: string | null, expected: string | undefined): boolean {
+  if (!given || !expected || given.length !== expected.length) return false;
+  let d = 0;
+  for (let i = 0; i < given.length; i++) d |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return d === 0;
+}

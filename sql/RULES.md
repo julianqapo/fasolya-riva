@@ -2404,8 +2404,8 @@ could order at both.
   Hybrid: join_table is cloud only, so "Leave table" needs internet on the customer's phone,
   like joining does.
 
-PUSH RULE (closed decision, owner, 2026-11-25): every push of CLAUDE.md section 8 is sent from the cloud, in both
-modes, through one queue. Not built yet: it is built together with push sending.
+PUSH RULE (closed decision, owner, 2026-11-25; built 2026-11-28, 0150): every push of CLAUDE.md section 8 is sent from the
+cloud, in both modes, through one queue.
   1. push_outbox (cloud only): one row per notification waiting to be sent (who gets it, which event, which row).
   2. Cloud triggers fill it, one per event of section 8 (a new online order, an order done or cancelled, a debt question,
      a debt denied), and the nightly job adds the subscription reminders. The order_status trigger also runs for sync
@@ -2415,9 +2415,21 @@ modes, through one queue. Not built yet: it is built together with push sending.
      never sends twice.
   4. A status change that reaches the cloud more than 30 minutes after it happened makes no push. The customer still
      sees it in the app.
-  5. One cloud Edge Function sends the waiting rows and marks each one sent with a compare-and-set (UPDATE … WHERE
-     sent_at IS NULL), so two runs never send the same one. Sent rows older than 7 days are hard-deleted; push_outbox
-     joins the SOFT-DELETE RULE's list when it is built.
+  5. One cloud Edge Function (cloud/functions/push-sender) sends the waiting rows. push_batch takes up to 100 and marks
+     them claimed in the same statement (FOR UPDATE SKIP LOCKED), so two runs never take the same one (a run that died is
+     taken over after 2 minutes); push_done marks each one sent with a compare-and-set (UPDATE … WHERE sent_at IS NULL)
+     and forgets the devices the push service answered "gone" for. A row older than a day is not sent any more. Rows
+     sent more than 7 days ago are hard-deleted by the hourly job (SOFT-DELETE RULE). Neither function is granted to any
+     login; the sender uses the cloud's own database connection.
+  6. Who gets it: the customer's own devices; or the owner's; or, for staff events, the owner's and the active staff's
+     devices of those who handle the event: online_orders for a new online order and an order done; take_payment,
+     manage_customers or corrections for a denied debt (DEBT CONFIRMATION RULE point 5). Each device gets the text in
+     its own language. The reminders before the paid time ends go to the owner only.
+  7. Waking the sender: pg_cron runs wake_push_sender every 10 seconds; when a row waits it calls the sender through
+     pg_net, with the sender's address and key read from the project's Vault ('push_sender_url', 'push_sender_key', set
+     once per Supabase project in its dashboard, never in the repo). Without them nothing is sent and nothing fails.
+     Why the scheduler and not a trigger: no order, status or sync push ever waits on the internet, and a failed run is
+     simply tried again.
   Why: in hybrid mode the kitchen's "Done" is saved on the shop PC and reaches the cloud through sync, where the cloud's
   triggers skip (SYNC PUSH SESSION RULE), so a normal trigger would send nothing. Example: Riva's (hybrid) kitchen taps
   "Done" on Sara's takeaway; without this Sara gets no "Your order is ready" and waits at home. And after a 3-hour
@@ -3024,6 +3036,9 @@ ERROR LAYERS RULE (closed decision):
                                when the person turns push off, or the push service says the
                                address no longer exists. Why safe: it only says where to send a
                                notification.
+        push_outbox            rows sent (or never sendable) more than 7 days ago, by the hourly
+                               job (PUSH RULE). Why safe: a sent notification is history nobody
+                               reads, and the queue stays short.
     - Enforced by privileges, not only by triggers: logins have no DELETE privilege on any
       table (RPC ONLY RULE); every delete happens inside a function. The role that owns the
       functions has the DELETE privilege only on the tables in the MAY list, so a DELETE on

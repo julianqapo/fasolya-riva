@@ -1,0 +1,44 @@
+// cloud/functions/push-sender/index.ts — the cloud's push sender (PUSH RULE, CLAUDE.md section 8). wake_push_sender calls
+// it (pg_cron every 10 seconds, through pg_net) when a notification waits in push_outbox. It takes batches with
+// push_batch, sends each device its notification in its own language with Web Push (the VAPID key pair), and marks each
+// row sent with push_done, telling it which devices the push service said are gone. A row whose every device failed for
+// a reason that may pass (the push service busy) is left claimed, and is taken again 2 minutes later.
+// Secrets (Edge Functions > Secrets, never in the repo): PUSH_SENDER_KEY (the same as the Vault's 'push_sender_key'),
+// VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT. Deployed with JWT checking off: its own key guards it.
+import postgres from "npm:postgres@3.4.5";
+import webpush from "npm:web-push@3.6.7";
+import { messageFor, outcome, sameKey, type Audience, type Data, type Event, type Language } from "./message.ts";
+
+type Device = { endpoint: string; p256dh: string; auth: string; language: Language };
+type Row = { id_business: number; id: number; event: Event; audience: Audience; data: Data; devices: Device[] };
+
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
+webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "https://fasolya.com", Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
+
+Deno.serve(async (req) => {
+  if (!sameKey(req.headers.get("x-push-key"), Deno.env.get("PUSH_SENDER_KEY"))) return new Response("no", { status: 401 });
+  const until = Date.now() + 20_000;   // one call works at most 20 seconds; the next wake takes the rest
+  let sent = 0;
+  while (Date.now() < until) {
+    const [{ b }] = await sql<{ b: Row[] }[]>`SELECT public.push_batch(50) AS b`;
+    if (!b.length) break;
+    for (const row of b) {
+      const results = await Promise.all(row.devices.map(async (d) => {
+        const m = messageFor(row.event, row.audience, row.data, d.language);
+        try {
+          const r = await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, JSON.stringify(m),
+            { TTL: 3600, urgency: "high" });
+          return { d, o: outcome(r.statusCode) };
+        } catch (e) {
+          return { d, o: outcome((e as { statusCode?: number }).statusCode ?? 503) };
+        }
+      }));
+      const gone = results.filter((x) => x.o === "gone").map((x) => x.d.endpoint);
+      // every device failed for a reason that may pass: leave it claimed, the next run after 2 minutes tries again
+      if (results.length > 0 && results.every((x) => x.o === "later")) continue;
+      await sql`SELECT public.push_done(${row.id_business}, ${row.id}, ${gone})`;
+      sent += results.filter((x) => x.o === "sent").length;
+    }
+  }
+  return new Response(JSON.stringify({ sent }), { headers: { "Content-Type": "application/json" } });
+});

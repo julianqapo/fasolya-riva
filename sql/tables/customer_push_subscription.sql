@@ -23,7 +23,8 @@
 --   created_at   (timestamptz)
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/save_push_subscription.sql, rpc/remove_push_subscription.sql,
---                rpc/delete_customer_account.sql (removes them)
+--                rpc/delete_customer_account.sql (removes them), rpc/push_batch.sql (reads the devices),
+--                rpc/push_done.sql (forgets a device the push service says is gone)
 -- RULES:
 --   CHECK endpoint at most 2000 characters, p256dh and auth_secret at most 200 (INPUT SIZE RULE, 0083, NOT VALID). Why: the
 --     device sends them, so anyone can; a real push address is a few hundred characters.

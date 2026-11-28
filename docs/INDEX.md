@@ -100,10 +100,11 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Customer services](shared/services/customer.md) — the customer app's sign-in, account and places; reads direct, writes through the customer cloud API
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
 - [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase and pretend versions
+- [Push](shared/services/push.md) — notifications on this device: on, off, following whoever signs in; Supabase and pretend versions
 
 ## Cloud functions (`cloud/functions/`)
 
-- [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins
+- [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins; `customer-api`; `push-sender`, the push notifications
 - [Email templates](../cloud/email-templates/README.md) — the 6-digit code emails
 
 ## Database

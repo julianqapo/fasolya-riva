@@ -138,10 +138,12 @@
 --                trg_reservation_order_pending_price  BEFORE INSERT OR UPDATE → triggers/fn_reservation_order_pending_price.sql:
 --                fills price_shown with the current price when the row is made and when a wish is gifted; keeps it
 --                otherwise (SHOWN PRICE RULE, 0073)
+--                trg_reservation_order_pending_push  AFTER INSERT (a waiting order, not a gift wish) →
+--                triggers/fn_reservation_order_pending_push.sql: queues "new online order" for staff (PUSH RULE, 0150)
 -- FUNCTIONS:     rpc/checkout_order.sql, rpc/cancel_pending_order.sql, rpc/create_gift_wish.sql,
 --                rpc/list_gift_wishes.sql, rpc/gift_wish.sql, rpc/approve_online_order_cloud.sql,
 --                rpc/set_pending_order_status.sql, rpc/switch_step.sql, rpc/fn_discharge_join_tables.sql,
---                rpc/delete_customer_account.sql
+--                rpc/delete_customer_account.sql, rpc/push_batch.sql (reads the order's kind for the notification)
 -- RULES:
 --   CHECK note of at most 500 characters (INPUT SIZE RULE, 0083, NOT VALID). Why: the customer types it and it prints on
 --     the kitchen ticket; a note of a million characters would slow the waiting-orders screen and waste the printer's paper.

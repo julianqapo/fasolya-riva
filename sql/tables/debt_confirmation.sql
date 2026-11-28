@@ -30,8 +30,11 @@
 -- TRIGGERS:      trg_debt_confirmation_answer_final  BEFORE UPDATE → triggers/fn_answer_final.sql: an answer is final
 --                (DATABASE IS THE GATE RULE, 0069). The rows are made by trg_reservation_transaction_debt_confirmation
 --                (AFTER INSERT ON reservation_transaction, cloud only) → triggers/fn_reservation_transaction_debt_confirmation.sql
+--                trg_debt_confirmation_push_ask AFTER INSERT and trg_debt_confirmation_push_denied AFTER UPDATE OF status (to
+--                denied) → triggers/fn_debt_confirmation_push.sql: queue the question for the customer and the denial for
+--                the owner and staff who handle debts (PUSH RULE, 0150)
 -- FUNCTIONS:     triggers/fn_reservation_transaction_debt_confirmation.sql (insert), rpc/answer_debt.sql (update),
---                rpc/list_my_debts.sql (read)
+--                rpc/list_my_debts.sql (read), rpc/push_batch.sql (read, for the notification)
 -- RULES:
 --   UNIQUE (id_business, id_reservation_transaction): one question per debt row. Why: a sync retry of the same debt row
 --     must not ask twice.

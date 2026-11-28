@@ -87,6 +87,8 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        - customer_chat, customer_chat_message, customer_block   (CUSTOMER CHAT RULE)
        - business_email_change   (the owner's email changes; the owner logs in on the cloud,
                               OWNER EMAIL CHANGE RULE)
+       - push_outbox         (the one queue of push notifications; push is always sent from
+                              the cloud, PUSH RULE)
        - staff_push_subscription, customer_push_subscription   (push is sent from the cloud,
                               CLAUDE.md section 8. Two tables: a customer row has no
                               id_business, and one table would need it empty.)
@@ -237,6 +239,7 @@ says which ones it uses.
 - [customer_block](tables/customer_block.sql) — who blocked whom from chat, in every restaurant
 - [staff_push_subscription](tables/staff_push_subscription.sql) — where to send push notifications to staff devices
 - [customer_push_subscription](tables/customer_push_subscription.sql) — where to send push notifications to customer devices
+- [push_outbox](tables/push_outbox.sql) — the one queue of push notifications: who gets which event, claimed and sent by the push sender (PUSH RULE)
 - [subscription_plan](tables/subscription_plan.sql) — the plans a business can pay for on the cloud and their monthly price (regular: 15 USD); read only, changed only by a migration (SUBSCRIPTION RULE)
 - [business_subscription](tables/business_subscription.sql) — one row per month a business may use the cloud: the free month, then one per payment; append-only receipts and price history (SUBSCRIPTION RULE)
 - [country](tables/country.sql) — the fixed list of countries (Iraq, Saudi Arabia, Canada), names in 4 languages; read only (CITY LIST RULE)
@@ -451,7 +454,11 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
 - [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days and keeps the highest deleted id (SYNC POSITION RULE)
-- [run_cloud_hourly_jobs](rpc/run_cloud_hourly_jobs.sql) — (cloud) the hourly procedure: cloud-mode businesses erase deleted customers' delivery records
+- [run_cloud_hourly_jobs](rpc/run_cloud_hourly_jobs.sql) — (cloud) the hourly procedure: cloud-mode businesses erase deleted customers' delivery records; the owner's paid-time reminders are queued and sent notifications older than 7 days deleted
+- [fn_queue_paid_time_reminders](rpc/fn_queue_paid_time_reminders.sql) — (cloud) queues the owner's push 7, 3 and 1 days before the paid time ends, once each (SUBSCRIPTION RULE, PUSH RULE)
+- [push_batch](rpc/push_batch.sql) — (cloud) the push sender takes up to 100 waiting notifications, each with its text data and the devices of who handles that event (PUSH RULE)
+- [push_done](rpc/push_done.sql) — (cloud) the push sender marks a notification sent once, and forgets devices the push service says are gone (PUSH RULE)
+- [wake_push_sender](rpc/wake_push_sender.sql) — (cloud) every 10 seconds, asks the push sender to send when a notification waits (pg_net; address and key in the Vault)
 - [expire_waiting_orders](rpc/expire_waiting_orders.sql) — (cloud) every minute: app orders staff have not answered within 30 minutes become 'expired' (WAITING ORDER TIMEOUT RULE)
 
 ## Trigger functions (`triggers/`)
@@ -505,6 +512,9 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_transaction_debt_join](triggers/fn_reservation_transaction_debt_join.sql) — (cloud) a debt on an app customer only if they joined the bill
 - [fn_reservation_transaction_change_cash](triggers/fn_reservation_transaction_change_cash.sql) — a new change row only for a cash payment (CHANGE GIVEN BACK RULE, 0096)
 - [fn_reservation_transaction_debt_confirmation](triggers/fn_reservation_transaction_debt_confirmation.sql) — (cloud) every debt on an app customer asks them to confirm or deny it, sync pushes included (DEBT CONFIRMATION RULE)
+- [fn_reservation_order_pending_push](triggers/fn_reservation_order_pending_push.sql) — (cloud) a new online order queues "new online order" for staff, once per checkout (PUSH RULE)
+- [fn_order_status_push](triggers/fn_order_status_push.sql) — (cloud) an order done or cancelled queues its notifications, sync pushes included, none when synced over 30 minutes late (PUSH RULE)
+- [fn_debt_confirmation_push](triggers/fn_debt_confirmation_push.sql) — (cloud) a debt question queues the customer's notification; a denial queues the owner's and debt staff's (PUSH RULE)
 - [fn_reservation_order_guard](triggers/fn_reservation_order_guard.sql) — no new line on a closed bill (except the kept part of a return), a ready line stays ready there, a new line needs an active product (DATABASE IS THE GATE RULE)
 - [fn_reservation_transaction_debt_customer_active](triggers/fn_reservation_transaction_debt_customer_active.sql) — a new debt only on an active customer (DATABASE IS THE GATE RULE)
 - [fn_product_finish_not_prepared](triggers/fn_product_finish_not_prepared.sql) — no stock for a dish cooked to order (DATABASE IS THE GATE RULE)
@@ -701,4 +711,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0147_customer_reads](migrations/0147_customer_reads.sql) — cloud: currency in get_business, description in get_menu, table in get_my_bill, dishes in list_my_orders; get_my_seat, list_my_visits
 - [0148_customer_photo](migrations/0148_customer_photo.sql) — cloud: the customer's picture (photo_choice, photo_path), its private bucket, set_my_photo
 - [0149_list_my_chats](migrations/0149_list_my_chats.sql) — cloud: list_my_chats, each chat with the other person as the people list shows them
+- [0150_push_outbox](migrations/0150_push_outbox.sql) — cloud: the push queue (push_outbox), its event triggers, push_batch / push_done for the sender, the paid-time reminders and wake_push_sender every 10 seconds; pg_net turned on
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

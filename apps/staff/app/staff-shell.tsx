@@ -11,11 +11,13 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { ViewOnlyProvider } from "@fasolya/ui/view-only";
 import { useSession } from "./session.tsx";
 import { useNavCounts } from "./nav-counts.logic.ts";
+import { useStaffPush } from "./staff-push.ts";
 import styles from "./staff-shell.module.css";
 
 export function StaffShell(props: Omit<AppShellProps, "businessName" | "account">) {
   const { session, signOut } = useSession();
   const counts = useNavCounts();
+  const notifications = useStaffPush();
   const nav = props.nav.map((n) => ({ ...n, count: counts[n.href] || undefined }));
   const role = props.t(session?.isOwner ? "role.owner" : "role.staff");
   // shortcut: this app reaches only the cloud today, so a hybrid business is always view only here; when the
@@ -23,7 +25,7 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
   const viewOnly = session?.business.syncType === "hybrid";
   return (
     <ViewOnlyProvider value={viewOnly}>
-      <AppShell {...props} nav={nav} businessName={session?.business.name ?? ""}
+      <AppShell {...props} nav={nav} businessName={session?.business.name ?? ""} notifications={session ? notifications : undefined}
         businessDetail={session ? props.t(`type.${session.business.type}`) : undefined}
         account={session ? { label: session.username ?? role,
           detail: session.username ? `${role} · ${session.business.name}` : session.business.name,

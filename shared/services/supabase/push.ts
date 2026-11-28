@@ -1,0 +1,65 @@
+// shared/services/supabase/push.ts — push on this device, in the browser: the browser's own permission and Web Push
+// subscription (through the app's service worker), saved on the cloud with save_push_subscription and removed with
+// remove_push_subscription (both check the login; the person is taken from it, never sent). `app` says which app asks
+// (ONE LOGIN TWO APPS RULE): the staff app's notifications are the business's, the customer app's the customer's own.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { isAppleMobile, keyBytes, type PushService, type PushState } from "../push.ts";
+import { DbError, withTimeout } from "../errors.ts";
+import { toDbError } from "./errors.ts";
+
+export function supabasePush(client: SupabaseClient, app: "staff" | "customer", publicKey: string | undefined): PushService {
+  const supported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!publicKey;
+  const standalone = () => window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+  // the app's service worker is registered when the app starts (providers.tsx); a page waits for it at most 10 seconds
+  const registration = () => withTimeout(navigator.serviceWorker.ready);
+  const current = async () => (await registration()).pushManager.getSubscription();
+  const save = async (s: PushSubscription, language: string) => {
+    const k = s.toJSON().keys ?? {};
+    const { error } = await withTimeout(Promise.resolve(client.rpc("save_push_subscription", { p_endpoint: s.endpoint, p_p256dh: k.p256dh,
+      p_auth_secret: k.auth, p_language: language, p_app: app })));
+    if (error) throw toDbError(error);
+  };
+  const remove = async (endpoint: string) => {
+    const { error } = await withTimeout(Promise.resolve(client.rpc("remove_push_subscription", { p_endpoint: endpoint, p_app: app })));
+    if (error) throw toDbError(error);
+  };
+
+  return {
+    async state(): Promise<PushState> {
+      if (typeof window === "undefined") return "unsupported";
+      if (isAppleMobile(navigator.userAgent, navigator.maxTouchPoints ?? 0) && !standalone()) return "needs_install";
+      if (!supported()) return "unsupported";
+      if (Notification.permission === "denied") return "blocked";
+      if (Notification.permission !== "granted") return "off";
+      return (await current()) ? "on" : "off";
+    },
+    async turnOn(language) {
+      const s = await this.state();
+      if (s === "unsupported") throw new DbError("PUSH_UNSUPPORTED");
+      if (s === "needs_install") throw new DbError("NEEDS_INSTALL");
+      // the browser's own question: asked only now, after the person tapped the switch
+      if ((await Notification.requestPermission()) !== "granted") throw new DbError("PUSH_BLOCKED");
+      const reg = await registration();
+      const sub = (await reg.pushManager.getSubscription())
+        ?? await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey!) as BufferSource }));
+      await save(sub, language);
+    },
+    async turnOff() {
+      if (!supported()) return;
+      const sub = await current();
+      if (!sub) return;
+      await remove(sub.endpoint);
+      await sub.unsubscribe();
+    },
+    async refresh(language) {
+      if (!supported() || Notification.permission !== "granted") return;
+      const sub = await current();
+      if (sub) await save(sub, language);
+    },
+    async forget() {
+      if (!supported()) return;
+      const sub = await current().catch(() => null);
+      if (sub) await remove(sub.endpoint).catch(() => undefined);   // signing out never fails because of this
+    },
+  };
+}

@@ -20,8 +20,11 @@ import { supabasePrinters } from "./printers.ts";
 import { supabaseBookings } from "./bookings.ts";
 import { supabaseCorrections } from "./corrections.ts";
 import { browserStaffToken } from "./staff-token.ts";
+import { supabasePush } from "./push.ts";
 
-export function supabaseServices(url: string, publishableKey: string): Services {
+/** `pushKey`: the VAPID public key the push sender signs with (public; from the environment), or none: then push shows as
+ *  not available on this device. */
+export function supabaseServices(url: string, publishableKey: string, pushKey?: string): Services {
   const authClient = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
   const staffToken = browserStaffToken();
   const dataClient = createClient(url, publishableKey, {
@@ -30,7 +33,7 @@ export function supabaseServices(url: string, publishableKey: string): Services 
   const auth = supabaseAuth(authClient, dataClient, staffToken, `${url}/functions/v1`, publishableKey);
   // a login the database no longer accepts: sign out here too, so the app goes to the login page
   const loginGone = () => { void auth.signOut(); };
-  return { auth, db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone), menu: supabaseMenu(dataClient, loginGone),
+  return { auth, push: supabasePush(dataClient, "staff", pushKey), db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone), menu: supabaseMenu(dataClient, loginGone),
     bills: supabaseBills(dataClient, loginGone), customers: supabaseCustomers(dataClient, loginGone),
     suppliers: supabaseSuppliers(dataClient, loginGone), inventory: supabaseInventory(dataClient, loginGone),
     expenses: supabaseExpenses(dataClient, loginGone), staff: supabaseStaff(dataClient, loginGone),

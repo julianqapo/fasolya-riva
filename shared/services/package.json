@@ -6,6 +6,7 @@
   "exports": {
     "./errors": "./errors.ts",
     "./zone": "./zone.ts",
+    "./push": "./push.ts",
     "./db": "./db.ts",
     "./online-orders": "./online-orders.ts",
     "./menu": "./menu.ts",
