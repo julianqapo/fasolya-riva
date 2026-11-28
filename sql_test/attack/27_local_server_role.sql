@@ -9,6 +9,22 @@ SELECT * FROM no_plan();
 -- the shop PC's own role, as the program connects to its own database (no login claims)
 SELECT '{"role":"fasolya_local_server"}'::jsonb AS pc \gset
 
+-- Can this session act as that role? On hosted Supabase the database owner may not switch to it ("permission denied to set
+-- role"), so the calls below are skipped there, with the reason. Nothing is lost: on the cloud the shop PC never uses this
+-- role (it is the program's role on its own database), and the guards at the end still run everywhere.
+CREATE FUNCTION pg_temp.can_be_pc() RETURNS boolean LANGUAGE plpgsql AS $f$
+BEGIN
+  BEGIN
+    EXECUTE 'SET LOCAL ROLE fasolya_local_server';
+    RESET ROLE;
+    RETURN true;
+  EXCEPTION WHEN insufficient_privilege THEN
+    RETURN false;
+  END;
+END $f$;
+SELECT pg_temp.can_be_pc() AS can_be_pc \gset
+\if :can_be_pc
+
 -- Q12 mark printed: a real unprinted line of business 902 is marked
 SELECT atk.allowed(atk.owner(902), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5000,"quantity":1}]'')',
   (SELECT min(id) FROM public.reservation WHERE id_business = 902 AND NOT is_discharged)), 'Q12 setup: an order is sent');
@@ -25,11 +41,18 @@ SELECT is(atk.run(:'pc', $$SELECT public.approve_online_order(902, 5001, '[]', '
 
 -- Q12 the nightly job runs as the database owner only, not as this role
 SELECT is(atk.run(:'pc', 'CALL public.run_daily_jobs()'), '42501', 'Q12 the shop PC role cannot start the nightly job');
+\else
+SELECT skip('this database does not let the test switch to fasolya_local_server (hosted Supabase); the shop PC uses it only on its own database', 8);
+\endif
 
 -- Q12 guard: every function this role may call runs with its own rights, so a new one can never be refused like the four
 SELECT is((SELECT coalesce(string_agg(p.oid::regprocedure::text, ', '), '') FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('fasolya_local_server', p.oid, 'EXECUTE')
               AND NOT p.prosecdef), '', 'Q12 guard: no function granted to fasolya_local_server runs with the caller''s rights');
+-- and the nightly job is not granted to it (it runs as the database owner): checked in the catalog, so also where the
+-- calls above are skipped
+SELECT is(has_function_privilege('fasolya_local_server', 'public.run_daily_jobs()', 'EXECUTE'), false,
+  'Q12 guard: the nightly job is not granted to fasolya_local_server');
 -- and no login can call the four
 SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing']) r,
                 unnest(ARRAY['public.mark_lines_printed(bigint,bigint[])', 'public.erase_customer_delivery_data(bigint,uuid)',
