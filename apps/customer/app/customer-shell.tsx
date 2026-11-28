@@ -15,6 +15,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { m } from "motion/react";
 import { ChevronLeft, ChevronRight, Clock, House, ShoppingBag, UserRound, type LucideIcon } from "lucide-react";
+import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import type { PageHelp } from "@fasolya/ui/help";
@@ -116,7 +117,7 @@ export function CustomerShell(p: ShellProps) {
   return (
     <div className={styles.cshell} data-layout={p.layout}>
       <header className={styles.ctop}>
-        <Link href="/" className={styles.cbrand} data-help="brand"><i>F</i><b>Fasolya</b></Link>
+        <Link href="/" className={styles.cbrand} data-help="brand"><i><AppLogo /></i><b>Fasolya</b></Link>
         <nav className={styles.ctabs} aria-label={p.t("tabs")}>
           {TABS.map((tb) => (
             <Link key={tb.href} href={tb.href} className={on === tb.href ? styles.on : ""} data-help="tabs" aria-current={on === tb.href ? "page" : undefined}>

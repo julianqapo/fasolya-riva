@@ -1,7 +1,13 @@
-# parked/apple-design/logos/make.py — writes the Fasolya logo SVGs. Run: python3 make.py . (from this folder)
-# Writes the Fasolya logo SVGs (owner, 2026-11-28): the F of four, coffee for the brand, warm orange per business type.
-import pathlib, sys
-out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
+# shared/ui/brand/make.py — makes every Fasolya logo file (owner, 2026-11-28, ui-instructions.txt section 1): the F of
+# four, coffee beans for the brand, warm orange per business type. Run from the repo root: python3 shared/ui/brand/make.py
+# It writes the SVGs here (the one source), a copy for the design playground (parked/apple-design/logos/, shown on
+# logos.html), then runs icons.mjs, which makes each app's icon files from them. Never edit a written file by hand: change
+# this file and run it again, so every copy stays the same.
+import pathlib, subprocess, sys
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+OUTS = [HERE, ROOT / "parked" / "apple-design" / "logos"]
+for out in OUTS: out.mkdir(parents=True, exist_ok=True)
 B = "M-30 -2 C-30 -14 -18 -16 -8 -12 C-2 -10 2 -10 8 -12 C18 -16 30 -14 30 -2 C30 12 18 16 0 16 C-18 16 -30 12 -30 -2 Z"
 def bean(p):
     return (f'<path d="{B}" transform="translate(-31 -21) rotate(90) scale(0.67 0.78)" fill="{p["a"]}"/>'
@@ -44,5 +50,5 @@ for name, (draw, light, dark) in files.items():
         for suffix, rx in (("", 0), ("-rounded", 115)):  # 115 of 512 = the corner of Apple's app icons
             svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">'
                    f'<rect width="512" height="512" rx="{rx}" fill="{p["w"]}"/><g transform="translate(256 256) scale(3.4)">{draw(p)}</g></svg>\n')
-            (out / f"{name}-{mode}{suffix}.svg").write_text(svg)
-print(sorted(f.name for f in out.iterdir()))
+            for out in OUTS: (out / f"{name}-{mode}{suffix}.svg").write_text(svg)
+subprocess.run(["node", str(HERE / "icons.mjs")], check=True, cwd=ROOT)

@@ -1,0 +1,33 @@
+# Logo (`shared/ui/brand/`)
+
+The "F of four" (owner, 2026-11-28; the rule is in ui-instructions.txt section 1): an F made of four pieces, one per
+business type.
+
+- **The brand** (coffee beans): fasolya.com, the customer app go.fasolya.com, and the login door business.fasolya.com.
+  Why beans: "fasolya" means beans.
+- **Each business type** (warm orange, the app's accent): its own pieces in the same F. Beans for a restaurant,
+  capsules for a clinic, buildings for a hotel, price tags for a retailer. Why: the F says it is one brand, and the
+  pieces tell an owner the app is made for their kind of business. Example: a clinic owner sees capsules, not food.
+
+## Files
+
+`make.py` is the one source. Run it from the repo root after any change: `python3 shared/ui/brand/make.py`. Never edit
+a file it writes by hand, or the copies drift apart.
+
+- `shared/ui/brand/<logo>-<light|dark>.svg`: a full square. `…-rounded.svg`: rounded corners, see-through edges.
+- A copy of them in `parked/apple-design/logos/` for the design playground's `logos.html`.
+- Each app's icon files, made by `icons.mjs` (with `sharp`): the brand in `apps/customer/public/`, each built type's
+  logo in `apps/staff/public/types/<type>/`. A type with a folder but no logo stops the script.
+
+## Which file each place uses
+
+| Place | File | Why |
+|---|---|---|
+| Browser tab, and inside the pages (both logins, the customer app's top bar, the install window, through the shared `AppLogo`) | `icon.svg` (rounded) | Browsers show it as drawn; a new type's pages show its own logo with no code change. |
+| Installed app on a computer | `icon-192.png`, `icon-512.png` (rounded, manifest "any") | Chrome and Edge show it as drawn. |
+| Android home screen | `icon-maskable-512.png` (full square, manifest "maskable") | Android cuts its own shape. |
+| iPhone and iPad home screen | `apple-touch-icon.png` (full square, 180px) | iOS rounds it and fills see-through corners with black. |
+
+The dark files are not used yet: every place shows the light logo. The customer app's manifest is
+`apps/customer/public/manifest.webmanifest` (checked by `apps/customer/app/manifest.test.ts`); the staff app's are per
+type (docs/staff/business-types/restaurant.md).

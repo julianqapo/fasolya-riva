@@ -11,7 +11,11 @@ import { bootScript } from "@fasolya/ui/boot";
 import themes from "../themes/index.ts";
 import { Providers } from "./providers.tsx";
 
-export const metadata: Metadata = { title: "Fasolya", applicationName: "Fasolya" };
+// the brand logo (coffee beans) on the browser tab and the home screen; files made by shared/ui/brand/make.py
+export const metadata: Metadata = {
+  title: "Fasolya", applicationName: "Fasolya", manifest: "/manifest.webmanifest",
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+};
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 const css = [motionCss(), themesCss(themes)].join("\n");

@@ -3,6 +3,7 @@
 // card), with the customer's three steps: email, code, name. Props in, callbacks out; no data access.
 import { m } from "motion/react";
 import { MailCheck, TriangleAlert } from "lucide-react";
+import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { Button } from "@fasolya/ui/components/Button";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -18,7 +19,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 export function Brand({ t }: { t: T }) {
   return (
     <div className={styles.brand}>
-      <span className={styles.mark} aria-hidden>F</span>
+      <span className={styles.mark}><AppLogo /></span>
       <h1 className={styles.brandTitle}>{t("brand.title")}</h1>
       <p className={styles.brandLine}>{t("brand.line")}</p>
     </div>

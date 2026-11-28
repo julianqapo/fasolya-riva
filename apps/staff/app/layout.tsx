@@ -12,8 +12,8 @@ import { APP_TYPE } from "../business-types/current.ts";
 
 // the installed app's name, icon and colours (CLAUDE.md section 6: one manifest per business type, chosen by the
 // address): these three paths are the same on every address, and each address is given its own type's file from
-// public/types/<type>/ (vercel.json; next.config.ts while developing). The icon is a stand-in "F" until the owner's
-// logo file is in shared/ui/brand/ (pending-issues.md).
+// public/types/<type>/ (vercel.json; next.config.ts while developing). The icons are the type's own logo, made by
+// shared/ui/brand/make.py (ui-instructions.txt section 1).
 export const metadata: Metadata = {
   title: "Fasolya",
   manifest: "/manifest.webmanifest",

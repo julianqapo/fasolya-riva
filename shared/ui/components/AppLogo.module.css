@@ -1,0 +1,2 @@
+/* shared/ui/components/AppLogo.module.css — the logo fills its caller's box (which sets its size and corners). */
+.logo { display: block; inline-size: 100%; block-size: 100%; }

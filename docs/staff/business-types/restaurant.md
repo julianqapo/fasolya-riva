@@ -8,7 +8,8 @@ page and its menu of pages. A page joins the menu here when it is built; the pla
 - `business-types/nav.ts` builds the side menu from it for every page, marking the open one. While the design is
   reviewed, the Design and Motion previews are added at the end (a `shortcut:` comment; removed before launch).
 - Installed app: named "Fasolya Restaurant" (`appName`), the same name as its manifest. Its manifest and icons are in
-  `apps/staff/public/types/restaurant/`; the page always asks for `/manifest.webmanifest`, `/apple-touch-icon.png` and
+  `apps/staff/public/types/restaurant/`, made from the restaurant logo by `shared/ui/brand/make.py`
+  (docs/shared/ui/brand.md); the page always asks for `/manifest.webmanifest`, `/apple-touch-icon.png` and
   `/icon.svg`, and the address gives the type's own files (`apps/staff/vercel.json`: `<type>.fasolya.com` →
   `public/types/<type>/`; `next.config.ts` does the same for `<type>.localhost:3100` while developing). The login
   door `business.fasolya.com` has no folder, so nothing installs there. The login's title and line are the type words

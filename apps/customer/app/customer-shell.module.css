@@ -29,8 +29,7 @@
 .ctop { flex: none; height: 64px; display: flex; align-items: center; gap: 20px; padding: 0 28px; border-bottom: 0.5px solid var(--border-hairline); }
 .cshell[data-layout="tablet"] .ctop { height: 70px; }
 .cbrand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
-.cbrand i { font-style: normal; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--accent-primary); color: var(--on-accent-primary); font-size: 16px; font-weight: 800; }
+.cbrand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
 .ctabs { display: flex; gap: 4px; margin-inline: auto; background: var(--bg-canvas); border-radius: 99px; padding: 4px; }
 .ctabs a { font-size: 14px; font-weight: 600; padding: 7px 20px; border-radius: 99px; color: var(--text-secondary); text-decoration: none;
   display: flex; gap: 6px; align-items: center; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }

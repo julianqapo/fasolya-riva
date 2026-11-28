@@ -2,6 +2,7 @@
 // Props in, callbacks out; no data access.
 import { m } from "motion/react";
 import { Eye, EyeOff, MailCheck, TriangleAlert, Coins, ArrowLeftRight, Lock, RotateCcw, CircleCheck, ChevronDown } from "lucide-react";
+import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { Button } from "@fasolya/ui/components/Button";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -22,7 +23,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 export function Brand({ t, compact = false }: { t: T; compact?: boolean }) {
   return (
     <m.div layout className={`${styles.brand} ${compact ? styles.brandCompact : ""}`} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
-      <m.span layout className={styles.mark} aria-hidden>F</m.span>
+      <m.span layout className={styles.mark}><AppLogo /></m.span>
       <m.h1 layout className={styles.brandTitle}>{t("brand.title")}</m.h1>
       <Reveal show={!compact}><p className={styles.brandLine}>{t("brand.line")}</p></Reveal>
     </m.div>

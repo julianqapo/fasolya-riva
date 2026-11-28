@@ -5,6 +5,7 @@
 // line under the top bar ("Not now" hides it for 30 days; the menu item stays). Built once here, never per page or per app.
 import { useState } from "react";
 import { BellRing, Copy, Download, EllipsisVertical, Share, SquarePlus, type LucideIcon } from "lucide-react";
+import { AppLogo } from "./AppLogo.tsx";
 import { Button } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
@@ -16,9 +17,9 @@ import styles from "./InstallGuide.module.css";
 
 type Step = { icon?: LucideIcon; text: string };
 
-/** The app's icon: a stand-in "F" until the owner's logo file is in shared/ui/brand/ (ui-instructions.txt section 1). */
+/** The app's icon: the shared AppLogo, the same file the browser tab shows. */
 function AppIcon({ small = false }: { small?: boolean }) {
-  return <span className={small ? `${styles.appIcon} ${styles.small}` : styles.appIcon} aria-hidden>F</span>;
+  return <span className={small ? `${styles.appIcon} ${styles.small}` : styles.appIcon}><AppLogo /></span>;
 }
 
 /** The install window: the browser decides which of the cases it shows (install.ts). */
