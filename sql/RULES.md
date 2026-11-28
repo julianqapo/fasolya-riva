@@ -2886,7 +2886,8 @@ ERROR LAYERS RULE (closed decision):
   LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
   cancelled, REQUEST VALIDATION RULE), CUSTOMER_INACTIVE (a debt on an inactive or removed
   customer), CUSTOMER_HAS_DEBT (removing a customer who still owes), DEBT_ALREADY_PAID (cancel_transaction /
-  correct_transaction: cancelling or moving a debt part of which was already paid; cancel that payment first, 0130),
+  correct_transaction: cancelling or moving a debt part of which was already paid; cancel that payment first; 0130, and
+  on each bill by trg_reservation_transaction_overpay_debt, 0140: BILL DEBT RULE, PAID DEBT STAYS),
   CUSTOMER_REMOVED (the same two: a change to a removed customer's debt, 0130), ORDER_NOT_PENDING
   (approve_online_order_cloud: a line of the order is no longer waiting, or a gift wish has no
   gifter), NOT_FOUND (an
@@ -4777,6 +4778,16 @@ rows minus its 'debt_payment' and 'debt_write_off' rows, for that business_custo
     right, but bill 12 still showed "not paid back" and bill 7 showed a debt payment it never
     had. Now the payment on bill 7 is refused, and a payment on bill 12 can be at most 30,000.
     (Replaced: a payment was checked only against what the customer owed in total.)
+  - PAID DEBT STAYS (0140): the same check the other way. A debt that goes down (cancelled, moved to another customer by
+    correct_transaction, or given back by MONEY BACK) can never leave less owed on its bill than that customer already paid
+    or was forgiven on it: otherwise DEBT_ALREADY_PAID, "cancel that payment first". Held by the table's own trigger
+    (trg_reservation_transaction_overpay_debt), so every function that lowers a debt follows it.
+    Why: the payment says which bill it pays. Example: Ahmed (no app account, added by name) owes his own bill 101 (1,500);
+    Omar's dinner, bill 102 (1,500), is put on Ahmed's tab by mistake, and Ahmed pays 1,000 on bill 102. If the cashier then
+    moves bill 102's debt to Omar, Ahmed's 1,000 stays on a bill he no longer owes, and bill 101 keeps showing 1,500 owed:
+    paying it in full is refused, and paying his real 500 leaves bill 101 showing 1,000 unpaid forever. The customer's total
+    check (debt >= 0) caught it only when he owed nothing else. Now staff cancel the payment, move the debt, then record the
+    payment again on bill 101.
   - business_customer.debt holds that number. Only the trigger fn_business_customer_debt
     writes it: a 'debt' row adds to it, a 'debt_payment' or 'debt_write_off' row takes from
     it, a cancellation row undoes its original. Nobody edits it by hand; the nightly recount
@@ -4801,8 +4812,9 @@ Debt only on an active customer:
   A customer who still owes anything cannot be removed (is_deleted = true): CUSTOMER_HAS_DEBT.
   A debt never goes below 0 and a removed customer's debt never changes (the table rules on business_customer). A cancel or
   a move that would break them is refused with DEBT_ALREADY_PAID (part of the debt was paid: cancel that payment first)
-  or CUSTOMER_REMOVED (0130). Example: Ahmed's 1,500 tab was Omar's meal and Ahmed already paid 1,000 of it; moving it to
-  Omar is refused until the cashier cancels Ahmed's 1,000.
+  or CUSTOMER_REMOVED (0130). The same holds on each bill, even while the customer owes other bills (BILL DEBT RULE, PAID
+  DEBT STAYS, 0140). Example: Ahmed's 1,500 tab was Omar's meal and Ahmed already paid 1,000 of it; moving it to Omar is
+  refused until the cashier cancels Ahmed's 1,000.
   Why: a debt on a hidden customer is never collected. Example: the owner removes a duplicate
   "Ahmed (old)"; a cashier picks him at closing for a 25,000 debt, and nobody ever sees it.
 

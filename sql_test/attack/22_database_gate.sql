@@ -315,5 +315,22 @@ ALTER TABLE public.product ENABLE TRIGGER trg_product_menu_guard;
 SELECT atk.allowed(atk.owner(903), $$SELECT public.update_product(7100, 5000, '{"en":"","ar":"","syr":"","ku":""}', 'piece', true, true, true)$$,
   'T31 allowed: an old nameless product is removed with its name unchanged');
 
+-- E07 PAID DEBT STAYS (0140), straight into the table: a cancellation of a debt that was partly paid is refused by the
+-- table's own trigger, whatever writes it. A fresh takeaway bill of 903 (one dish, 15,000) goes on Ahmed's tab and he pays
+-- 500 of it; then its debt row is cancelled, or lowered, straight in the table.
+SELECT (atk.val(atk.owner(903), 'SELECT public.open_bill(gen_random_uuid(), NULL, ''takeaway'')') ->> 'id_reservation') AS e07bill \gset
+SELECT atk.allowed(atk.owner(903), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5001,"quantity":1}]'')', :e07bill), 'E07 setup: one dish');
+SELECT atk.allowed(atk.owner(903), format('SELECT public.close_bill(gen_random_uuid(), %s, ''debt'', NULL, NULL, NULL, 0, NULL, 0, false, 5000)', :e07bill),
+  'E07 setup: the bill on Ahmed''s tab');
+SELECT atk.allowed(atk.owner(903), format('SELECT public.record_debt_payment(gen_random_uuid(), 5000, %s, 500, 5000, ''cash'')', :e07bill), 'E07 setup: Ahmed pays 500');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount,
+    amount_in_base_currency, id_reversed_transaction) VALUES (903, %s, 5000, 1, 'debt', -15000, 0, %s)$$, :e07bill,
+    (SELECT id FROM public.reservation_transaction WHERE id_business = 903 AND id_reservation = :e07bill AND type = 'debt'))),
+  'DEBT_ALREADY_PAID', 'E07 a partly paid debt cancelled straight in the table: refused');
+SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount,
+    amount_in_base_currency, id_business_customer) VALUES (903, %s, 5000, 1, 'debt', -14600, 0, 5000)$$, :e07bill)),
+  'DEBT_ALREADY_PAID', 'E07 a negative debt row bigger than what is still owed on the bill: refused');
+-- (a negative debt row within what is still owed, MONEY BACK, is allowed: I17 in 07_orders_and_payments)
+
 SELECT * FROM finish();
 ROLLBACK;

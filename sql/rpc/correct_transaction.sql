@@ -16,7 +16,8 @@
 --            forgiven debt or cancellation, not already cancelled (INVALID_VALUE, ALREADY_CANCELLED); each change allowed
 --            for its type and something changes (INVALID_VALUE); an active customer for a debt (CUSTOMER_INACTIVE); the old
 --            customer's debt not below 0 because part of it was already paid (DEBT_ALREADY_PAID), and no change to a removed
---            customer's debt (CUSTOMER_REMOVED): the table rules refuse both, and the function names the reason (0130)
+--            customer's debt (CUSTOMER_REMOVED): the table rules refuse both, and the function names the reason (0130); a
+--            debt moved off a bill the old customer already paid part of (DEBT_ALREADY_PAID, by trigger, PAID DEBT STAYS, 0140)
 -- CALLED BY: bill history screen
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 

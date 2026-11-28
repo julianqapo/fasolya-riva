@@ -673,5 +673,34 @@ SELECT atk.refused(atk.owner(903), format('SELECT public.cancel_transaction(%s, 
   'CUSTOMER_REMOVED', 'I16 cancel a removed customer''s payment');
 SELECT is(atk.drift(), '', 'I16 every cache still matches its rows');
 
+-- I17 PAID DEBT STAYS (0140): Omar's dinner (bill 5001) was put on Ahmed's tab by mistake; Ahmed also owes his own bill
+-- 5000 and paid 1,000 on bill 5001. Moving bill 5001's debt to Omar is refused until the cashier cancels that payment:
+-- before 0140 the move was saved (Ahmed's total stayed above 0), his 1,000 stayed on a bill he no longer owed, and his own
+-- bill 5000 kept showing 1,500 owed. Business 902 (no join needed: Ahmed and Omar have no app account).
+SELECT atk.val(atk.owner(902), $$SELECT public.find_or_create_business_customer('Omar', NULL)$$) ->> 'id' AS omar2 \gset
+SELECT atk.allowed(atk.owner(902), 'SELECT public.close_bill(gen_random_uuid(), 5000, ''debt'', NULL, NULL, NULL, 0, NULL, 0, false, 5000)',
+  'I17 setup: Ahmed''s own bill 5000 on his tab');
+SELECT atk.allowed(atk.owner(902), 'SELECT public.close_bill(gen_random_uuid(), 5001, ''debt'', NULL, NULL, NULL, 0, NULL, 0, false, 5000)',
+  'I17 setup: Omar''s bill 5001 on Ahmed''s tab by mistake');
+SELECT atk.allowed(atk.owner(902), 'SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5001, 1000, 5000, ''cash'')', 'I17 setup: Ahmed pays 1,000 on bill 5001');
+SELECT id AS debt2 FROM public.reservation_transaction WHERE id_business = 902 AND id_reservation = 5001 AND type = 'debt' \gset
+SELECT id AS pay2 FROM public.reservation_transaction WHERE id_business = 902 AND id_reservation = 5001 AND type = 'debt_payment' \gset
+SELECT atk.refused(atk.owner(902), format('SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, %s, NULL, NULL, NULL, ''wrong customer'')',
+  :debt2, :omar2), 'DEBT_ALREADY_PAID', 'I17 moving a partly paid debt while Ahmed owes another bill: refused, nothing saved');
+-- the order the message asks for: cancel the payment, move the debt, record the payment again on Ahmed's own bill
+SELECT atk.allowed(atk.owner(902), format('SELECT public.cancel_transaction(%s, ''paid on the wrong bill'')', :pay2), 'I17 cancel Ahmed''s payment on bill 5001');
+SELECT atk.allowed(atk.owner(902), format('SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, %s, NULL, NULL, NULL, ''wrong customer'')',
+  :debt2, :omar2), 'I17 then the debt moves to Omar');
+SELECT atk.allowed(atk.owner(902), 'SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5000, 1000, 5000, ''cash'')', 'I17 Ahmed''s 1,000 recorded on his own bill');
+SELECT is(public.fn_bill_open_debt(902, 5000, 5000) || '/' || public.fn_bill_open_debt(902, 5001, 5000) || '/' || public.fn_bill_open_debt(902, 5001, :omar2)
+  || '/' || (SELECT debt FROM public.business_customer WHERE id_business = 902 AND id = 5000), '500/0/1500/500',
+  'I17 every bill adds up: Ahmed owes 500 on his own bill and nothing on Omar''s, Omar owes 1,500, Ahmed''s total 500');
+SELECT atk.allowed(atk.owner(902), 'SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5000, 500, 5000, ''cash'')', 'I17 Ahmed pays the rest in full');
+-- money back still lowers a partly paid debt by what is still owed on it (MONEY BACK step 1 stays within the bill)
+SELECT atk.allowed(atk.owner(902), format('SELECT public.record_debt_payment(gen_random_uuid(), %s, 5001, 600, 5000, ''cash'')', :omar2), 'I17 setup: Omar pays 600');
+SELECT atk.allowed(atk.owner(902), 'SELECT public.refund_bill(gen_random_uuid(), 5001, 1500, ''cash'', ''complaint'')', 'I17 a full refund on Omar''s partly paid bill');
+SELECT is(public.fn_bill_open_debt(902, 5001, :omar2), 0::bigint, 'I17 the refund took off only what Omar still owed, never below 0');
+SELECT is(atk.drift(), '', 'I17 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

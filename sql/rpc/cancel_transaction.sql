@@ -12,7 +12,8 @@
 -- CHECKS:    permission 'cancel_payment'; the row is in this business (NOT_FOUND), not itself a cancellation
 --            (ALREADY_A_REVERSAL), not already cancelled (ALREADY_CANCELLED), not a change row (CHANGE_LINKED); a customer's
 --            debt that would go below 0 because part of it was already paid (DEBT_ALREADY_PAID), or that would change on a
---            removed customer (CUSTOMER_REMOVED): the table rules refuse both, and the function names the reason (0130)
+--            removed customer (CUSTOMER_REMOVED): the table rules refuse both, and the function names the reason (0130); a
+--            debt that would leave less owed on its bill than was paid on it (DEBT_ALREADY_PAID, by trigger, PAID DEBT STAYS, 0140)
 -- CALLED BY: bill screen
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Not keyed: a second cancel finds the row cancelled.

@@ -525,7 +525,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_reservation_recompute_paid](triggers/fn_reservation_recompute_paid.sql) — Keeps reservation.paid = the bill's 'payment', 'refund', 'write_off' and 'debt' rows (base currency, cancellations included)
 - [fn_reservation_set_is_paid](triggers/fn_reservation_set_is_paid.sql) — The one writer of reservation.is_paid (PAID FLAG RULE): final_total − paid <= 0
 - [fn_reservation_transaction_fill_base](triggers/fn_reservation_transaction_fill_base.sql) — Sets a bill money row's rate (today's, fn_current_rate) and base amount, with the rounding caps for the payment that settles a bill and the debt payment that settles a bill's debt
-- [fn_reservation_transaction_overpay_debt](triggers/fn_reservation_transaction_overpay_debt.sql) — A debt payment or a forgiven debt can never be more than is still owed on its bill (BILL DEBT RULE)
+- [fn_reservation_transaction_overpay_debt](triggers/fn_reservation_transaction_overpay_debt.sql) — A debt payment or a forgiven debt can never be more than is still owed on its bill (BILL DEBT RULE); a debt that goes down never leaves less owed on its bill than was paid on it (PAID DEBT STAYS, 0140)
 - [fn_reservation_transaction_reverse](triggers/fn_reservation_transaction_reverse.sql) — A cancellation row of a bill money row copies everything from the original (type, bill, customer, currency, rate, method, change link, staff) and both amounts × −1 (REVERSAL RULE)
 - [fn_staff_admin_insert](triggers/fn_staff_admin_insert.sql) — An owner row (is_admin = true) can only be the first staff row of a business, the one registration creates (OWNER ROW RULE)
 - [fn_staff_admin_update](triggers/fn_staff_admin_update.sql) — is_admin never changes, and the owner's row is never suspended or removed (OWNER ROW RULE)
@@ -677,4 +677,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0135_list_month_ends](migrations/0135_list_month_ends.sql) — both: list_month_ends, the Reports month-end table sorted, counted and paged in the database (TABLE READ RULE)
 - [0136_list_currencies](migrations/0136_list_currencies.sql) — both: list_currencies, the Settings currency table sorted, counted and paged in the database (TABLE READ RULE)
 - [0137_list_printers](migrations/0137_list_printers.sql) — both: list_printers, the Printers table sorted, counted and paged in the database (TABLE READ RULE)
+- [0140_paid_debt_stays](migrations/0140_paid_debt_stays.sql) — both: a debt moved or cancelled after part of it was paid on its bill is refused (DEBT_ALREADY_PAID, PAID DEBT STAYS)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)
