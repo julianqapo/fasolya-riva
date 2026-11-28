@@ -4,7 +4,7 @@
      Here the pages are designed one by one and tried before they are built in apps/staff. Not part of the app.
      Floor, Bill, Kitchen and Inventory work and share one state (Send puts a ticket in the Kitchen, Pay frees the table);
      Online orders, Dashboard, Menu, Customers, Suppliers, Expenses, Staff, Change history, Reports, Settings, Log in and Design
-     are designed too (2026-11-27), with their windows; Printers too (2026-11-27). To add a page: one entry in PAGES. Open through a local server or as a file. -->
+     are designed too (2026-11-27), with their windows; Printers, Bookings and Corrections too (2026-11-27). To add a page: one entry in PAGES. Open through a local server or as a file. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -34,6 +34,8 @@ const P={grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3"
  chart:'<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
  home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+ calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+ undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/>',
  printer:'<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
  cog:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
  staff:'<circle cx="10" cy="7" r="4"/><path d="M10.3 15H7a4 4 0 0 0-4 4v2"/><circle cx="18" cy="18" r="3"/><path d="m21.7 21.7-1.5-1.5M15.8 15.8l-1.5-1.5"/>',
@@ -73,8 +75,8 @@ function seed(){
 
 // ---------- the pages: add a page = one entry here ----------
 // Each page gives: title, sub (one line), help {what, steps}, and render(v) -> {tools, body, detail, pbar, back}
-const NAV=[['Service',[['floor','grid','Floor'],['kitchen','chef','Kitchen'],['online','bag','Online orders']]],
- ['Business',[['dashboard','home','Dashboard'],['menu','fork','Menu'],['inventory','box','Inventory'],['suppliers','truck','Suppliers'],['customers','users','Customers'],
+const NAV=[['Service',[['floor','grid','Floor'],['kitchen','chef','Kitchen'],['online','bag','Online orders'],['bookings','calendar','Bookings']]],
+ ['Business',[['dashboard','home','Dashboard'],['menu','fork','Menu'],['inventory','box','Inventory'],['suppliers','truck','Suppliers'],['customers','users','Customers'],['corrections','undo','Corrections'],
   ['expenses','wallet','Expenses'],['reports','chart','Reports'],['logs','list','Change history'],['staff','staff','Staff'],['printers','printer','Printers'],['settings','cog','Settings']]],
  ['App',[['login','help','Log in'],['design','grid','Design']]]];
 const ALL=NAV.flatMap(([,l])=>l);
@@ -142,6 +144,17 @@ const D={
  months:[['Nov 2026',3842000,312000,66000,212000],['Oct 2026',3510500,245000,48500,198000],['Sep 2026',3102000,190000,52000,176500],['Aug 2026',2875000,220500,31000,150000]],
  currencies:[['IQD','د.ع',0,null,1,1],['USD','$',2,1310,0,1],['EUR','€',2,1420,0,0]],
  // printers: name, how it is connected, the sections it prints (menu_printer), whether the shop computer finds it now
+ // bookings: day (0 today, 1 tomorrow, 2 later), time, name, phone, people, table, status, deposit paid, note (booking + its deposit bill)
+ bookings:[[0,'19:30','Shilan Rasul','0750 214 8890',4,6,'arrived',0,''],[0,'21:00','Aram Kareem','0770 118 4402',6,7,'pending',20000,'Birthday, a cake at 22:00'],
+  [0,'21:30','Noor Jalal',null,2,15,'pending',0,'Terrace'],[0,'13:00','Hevi Omar','0751 330 1177',3,4,'no_show',0,''],
+  [1,'20:00','Dara Ahmed','0750 662 0019',8,null,'pending',50000,'Company dinner, choose a table on the day'],[1,'14:00','Lana Sabah','0770 901 2233',2,10,'cancelled',0,'Called to cancel'],
+  [2,'Sat 19:00','Rebaz Ali','0751 404 5566',5,3,'pending',0,'']],
+ // closed bills for corrections: number, closed, where, lines [qty, dish, each], money rows [what, how, amount]
+ closed:[[5120,'Today 13:58','Table 7',[[2,'Mixed grill',15000],[1,'Fattoush',5000],[3,'Lemon mint',3000]],[['Payment','Cash',50000],['Change','Cash',-6000]]],
+  [5118,'Today 13:20','Takeaway',[[1,'Shawarma plate',9000],[2,'Ayran',1500]],[['Payment','Card',12000]]],
+  [5115,'Today 12:41','Table 2',[[2,'Chicken tikka',12000],[2,'Rice & beans',3000]],[['Payment','Cash',20000],['Debt','Ahmed Ali',10000]]],
+  [5109,'Yesterday 21:05','Table 9',[[4,'Mixed grill',15000],[4,'Turkish coffee',2000]],[['Payment','Transfer',68000]]],
+  [5101,'Yesterday 19:40','Table 12',[[1,'Kunafa',5500],[2,'Baklava',4000]],[['Payment','Cash',13500]]]],
  printers:[['Kitchen printer','network',[0,2],1],['Bar printer','network',[3],1],['Cashier printer','usb',[],1],['Old grill printer','network',[0],0]]
 };
 const OT={delivery:['Delivery','truck'],on_site:['At a table','grid'],takeaway:['Takeaway','bag']};
@@ -174,6 +187,14 @@ const WINS={
  cash:()=>fwin('wallet','Cash in or out','Cash drawer',seg(['Cash in','Cash out','Tips paid'],0,'x')+fpad('Amount',f(0))+fi('Note','Change for the day',1),'Save'),
  staff:()=>fwin('staff','New person','Staff',fp(fi('Username','ali',1),fi('Password','At least 8 characters',1))+fnote('Then switch on what they may do.'),'Add person'),
  'staff-edit':()=>fwin('staff','Edit '+sel(D.staff)[0],'Staff',fp(fi('Username',sel(D.staff)[0]),fi('New password','Leave empty to keep it',1)),'Save'),
+ 'bk-new':()=>fwin('calendar','New booking','Bookings',fp(fi('Day','Today'),fi('Time','21:00'))+fp(fi('Name','Aram Kareem',1),fi('Phone','0770 …',1))+`<div class="sub">People</div>`+seg(['1','2','3','4','5','6','7','8+'],3,'x')+`<div class="sub">Table (or choose it on the day)</div><div class="chips" style="padding:0;border:0;background:none;flex-wrap:wrap;overflow:visible">${[2,4,8,10,13,16].map((t,i)=>`<span class="chip ${i?'':'on'}">Table ${t}</span>`).join('')}</div>`+fi('Note','Birthday',1),'Book it'),
+ 'bk-edit':()=>fwin('calendar','Edit booking','Bookings',fp(fi('Day','Today'),fi('Time','21:00'))+fp(fi('Name','Aram Kareem'),fi('Phone','0770 118 4402'))+`<div class="sub">People</div>`+seg(['1','2','3','4','5','6','7','8+'],5,'x')+fi('Note','Birthday, a cake at 22:00'),'Save'),
+ 'bk-deposit':()=>fwin('wallet','Deposit','Bookings',seg(['Cash','Card','Transfer'],0,'x')+fpad('Deposit',f(20000))+fnote('It goes on their bill and comes off what they pay.'),'Take deposit'),
+ 'bk-arrived':()=>fwin('grid','They arrived','Bookings',`<div class="sub">Seat them at</div><div class="chips" style="padding:0;border:0;background:none;flex-wrap:wrap;overflow:visible">${[7,2,8,13,16].map((t,i)=>`<span class="chip ${i?'':'on'}">Table ${t}</span>`).join('')}</div>`+fnote('The booked table first; another if it is taken. The deposit moves onto their bill.'),'Seat them'),
+ 'bk-cancel':()=>fwin('minus','Cancel booking','Bookings',seg(['Cancelled','No-show'],0,'x')+fi('Note','Called to cancel',1)+fwarn('A deposit is first given back or kept as a fee, on its bill.'),'Cancel booking',1),
+ 'money-back':()=>fwin('wallet','Money back — Bill #'+sel(D.closed)[0],'Corrections',`<div class="sub">Given back by</div>`+seg(['Cash','Card','Transfer'],0,'x')+fpad('Give back',f(0))+fi('Why','Cold food, complaint',1)+fnote('The bill stays; its discount grows by what goes back.'),'Give it back'),
+ 'items-back':()=>fwin('undo','Items back — Bill #'+sel(D.closed)[0],'Corrections',sel(D.closed)[3].map(([q,n],j)=>`<div class="row">${n}<span class="sub" style="margin-inline-start:auto">of ${q}</span><span class="mseg"><span>−</span><span class="on">${j?0:1}</span><span>+</span></span></div>`).join('')+`<div class="row">Can be sold again<span class="sw on" style="margin-inline-start:auto"></span></div><div class="sub">Money given back by</div>`+seg(['Cash','Card','Transfer'],0,'x')+fi('Why','Wrong dish',1),'Take back'),
+ 'fix-pay':()=>fwin('wallet','Fix a payment — Bill #'+sel(D.closed)[0],'Corrections',fnote('Cash 50,000 IQD, saved at 13:58')+`<div class="sub">Paid by</div>`+seg(['Cash','Card','Transfer'],1,'x')+fpad('Amount',f(50000))+fi('Why','Paid by card, not cash',1)+fnote('The old row is cancelled and a right one saved; the drawer follows.'),'Fix it'),
  'printer-forget':()=>fwin('minus','Forget '+sel(D.printers)[0],'Printers',fwarn('It stops printing its sections. If the shop computer finds it again, it is listed with no sections.'),'Forget it',1),
  'staff-remove':()=>fwin('minus','Remove '+sel(D.staff)[0],'Staff',fwarn('They can no longer log in. What they did stays in the history.'),'Remove',1),
  cur:()=>fwin('wallet','New currency','Settings',fp(fi('Code','EUR',1),fi('Symbol','€',1))+fi('Decimals','2',1),'Add currency'),
@@ -373,6 +394,38 @@ const PAGES={
      ${card('chart','Sales',f(642500),[['Bills',18],['Discounts',f(12500)]])}${card('wallet','Cash on hand',f(845500),[['Of which tips',f(62000)],['USD','$120.00']])}
      ${card('truck','You owe suppliers',f(369500),[['Suppliers',3]])}${card('users','Customers owe you',f(66000),[['Customers',3]])}</div>
      <div style="min-height:0">${v==='iphone'?'':'<div class="sec" style="padding-inline:4px">At each month\'s end</div>'}${table('reports',cols,rows,v,{main:'m',sub:['o'],end:'c',newest:1})}</div></div>`};
+  }},
+ bookings:{title:'Bookings',sub:'Who is coming, and when',help:{what:'Tables booked for later, and the deposits paid on them.',steps:['Tap a booking to see it.','Arrived seats them; the deposit moves onto their bill.','A booking with a deposit is cancelled only after the deposit is settled.']},
+  render(v){
+   const day=filt('bookings'),L=D.bookings.filter(b=>b[0]===day).map((b,i)=>[b,i]);   // i: the row's place in this day's list
+   const ST={pending:['Waiting','b-o'],arrived:['Arrived','b-g'],cancelled:['Cancelled','b-r'],no_show:['No-show','b-r']};
+   const cols=[['w','Time'],['n','Name'],['p','People',1],['t','Table'],['st','',0,false]];
+   const rows=L.map(([[d,w,n,ph,p,t,st,dep],i])=>({i,cls:st==='pending'||st==='arrived'?'':'faded',v:{w,n,p,t},c:{w:`<b style="font-weight:600">${w}</b>`,
+     n:`${n}${ph?`<div class="sub">${ph}</div>`:''}`,p,t:t?'Table '+t:'<span class="sub">Not chosen</span>',
+     st:`<span class="badge ${ST[st][1]}">${ST[st][0]}</span>${dep?` <span class="badge b-p">Deposit</span>`:''}`}}));
+   const cur=L.length?L[Math.min(U.sel.bookings??0,L.length-1)][0]:null;
+   const detail=cur?(([d,w,n,ph,p,t,st,dep,no])=>`<div class="head"><div class="sub">${['Today','Tomorrow','Later'][d]} ${w} · ${ST[st][0]}</div><b>${n}</b></div>
+     <div class="lines">${kv([['People',p],['Table',t?'Table '+t:'Chosen when they arrive'],['Phone',ph||'—'],['Deposit',dep?f(dep):'None']])}${no?`<div class="row"><span class="sub">${no}</span></div>`:''}</div>
+     ${st==='pending'?`<div class="acts"><button class="btn btn-d" data-a="fw:bk-cancel">Cancel</button><button class="btn btn-s" data-a="fw:bk-edit">Edit</button>${dep?'':'<button class="btn btn-s" data-a="fw:bk-deposit">Deposit</button>'}<button class="btn btn-p" data-a="fw:bk-arrived">Arrived</button></div>`:''}`)(cur)
+     :empty('calendar','No bookings','Tap + Booking to add one.');
+   return {tools:seg(['Today','Tomorrow','Later'],day,'fl')+`<button class="btn btn-p" data-a="fw:bk-new">+ Booking</button>`,
+    body:L.length?table('bookings',cols,rows,v,{main:'n',sub:['w','t','st'],end:'p'}):empty('calendar','No bookings this day','Tap + Booking to add one.'),
+    legend:`<span>${loaded(L.length)} bookings · ${L.filter(([b])=>b[6]==='pending').reduce((a,[b])=>a+b[4],0)} people still to come</span>`,dtitle:cur?cur[2]:'Booking',detail};
+  }},
+ corrections:{title:'Corrections',sub:'Fix a bill that is already closed',help:{what:'Closed bills, and the ways to fix one.',steps:['Find the bill by its number, or tap it.','Money back for a complaint; Items back when dishes or goods come back.','Tap a payment saved wrong to fix it.']},
+  render(v){
+   const cols=[['b','Bill'],['w','Closed'],['wh','Where'],['tt','Total',1]];
+   const tot=x=>x[3].reduce((a,[q,,e])=>a+q*e,0);
+   const rows=D.closed.map((x,i)=>({i,v:{b:x[0],w:-i,wh:x[2],tt:tot(x)},c:{b:`<b style="font-weight:600">#${x[0]}</b>`,w:x[1],wh:x[2],tt:f(tot(x))}}));
+   const [b,w,wh,ln,mo]=sel(D.closed);
+   return {tools:seg(['Today','7 days','30 days'],filt('corrections'),'fl')+`<span class="chip">⌕ Bill number</span>`,
+    body:table('corrections',cols,rows,v,{main:'b',sub:['wh','w'],end:'tt',newest:1}),
+    legend:`<span>${loaded(D.closed.length)} closed bills</span>`,dtitle:'Bill #'+b,
+    detail:`<div class="head"><div class="sub">${wh} · closed ${w}</div><b>Bill #${b}</b></div>
+     <div class="lines"><div class="sec">Items</div>${ln.map(([q,n,e])=>`<div class="row"><span class="grow">${q} × ${n}</span><span class="amt">${f(q*e)}</span></div>`).join('')}
+     <div class="row"><b class="grow">Total</b><b class="amt">${f(ln.reduce((a,[q,,e])=>a+q*e,0))}</b></div>
+     <div class="sec">Money</div>${mo.map(([k,h,a])=>`<div class="row" ${k==='Change'?'':'data-a="fw:fix-pay"'}>${k}<span class="sub">${h}</span><span class="amt" style="margin-inline-start:auto">${a<0?'−':''}${f(Math.abs(a))}</span><span class="sub" ${k==='Change'?'style="visibility:hidden"':''}>${ic('next','flip')}</span></div>`).join('')}</div>
+     <div class="acts"><button class="btn btn-s" data-a="fw:items-back">Items back</button><button class="btn btn-p" data-a="fw:money-back">Money back</button></div>`};
   }},
  printers:{title:'Printers',sub:'Which printer prints which section',help:{what:'The printers the shop computer found, and the sections each one prints.',steps:['Tap a printer to see its sections.','Switch a section on or off; it works at once.','A section with no printer prints nowhere.']},
   render(v){

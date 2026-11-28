@@ -80,7 +80,9 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 
 .page{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg-grouped)}
 .tb{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:.5px solid var(--sep);background:var(--toolbar);backdrop-filter:blur(20px)}
-.ipad .tb{height:62px}
+/* the iPad's top bar wraps its tools onto a second row when the title and the tools do not fit side by side, so the
+   tools never run under the detail column and nothing is cut (STRICT SCREEN RULES 14) */
+.ipad .tb{height:auto;min-height:62px;flex-wrap:wrap;row-gap:6px;padding-block:8px}.tb{min-width:0}
 .tb .t{font:700 15px var(--f);white-space:nowrap}.ipad .tb .t{font-size:19px}
 .tb .s{font:12px var(--f);color:var(--label2);white-space:nowrap}.ipad .tb .s{font-size:13px}
 .tb .tools{margin-inline-start:auto;display:flex;gap:10px;align-items:center}
