@@ -1,6 +1,7 @@
-// apps/staff/app/(shared)/suppliers/suppliers.logic.ts — the Suppliers page's state and actions: the suppliers (those
-// owed money first) and a search, the picked supplier's invoices, the picked invoice with the stock received on it and
-// the money paid, and the windows (ADD AND CHANGE IN A WINDOW): add or change a supplier, a new invoice, receive stock,
+// apps/staff/app/(shared)/suppliers/suppliers.logic.ts — the Suppliers page's state and actions: the suppliers as a table
+// loaded 50 at a time and sorted by the column tapped (the database does it: list_suppliers, TABLE READ RULE), the chosen
+// supplier's invoices (the first supplier until one is tapped), the invoice opened in its window with the stock received
+// on it and the money paid, and the windows (ADD AND CHANGE IN A WINDOW): add or change a supplier, a new invoice, receive stock,
 // pay / refund / write off, cancel a money row, the invoice's discount. Data only through useServices(); every add and
 // payment carries a request key, so "Try again" never saves it twice. No JSX.
 "use client";
@@ -9,10 +10,10 @@ import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { PaymentMethod } from "@fasolya/services/bills";
 import { invoiceLeft, type Invoice, type InvoiceDetail, type InvoiceMoney, type InvoiceMoneyType, type StockProduct, type Supplier,
-  type SuppliersData } from "@fasolya/services/suppliers";
+  type SupplierPage, type SupplierSort, type SuppliersData } from "@fasolya/services/suppliers";
+import type { Sort } from "@fasolya/ui/components/Table";
 import { pickText } from "@fasolya/services/text";
 import { amountText, parseAmount } from "@fasolya/ui/i18n";
-import { useStored } from "@fasolya/ui/stored";
 import { useToast } from "@fasolya/ui/components/Toast";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -23,7 +24,6 @@ const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "RATE_MISSING", "PRODUCT_IS_PREPARE
   "PRODUCT_REQUIRED", "PERCENT_INVALID", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-export type Filter = "all" | "due";
 type Win =
   | { kind: "supplier"; supplier: Supplier | null } | { kind: "invoice" } | { kind: "receive" } | { kind: "pay" }
   | { kind: "money"; money: InvoiceMoney } | { kind: "discount" };
@@ -37,10 +37,14 @@ const quantityOf = (text: string) => {
 export function useSuppliers(t: T, language: string) {
   const { db } = useServices();
   const toast = useToast();
-  const [data, setData] = useState<SuppliersData | null>(null);
+  const [data, setData] = useState<Pick<SuppliersData, "base" | "currencies"> | null>(null);
+  // the table: the pages loaded so far, as the database sorted them
+  const [page, setPage] = useState<SupplierPage | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sort, setSort] = useState<Sort>({ by: "name", descending: false });   // its arrow from the first load
+  const asked = useRef(0);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
-  const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<number | null>(null);
   const [invoices, setInvoices] = useState<Invoice[] | null>(null);
   const [pickedInvoice, setPickedInvoice] = useState<number | null>(null);
@@ -59,18 +63,41 @@ export function useSuppliers(t: T, language: string) {
   const [pay, setPay] = useState<{ type: InvoiceMoneyType; method: PaymentMethod; idCurrency: number; amount: string; note: string }>(
     { type: "payment", method: "cash", idCurrency: 0, amount: "", note: "" });
   const [discount, setDiscountForm] = useState<{ type: "amount" | "percent"; value: string }>({ type: "percent", value: "" });
-  const [, setInvoicesPart] = useStored("fasolya:panel:suppliers/invoices", "open");
-  const [, setDetailPart] = useStored("fasolya:panel:suppliers/invoice", "open");
   // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= crypto.randomUUID());
 
+  useEffect(() => { void withTimeout(db.suppliers.currencies()).then(setData, () => undefined); }, [db]);
+  const ask = useCallback((offset: number) => withTimeout(db.suppliers.page({ search: "", sort: sort.by as SupplierSort,
+    descending: sort.descending, offset })), [db, sort]);
+  // the first 50, or (quiet, after a change) as many as the screen had; the rows stay until the new ones come
   const load = useCallback(async (quiet = false) => {
-    if (!quiet) { setLoadError(null); setData(null); }
-    try { setData(await withTimeout(db.suppliers.load())); setLoadError(null); }
-    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
-  }, [db]);
-  useEffect(() => { void load(); }, [load]);
+    const n = ++asked.current;
+    if (!quiet) { setLoadError(null); setMoreError(null); }
+    try {
+      let p = await ask(0);
+      const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
+      while (p.rows.length < Math.min(want, p.total)) {
+        const next = await ask(p.rows.length);
+        if (next.rows.length === 0) break;
+        p = { ...next, rows: [...p.rows, ...next.rows] };
+      }
+      if (n === asked.current) { setPage(p); setLoadError(null); }
+    } catch (e) { if (n === asked.current && !quiet) { setPage(null); setLoadError(errorKey(errorCode(e))); } }
+  }, [ask, page?.rows.length]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new sort starts again from the top
+  useEffect(() => { void load(); }, [ask]);
+  const more = useCallback(async () => {
+    if (!page || loadingMore || page.rows.length >= page.total) return;
+    const n = asked.current;
+    setLoadingMore(true); setMoreError(null);
+    try {
+      const next = await ask(page.rows.length);
+      if (n !== asked.current) return;
+      setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows.filter((r) => !p.rows.some((x) => x.id === r.id))] });
+    } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
+    finally { setLoadingMore(false); }
+  }, [page, loadingMore, ask]);
 
   const loadInvoices = useCallback(async (id: number) => {
     setInvoices(null); setPartError(null);
@@ -80,10 +107,10 @@ export function useSuppliers(t: T, language: string) {
     setDetail(null); setPartError(null);
     try { setDetail(await withTimeout(db.suppliers.invoice(id))); } catch (e) { setPartError(errorKey(errorCode(e))); }
   }, [db]);
-  const pick = useCallback((id: number) => {
-    setPicked(id); setPickedInvoice(null); setDetail(null); setInvoicesPart("open"); void loadInvoices(id);
-  }, [loadInvoices, setInvoicesPart]);
-  const pickInvoice = useCallback((id: number) => { setPickedInvoice(id); setDetailPart("open"); void loadDetail(id); }, [loadDetail, setDetailPart]);
+  const pick = useCallback((id: number | null) => { setPicked(id); setPickedInvoice(null); setDetail(null); }, []);
+  // an invoice opens in its window (ADD AND CHANGE IN A WINDOW); closing it leaves the supplier as it was
+  const pickInvoice = useCallback((id: number) => { setPickedInvoice(id); void loadDetail(id); }, [loadDetail]);
+  const closeInvoice = useCallback(() => { setPickedInvoice(null); setDetail(null); }, []);
   // the phone shows one level at a time (suppliers, invoices, the invoice): Back goes up one
   const back = useCallback(() => {
     if (pickedInvoice !== null) { setPickedInvoice(null); setDetail(null); } else setPicked(null);
@@ -94,12 +121,10 @@ export function useSuppliers(t: T, language: string) {
     if (pickedInvoice !== null) await loadDetail(pickedInvoice);
   }, [load, loadInvoices, loadDetail, picked, pickedInvoice]);
 
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (data?.suppliers ?? []).filter((x) => (filter === "all" || x.due > 0) && (!q || x.name.toLowerCase().includes(q)));
-  }, [data, filter, search]);
-  const counts = useMemo(() => ({ all: data?.suppliers.length ?? 0, due: data?.suppliers.filter((x) => x.due > 0).length ?? 0 }), [data]);
-  const current = data?.suppliers.find((x) => x.id === picked) ?? null;
+  const shown = useMemo(() => page?.rows ?? [], [page]);
+  // the detail column: the supplier tapped, else the first one (a large screen and a tablet); its invoices follow it
+  const current = shown.find((x) => x.id === picked) ?? shown[0] ?? null;
+  useEffect(() => { if (current) void loadInvoices(current.id); else setInvoices(null); }, [current?.id, loadInvoices]);   // eslint-disable-line react-hooks/exhaustive-deps
   const inv = detail?.invoice ?? null;
   const left = inv ? invoiceLeft(inv) : 0;
 
@@ -202,9 +227,10 @@ export function useSuppliers(t: T, language: string) {
     [inv, run, db, t]);
 
   return {
-    loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null, currencies: data?.currencies ?? [],
-    shown, counts, filter, setFilter, search, setSearch, picked, pick, current, back,
-    invoices, pickedInvoice, pickInvoice, detail, inv, left, partError, retryPart: () => void refresh(),
+    loading: page === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null, currencies: data?.currencies ?? [],
+    shown, picked, pick, current, back, sort, setSort, due: page?.due ?? null, moneySeen: page?.moneySeen ?? false,
+    paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
+    invoices, pickedInvoice, pickInvoice, closeInvoice, detail, inv, left, partError, retryPart: () => void refresh(),
     win, origin, open, close, busy, problem,
     supplierForm, setSupplierForm: <K extends keyof typeof supplierForm>(k: K, v: (typeof supplierForm)[K]) => { setSupplierForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveSupplier, idCurrency, setIdCurrency, saveInvoice,

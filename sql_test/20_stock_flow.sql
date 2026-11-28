@@ -117,6 +117,21 @@ SELECT test.eq((public.list_customers('owe', '', 'name', false, 0) ->> 'total'):
 SELECT test.eq((public.list_customers('all', '07500000012', 'name', false, 0) ->> 'total')::bigint, 1::bigint, 'the search finds a phone');
 SELECT test.eq((public.list_customers('all', 'Guest 1', 'name', false, 0) ->> 'total')::bigint, 10::bigint, 'the search finds part of a name');
 SELECT test.expect_error($$SELECT public.list_customers('all', '', 'colour', false, 0)$$, 'INVALID_VALUE');
+-- list_suppliers: the Suppliers table, sorted, counted and paged by the database (TABLE READ RULE, 0132); 55 more suppliers
+SELECT count(public.create_supplier(gen_random_uuid(), 'Farm ' || lpad(i::text, 2, '0'), 'farm' || i || '@example.test')) FROM generate_series(1, 55) i;
+SELECT public.list_suppliers('', 'name', false, 0) AS ls2 \gset
+SELECT test.eq((:'ls2'::jsonb ->> 'total')::bigint, (SELECT count(*) FROM public.supplier WHERE id_business = 1 AND NOT is_deleted), 'list_suppliers counts every supplier');
+SELECT test.eq(jsonb_array_length(:'ls2'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50 suppliers');
+SELECT test.eq((SELECT count(DISTINCT r ->> 'id') FROM (SELECT jsonb_array_elements(public.list_suppliers('', 'due', true, 0) -> 'rows') r
+  UNION ALL SELECT jsonb_array_elements(public.list_suppliers('', 'due', true, 50) -> 'rows')) t), (:'ls2'::jsonb ->> 'total')::bigint,
+  'the two pages hold every supplier once, even where what is owed ties');
+SELECT test.eq((SELECT (r ->> 'due')::bigint FROM jsonb_array_elements(public.list_suppliers('', 'due', true, 0) -> 'rows') r LIMIT 1),
+  (SELECT max(d) FROM (SELECT sum(total_due_base) d FROM public.business_supplier_summary WHERE id_business = 1 GROUP BY id_supplier) t)::bigint,
+  'sorted by what is owed, largest first');
+SELECT test.eq((SELECT (r ->> 'invoices')::bigint FROM jsonb_array_elements(:'ls2'::jsonb -> 'rows') r WHERE (r ->> 'id')::bigint = 1000),
+  (SELECT count(*) FROM public.invoice WHERE id_business = 1 AND id_supplier = 1000), 'a row counts the supplier''s invoices');
+SELECT test.eq((public.list_suppliers('farm1', 'name', false, 0) ->> 'total')::bigint, 11::bigint, 'the search finds part of an email');
+SELECT test.expect_error($$SELECT public.list_suppliers('', 'colour', false, 0)$$, 'INVALID_VALUE');
 RESET ROLE;
 -- Adam's waiter has no stock permission
 SELECT test.login(2, 1000);

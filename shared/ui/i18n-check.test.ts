@@ -24,3 +24,20 @@ for (const folder of folders) {
     }
   });
 }
+
+// Every word a page asks for by its literal key exists in that page's words or the shared ones, or as a business-type key
+// (t("place") finds place.restaurant: CLAUDE.md, Business types). Why: the languages are checked against each other, but a
+// key removed from all four (or never added) passed every check and showed on screen as its raw name.
+test("every literal t(\"…\") key of a page exists", () => {
+  const shared = new Set(Object.keys(JSON.parse(readFileSync("shared/ui/i18n/en.json", "utf8"))));
+  for (const file of globSync("apps/*/app/**/i18n/en.json")) {
+    const page = dirname(dirname(file));
+    const keys = new Set([...Object.keys(JSON.parse(readFileSync(file, "utf8"))), ...shared]);
+    const typed = (k: string) => [...keys].some((x) => x.startsWith(`${k}.`) && ["restaurant", "hotel", "clinic", "retailer"].includes(x.slice(k.length + 1)));
+    for (const src of globSync(`${page}/*.{ts,tsx}`)) {
+      for (const m of readFileSync(src, "utf8").matchAll(/\bt\(\s*"([^"]+)"/g)) {
+        assert.ok(keys.has(m[1]) || typed(m[1]), `${src}: t("${m[1]}") has no word in ${file} or the shared words`);
+      }
+    }
+  }
+});

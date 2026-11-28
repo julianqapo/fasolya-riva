@@ -32,9 +32,36 @@ export type StockProduct = { id: number; name: LocalText; unit: Unit };
 
 export type SuppliersData = { base: Currency; currencies: Currency[]; suppliers: Supplier[] };
 
+/** The Suppliers table's choices (list_suppliers, TABLE READ RULE). */
+export type SupplierSort = "name" | "email" | "invoices" | "due";
+export type SupplierQuery = { search: string; sort: SupplierSort; descending: boolean; offset: number };
+/** One row of the table: the supplier, and how many invoices it has (null without a money permission). */
+export type SupplierRow = Supplier & { invoices: number | null };
+/** One page: up to 50 suppliers, how many match, what is owed to all of them (null without a money permission). */
+export type SupplierPage = { rows: SupplierRow[]; total: number; due: number | null; moneySeen: boolean };
+
+/** The page list_suppliers answers, from every supplier (with its invoices count): for the pretend service and its tests. */
+export function supplierPage(all: SupplierRow[], q: SupplierQuery): SupplierPage {
+  const needle = q.search.trim().toLowerCase();
+  const shown = all.filter((s) => !needle || s.name.toLowerCase().includes(needle) || (s.email ?? "").toLowerCase().includes(needle));
+  const key = (s: SupplierRow): string | number | null => ({ name: s.name, email: s.email || null, invoices: s.invoices, due: s.due })[q.sort];
+  const sorted = [...shown].sort((a, b) => {
+    const ka = key(a), kb = key(b);
+    if (ka === null || kb === null) return ka === kb ? a.id - b.id : ka === null ? 1 : -1;
+    const c = typeof ka === "number" ? ka - (kb as number) : String(ka).localeCompare(String(kb));
+    return c !== 0 ? (q.descending ? -c : c) : a.id - b.id;
+  });
+  return { rows: sorted.slice(q.offset, q.offset + 50), total: shown.length, due: shown.reduce((n, s) => n + s.due, 0), moneySeen: true };
+}
+
 export interface SuppliersDb {
   /** The suppliers still in use (removed ones left out), those owed money first, and the currencies. */
   load(): Promise<SuppliersData>;
+  /** The base currency and the currencies in use, without the suppliers: the Suppliers page's windows. */
+  currencies(): Promise<Pick<SuppliersData, "base" | "currencies">>;
+  /** One page of the Suppliers table, sorted, searched and counted by the database (list_suppliers, TABLE READ RULE).
+   *  Errors: NO_PERMISSION (sort by invoices or what is owed without a money permission), INVALID_VALUE. */
+  page(q: SupplierQuery): Promise<SupplierPage>;
   /** Errors: INVALID_VALUE (a name is 1 to 200 characters), NO_PERMISSION. */
   addSupplier(requestKey: string, name: string, email: string | null): Promise<number>;
   /** Errors: NOT_FOUND, INVALID_VALUE. */

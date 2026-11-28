@@ -290,6 +290,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_stock](rpc/list_stock.sql) — the Inventory table: stock products sorted, filtered, counted and paged by the database, 50 a page, with cost each and value only for those read_costs answers (TABLE READ RULE)
 - [list_menu_products](rpc/list_menu_products.sql) — the Menu table: products in a section or all, sorted, searched, counted and paged by the database, 50 a page, with the kitchen cost only for those allowed (TABLE READ RULE)
 - [list_customers](rpc/list_customers.sql) — the Customers table: customers (all, owing, switched off) sorted, searched, counted and paged by the database, 50 a page, for those the customer list's read policy lets in (TABLE READ RULE)
+- [list_suppliers](rpc/list_suppliers.sql) — the Suppliers table: suppliers sorted, searched, counted and paged by the database, 50 a page, what is owed and the invoices only for the money permissions (TABLE READ RULE)
 - [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
 - [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
@@ -665,4 +666,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0128_local_server_functions_own_rights](migrations/0128_local_server_functions_own_rights.sql) — both: the four functions the shop PC's role calls run with their own rights; the nightly job runs as the database owner only
 - [0130_debt_refusal_codes](migrations/0130_debt_refusal_codes.sql) — both: cancel_transaction and correct_transaction refuse a partly paid or removed customer's debt with DEBT_ALREADY_PAID / CUSTOMER_REMOVED
 - [0131_list_customers](migrations/0131_list_customers.sql) — both: list_customers, the Customers table sorted, counted and paged in the database (TABLE READ RULE)
+- [0132_list_suppliers](migrations/0132_list_suppliers.sql) — both: list_suppliers, the Suppliers table sorted, counted and paged in the database (TABLE READ RULE)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

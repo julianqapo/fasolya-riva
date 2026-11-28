@@ -2,7 +2,9 @@
 
 What it is for: what the Suppliers page needs from the database, as one interface (`SuppliersDb`).
 
-- Reads: batch totals only through read_costs('batch', ids) (COST READ RULE: the cost columns are not readable from the
+- Reads: `page` (the Suppliers table: list_suppliers, 50 a page, sorted, searched and counted by the database, TABLE
+  READ RULE; Invoices and You owe only for the money permissions; `supplierPage` gives the same pages for the pretend
+  service and its tests) and `currencies` (the base currency and the ones in use, for the windows). Batch totals only through read_costs('batch', ids) (COST READ RULE: the cost columns are not readable from the
   table; a login without the right sees none, and the invoice still shows). The suppliers with what is due to each (business_supplier_summary, summed in the base currency), a supplier's
   invoices, one invoice with its discount, batches (product_finish on the invoice) and money rows (reversals marked),
   and the products kept in stock.

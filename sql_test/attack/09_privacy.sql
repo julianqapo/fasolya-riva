@@ -255,6 +255,23 @@ SELECT is((atk.val(atk.owner(901), $$SELECT public.list_customers('all', '', 'na
 SELECT atk.refused(atk.owner(901), format('SELECT public.list_customers(%s)', a), 'INVALID_VALUE', 'N17 list_customers(' || a || ')')
   FROM unnest(ARRAY[$$'some', '', 'name', false, 0$$, $$NULL, '', 'name', false, 0$$, $$'all', '', 'colour', false, 0$$, $$'all', '', NULL, false, 0$$,
     $$'all', '', 'name', NULL, 0$$, $$'all', '', 'name', false, -1$$, $$'all', '', 'name', false, 100001$$, $$'all', repeat('x', 101), 'name', false, 0$$]) a;
+-- N18 list_suppliers (TABLE READ RULE, 0132): every staff member lists the suppliers, but only the money permissions see or sort
+-- by what is owed and the invoices (FINANCE READ RULE): the waiter 5001 has none (5002 was given receive_stock in N14), 5003 every one
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.list_suppliers(%L, %L, %s, 0)', '', s, 'true'), 'NO_PERMISSION',
+  'N18 the waiter sorts the suppliers by ' || s) FROM unnest(ARRAY['due', 'invoices']) s;
+SELECT is(atk.val(atk.staff(901, 5001), $$SELECT public.list_suppliers('', 'name', false, 0)$$) ->> 'money_seen', 'false', 'N18 allowed: the waiter lists the suppliers, without money');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_suppliers('', 'name', false, 0)$$) -> 'rows') r
+  WHERE r ->> 'due' IS NOT NULL OR r ->> 'invoices' IS NOT NULL), 0::bigint, 'N18 ... and no row carries what is owed or the invoices');
+SELECT is(atk.val(atk.staff(901, 5001), $$SELECT public.list_suppliers('', 'name', false, 0)$$) ->> 'due', NULL, 'N18 ... nor the footer');
+SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.list_suppliers('', 'due', true, 0)$$) ->> 'due')::bigint,
+  (SELECT COALESCE(sum(total_due_base), 0) FROM public.business_supplier_summary WHERE id_business = 901)::bigint, 'N18 allowed: a money permission sees what 901 owes, 901''s only');
+SELECT is((atk.val(atk.owner(901), $$SELECT public.list_suppliers('', 'name', false, 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.supplier WHERE id_business = 901 AND NOT is_deleted), 'N18 901 counts only its own suppliers');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_suppliers('', 'name', false, 0)$$, 'STAFF_INACTIVE', 'N18 a suspended login lists the suppliers');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_suppliers('', 'name', false, 0)$$, 'NO_PERMISSION', 'N18 a customer lists the suppliers');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_suppliers(%s)', a), 'INVALID_VALUE', 'N18 list_suppliers(' || a || ')')
+  FROM unnest(ARRAY[$$'', 'colour', false, 0$$, $$'', NULL, false, 0$$, $$'', 'name', NULL, 0$$, $$'', 'name', false, -1$$,
+    $$'', 'name', false, 100001$$, $$repeat('x', 101), 'name', false, 0$$]) a;
 -- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
 -- a money permission, so a new cost column cannot be left open to every staff member
 SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c

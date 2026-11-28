@@ -50,6 +50,18 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
           .sort((a, b) => Number(b.due > 0) - Number(a.due > 0)),
       };
     },
+    async currencies() {
+      const cur = await currencies();
+      return { base: cur.find((c) => c.isBase) ?? cur[0], currencies: cur };
+    },
+    // the Suppliers table: one page sorted, searched and counted by the database (list_suppliers, TABLE READ RULE)
+    async page(q) {
+      const r = await call<{ rows: { id: number; name: string; email: string | null; is_active: boolean; invoices: number | null; due: number | string | null }[];
+        total: number; due: number | string | null; money_seen: boolean }>("list_suppliers",
+        { p_search: q.search, p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });
+      return { total: r.total, due: r.due === null ? null : Number(r.due), moneySeen: r.money_seen,
+        rows: r.rows.map((x) => ({ id: x.id, name: x.name, email: x.email, isActive: x.is_active, invoices: x.invoices, due: x.due === null ? 0 : Number(x.due) })) };
+    },
     async addSupplier(requestKey, name, email) {
       return (await call<{ id: number }>("create_supplier", { p_request_key: requestKey, p_name: name, p_email: email })).id;
     },

@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/suppliers/suppliers.help.ts — the help of the Suppliers page and of every button on it
 // (CLAUDE.md section 7, ONLY WHAT MATTERS). Cancelling money and removing a supplier carry a warning.
-import { panelHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const suppliersHelp: PageHelp = {
   page: "suppliers",
@@ -9,7 +9,6 @@ export const suppliersHelp: PageHelp = {
   steps: ["help.step.1", "help.step.2", "help.step.3"],
   notes: ["help.note.1", "help.note.2"],
   buttons: [
-    { id: "suppliers-filter", title: "filter.label", summary: "help.filter.summary", steps: ["help.filter.step.1"] },
     { id: "supplier", title: "help.supplier.title", summary: "help.supplier.summary", steps: ["help.supplier.step.1"] },
     { id: "supplier-add", title: "add_supplier", summary: "help.add.summary", steps: ["help.add.step.1"] },
     { id: "supplier-edit", title: "edit", summary: "help.edit.summary", steps: ["help.edit.step.1"] },
@@ -36,7 +35,7 @@ export const suppliersHelp: PageHelp = {
     { id: "discount-remove", title: "remove", summary: "help.discount_remove.summary", steps: ["help.discount_remove.step.1"] },
     { id: "back", title: "back", summary: "help.back.summary", steps: ["help.back.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    panelHelp,
+    tableHelp,
     sidebarHelp,
     signOutHelp,
   ],

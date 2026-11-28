@@ -4,6 +4,7 @@
 // (NEGATIVE_VALUE), a method exactly when money moves (INVALID_VALUE), never paid above the invoice (OVERPAY) nor
 // refunded below 0 (REFUND_TOO_BIG), a cancelled row only once (ALREADY_CANCELLED), and a request key makes a
 // repeated add or payment count once. Dollars count in dinars at the pretend rate.
+import { supplierPage } from "../suppliers.ts";
 import { DbError } from "../errors.ts";
 import type { Currency, Discount, PaymentMethod } from "../bills.ts";
 import type { StockProduct, Supplier, SuppliersDb, InvoiceMoneyType } from "../suppliers.ts";
@@ -67,6 +68,9 @@ export function mockSuppliers({ delayMs = 300, now = () => Date.now() }: { delay
   const nameOk = (n: string) => n.trim().length >= 1 && n.trim().length <= 200;
 
   return {
+    currencies: () => wait(() => ({ base: IQD, currencies: CUR })),
+    page: (q) => wait(() => supplierPage(people.filter((p) => !p.removed).map(({ removed: _r, ...p }) => ({ ...p, due: due(p.id),
+      invoices: invoices.filter((i) => i.idSupplier === p.id).length })), q)),
     load: () => wait(() => ({ base: IQD, currencies: CUR,
       suppliers: people.filter((p) => !p.removed).map(({ removed: _r, ...p }) => ({ ...p, due: due(p.id) }))
         .sort((a, b) => Number(b.due > 0) - Number(a.due > 0) || a.name.localeCompare(b.name)) })),

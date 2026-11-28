@@ -12,11 +12,16 @@ paid on it, and what is still owed. Every business type uses it.
   record_invoice_payment, cancel_invoice_transaction, set_discount, remove_discount.
 
 ## What staff see and do
-- **Header band:** All and Owed money as tiles with their counts.
-- **Suppliers:** a search; each with their email and what is owed to them (base currency), those owed first.
-- **Invoices** of the picked supplier: Edit the supplier, what is owed in all, each invoice with its date, total and
-  what is left; **New invoice**.
-- **Invoice:** total, paid and left; the stock received (how many, unit, expiry, the paper's total); the discount; the
+As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
+- **The top bar:** + Supplier at its end, beside the `?`.
+- **The table (large screen):** the shared Table (STRICT SCREEN RULES 18): Supplier, Email, Invoices, You owe; tapping
+  a heading sorts every supplier by it, with its arrow; 50 at a time; "4 of 4 suppliers · You owe: X" under it. The
+  database sorts, searches, counts and pages them (list_suppliers, TABLE READ RULE). Every staff member sees the names
+  and emails; Invoices, You owe and the total show, and sort, only for the money permissions (FINANCE READ RULE).
+- **The chosen supplier (the detail column, the first until one is tapped):** the email, the name and what you owe them;
+  their invoices, newest first, each with its date, Paid or what it still owes, and its total: a tap opens the invoice
+  in its window; **Edit** and **New invoice**.
+- **The invoice (its window):** total, paid and left; the stock received (how many, unit, expiry, the paper's total); the discount; the
   money rows (a cancelled one stays, struck through); **Discount**, **Pay**, **Receive stock**.
 - **Windows** (ADD AND CHANGE IN A WINDOW): a supplier (name, email, active, remove); a new invoice (its currency: today's
   rate is kept for it; the Receive stock window opens right after); receive stock (the products kept in stock to pick
@@ -26,11 +31,10 @@ paid on it, and what is still owed. Every business type uses it.
 - Every add and payment carries a request key; a double tap or "Try again" saves it once.
 
 ## Each device
-- Large screen: suppliers, invoices and the invoice side by side (2 : 2 : 3); each scrolls inside itself and folds to
-  a strip.
-- Tablet: the suppliers over their invoices beside the invoice (1 : 1).
-- Phone: one level at a time with the whole screen (suppliers → invoices → invoice), Back in the title bar, each level
-  sliding in; the product to receive is a dropdown so the sheet fits. Every window measured at 390×844 with no scroll.
+- Large screen: the table beside a 340px detail column, each scrolling inside itself; an invoice in a wide window.
+- Tablet: the same, touch-sized, the suppliers as one rounded list with its sort and "50 of 80" above it.
+- Phone: + Supplier under the large title and the list; a tap slides the supplier in as its own screen with Back; an
+  invoice and every other window as a sheet. Every window measured at 390×844 with no scroll.
 
 ## Answers
 INVALID_VALUE, NOT_FOUND, RATE_MISSING, PRODUCT_IS_PREPARED, NEGATIVE_VALUE, OVERPAY, REFUND_TOO_BIG, INSUFFICIENT_FUNDS,
