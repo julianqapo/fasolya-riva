@@ -312,6 +312,15 @@ SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_month_ends('month'
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_month_ends('month', true, 0)$$, 'NO_PERMISSION', 'N21 a customer reads the month-ends');
 SELECT atk.refused(atk.owner(901), format('SELECT public.list_month_ends(%s)', a), 'INVALID_VALUE', 'N21 list_month_ends(' || a || ')')
   FROM unnest(ARRAY[$$'colour', true, 0$$, $$NULL, true, 0$$, $$'month', NULL, 0$$, $$'month', true, -1$$, $$'month', true, 100001$$]) a;
+-- N22 list_currencies (TABLE READ RULE, 0136): every staff member reads the business's own currencies and rates
+SELECT is((atk.val(atk.staff(901, 5001), $$SELECT public.list_currencies('code', false, 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.currency WHERE id_business = 901), 'N22 allowed: the waiter reads 901''s currencies, and only 901''s');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_currencies('code', false, 0)$$) -> 'rows') r
+  WHERE NOT EXISTS (SELECT 1 FROM public.currency c WHERE c.id_business = 901 AND c.id = (r ->> 'id')::bigint)), 0::bigint, 'N22 ... never another business''s');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_currencies('code', false, 0)$$, 'STAFF_INACTIVE', 'N22 a suspended login reads the currencies');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_currencies('code', false, 0)$$, 'NO_PERMISSION', 'N22 a customer reads the currencies');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_currencies(%s)', a), 'INVALID_VALUE', 'N22 list_currencies(' || a || ')')
+  FROM unnest(ARRAY[$$'colour', true, 0$$, $$NULL, true, 0$$, $$'code', NULL, 0$$, $$'code', true, -1$$, $$'code', true, 100001$$]) a;
 -- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
 -- a money permission, so a new cost column cannot be left open to every staff member
 SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c

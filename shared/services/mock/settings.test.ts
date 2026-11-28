@@ -29,3 +29,11 @@ test("a rate is typed the way it is read, either way round; closing needs a fres
   assert.equal(await code(d.setRate(2, 0, "base_per_unit")), "INVALID_VALUE");
   assert.equal(await code(d.closeBusiness()), "REAUTH_NEEDED");
 });
+
+test("the currency table: sorted by the column asked, no rate last", async () => {
+  const d = mockSettings({ delayMs: 0 });
+  const byCode = await d.page({ sort: "code", descending: false, offset: 0 });
+  assert.equal(byCode.total, 2);
+  assert.deepEqual(byCode.rows.map((c) => c.code), ["IQD", "USD"]);
+  assert.deepEqual((await d.page({ sort: "rate", descending: true, offset: 0 })).rows.map((c) => c.code), ["USD", "IQD"]);
+});

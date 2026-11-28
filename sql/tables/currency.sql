@@ -48,7 +48,7 @@
 --   trg_currency_base_only_at_signup   BEFORE INSERT WHEN is_base → triggers/fn_currency_base_only_at_signup.sql
 --   trg_currency_guard_delete          BEFORE DELETE → triggers/fn_currency_guard_delete.sql
 -- FUNCTIONS:     rpc/register_business.sql, rpc/add_currency.sql, rpc/update_currency.sql,
---                rpc/delete_currency.sql (owner only); fn_current_rate and every fill_base trigger read it.
+--                rpc/delete_currency.sql (owner only); fn_current_rate, every fill_base trigger and rpc/list_currencies.sql read it.
 -- RULES:
 --   UNIQUE (id_business) WHERE is_base: at most one base. Exactly one, because register_business
 --     saves it and it can never be deleted or stop being the base (the triggers above).

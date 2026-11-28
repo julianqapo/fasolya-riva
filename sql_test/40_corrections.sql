@@ -78,6 +78,14 @@ SELECT test.eq((public.list_logs('30_days', :owner, 'who', false, 0) ->> 'total'
     (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1)) - interval '29 days') AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1)),
   'one person: only their changes');
 SELECT test.expect_error($$SELECT public.list_logs('year', NULL, 'when', true, 0)$$, 'INVALID_VALUE');
+-- list_currencies: the Settings currency table, sorted, counted and paged by the database (TABLE READ RULE, 0136)
+SELECT test.eq((public.list_currencies('code', false, 0) ->> 'total')::bigint, (SELECT count(*) FROM public.currency WHERE id_business = 1), 'list_currencies counts every currency');
+SELECT test.eq((SELECT bool_and((r ->> 'rate') IS NULL) FROM jsonb_array_elements(public.list_currencies('code', false, 0) -> 'rows') r WHERE (r ->> 'is_base')::boolean),
+  true, 'the base has no rate');
+SELECT test.eq((SELECT (r ->> 'rate')::numeric FROM jsonb_array_elements(public.list_currencies('code', false, 0) -> 'rows') r WHERE (r ->> 'id')::bigint = 1001),
+  (SELECT rate FROM public.exchange_rate WHERE id_business = 1 AND id_currency_from = 1001), 'another currency carries its rate to the base');
+SELECT test.eq((public.list_currencies('rate', true, 0) -> 'rows' -> -1 ->> 'is_base')::boolean, true, 'sorted by rate, the base (no rate) last');
+SELECT test.expect_error($$SELECT public.list_currencies('colour', false, 0)$$, 'INVALID_VALUE');
 
 -- a booking with a 10,000 deposit: it cannot be cancelled while the deposit bill is open
 SELECT (public.create_booking(gen_random_uuid(), NULL, now() + interval '2 days', 2, 'Sara', NULL) ->> 'id')::bigint AS bk \gset

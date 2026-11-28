@@ -1,5 +1,5 @@
 // shared/services/supabase/settings.ts — the Settings service on the cloud: reads the currencies and their rates (their
-// read policies limit them to the login's business) and changes them only through the database functions.
+// read policies limit them to the login's business; the table through list_currencies, sorted and paged by the database) and changes them only through the database functions.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SettingsDb } from "../settings.ts";
 import { caller } from "./rpc.ts";
@@ -15,6 +15,12 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
       ]);
       return cur.map((c) => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base, isActive: c.is_active,
         rate: c.is_base ? null : ((r) => (r ? Number(r.rate) : null))(rates.find((r) => r.id_currency_from === c.id)) }));
+    },
+    async page(q) {
+      const r = await call<{ rows: { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean; is_active: boolean;
+        rate: number | string | null }[]; total: number }>("list_currencies", { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });
+      return { total: r.total, rows: r.rows.map((c) => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base,
+        isActive: c.is_active, rate: c.rate === null ? null : Number(c.rate) })) };
     },
     async addCurrency(code, symbol, decimals) {
       await call("add_currency", { p_code: code.trim().toUpperCase(), p_symbol: symbol.trim(), p_decimal_places: decimals });

@@ -20,7 +20,7 @@ Built:
 - [Floor](staff/(restaurant)/floor/README.md) (Wants bill, Reserved, Move) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
 - [Staff](staff/(shared)/staff/README.md) — the team beside the chosen person; Can log in and each permission a switch saved at once
-- [Settings](staff/(shared)/settings/README.md) — currencies and rates, closing the business (windows)
+- [Settings](staff/(shared)/settings/README.md) — the currencies as a sorted table beside the one picked, rates, closing the business (windows)
 - [Change history](staff/(shared)/logs/README.md) — who changed what and when, as a sorted table 50 at a time; by period and person; each change field by field
 - [Reports](staff/(shared)/reports/README.md) — four cards (sales of a period, cash, what you owe and are owed) over the month-end table (reads only)
 - [Expenses](staff/(shared)/expenses/README.md) — the expenses as a sorted table, 50 at a time, beside the cash drawer and tips; every change in a window

@@ -1,28 +1,65 @@
-/* apps/staff/app/(shared)/settings/settings.module.css — the Settings page's own layout. Tokens only, logical sides only. */
-.split { flex: 1; min-height: 0; gap: 0; }
-.split > :first-child { --col: 3; }
-.split > :last-child { --col: 2; }
-.col { min-height: 0; display: flex; flex-direction: column; gap: 0; }
-.stack { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.list { display: grid; gap: 2px; align-content: start; }
-.card { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 0;
-  background: var(--bg-canvas); transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-@media (hover: hover) { .card:hover { box-shadow: var(--elev-1); } }
-.off { opacity: 0.6; }
-.code { flex: none; width: 64px; height: 64px; border-radius: 32px; display: grid; place-items: center; background: var(--accent-primary-tint);
-  color: var(--accent-primary-text); font-size: 17px; font-weight: 800; letter-spacing: 0.02em; }
-.text { flex: 1; min-width: 160px; display: grid; gap: 4px; }
-.name { font-weight: 700; }
-.meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 14px; color: var(--text-secondary); }
-.buttons { display: flex; gap: 8px; }
-.hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
-.warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text);
-  font-size: 14px; }
+/* apps/staff/app/(shared)/settings/settings.module.css — the Settings page's own layout, as designed in
+   parked/apple-design/studio.html. Tokens only, logical sides only. */
+/* the page: the table (and closing the business at its foot) beside the currency picked */
+.page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 100%; }
+.touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
+.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
+.tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 14px 14px; background: var(--bg-canvas); }
+.phoneArea { padding: 8px 16px 10px; }
+.legend { flex: none; display: flex; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface);
+  font-size: 12px; color: var(--text-secondary); }
+.small { min-height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+/* the table's cells (the table itself is the shared Table) */
+.cellName { font-weight: 600; }
+.subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
+.r { text-align: end; }
+.faded { opacity: 0.55; }
+.badgeOn, .badgeOff { flex: none; display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badgeOn { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+.badgeOff { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
+/* the list on the tablet and the phone */
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 2px 8px; }
+.listCount { font-size: 12px; color: var(--text-secondary); }
+.inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.insetRow { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--border-hairline);
+  background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.insetRow:last-child { border-bottom: 0; }
+.insetRow:active { transform: scale(0.99); }
+.insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.insetRow.sel { background: var(--accent-primary-tint); }
+.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.chev { display: grid; color: var(--text-muted); }
+/* closing the business: set apart at the foot, in red */
+.danger { flex: none; padding: 14px; background: var(--bg-canvas); border-top: 1px solid var(--border-hairline); }
+.dangerRow { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.dangerTitle { color: var(--danger-text); }
+/* the phone: one level at a time, sliding in */
+.level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.level > .detail { border: 0; flex: 1; }
+/* the currency picked: the detail column */
+.detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-inline-start: 1px solid var(--border-hairline); }
+.head { flex: none; display: grid; padding: 14px 16px 10px; border-bottom: 1px solid var(--border-hairline); }
+.headSub { font-size: 12px; color: var(--text-secondary); text-align: start; }
+.headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; text-align: start; }
+.back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 6px; padding: 4px 6px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
+.back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 2px 12px 2px 16px;
+  border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
+.key { color: var(--text-secondary); }
+.switchRow { flex: 1; min-width: 0; }
+.switchRow > :first-child { flex: 1; }
+.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
 .empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
-.actions { width: 100%; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; align-items: center; }
-.form { display: grid; gap: clamp(10px, 1.4dvh, 14px); }
-.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+/* the windows */
+.form { container-type: inline-size; display: grid; gap: clamp(10px, 1.4dvh, 14px); }
+.pair { display: grid; gap: 10px; }
+@container (min-width: 380px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-highlight-tint);
+  color: var(--accent-highlight-text); font-size: 14px; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
-/* a button inside a list stays as wide as its words, at the reading end (STRICT SCREEN RULES 17) */
-.endButton { justify-self: end; }

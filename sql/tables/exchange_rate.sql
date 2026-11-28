@@ -34,7 +34,7 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_exchange_rate_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_exchange_rate_history  AFTER INSERT OR UPDATE → triggers/fn_exchange_rate_history.sql
--- FUNCTIONS:     rpc/set_exchange_rate.sql (writes, FOR UPDATE), rpc/fn_current_rate.sql (reads FOR SHARE)
+-- FUNCTIONS:     rpc/set_exchange_rate.sql (writes, FOR UPDATE), rpc/fn_current_rate.sql (reads FOR SHARE), rpc/list_currencies.sql (reads)
 -- RULES:
 --   CHECK rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).

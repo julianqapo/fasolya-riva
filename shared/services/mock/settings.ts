@@ -3,7 +3,7 @@
 // twice (INVALID_VALUE); the base never deleted (BASE_CURRENCY_DELETE) nor turned off (INVALID_VALUE); a currency money
 // uses never deleted (CURRENCY_IN_USE) nor its code changed (CURRENCY_LOCKED); closing needs a fresh email login.
 import { DbError } from "../errors.ts";
-import type { SettingsCurrency, SettingsDb } from "../settings.ts";
+import { currencyPage, type SettingsCurrency, type SettingsDb } from "../settings.ts";
 
 export function mockSettings({ delayMs = 300 }: { delayMs?: number } = {}): SettingsDb {
   const cur: (SettingsCurrency & { used: boolean })[] = [
@@ -17,6 +17,7 @@ export function mockSettings({ delayMs = 300 }: { delayMs?: number } = {}): Sett
   const find = (id: number) => { const c = cur.find((x) => x.id === id); if (!c) throw new DbError("NOT_FOUND"); return c; };
   return {
     currencies: () => wait(() => cur.map(({ used: _u, ...c }) => ({ ...c }))),
+    page: (q) => wait(() => currencyPage(cur.map(({ used: _u, ...c }) => ({ ...c })), q)),
     addCurrency: (code, symbol, decimals) => wait(() => {
       if (!valid(code, symbol, decimals) || cur.some((c) => c.code === code.trim().toUpperCase())) throw new DbError("INVALID_VALUE");
       cur.push({ id: Math.max(...cur.map((c) => c.id)) + 1, code: code.trim().toUpperCase(), symbol: symbol.trim(), decimals, isBase: false, isActive: true,
