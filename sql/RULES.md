@@ -2850,7 +2850,8 @@ ERROR LAYERS RULE (closed decision):
   LOGIN_AGAIN (an owner's login whose email is no longer business.email; also a POS token from before the last
   password or username change, suspension or removal, or without a 12-hour lifetime, STAFF TOKEN RULE), CHANGE_NOT_PENDING (confirm_email_change on
   a request that expired or was replaced), both OWNER EMAIL CHANGE RULE, SERVER_NOT_PENDING (approve_local_server or
-  reject_local_server with no PC waiting, or for a PC a newer request replaced, SERVER APPROVAL RULE), REAUTH_NEEDED (closing the business, pairing a
+  reject_local_server with no PC waiting, or for a PC a newer request replaced, SERVER APPROVAL RULE), SWITCH_BUSY
+  (switch_step('finish_to_cloud') or go_back_to_cloud while another business held a synced table: try again, 0142), REAUTH_NEEDED (closing the business, pairing a
   server, switching modes or changing the email without the owner's email login made in the last 10 minutes, with an
   email code, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
   STAFF PASSWORD RULE),
@@ -3846,20 +3847,28 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    c. If a table still differs (e.g. the cloud has extra rows the local server does not have, or a ledger collision): do NOT switch. Unlock (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), write SYNC_CHECKSUM_MISMATCH with severity 'critical' and the table names to system_error_log, and leave switch_requested_to in place until someone has looked.
    While comparing and repairing, the worker keeps updating lockdown_last_progress_at, so the 5-minute "no progress" timeout (step 5) does not fire during a long comparison.
    Why: from the moment of the switch the cloud copy is the real database and the local copy is never used again. If the cloud had drifted during the year (an old bug, a manual fix on one side, a row pushed wrongly once), e.g. a 50,000 IQD payment missing on the cloud, the switch would make that error permanent with no way to recover the correct row. Checking under the lock is the only moment both sides are guaranteed to be still.
-   Only when every table matches, move every cloud id sequence past this business's highest id. The cloud sequence is shared by all businesses, so it only ever moves forward:
-     For each table, in its own short transaction:
+   Only when every table matches, move every cloud id sequence past this business's highest id. The cloud sequence is shared by all businesses, so it only ever moves forward.
+   It is done by the cloud itself, in switch_step('finish_to_cloud') (fn_move_cloud_counters, 0142), in the same transaction that
+   makes the cloud the writer, before it commits. For each synced table (the ones with a mirror guard), in name order:
        LOCK TABLE <table> IN EXCLUSIVE MODE;   -- other businesses' saves on this table wait a few milliseconds
-       v_max := (SELECT COALESCE(MAX(id), 0) FROM <table> WHERE id_business = <this business>);
+       v_max := (SELECT MAX(id) FROM <table> WHERE id_business = <this business>);
        IF v_max > (SELECT last_value FROM <that sequence>) THEN
          PERFORM setval(pg_get_serial_sequence('<table>', 'id'), v_max);
        END IF;
-       COMMIT;
-   Without this, the cloud can give a new row an id this business already used locally.
+   A table another business holds for more than half a second (lock_timeout 500 ms, below deadlock_timeout) fails the step
+   with SWITCH_BUSY and nothing changes; the local server simply calls the step again. So a save of another business is
+   never cancelled by a deadlock, and the business never becomes the cloud's without its counters moved.
+   Without this, the cloud can give a new row an id this business already used locally. Example: Riva's shop PC reached
+   order line 50,000 while the shared cloud counter was at 20,000; after the switch back her waiter's next line got 20,001,
+   which she already had, and every save failed until the counter passed 50,000.
    Why the lock and the "only if greater": the sequence is shared by all businesses. Reading
    it and then setting it is two steps; if another business saved a row in between, setval
    could move the sequence BACK below that row, and that business's next save would get an
    id it already used and fail once. With the table locked nobody can save to it during the
    two steps, and the sequence only ever moves forward.
+   Why in the step's own transaction and not one short transaction per table: the step is one call from the local server,
+   and a call is one transaction; the locks are held for the few milliseconds the step takes. (Replaced 2026-11-27: "each
+   table in its own short transaction", which no function did, so nothing moved the counters at all.)
    No staff account is created on the cloud: staff always log in through the server, in both modes (LOCAL LOGIN
    RULE), so the switch changes nothing about how they log in.
    (Replaced 2026-11-22, owner's decision: a cloud function created one Supabase Auth account per staff member,
@@ -3880,7 +3889,7 @@ SWITCH FROM CLOUD TO HYBRID (the other direction):
 4. Reconnect. Apps read sync_type = 'hybrid' and connect to the local server.
 GO BACK TO CLOUD (closed decision): while the switch is still in progress (cloud business_sync.switch_requested_to = 'hybrid'), for example the download fails (no internet, broken install) or looks stuck, the owner may press "Go back to cloud" on the cloud. The button exists only in that state; once the local server has finished step 3, going back is the normal SYNC BARRIER.
   1. The screen first warns: "Orders taken on the local server since the switch started will be lost and must be entered again here."
-  2. On the cloud, in one transaction: take the business lock, then UPDATE business_sync SET switch_requested_to = NULL, id_local_server = NULL WHERE id_business = this business AND switch_requested_to = 'hybrid' (0 rows: the switch already finished, refused); then Business.sync_type = 'cloud'. The cloud is the source of truth from that commit; its data wins, and the local server's data is never synced.
+  2. On the cloud, in one transaction: take the business lock, then UPDATE business_sync SET switch_requested_to = NULL, id_local_server = NULL WHERE id_business = this business AND switch_requested_to = 'hybrid' (0 rows: the switch already finished, refused); then every cloud id counter is moved past this business's highest id (fn_move_cloud_counters, 0142, as in SYNC BARRIER step 4: rows the new local server already pushed keep their ids); then Business.sync_type = 'cloud'. The cloud is the source of truth from that commit; its data wins, and the local server's data is never synced.
   3. The local server may keep running until its next call to the cloud. That call is refused with SERVER_REPLACED (id_local_server no longer matches), so it stops taking orders for good (ONE ACTIVE SERVER RULE, step 3) and opens the UNSENT CHANGES screen.
   4. Staff enter those changes by hand on the cloud, using that screen.
   Why: one line used to say "set the cloud back to 'cloud'", which made the cloud a full writer again without telling the local server, which might already be open. Two servers then took orders at the same time. Example: the local server opens at 07:20 and loses internet before telling the cloud; at 07:40 the owner goes back to cloud. Table 5's bill is saved on the local server as bill 413 and a delivery on the cloud also as bill 413: when the internet returns, sync stops on the id collision and each side has sales the other never sees. Now the cloud alone wins, the local server switches itself off at its first contact, and table 5's bill is shown to staff to enter on the cloud.

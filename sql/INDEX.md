@@ -436,8 +436,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC; it waits for the owner (SERVER APPROVAL RULE)
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
-- [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress
-- [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch; the finish approves waiting orders already on a bill (0078)
+- [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
+- [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch; the finish approves waiting orders already on a bill (0078); the finish first moves the cloud id counters past the business's ids (0142)
+- [fn_move_cloud_counters](rpc/fn_move_cloud_counters.sql) — (cloud) moves every synced table's shared id counter past one business's highest id, each table locked for a moment, before the cloud writes for it again (SYNC BARRIER step 4a, GO BACK TO CLOUD)
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
 - [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days and keeps the highest deleted id (SYNC POSITION RULE)
@@ -682,4 +683,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0138_list_bookings](migrations/0138_list_bookings.sql) — both: list_bookings, the Bookings table sorted, counted and paged in the database (TABLE READ RULE)
 - [0139_list_closed_bills](migrations/0139_list_closed_bills.sql) — both: list_closed_bills, the Corrections table sorted, counted and paged in the database (TABLE READ RULE)
 - [0140_paid_debt_stays](migrations/0140_paid_debt_stays.sql) — both: a debt moved or cancelled after part of it was paid on its bill is refused (DEBT_ALREADY_PAID, PAID DEBT STAYS)
+- [0142_move_cloud_counters](migrations/0142_move_cloud_counters.sql) — cloud: fn_move_cloud_counters; switch_step('finish_to_cloud') and go_back_to_cloud move the shared id counters past the business's ids first
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

@@ -201,5 +201,15 @@ race "a section removed while a product is inserted into it, both straight in th
   "SELECT NOT EXISTS (SELECT 1 FROM public.menu m JOIN public.product p ON p.id_business = m.id_business AND p.id_menu = m.id
       WHERE m.id_business = 901 AND m.id = $S19B AND m.is_deleted AND NOT p.is_deleted)"
 
+# 21. Riva switches back to the cloud (0142: her shared id counters move, each table locked for a moment) while the shop
+#     903 opens a bill at the same second: the shop waits that moment and saves, Riva's switch finishes, no deadlock
+"${P[@]}" -c "UPDATE public.business SET sync_type = 'hybrid' WHERE id = 901" >/dev/null
+"${P[@]}" -c "SELECT atk.val(atk.owner_email(901, '0', 'otp'), \$\$SELECT public.request_mode_switch('cloud')\$\$)" >/dev/null
+race "another business saves while a switch moves the shared counters: it waits a moment and saves" \
+  "$R(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), 'SELECT public.switch_step(''finish_to_cloud'')')" \
+  "$R(atk.staff(903, 5003), 'SELECT public.open_bill(gen_random_uuid(), NULL, ''takeaway'')')" \
+  "SELECT (SELECT sync_type = 'cloud' FROM public.business WHERE id = 901)
+      AND (SELECT count(*) = 1 FROM public.reservation WHERE id_business = 903 AND order_type = 'takeaway' AND NOT is_discharged)"
+
 echo "Concurrency: $n races, $fail failed."
 [[ $fail -eq 0 ]]
