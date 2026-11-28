@@ -7,6 +7,7 @@
 // Until its help has been opened once on this device, the "?" gently pulses (ui-instructions.txt section 6).
 // It sits in the top bar, which stays put when the page changes (only the page's content slides), so the "?" never rides
 // along with a page animation. (Replaced 2026-11-27: fixed in the screen's corner, drawn on the body through a portal.)
+import { useViewOnly } from "../view-only.ts";
 import { useRef, useState } from "react";
 import { m } from "motion/react";
 import { CircleHelp, ChevronRight, ChevronLeft, ChevronDown, TriangleAlert } from "lucide-react";
@@ -28,6 +29,7 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
   const [showButtons, setShowButtons] = useState(false);
   const [entry, setEntry] = useState<{ e: HelpEntry; from: DOMRect } | null>(null);
   const Next = rtl ? ChevronLeft : ChevronRight;   // points the reading direction
+  const viewOnly = useViewOnly();   // a view-only screen says, in its help too, where changes are made
 
   return (
     <>
@@ -40,6 +42,7 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
       <Modal open={open} onClose={() => setOpen(false)} title={t(help.title)} icon={CircleHelp} context={t("help.context")}
         closeLabel={t("close")} origin={ref.current?.getBoundingClientRect()}>
         <p className={styles.purpose}>{t(help.purpose)}</p>
+        {viewOnly && <p className={styles.viewOnly} role="note">{t("help.view_only")}</p>}
         <Section title={t("help.how")} items={help.steps.map(t)} ordered />
         <Section title={t("help.notes")} items={help.notes.map(t)} className={styles.notes} />
         {/* the buttons are there for whoever looks for one, folded so they never crowd the window */}
@@ -68,6 +71,7 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
         {entry && (
           <>
             <div className={styles.section}><p>{t(entry.e.summary)}</p></div>
+            {viewOnly && <p className={styles.viewOnly} role="note">{t("help.view_only")}</p>}
             <Section title={t("help.how")} items={entry.e.steps.map(t)} ordered />
             {(entry.e.warnings ?? []).map((w) => (
               <div key={w} className={styles.warning} role="note"><Icon icon={TriangleAlert} />{t(w)}</div>

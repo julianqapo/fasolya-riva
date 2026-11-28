@@ -29,14 +29,14 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     const c = claimsOf(jwt);
     const idBusiness = Number(c?.id_business), idStaff = Number(c?.id_staff);
     if (!c || !idBusiness || !idStaff) return null;
-    const { data, error } = await dataClient.from("business").select("name, organization_slug, business_type(name)").eq("id", idBusiness).single();
+    const { data, error } = await dataClient.from("business").select("name, organization_slug, sync_type, business_type(name)").eq("id", idBusiness).single();
     if (error) throw toDbError(error);
     const type = (data.business_type as unknown as { name: string } | null)?.name ?? "";
     // the login's own row, for the user card (staff_read: a login reads its own business's staff)
     const me = await dataClient.from("staff").select("username").eq("id_business", idBusiness).eq("id", idStaff).maybeSingle();
     if (me.error) throw toDbError(me.error);
     return { idBusiness, idStaff, isOwner, username: (me.data?.username as string | null | undefined) ?? null,
-      business: { name: data.name, slug: data.organization_slug, type } };
+      business: { name: data.name, slug: data.organization_slug, type, syncType: data.sync_type === "hybrid" ? "hybrid" : "cloud" } };
   };
   const ownerSession = (session: Session | null) => load(session?.access_token, true);   // the hook gives claims to the owner only
 

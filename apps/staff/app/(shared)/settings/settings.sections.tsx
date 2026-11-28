@@ -4,6 +4,7 @@
 // phone a list; "3 of 3 currencies" under it; closing the business set apart at the foot, in red; the currency picked in
 // the detail column (its symbol, decimals and rate, "Taken at the counter" saved at once; Remove, Set rate, Edit); and the
 // windows (add or edit a currency, remove one, its rate, close the business). Props in, callbacks out; no data access.
+import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, LocateFixed, MapPin, MessageSquareText, Plus, Trash2,
   TriangleAlert, X } from "lucide-react";
@@ -265,7 +266,7 @@ export function BusinessPart({ t, language, s, touch }: P) {
         <Card icon={MapPin} title={t("location.title")} lines={l ? [[t("location.city"), cityName(l.city, language)], [t("location.street"), l.street],
           [t("location.unit"), l.unit ?? "—"], [t("location.directions"), l.directions ?? "—"], [t("location.point"), t(l.point ? "set" : "not_set")]]
           : [[t("location.none"), ""]]}>
-          <Button touch={touch} data-help="location-change" onClick={(e) => s.openBiz("location", e.currentTarget.getBoundingClientRect())}>{t(l ? "change" : "set_it")}</Button>
+          <Button touch={touch} viewOnlyOk data-help="location-change" onClick={(e) => s.openBiz("location", e.currentTarget.getBoundingClientRect())}>{t(l ? "change" : "set_it")}</Button>
         </Card>
         <Card icon={KeyRound} title={t("pos.title")} lines={[[t("pos.username"), s.biz.posUsername ?? t("pos.none")], [t("pos.password"), t(s.biz.posUsername ? "set" : "not_set")]]}>
           <Button touch={touch} data-help="pos-change" onClick={(e) => s.openBiz("pos", e.currentTarget.getBoundingClientRect())}>{t(s.biz.posUsername ? "change" : "set_it")}</Button>
@@ -278,6 +279,7 @@ export function BusinessPart({ t, language, s, touch }: P) {
 
 /** The Notes part: the saved order notes as chips, each with ✕ to remove it at once. */
 export function NotesPart({ t, s, touch }: P) {
+  const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
     <Button touch={touch} data-help="retry" onClick={s.retryBiz}>{t("retry")}</Button></div>;
   if (!s.biz) return <div className={styles.partBody}><Skeleton height={120} radius={12} /></div>;
@@ -290,7 +292,7 @@ export function NotesPart({ t, s, touch }: P) {
             {s.biz.notes.map((n) => (
               <span key={n.id} className={styles.chip}>{isolate(n.text)}
                 <button type="button" className={styles.chipX} data-help="note-remove" aria-label={t("notes.remove", { note: n.text })}
-                  disabled={s.removing !== null} onClick={() => void s.removeNote(n.id, n.text)}><Icon icon={X} size={13} /></button>
+                  disabled={viewOnly || s.removing !== null} onClick={() => void s.removeNote(n.id, n.text)}><Icon icon={X} size={13} /></button>
               </span>
             ))}
           </div>
@@ -307,11 +309,11 @@ export function BusinessWindows({ t, language, s, touch }: P) {
   return (
     <>
       <Modal open={w?.kind === "location"} onClose={s.close} title={t("location.title")} icon={MapPin} context={t("title")} closeLabel={t("close")} origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="location-save" onClick={() => void s.saveLocation()}>{t("save")}</Button>}>
+        footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="location-save" onClick={() => void s.saveLocation()}>{t("save")}</Button>}>
         <div className={styles.form}>
           {s.loc.city ? (
             <div className={styles.picked}><span><b>{cityName(s.loc.city, language)}</b>{s.loc.city.province && <span className={styles.subCell}> · {s.loc.city.province}</span>}</span>
-              <Button touch={touch} data-help="city-change" onClick={() => s.setLoc("city", null)}>{t("change")}</Button></div>
+              <Button touch={touch} viewOnlyOk data-help="city-change" onClick={() => s.setLoc("city", null)}>{t("change")}</Button></div>
           ) : (
             <>
               <Input label={t("location.city_search")} touch={touch} value={s.loc.search} onChange={(e) => s.setLoc("search", e.target.value)} />
@@ -329,7 +331,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           </div>
           <Input label={t("location.directions")} touch={touch} maxLength={500} value={s.loc.directions} onChange={(e) => s.setLoc("directions", e.target.value)} />
           <span className={styles.locate}>
-            <Button touch={touch} data-help="locate" loading={s.loc.locating} onClick={s.locate}><Icon icon={LocateFixed} />{t("location.use_mine")}</Button>
+            <Button touch={touch} viewOnlyOk data-help="locate" loading={s.loc.locating} onClick={s.locate}><Icon icon={LocateFixed} />{t("location.use_mine")}</Button>
             <span className={styles.hint}>{s.loc.latitude !== null ? t("location.point_taken") : t("location.point_hint")}</span>
           </span>
           <Problem t={t} code={s.problem} />

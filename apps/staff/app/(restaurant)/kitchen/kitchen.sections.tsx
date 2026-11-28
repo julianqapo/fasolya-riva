@@ -2,6 +2,7 @@
 // (owner, 2026-11-27): the filter switch in the top bar, the tickets as white cards on the page's grey, one per table or
 // takeaway order, oldest first, each dish a row with a round tick to tap when it is ready, and the count under them.
 // Props in, callbacks out; no data access.
+import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
 import { Check, ChefHat, TriangleAlert, Utensils } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
@@ -24,6 +25,7 @@ export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
 }
 
 function TicketCard({ t, language, s, x, touch }: P & { x: Ticket }) {
+  const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   const wait = s.minutes(x.since);
   const late = wait >= LATE_MINUTES;
   return (
@@ -39,7 +41,7 @@ function TicketCard({ t, language, s, x, touch }: P & { x: Ticket }) {
             <ListRow key={l.id} index={i}>
               <li>
                 <button type="button" className={`${styles.line} ${s.doing.has(l.id) ? styles.done : ""}`} data-help="dish-ready"
-                  disabled={s.doing.has(l.id)} aria-busy={s.doing.has(l.id)} onClick={() => void s.done([l.id])}>
+                  disabled={viewOnly || s.doing.has(l.id)} aria-busy={s.doing.has(l.id)} onClick={() => void s.done([l.id])}>
                   <span className={styles.tick}><Icon icon={Check} size={touch ? 14 : 12} /></span>
                   <b className="numeric">{formatNumber(l.quantity, language, Number.isInteger(l.quantity) ? 0 : 2)}×</b>
                   <span className={styles.lineText}>

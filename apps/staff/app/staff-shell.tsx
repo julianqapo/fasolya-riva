@@ -3,21 +3,37 @@
 // business's name, the counts beside Kitchen and Online orders (nav-counts.logic.ts), and the user card at the bottom of
 // the menu: who is signed in (their username, or "Owner"), their role and the business, opening the look, the language
 // and Log out (from the session, session.tsx), as designed in parked/apple-design/. Pages use it instead of AppShell, so
-// no page forgets Log out.
+// no page forgets Log out. A hybrid business on its cloud address is view only (CLAUDE.md section 2): every shared button
+// and switch is disabled (shared/ui/view-only.ts) and a line under the top bar says where changes are made.
+import { Eye } from "lucide-react";
 import { AppShell, type AppShellProps } from "@fasolya/ui/components/AppShell";
+import { Icon } from "@fasolya/ui/components/Icon";
+import { ViewOnlyProvider } from "@fasolya/ui/view-only";
 import { useSession } from "./session.tsx";
 import { useNavCounts } from "./nav-counts.logic.ts";
+import styles from "./staff-shell.module.css";
 
 export function StaffShell(props: Omit<AppShellProps, "businessName" | "account">) {
   const { session, signOut } = useSession();
   const counts = useNavCounts();
   const nav = props.nav.map((n) => ({ ...n, count: counts[n.href] || undefined }));
   const role = props.t(session?.isOwner ? "role.owner" : "role.staff");
+  // shortcut: this app reaches only the cloud today, so a hybrid business is always view only here; when the
+  // LocalServerAdapter is built (build order step 5), the shop's own address is not view only
+  const viewOnly = session?.business.syncType === "hybrid";
   return (
-    <AppShell {...props} nav={nav} businessName={session?.business.name ?? ""}
-      businessDetail={session ? props.t(`type.${session.business.type}`) : undefined}
-      account={session ? { label: session.username ?? role,
-        detail: session.username ? `${role} · ${session.business.name}` : session.business.name,
-        onSignOut: () => void signOut(), signOutLabel: props.t("sign_out") } : undefined} />
+    <ViewOnlyProvider value={viewOnly}>
+      <AppShell {...props} nav={nav} businessName={session?.business.name ?? ""}
+        businessDetail={session ? props.t(`type.${session.business.type}`) : undefined}
+        account={session ? { label: session.username ?? role,
+          detail: session.username ? `${role} · ${session.business.name}` : session.business.name,
+          onSignOut: () => void signOut(), signOutLabel: props.t("sign_out") } : undefined}>
+        {viewOnly && session && (
+          <p className={styles.viewOnly} role="note"><Icon icon={Eye} size={15} />
+            {props.t("view_only").replace("{address}", `${session.business.slug}.local.fasolya.com`)}</p>
+        )}
+        {props.children}
+      </AppShell>
+    </ViewOnlyProvider>
   );
 }

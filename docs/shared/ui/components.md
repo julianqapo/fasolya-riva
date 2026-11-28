@@ -106,6 +106,13 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `Choice` — pills to pick one of a few (paid by, percent or amount, how a bill is closed): every choice in view, one
   tap. `fill` makes one segmented row across the width; `hideLabel` keeps the label for screen readers only, for pills that
   name themselves. Pages give it a `data-help` (help check: like a button).
+- `view-only.ts` (`ViewOnlyProvider`, `useViewOnly`) — a view-only screen (CLAUDE.md section 2: a hybrid business on its
+  cloud address, whose data is written on its shop computer and whose cloud copy refuses writes). The staff shell turns it
+  on and shows "View only: changes are made at the shop, on <slug>.local.fasolya.com" under the top bar; the shared
+  `Button` and `Switch` then disable themselves, unless a button is marked `viewOnlyOk` (only the business location, and
+  later Pay); the help window says it too. The person's own look, language and Log out keep working. A page's own plain
+  button that writes reads `useViewOnly()` itself (`shared/ui/view-only.test.ts` checks the ones that do). Why built once:
+  a page added later cannot forget a button.
 - `Table` — every table (STRICT SCREEN RULES 18): headings lined up with their values; a sortable heading sorts the
   whole table, tapped again the other way, with an up or down arrow (the table's own order shows its arrow from the first
   load); the rows come 50 at a time as the person scrolls, and the end says "Loading more…", "All 64 loaded", or why the

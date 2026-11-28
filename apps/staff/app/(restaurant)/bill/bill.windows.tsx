@@ -2,6 +2,7 @@
 // what it records: one dish not sent yet (how many, its note), the phone's bill as a sheet, one item (cancel:
 // put back or wasted), the discount (percent or amount, the new total in view), a payment (currency, method, a number
 // pad, the change), one money row (cancel it), and closing the bill. Props in, callbacks out; no data access.
+import { useViewOnly } from "@fasolya/ui/view-only";
 import { ArrowRightLeft, Banknote, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, Minus, PackageX, Plus, Receipt, Search, Send,
   ShoppingBasket, Trash2, TriangleAlert, Undo2, UserPlus, Users } from "lucide-react";
 import type { ReactNode } from "react";
@@ -97,6 +98,7 @@ export function SheetWindow({ t, language, s, touch }: P) {
 
 // ── Move: the free tables as small cards; a tap moves the bill there with everything on it (move_bill) ─────────────
 export function MoveWindow({ t, language, s, touch }: P) {
+  const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   return (
     <Modal open={s.win?.kind === "move"} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined}
       title={t("move_title", { n: s.bill?.place ? formatNumber(s.bill.place.number, language) : "" })} icon={ArrowRightLeft}
@@ -106,7 +108,7 @@ export function MoveWindow({ t, language, s, touch }: P) {
         {s.freePlaces === null ? <Skeleton height={64} radius={12} /> : s.freePlaces.length === 0 ? <p className={styles.hint}>{t("move_none")}</p> : (
           <div className={styles.moveGrid}>
             {s.freePlaces.map((p) => (
-              <button key={p.id} type="button" className={styles.moveTable} data-help="move-to" disabled={s.busy} onClick={() => void s.moveTo(p)}>
+              <button key={p.id} type="button" className={styles.moveTable} data-help="move-to" disabled={viewOnly || s.busy} onClick={() => void s.moveTo(p)}>
                 {`${formatNumber(p.number, language)}${p.label ? ` ${p.label}` : ""}`}</button>
             ))}
           </div>

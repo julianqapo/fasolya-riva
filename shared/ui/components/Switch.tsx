@@ -2,6 +2,7 @@
 // (transform only) and the track takes the accent colour. `label` is said to screen readers and, unless `hideLabel`,
 // shown beside it. Pages use this one, never their own (CLAUDE.md section 1: shared inputs only).
 import type { ButtonHTMLAttributes } from "react";
+import { useViewOnly } from "../view-only.ts";
 import styles from "./Switch.module.css";
 
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> & {
@@ -12,11 +13,12 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> & {
   onChange: (on: boolean) => void;
 };
 
-export function Switch({ on, label, hideLabel = false, touch = false, onChange, className, ...rest }: Props) {
+export function Switch({ on, label, hideLabel = false, touch = false, onChange, className, disabled, ...rest }: Props) {
+  const blocked = useViewOnly();   // a view-only screen changes nothing (view-only.ts)
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={hideLabel ? label : undefined}
       className={[styles.switch, on && styles.on, touch && styles.touch, className].filter(Boolean).join(" ")}
-      onClick={(e) => { e.stopPropagation(); onChange(!on); }} {...rest}>
+      onClick={(e) => { e.stopPropagation(); onChange(!on); }} disabled={disabled || blocked} {...rest}>
       {!hideLabel && <span className={styles.label}>{label}</span>}
       <span className={styles.track} aria-hidden><span className={styles.thumb} /></span>
     </button>

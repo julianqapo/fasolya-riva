@@ -18,7 +18,8 @@
     "./components/*": "./components/*.tsx",
     "./monogram": "./monogram.ts",
     "./stored": "./stored.ts",
-    "./reduce-motion": "./reduce-motion.tsx"
+    "./reduce-motion": "./reduce-motion.tsx",
+    "./view-only": "./view-only.ts"
   },
   "peerDependencies": {
     "react": "^19.3.0",

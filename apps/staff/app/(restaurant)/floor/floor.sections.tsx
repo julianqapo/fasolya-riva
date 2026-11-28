@@ -3,6 +3,7 @@
 // small white tiles on the page's grey (a coloured dot and the state, the bill's total), the legend under them, the chosen
 // table in the details column (what its bill holds, Edit and Open bill), and the table window (ADD AND CHANGE IN A
 // WINDOW). Props in, callbacks out; no data access.
+import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
 import { Armchair, ArrowRightLeft, HandCoins, Pencil, Plus, Search, ShoppingBag, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
@@ -217,6 +218,7 @@ export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
 
 /** The Move window: the free tables as small tiles; a tap moves the bill there with everything on it (move_bill). */
 export function MoveWindow({ t, language, s, touch }: Omit<P, "touch"> & { touch: boolean }) {
+  const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   const m = s.move;
   const from = m && s.selected?.kind === "table" ? s.selected.place.number : null;
   return (
@@ -227,7 +229,7 @@ export function MoveWindow({ t, language, s, touch }: Omit<P, "touch"> & { touch
         {s.freePlaces.length === 0 ? <p className={styles.hint}>{t("move_none")}</p> : (
           <div className={styles.moveGrid}>
             {s.freePlaces.map((p) => (
-              <button key={p.id} type="button" className={`${styles.tile} ${styles.free}`} data-help="move-to" disabled={s.busy}
+              <button key={p.id} type="button" className={`${styles.tile} ${styles.free}`} data-help="move-to" disabled={viewOnly || s.busy}
                 onClick={() => void s.moveTo(p)}>
                 <span className={styles.number}>{`${formatNumber(p.number, language)}${p.label ? ` ${p.label}` : ""}`}</span>
                 <span className={styles.state}><i className={styles.dot} />{t("state.free")}</span>

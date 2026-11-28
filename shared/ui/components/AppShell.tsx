@@ -21,6 +21,7 @@ import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
 import { MonogramBadge, initials } from "./MonogramBadge.tsx";
 import { AppearanceCard } from "./AppearanceCard.tsx";
+import { ViewOnlyProvider } from "../view-only.ts";
 import { useLayoutClass } from "../useLayoutClass.ts";
 import { useLanguage } from "../language.tsx";
 import { LANGUAGES } from "../i18n.ts";
@@ -127,15 +128,16 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
         <span className={styles.youMore} aria-hidden><Icon icon={ChevronsUpDown} /></span></>}
     </button>
   );
+  // the look, the language and Log out are the person's own: they work on a view-only screen too
   const prefs = (
-    <>
+    <ViewOnlyProvider value={false}>
       <AppearanceCard t={t} />
       {account && (
         <button type="button" className={styles.signOut} onClick={account.onSignOut}>
           <Icon icon={LogOut} />{account.signOutLabel}
         </button>
       )}
-    </>
+    </ViewOnlyProvider>
   );
   const youWindow = (
     <Modal open={youOpen} onClose={() => setYouOpen(false)} title={youLabel} icon={UserRound} context={t("you.context")} closeLabel={t("close")}>

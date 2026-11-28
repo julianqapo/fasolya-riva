@@ -31,3 +31,4 @@
   color: var(--text-primary); cursor: pointer; font-weight: 500; }
 .entry:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .warning { display: flex; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); margin-top: 12px; }
+.viewOnly { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 14px; }
