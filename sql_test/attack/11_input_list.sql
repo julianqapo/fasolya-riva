@@ -91,6 +91,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_my_debts', '', NULL),
   ('list_my_orders', '', NULL),
   ('get_my_seat', '', NULL),   -- 0147
+  ('list_my_chats', 'p_id_business:row', NULL),   -- 0149
   ('set_my_photo', 'p_choice:choice p_path:text', NULL),   -- 0148
   ('list_my_visits', 'p_offset:count', NULL),   -- 0147
   ('list_people_here', 'p_id_business:row', NULL),

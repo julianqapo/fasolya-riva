@@ -394,6 +394,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [block_customer](rpc/block_customer.sql) — (cloud) blocks someone picked from the list (join number) or from an open chat: any chat between the two is deleted at once, and neither can ask the other again anywhere until the blocker unblocks
 - [unblock_customer](rpc/unblock_customer.sql) — (cloud) the blocker removes a block (hard delete on the SOFT-DELETE RULE's list)
 - [list_my_blocks](rpc/list_my_blocks.sql) — (cloud) the people the caller blocked, by nickname only, so they can unblock
+- [list_my_chats](rpc/list_my_chats.sql) — the seated customer's chats here, with the other person's nickname and table, state and who asked (0149)
 - [delete_customer_account](rpc/delete_customer_account.sql) — (cloud) the customer deletes their account (CUSTOMER ACCOUNT DELETION RULE): personal data erased everywhere it is theirs, money history kept; keeps the login when it owns a business (delete_login, 0080)
 - [get_business](rpc/get_business.sql) — (cloud) what the customer app needs to open go.fasolya.com/<slug>: the business id, name, type, whether it is closed, whether it takes orders now (SUBSCRIPTION RULE), and where it is (BUSINESS DIRECTORY RULE); a visitor who is not signed in may call it (0119)
 - [set_business_location](rpc/set_business_location.sql) — (cloud) the owner sets where the business is: city from the list, street, unit, directions, map point; both modes (BUSINESS DIRECTORY RULE)
@@ -699,4 +700,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0146_product_description](migrations/0146_product_description.sql) — product.description, its table rule, set_product_description, list_menu_products returns it (both)
 - [0147_customer_reads](migrations/0147_customer_reads.sql) — cloud: currency in get_business, description in get_menu, table in get_my_bill, dishes in list_my_orders; get_my_seat, list_my_visits
 - [0148_customer_photo](migrations/0148_customer_photo.sql) — cloud: the customer's picture (photo_choice, photo_path), its private bucket, set_my_photo
+- [0149_list_my_chats](migrations/0149_list_my_chats.sql) — cloud: list_my_chats, each chat with the other person as the people list shows them
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)
