@@ -11,8 +11,7 @@ page and its menu of pages. A page joins the menu here when it is built; the pla
   `apps/staff/public/types/restaurant/`, made from the restaurant logo by `shared/ui/brand/make.py`
   (docs/shared/ui/brand.md); the page always asks for `/manifest.webmanifest`, `/apple-touch-icon.png` and
   `/icon.svg`, and the address gives the type's own files (`apps/staff/vercel.json`: `<type>.fasolya.com` →
-  `public/types/<type>/`; `next.config.ts` does the same for `<type>.localhost:3100` while developing). The login
-  door `business.fasolya.com` has no folder, so nothing installs there. The login's title and line are the type words
+  `public/types/<type>/`; `next.config.ts` does the same for `<type>.localhost:3100` while developing). The login's title and line are the type words
   `brand.title.restaurant` and `brand.line.restaurant`.
 
 ## One name for each type

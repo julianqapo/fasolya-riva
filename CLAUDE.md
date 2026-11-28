@@ -38,6 +38,10 @@ and any business that sells products and manages inventory. The type is stored p
 - Adding a new business type = one new group folder, one new `business-types/<type>.ts`, its
   translations, in each app, plus its staff subdomain, PWA manifest and its own themes folder in the
   staff app (`apps/staff/themes/<type>/`, section 6, Themes). No existing page changes.
+  Its icons: make the folder `apps/staff/public/types/<type>/` (its `manifest.webmanifest` in it), then run
+  `python3 shared/ui/brand/make.py`, which writes that type's logo files into it (docs/shared/ui/brand.md).
+  Why: the address sends the tab, the installed app and every page's logo to that folder; a type without its files
+  shows an empty logo box.
 
 ---
 
@@ -175,7 +179,6 @@ see everything that runs in one place; a change for the shop PC never hides amon
 |---|---|
 | `https://fasolya.com` | Product website only (`apps/website/`, not one of the two PWAs). It links to each business type's address; nobody signs up here. |
 | `https://<type>.fasolya.com` — `restaurant.`, `hotel.`, `clinic.`, `retailer.fasolya.com` | The staff app (`apps/staff/`), for owners and staff, one address per business type. Logged out: that type's product page and sign-up. Logged in: that type's app. |
-| `https://business.fasolya.com` | Login door only: you log in and are sent to your type's address. For staff who do not know which address is theirs. |
 | `https://go.fasolya.com` | The customer app (`apps/customer/`), one app for every business: the customer's login page and the place to install it. Signed in: every business of every type, with search (name, type, city, near me) and pinned favourites first (sql/RULES.md: BUSINESS DIRECTORY RULE). |
 | `https://go.fasolya.com/<organization_slug>` | One business's own link, e.g. `go.fasolya.com/riva` (QR codes, shared links). Opens that business at once, even before signing in; an account is needed only to order. Extra details for the screen (e.g. which table) go in the query. |
 
@@ -414,8 +417,10 @@ owner row, and her sign-up fails.
     (`/invoices?id=412`). Why: plain files must exist when the app is built, and bill 412 does
     not exist yet then;
   - the type's PWA manifest (name, icon, colors) is not chosen by Next.js: each server serves
-    `/manifest.webmanifest` for its type, the cloud by the address it was opened on, the local
-    server by its business's type (section 6);
+    `/manifest.webmanifest`, `/icon.svg` and `/apple-touch-icon.png` from its type's `public/types/<type>/`
+    folder, the cloud by the address it was opened on, the local server by its business's type (section 6).
+    Why the icons too: the tab and every page's logo (the shared `AppLogo`) ask for `/icon.svg`; a shop PC that
+    served only the manifest would show an empty logo on every tablet;
   - product photos are resized by Supabase Storage, not by Next.js's image optimizer.
 - **The customer app runs as a normal Next.js server, on the cloud only.** It never runs on a
   shop PC. Why: its business pages (`go.fasolya.com/riva`) cannot be built ahead of time, since
@@ -434,7 +439,7 @@ owner row, and her sign-up fails.
 
   | Vercel project | Root Directory | Domains |
   |---|---|---|
-  | `fasolya-staff` | `apps/staff` | `restaurant.fasolya.com`, `hotel.fasolya.com`, `clinic.fasolya.com`, `retailer.fasolya.com`, `business.fasolya.com` |
+  | `fasolya-staff` | `apps/staff` | `restaurant.fasolya.com`, `hotel.fasolya.com`, `clinic.fasolya.com`, `retailer.fasolya.com` |
   | `fasolya-customer` | `apps/customer` | `go.fasolya.com` |
   | `fasolya-website` | `apps/website` | `fasolya.com`, `www.fasolya.com` (replaces today's Firebase site at the DNS switch) |
 
@@ -466,7 +471,7 @@ owner row, and her sign-up fails.
 
 | Job | Hybrid | Cloud (only if installed) |
 |---|---|---|
-| Serve the staff PWA on the LAN: hands out the staff app's plain files and the business type's PWA manifest (see How each app is served) | yes | yes |
+| Serve the staff PWA on the LAN: hands out the staff app's plain files and the business type's PWA manifest and icons (see How each app is served) | yes | yes |
 | Detect printers, route print jobs by section (the line's `id_menu` → `menu_printer`) | yes | yes |
 | Print, then mark printed (see Printing below) | yes | yes |
 | Broadcast live changes to staff devices (WebSocket or SSE) | from `LISTEN/NOTIFY` | from **one** Supabase Realtime subscription per business, not one per device |
@@ -1483,7 +1488,7 @@ change, so the code, the SQL and the documentation never disagree.
 How, every time:
 1. **Search before you finish.** Search the whole repo (all files and folders, not only the
    ones you edited) for every name you touched, the old wording, and the rule names involved
-   (e.g. `grep -rn "id_reservation_gifter"`, `grep -rn "business.fasolya.com"`).
+   (e.g. `grep -rn "id_reservation_gifter"`, `grep -rn "go.fasolya.com"`).
 2. **Update every hit:** `CLAUDE.md`, `AGENTS.md`, the sql/RULES.md, `ui-instructions.txt`,
    `sql/` (table, rpc, trigger and migration files, the templates, `sql/RULES.md`, `sql/INDEX.md`), `docs/`
    (page READMEs and `docs/INDEX.md`), the code, code comments, help entries, all four

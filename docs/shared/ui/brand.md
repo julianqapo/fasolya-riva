@@ -3,7 +3,7 @@
 The "F of four" (owner, 2026-11-28; the rule is in ui-instructions.txt section 1): an F made of four pieces, one per
 business type.
 
-- **The brand** (coffee beans): fasolya.com, the customer app go.fasolya.com, and the login door business.fasolya.com.
+- **The brand** (coffee beans): fasolya.com and the customer app go.fasolya.com.
   Why beans: "fasolya" means beans.
 - **Each business type** (warm orange, the app's accent): its own pieces in the same F. Beans for a restaurant,
   capsules for a clinic, buildings for a hotel, price tags for a retailer. Why: the F says it is one brand, and the
@@ -17,7 +17,8 @@ a file it writes by hand, or the copies drift apart.
 - `shared/ui/brand/<logo>-<light|dark>.svg`: a full square. `…-rounded.svg`: rounded corners, see-through edges.
 - A copy of them in `parked/apple-design/logos/` for the design playground's `logos.html`.
 - Each app's icon files, made by `icons.mjs` (with `sharp`): the brand in `apps/customer/public/`, each built type's
-  logo in `apps/staff/public/types/<type>/`. A type with a folder but no logo stops the script.
+  logo in `apps/staff/public/types/<type>/`. A type with a folder but no logo stops the script. A new type: make its folder (with its manifest), then run
+  `make.py` (CLAUDE.md, Adding a new business type). The shop PC serves the same files for its business's type.
 
 ## Which file each place uses
 

@@ -10,7 +10,7 @@ export type BusinessType = keyof typeof BUSINESS_TYPES;
 const isType = (name: string): name is BusinessType => Object.hasOwn(BUSINESS_TYPES, name);
 
 /** The type an address names: its first part, when that is a type (restaurant.fasolya.com, restaurant.localhost while
- *  developing). Null for an address that names none: business.fasolya.com (the login door), the shop's own
+ *  developing). Null for an address that names none: the shop's own
  *  <slug>.local.fasolya.com (its type is its business's). */
 export function typeFromAddress(host: string): BusinessType | null {
   const first = host.toLowerCase().split(".")[0];

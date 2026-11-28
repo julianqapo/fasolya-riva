@@ -19,7 +19,7 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
 test("the address names the type: its first part", () => {
   assert.equal(typeFromAddress("restaurant.fasolya.com"), "restaurant");
   assert.equal(typeFromAddress("Restaurant.localhost"), "restaurant");
-  assert.equal(typeFromAddress("business.fasolya.com"), null);      // the login door
+  assert.equal(typeFromAddress("www.fasolya.com"), null);           // a first part that is no type
   assert.equal(typeFromAddress("riva.local.fasolya.com"), null);    // the shop's own address: its business's type
   assert.equal(typeFromAddress("localhost"), null);
 });

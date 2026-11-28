@@ -1,5 +1,5 @@
 {
-  "$comment": "apps/staff/vercel.json — the installed app's name, icon and colours by the address it was opened on (CLAUDE.md section 2, Deploying on Vercel): <type>.fasolya.com gets public/types/<type>/. The address's first part is the type's name (the route group app/(<type>)/), so a new type needs no change here. business.fasolya.com, the login door, has no types/business/ folder: nothing to install there.",
+  "$comment": "apps/staff/vercel.json — the installed app's name, icon and colours by the address it was opened on (CLAUDE.md section 2, Deploying on Vercel): <type>.fasolya.com gets public/types/<type>/. The address's first part is the type's name (the route group app/(<type>)/), so a new type needs no change here.",
   "rewrites": [
     {
       "source": "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg)",
