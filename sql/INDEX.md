@@ -662,4 +662,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0126_ask_for_bill](migrations/0126_ask_for_bill.sql) — cloud: ask_for_bill, the customer's "Wants bill"
 - [0127_nightly_job_one_failure_stays_one](migrations/0127_nightly_job_one_failure_stays_one.sql) — both: run_daily_jobs logs one business's failure and goes on with the next (MISSED NIGHT RULE)
 - [0128_local_server_functions_own_rights](migrations/0128_local_server_functions_own_rights.sql) — both: the four functions the shop PC's role calls run with their own rights; the nightly job runs as the database owner only
+- [0130_debt_refusal_codes](migrations/0130_debt_refusal_codes.sql) — both: cancel_transaction and correct_transaction refuse a partly paid or removed customer's debt with DEBT_ALREADY_PAID / CUSTOMER_REMOVED
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

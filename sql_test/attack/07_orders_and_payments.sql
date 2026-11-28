@@ -646,5 +646,32 @@ SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901
   'I15 the 1,000 items are on the bill');
 SELECT is(atk.drift(), '', 'I15 every cache still matches its rows');
 
+-- I16 DEBT REFUSAL CODES (0130, CLEAR ERRORS): cancelling or moving a debt that was partly paid, or changing a removed
+-- customer's debt, is refused by the table rules; the cashier gets its own code, never a bare check error (23514, "Something
+-- went wrong"), and nothing is saved. Business 903: Ahmed (customer 5000) owes bill 5000's 1,500 and paid 1,000 of it.
+SELECT atk.val(atk.owner(903), $$SELECT public.find_or_create_business_customer('Omar', NULL)$$) ->> 'id' AS omar \gset
+SELECT atk.allowed(atk.owner(903), 'SELECT public.close_bill(gen_random_uuid(), 5000, ''debt'', NULL, NULL, NULL, 0, NULL, 0, false, 5000)',
+  'I16 setup: bill 5000 closed on Ahmed''s tab');
+SELECT atk.allowed(atk.owner(903), 'SELECT public.record_debt_payment(gen_random_uuid(), 5000, 5000, 1000, 5000, ''cash'')', 'I16 setup: Ahmed pays 1,000');
+SELECT id AS debt_row FROM public.reservation_transaction WHERE id_business = 903 AND id_reservation = 5000 AND type = 'debt' \gset
+SELECT id AS pay_row FROM public.reservation_transaction WHERE id_business = 903 AND id_reservation = 5000 AND type = 'debt_payment' \gset
+SELECT atk.refused(atk.owner(903), format('SELECT public.cancel_transaction(%s, ''wrong customer'')', :debt_row), 'DEBT_ALREADY_PAID',
+  'I16 cancel a debt Ahmed already partly paid');
+SELECT atk.refused(atk.owner(903), format('SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, %s, NULL, NULL, NULL, ''wrong customer'')',
+  :debt_row, :omar), 'DEBT_ALREADY_PAID', 'I16 move a debt Ahmed already partly paid to Omar');
+-- the way the message points: cancel the payment first, then the move works
+SELECT atk.allowed(atk.owner(903), format('SELECT public.cancel_transaction(%s, ''paid on the wrong tab'')', :pay_row), 'I16 cancel Ahmed''s payment first');
+SELECT atk.allowed(atk.owner(903), format('SELECT public.correct_transaction(gen_random_uuid(), %s, NULL, %s, NULL, NULL, NULL, ''wrong customer'')',
+  :debt_row, :omar), 'I16 then the debt moves to Omar');
+SELECT is((SELECT string_agg(name || ':' || debt, ' ' ORDER BY name) FROM public.business_customer WHERE id_business = 903 AND id IN (5000, :omar)),
+  'Ahmed:0 Omar:1500', 'I16 Ahmed owes nothing, Omar owes 1,500');
+-- a removed customer: Omar pays it all, is removed, then his payment is cancelled
+SELECT atk.allowed(atk.owner(903), format('SELECT public.record_debt_payment(gen_random_uuid(), %s, 5000, 1500, 5000, ''cash'')', :omar), 'I16 setup: Omar pays 1,500');
+SELECT atk.allowed(atk.owner(903), format('SELECT public.update_business_customer(%s, ''Omar'', NULL, NULL, false, true)', :omar), 'I16 setup: Omar is removed');
+SELECT atk.refused(atk.owner(903), format('SELECT public.cancel_transaction(%s, ''bounced'')',
+  (SELECT max(id) FROM public.reservation_transaction WHERE id_business = 903 AND type = 'debt_payment' AND id_business_customer = :omar)),
+  'CUSTOMER_REMOVED', 'I16 cancel a removed customer''s payment');
+SELECT is(atk.drift(), '', 'I16 every cache still matches its rows');
+
 SELECT * FROM finish();
 ROLLBACK;

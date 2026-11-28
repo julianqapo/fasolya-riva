@@ -168,7 +168,8 @@ export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rt
       <div className={styles.lines}>
         <div className={styles.sec}>{t("names")}</div>
         {(Object.keys(LANGUAGES) as Language[]).map((l) => (
-          <div key={l} className={styles.row} dir={LANGUAGES[l].dir}><span>{LANGUAGES[l].name}</span><span className={styles.value}>{p.name[l]?.trim() || "—"}</span></div>
+          // the row keeps the page's direction (label first); only the name is written in its own language's direction
+          <div key={l} className={styles.row}><span>{LANGUAGES[l].name}</span><span className={styles.value} dir={LANGUAGES[l].dir}>{p.name[l]?.trim() || "—"}</span></div>
         ))}
         <div className={styles.sec}>{t("money")}</div>
         <div className={styles.row}>{t("col.price")}<span className="numeric">{p.price === null ? t("no_price") : money(s, language, p.price)}</span></div>
@@ -181,9 +182,9 @@ export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rt
       </div>
       <div className={styles.acts}>
         <Button variant="quietDanger" touch={touch} data-help="product-remove" onClick={(e) => s.askRemove("product", p.id, e.currentTarget.getBoundingClientRect())}>
-          <Icon icon={Trash2} />{t("remove")}</Button>
+          {t("remove")}</Button>
         <Button touch={touch} data-help="price-change" onClick={() => s.openProduct(p)}>{t("price.change")}</Button>
-        <Button variant="primary" touch={touch} data-help="product-edit" onClick={() => s.openProduct(p)}><Icon icon={Pencil} />{t("edit")}</Button>
+        <Button variant="primary" touch={touch} data-help="product-edit" onClick={() => s.openProduct(p)}>{t("edit")}</Button>
       </div>
     </aside>
   );

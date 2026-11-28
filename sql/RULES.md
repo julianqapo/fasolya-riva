@@ -2885,7 +2885,9 @@ ERROR LAYERS RULE (closed decision):
   ORDER_NOT_READY (close_bill on a takeaway or delivery order still 'preparing'),
   LINE_ALREADY_CANCELLED (cancel_order_line on a line that is already
   cancelled, REQUEST VALIDATION RULE), CUSTOMER_INACTIVE (a debt on an inactive or removed
-  customer), CUSTOMER_HAS_DEBT (removing a customer who still owes), ORDER_NOT_PENDING
+  customer), CUSTOMER_HAS_DEBT (removing a customer who still owes), DEBT_ALREADY_PAID (cancel_transaction /
+  correct_transaction: cancelling or moving a debt part of which was already paid; cancel that payment first, 0130),
+  CUSTOMER_REMOVED (the same two: a change to a removed customer's debt, 0130), ORDER_NOT_PENDING
   (approve_online_order_cloud: a line of the order is no longer waiting, or a gift wish has no
   gifter), NOT_FOUND (an
   id the caller sent is not in the caller's business, BUSINESS ISOLATION RULE). A new
@@ -4797,6 +4799,10 @@ Debt only on an active customer:
   customer is inactive or removed (is_active = false or is_deleted = true). Those functions
   lock the bill first, then the customer (LOCK BEFORE READ order: bill → business_customer).
   A customer who still owes anything cannot be removed (is_deleted = true): CUSTOMER_HAS_DEBT.
+  A debt never goes below 0 and a removed customer's debt never changes (the table rules on business_customer). A cancel or
+  a move that would break them is refused with DEBT_ALREADY_PAID (part of the debt was paid: cancel that payment first)
+  or CUSTOMER_REMOVED (0130). Example: Ahmed's 1,500 tab was Omar's meal and Ahmed already paid 1,000 of it; moving it to
+  Omar is refused until the cashier cancels Ahmed's 1,000.
   Why: a debt on a hidden customer is never collected. Example: the owner removes a duplicate
   "Ahmed (old)"; a cashier picks him at closing for a 25,000 debt, and nobody ever sees it.
 
