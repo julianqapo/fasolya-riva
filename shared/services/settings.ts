@@ -1,11 +1,23 @@
 // shared/services/settings.ts — what the Settings page needs from the database: the business's currencies (currency)
 // with each one's rate to the base (exchange_rate), and the functions that change them (add_currency, update_currency,
-// delete_currency, set_exchange_rate) and close the business for good (close_business). Owner only, all of them.
+// delete_currency, set_exchange_rate) and close the business for good (close_business), owner only; where the business is
+// (business_location, set_business_location, cloud only), the owner's POS login (set_owner_pos_login) and the saved order
+// notes (shortcut_order: add_shortcut_order, remove_shortcut_order; permission manage_menu).
 import type { Currency } from "./bills.ts";
 
 /** A currency the business accepts; `rate`: base major units for 1 of it (null for the base, or not set yet). */
 export type SettingsCurrency = Currency & { isActive: boolean; rate: number | null };
 export type RateDirection = "base_per_unit" | "units_per_base";
+
+/** A city from the fixed list (CITY LIST RULE), its name in the four languages and its province. */
+export type City = { id: number; name: { en: string; ar: string | null; syr: string | null; ku: string | null }; province: string | null };
+/** Where the business is (BUSINESS DIRECTORY RULE): null until the owner sets it. `point`: the map point was set. */
+export type BusinessLocation = { city: City; street: string; unit: string | null; directions: string | null; point: boolean };
+export type LocationInput = { idCity: number; street: string; unit: string; directions: string; latitude: number | null; longitude: number | null };
+/** A saved order note a waiter taps on a dish ("no onion"). */
+export type SavedNote = { id: number; text: string };
+/** The Business part of Settings: where it is, the owner's POS username (null until set), the saved notes. */
+export type BusinessSettings = { location: BusinessLocation | null; posUsername: string | null; notes: SavedNote[] };
 
 /** The currency table: the column sorted by and the rows already shown. */
 export type CurrencySort = "code" | "symbol" | "decimals" | "rate";
@@ -36,6 +48,23 @@ export interface SettingsDb {
   deleteCurrency(c: SettingsCurrency): Promise<void>;
   /** The number as the owner reads it: "1 USD = 1,310 IQD" is 1310 with base_per_unit (base IQD). Errors: INVALID_VALUE. */
   setRate(idCurrency: number, rate: number, direction: RateDirection): Promise<void>;
+  /** Where the business is, the owner's POS username and the saved notes. A login that may not read the location (staff
+   *  not the owner) gets it as null. */
+  business(): Promise<BusinessSettings>;
+  /** The saved order notes, for the Bill's dish window. */
+  notes(): Promise<SavedNote[]>;
+  /** Up to 20 cities whose name (any language) starts with or holds the text typed, the biggest first. */
+  cities(text: string): Promise<City[]>;
+  /** Owner only, on the cloud. Errors: NOT_FOUND (a city not on the list), INVALID_VALUE (a street; both parts of the map
+   *  point or neither), LOCATION_TOO_FAR (the point more than 50 km from the city), BUSINESS_CLOSED. */
+  setLocation(l: LocationInput): Promise<void>;
+  /** Owner only: the owner's own POS username and password (null keeps the password). Errors: INVALID_VALUE, WEAK_PASSWORD,
+   *  USERNAME_TAKEN. */
+  setPosLogin(username: string, password: string | null): Promise<void>;
+  /** Errors: NO_PERMISSION (manage_menu), INVALID_VALUE (1–100 characters). A note already saved is kept once. */
+  addNote(text: string): Promise<void>;
+  /** Errors: NO_PERMISSION, NOT_FOUND (removed on another device). */
+  removeNote(id: number): Promise<void>;
   /** Closes the business for good. Errors: REAUTH_NEEDED (log in with the email in the last 10 minutes), NO_PERMISSION. */
   closeBusiness(): Promise<void>;
 }

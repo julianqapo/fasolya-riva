@@ -63,3 +63,28 @@
 .warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 14px; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
+/* the Business and Notes parts: small white cards on the grey page colour, as designed */
+.partBody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 12px; align-content: start; padding: 14px; background: var(--bg-canvas); }
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
+.card { display: grid; gap: 6px; padding: 14px; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--elev-1); }
+.cardTitle { margin: 0 0 4px; display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-secondary); }
+.cardLine { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-secondary); }
+.cardLine > :last-child { color: var(--text-primary); text-align: end; overflow-wrap: anywhere; }
+.cardActs { display: flex; justify-content: flex-end; margin-top: 6px; }
+.partBody .danger { padding: 0; border: 0; background: transparent; }
+/* saved notes as chips, each with its ✕ */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 6px 0 12px; border-radius: 999px; background: var(--bg-canvas); font-size: 13px; font-weight: 600; }
+.chipX { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 999px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.chipX:hover:not(:disabled) { background: var(--border-hairline); color: var(--text-primary); }
+.chipX:focus-visible { outline: 2px solid var(--accent-primary); }
+@media (pointer: coarse) { .chip { min-height: 44px; } .chipX { width: 36px; height: 36px; } }
+/* the location window: the city found, or the cities matching what is typed */
+.picked { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--bg-surface); }
+.cityList { display: grid; max-height: min(200px, 26dvh); overflow: auto; border-radius: 10px; }
+.cityRow { display: flex; align-items: baseline; gap: 8px; min-height: 40px; padding: 6px 12px; border: 0; border-bottom: 1px solid var(--border-hairline);
+  background: transparent; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; }
+.cityRow:hover { background: var(--bg-canvas); }
+.cityRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.locate { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.tools { display: inline-flex; align-items: center; gap: 8px; }

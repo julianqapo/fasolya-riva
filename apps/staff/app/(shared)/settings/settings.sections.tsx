@@ -5,7 +5,10 @@
 // the detail column (its symbol, decimals and rate, "Taken at the counter" saved at once; Remove, Set rate, Edit); and the
 // windows (add or edit a currency, remove one, its rate, close the business). Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, LocateFixed, MapPin, MessageSquareText, Plus, Trash2,
+  TriangleAlert, X } from "lucide-react";
+import { TileStrip } from "@fasolya/ui/components/TileStrip";
+import type { City } from "@fasolya/services/settings";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -16,9 +19,9 @@ import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatNumber, type Language } from "@fasolya/ui/i18n";
+import { formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
 import type { SettingsCurrency } from "@fasolya/services/settings";
-import { errorKey, type SettingsState } from "./settings.logic.ts";
+import { errorKey, type Part, type SettingsState } from "./settings.logic.ts";
 import styles from "./settings.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -215,6 +218,143 @@ export function SettingsWindows({ t, s, touch }: P) {
           <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("close.what")}</p>
           <p className={styles.hint}>{t("close.reauth")}</p>
           <Input label={t("close.type", { word: t("close.word") })} touch={touch} value={s.form.confirm} onChange={(e) => s.setForm("confirm", e.target.value)} />
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+
+/** Currencies, Business, Notes: the three parts of Settings, as Apple's segmented switch. */
+export function PartStrip({ t, s }: Pick<P, "t" | "s">) {
+  return <TileStrip label={t("part.label")} data-help="part" tiles={(["currencies", "business", "notes"] as const).map((x) => ({ id: x, label: t(`part.${x}`) }))}
+    selected={s.part} onPick={(id) => s.setPart(id as Part)} />;
+}
+
+/** + Note: small, at the end of the top bar while Notes is shown. */
+export function AddNote({ t, s }: Pick<P, "t" | "s">) {
+  return <Button variant="primary" className={styles.small} data-help="note-add" onClick={(e) => s.openBiz("note", e.currentTarget.getBoundingClientRect())}>
+    <Icon icon={Plus} />{t("note_short")}</Button>;
+}
+
+/** A city's name in the person's language (English when it has none there), with its province. */
+const cityName = (c: City, language: Language) => (language === "en" ? c.name.en : c.name[language] || c.name.en);
+
+/** A small white card: its icon and title, its lines, and its button at the reading end. */
+function Card({ icon, title, lines, children }: { icon: typeof MapPin; title: string; lines: [string, string][]; children: React.ReactNode }) {
+  return (
+    <section className={styles.card}>
+      <h2 className={styles.cardTitle}><Icon icon={icon} size={14} />{title}</h2>
+      {lines.map(([k, v]) => <span key={k} className={styles.cardLine}><span>{k}</span><span>{v}</span></span>)}
+      <span className={styles.cardActs}>{children}</span>
+    </section>
+  );
+}
+
+/** The Business part: where the business is (customers find it by it), the owner's POS login, and closing the business,
+ *  set apart in red. Each is changed in its window. */
+export function BusinessPart({ t, language, s, touch }: P) {
+  if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
+    <Button touch={touch} data-help="retry" onClick={s.retryBiz}>{t("retry")}</Button></div>;
+  if (!s.biz) return <div className={styles.cards}>{[0, 1].map((i) => <Skeleton key={i} height={150} radius={12} />)}</div>;
+  const l = s.biz.location;
+  return (
+    <div className={styles.partBody}>
+      <div className={styles.cards}>
+        <Card icon={MapPin} title={t("location.title")} lines={l ? [[t("location.city"), cityName(l.city, language)], [t("location.street"), l.street],
+          [t("location.unit"), l.unit ?? "—"], [t("location.directions"), l.directions ?? "—"], [t("location.point"), t(l.point ? "set" : "not_set")]]
+          : [[t("location.none"), ""]]}>
+          <Button touch={touch} data-help="location-change" onClick={(e) => s.openBiz("location", e.currentTarget.getBoundingClientRect())}>{t(l ? "change" : "set_it")}</Button>
+        </Card>
+        <Card icon={KeyRound} title={t("pos.title")} lines={[[t("pos.username"), s.biz.posUsername ?? t("pos.none")], [t("pos.password"), t(s.biz.posUsername ? "set" : "not_set")]]}>
+          <Button touch={touch} data-help="pos-change" onClick={(e) => s.openBiz("pos", e.currentTarget.getBoundingClientRect())}>{t(s.biz.posUsername ? "change" : "set_it")}</Button>
+        </Card>
+      </div>
+      <DangerZone t={t} s={s} touch={touch} />
+    </div>
+  );
+}
+
+/** The Notes part: the saved order notes as chips, each with ✕ to remove it at once. */
+export function NotesPart({ t, s, touch }: P) {
+  if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
+    <Button touch={touch} data-help="retry" onClick={s.retryBiz}>{t("retry")}</Button></div>;
+  if (!s.biz) return <div className={styles.partBody}><Skeleton height={120} radius={12} /></div>;
+  return (
+    <div className={styles.partBody}>
+      <section className={styles.card}>
+        <h2 className={styles.cardTitle}><Icon icon={MessageSquareText} size={14} />{t("notes.title")}</h2>
+        {s.biz.notes.length === 0 ? <p className={styles.hint}>{t("notes.empty")}</p> : (
+          <div className={styles.chips}>
+            {s.biz.notes.map((n) => (
+              <span key={n.id} className={styles.chip}>{isolate(n.text)}
+                <button type="button" className={styles.chipX} data-help="note-remove" aria-label={t("notes.remove", { note: n.text })}
+                  disabled={s.removing !== null} onClick={() => void s.removeNote(n.id, n.text)}><Icon icon={X} size={13} /></button>
+              </span>
+            ))}
+          </div>
+        )}
+        <p className={styles.hint}>{t("notes.hint")}</p>
+      </section>
+    </div>
+  );
+}
+
+/** The windows of the Business and Notes parts: where the business is, the owner's POS login, a new note. */
+export function BusinessWindows({ t, language, s, touch }: P) {
+  const w = s.win;
+  return (
+    <>
+      <Modal open={w?.kind === "location"} onClose={s.close} title={t("location.title")} icon={MapPin} context={t("title")} closeLabel={t("close")} origin={s.origin} wide
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="location-save" onClick={() => void s.saveLocation()}>{t("save")}</Button>}>
+        <div className={styles.form}>
+          {s.loc.city ? (
+            <div className={styles.picked}><span><b>{cityName(s.loc.city, language)}</b>{s.loc.city.province && <span className={styles.subCell}> · {s.loc.city.province}</span>}</span>
+              <Button touch={touch} data-help="city-change" onClick={() => s.setLoc("city", null)}>{t("change")}</Button></div>
+          ) : (
+            <>
+              <Input label={t("location.city_search")} touch={touch} value={s.loc.search} onChange={(e) => s.setLoc("search", e.target.value)} />
+              <div className={styles.cityList}>
+                {s.cities.map((c) => (
+                  <button key={c.id} type="button" className={styles.cityRow} data-help="city-pick" onClick={() => s.setLoc("city", c)}>
+                    <b>{cityName(c, language)}</b>{c.province && <span className={styles.subCell}>{c.province}</span>}</button>
+                ))}
+              </div>
+            </>
+          )}
+          <div className={styles.pair}>
+            <Input label={t("location.street")} touch={touch} maxLength={200} value={s.loc.street} onChange={(e) => s.setLoc("street", e.target.value)} />
+            <Input label={t("location.unit")} touch={touch} maxLength={200} value={s.loc.unit} onChange={(e) => s.setLoc("unit", e.target.value)} />
+          </div>
+          <Input label={t("location.directions")} touch={touch} maxLength={500} value={s.loc.directions} onChange={(e) => s.setLoc("directions", e.target.value)} />
+          <span className={styles.locate}>
+            <Button touch={touch} data-help="locate" loading={s.loc.locating} onClick={s.locate}><Icon icon={LocateFixed} />{t("location.use_mine")}</Button>
+            <span className={styles.hint}>{s.loc.latitude !== null ? t("location.point_taken") : t("location.point_hint")}</span>
+          </span>
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+
+      <Modal open={w?.kind === "pos"} onClose={s.close} title={t("pos.title")} icon={KeyRound} context={t("title")} closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="pos-save" onClick={() => void s.savePos()}>{t("save")}</Button>}>
+        <div className={styles.form}>
+          <div className={styles.pair}>
+            <Input label={t("pos.username")} touch={touch} dir="ltr" autoComplete="off" autoCapitalize="none" maxLength={40} value={s.pos.username}
+              onChange={(e) => s.setPos("username", e.target.value)} />
+            <Input label={t(s.biz?.posUsername ? "pos.new_password" : "pos.password")} touch={touch} dir="ltr" type="password" autoComplete="new-password" maxLength={72}
+              value={s.pos.password} onChange={(e) => s.setPos("password", e.target.value)} />
+          </div>
+          <p className={styles.hint}>{t("pos.hint")}</p>
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+
+      <Modal open={w?.kind === "note"} onClose={s.close} title={t("notes.new")} icon={MessageSquareText} context={t("title")} closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="note-save" onClick={() => void s.saveNote()}>{t("notes.add")}</Button>}>
+        <div className={styles.form}>
+          <Input label={t("notes.note")} touch={touch} maxLength={100} value={s.noteText} onChange={(e) => s.setNoteText(e.target.value)} />
+          <p className={styles.hint}>{t("notes.limit")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

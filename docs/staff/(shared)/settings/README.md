@@ -1,7 +1,7 @@
 # Settings (`apps/staff/app/(shared)/settings/`)
 
-What it is for: the currencies the business takes and their rates to the base currency, and closing the business for
-good. Every business type uses it; owner only (the database refuses others).
+What it is for: the currencies the business takes and their rates to the base currency, where the business is (customers
+find it by it), the owner's own POS login, the saved order notes, and closing the business for good. Every business type uses it; owner only (the database refuses others).
 
 - Data: `shared/services/settings.ts` (`page`: list_currencies, sorted, counted and paged by the database, TABLE READ RULE;
   `currencies`, `addCurrency`, `updateCurrency`, `deleteCurrency`, `setRate`,
@@ -10,10 +10,10 @@ good. Every business type uses it; owner only (the database refuses others).
 
 ## What the owner sees and does
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
-- **Top bar:** **+ Currency** at its end (the phone: under the large title).
+- **Top bar:** **Currencies / Business / Notes** (Apple's segmented switch), with **+ Currency** or **+ Note** at its end (the
+  phone: under the large title). Why three parts: one page with all of it would scroll; each part fits the screen.
 - **Currencies:** the shared Table (Currency, Symbol, Decimals, Rate read the natural way: "1 USD = 1,310 IQD"; Base or
   Off at the end), sorted by the heading tapped, 50 at a time; "2 of 2 currencies" under it. A switched-off one is faded.
-- **Close the business:** set apart at the foot, in red: "Everything is kept; no one can sell any more."
 - **The currency picked** (the detail column; the first until one is tapped): Base currency, Taken at the counter or
   Switched off; its symbol, decimals and rate; **Taken at the counter** as a switch saved the moment it is turned (the
   base always stays on); **Remove**, **Set rate**, **Edit**.
@@ -23,15 +23,26 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   (a warning, the email re-sign-in it needs: OWNER REAUTH RULE, and typing a word to confirm). The studio's closing window
   asks for an email password, but owners have none (EMAIL CODE LOGIN RULE), so the word and the fresh email sign-in stay.
 
+- **Business:** two small cards, each changed in its window (ADD AND CHANGE IN A WINDOW), then **Close the business**
+  set apart in red ("Everything is kept; no one can sell any more"; moved here from under the currencies):
+  - Where the business is (BUSINESS DIRECTORY RULE): city, street, building, directions, map point set or not; until it is
+    set, the card says customers searching near the business cannot find it. The window: the city searched by name in any
+    language from the fixed city list (CITY LIST RULE), street, building, directions, and **Use my current location** (the
+    device's point, asked of the browser; refused or failed says so: GPS_DENIED, GPS_FAILED). set_business_location: the
+    owner only, on the cloud; a point more than 50 km from the city is refused (LOCATION_TOO_FAR).
+  - Your POS login: the owner's own username and password for the shop's tablets (set_owner_pos_login), needed before the
+    shop computer (LOCAL LOGIN RULE); a first login needs a password; the STAFF PASSWORD RULE is shown and checked first.
+- **Notes:** the saved order notes ("No onion") as chips, each with ✕ to remove it at once (remove_shortcut_order);
+  **+ Note** opens its window (add_shortcut_order, 1–100 characters; a note already saved is kept once). Both need
+  `manage_menu`. On the Bill, a dish's note window shows them as chips: a tap adds the note to the dish.
+
 ## Each device
 Large screen: the table, its legend and closing the business beside the currency picked (340px column). Tablet: the
 currencies as one list with its sort picker. Phone: the list and closing the business, then the currency with Back.
-Measured with no page scroll at 390×844, 820×1180 and 1180×820.
+Measured with no page scroll at 390×844, 820×1180 and 1180×820, on each of the three parts.
 
 ## Answers
 INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, REAUTH_NEEDED, LOGIN_AGAIN, and the
-page's own RATE_REQUIRED, CODE_REQUIRED, CONFIRM_REQUIRED, plus the shared ones; anything else UNKNOWN.
-
-## Not here yet
-The business's location (set_business_location), saved order notes (add_shortcut_order), printers (set_menu_printer) and
-the owner's POS login (set_owner_pos_login) get their parts of this page next.
+page's own RATE_REQUIRED, CODE_REQUIRED, CONFIRM_REQUIRED; for Business and Notes LOCATION_TOO_FAR, BUSINESS_CLOSED,
+WEAK_PASSWORD, USERNAME_TAKEN and the page's own CITY_REQUIRED, STREET_REQUIRED, NAME_REQUIRED, PASSWORD_REQUIRED,
+NOTE_REQUIRED, GPS_DENIED, GPS_FAILED; plus the shared ones; anything else UNKNOWN.

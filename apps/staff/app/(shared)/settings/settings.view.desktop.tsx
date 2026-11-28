@@ -1,11 +1,13 @@
 // apps/staff/app/(shared)/settings/settings.view.desktop.tsx — Settings on a large screen, as designed in
-// parked/apple-design/studio.html: + Currency at the end of the top bar; the currencies as the shared Table with the legend
-// and closing the business under it; the currency picked in the detail column. Props in, callbacks out; no data access.
+// parked/apple-design/studio.html: Currencies / Business / Notes at the end of the top bar (with + Currency or + Note);
+// Currencies: the currencies with the legend beside the currency picked; Business: where the business is, the owner's POS
+// login and closing the business; Notes: the saved order notes. Props in, callbacks out; no data access.
+import { m } from "motion/react";
 import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { settingsHelp } from "./settings.help.ts";
-import { AddCurrency, CurrencyDetail, CurrencyTable, DangerZone, Legend, SettingsWindows } from "./settings.sections.tsx";
+import { AddCurrency, AddNote, BusinessPart, BusinessWindows, CurrencyDetail, CurrencyTable, Legend, NotesPart, PartStrip, SettingsWindows } from "./settings.sections.tsx";
 import type { ViewProps } from "./settings.view.shared.ts";
 import styles from "./settings.module.css";
 
@@ -13,16 +15,22 @@ export function SettingsDesktop({ t, language, rtl, s }: ViewProps) {
   const p = { t, language, s, touch: false };
   return (
     <StaffShell nav={staffNav(t, "/settings/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={settingsHelp} t={t} rtl={rtl} />} bandEnd band={<AddCurrency t={t} s={s} />}>
-      <div className={styles.page}>
-        <section className={styles.main}>
-          <div className={styles.tableArea}><CurrencyTable t={t} language={language} s={s} /></div>
-          <Legend t={t} language={language} s={s} />
-          <DangerZone {...p} />
-        </section>
-        <CurrencyDetail {...p} />
-      </div>
+      headerActions={<HelpButton help={settingsHelp} t={t} rtl={rtl} />} bandEnd
+      band={<span className={styles.tools}><PartStrip t={t} s={s} />{s.part === "currencies" && <AddCurrency t={t} s={s} />}{s.part === "notes" && <AddNote t={t} s={s} />}</span>}>
+      {/* a new key fades the chosen part in */}
+      <m.div key={s.part} className={styles.level} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+        {s.part === "currencies" ? (
+          <div className={styles.page}>
+            <section className={styles.main}>
+              <div className={styles.tableArea}><CurrencyTable t={t} language={language} s={s} /></div>
+              <Legend t={t} language={language} s={s} />
+            </section>
+            <CurrencyDetail {...p} />
+          </div>
+        ) : s.part === "business" ? <BusinessPart {...p} /> : <NotesPart {...p} />}
+      </m.div>
       <SettingsWindows {...p} />
+      <BusinessWindows {...p} />
     </StaffShell>
   );
 }

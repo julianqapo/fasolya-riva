@@ -8,19 +8,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import type { CurrencyPage, CurrencySort, RateDirection, SettingsCurrency } from "@fasolya/services/settings";
+import { passwordProblem } from "@fasolya/services/staff";
+import type { BusinessSettings, City, CurrencyPage, CurrencySort, RateDirection, SettingsCurrency } from "@fasolya/services/settings";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "CURRENCY_LOCKED", "BASE_CURRENCY_DELETE", "CURRENCY_IN_USE", "REAUTH_NEEDED", "LOGIN_AGAIN",
+const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "LOCATION_TOO_FAR", "BUSINESS_CLOSED", "WEAK_PASSWORD", "USERNAME_TAKEN", "CITY_REQUIRED",
+  "STREET_REQUIRED", "NAME_REQUIRED", "PASSWORD_REQUIRED", "NOTE_REQUIRED", "GPS_DENIED", "GPS_FAILED", "CURRENCY_LOCKED", "BASE_CURRENCY_DELETE", "CURRENCY_IN_USE", "REAUTH_NEEDED", "LOGIN_AGAIN",
   "RATE_REQUIRED", "CODE_REQUIRED", "CONFIRM_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
-  | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" };
+  | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" } | { kind: "note" };
+/** The three parts of Settings, a switch in the top bar (as designed in parked/apple-design/studio.html). */
+export type Part = "currencies" | "business" | "notes";
 
 export function useSettings(t: T) {
   const { db } = useServices();
@@ -38,6 +42,16 @@ export function useSettings(t: T) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState({ code: "", symbol: "", decimals: 2, isActive: true, rate: "", direction: "base_per_unit" as RateDirection, confirm: "" });
+  // the Business and Notes parts
+  const [part, setPart] = useState<Part>("currencies");
+  const [biz, setBiz] = useState<BusinessSettings | null>(null);
+  const [bizError, setBizError] = useState<string | null>(null);
+  const [loc, setLoc] = useState({ search: "", city: null as City | null, street: "", unit: "", directions: "", latitude: null as number | null,
+    longitude: null as number | null, locating: false });
+  const [cities, setCities] = useState<City[]>([]);
+  const [pos, setPos] = useState({ username: "", password: "" });
+  const [noteText, setNoteText] = useState("");
+  const [removing, setRemoving] = useState<number | null>(null);
 
   const ask = useCallback((offset: number) => withTimeout(db.settings.page({ sort: sort.by as CurrencySort, descending: sort.descending, offset })),
     [db, sort]);
@@ -77,6 +91,68 @@ export function useSettings(t: T) {
       rate: w.kind === "rate" && c?.rate ? String(c.rate) : "", direction: "base_per_unit" });
   }, []);
   const close = useCallback(() => setWin(null), []);
+
+  // ── the Business and Notes parts ──
+  const loadBiz = useCallback(async () => {
+    setBizError(null);
+    try { setBiz(await withTimeout(db.settings.business())); } catch (e) { setBizError(errorKey(errorCode(e))); }
+  }, [db]);
+  useEffect(() => { if (part !== "currencies" && !biz) void loadBiz(); }, [part, biz, loadBiz]);
+  // the cities matching what is typed (a pause first, so each letter is not a request)
+  useEffect(() => {
+    if (win?.kind !== "location" || loc.city) return;
+    const id = setTimeout(() => { void withTimeout(db.settings.cities(loc.search)).then(setCities, () => setCities([])); }, 250);
+    return () => clearTimeout(id);
+  }, [db, win?.kind, loc.search, loc.city]);
+  const openBiz = useCallback((kind: "location" | "pos" | "note", from: DOMRect | null) => {
+    setProblem(null); setOrigin(from); setWin({ kind });
+    const l = biz?.location;
+    if (kind === "location") { setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
+      latitude: null, longitude: null, locating: false }); setCities([]); }
+    if (kind === "pos") setPos({ username: biz?.posUsername ?? "", password: "" });
+    if (kind === "note") setNoteText("");
+  }, [biz]);
+  const runBiz = useCallback(async (work: () => Promise<unknown>, message: string) => {
+    setBusy(true); setProblem(null);
+    try { await withTimeout(work()); toast(message); setWin(null); await loadBiz(); }
+    catch (e) { setProblem(errorCode(e)); }
+    finally { setBusy(false); }
+  }, [toast, loadBiz]);
+  // "Use my current location": the device's own point, asked of the browser (the owner stands at the business)
+  const locate = useCallback(() => {
+    if (!("geolocation" in navigator)) return setProblem("GPS_FAILED");
+    setLoc((l) => ({ ...l, locating: true })); setProblem(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => setLoc((l) => ({ ...l, latitude: Math.round(p.coords.latitude * 1e6) / 1e6, longitude: Math.round(p.coords.longitude * 1e6) / 1e6, locating: false })),
+      (e) => { setLoc((l) => ({ ...l, locating: false })); setProblem(e.code === e.PERMISSION_DENIED ? "GPS_DENIED" : "GPS_FAILED"); },
+      { enableHighAccuracy: true, timeout: 15000 });
+  }, []);
+  const saveLocation = useCallback(async () => {
+    if (!loc.city) return setProblem("CITY_REQUIRED");
+    if (!loc.street.trim()) return setProblem("STREET_REQUIRED");
+    const c = loc.city;
+    await runBiz(() => db.settings.setLocation({ idCity: c.id, street: loc.street, unit: loc.unit, directions: loc.directions,
+      latitude: loc.latitude, longitude: loc.longitude }), t("toast.location"));
+  }, [loc, runBiz, db, t]);
+  const savePos = useCallback(async () => {
+    if (!pos.username.trim()) return setProblem("NAME_REQUIRED");
+    if (!biz?.posUsername && !pos.password) return setProblem("PASSWORD_REQUIRED");
+    if (pos.password && passwordProblem(pos.password)) return setProblem("WEAK_PASSWORD");
+    await runBiz(() => db.settings.setPosLogin(pos.username, pos.password || null), t("toast.pos"));
+    setPos((p) => ({ ...p, password: "" }));
+  }, [pos, biz, runBiz, db, t]);
+  const saveNote = useCallback(async () => {
+    if (!noteText.trim()) return setProblem("NOTE_REQUIRED");
+    await runBiz(() => db.settings.addNote(noteText), t("toast.note_added", { note: noteText.trim() }));
+  }, [noteText, runBiz, db, t]);
+  // a note goes at once, as the studio's ✕ on its chip; one at a time
+  const removeNote = useCallback(async (id: number, text: string) => {
+    if (removing !== null) return;
+    setRemoving(id);
+    try { await withTimeout(db.settings.removeNote(id)); toast(t("toast.note_removed", { note: text })); }
+    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    finally { await loadBiz(); setRemoving(null); }
+  }, [removing, db, toast, t, loadBiz]);
   const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); setWin(null); await load(true); }
@@ -120,6 +196,10 @@ export function useSettings(t: T) {
     win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveCurrency, saveRate, closeBusiness,
+    part, setPart, biz, bizError, retryBiz: () => void loadBiz(), openBiz,
+    loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
+    pos, setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos,
+    noteText, setNoteText: (v: string) => { setNoteText(v); setProblem(null); }, saveNote, removeNote, removing,
   };
 }
 export type SettingsState = ReturnType<typeof useSettings>;

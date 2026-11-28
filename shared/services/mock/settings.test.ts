@@ -37,3 +37,18 @@ test("the currency table: sorted by the column asked, no rate last", async () =>
   assert.deepEqual(byCode.rows.map((c) => c.code), ["IQD", "USD"]);
   assert.deepEqual((await d.page({ sort: "rate", descending: true, offset: 0 })).rows.map((c) => c.code), ["USD", "IQD"]);
 });
+
+test("the business: its location from the city list, the owner's POS login, saved notes kept once", async () => {
+  const d = mockSettings({ delayMs: 0 });
+  assert.equal((await d.business()).location, null);
+  assert.equal(await code(d.setLocation({ idCity: 99, street: "Gulan", unit: "", directions: "", latitude: null, longitude: null })), "NOT_FOUND");
+  assert.equal(await code(d.setLocation({ idCity: 1, street: " ", unit: "", directions: "", latitude: null, longitude: null })), "INVALID_VALUE");
+  assert.equal(await code(d.setLocation({ idCity: 1, street: "Gulan", unit: "", directions: "", latitude: 36.19, longitude: null })), "INVALID_VALUE");
+  await d.setLocation({ idCity: (await d.cities("erb"))[0]!.id, street: "Gulan", unit: "", directions: "", latitude: 36.19, longitude: 44.0 });
+  assert.equal((await d.business()).location?.point, true);
+  assert.equal(await code(d.setPosLogin("riva", null)), "WEAK_PASSWORD");   // a first login needs a password
+  await d.setPosLogin("Riva", "s3cret!pass");
+  assert.equal((await d.business()).posUsername, "riva");
+  await d.addNote("Extra spicy"); await d.addNote("Extra spicy");
+  assert.equal((await d.notes()).length, 2);
+});

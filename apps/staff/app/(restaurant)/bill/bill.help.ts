@@ -21,6 +21,7 @@ export const billHelp: PageHelp = {
     { id: "bill-sheet", title: "help.sheet.title", summary: "help.sheet.summary", steps: ["help.sheet.step.1"] },
     { id: "cart-less", title: "less", summary: "help.less.summary", steps: ["help.less.step.1"] },
     { id: "cart-more", title: "more_one", summary: "help.more.summary", steps: ["help.more.step.1"] },
+    { id: "saved-note", title: "help.saved_note.title", summary: "help.saved_note.summary", steps: ["help.saved_note.step.1"] },
     { id: "send", title: "send", summary: "help.send.summary", steps: ["help.send.step.1"] },
     { id: "line", title: "help.line.title", summary: "help.line.summary", steps: ["help.line.step.1"] },
     { id: "line-put-back", title: "line.put_back", summary: "help.put_back.summary", steps: ["help.put_back.step.1"], warnings: ["help.cancel.warning"] },

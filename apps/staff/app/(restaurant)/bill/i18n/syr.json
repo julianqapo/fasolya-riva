@@ -239,5 +239,8 @@
   "help.moveto.summary": "ܚܘܫܒܢܐ ܫܢܐ ܠܗܢܐ ܦܬܘܪܐ.",
   "help.moveto.step.1": "ܕܘܫ ܥܠ ܦܬܘܪܐ ܕܝܬܒܝܢ ܥܠܘܗܝ ܐܟܣ̈ܢܝܐ ܗܫܐ.",
   "error.move.PLACE_TAKEN": "ܐܢܫ ܦܬܚ ܗܫܐ ܚܘܫܒܢܐ ܥܠ ܗܢܐ ܦܬܘܪܐ. ܓܒܝ ܦܬܘܪܐ ܣܦܝܩܐ ܐܚܪܢܐ.",
-  "error.move.PLACE_UNAVAILABLE": "ܗܢܐ ܦܬܘܪܐ ܐܬܚܬܡ ܗܫܐ. ܓܒܝ ܦܬܘܪܐ ܣܦܝܩܐ ܐܚܪܢܐ."
+  "error.move.PLACE_UNAVAILABLE": "ܗܢܐ ܦܬܘܪܐ ܐܬܚܬܡ ܗܫܐ. ܓܒܝ ܦܬܘܪܐ ܣܦܝܩܐ ܐܚܪܢܐ.",
+  "help.saved_note.title": "ܡܥܝܪܢܘܬܐ ܢܛܝܪܬܐ",
+  "help.saved_note.summary": "ܡܘܣܦ ܗܕܐ ܡܥܝܪܢܘܬܐ ܠܡܢܬܐ.",
+  "help.saved_note.step.1": "ܡܪܐ ܢܛܪ ܡܥܝܪ̈ܢܘܬܐ ܒܛܘܟܣ̈ܐ، ܡܥܝܪ̈ܢܘܬܐ."
 }

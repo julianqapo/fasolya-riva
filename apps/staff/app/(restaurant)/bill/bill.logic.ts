@@ -79,6 +79,9 @@ export function useBill(t: T, language: string) {
   }, [db, id]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
+  // the saved notes ("no onion") a waiter taps under a dish's note (Settings, Notes); none if they cannot be read
+  const [savedNotes, setSavedNotes] = useState<string[]>([]);
+  useEffect(() => { void withTimeout(db.settings.notes()).then((n) => setSavedNotes(n.map((x) => x.text)), () => setSavedNotes([])); }, [db]);
   // the menu beside an open bill, loaded with it (once)
   const loadMenu = useCallback(() => {
     void withTimeout(db.menu.load()).then((m) => { setMenu(m); setMenuError(null); }).catch((e) => setMenuError(errorKey(errorCode(e))));
@@ -286,7 +289,7 @@ export function useBill(t: T, language: string) {
   return {
     id, bill, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
     win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem,
-    menu, menuError, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, cartTotal, send,
+    menu, menuError, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,
     cancelLine,
     discount, setDiscountForm: (k: "type" | "value", v: string) => { setDiscountForm((d) => ({ ...d, [k]: v })); setProblem(null); },
     discountPreview, saveDiscount, removeDiscount,

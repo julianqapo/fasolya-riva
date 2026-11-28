@@ -58,6 +58,16 @@ export function CartWindow({ t, language, s, touch }: P) {
             </div>
           </div>
           <Input label={t("note")} touch={touch} maxLength={200} value={l.note} onChange={(e) => s.setCartNote(l.idProduct, e.target.value)} />
+          {/* a saved note tapped is added to the dish's note (a second tap leaves it once) */}
+          {s.savedNotes.length > 0 && (
+            <div className={styles.noteChips}>
+              {s.savedNotes.map((n) => {
+                const has = l.note.split(", ").includes(n);
+                return <button key={n} type="button" className={`${styles.noteChip} ${has ? styles.noteChipOn : ""}`} data-help="saved-note" aria-pressed={has}
+                  onClick={() => { if (!has) s.setCartNote(l.idProduct, [l.note.trim(), n].filter(Boolean).join(", ").slice(0, 200)); }}>{n}</button>;
+              })}
+            </div>
+          )}
         </div>
       )}
     </Modal>

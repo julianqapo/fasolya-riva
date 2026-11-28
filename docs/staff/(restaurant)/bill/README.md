@@ -20,7 +20,8 @@ kitchen, what was paid, what is left, and closing it.
   per dish would hide the bill they are building). Prices come from the menu: the page never sends a price (MINIMUM
   INPUT RULE).
 - **The bill column (right):** "Bill — Table 5", then **Not sent yet** (each with how many and "New"; tapping one opens
-  its window: − / +, a note for the kitchen, Remove, Done), **In the kitchen** (each sent line with Cooking or Ready;
+  its window: − / +, a note for the kitchen with the saved notes as chips under it (a tap adds one: Settings, Notes),
+  Remove, Done), **In the kitchen** (each sent line with Cooking or Ready;
   tapping one opens **Cancel, not made** (stock goes back) or **Cancel, wasted** (stays used), with the warning that it
   cannot be undone), and **Money** (every payment, debt or write-off; a cancelled one stays struck through; tapping one
   opens **Cancel payment**, a reason and a warning).

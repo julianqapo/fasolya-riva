@@ -160,3 +160,11 @@
 @media (hover: hover) { .moveTable:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }
 .moveTable:active { transform: scale(0.97); }
 .moveTable:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* the saved notes under a dish's note: tap one to add it (Settings, Notes) */
+.noteChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.noteChip { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--bg-canvas); color: var(--text-primary); font: inherit; font-size: 13px;
+  font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.noteChip:active { transform: scale(0.96); }
+.noteChip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.noteChipOn { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+@media (pointer: coarse) { .noteChip { min-height: 44px; } }

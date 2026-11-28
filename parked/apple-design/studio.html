@@ -34,6 +34,7 @@ const P={grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3"
  chart:'<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
  home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+ map:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/>',
  printer:'<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
@@ -142,6 +143,7 @@ const D={
   ['27 Nov 10:15','Owner','Staff','rebin','change','Switched off'],['27 Nov 09:02','ali','Cash','#331','add','Cash in 200,000 IQD'],['26 Nov 23:40','Owner','Cash','#330','add','Tips paid 48,000 IQD'],
   ['26 Nov 18:20','System','Stock','Lemons','change','Out of stock'],['26 Nov 17:05','Owner','Supplier invoice','#214','add','Al-Noor Farms'],['26 Nov 16:44','sara','Discount','#5101','add','5%']],
  months:[['Nov 2026',3842000,312000,66000,212000],['Oct 2026',3510500,245000,48500,198000],['Sep 2026',3102000,190000,52000,176500],['Aug 2026',2875000,220500,31000,150000]],
+ notes:['No onion','Extra spicy','Well done','No ice','Sauce on the side'],
  currencies:[['IQD','د.ع',0,null,1,1],['USD','$',2,1310,0,1],['EUR','€',2,1420,0,0]],
  // printers: name, how it is connected, the sections it prints (menu_printer), whether the shop computer finds it now
  // bookings: day (0 today, 1 tomorrow, 2 later), time, name, phone, people, table, status, deposit paid, note (booking + its deposit bill)
@@ -201,6 +203,9 @@ const WINS={
  'cur-edit':()=>fwin('wallet','Edit '+sel(D.currencies)[0],'Settings',fp(fi('Code',sel(D.currencies)[0]),fi('Symbol',sel(D.currencies)[1]))+fi('Decimals',sel(D.currencies)[2]),'Save'),
  'cur-remove':()=>fwin('minus','Remove '+sel(D.currencies)[0],'Settings',fwarn('Only a currency never used can be removed.'),'Remove',1),
  rate:()=>fwin('wallet','Rate — '+sel(D.currencies)[0],'Settings',seg([`IQD for 1 ${sel(D.currencies)[0]}`,`${sel(D.currencies)[0]} for 1 IQD`],0,'x')+fpad('Rate',(sel(D.currencies)[3]||0).toLocaleString('en'))+fnote('New payments use it; past ones keep theirs.'),'Save rate'),
+ loc:()=>fwin('map','Where the business is','Settings',fi('City','Erbil')+fp(fi('Street','Gulan Street'),fi('Building','Shop 4, ground floor'))+fi('Directions','Next to the pharmacy')+`<button class="btn btn-s" data-a="toast:Map point set">Use my current location</button>`+fnote('Stand at the business when you tap it. Customers searching near you find you by it.'),'Save'),
+ pos:()=>fwin('staff','Your POS login','Settings',fp(fi('Username','riva'),fi('New password','Leave empty to keep it',1))+fnote('You log in on the shop\'s tablets with it; needed before the shop computer.'),'Save'),
+ note:()=>fwin('list','New note','Settings',fi('Note','No onion',1)+fnote('Up to 100 characters.'),'Add note'),
  close:()=>fwin('minus','Close the business','Settings',fwarn('No one can sell or log in to sell any more. Everything is kept.')+fi('Your email password','••••••••',1),'Close the business',1),
 };
 
@@ -441,15 +446,27 @@ const PAGES={
      ${S.map((x,j)=>`<div class="row" data-a="psec:${j}">${x}<span class="sw ${p.includes(j)?'on':''}" style="margin-inline-start:auto"></span></div>`).join('')}</div>
      ${f?'':'<div class="acts"><button class="btn btn-d" data-a="fw:printer-forget">Forget it</button></div>'}`};
   }},
- settings:{title:'Settings',sub:'Your currencies and your business',help:{what:'The money you take and the rates between them.',steps:['Tap a currency to change it or its rate.','The base currency is the one your totals are in.','Close the business only when you stop for good.']},
+ settings:{title:'Settings',sub:'Your currencies and your business',help:{what:'The money you take, where the business is, your POS login and saved notes.',steps:['Currencies: tap one to change it or its rate.','Business: where you are, so customers find you; your POS login.','Notes: quick notes waiters tap on a dish.']},
   render(v){
+   const part=filt('settings'),seg3=seg(['Currencies','Business','Notes'],part,'fl');
+   if(part===1){   // the business: where it is, the owner's POS login, closing it; each changed in its window
+    const card=(icon,title,lines,btn)=>`<div class="kcard"><h4>${ic(icon)}${title}</h4>${lines.map(([a,b])=>`<div class="kline"><span>${a}</span><span>${b}</span></div>`).join('')}<div style="display:flex;justify-content:flex-end;margin-top:6px">${btn}</div></div>`;
+    return {tools:seg3,body:`<div style="padding:14px;display:grid;gap:12px;align-content:start;height:100%;box-sizing:border-box"><div class="kgrid2">
+      ${card('map','Where the business is',[['City','Erbil'],['Street','Gulan Street'],['Building','Shop 4, ground floor'],['Directions','Next to the pharmacy'],['Map point','Set']],'<button class="btn btn-s" data-a="fw:loc">Change</button>')}
+      ${card('staff','Your POS login',[['Username','riva'],['Password','Set']],'<button class="btn btn-s" data-a="fw:pos">Change</button>')}
+      </div><div class="inset"><div class="row"><span class="grow"><b class="danger">Close the business</b><div class="sub">Everything is kept; no one can sell any more.</div></span>
+      <button class="btn btn-d" data-a="fw:close">Close the business</button></div></div></div>`};
+   }
+   if(part===2){   // saved notes: quick notes a waiter taps on a dish
+    return {tools:seg3+`<button class="btn btn-p" data-a="fw:note">+ Note</button>`,body:`<div style="padding:14px"><div class="kcard"><h4>${ic('list')}Saved notes</h4>
+      <div class="chips" style="padding:0;border:0;background:none;flex-wrap:wrap;overflow:visible">${D.notes.map((n,k)=>`<span class="chip">${n} <span data-a="note-x:${k}" style="opacity:.6;margin-inline-start:4px">✕</span></span>`).join('')}</div>
+      <div class="sub" style="font-size:12px">On the Bill, tap one under a dish's note to add it.</div></div></div>`};
+   }
    const cols=[['c','Currency'],['s','Symbol'],['d','Decimals',1],['r','Rate',1],['st','',0,false]];
    const rows=D.currencies.map(([c,s,d,r,b,on],i)=>({i,cls:on?'':'faded',v:{c,s,d,r},c:{c:`<b style="font-weight:600">${c}</b>`,s,d,r:b?'Base':r?`1 ${c} = ${r.toLocaleString('en')} IQD`:'—',st:b?'<span class="badge b-g">Base</span>':on?'':'<span class="badge b-r">Off</span>'}}));
    const [c,s,d,r,b,on]=sel(D.currencies);
-   return {tools:`<button class="btn btn-p" data-a="fw:cur">+ Currency</button>`,
-    body:`<div style="display:flex;flex-direction:column;height:100%">${table('settings',cols,rows,v,{main:'c',sub:['s'],end:'r'})}
-     <div style="padding:14px;margin-top:auto"><div class="inset"><div class="row"><span class="grow"><b class="danger">Close the business</b><div class="sub">Everything is kept; no one can sell any more.</div></span>
-     <button class="btn btn-d" data-a="fw:close">Close the business</button></div></div></div></div>`,
+   return {tools:seg3+`<button class="btn btn-p" data-a="fw:cur">+ Currency</button>`,
+    body:table('settings',cols,rows,v,{main:'c',sub:['s'],end:'r'}),
     legend:`<span>${loaded(D.currencies.length)} currencies</span>`,dtitle:c,
     detail:`<div class="head"><div class="sub">${b?'Base currency':on?'Taken at the counter':'Switched off'}</div><b>${c} ${s}</b></div>
      <div class="lines">${kv([['Symbol',s],['Decimals',d],['Rate',b?'All totals are in IQD':r?`1 ${c} = ${r.toLocaleString('en')} IQD`:'No rate yet']])}
@@ -586,6 +603,7 @@ dev.addEventListener('click',e=>{
   case 'ol':{const o=D.online[U.sel.online??0];o.off=o.off||[];o.off=o.off.includes(n)?o.off.filter(j=>j!==n):[...o.off,n];break}
   case 'approve':{const o=D.online.splice(U.sel.online??0,1)[0];U.sel.online=0;U.pd=false;toast(`${o.name}'s order approved · sent to the kitchen`);break}
   case 'psec':{const p=sel(D.printers)[2],i=p.indexOf(n);i<0?p.push(n):p.splice(i,1);toast(`${SECS[n+1]}: ${i<0?'prints on':'no longer prints on'} ${sel(D.printers)[0]}`);break}
+  case 'note-x':{const x=D.notes.splice(n,1);toast(`${x[0]} removed`);break}
   case 'perm':{const p=sel(D.staff)[3],i=p.indexOf(n);i<0?p.push(n):p.splice(i,1);toast(`${D.perms[n][1]}: ${i<0?'on':'off'} for ${sel(D.staff)[0]}`);break}
   case 'fw':U.modal=WINS[x]();break;
   case 'fok':{const m=U.modal;U.modal=null;if(m.title==='Reject the order'){D.online.splice(U.sel.online??0,1);U.sel.online=0;U.pd=false}toast(`${m.ok}: done (designed; it is saved when built)`);break}
