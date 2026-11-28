@@ -10,7 +10,7 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
 - `load()` — (the Bill's dish picker) the sections and products still in use, the base currency (code, decimals). Each product: section, name
   (`LocalText`), unit, made here or from stock, sold now, price (null = not sold yet), cost (made here only), stock
   left, and `locked` (stock or a cost: its kind and unit can no longer change).
-- `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`.
+- `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`; `setDescription` (the line under the name in the customer app: set_product_description).
   The adds take a request key (REQUEST KEY RULE). No input is a business, a staff member or a total (MINIMUM INPUT RULE).
 - The database holds the NAME FILLED RULE (NAME_REQUIRED) and the SECTION EMPTY RULE (SECTION_NOT_EMPTY; a product
   into a removed section: NOT_FOUND), and so does the pretend menu.

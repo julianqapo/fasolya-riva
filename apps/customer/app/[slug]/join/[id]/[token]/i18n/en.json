@@ -1,0 +1,18 @@
+{
+  "title": "Your table",
+  "subtitle": "Joining the table you scanned",
+  "joining": "Joining your table…",
+  "joining_line": "One moment.",
+  "failed": "Could not join this table",
+  "to_menu": "See the menu",
+  "error.NOT_FOUND": "This table is not open yet, or the code is wrong. Ask the waiter, or try again in a moment.",
+  "error.BUSINESS_CLOSED": "This place is closed.",
+  "error.CUSTOMER_INACTIVE": "This account was deleted. Log out, then log in again to start a new one.",
+  "help.title": "Help: joining a table",
+  "help.purpose": "Scanning your table's QR code puts you at that table.",
+  "help.step.1": "Then order from Menu; it goes to your table.",
+  "help.retry.summary": "Tries to join again.",
+  "help.retry.step.1": "Ask the waiter to open the table first.",
+  "help.to_place.summary": "Opens the place's menu without joining.",
+  "help.to_place.step.1": "You can still order takeaway."
+}

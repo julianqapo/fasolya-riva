@@ -9,6 +9,11 @@ implementation in `apps/customer/services.container.ts`; logic hooks get it with
 | `auth` | Supabase Auth email code (`supabase/email-code.ts`, shared with the staff app's owner login), `get_my_profile`, `register_customer` | `current()` gives the email and the account (null until the name step). |
 | `profile` | `update_my_profile` | Name, nickname, theme, light/dark: the theme follows the customer to any device. |
 | `places` | `search_businesses`, `add_favourite_business`, `remove_favourite_business` | 30 a page; pinned first. |
+| `profile` (photo) | `set_my_photo`, Storage bucket `customer-photos` | The default illustration, the customer's own photo, or none (CUSTOMER PHOTO RULE). |
+| `place` | `get_business`, `get_menu`, `get_my_seat`, `checkout` | A place's page and the table it sits at; checkout keeps the price shown (SHOWN PRICE RULE). |
+| `orders` | `list_my_orders`, `list_my_visits`, `cancel_pending_order` | Orders on their way, History's past bills. |
+| `account` | `add_contact`, `remove_contact`, `add_location`, `remove_location`, `list_my_debts`, `answer_debt`, `list_my_blocks`, `unblock_customer`, `delete_customer_account` | Account's rows and the bell's debts. |
+| `table` | `join_reservation`, `get_my_bill`, `ask_for_bill`, `leave_table`, `list_gift_wishes`, `create_gift_wish`, `gift_wish`, `list_people_here`, `list_my_chats`, `request_chat`, `answer_chat`, `send_chat_message`, `block_customer`, Realtime | The table page and the bell's chat cards; `watch()` follows chat changes live while seated. |
 
 **Reads** go straight to the database as the customer's own login. **Writes** go through the customer cloud API
 (`customerApi`, `cloud/functions/customer-api`), which runs them as the same login and logs a failure for the

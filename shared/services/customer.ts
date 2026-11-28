@@ -13,6 +13,9 @@ export type Profile = {
   nickname: string | null;
   themeId: string | null;
   colorMode: "light" | "dark" | "system";
+  /** Their picture (CUSTOMER PHOTO RULE): Fasolya's illustration, their own photo (photoPath), or their initials. */
+  photoChoice: "default" | "own" | "none";
+  photoPath: string | null;
 };
 
 /** Who is signed in on this device: their email, and their account once they made it (null = signed in, but the name
@@ -61,4 +64,114 @@ export interface PlacesService {
   pin(idBusiness: number, on: boolean): Promise<void>;
 }
 
-export type CustomerServices = { auth: CustomerAuth; profile: ProfileService; places: PlacesService };
+/** The money unit a place's prices are in: its base currency (CURRENCY RULE). */
+export type Currency = { code: string; symbol: string; decimals: number };
+type Words = Record<"en" | "ar" | "syr" | "ku", string>;
+
+/** One place, opened by its link (get_business). */
+export type PlaceInfo = { id: number; slug: string; name: string; type: string; isClosed: boolean; takesOrders: boolean;
+  city: Words | null; currency: Currency };
+
+/** One dish (get_menu): its section, name and line under it in each language, price (smallest unit), photos. */
+export type Dish = { id: number; idSection: number; section: Words; name: Words; description: Partial<Words> | null;
+  price: number; available: boolean; photos: string[] };
+
+/** Where the customer sits now (get_my_seat), at any place. */
+export type Seat = { idBusiness: number; slug: string; name: string; type: string; place: string | null; since: string };
+
+export type OrderType = "on_site" | "takeaway" | "delivery";
+export type CheckoutLine = { idProduct: number; quantity: number; note?: string };
+
+export interface PlacePageService {
+  /** null when no place has this link. Errors: NO_PERMISSION, OFFLINE, TIMEOUT. */
+  get(slug: string): Promise<PlaceInfo | null>;
+  /** Errors: NOT_FOUND, BUSINESS_CLOSED, OFFLINE, TIMEOUT. */
+  menu(idBusiness: number): Promise<Dish[]>;
+  /** Where the customer sits now, or null. */
+  seat(): Promise<Seat | null>;
+  /** Short-lived links to dish photos (the 'products' bucket is private; signed in only): path → link. */
+  photos(paths: string[]): Promise<Record<string, string>>;
+  /** Sends the order; the place approves it (checkout_order). The same key on a retry saves it once (REQUEST KEY RULE).
+   *  Errors: NOT_SEATED, PRODUCT_UNAVAILABLE, PRICE_MISSING, BUSINESS_CLOSED, NOT_FOUND, INVALID_VALUE, TOO_MANY_ITEMS,
+   *  QUANTITY_DECIMALS, OFFLINE, TIMEOUT. */
+  checkout(key: string, idBusiness: number, lines: CheckoutLine[], type: OrderType, contact?: number | null, location?: number | null): Promise<string>;
+}
+
+/** A line of an order or a bill: the dish's name in each language, how many, the price of one (smallest unit). */
+export type Line = { product: Words | null; quantity: number; price: number; note?: string | null };
+/** An order sent from the app, still waiting for the place (one checkout = one group). */
+export type WaitingOrder = { idBusiness: number; group: string; type: OrderType; lines: Line[]; status: "pending" | "approved" | "rejected" | "expired" | "cancelled";
+  rejectedReason: string | null; isGiftWish: boolean; createdAt: string; ids: number[] };
+/** An approved takeaway or delivery order, followed to the door (customer_order_tracking). */
+export type TrackedOrder = { idBusiness: number; id: number; idReservation: number; type: OrderType;
+  status: "preparing" | "done" | "shipping" | "delivered" | "picked_up" | "cancelled"; createdAt: string; total: number; lines: Line[] };
+export type PlaceRef = { id: number; slug: string; name: string; currency: Currency };
+export type MyOrders = { waiting: WaitingOrder[]; tracking: TrackedOrder[]; places: PlaceRef[] };
+/** A closed bill the customer was on (History). */
+export type Visit = { place: PlaceRef; idReservation: number; closedAt: string; type: OrderType; table: string | null; total: number; lines: Line[] };
+
+export interface OrdersService {
+  mine(): Promise<MyOrders>;
+  /** Only while the place has not answered (cancel_pending_order). Errors: ORDER_NOT_PENDING, NOT_FOUND. */
+  cancel(idBusiness: number, group: string): Promise<void>;
+  /** 20 a page, newest first (list_my_visits). */
+  visits(offset: number): Promise<{ visits: Visit[]; hasMore: boolean }>;
+}
+
+export type Contact = { id: number; phone: string };
+export type Address = { id: number; idCity: number | null; city: Words | null; street: string | null; unit: string | null };
+export type City = { id: number; name: Words; province: Words };
+export type Debt = { id: number; idBusiness: number; placeName: string; amount: number; stillOwed: number; currency: Currency;
+  status: "pending" | "confirmed" | "denied"; createdAt: string };
+
+export interface AccountService {
+  contacts(): Promise<Contact[]>;
+  addContact(phone: string): Promise<void>;
+  removeContact(id: number): Promise<void>;
+  addresses(): Promise<Address[]>;
+  /** The city list (CITY LIST RULE): a delivery address picks its city from it. */
+  cities(text: string): Promise<City[]>;
+  addAddress(idCity: number, street: string, unit: string): Promise<void>;
+  removeAddress(id: number): Promise<void>;
+  debts(): Promise<Debt[]>;
+  answerDebt(d: Debt, confirm: boolean): Promise<void>;
+  blocks(): Promise<{ id: number; nickname: string }[]>;
+  unblock(id: number): Promise<void>;
+  /** The picture: 'own' uploads the (already small WebP) file first. Errors: PHOTO_NOT_UPLOADED, INVALID_VALUE. */
+  setPhoto(choice: Profile["photoChoice"], file?: Blob): Promise<{ photoChoice: Profile["photoChoice"]; photoPath: string | null }>;
+  /** A short-lived link to the customer's own photo (the bucket is private). */
+  photoUrl(path: string): Promise<string | null>;
+  /** CUSTOMER ACCOUNT DELETION RULE. Errors: ORDERS_OPEN (a delivery or takeaway not finished). */
+  deleteAccount(): Promise<void>;
+}
+
+/** The bill the seated customer joined (get_my_bill). */
+export type MyBill = { idReservation: number; table: string | null; since: string; askedAt: string | null; total: number; paid: number;
+  lines: { idProduct: number; quantity: number; price: number }[] };
+export type Wish = { id: number; nickname: string; idProduct: number; table: string | null };
+export type Person = { idJoin: number; nickname: string; table: string | null };
+export type Chat = { id: number; status: "requested" | "accepted" | "declined"; askedByMe: boolean; idJoin: number; nickname: string; table: string | null };
+export type Message = { id: number; mine: boolean; body: string; at: string };
+
+export interface TableService {
+  /** Joins a bill by its QR code (go.fasolya.com/<slug>/join/<bill>/<code>). Errors: NOT_FOUND (closed or wrong code), BUSINESS_CLOSED. */
+  join(idBusiness: number, idReservation: number, token: string): Promise<void>;
+  bill(idBusiness: number): Promise<MyBill | null>;
+  askForBill(idBusiness: number): Promise<void>;
+  leave(idBusiness: number): Promise<void>;
+  wishes(idBusiness: number): Promise<Wish[]>;
+  makeWish(idBusiness: number, idProduct: number): Promise<void>;
+  gift(idBusiness: number, idWish: number): Promise<void>;
+  people(idBusiness: number): Promise<Person[]>;
+  chats(idBusiness: number): Promise<Chat[]>;
+  askToChat(idBusiness: number, idJoin: number): Promise<void>;
+  answerChat(idBusiness: number, idChat: number, accept: boolean): Promise<void>;
+  block(idBusiness: number, idJoin: number | null, idChat: number | null): Promise<void>;
+  messages(idChat: number): Promise<Message[]>;
+  send(idBusiness: number, idChat: number, body: string): Promise<void>;
+  /** Live: called on every new message or chat change at this place; returns the way to stop. */
+  watch(idBusiness: number, onChange: () => void): () => void;
+}
+
+export type CustomerServices = { auth: CustomerAuth; profile: ProfileService; places: PlacesService; place: PlacePageService;
+  orders: OrdersService; account: AccountService; table: TableService };

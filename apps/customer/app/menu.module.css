@@ -1,0 +1,47 @@
+/* apps/customer/app/menu.module.css — a place's menu and the order being built, as the Fresh layout draws them
+   (parked/apple-design/customer.html): the place's band, how you order, sections (chips on the phone, a list on the side
+   on large screens), each dish as a line with its photo at the end and +, the order card, the phone's floating bar.
+   Tokens only, logical sides only. */
+.cover { display: flex; align-items: center; gap: 16px; padding: 16px 0 8px; }
+.cover .logo { width: 64px; height: 64px; font-size: 22px; border-radius: 18px; }
+.coverName { display: flex; align-items: center; gap: 6px; font-size: 30px; font-weight: 800; letter-spacing: -0.025em; }
+.how { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.where { font-size: 12px; color: var(--text-secondary); }
+.closed { margin: 8px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }
+.split { display: flex; gap: 22px; align-items: flex-start; }
+.rail { position: sticky; top: 0; width: 150px; flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 12px; }
+.rail button { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600;
+  color: var(--text-secondary); cursor: pointer; border: 0; background: none; text-align: start;
+  transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
+.rail button.on { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.rail em { font-style: normal; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.h { font-size: 17px; font-weight: 700; padding: 14px 2px 4px; margin: 0; }
+.dishes { display: flex; flex-direction: column; }
+.dish { display: flex; gap: 14px; align-items: center; padding: 12px 2px; border: 0; border-bottom: 1px solid var(--border-hairline); background: none;
+  cursor: pointer; text-align: start; color: inherit; width: 100%; transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+.dish:last-child { border-bottom: 0; }
+.dish:disabled { cursor: default; opacity: 0.55; }
+.dish b { display: block; font-size: 16px; font-weight: 600; }
+.desc { display: block; font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; }
+.price { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ph { position: relative; width: 84px; height: 84px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; font-weight: 700;
+  flex: none; background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.ph img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; }
+.add, .inc { position: absolute; bottom: -6px; inset-inline-end: -6px; min-width: 28px; height: 28px; border-radius: 99px; background: var(--accent-primary);
+  color: var(--on-accent-primary); display: grid; place-items: center; font-size: 13px; font-weight: 700; padding: 0 8px; box-shadow: var(--elev-2); }
+[data-layout="tablet"] .dishes, [data-layout="desktop"] .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+[data-layout="tablet"] .dish, [data-layout="desktop"] .dish { border: 1px solid var(--border-hairline); padding: 12px 12px 12px 16px; border-radius: 18px;
+  background: var(--bg-card); box-shadow: var(--elev-1); }
+@media (hover: hover) { [data-layout="desktop"] .dish:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--elev-2); } }
+.dish:active:not(:disabled) { transform: scale(0.97); }
+/* the order card (beside the menu on large screens, full screen on the phone) */
+.card { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.qbtn { width: 26px; height: 26px; border-radius: 8px; background: var(--bg-canvas); color: var(--accent-primary-text); display: grid; place-items: center;
+  font-size: 15px; font-weight: 700; cursor: pointer; flex: none; border: 0; padding: 0; }
+.qn { min-width: 18px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.empty { padding: 40px 16px; text-align: center; font-size: 12px; color: var(--text-secondary); }
+/* the phone's floating bar: how many, the total, View order */
+.pbar { flex: none; margin: 0 10px 8px; border-radius: 16px; background: var(--bg-card); display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  box-shadow: var(--elev-3); border: 1px solid var(--border-hairline); cursor: pointer; text-align: start; color: inherit; }
+.pbar b { display: block; font-size: 15px; font-weight: 600; }
+.pcount { min-width: 26px; height: 22px; border-radius: 6px; background: var(--accent-primary); color: var(--on-accent-primary); display: grid; place-items: center; font-size: 12px; font-weight: 600; }

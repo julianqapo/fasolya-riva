@@ -10,6 +10,7 @@ import { PlacesDesktop } from "./places/places.view.desktop.tsx";
 import { PlacesTablet } from "./places/places.view.tablet.tsx";
 import { PlacesPhone } from "./places/places.view.phone.tsx";
 import { useSession } from "./session.tsx";
+import { useNow } from "./now.logic.ts";
 import { SignedIn } from "./gate.tsx";
 import { withFrame } from "./frame.ts";
 import en from "./places/i18n/en.json";
@@ -26,9 +27,10 @@ function Places() {
   const { language } = useLanguage();
   const t = useT(WORDS);
   const s = usePlaces(t);
+  const now = useNow();
   const { session } = useSession();
   const first = (session?.profile?.name ?? "").trim().split(/\s+/)[0] ?? "";
   const greeting = t(greetingKey(new Date().getHours()), { name: first });
-  const props = { t, rtl: LANGUAGES[language].dir === "rtl", lang: language, greeting, s };
+  const props = { t, rtl: LANGUAGES[language].dir === "rtl", lang: language, greeting, s, now };
   return layout === "phone" ? <PlacesPhone {...props} /> : layout === "tablet" ? <PlacesTablet {...props} /> : <PlacesDesktop {...props} />;
 }

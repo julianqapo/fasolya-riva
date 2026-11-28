@@ -4,13 +4,14 @@
 import { CustomerShell } from "../customer-shell.tsx";
 import { Frame } from "../frame.tsx";
 import { placesHelp } from "./places.help.ts";
-import { Chips, PlaceList, RightNow, Search_, type ViewProps } from "./places.sections.tsx";
+import { Chips, PlaceList, NowTop, RightNow, Search_, type ViewProps } from "./places.sections.tsx";
 import ui from "../ui.module.css";
 
-export function PlacesDesktop({ t, rtl, lang, greeting, s }: ViewProps) {
+export function PlacesDesktop({ t, rtl, lang, greeting, s, now }: ViewProps) {
   return (
     <CustomerShell t={t} rtl={rtl} layout="desktop" help={placesHelp} title={greeting} subtitle={t("subtitle.large")} buttons={<Frame t={t} />}
-      tools={<Search_ t={t} s={s} />} top={<div className={ui.chips}><Chips t={t} s={s} /></div>} detail={<RightNow t={t} />}>
+      tools={<Search_ t={t} s={s} />} top={<div className={ui.chips}><Chips t={t} s={s} /></div>} detail={<RightNow t={t} rtl={rtl} now={now} />}>
+      <NowTop t={t} rtl={rtl} now={now} withOrders={false} />
       <PlaceList t={t} lang={lang} s={s} />
     </CustomerShell>
   );

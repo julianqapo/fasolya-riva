@@ -1,0 +1,13 @@
+/* apps/customer/app/orders/orders.module.css — Orders as the Fresh layout draws it: the chosen one's steps, dishes and total. Tokens only. */
+.step { display: flex; gap: 12px; align-items: flex-start; padding: 10px 16px; font-size: 14px; color: var(--text-muted); }
+.step i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--text-muted); flex: none; display: grid; place-items: center; font-size: 12px;
+  font-style: normal; color: var(--on-accent-primary); }
+.step.done { color: var(--text-primary); }
+.step.done i { background: var(--accent-primary); border-color: var(--accent-primary); }
+.step.now { color: var(--text-primary); }
+.step.now i { border-color: var(--accent-primary); }
+.step.now b { color: var(--accent-primary-text); }
+.step .sub { display: block; }
+.note { padding: 14px 2px; font-size: 13px; color: var(--text-secondary); }
+.note a { color: var(--accent-primary-text); text-decoration: none; font-weight: 600; }
+.reason { margin: 12px 16px; padding: 10px 14px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }

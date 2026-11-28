@@ -260,19 +260,20 @@ export function PhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   );
 }
 
-/** A name in the person's own language first; the other three open under it when asked (each is optional: a language
+/** A name (or the description) in the person's own language first; the other three open under it when asked (each is optional: a language
  *  left empty shows another filled one). */
-function NameFields({ t, language, value, onChange, touch }: { t: T; language: Language; value: LocalText; touch: boolean;
-  onChange: (lang: keyof LocalText, v: string) => void }) {
+function NameFields({ t, language, value, onChange, touch, description = false }: { t: T; language: Language; value: LocalText;
+  touch: boolean; onChange: (lang: keyof LocalText, v: string) => void; description?: boolean }) {
   const [more, setMore] = useState(false);
   const others = (Object.keys(LANGUAGES) as Language[]).filter((l) => l !== language);
+  const toggle = (label: string) => <><Icon icon={Languages} size={18} />{t(label)}
+    <m.span className={styles.chev} animate={{ rotate: more ? 180 : 0 }}><Icon icon={ChevronDown} size={18} /></m.span></>;
   return (
     <div className={styles.names}>
-      <Input label={t("field.name")} touch={touch} value={value[language] ?? ""} maxLength={120} onChange={(e) => onChange(language, e.target.value)} />
-      <button type="button" className={styles.more} aria-expanded={more} data-help="name-languages" onClick={() => setMore((v) => !v)}>
-        <Icon icon={Languages} size={18} />{t("field.other_languages")}
-        <m.span className={styles.chev} animate={{ rotate: more ? 180 : 0 }}><Icon icon={ChevronDown} size={18} /></m.span>
-      </button>
+      <Input label={t(description ? "field.description" : "field.name")} touch={touch} value={value[language] ?? ""} maxLength={120} onChange={(e) => onChange(language, e.target.value)} />
+      {description
+        ? <button type="button" className={styles.more} aria-expanded={more} data-help="description-languages" onClick={() => setMore((v) => !v)}>{toggle("field.description_languages")}</button>
+        : <button type="button" className={styles.more} aria-expanded={more} data-help="name-languages" onClick={() => setMore((v) => !v)}>{toggle("field.other_languages")}</button>}
       <Reveal show={more}>
         <div className={styles.otherNames}>
           {others.map((l) => (
@@ -285,7 +286,7 @@ function NameFields({ t, language, value, onChange, touch }: { t: T; language: L
   );
 }
 
-/** The product form: name, section, kind (kitchen or stock), unit, price, cost (kitchen only), sold now. */
+/** The product form: name, description, section, kind (kitchen or stock), unit, price, cost (kitchen only), sold now. */
 export function ProductFields({ t, language, s, touch }: P) {
   const f = s.form;
   const locked = s.current?.locked ?? false;
@@ -294,6 +295,8 @@ export function ProductFields({ t, language, s, touch }: P) {
   return (
     <div className={styles.form}>
       <NameFields t={t} language={language} value={f.name} touch={touch} onChange={s.setName} />
+      {/* the line under the dish's name in the customer app's menu */}
+      <NameFields t={t} language={language} value={f.description} touch={touch} onChange={s.setDescription} description />
       <Select label={t("field.section")} touch={touch} value={f.idMenu ?? ""} placeholder={t("field.choose")}
         onChange={(e) => s.setField("idMenu", Number(e.target.value))}
         options={s.sections.map((x) => ({ value: String(x.id), label: s.name(x.name) }))} />

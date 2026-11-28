@@ -27,6 +27,7 @@ export const menuHelp: PageHelp = {
     { id: "product-pick", title: "help.product_pick.title", summary: "help.product_pick.summary", steps: ["help.product_pick.step.1"] },
     { id: "product-active", title: "sold_now", summary: "help.active.summary", steps: ["help.active.step.1"] },
     { id: "product-add", title: "product.add", summary: "help.product_add.summary", steps: ["help.product_add.step.1", "help.product_add.step.2"] },
+    { id: "description-languages", title: "field.description_languages", summary: "help.description.summary", steps: ["help.description.step.1"] },
     { id: "name-languages", title: "field.other_languages", summary: "help.languages.summary", steps: ["help.languages.step.1"] },
     { id: "kind-kitchen", title: "kind.kitchen", summary: "help.kitchen.summary", steps: ["help.kitchen.step.1"] },
     { id: "kind-stock", title: "kind.stock", summary: "help.stock.summary", steps: ["help.stock.step.1"] },

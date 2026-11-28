@@ -53,5 +53,14 @@
   "help.pin.summary": "Pins a place, so it always comes first.",
   "help.pin.step.1": "Tap the star again to unpin it.",
   "help.retry.summary": "Asks again after a failure.",
-  "help.retry.step.1": "Check your connection first."
+  "help.retry.step.1": "Check your connection first.",
+  "help.order.title": "An order on its way",
+  "help.order.summary": "Shows where your order is now; tap it to see it on Orders.",
+  "help.order.step.1": "The bar fills as it moves along.",
+  "help.seat.title": "Your table",
+  "help.seat.summary": "Opens your table: your bill, gifts and the people here.",
+  "help.seat.step.1": "It shows while you sit at a table.",
+  "help.again.title": "Order again",
+  "help.again.summary": "Opens a place you ordered from before.",
+  "help.again.step.1": "Its menu opens; add what you want."
 }

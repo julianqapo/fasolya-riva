@@ -1,0 +1,28 @@
+# A place's page (`apps/customer/app/[slug]/`, go.fasolya.com/<organization_slug>)
+
+**For:** one place's own link (a QR code, a shared link): its menu and ordering.
+**Who:** anyone may look; ordering needs a signed-in customer. A business type the app does not show yet says so
+(`business-types/index.ts`). Why open before signing in: a customer who scans a menu's QR code should see the dishes
+first, not a login page.
+
+As drawn in the studio (Fresh):
+- **Phone:** the place's name as the large title with its pin star, what it is under it, how you order (At my table,
+  Takeaway, Delivery) and where it goes, the section chips, then the dishes; the floating bar shows the order, which opens
+  full screen with Place order.
+- **Tablet / desktop:** the place's band over the menu (logo, name, star, kind, how you order), the sections on the side,
+  the dishes as cards, and the order as a card beside them.
+- **Every size:** while the customer sits at a table here, "You're at <place> · Table N" sits above the dishes and opens
+  the table page.
+
+| Button | What it does |
+|---|---|
+| How you order | At my table (only while seated here), Takeaway, Delivery. |
+| A section | Jumps to its dishes. |
+| A dish / − + | Adds one, or changes how many. |
+| View order (phone) | Opens the order. |
+| Place order | Sends the order (`checkout` through the cloud API); it waits for the place to approve it (SHOWN PRICE RULE). |
+| Star | Pins or unpins the place. |
+| You're at … | Opens the table page. |
+
+Logic: `usePlacePage()` (`[slug].logic.ts`) with `useOrder()` (`app/order.logic.ts`), `useNow()` for the seat.
+Reads `get_business`, `get_menu`, `get_my_seat`; writes `checkout`.

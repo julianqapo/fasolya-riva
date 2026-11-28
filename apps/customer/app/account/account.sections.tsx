@@ -1,0 +1,180 @@
+// apps/customer/app/account/account.sections.tsx — Account's parts, as the Fresh layout draws them: the profile card
+// (picture, name, email), Choices (theme, language, install), For orders (phones, addresses, debts to confirm, blocked
+// people), Your data (delete my account, log out), and the window each row opens (the shared Modal). Props in, callbacks
+// out; no data access.
+import { useRef } from "react";
+import { ChevronRight, ChevronLeft, Download, Globe, LogOut, MapPin, MessageCircle, Phone, SunMoon, Trash2, UserRound, Wallet, Camera, Ban } from "lucide-react";
+import { Button } from "@fasolya/ui/components/Button";
+import { Choice } from "@fasolya/ui/components/Choice";
+import { Icon } from "@fasolya/ui/components/Icon";
+import { Input } from "@fasolya/ui/components/Input";
+import { Modal } from "@fasolya/ui/components/Modal";
+import { LANGUAGES, type Language } from "@fasolya/ui/i18n";
+import { Avatar } from "../avatar.tsx";
+import { money, word } from "../format.ts";
+import type { T } from "../customer-shell.tsx";
+import type { AccountState } from "./account.logic.ts";
+import ui from "../ui.module.css";
+import styles from "./account.module.css";
+
+export type ViewProps = { t: T; rtl: boolean; lang: Language; photoUrl: string | null; s: AccountState };
+
+/** A row's inside: its icon, label, value and the arrow (the button around it carries its help id). */
+function RowBody({ icon, label, value, danger, rtl }: { icon: typeof Phone; label: string; value?: string; danger?: boolean; rtl: boolean }) {
+  return (
+    <><Icon icon={icon} size={18} /><span className={ui.grow}>{label}</span>{value && <span className={ui.sub}>{value}</span>}
+      {!danger && <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>}</>
+  );
+}
+
+export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
+  const me = s.me;
+  if (!me) return null;
+  const themeValue = s.theme === "automatic" ? "auto" : (s.themes.find((x) => x.id === s.theme)?.scheme ?? "auto");
+  return (
+    <div className={styles.page}>
+      <div className={ui.inset}>
+        <button type="button" className={`${ui.row} ${styles.me}`} data-help="profile" onClick={() => s.open("profile")}>
+          <Avatar profile={me} url={photoUrl} size="big" />
+          <div className={ui.grow}><b>{me.name}</b><div className={ui.sub}>{me.email}</div></div>
+          <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
+        </button>
+      </div>
+      <h2 className={ui.area}>{t("choices")}</h2>
+      <div className={ui.inset}>
+        <div className={ui.row}><Icon icon={SunMoon} size={18} /><span className={ui.grow}>{t("theme")}</span>
+          <Choice label={t("theme")} hideLabel value={themeValue} data-help="theme"
+            onPick={(v) => s.setTheme(v === "auto" ? "automatic" : (s.themes.find((x) => x.scheme === v)?.id ?? "automatic"))}
+            options={[{ id: "light", label: t("light") }, { id: "dark", label: t("dark") }, { id: "auto", label: t("auto") }]} />
+        </div>
+        <button type="button" className={ui.row} data-help="language" onClick={() => s.open("language")}><RowBody icon={Globe} label={t("language")} value={LANGUAGES[lang].name} rtl={rtl} /></button>
+        <button type="button" className={ui.row} data-help="install" onClick={() => s.open("install")}><RowBody icon={Download} label={t("install")} rtl={rtl} /></button>
+      </div>
+      <h2 className={ui.area}>{t("for_orders")}</h2>
+      <div className={ui.inset}>
+        <button type="button" className={ui.row} data-help="phones" onClick={() => s.open("phones")}><RowBody icon={Phone} label={t("phones")} value={String(s.contacts.length)} rtl={rtl} /></button>
+        <button type="button" className={ui.row} data-help="addresses" onClick={() => s.open("addresses")}><RowBody icon={MapPin} label={t("addresses")} value={s.addresses[0]?.street ?? ""} rtl={rtl} /></button>
+        <button type="button" className={ui.row} data-help="debts" onClick={() => s.open("debts")}><RowBody icon={Wallet} label={t("debts")} value={String(s.pendingDebts.length)} rtl={rtl} /></button>
+        <button type="button" className={ui.row} data-help="blocks" onClick={() => s.open("blocks")}><RowBody icon={MessageCircle} label={t("blocked")} value={String(s.blocks.length)} rtl={rtl} /></button>
+      </div>
+      <h2 className={ui.area}>{t("your_data")}</h2>
+      <div className={ui.inset}>
+        <button type="button" className={`${ui.row} ${styles.danger}`} data-help="delete-account" onClick={() => s.open("delete")}><RowBody icon={Trash2} label={t("delete_account")} danger rtl={rtl} /></button>
+        <button type="button" className={ui.row} data-help="log-out" onClick={() => void s.logOut()}><RowBody icon={LogOut} label={t("log_out")} rtl={rtl} /></button>
+      </div>
+    </div>
+  );
+}
+
+/** Every window the rows open, one at a time. */
+export function AccountWindows({ t, lang, photoUrl, s }: ViewProps) {
+  const file = useRef<HTMLInputElement>(null);
+  const me = s.me;
+  if (!me) return null;
+  const err = s.error && <p className={ui.err} role="alert">{t(s.error)}</p>;
+  const close = t("close");
+  return (
+    <>
+      <Modal open={s.win === "profile"} onClose={s.close} title={t("your_profile")} icon={UserRound} context={t("title")} closeLabel={close}
+        footer={<Button variant="primary" data-help="save-profile" loading={s.busy} onClick={() => void s.saveProfile()}>{t("save")}</Button>}>
+        <div className={styles.photo}>
+          <Avatar profile={me} url={photoUrl} size="huge" />
+          <input ref={file} type="file" accept="image/*" hidden data-help="choose-photo" onChange={(e) => { const f = e.target.files?.[0]; if (f) void s.pickPhoto(f); e.target.value = ""; }} />
+          <div className={styles.photoActs}>
+            <Button data-help="choose-photo" onClick={() => file.current?.click()}><Icon icon={Camera} size={16} />{t("choose_photo")}</Button>
+            {me.photoChoice !== "default" && <Button data-help="default-photo" onClick={() => void s.setPhoto("default")}>{t("use_default")}</Button>}
+            {me.photoChoice !== "none" && <Button variant="quietDanger" data-help="remove-photo" onClick={() => void s.setPhoto("none")}>{t("remove_photo")}</Button>}
+          </div>
+        </div>
+        <Input label={t("name")} value={s.name} maxLength={80} onChange={(e) => s.setName(e.target.value)} />
+        <Input label={t("nickname")} value={s.nickname} maxLength={30} onChange={(e) => s.setNickname(e.target.value)} />
+        <p className={ui.sub}>{t("nickname.hint")}</p>
+        {err}
+      </Modal>
+
+      <Modal open={s.win === "language"} onClose={s.close} title={t("language")} icon={Globe} context={t("title")} closeLabel={close}>
+        <div className={ui.inset}>
+          {(Object.keys(LANGUAGES) as Language[]).map((l) => (
+            <button key={l} type="button" className={`${ui.row} ${l === lang ? ui.sel : ""}`} data-help="pick-language" onClick={() => s.setLanguage(l)}>
+              <span className={ui.grow}>{LANGUAGES[l].name}</span>{l === lang && <span className={ui.sub}>✓</span>}
+            </button>
+          ))}
+        </div>
+      </Modal>
+
+      <Modal open={s.win === "install"} onClose={s.close} title={t("install")} icon={Download} context={t("title")} closeLabel={close}>
+        <ol className={styles.steps}>
+          <li>{t("install.iphone")}</li>
+          <li>{t("install.android")}</li>
+          <li>{t("install.computer")}</li>
+        </ol>
+      </Modal>
+
+      <Modal open={s.win === "phones"} onClose={s.close} title={t("phones")} icon={Phone} context={t("title")} closeLabel={close}
+        footer={<Button variant="primary" data-help="add-phone" loading={s.busy} onClick={() => void s.addPhone()}>{t("add_phone")}</Button>}>
+        {s.contacts.length > 0 && <div className={ui.inset}>
+          {s.contacts.map((c) => (
+            <div key={c.id} className={ui.row}><span className={ui.grow} dir="ltr">{c.phone}</span>
+              <Button variant="quietDanger" data-help="remove-phone" onClick={() => void s.removePhone(c.id)}>{t("remove")}</Button></div>
+          ))}
+        </div>}
+        <Input label={t("new_phone")} inputMode="tel" dir="ltr" value={s.phone} onChange={(e) => s.setPhone(e.target.value)} />
+        {err}
+      </Modal>
+
+      <Modal open={s.win === "addresses"} onClose={s.close} title={t("addresses")} icon={MapPin} context={t("title")} closeLabel={close} wide
+        footer={<Button variant="primary" data-help="add-address" loading={s.busy} onClick={() => void s.addAddress()}>{t("add_address")}</Button>}>
+        {s.addresses.length > 0 && <div className={ui.inset}>
+          {s.addresses.map((a) => (
+            <div key={a.id} className={ui.row}><span className={ui.grow}>{[a.street, a.unit, word(a.city, lang)].filter(Boolean).join(", ")}</span>
+              <Button variant="quietDanger" data-help="remove-address" onClick={() => void s.removeAddress(a.id)}>{t("remove")}</Button></div>
+          ))}
+        </div>}
+        <Input label={t("city")} value={s.city ? word(s.city.name, lang) : s.cityText} onChange={(e) => { s.setCity(null); s.setCityText(e.target.value); }} />
+        {!s.city && s.cities.length > 0 && <div className={`${ui.inset} ${styles.cities}`}>
+          {s.cities.map((c) => (
+            <button key={c.id} type="button" className={ui.row} data-help="pick-city" onClick={() => s.setCity(c)}>
+              <span className={ui.grow}>{word(c.name, lang)}</span><span className={ui.sub}>{word(c.province, lang)}</span>
+            </button>
+          ))}
+        </div>}
+        <Input label={t("street")} value={s.street} maxLength={200} onChange={(e) => s.setStreet(e.target.value)} />
+        <Input label={t("unit")} value={s.unit} maxLength={60} onChange={(e) => s.setUnit(e.target.value)} />
+        {err}
+      </Modal>
+
+      <Modal open={s.win === "debts"} onClose={s.close} title={t("debts")} icon={Wallet} context={t("title")} closeLabel={close}>
+        {s.debts.length ? <div className={ui.inset}>
+          {s.debts.map((d) => (
+            <div key={d.id} className={`${ui.row} ${styles.debt}`}>
+              <div className={ui.grow}>{d.placeName}<div className={ui.sub}>{money(d.amount, d.currency, lang)} · {t(`debt.${d.status}`)}</div></div>
+              {d.status === "pending" && <>
+                <Button data-help="deny-debt" onClick={() => void s.answerDebt(d, false)}>{t("deny")}</Button>
+                <Button variant="primary" data-help="confirm-debt" onClick={() => void s.answerDebt(d, true)}>{t("confirm")}</Button>
+              </>}
+            </div>
+          ))}
+        </div> : <p className={ui.sub}>{t("no_debts")}</p>}
+        {err}
+      </Modal>
+
+      <Modal open={s.win === "blocks"} onClose={s.close} title={t("blocked")} icon={Ban} context={t("title")} closeLabel={close}>
+        {s.blocks.length ? <div className={ui.inset}>
+          {s.blocks.map((b) => (
+            <div key={b.id} className={ui.row}><span className={ui.grow}>{b.nickname}</span>
+              <Button data-help="unblock" onClick={() => void s.unblock(b.id)}>{t("unblock")}</Button></div>
+          ))}
+        </div> : <p className={ui.sub}>{t("no_blocks")}</p>}
+        {err}
+      </Modal>
+
+      <Modal open={s.win === "delete"} onClose={s.close} title={t("delete_account")} icon={Trash2} tone="danger" context={t("title")} closeLabel={close}
+        footer={<><Button data-help="keep-account" onClick={s.close}>{t("keep_account")}</Button>
+          <Button variant="danger" data-help="delete-account" loading={s.busy} onClick={() => void s.deleteAccount()}>{t("delete")}</Button></>}>
+        <b>{t("cannot_undo")}</b>
+        <ol className={styles.steps}><li>{t("delete.1")}</li><li>{t("delete.2")}</li><li>{t("delete.3")}</li></ol>
+        {err}
+      </Modal>
+    </>
+  );
+}

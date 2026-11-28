@@ -17,15 +17,18 @@ import { usePhotos } from "./menu.photos.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (its i18n or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["MAX_IMAGES", "UPLOAD_FAILED", "PHOTO_REQUIRED", "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED",
+const KNOWN = ["MAX_IMAGES", "UPLOAD_FAILED", "PHOTO_REQUIRED", "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED", "DESCRIPTION_TOO_LONG",
   "NOT_FOUND", "NEGATIVE_VALUE", "INVALID_VALUE", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** What the product form holds while the person types: amounts as typed text, so nothing typed is ever lost. */
-export type ProductForm = { idMenu: number | null; name: LocalText; unit: Unit; isPrepared: boolean; isActive: boolean; price: string; cost: string };
+export type ProductForm = { idMenu: number | null; name: LocalText; description: LocalText; unit: Unit; isPrepared: boolean; isActive: boolean; price: string; cost: string };
 
 const blank = (idMenu: number | null): ProductForm =>
-  ({ idMenu, name: {}, unit: "portion", isPrepared: true, isActive: true, price: "", cost: "" });
+  ({ idMenu, name: {}, description: {}, unit: "portion", isPrepared: true, isActive: true, price: "", cost: "" });
+/** A text in every language, trimmed, empty ones left out, in one fixed order: two of them compare as plain JSON. */
+export const cleanText = (d: LocalText): LocalText =>
+  Object.fromEntries(Object.entries(d).map(([l, v]) => [l, v?.trim() ?? ""] as const).filter(([, v]) => v).sort(([a], [b]) => a.localeCompare(b)));
 const hasName = (n: LocalText) => Object.values(n).some((v) => v?.trim());
 
 export function useMenu(t: T, language: Language) {
@@ -120,7 +123,7 @@ export function useMenu(t: T, language: Language) {
   const openProduct = useCallback((p: MenuProduct) => {
     setEditing(p.id);
     setProblem(null);
-    setForm({ idMenu: p.idMenu, name: { ...p.name }, unit: p.unit, isPrepared: p.isPrepared, isActive: p.isActive,
+    setForm({ idMenu: p.idMenu, name: { ...p.name }, description: { ...(p.description ?? {}) }, unit: p.unit, isPrepared: p.isPrepared, isActive: p.isActive,
       price: p.price === null ? "" : amountText(p.price, decimals), cost: p.cost === null ? "" : amountText(p.cost, decimals) });
   }, [decimals]);
   const newProduct = useCallback(() => {
@@ -135,6 +138,7 @@ export function useMenu(t: T, language: Language) {
     setProblem(null);
   }, []);
   const setName = useCallback((lang: keyof LocalText, value: string) => setForm((f) => ({ ...f, name: { ...f.name, [lang]: value } })), []);
+  const setDescription = useCallback((lang: keyof LocalText, value: string) => { setForm((f) => ({ ...f, description: { ...f.description, [lang]: value } })); setProblem(null); }, []);
 
   // saves the form: the product, then its price, then its cost; a step that fails keeps everything typed, and "Save"
   // again finishes the rest (the add itself is not repeated: its request key)
@@ -165,6 +169,10 @@ export function useMenu(t: T, language: Language) {
       }
       if (price !== null && price !== (editing === "new" ? null : current?.price)) await withTimeout(db.menu.setPrice(id, price));
       if (cost !== null && cost !== (editing === "new" ? null : current?.cost)) await withTimeout(db.menu.setCost(id, cost));
+      // the line under the name in the customer app: sent only when it changed; empty languages are left out, none clears it
+      const description = cleanText(f.description);
+      if (JSON.stringify(description) !== JSON.stringify(cleanText(editing === "new" ? {} : (current?.description ?? {}))))
+        await withTimeout(db.menu.setDescription(id, Object.keys(description).length ? description : null));
       productKey.current = null;
       toast(t(editing === "new" ? "toast.added" : "toast.saved", { name: name(f.name) }));
       // the form now shows what was saved, as the database holds it ("٦٠٠٠" typed reads back as 6000)
@@ -270,7 +278,7 @@ export function useMenu(t: T, language: Language) {
     tableLoading: page === null && pageError === null, pageError, retryPage: () => void loadPage(), costsSeen: page?.costsSeen ?? false,
     sort, setSort, shown, pick: setPicked, picked,
     paging: { loaded: products.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
-    editing, current, form, setField, setName, openProduct, newProduct, closeProduct, save, busy, problem,
+    editing, current, form, setField, setName, setDescription, openProduct, newProduct, closeProduct, save, busy, problem,
     switching, toggleActive,
     sectionForm, openSection, setSectionName, saveSection, closeSection: () => setSectionForm(null), sectionProblem,
     removing, removingName, askRemove, confirmRemove, cancelRemove: () => setRemoving(null), removeProblem, name, photos,

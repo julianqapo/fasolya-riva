@@ -1,0 +1,152 @@
+// apps/customer/app/menu-parts.tsx — a place's menu and the order being built, drawn the same on the place's page and
+// the table page's Menu tab, exactly as the Fresh layout draws them (parked/apple-design/customer.html): the place's band
+// (large screens), how you order and where it goes, the sections (chips on the phone, a list on the side on large
+// screens), each dish (name, the line under it, price, photo with +), the order card, the phone's floating bar.
+// Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their help: menuHelp (menu-help.ts).
+import { Choice } from "@fasolya/ui/components/Choice";
+import { Button } from "@fasolya/ui/components/Button";
+import type { Language } from "@fasolya/ui/i18n";
+import type { OrderType } from "@fasolya/services/customer";
+import type { OrderState } from "./order.logic.ts";
+import { money, word } from "./format.ts";
+import { Logo } from "./ui.tsx";
+import type { T } from "./customer-shell.tsx";
+import ui from "./ui.module.css";
+import styles from "./menu.module.css";
+
+type P = { t: T; lang: Language; o: OrderState };
+
+/** Where the order goes, in one line: the table, pick it up, or the saved address. */
+export function whereLine({ t, lang, o }: P): string {
+  const p = o.place;
+  if (!p) return "";
+  if (o.kind === "on_site") return o.seat?.place ? t("where.table", { n: o.seat.place }) : t("where.table_any");
+  if (o.kind === "takeaway") return t("where.pick_up", { name: p.name });
+  return o.address && o.contact ? t("where.delivery", { street: [o.address.street, word(o.address.city, lang)].filter(Boolean).join(", ") })
+    : t("where.add_details");
+}
+
+export function KindSwitch({ t, o }: { t: T; o: OrderState }) {
+  if (o.kinds.length < 2) return null;
+  return <Choice label={t("how")} hideLabel fill value={o.kind} onPick={(k) => o.setKind(k as OrderType)} data-help="kind"
+    options={o.kinds.map((k) => ({ id: k, label: t(`kind.${k}`) }))} />;
+}
+
+/** Large screens: the place's band over the menu: its logo and name (the pin star after it), what it is, how you order. */
+export function Cover({ t, lang, o, star }: P & { star?: React.ReactNode }) {
+  const p = o.place!;
+  return (
+    <>
+      <div className={styles.cover}>
+        <Logo id={p.id} name={p.name} className={styles.logo} />
+        <div className={ui.grow}>
+          <div className={styles.coverName}>{p.name}{star}</div>
+          <span className={ui.sub}>{[t(`kind_of.${p.type}`), p.city ? word(p.city, lang) : null].filter(Boolean).join(" · ")}</span>
+        </div>
+        <div className={styles.how}><KindSwitch t={t} o={o} /><span className={styles.where}>{whereLine({ t, lang, o })}</span></div>
+      </div>
+      {!p.takesOrders && <p className={styles.closed}>{t("not_taking", { name: p.name })}</p>}
+    </>
+  );
+}
+
+export function SectionChips({ t, lang, o }: P) {
+  return (
+    <>
+      {[{ id: 0, name: null as never, count: 0 }, ...o.sections].map((s) => (
+        <button key={s.id} type="button" className={`${ui.chip} ${o.section === s.id ? ui.on : ""}`} data-help="section"
+          aria-pressed={o.section === s.id} onClick={() => o.setSection(s.id)}>{s.id ? word(s.name, lang) : t("all")}</button>
+      ))}
+    </>
+  );
+}
+
+export function SectionRail({ t, lang, o }: P) {
+  return (
+    <nav className={styles.rail} aria-label={t("sections")}>
+      <button type="button" className={o.section === 0 ? styles.on : ""} data-help="section" onClick={() => o.setSection(0)}>{t("all")}<em>{o.dishes.length}</em></button>
+      {o.sections.map((s) => (
+        <button key={s.id} type="button" className={o.section === s.id ? styles.on : ""} data-help="section" onClick={() => o.setSection(s.id)}>
+          {word(s.name, lang)}<em>{s.count}</em>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** Every section with its dishes (only the chosen one, when one is chosen). A tap on a dish adds one; the count shows on
+ *  its photo. A place not taking orders shows its menu, and a tap says why. */
+export function MenuList({ t, lang, o }: P) {
+  const p = o.place!;
+  const shown = o.sections.filter((s) => !o.section || s.id === o.section);
+  return (
+    <div>
+      {shown.map((s) => (
+        <section key={s.id}>
+          <h2 className={styles.h}>{word(s.name, lang)}</h2>
+          <div className={styles.dishes}>
+            {o.dishes.filter((d) => d.idSection === s.id).map((d) => {
+              const n = o.basket[d.id] ?? 0;
+              const photo = d.photos[0] ? o.photos[d.photos[0]] : undefined;
+              return (
+                <button key={d.id} type="button" className={styles.dish} data-help="dish" disabled={!d.available}
+                  onClick={() => (p.takesOrders ? o.add(d.id) : undefined)} aria-label={t("add_dish", { name: word(d.name, lang) })}>
+                  <span className={ui.grow}>
+                    <b>{word(d.name, lang)}</b>
+                    {d.description && <span className={styles.desc}>{word(d.description, lang)}</span>}
+                    <span className={styles.price}>{money(d.price, p.currency, lang)}</span>
+                  </span>
+                  <span className={styles.ph}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload */}
+                    {photo ? <img src={photo} alt="" /> : word(d.name, lang).slice(0, 1)}
+                    {n > 0 ? <span className={styles.inc}>{n}</span> : p.takesOrders && d.available ? <span className={styles.add}>+</span> : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** The order: each dish with − and +, the total, where it goes and how it is paid, and Place order. */
+export function OrderCard({ t, lang, o, onPlace }: P & { onPlace: () => void }) {
+  const p = o.place!;
+  return (
+    <div className={styles.card}>
+      <div className={ui.head}><div className={ui.sub}>{p.name} · {t(`kind.${o.kind}`)}</div><b>{t("your_order")}</b></div>
+      <div className={ui.lines}>
+        {o.lines.length ? o.lines.map((l) => (
+          <div key={l.dish.id} className={ui.row}>
+            <div className={ui.grow}>{word(l.dish.name, lang)}<div className={`${ui.sub} ${ui.amt}`}>{money(l.dish.price, p.currency, lang)}</div></div>
+            <button type="button" className={styles.qbtn} data-help="qty" aria-label={t("less")} onClick={() => o.remove(l.dish.id)}>−</button>
+            <b className={styles.qn}>{l.quantity}</b>
+            <button type="button" className={styles.qbtn} data-help="qty" aria-label={t("more")} onClick={() => o.add(l.dish.id)}>+</button>
+          </div>
+        )) : <p className={styles.empty}>{t("tap_a_dish")}</p>}
+      </div>
+      <div className={ui.tot}>
+        <div className={ui.big}><span>{t("total")}</span><span className={ui.amt}>{money(o.total, p.currency, lang)}</span></div>
+        <div>{whereLine({ t, lang, o })}. {t(`pay.${o.kind}`)}</div>
+        {o.error && <p className={ui.err} role="alert">{t(o.error)}</p>}
+      </div>
+      <div className={ui.acts}>
+        <Button variant="primary" data-help="place-order" disabled={!o.canOrder} loading={o.sending} onClick={onPlace}>{t("place_order")}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** The phone's floating bar while the order has dishes: how many, the total, View order. */
+export function OrderBar({ t, lang, o, onOpen }: P & { onOpen: () => void }) {
+  if (!o.count || !o.place) return null;
+  return (
+    <div className={styles.pbar} data-help="view-order" onClick={onOpen}>
+      <span className={styles.pcount}>{o.count}</span>
+      <span className={ui.grow}><b className={ui.amt}>{money(o.total, o.place.currency, lang)}</b><span className={ui.sub}>{t(`kind.${o.kind}`)}</span></span>
+      <Button variant="primary" data-help="view-order" onClick={(e) => { e.stopPropagation(); onOpen(); }}>{t("view_order")}</Button>
+    </div>
+  );
+}

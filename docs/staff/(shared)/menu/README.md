@@ -37,7 +37,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   IMAGE_UNREADABLE (a file the browser cannot open, or no WebP), IMAGE_TOO_BIG, NOT_FOUND (removed on another device).
   Not yet: choosing another photo as the main one (remove the main one and add it again); the customer app shows them.
 - **The product form:** name (own language first, the other three folded; at least one filled, held by the database too:
-  NAME FILLED RULE), section, **Made here** (a dish: no stock,
+  NAME FILLED RULE), **description** (optional, one short line under the dish's name in the customer app's menu, at most
+  120 characters in each language, own language first and the other three folded: set_product_description; an empty one
+  clears it. Why: a customer choosing a dish they do not know reads one line, e.g. "with garlic sauce and pickles";
+  DESCRIPTION_TOO_LONG has its own message), section, **Made here** (a dish: no stock,
   an optional cost to make one) or **From stock** (bought ready: counted by supplier bills), the unit it is sold by,
   the price in the base currency, and Sold now. Kind and unit lock once the product has stock, a cost or a sale
   (PRODUCT_LOCKED), and say so. A price can be changed but not emptied (PRICE_KEEP). Amounts are read as people type

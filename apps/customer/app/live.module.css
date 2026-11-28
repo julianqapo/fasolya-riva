@@ -1,0 +1,16 @@
+/* apps/customer/app/live.module.css — the cards of what is happening now (live-parts.tsx), shared by Orders, Places and a
+   place's page: each order on its way with its place, step and a five-part progress bar, and the table you sit at. Tokens only. */
+.lives { display: flex; flex-direction: column; gap: 10px; }
+.live { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--bg-card); box-shadow: var(--elev-2);
+  border: 1px solid var(--border-hairline); cursor: pointer; text-align: start; color: inherit; width: 100%;
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+@media (hover: hover) { .live:hover { transform: translateY(-2px); box-shadow: var(--elev-3); } }
+.live:active { transform: scale(0.97); }
+.live.sel { border-color: var(--accent-primary); }
+.live b { font-size: 15px; font-weight: 600; }
+.track { display: flex; gap: 4px; margin-top: 8px; }
+.track i { flex: 1; height: 4px; border-radius: 2px; background: var(--bg-canvas); transition: background-color var(--dur-base) var(--ease-out); }
+.track i.on { background: var(--accent-primary); }
+.ended { font-size: 12px; font-weight: 600; color: var(--accent-highlight-text); }
+.seat { margin-block-end: 10px; border: 1.5px solid var(--accent-primary); }
+.again { display: flex; flex-direction: column; }

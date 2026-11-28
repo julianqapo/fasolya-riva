@@ -19,9 +19,9 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
   ];
   const product = (id: number, idMenu: number, en: string, ar: string, unit: Row["unit"], price: number | null,
     extra: Partial<Row> = {}): Row => ({ id, idMenu, name: { en, ar }, unit, isPrepared: true, isActive: true, price, cost: null,
-      stock: 0, locked: false, removed: false, sold: false, ...extra });
+      stock: 0, locked: false, removed: false, sold: false, description: null, ...extra });
   const products: Row[] = [
-    product(1, 1, "Grilled chicken", "دجاج مشوي", "portion", 15000, { cost: 6500, sold: true }),
+    product(1, 1, "Grilled chicken", "دجاج مشوي", "portion", 15000, { cost: 6500, sold: true, description: { en: "With garlic sauce and pickles", ar: "مع صلصة الثوم والمخلل" } }),
     product(2, 1, "Kebab", "كباب", "portion", 14000, { sold: true }),
     product(3, 1, "Hummus", "حمص", "portion", 5000),
     product(4, 1, "Falafel", "فلافل", "portion", 4000, { isActive: false }),
@@ -42,7 +42,7 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
   const isLocked = (p: Row) => p.stock > 0 || p.cost !== null || p.sold;
   const view = (p: Row): MenuProduct => {
     const { removed: _r, sold: _s, ...rest } = p;
-    return { ...rest, name: { ...p.name }, locked: isLocked(p) };
+    return { ...rest, name: { ...p.name }, description: p.description && { ...p.description }, locked: isLocked(p) };
   };
   const once = (key: string, make: () => number) => {
     const done = keys.get(key);
@@ -101,7 +101,7 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
       if (!sections.some((s) => s.id === p.idMenu && !s.removed)) throw new DbError("NOT_FOUND");
       const id = Math.max(0, ...products.map((x) => x.id)) + 1;
       products.push({ id, idMenu: p.idMenu, name: fullName(p.name), unit: p.unit, isPrepared: p.isPrepared, isActive: true,
-        price: null, cost: null, stock: 0, locked: false, removed: false, sold: false });
+        price: null, cost: null, stock: 0, locked: false, removed: false, sold: false, description: null });
       return id;
     })),
     updateProduct: (id, p) => wait(() => {
@@ -124,6 +124,14 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
       if (!row.isPrepared) throw new DbError("INVALID_VALUE");
       if (!Number.isInteger(cost) || cost < 0) throw new DbError("NEGATIVE_VALUE");
       row.cost = cost;
+    }),
+    // the line under the name: each language at most 120 characters; empty texts are dropped, nothing left clears it
+    setDescription: (id, d) => wait(() => {
+      const row = find(id);
+      if (row.removed) throw new DbError("NOT_FOUND");
+      const kept = Object.fromEntries(Object.entries(d ?? {}).filter(([, v]) => v?.trim()));
+      if (Object.values(kept).some((v) => v!.length > 120)) throw new DbError("DESCRIPTION_TOO_LONG");
+      row.description = Object.keys(kept).length ? kept : null;
     }),
     // photos: at most 3 per product (MAX_IMAGES), the first one main; a removed main leaves the next one first
     photos: (idProduct) => wait(() => { find(idProduct); return (photos.get(idProduct) ?? []).map((p) => ({ ...p })); }),

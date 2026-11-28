@@ -3,7 +3,8 @@
 // customer cloud API (cloud/functions/customer-api), which runs it as the same login and logs a failure for the
 // developer (WHO LOGS A FAILED ACTION). Both give up after 10 seconds (TIMEOUT) and answer with the database's own code.
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
-import type { CustomerAuth, CustomerServices, CustomerSession, Place, PlacesService, Profile, ProfileService } from "../customer.ts";
+import type { AccountService, Chat, Currency, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
+  PlacesService, Profile, ProfileService, TableService, Visit } from "../customer.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
@@ -31,8 +32,10 @@ export function customerApi(client: SupabaseClient, functionsUrl: string, publis
 export function profileFrom(row: Record<string, unknown> | null): Profile | null {
   if (!row || !row.id) return null;
   const mode = row.color_mode === "light" || row.color_mode === "dark" ? row.color_mode : "system";
+  const photo = row.photo_choice === "own" || row.photo_choice === "none" ? row.photo_choice : "default";
   return { id: String(row.id), name: String(row.name ?? ""), email: String(row.email ?? ""),
-    nickname: (row.nickname as string | null) ?? null, themeId: (row.theme_id as string | null) ?? null, colorMode: mode };
+    nickname: (row.nickname as string | null) ?? null, themeId: (row.theme_id as string | null) ?? null, colorMode: mode,
+    photoChoice: photo, photoPath: (row.photo_path as string | null) ?? null };
 }
 
 export function supabaseCustomerServices(url: string, publishableKey: string): CustomerServices {
@@ -96,7 +99,199 @@ export function supabaseCustomerServices(url: string, publishableKey: string): C
     async pin(idBusiness, on) { await api(on ? "add_favourite_business" : "remove_favourite_business", { p_id_business: idBusiness }); },
   };
 
-  return { auth, profile, places };
+  const place: PlacePageService = {
+    async get(slug) {
+      const r = await call<Record<string, unknown> | null>("get_business", { p_organization_slug: slug });
+      return r ? placeInfoFrom(slug, r) : null;
+    },
+    async menu(idBusiness) { return (await call<Record<string, unknown>[]>("get_menu", { p_id_business: idBusiness }) ?? []).map(dishFrom); },
+    async seat() {
+      const r = await call<Record<string, unknown> | null>("get_my_seat");
+      return r ? { idBusiness: Number(r.id_business), slug: String(r.slug), name: String(r.name), type: String(r.type),
+        place: (r.place as string | null) ?? null, since: String(r.since) } : null;
+    },
+    async photos(paths) {
+      if (!paths.length || !(await client.auth.getSession()).data.session) return {};
+      const { data } = await client.storage.from("products").createSignedUrls(paths, 3600);
+      return Object.fromEntries((data ?? []).flatMap((d) => (d.signedUrl ? [[d.path ?? "", d.signedUrl] as const] : [])));
+    },
+    async checkout(key, idBusiness, lines, type, contact = null, location = null) {
+      const r = await api<{ order_group: string }>("checkout_order", { p_request_key: key, p_id_business: idBusiness,
+        p_lines: lines.map((l) => ({ id_product: l.idProduct, quantity: l.quantity, note: l.note ?? null })), p_order_type: type,
+        p_id_contact: contact, p_id_customer_location: location });
+      return r.order_group;
+    },
+  };
+
+  const rows = async <R,>(q: PromiseLike<{ data: unknown; error: unknown }>): Promise<R> => {
+    const { data, error } = await withTimeout(Promise.resolve(q));
+    if (error) throw toDbError(error as never);
+    return data as R;
+  };
+
+  const orders: OrdersService = {
+    async mine() { return myOrdersFrom(await call<Record<string, unknown>>("list_my_orders")); },
+    async cancel(idBusiness, group) { await api("cancel_pending_order", { p_id_business: idBusiness, p_order_group: group }); },
+    async visits(offset) {
+      const r = await call<{ visits: Record<string, unknown>[]; has_more: boolean }>("list_my_visits", { p_offset: offset });
+      return { visits: (r?.visits ?? []).map(visitFrom), hasMore: !!r?.has_more };
+    },
+  };
+
+  const account: AccountService = {
+    async contacts() {
+      return (await rows<{ id: number; phone_number: string }[]>(client.from("customer_contact").select("id, phone_number").order("id")))
+        .map((c) => ({ id: Number(c.id), phone: c.phone_number }));
+    },
+    async addContact(phone) { await api("add_contact", { p_phone_number: phone.trim() }); },
+    async removeContact(id) { await api("remove_contact", { p_id: id }); },
+    async addresses() {
+      const r = await rows<Record<string, unknown>[]>(client.from("customer_location")
+        .select("id, id_city, street, unit_number, city:city(name_en, name_ar, name_syr, name_ku)").order("id"));
+      return r.map((a) => {
+        const c = a.city as Record<string, string> | null;
+        return { id: Number(a.id), idCity: a.id_city == null ? null : Number(a.id_city), street: (a.street as string | null) ?? null,
+          unit: (a.unit_number as string | null) ?? null, city: c ? { en: c.name_en, ar: c.name_ar, syr: c.name_syr, ku: c.name_ku } : null };
+      });
+    },
+    async cities(text) {
+      const t = text.trim().replace(/[%_,()]/g, "");
+      let q = client.from("city").select("id, name_en, name_ar, name_syr, name_ku, province_en, province_ar, province_syr, province_ku")
+        .order("population", { ascending: false }).limit(20);
+      if (t) q = q.or(`name_en.ilike.%${t}%,name_ar.ilike.%${t}%,name_syr.ilike.%${t}%,name_ku.ilike.%${t}%`);
+      return (await rows<Record<string, string>[]>(q)).map((c) => ({ id: Number(c.id),
+        name: { en: c.name_en, ar: c.name_ar, syr: c.name_syr, ku: c.name_ku },
+        province: { en: c.province_en, ar: c.province_ar, syr: c.province_syr, ku: c.province_ku } }));
+    },
+    async addAddress(idCity, street, unit) { await api("add_location", { p_id_city: idCity, p_street: street.trim(), p_unit_number: unit.trim() || null }); },
+    async removeAddress(id) { await api("remove_location", { p_id: id }); },
+    async debts() {
+      return ((await call<Record<string, unknown>[]>("list_my_debts")) ?? []).map((d) => ({ id: Number(d.id), idBusiness: Number(d.id_business),
+        placeName: String(d.business_name ?? ""), amount: Number(d.amount ?? 0), stillOwed: Number(d.still_owed ?? 0),
+        currency: currencyFrom(d.currency as Record<string, unknown>), status: d.status as "pending", createdAt: String(d.created_at) }));
+    },
+    async answerDebt(d, confirm) { await api("answer_debt", { p_id_business: d.idBusiness, p_id_debt_confirmation: d.id, p_confirm: confirm }); },
+    async blocks() { return ((await call<{ id: number; nickname: string }[]>("list_my_blocks")) ?? []).map((b) => ({ id: Number(b.id), nickname: b.nickname })); },
+    async unblock(id) { await api("unblock_customer", { p_id_customer_block: id }); },
+    async setPhoto(choice, file) {
+      let path: string | null = null;
+      if (choice === "own") {
+        if (!file) throw new DbError("INVALID_VALUE");
+        const me = (await client.auth.getSession()).data.session?.user.id;
+        if (!me) throw new DbError("LOGIN_AGAIN");
+        path = `${me}/${crypto.randomUUID()}.webp`;
+        const up = await withTimeout(client.storage.from("customer-photos").upload(path, file, { contentType: "image/webp", upsert: false }), 30_000);
+        if (up.error) throw new DbError("UPLOAD_FAILED", up.error.message);
+      }
+      const old = (await auth.current())?.profile?.photoPath ?? null;
+      try { await api("set_my_photo", { p_choice: choice, p_path: path }); }
+      catch (e) { if (path) void client.storage.from("customer-photos").remove([path]); throw e; }   // the file goes again if it was refused
+      if (old && old !== path) void client.storage.from("customer-photos").remove([old]);   // the old photo is no longer theirs to keep
+      return { photoChoice: choice, photoPath: path };
+    },
+    async photoUrl(path) {
+      const { data } = await client.storage.from("customer-photos").createSignedUrl(path, 3600);
+      return data?.signedUrl ?? null;
+    },
+    async deleteAccount() { await api("delete_customer_account"); await client.auth.signOut(); tell(null); },
+  };
+
+  const table: TableService = {
+    async join(idBusiness, idReservation, token) { await api("join_reservation", { p_id_business: idBusiness, p_id_reservation: idReservation, p_join_token: token }); },
+    async bill(idBusiness) {
+      const r = await call<Record<string, unknown> | null>("get_my_bill", { p_id_business: idBusiness });
+      return r ? { idReservation: Number(r.id_reservation), table: (r.place as string | null) ?? null, since: String(r.since),
+        askedAt: (r.bill_requested_at as string | null) ?? null, total: Number(r.final_total ?? r.total ?? 0), paid: Number(r.paid ?? 0),
+        lines: ((r.lines as Record<string, unknown>[]) ?? []).map((l) => ({ idProduct: Number(l.id_product), quantity: Number(l.quantity), price: Number(l.price ?? 0) })) } : null;
+    },
+    async askForBill(idBusiness) { await api("ask_for_bill", { p_id_business: idBusiness }); },
+    async leave(idBusiness) { await api("leave_table", { p_id_business: idBusiness }); },
+    async wishes(idBusiness) {
+      return ((await call<Record<string, unknown>[]>("list_gift_wishes", { p_id_business: idBusiness })) ?? []).map((w) => ({ id: Number(w.id),
+        nickname: String(w.nickname), idProduct: Number(w.id_product), table: w.table_number == null ? null : String(w.table_number) }));
+    },
+    async makeWish(idBusiness, idProduct) { await api("create_gift_wish", { p_id_business: idBusiness, p_id_product: idProduct }); },
+    async gift(idBusiness, idWish) { await api("gift_wish", { p_id_business: idBusiness, p_id_wish: idWish }); },
+    async people(idBusiness) {
+      return ((await call<Record<string, unknown>[]>("list_people_here", { p_id_business: idBusiness })) ?? []).map((p) => ({ idJoin: Number(p.id_join_table),
+        nickname: String(p.nickname), table: p.table_number == null ? null : String(p.table_number) }));
+    },
+    async chats(idBusiness) { return ((await call<Record<string, unknown>[]>("list_my_chats", { p_id_business: idBusiness })) ?? []).map(chatFrom); },
+    async askToChat(idBusiness, idJoin) { await api("request_chat", { p_id_business: idBusiness, p_id_join_table: idJoin }); },
+    async answerChat(idBusiness, idChat, accept) { await api("answer_chat", { p_id_business: idBusiness, p_id_customer_chat: idChat, p_accept: accept }); },
+    async block(idBusiness, idJoin, idChat) { await api("block_customer", { p_id_business: idBusiness, p_id_join_table: idJoin, p_id_customer_chat: idChat }); },
+    async messages(idChat) {
+      const me = (await client.auth.getSession()).data.session?.user.id;
+      const r = await rows<Record<string, unknown>[]>(client.from("customer_chat_message").select("id, id_customer_sender, body, created_at")
+        .eq("id_customer_chat", idChat).order("id"));
+      return r.map((m) => ({ id: Number(m.id), mine: m.id_customer_sender === me, body: String(m.body), at: String(m.created_at) }));
+    },
+    async send(idBusiness, idChat, body) { await api("send_chat_message", { p_id_business: idBusiness, p_id_customer_chat: idChat, p_body: body }); },
+    watch(idBusiness, onChange) {
+      const ch = client.channel(`table-${idBusiness}-${Math.random().toString(36).slice(2)}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "customer_chat_message", filter: `id_business=eq.${idBusiness}` }, onChange)
+        .on("postgres_changes", { event: "*", schema: "public", table: "customer_chat", filter: `id_business=eq.${idBusiness}` }, onChange)
+        .subscribe();
+      return () => { void client.removeChannel(ch); };
+    },
+  };
+
+  return { auth, profile, places, place, orders, account, table };
+}
+
+const words = (v: unknown) => (v ?? null) as Line["product"];
+
+export function placeRefFrom(b: Record<string, unknown>): PlaceRef {
+  return { id: Number(b.id), slug: String(b.slug), name: String(b.name), currency: currencyFrom(b.currency as Record<string, unknown>) };
+}
+
+/** list_my_orders: the waiting lines grouped per checkout (order_group), the approved orders, and the places. */
+export function myOrdersFrom(r: Record<string, unknown> | null): MyOrders {
+  const groups = new Map<string, MyOrders["waiting"][number]>();
+  for (const w of ((r?.waiting as Record<string, unknown>[]) ?? [])) {
+    const key = String(w.order_group);
+    const g = groups.get(key) ?? { idBusiness: Number(w.id_business), group: key, type: w.order_type as "on_site", lines: [], status: w.status as "pending",
+      rejectedReason: (w.rejected_reason as string | null) ?? null, isGiftWish: !!w.is_gift_wish, createdAt: String(w.created_at), ids: [] };
+    g.lines.push({ product: words(w.product), quantity: Number(w.quantity), price: Number(w.price_shown ?? 0), note: (w.note as string | null) ?? null });
+    g.ids.push(Number(w.id));
+    groups.set(key, g);
+  }
+  return {
+    waiting: [...groups.values()],
+    tracking: ((r?.tracking as Record<string, unknown>[]) ?? []).map((t) => ({ idBusiness: Number(t.id_business), id: Number(t.id),
+      idReservation: Number(t.id_reservation), type: t.order_type as "takeaway", status: t.status as "preparing", createdAt: String(t.created_at),
+      total: Number(t.final_total ?? 0), lines: ((t.lines as Record<string, unknown>[]) ?? []).map((l) => ({ product: words(l.product),
+        quantity: Number(l.quantity), price: Number(l.price ?? 0) })) })),
+    places: ((r?.businesses as Record<string, unknown>[]) ?? []).map(placeRefFrom),
+  };
+}
+
+export function visitFrom(v: Record<string, unknown>): Visit {
+  return { place: placeRefFrom({ id: v.id_business, slug: v.slug, name: v.name, currency: v.currency }), idReservation: Number(v.id_reservation),
+    closedAt: String(v.closed_at), type: v.order_type as "on_site", table: (v.place as string | null) ?? null, total: Number(v.final_total ?? 0),
+    lines: ((v.lines as Record<string, unknown>[]) ?? []).map((l) => ({ product: words(l.product), quantity: Number(l.quantity), price: Number(l.price ?? 0) })) };
+}
+
+export function chatFrom(c: Record<string, unknown>): Chat {
+  return { id: Number(c.id), status: c.status as "requested", askedByMe: !!c.asked_by_me, idJoin: Number(c.id_join_table), nickname: String(c.nickname),
+    table: c.table_number == null ? null : String(c.table_number) };
+}
+
+export function currencyFrom(c: Record<string, unknown> | null | undefined): Currency {
+  return { code: String(c?.code ?? ""), symbol: String(c?.symbol ?? ""), decimals: Number(c?.decimal_places ?? 0) };
+}
+
+export function placeInfoFrom(slug: string, r: Record<string, unknown>): PlaceInfo {
+  const city = (r.location as { city?: Record<string, string> } | null)?.city;
+  return { id: Number(r.id), slug, name: String(r.name), type: String(r.type), isClosed: !!r.is_closed, takesOrders: !!r.takes_orders,
+    city: city ? { en: city.name_en, ar: city.name_ar, syr: city.name_syr, ku: city.name_ku } : null,
+    currency: currencyFrom(r.currency as Record<string, unknown> | null) };
+}
+
+export function dishFrom(d: Record<string, unknown>): Dish {
+  return { id: Number(d.id), idSection: Number(d.id_menu), section: d.section as Dish["section"], name: d.name as Dish["name"],
+    description: (d.description as Dish["description"]) ?? null, price: Number(d.price ?? 0), available: d.available !== false,
+    photos: (d.photos as string[] | null) ?? [] };
 }
 
 /** A place as search_businesses gives it. */

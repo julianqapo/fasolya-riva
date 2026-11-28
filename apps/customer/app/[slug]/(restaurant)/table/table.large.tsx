@@ -1,0 +1,35 @@
+// apps/customer/app/[slug]/(restaurant)/table/table.large.tsx — the table page on a tablet and a large screen (Fresh),
+// shared by both views: the tabs under the heading; Menu = the sections on the side and the dishes, the order as the
+// card beside them; Bill = the waiting orders and the bill, beside them Ask for the bill and Leave table; Gifts = the
+// wishes here, beside them your own gift card; Chat = the people here, beside them the open chat. Props in, callbacks out.
+import { CustomerShell } from "../../../customer-shell.tsx";
+import { Frame } from "../../../frame.tsx";
+import { MenuList, OrderCard, SectionRail } from "../../../menu-parts.tsx";
+import { tableHelp } from "./table.help.ts";
+import { AskRow, BillLines, ChatPane, GiftCard, LeaveRow, NotHere, People, TableWindows, Tabs, Waiting, Wishes, type ViewProps } from "./table.sections.tsx";
+import menu from "../../../menu.module.css";
+import ui from "../../../ui.module.css";
+import styles from "./table.module.css";
+
+export function TableLarge({ t, rtl, lang, s, layout }: ViewProps & { layout: "tablet" | "desktop" }) {
+  const p = s.o.place, P = { t, lang, s };
+  const title = p?.name ?? "";
+  const subtitle = s.seat?.place ? t("you_sit", { table: s.seat.place }) : "";
+  const back = { label: title || t("back"), onBack: () => s.back() };
+  if (!s.here)
+    return <CustomerShell t={t} rtl={rtl} layout={layout} help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}><NotHere t={t} s={s} /></CustomerShell>;
+  const side = s.tab === "menu" ? <OrderCard t={t} lang={lang} o={s.o} onPlace={() => void s.placeOrder()} />
+    : s.tab === "bill" ? <div className={styles.side}><div className={ui.inset}><AskRow {...P} first /></div><LeaveRow t={t} s={s} /></div>
+    : s.tab === "gifts" ? <div className={styles.side}><GiftCard {...P} /></div>
+    : <ChatPane {...P} />;
+  return (
+    <CustomerShell t={t} rtl={rtl} layout={layout} help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}
+      top={<Tabs t={t} s={s} />} contentKey={s.tab} detail={side}>
+      {s.tab === "menu" && <div className={menu.split}><SectionRail t={t} lang={lang} o={s.o} /><div className={ui.grow}><MenuList t={t} lang={lang} o={s.o} /></div></div>}
+      {s.tab === "bill" && <><Waiting {...P} /><BillLines {...P} withRows={false} /></>}
+      {s.tab === "gifts" && <Wishes {...P} />}
+      {s.tab === "chat" && <People t={t} s={s} large />}
+      <TableWindows {...P} />
+    </CustomerShell>
+  );
+}

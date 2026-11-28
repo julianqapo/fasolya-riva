@@ -1,0 +1,11 @@
+/* apps/customer/app/account/account.module.css — Account as the Fresh layout draws it: one centred column (at most
+   640px) of grouped lists; the profile card a little taller; red rows for what cannot be undone. Tokens only. */
+.page { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; }
+.me { min-height: 72px; }
+.me b { display: block; font-size: 16px; font-weight: 600; }
+.danger { color: var(--danger-text); }
+.photo { display: grid; place-items: center; gap: 12px; padding: 8px 0; }
+.photoActs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.steps { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.cities { max-height: 200px; overflow: auto; }
+.debt { flex-wrap: wrap; padding-block: 8px; }

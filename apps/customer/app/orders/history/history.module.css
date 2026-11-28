@@ -1,0 +1,3 @@
+/* apps/customer/app/orders/history/history.module.css — History: the places as a grouped list, a visit's dishes. Tokens only. */
+.note { padding: 14px 2px; font-size: 13px; color: var(--text-secondary); }
+.more { margin: 12px auto 0; display: flex; justify-content: center; }

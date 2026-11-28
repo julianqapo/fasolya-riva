@@ -13,7 +13,7 @@ test("the shared words are found", () => assert.ok(folders.includes("shared/ui/i
 
 for (const folder of folders) {
   test(`${folder}: one file per language, the same keys in each, no empty text`, () => {
-    const files = globSync(`${folder}/*.json`).map((f) => f.slice(folder.length + 1, -5)).sort();
+    const files = globSync("*.json", { cwd: folder }).map((f) => f.slice(0, -5)).sort();   // cwd: a [slug] folder's brackets are not a pattern
     assert.deepEqual(files, Object.keys(LANGUAGES).sort(), "exactly en, ar, syr, ku");
     const keys = (lang: string) => Object.keys(JSON.parse(readFileSync(`${folder}/${lang}.json`, "utf8"))).sort();
     for (const lang of Object.keys(LANGUAGES)) {
@@ -32,9 +32,11 @@ test("every literal t(\"…\") key of a page exists", () => {
   const shared = new Set(Object.keys(JSON.parse(readFileSync("shared/ui/i18n/en.json", "utf8"))));
   for (const file of globSync("apps/*/app/**/i18n/en.json")) {
     const page = dirname(dirname(file));
-    const keys = new Set([...Object.keys(JSON.parse(readFileSync(file, "utf8"))), ...shared]);
+    // a customer page also speaks with the customer app's own words (apps/customer/app/i18n, added by withFrame)
+    const app = page.startsWith("apps/customer/") ? Object.keys(JSON.parse(readFileSync("apps/customer/app/i18n/en.json", "utf8"))) : [];
+    const keys = new Set([...Object.keys(JSON.parse(readFileSync(file, "utf8"))), ...shared, ...app]);
     const typed = (k: string) => [...keys].some((x) => x.startsWith(`${k}.`) && ["restaurant", "hotel", "clinic", "retailer"].includes(x.slice(k.length + 1)));
-    for (const src of globSync(`${page}/*.{ts,tsx}`)) {
+    for (const src of globSync("*.{ts,tsx}", { cwd: page }).map((f) => `${page}/${f}`)) {
       for (const m of readFileSync(src, "utf8").matchAll(/\bt\(\s*"([^"]+)"/g)) {
         assert.ok(keys.has(m[1]) || typed(m[1]), `${src}: t("${m[1]}") has no word in ${file} or the shared words`);
       }

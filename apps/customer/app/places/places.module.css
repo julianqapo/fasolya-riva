@@ -15,4 +15,6 @@
 .more { height: 1px; }
 .loading { padding: 14px 2px; font-size: 13px; color: var(--text-secondary); }
 .tools { display: flex; flex-direction: column; gap: 10px; width: 100%; }
-.nothing { padding: 12px; font-size: 12px; color: var(--text-secondary); }
+.nothing { padding: 0; font-size: 12px; color: var(--text-secondary); }
+.now { display: flex; flex-direction: column; gap: 10px; margin-block-end: 6px; }
+.nowBox { padding: 12px; }

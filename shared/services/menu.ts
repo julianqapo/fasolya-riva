@@ -19,6 +19,8 @@ export type MenuSection = { id: number; name: LocalText };
 export type MenuProduct = {
   id: number; idMenu: number; name: LocalText; unit: Unit; isPrepared: boolean; isActive: boolean;
   price: number | null; cost: number | null; stock: number; locked: boolean;
+  /** One short line under the dish's name in the customer app's menu, per language (at most 120 characters each), or none. */
+  description: LocalText | null;
 };
 
 export type MenuData = { currency: { code: string; decimals: number }; sections: MenuSection[]; products: MenuProduct[] };
@@ -64,6 +66,9 @@ export interface MenuDb {
   setPrice(id: number, price: number): Promise<void>;
   /** Only a product made in the kitchen. Errors: INVALID_VALUE, NEGATIVE_VALUE, NOT_FOUND. */
   setCost(id: number, cost: number): Promise<void>;
+  /** The line under the name in the customer app (set_product_description); null or no text clears it.
+   *  Errors: DESCRIPTION_TOO_LONG (over 120 characters), NOT_FOUND, INVALID_VALUE, NO_PERMISSION. */
+  setDescription(id: number, description: LocalText | null): Promise<void>;
   /** The product's uploaded photos, the main one first (a photo still uploading is left out: PHOTO PATH RULE). */
   photos(idProduct: number): Promise<MenuPhoto[]>;
   /** Adds a photo already made small and WebP (`toWebp`): add_product_image builds its path, the file is uploaded there,

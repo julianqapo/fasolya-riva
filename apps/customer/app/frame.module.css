@@ -1,0 +1,32 @@
+/* apps/customer/app/frame.module.css — the frame's buttons and what they open, as designed (Fresh): the scan and bell
+   buttons in the top bar; the camera window; the notification cards growing out of the bell, solid (never see-through),
+   stacked from the top (under the bell on large screens, under the status bar on the phone). Tokens only. */
+.tool { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--accent-primary-text); border: 0; background: none;
+  cursor: pointer; flex: none; position: relative; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.tool:hover { background: var(--bg-canvas); }
+.tool:active { transform: scale(0.92); }
+.bell em { position: absolute; top: -2px; inset-inline-end: -3px; min-width: 17px; height: 17px; border-radius: 99px; background: var(--accent-primary);
+  color: var(--on-accent-primary); font-size: 10px; font-weight: 700; font-style: normal; line-height: 17px; text-align: center; padding: 0 4px; }
+.veil { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--shadow) 18%, transparent); display: flex; justify-content: flex-end;
+  align-items: flex-start; padding: 70px 20px 20px; }
+.stack { display: flex; flex-direction: column; gap: 8px; width: 380px; max-height: 100%; overflow: auto; padding: 2px; }
+@media (max-width: 767px) { .veil { padding: max(env(safe-area-inset-top), 12px) 8px 0; justify-content: stretch; } .stack { width: 100%; } }
+.card { display: flex; gap: 11px; padding: 12px 14px; border-radius: 22px; background: var(--bg-card); box-shadow: var(--elev-3); border: 1px solid var(--border-hairline); }
+.card b { font-size: 15px; font-weight: 600; }
+.card span { display: block; font-size: 14px; color: var(--text-secondary); }
+.body { flex: 1; min-width: 0; }
+.top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.top small { font-size: 13px; color: var(--text-secondary); flex: none; }
+.ic { width: 38px; height: 38px; border-radius: 10px; background: var(--accent-primary); color: var(--on-accent-primary); display: grid; place-items: center; flex: none; }
+.ic.debt { background: var(--accent-highlight); }
+.acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.acts:empty { display: none; }
+/* the camera: a square with a frame to aim at; blocked, it turns grey */
+.cam { position: relative; aspect-ratio: 1; width: min(100%, 300px); margin: 0 auto; border-radius: 18px; background: var(--text-primary); overflow: hidden; display: grid; place-items: center; }
+.cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.frame { position: relative; width: 62%; aspect-ratio: 1; border-radius: 20px; border: 3px solid var(--bg-card); animation: aim 1.6s ease-in-out infinite alternate; }
+@keyframes aim { to { transform: scale(0.94); } }
+@media (prefers-reduced-motion: reduce) { .frame { animation: none; } }
+.cam.off .frame { opacity: 0.3; }
+.camLine { margin: 10px 0 0; text-align: center; font-size: 13px; color: var(--text-secondary); }
+.problem { margin: 10px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }

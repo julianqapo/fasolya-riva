@@ -77,7 +77,7 @@ export type ShellProps = {
 export function CustomerShell(p: ShellProps) {
   const path = usePathname();
   const on = tabOf(path);
-  const { session } = useSession();
+  const { session, photoUrl } = useSession();
   const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: duration.base / 1000, ease: easing.out } };
   const key = `${path}|${p.contentKey ?? ""}|${p.phoneDetail ? "detail" : ""}`;
   const help = <HelpButton help={p.help} t={p.t} rtl={p.rtl} />;
@@ -103,7 +103,7 @@ export function CustomerShell(p: ShellProps) {
           {TABS.map((tb) => (
             <Link key={tb.href} href={tb.href} className={`${styles.tab} ${on === tb.href ? styles.on : ""}`} data-help="tabs"
               aria-current={on === tb.href ? "page" : undefined}>
-              {tb.href === "/account" && session?.profile ? <Avatar profile={session.profile} size="tab" /> : <Icon icon={tb.icon} size={25} />}
+              {tb.href === "/account" && session?.profile && session.profile.photoChoice !== "none" ? <Avatar profile={session.profile} url={photoUrl} size="tab" /> : <Icon icon={tb.icon} size={25} />}
               {p.t(tb.key)}
             </Link>
           ))}
@@ -126,7 +126,7 @@ export function CustomerShell(p: ShellProps) {
         </nav>
         <div className={styles.ctools}>
           {p.tools}{p.buttons}
-          {session?.profile && <Link href="/account" className={styles.avMe} data-help="tabs" aria-label={p.t("tab.account")}><Avatar profile={session.profile} /></Link>}
+          {session?.profile && <Link href="/account" className={styles.avMe} data-help="tabs" aria-label={p.t("tab.account")}><Avatar profile={session.profile} url={photoUrl} /></Link>}
           {help}
         </div>
       </header>

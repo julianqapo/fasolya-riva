@@ -3,17 +3,20 @@
 // now", its pin star), and "Right now · Your orders" beside the list on large screens. Each view arranges them. Props
 // in, callbacks out; no data access.
 import Link from "next/link";
-import { MapPin, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin, Search } from "lucide-react";
 import type { Language } from "@fasolya/ui/i18n";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Empty, Failure, Logo, PinStar, SearchField } from "../ui.tsx";
 import type { PlacesState } from "./places.logic.ts";
 import { TYPES } from "./places.logic.ts";
 import type { T } from "../customer-shell.tsx";
+import type { NowState } from "../now.logic.ts";
+import { LiveCards, SeatCard } from "../live-parts.tsx";
+import { useRouter } from "next/navigation";
 import ui from "../ui.module.css";
 import styles from "./places.module.css";
 
-export type ViewProps = { t: T; rtl: boolean; lang: Language; greeting: string; s: PlacesState };
+export type ViewProps = { t: T; rtl: boolean; lang: Language; greeting: string; s: PlacesState; now: NowState };
 
 export function Search_({ t, s }: { t: T; s: PlacesState }) {
   return <SearchField value={s.text} onChange={s.setText} onClear={s.clear} placeholder={t("search")} t={t} />;
@@ -67,12 +70,40 @@ function MoreWhenSeen({ onSeen }: { onSeen: () => void }) {
   }} />;
 }
 
-/** "Right now · Your orders" beside the list on large screens: the orders on their way (Orders) and Order again. */
-export function RightNow({ t }: { t: T }) {
+/** "Right now · Your orders" beside the list on large screens: the orders on their way (each opens on Orders), and Order
+ *  again with the places of finished orders. */
+export function RightNow({ t, rtl, now }: { t: T; rtl: boolean; now: NowState }) {
+  const router = useRouter();
   return (
     <>
       <div className={ui.head}><div className={ui.sub}>{t("right_now")}</div><b>{t("your_orders")}</b></div>
-      <div className={ui.lines}><p className={styles.nothing}>{t("nothing_on_way")}</p></div>
+      <div className={ui.lines}>
+        <div className={styles.nowBox}>
+          {now.items.length ? <LiveCards t={t} items={now.items} onOpen={(i) => router.push(`/orders?order=${i.key}`)} />
+            : <p className={styles.nothing}>{t("nothing_on_way")}</p>}
+        </div>
+        {now.again.length > 0 && <>
+          <div className={ui.sec}>{t("order_again")}</div>
+          {now.again.map((p) => (
+            <Link key={p.id} href={`/${p.slug}`} className={ui.row} data-help="again">
+              <Logo id={p.id} name={p.name} /><span className={ui.grow}>{p.name}</span>
+              <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
+            </Link>
+          ))}
+        </>}
+      </div>
     </>
+  );
+}
+
+/** Above the list: the table you sit at, and on the phone your orders on their way. */
+export function NowTop({ t, rtl, now, withOrders }: { t: T; rtl: boolean; now: NowState; withOrders: boolean }) {
+  const router = useRouter();
+  if (!now.seat && !(withOrders && now.items.length)) return null;
+  return (
+    <div className={styles.now}>
+      {now.seat && <SeatCard t={t} seat={now.seat} rtl={rtl} />}
+      {withOrders && <LiveCards t={t} items={now.items} onOpen={(i) => router.push(`/orders?order=${i.key}`)} />}
+    </div>
   );
 }

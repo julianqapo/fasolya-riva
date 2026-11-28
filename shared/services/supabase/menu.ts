@@ -8,7 +8,7 @@ import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 
 type ProductRow = {
-  id: number; id_menu: number; name: LocalText; unit: Unit; is_prepared: boolean; is_active: boolean; item_left: number | string;
+  id: number; id_menu: number; name: LocalText; description: LocalText | null; unit: Unit; is_prepared: boolean; is_active: boolean; item_left: number | string;
   product_price: { price: number | string } | { price: number | string }[] | null;
   product_prep: { cost: number | string } | { cost: number | string }[] | null;
 };
@@ -33,7 +33,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     async load() {
       const [sections, products, currency] = await withTimeout(Promise.all([
         client.from("menu").select("id, name").eq("is_deleted", false).order("id"),
-        client.from("product").select("id, id_menu, name, unit, is_prepared, is_active, item_left," +
+        client.from("product").select("id, id_menu, name, description, unit, is_prepared, is_active, item_left," +
           " product_price!product_price_product_fkey(price), product_prep!product_prep_product_fkey(cost)")
           .eq("is_deleted", false).order("id"),
         client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle(),
@@ -47,7 +47,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
           const cost = one(p.product_prep)?.cost;
           const stock = Number(p.item_left);
           return { id: p.id, idMenu: p.id_menu, name: p.name, unit: p.unit, isPrepared: p.is_prepared, isActive: p.is_active,
-            price: price == null ? null : Number(price), cost: cost == null ? null : Number(cost), stock,
+            price: price == null ? null : Number(price), cost: cost == null ? null : Number(cost), stock, description: p.description ?? null,
             // shortcut: a sale also locks them (fn_product_lock_fields), which this page cannot read; the save then
             // answers PRODUCT_LOCKED with its own message. Read sales here if owners trip over it.
             locked: stock > 0 || cost != null };
@@ -72,10 +72,10 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         p_sort: q.sort, p_descending: q.descending, p_language: q.language, p_offset: q.offset })));
       if (error) throw fail(error);
       const page = data as { rows: { id: number; id_menu: number; name: LocalText; section: LocalText; unit: Unit; is_prepared: boolean; is_active: boolean;
-        price: number | string | null; cost: number | string | null; stock: number | string; locked: boolean }[]; total: number; costs_seen: boolean };
+        price: number | string | null; cost: number | string | null; stock: number | string; locked: boolean; description: LocalText | null }[]; total: number; costs_seen: boolean };
       return { total: page.total, costsSeen: page.costs_seen, rows: page.rows.map((p) => ({ id: p.id, idMenu: p.id_menu, name: p.name, section: p.section,
         unit: p.unit, isPrepared: p.is_prepared, isActive: p.is_active, price: p.price == null ? null : Number(p.price),
-        cost: p.cost == null ? null : Number(p.cost), stock: Number(p.stock), locked: p.locked })) };
+        cost: p.cost == null ? null : Number(p.cost), stock: Number(p.stock), locked: p.locked, description: p.description ?? null })) };
     },
     async addSection(requestKey, name) { return (await call("create_menu", { p_request_key: requestKey, p_name: fullName(name) })).id; },
     async renameSection(id, name) { await call("update_menu", { p_id_menu: id, p_name: fullName(name), p_is_deleted: false }); },
@@ -94,6 +94,7 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     },
     async setPrice(id, price) { await call("set_product_price", { p_id_product: id, p_price: price }); },
     async setCost(id, cost) { await call("set_product_prep_cost", { p_id_product: id, p_cost: cost }); },
+    async setDescription(id, description) { await call("set_product_description", { p_id_product: id, p_description: description }); },
     // photos: the row through its functions, the file in the private 'products' bucket at the path the database built
     async photos(idProduct) {
       const { data, error } = await withTimeout(Promise.resolve(client.from("product_img").select("id, cloud_path, is_main")

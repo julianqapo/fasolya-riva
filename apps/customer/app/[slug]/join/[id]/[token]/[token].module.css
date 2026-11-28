@@ -1,0 +1,3 @@
+/* apps/customer/app/[slug]/join/[id]/[token]/[token].module.css — joining a table: one short centred message. Tokens only. */
+.box { min-height: 260px; display: grid; place-items: center; text-align: center; gap: 12px; padding: 24px; }
+.acts { display: flex; gap: 8px; justify-content: center; }

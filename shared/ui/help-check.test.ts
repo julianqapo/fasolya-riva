@@ -21,7 +21,7 @@ const pages = globSync("apps/*/app/**/*.help.ts");
 const CUSTOMER_PARTS: Record<string, string[]> = {
   CustomerShell: ["tabs", "brand", "back"], Frame: ["scan", "bell", "alert"], SearchField: ["search"], PinStar: ["pin"], Failure: ["retry"],
   MenuList: ["dish"], SectionChips: ["section"], SectionRail: ["section"], KindSwitch: ["kind"], Cover: ["kind"], OrderCard: ["qty", "place-order"],
-  OrderBar: ["view-order"],
+  OrderBar: ["view-order"], LiveCard: ["order"], LiveCards: ["order"], SeatCard: ["seat"], NowTop: ["seat", "order"], RightNow: ["order", "again"],
 };
 
 test("pages with help are found", () => assert.ok(pages.length >= 3));

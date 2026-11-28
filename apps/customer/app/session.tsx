@@ -11,6 +11,8 @@ import themes from "../themes/index.ts";
 
 type Value = {
   session: CustomerSession | null;
+  /** A link to the customer's own photo (signed for an hour: the bucket is private), when they chose one. */
+  photoUrl: string | null;
   ready: boolean;
   signOut: () => Promise<void>;
   /** After the name step or a profile change: the account as it is now. */
@@ -19,8 +21,9 @@ type Value = {
 const SessionContext = createContext<Value | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const { auth } = useCustomerServices();
+  const { auth, account } = useCustomerServices();
   const [session, setSession] = useState<CustomerSession | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let live = true;
@@ -28,8 +31,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const stop = auth.onChange((s) => { setSession(s); setReady(true); });
     return () => { live = false; stop(); };
   }, [auth]);
+  const path = session?.profile?.photoChoice === "own" ? session.profile.photoPath : null;
+  useEffect(() => {
+    if (!path) { setPhotoUrl(null); return; }
+    let live = true;
+    account.photoUrl(path).then((u) => { if (live) setPhotoUrl(u); }, () => {});
+    return () => { live = false; };
+  }, [account, path]);
   const setProfile = useCallback((p: Profile) => setSession((s) => (s ? { ...s, profile: p } : s)), []);
-  const value = useMemo<Value>(() => ({ session, ready, signOut: () => auth.signOut(), setProfile }), [session, ready, auth, setProfile]);
+  const value = useMemo<Value>(() => ({ session, photoUrl, ready, signOut: () => auth.signOut(), setProfile }), [session, photoUrl, ready, auth, setProfile]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

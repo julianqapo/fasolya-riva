@@ -79,3 +79,15 @@ test("a product has at most 3 photos, the first is the main one, and a removed o
   assert.equal(await code(d.removePhoto(list[1].id)), "NOT_FOUND");    // a second tap on Remove
   assert.equal(await code(d.addPhoto(999, file)), "NOT_FOUND");        // a product that does not exist
 });
+
+test("a description is saved trimmed, cleared by nothing, and refused over 120 characters (set_product_description)", async () => {
+  const m = db();
+  const row = async () => (await m.load()).products.find((p) => p.id === 3)!;
+  await m.setDescription(3, { en: "Chickpeas and tahini", ar: "  " });
+  assert.deepEqual((await row()).description, { en: "Chickpeas and tahini" });
+  assert.equal(await code(m.setDescription(3, { en: "x".repeat(121) })), "DESCRIPTION_TOO_LONG");
+  assert.deepEqual((await row()).description, { en: "Chickpeas and tahini" });   // the refused one saved nothing
+  await m.setDescription(3, null);
+  assert.equal((await row()).description, null);
+  assert.equal(await code(m.setDescription(999, null)), "NOT_FOUND");
+});

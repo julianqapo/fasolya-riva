@@ -1,0 +1,30 @@
+# Your table (`apps/customer/app/[slug]/(restaurant)/table/`, go.fasolya.com/<slug>/table)
+
+**For:** a customer seated at a restaurant: order to the table, see the bill, gifts and chat.
+**Who:** a signed-in customer seated at this place (`get_my_seat`); anyone else sees "Scan the QR code on your table".
+Restaurant only: the `(restaurant)` group's `layout.tsx` sends other types to the place's page.
+
+Four tabs, each showing one thing (owner, 2026-11-27: everything at once was too much). `?tab=menu|bill|gifts|chat`
+opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
+
+| Tab | Large screens | Phone |
+|---|---|---|
+| Menu | sections on the side, the dishes, the order card beside them | section chips, dishes, the floating bar opens the order |
+| Bill | orders waiting for the place and the bill; beside them Ask for the bill and Leave table | the same, one column |
+| Gifts | the wishes here; beside them your gift card (used this month, your wish, or Make a wish) | your gift card, then the wishes |
+| Chat | the people here with each one's state; beside them the open chat | the people; a chat opens full screen with Back |
+
+| Button | What it does |
+|---|---|
+| Cancel this order | Cancels an order still waiting (`cancel_pending_order`). |
+| Ask for the bill | `ask_for_bill`; then shows when you asked. |
+| Leave table | Window first (chats are deleted for both, the QR code is needed again), then `leave_table`. |
+| Make a wish / Wish for it | One dish (`create_gift_wish`); one gift a month at each restaurant (GIFT WISH RULE). |
+| Cancel my wish | Takes the wish back before anyone gifts it. |
+| Gift it | Window first (the price goes on your own bill), then `gift_wish`. |
+| Ask to chat / ✓ / × | `request_chat`, `answer_chat`; every chat starts with a request (CUSTOMER CHAT RULE). |
+| Open / Send / Block | The chat, a message (`send_chat_message`), blocking (`block_customer`). |
+
+Reads every 20 seconds (bill, wishes, people, chats) and live through Realtime while seated (chat changes, messages).
+Every refusal has its own message (`tableErrorKey`). Logic: `useTable()` (`table.logic.ts`) → `place`, `table`, `orders`
+(`shared/services/customer.ts`).

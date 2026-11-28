@@ -1,0 +1,21 @@
+"use client";
+// apps/customer/app/[slug]/(restaurant)/layout.tsx — the restaurant group's one guard (CLAUDE.md, Business types: the
+// check lives only here, never in each page): a place that is not a restaurant sends the customer back to its own page.
+// Why: a table with gifts and chat exists only at restaurants (GIFT WISH RULE, CUSTOMER CHAT RULE).
+import { use, useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useCustomerServices } from "@fasolya/services/customer-services";
+
+export default function RestaurantOnly({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
+  const { slug } = use(params);
+  const { place } = useCustomerServices();
+  const router = useRouter();
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    let live = true;
+    place.get(slug).then((p) => { if (!live) return; if (p?.type === "restaurant") setOk(true); else router.replace(`/${slug}`); },
+      () => { if (live) setOk(true); });   // offline: the page itself shows the failure
+    return () => { live = false; };
+  }, [place, slug, router]);
+  return ok ? <>{children}</> : null;   // nothing of another type's page flashes
+}

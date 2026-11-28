@@ -170,5 +170,10 @@
   "help.photo_save.step.1": "اضغطه بعد اختيار الصورة.",
   "help.photo_remove.summary": "يحذف الصورة من القائمة نهائياً.",
   "help.photo_remove.step.1": "افتح الصورة، ثم اضغط احذف الصورة.",
-  "help.photo_remove.warning": "لا يمكن التراجع؛ أضف الصورة مجدداً إن احتجتها."
+  "help.photo_remove.warning": "لا يمكن التراجع؛ أضف الصورة مجدداً إن احتجتها.",
+  "field.description": "الوصف (اختياري)",
+  "field.description_languages": "الوصف بلغات أخرى",
+  "help.description.summary": "سطر قصير تحت اسم الطبق في تطبيق الزبائن.",
+  "help.description.step.1": "120 حرفاً على الأكثر؛ اتركه فارغاً إن لم ترده.",
+  "error.DESCRIPTION_TOO_LONG": "الوصف طويل جداً: 120 حرفاً على الأكثر في كل لغة."
 }

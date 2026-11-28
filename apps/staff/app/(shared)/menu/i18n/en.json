@@ -170,5 +170,10 @@
   "help.photo_save.step.1": "Tap it after choosing the photo.",
   "help.photo_remove.summary": "Removes the photo from the menu for good.",
   "help.photo_remove.step.1": "Open the photo, then tap Remove photo.",
-  "help.photo_remove.warning": "This cannot be undone; add the photo again if you need it."
+  "help.photo_remove.warning": "This cannot be undone; add the photo again if you need it.",
+  "field.description": "Description (optional)",
+  "field.description_languages": "Description in other languages",
+  "help.description.summary": "One short line under the dish's name in the customer app.",
+  "help.description.step.1": "At most 120 characters; leave it empty for none.",
+  "error.DESCRIPTION_TOO_LONG": "The description is too long: at most 120 characters in each language."
 }

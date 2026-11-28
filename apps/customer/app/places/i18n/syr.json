@@ -53,5 +53,14 @@
   "help.pin.summary": "ܩܒܥ ܕܘܟܬܐ، ܘܐܬܝܐ ܩܕܡܝܬ ܐܡܝܢܐܝܬ.",
   "help.pin.step.1": "ܕܘܫ ܥܠ ܟܘܟܒܐ ܬܘܒ ܠܡܫܪܐ ܩܒܥܐ.",
   "help.retry.summary": "ܫܐܠ ܬܘܒ ܒܬܪ ܛܘܥܝܐ.",
-  "help.retry.step.1": "ܒܨܝ ܐܘܚܕܢܟ ܠܘܩܕܡ."
+  "help.retry.step.1": "ܒܨܝ ܐܘܚܕܢܟ ܠܘܩܕܡ.",
+  "help.order.title": "ܦܘܩܕܢܐ ܒܐܘܪܚܐ",
+  "help.order.summary": "ܡܚܘܐ ܐܝܟܐ ܦܘܩܕܢܟ ܗܫܐ؛ ܩܪܘܒ ܠܡܚܙܝܗ ܒܦܘܩܕ̈ܢܐ.",
+  "help.order.step.1": "ܣܪܛܐ ܡܬܡܠܐ ܟܕ ܡܬܩܕܡ.",
+  "help.seat.title": "ܦܬܘܪܟ",
+  "help.seat.summary": "ܦܬܚ ܦܬܘܪܟ: ܦܬܩܐ، ܡܘܗܒܬܐ ܘܐܝܠܝܢ ܕܗܪܟܐ.",
+  "help.seat.step.1": "ܡܬܚܙܐ ܟܡܐ ܕܝܬܒ ܐܢܬ ܥܠ ܦܬܘܪܐ.",
+  "help.again.title": "ܦܘܩܕ ܬܘܒ",
+  "help.again.summary": "ܦܬܚ ܕܘܟܬܐ ܕܦܩܕܬ ܡܢܗ̇ ܡܢ ܩܕܡ.",
+  "help.again.step.1": "ܬܪܥܘܬܗ̇ ܡܬܦܬܚܐ؛ ܐܘܣܦ ܡܐ ܕܨܒܐ ܐܢܬ."
 }

@@ -1,0 +1,47 @@
+// apps/customer/app/[slug]/[slug].logic.ts — a place's own page, go.fasolya.com/<organization_slug> (a QR code, a
+// shared link): anyone may look at it, signed in or not (BUSINESS DIRECTORY RULE: LOOK BEFORE SIGNING IN); an account is
+// needed only to order (Place order sends a visitor to the login page and back). Its menu and the order: useOrder
+// (order.logic.ts). Here: the pin star (search_businesses tells whether it is pinned), the phone's order screen, and
+// after an order, Orders. Data only through useCustomerServices().
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCustomerServices } from "@fasolya/services/customer-services";
+import { errorCode } from "@fasolya/services/errors";
+import { useToast } from "@fasolya/ui/components/Toast";
+import { useOrder } from "../order.logic.ts";
+import { typeOf } from "../../business-types/index.ts";
+
+export function usePlacePage(slug: string, t: (k: string, v?: Record<string, string | number>) => string) {
+  const o = useOrder(slug);
+  const { places } = useCustomerServices();
+  const router = useRouter();
+  const toast = useToast();
+  const [pinned, setPinned] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);   // the phone's full-screen order
+
+  useEffect(() => {
+    if (!o.place || !o.signedIn) return;
+    void places.search({ text: slug, type: "", near: null, offset: 0 })
+      .then((r) => setPinned(!!r.results.find((p) => p.slug === slug)?.pinned), () => {});
+  }, [places, slug, o.place, o.signedIn]);
+
+  const pin = useCallback(async () => {
+    if (!o.place) return;
+    if (!o.signedIn) { router.push(`/login?next=/${slug}`); return; }
+    const on = !pinned;
+    setPinned(on);
+    try { await places.pin(o.place.id, on); toast(t(on ? "pinned" : "unpinned", { name: o.place.name })); }
+    catch (e) { setPinned(!on); toast(t(`error.${errorCode(e)}`), "danger"); }
+  }, [o.place, o.signedIn, pinned, places, router, slug, toast, t]);
+
+  const placeOrder = useCallback(async () => {
+    if (!o.signedIn) { router.push(`/login?next=/${slug}`); return; }
+    const name = o.place?.name ?? "";
+    if (await o.send()) { setOrderOpen(false); toast(t("order_sent", { name })); router.push("/orders"); }
+  }, [o, router, slug, toast, t]);
+
+  return { o, pinned, pin, orderOpen, openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false), placeOrder,
+    supported: !!o.place && !!typeOf(o.place.type), back: () => router.push("/") };
+}
+export type PlacePageState = ReturnType<typeof usePlacePage>;

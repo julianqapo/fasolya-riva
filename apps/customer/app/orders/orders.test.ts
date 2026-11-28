@@ -1,0 +1,30 @@
+// apps/customer/app/orders/orders.test.ts — Orders shows what still matters: a waiting order (cancellable), one refused in
+// the last day with its reason, approved takeaways and deliveries until they are done; never a gift wish.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { itemsOf } from "./orders.items.ts";
+import type { MyOrders } from "../../../../shared/services/customer.ts";
+
+const NOW = Date.parse("2026-11-27T20:00:00Z");
+const place = { id: 1, slug: "riva", name: "Riva", currency: { code: "IQD", symbol: "IQD", decimals: 0 } };
+const line = { product: null, quantity: 2, price: 1500 };
+
+test("waiting, refused today, and on its way show; old, finished and wishes do not", () => {
+  const m: MyOrders = { places: [place], waiting: [
+    { idBusiness: 1, group: "a", type: "takeaway", lines: [line], status: "pending", rejectedReason: null, isGiftWish: false, createdAt: "2026-11-27T19:50:00Z", ids: [1] },
+    { idBusiness: 1, group: "b", type: "takeaway", lines: [line], status: "rejected", rejectedReason: "Closed early", isGiftWish: false, createdAt: "2026-11-27T10:00:00Z", ids: [2] },
+    { idBusiness: 1, group: "c", type: "takeaway", lines: [line], status: "rejected", rejectedReason: null, isGiftWish: false, createdAt: "2026-11-25T10:00:00Z", ids: [3] },
+    { idBusiness: 1, group: "d", type: "on_site", lines: [line], status: "pending", rejectedReason: null, isGiftWish: true, createdAt: "2026-11-27T19:00:00Z", ids: [4] },
+  ], tracking: [
+    { idBusiness: 1, id: 9, idReservation: 5, type: "delivery", status: "shipping", createdAt: "2026-11-27T19:00:00Z", total: 3000, lines: [line] },
+    { idBusiness: 1, id: 8, idReservation: 4, type: "takeaway", status: "picked_up", createdAt: "2026-11-27T18:00:00Z", total: 3000, lines: [line] },
+  ] };
+  const items = itemsOf(m, NOW);
+  assert.deepEqual(items.map((i) => i.key), ["wa", "t9", "wb"]);
+  assert.ok(items[0].cancel, "a waiting order can be cancelled");
+  assert.equal(items[1].step, 3);
+  assert.ok(items[1].shipping);
+  assert.equal(items[2].ended, "rejected");
+  assert.equal(items[2].reason, "Closed early");
+  assert.equal(items[0].total, 3000);
+});

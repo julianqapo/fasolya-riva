@@ -170,5 +170,10 @@
   "help.photo_save.step.1": "دوای هەڵبژاردنی وێنەکە لێی بدە.",
   "help.photo_remove.summary": "وێنەکە بە یەکجاری لادەبات.",
   "help.photo_remove.step.1": "وێنەکە بکەرەوە، پاشان لە لابردن بدە.",
-  "help.photo_remove.warning": "ناگەڕێتەوە؛ ئەگەر پێویستت بوو دووبارە زیادی بکە."
+  "help.photo_remove.warning": "ناگەڕێتەوە؛ ئەگەر پێویستت بوو دووبارە زیادی بکە.",
+  "field.description": "وەسف (ئارەزوومەندانە)",
+  "field.description_languages": "وەسف بە زمانەکانی تر",
+  "help.description.summary": "هێڵێکی کورت لە ژێر ناوی خواردنەکە لە ئەپی کڕیاران.",
+  "help.description.step.1": "زۆرترین 120 پیت؛ بەتاڵی بهێڵەوە ئەگەر نەتەوێت.",
+  "error.DESCRIPTION_TOO_LONG": "وەسفەکە زۆر درێژە: زۆرترین 120 پیت لە هەر زمانێک."
 }

@@ -1,0 +1,253 @@
+// apps/customer/app/[slug]/(restaurant)/table/table.sections.tsx — the table page's parts, exactly as the Fresh layout
+// draws them (parked/apple-design/customer.html): the four tabs (Menu, Bill, Gifts, Chat with how many ask to chat), the
+// orders waiting for the place, the bill with Ask for the bill and Leave table as rows, the gift card and the wishes
+// here, the people here with each one's state and answer buttons, the chat, and the windows (leave, make a wish, gift a
+// wish). Props in, callbacks out; no data access.
+import { Armchair, Ban, Check, Clock, Gift, LogOut, Receipt, X } from "lucide-react";
+import { Button } from "@fasolya/ui/components/Button";
+import { Choice } from "@fasolya/ui/components/Choice";
+import { Icon } from "@fasolya/ui/components/Icon";
+import { Modal } from "@fasolya/ui/components/Modal";
+import type { Language } from "@fasolya/ui/i18n";
+import type { Person } from "@fasolya/services/customer";
+import { Empty, Failure } from "../../../ui.tsx";
+import { clock, money, word } from "../../../format.ts";
+import type { T } from "../../../customer-shell.tsx";
+import { TABS, type Tab, type TableState } from "./table.logic.ts";
+import ui from "../../../ui.module.css";
+import styles from "./table.module.css";
+
+export type ViewProps = { t: T; rtl: boolean; lang: Language; s: TableState };
+type P = Omit<ViewProps, "rtl">;
+
+export function Tabs({ t, s }: { t: T; s: TableState }) {
+  const asks = s.chats.filter((c) => c.status === "requested" && !c.askedByMe).length;
+  return (
+    <div className={styles.tabs}>
+      <Choice label={t("tabs_label")} hideLabel fill value={s.tab} onPick={(v) => s.setTab(v as Tab)} data-help="table-tab"
+        options={TABS.map((k) => ({ id: k, label: k === "chat" && asks ? `${t(`tab.${k}`)} · ${asks}` : t(`tab.${k}`) }))} />
+    </div>
+  );
+}
+
+/** Not seated here (or still loading): what to do instead. */
+export function NotHere({ t, s }: { t: T; s: TableState }) {
+  if (s.error && s.seat === undefined) return <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} />;
+  if (s.seat === undefined || s.o.place === undefined) return <p className={styles.note}>{t("loading")}</p>;
+  return <Empty icon={Armchair} title={t("not_here.title")} line={t("not_here.line")} />;
+}
+
+const money0 = (s: TableState) => s.o.place?.currency ?? { code: "", symbol: "", decimals: 0 };
+const dishName = (s: TableState, id: number, lang: Language) => word(s.o.dishes.find((d) => d.id === id)?.name, lang) || `#${id}`;
+
+export function Waiting({ t, lang, s }: P) {
+  if (!s.waiting.length) return null;
+  return (
+    <>
+      <h2 className={ui.area}>{t("waiting_for", { name: s.o.place?.name ?? "" })}</h2>
+      {s.waiting.map((w) => (
+        <div key={w.group} className={`${ui.inset} ${styles.wait}`}>
+          <div className={styles.whead}><i className={`${styles.dot} ${styles.dotO}`} />{t("sent_at", { time: clock(w.createdAt, lang) })}</div>
+          {w.lines.map((l, n) => (
+            <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{word(l.product, lang)}</span>
+              <span className={ui.amt}>{money(l.quantity * l.price, money0(s), lang)}</span></div>
+          ))}
+          <button type="button" className={`${styles.link} ${styles.red}`} data-help="cancel-waiting" onClick={() => void s.cancelOrder(w.group)}>
+            <Icon icon={X} size={16} /><span className={ui.grow}>{t("cancel_this_order")}</span>
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
+
+export function BillLines({ t, lang, s, withRows }: P & { withRows: boolean }) {
+  const b = s.bill;
+  return (
+    <>
+      <h2 className={ui.area}>{t("your_bill")}</h2>
+      <div className={ui.inset}>
+        {(b?.lines ?? []).map((l, n) => (
+          <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{dishName(s, l.idProduct, lang)}</span>
+            <span className={ui.amt}>{money(l.quantity * l.price, money0(s), lang)}</span></div>
+        ))}
+        <div className={ui.row}><b className={ui.grow}>{t("total_so_far")}</b><b className={ui.amt}>{money(b?.total ?? 0, money0(s), lang)}</b></div>
+        {withRows && <AskRow t={t} lang={lang} s={s} />}
+      </div>
+    </>
+  );
+}
+
+export function AskRow({ t, lang, s, first }: P & { first?: boolean }) {
+  const asked = s.bill?.askedAt;
+  return asked ? (
+    <div className={`${styles.link} ${styles.done} ${first ? styles.first : ""}`}>
+      <Icon icon={Clock} size={16} /><span className={ui.grow}>{t("asked_at", { time: clock(asked, lang) })}<span className={ui.sub}>{t("waiter_coming")}</span></span>
+    </div>
+  ) : (
+    <button type="button" className={`${styles.link} ${first ? styles.first : ""}`} data-help="ask-bill" onClick={() => void s.askForBill()}>
+      <Icon icon={Receipt} size={16} /><span className={ui.grow}>{t("ask_for_bill")}</span>
+    </button>
+  );
+}
+
+export function LeaveRow({ t, s }: { t: T; s: TableState }) {
+  return (
+    <div className={`${ui.inset} ${styles.leave}`}>
+      <button type="button" className={`${styles.link} ${styles.red} ${styles.first}`} data-help="leave" onClick={() => s.openWin("leave")}>
+        <Icon icon={LogOut} size={16} /><span className={ui.grow}>{t("leave_table")}</span>
+      </button>
+    </div>
+  );
+}
+
+export function GiftCard({ t, lang, s }: P) {
+  const g = s.giftThisMonth, w = s.myWish;
+  return (
+    <div className={`${ui.inset} ${styles.gift} ${g ? styles.used : ""}`}>
+      <div className={styles.gtop}>
+        <span className={styles.gic}><Icon icon={Gift} size={18} /></span>
+        <div className={ui.grow}>
+          {g ? <><b>{t("gift.used")}</b><span className={ui.sub}>{t("gift.used_line", { dish: word(g.lines[0]?.product, lang) })}</span></>
+            : w ? <><b>{t("gift.wished", { dish: word(w.lines[0]?.product, lang) })}</b><span className={ui.sub}>{t("gift.wished_line")}</span></>
+            : <><b>{t("gift.unused")}</b><span className={ui.sub}>{t("gift.unused_line")}</span></>}
+        </div>
+      </div>
+      {!g && (w ? (
+        <button type="button" className={`${styles.link} ${styles.red}`} data-help="cancel-wish" onClick={() => void s.cancelWish()}>
+          <Icon icon={X} size={16} /><span className={ui.grow}>{t("cancel_wish")}</span>
+        </button>
+      ) : (
+        <button type="button" className={styles.link} data-help="make-wish" onClick={() => s.openWin("wish")}>
+          <Icon icon={Gift} size={16} /><span className={ui.grow}>{t("make_wish")}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Wishes({ t, lang, s }: P) {
+  return (
+    <>
+      <h2 className={ui.area}>{t("wishes_here")}</h2>
+      <div className={ui.inset}>
+        {s.wishes.length ? s.wishes.map((w) => {
+          const d = s.o.dishes.find((x) => x.id === w.idProduct);
+          return (
+            <div key={w.id} className={ui.row}>
+              <span className={styles.ph}>{word(d?.name, lang).slice(0, 1)}</span>
+              <div className={ui.grow}>{t("wisher", { name: w.nickname, table: w.table ?? "" })}
+                <div className={ui.sub}>{t("wishes_for", { dish: word(d?.name, lang) })}{d ? ` · ${money(d.price, money0(s), lang)}` : ""}</div></div>
+              <Button data-help="gift-it" onClick={() => s.openWin({ gift: w })}>{t("gift_it")}</Button>
+            </div>
+          );
+        }) : <div className={ui.row}><span className={ui.sub}>{t("no_wishes")}</span></div>}
+      </div>
+    </>
+  );
+}
+
+function state(s: TableState, p: Person): "none" | "sent" | "in" | "chat" | "declined" {
+  const c = s.chatOf(p.idJoin);
+  if (!c) return "none";
+  if (c.status === "accepted") return "chat";
+  if (c.status === "declined") return "declined";
+  return c.askedByMe ? "sent" : "in";
+}
+
+export function People({ t, s, large }: { t: T; s: TableState; large: boolean }) {
+  const DOT = { none: styles.dotG, chat: styles.dotG, sent: styles.dotO, in: styles.dotO, declined: styles.dotX };
+  return (
+    <>
+      <h2 className={ui.area}>{t("people_here")}</h2>
+      <div className={ui.inset}>
+        {s.people.length ? s.people.map((p) => {
+          const st = state(s, p), c = s.chatOf(p.idJoin);
+          return (
+            <div key={p.idJoin} className={`${ui.row} ${styles.person} ${st === "declined" ? styles.off : ""} ${large && c && s.chat?.id === c.id ? ui.sel : ""}`}>
+              <span className={styles.av}>{p.nickname.slice(0, 1)}</span>
+              <div className={ui.grow}>{p.nickname}
+                <div className={`${ui.sub} ${styles.state}`}>{t("table_n", { n: p.table ?? "" })} · <i className={`${styles.dot} ${DOT[st]}`} />{t(`state.${st}`)}</div></div>
+              <span className={styles.btns}>
+                {st === "none" && <Button data-help="ask-chat" onClick={() => void s.ask(p)}>{t("ask_chat")}</Button>}
+                {st === "chat" && c && <Button variant="primary" data-help="open-chat" onClick={() => s.openChat(c)}>{t("open")}</Button>}
+                {st === "in" && c && <>
+                  <button type="button" className={styles.round} data-help="answer-chat" aria-label={t("decline")} onClick={() => void s.answer(c, false)}><Icon icon={X} size={16} /></button>
+                  <button type="button" className={`${styles.round} ${styles.yes}`} data-help="answer-chat" aria-label={t("accept")} onClick={() => void s.answer(c, true)}><Icon icon={Check} size={16} /></button>
+                </>}
+              </span>
+            </div>
+          );
+        }) : <div className={ui.row}><span className={ui.sub}>{t("no_people")}</span></div>}
+      </div>
+      <p className={styles.note}>{t("chat_note")}</p>
+    </>
+  );
+}
+
+/** The open chat: who it is with, Block, the messages, the box to write. */
+export function ChatPane({ t, lang, s }: P) {
+  const c = s.chat;
+  if (!c || c.status !== "accepted")
+    return <><div className={ui.head}><div className={ui.sub}>{s.o.place?.name}</div><b>{t("chat")}</b></div>
+      <div className={ui.lines}><Empty icon={Ban} title={t("no_chat.title")} line={t("no_chat.line")} /></div></>;
+  return (
+    <>
+      <div className={styles.chatHead}>
+        <span className={styles.av}>{c.nickname.slice(0, 1)}</span>
+        <div className={ui.grow}><b>{c.nickname}</b><span className={ui.sub}>{t("table_n", { n: c.table ?? "" })} · {t("deleted_when_leave")}</span></div>
+        <Button data-help="block" onClick={() => void s.block(c)}>{t("block")}</Button>
+      </div>
+      <div className={styles.msgs}>
+        {s.messages.length ? s.messages.map((m) => (
+          <div key={m.id} className={`${styles.bub} ${m.mine ? styles.me : styles.them}`}><span>{m.body}</span><em>{clock(m.at, lang)}</em></div>
+        )) : <p className={ui.sub}>{t("say_hello", { name: c.nickname })}</p>}
+      </div>
+      <form className={styles.compose} onSubmit={(e) => { e.preventDefault(); void s.send(); }}>
+        <input value={s.draft} maxLength={1000} placeholder={t("message_to", { name: c.nickname })} onChange={(e) => s.setDraft(e.target.value)} />
+        <Button type="submit" variant="primary" data-help="send" disabled={!s.draft.trim()} loading={s.busy}>{t("send")}</Button>
+      </form>
+    </>
+  );
+}
+
+export function TableWindows({ t, lang, s }: P) {
+  const p = s.o.place;
+  const gift = s.win && typeof s.win === "object" ? s.win.gift : null;
+  const d = gift ? s.o.dishes.find((x) => x.id === gift.idProduct) : null;
+  const err = s.error && <p className={ui.err} role="alert">{t(s.error)}</p>;
+  return (
+    <>
+      <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={LogOut} tone="danger" context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")}
+        footer={<><Button data-help="stay" onClick={s.closeWin}>{t("stay")}</Button>
+          <Button variant="danger" data-help="leave" loading={s.busy} onClick={() => void s.leave()}>{t("leave_table")}</Button></>}>
+        <ol className={styles.steps}><li>{t("leave.1")}</li><li>{t("leave.2")}</li><li>{t("leave.3")}</li></ol>
+        {err}
+      </Modal>
+      <Modal open={s.win === "wish"} onClose={s.closeWin} title={t("make_wish")} icon={Gift} context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")} wide
+        footer={<><Button data-help="stay" onClick={s.closeWin}>{t("cancel")}</Button>
+          <Button variant="primary" data-help="wish-ok" disabled={s.wishPick === null} loading={s.busy} onClick={() => void s.makeWish()}>{t("wish_for_it")}</Button></>}>
+        <p className={ui.sub}>{t("wish_line")}</p>
+        <div className={styles.wishgrid}>
+          {s.o.dishes.filter((x) => x.available).map((x) => (
+            <button key={x.id} type="button" className={`${styles.wishpick} ${s.wishPick === x.id ? styles.sel : ""}`} data-help="wish-pick" onClick={() => s.setWishPick(x.id)}>
+              <b>{word(x.name, lang)}</b>{p && <em>{money(x.price, p.currency, lang)}</em>}
+            </button>
+          ))}
+        </div>
+        {err}
+      </Modal>
+      <Modal open={!!gift} onClose={s.closeWin} title={t("gift_q", { dish: word(d?.name, lang), name: gift?.nickname ?? "" })} icon={Gift}
+        context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")}
+        footer={<><Button data-help="stay" onClick={s.closeWin}>{t("not_now")}</Button>
+          <Button variant="primary" data-help="gift-it" loading={s.busy} onClick={() => gift && void s.gift(gift)}>{t("gift_it")}</Button></>}>
+        <ol className={styles.steps}>
+          <li>{t("gift.1", { price: d && p ? money(d.price, p.currency, lang) : "", table: s.seat?.place ?? "" })}</li>
+          <li>{t("gift.2", { table: gift?.table ?? "" })}</li>
+          <li>{t("gift.3", { name: gift?.nickname ?? "", table: s.seat?.place ?? "" })}</li>
+        </ol>
+        {err}
+      </Modal>
+    </>
+  );
+}

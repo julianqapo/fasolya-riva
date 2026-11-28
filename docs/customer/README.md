@@ -18,4 +18,9 @@ opened a tool for staff.
 
 **Pages:** [Login](login/README.md) · [Places](places/README.md)
 
-**Words:** each page's own `i18n/`, plus the frame's words (`app/frame-i18n/`, added by `withFrame`).
+**Words:** each page's own `i18n/`, plus the app's own words (`app/i18n/`: the frame, the bell, scan, the menu and order parts; added by `withFrame`).
+
+**Shared parts:** `menu-parts.tsx` (the menu and the order, on a place's page and the table's Menu tab), `live-parts.tsx`
+(an order on its way and "You're at … · Table N", on Places, a place's page and Orders), with `now.logic.ts` (the seat and
+the orders on their way) and `alerts.logic.ts` (the bell). Why shared: the same card in three places must look and act
+the same; drawn three times, one would drift.

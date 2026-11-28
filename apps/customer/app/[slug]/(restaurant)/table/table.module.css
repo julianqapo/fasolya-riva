@@ -1,0 +1,58 @@
+/* apps/customer/app/[slug]/(restaurant)/table/table.module.css — the table page as the Fresh layout draws it
+   (parked/apple-design/customer.html): the four tabs, waiting orders, the bill with its rows (Ask for the bill, Leave
+   table), the gift card, the wishes, the people here with each one's state, the chat. Tokens only, logical sides only. */
+.tabs { padding: 6px 0 4px; max-width: 420px; width: 100%; }
+.wait { margin-bottom: 10px; }
+.whead { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--accent-primary-text);
+  border-bottom: 1px solid var(--border-hairline); }
+.dot { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; }
+.dotG { background: var(--accent-secondary); } .dotO { background: var(--accent-primary); } .dotX { background: var(--text-muted); }
+/* a row that is the card's own action (Ask for the bill, Make a wish, Leave table), as Apple's settings rows */
+.link { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; border-top: 1px solid var(--border-hairline); background: none; width: 100%;
+  color: var(--accent-primary-text); font-size: 15px; font-weight: 600; cursor: pointer; text-align: start; transition: background-color var(--dur-fast) var(--ease-out); }
+.link:hover { background: var(--bg-canvas); }
+.link.red { color: var(--danger-text); }
+.link.done { color: var(--text-primary); cursor: default; align-items: flex-start; }
+.link.done:hover { background: none; }
+.link.first { border-top: 0; }
+.leave { margin-top: 18px; }
+.side { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.gift { display: flex; flex-direction: column; }
+.gtop { display: flex; gap: 12px; align-items: flex-start; padding: 14px; }
+.gtop b { display: block; font-size: 15px; font-weight: 600; }
+.gic { width: 38px; height: 38px; border-radius: 50%; background: var(--accent-primary-tint); color: var(--accent-primary-text); display: grid; place-items: center; flex: none; }
+.used .gic { background: var(--bg-canvas); color: var(--text-secondary); }
+.ph { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; font-weight: 700; flex: none;
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; flex: none;
+  background: var(--text-muted); color: var(--bg-card); }
+.person { flex-wrap: wrap; padding-block: 6px; }
+.off { opacity: 0.55; }
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.btns { display: flex; gap: 8px; flex: none; }
+.round { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--bg-canvas); color: var(--text-secondary); display: grid; place-items: center;
+  cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
+[data-layout="phone"] .round { width: 40px; height: 40px; }
+.round.yes { background: var(--accent-primary); color: var(--on-accent-primary); }
+.round:active { transform: scale(0.92); }
+.note { padding: 8px 2px 0; font-size: 12px; color: var(--text-secondary); }
+.chatHead { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); flex: none; }
+.chatHead b { display: block; font-size: 17px; font-weight: 700; }
+.msgs { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; }
+.msgs > :first-child { margin-top: auto; }
+.msgs > * { flex: none; }
+.bub { max-width: 78%; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 18px; font-size: 15px; }
+.bub em { font-size: 11px; opacity: 0.65; font-style: normal; align-self: flex-end; }
+.them { align-self: flex-start; background: var(--bg-canvas); border-end-start-radius: 6px; }
+.me { align-self: flex-end; background: var(--accent-primary); color: var(--on-accent-primary); border-end-end-radius: 6px; }
+.compose { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border-hairline); flex: none; }
+.compose input { flex: 1; min-width: 0; height: 38px; border-radius: 19px; border: 0; background: var(--bg-canvas); padding: 0 14px; font-size: 15px; color: var(--text-primary); outline: 0; }
+[data-layout="phone"] .compose { padding-bottom: max(env(safe-area-inset-bottom), 12px); }
+.wishgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 46dvh; overflow: auto; padding: 2px; }
+.wishpick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; text-align: center; cursor: pointer; border-radius: 12px;
+  border: 1px solid var(--border-hairline); background: var(--bg-card); color: inherit; }
+.wishpick.sel { border-color: var(--accent-primary); background: var(--accent-primary-tint); }
+.wishpick b { font-size: 13px; font-weight: 600; }
+.wishpick em { font-size: 12px; font-style: normal; color: var(--text-secondary); }
+.steps { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.cols { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
