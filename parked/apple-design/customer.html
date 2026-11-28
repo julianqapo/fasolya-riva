@@ -54,8 +54,8 @@
 .cover .bot{display:flex;align-items:center;gap:8px;padding:10px 12px}
 .cover .bot b{display:block;font:600 15px var(--f)}
 /* ===== The customer app's own look: same orange and system font as the staff app, a different frame =====
-   Staff: side menu, grey page, parts edge to edge (a tool for work). Customer: white page, a top bar with three tabs on
-   large screens, a floating tab bar on the phone, rounder cards, a greeting (a place to shop). */
+   Staff: side menu, grey page, parts edge to edge (a tool for work). Customer: white page, a top bar with its tabs on
+   large screens (four in Fresh: Places, Orders, History, Account; three in the other looks), a floating tab bar on the phone, rounder cards, a greeting (a place to shop). */
 .cust{--canvas:#fff}.cust.dark{--canvas:#000}
 .cust .scr,.cust .pshell .body{background:var(--canvas)}.cust .pshell{background:var(--canvas)}
 .cust .card{border-radius:18px}.cust .ph{border-radius:12px}
@@ -707,7 +707,7 @@ function draw(){
    ${!det&&R.pbar?R.pbar:''}
    <nav class="tabs">${nav().map(([k,i,t])=>`<div class="tab ${k===navOn?'on':''}" data-a="go:${k}">${k==='account'&&S.me.photo?meAv('tab'):ic(i)}${t}</div>`).join('')}</nav></div><div class="home"></div>`;
  }else{
-  // Large screens: no side menu. A top bar like a shop's website (logo, three tabs, search, you), the page centred below it,
+  // Large screens: no side menu. A top bar like a shop's website (logo, the tabs, search, you), the page centred below it,
   // and the order as a floating card beside it. Why: the customer app must not look like the staff app.
   const greet=U.page==='home';
   h=`${v==='ipad'?'<div class="sbar"><span>9:41  Fri 27 Nov</span><span>Wi‑Fi  100%</span></div>':''}<div class="cshell">

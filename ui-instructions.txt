@@ -28,6 +28,9 @@ grey surfaces, `1px` hairlines, soft thin shadows, the device's own font.
 - **The one exception is content the user uploads and needs:** product photos (product_img) in the menu, in both
   apps. Why: a customer picks a dish by its photo, and a waiter finds "the big burger" faster by picture. They sit
   inside a card with the same radius and hairline border, never as a background or banner.
+  The customer's own photo is the second such exception (owner, 2026-11-27): a circle on Account, the phone's Account
+  tab and the large screens' top bar, removable (their initials show instead). Why: their own face says whose account
+  is open. Staff and owners keep typographic badges.
 - **Soft thin shadows.** Four heights only, `--elev-1` resting (cards, buttons), `--elev-2` lifted (hover, selected,
   dragged), `--elev-3` floating (toasts, menus, the phone's bill bar), `--elev-4` on top (modals, sheets). Made from
   each theme's `shadow` token (stronger in dark themes), always with the `1px` hairline; the hairline does most of the

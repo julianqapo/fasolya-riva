@@ -132,7 +132,15 @@ One exception (owner, 2026-11-27): `parked/apple-design/` is the owner's **desig
 work. Every look tried sits on one page (`index.html`, opened through a local server); the look the owner chose,
 **"Apple-like + Blanc menu"**, is the app's design (section 6, The look). New looks the owner asks for are added to that
 page, so they can be switched and compared. Why: the owner decides a look by trying it on all three devices, not from
-a description.
+a description. Beside it, `studio.html` (owner, 2026-11-27) is the **design studio**: the chosen look as one clickable app
+with every page in its menu, where each page is designed and tried before it is built in `apps/staff`. Why: a page
+designed alone never shows how it works with the others (Send on the Bill must reach the Kitchen). `customer.html` is
+the same for the customer app (go.fasolya.com). Both take their colours and parts from `studio.css`, but the customer app
+has its own frame (owner, 2026-11-27): a white page, a top bar with four tabs on large screens and a floating tab bar on
+the phone, never the staff side menu. Why: a customer must never feel they opened a tool for staff. The four tabs are
+Places, Orders, History and Account (owner, 2026-11-27; replaced: three tabs, before History was added). Why History is a
+tab of its own: a customer looks back at the places they visited and what they had there, apart from the order on its
+way now. Example: Lana wants the grill she had at Adam Grill last week; History shows it under Adam Grill with Order again.
 
 ---
 
@@ -1145,9 +1153,13 @@ checked by hand, every time.
   - The **device's own system font** (SF on Apple devices, Segoe on Windows, Roboto on Android), with Noto Sans Arabic
     and Noto Sans Syriac after it (ui-instructions.txt section 1). Why: it is what makes an app feel native on each
     device, and it costs nothing to load. (Replaced: Plus Jakarta Sans, bundled.)
-  - Soft thin shadows and `1px` hairlines (DEPTH AND SHADOWS, below), no gradients, no decorative images. The one image
-    allowed is content the user uploads and needs: product photos in the menu; and Fasolya's own logo on the website,
-    login and the app icon. Icons: Lucide, `1.8px` stroke. Full spec: `ui-instructions.txt` sections 1–3.
+  - Soft thin shadows and `1px` hairlines (DEPTH AND SHADOWS, below), no gradients, no decorative images. The only
+    images allowed are content the user uploads and needs: product photos in the menu; the customer's own photo (owner,
+    2026-11-27: on Account, the phone's Account tab and the large screens' top bar; the customer can remove it, and their
+    initials show instead); and Fasolya's own logo on the website, login and the app icon. Why the customer's photo: the
+    app is theirs, and their own face says at a glance whose account is open. The customer table and its storage have no
+    photo yet: they are added in `sql/` first, with a migration, when the customer app is built (SQL FIRST RULE).
+    Icons: Lucide, `1.8px` stroke. Full spec: `ui-instructions.txt` sections 1–3.
   - Why: the owner tried eleven looks on all three devices and chose this one: it uses every pixel (Mono and
     Apple-like wasted no space where the others did), and it feels like the apps people already know.
 - **THREE APPS, ONE PER SCREEN — strict, non-negotiable, followed literally (owner, 2026-11-26).** Every
