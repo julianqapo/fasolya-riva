@@ -20,10 +20,12 @@
 --            (NEGATIVE_VALUE; a fraction is allowed for every unit, including piece, portion and
 --            tray — checking a counted item is the business's job, owner 2026-11-24, product.unit);
 --            product active (PRODUCT_UNAVAILABLE); a price (PRICE_MISSING); a prepared
---            product has a cost (COST_MISSING); enough stock (INSUFFICIENT_STOCK)
+--            product has a cost (COST_MISSING); enough stock (INSUFFICIENT_STOCK); a quantity with at most 3 decimals
+--            (QUANTITY_DECIMALS) and a line worth at most 10^15 (NUMBER_TOO_BIG): NUMBER LIMIT RULE, 0144
 -- CALLED BY: send_order, approve_online_order
 -- ACCESS:    internal, never granted. SET search_path = ''. No login may call it with values of its own.
--- ERRORS:    NOT_FOUND, BILL_CLOSED, NEGATIVE_VALUE, PRODUCT_UNAVAILABLE, PRICE_MISSING, COST_MISSING, INSUFFICIENT_STOCK
+-- ERRORS:    NOT_FOUND, BILL_CLOSED, NEGATIVE_VALUE, PRODUCT_UNAVAILABLE, PRICE_MISSING, COST_MISSING, INSUFFICIENT_STOCK,
+--            QUANTITY_DECIMALS, NUMBER_TOO_BIG
 
 CREATE FUNCTION public.fn_place_order_line(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint,
   p_id_product bigint, p_quantity numeric, p_note text, p_customer_number integer,
@@ -61,6 +63,7 @@ BEGIN
   IF p_quantity IS NULL OR NOT (p_quantity > 0 AND p_quantity < 'Infinity') THEN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'quantity must be more than 0', 'product', p_id_product);
   END IF;
+  PERFORM public.fn_check_quantity(p_quantity, 'product', p_id_product);   -- NUMBER LIMIT RULE (0144)
   -- product before any batch, so two sales queue and a delivery cannot add a batch in the middle of one
   SELECT * INTO p FROM public.product WHERE id_business = p_id_business AND id = p_id_product FOR UPDATE;
   IF NOT FOUND THEN
@@ -77,12 +80,14 @@ BEGIN
   IF NOT FOUND THEN
     PERFORM public.fn_raise('PRICE_MISSING', pg_catalog.format('product %s has no price', p_id_product), 'product', p_id_product);
   END IF;
+  PERFORM public.fn_check_amount(p_quantity * v_price, 'product', p_id_product);   -- the line's value (NUMBER LIMIT RULE, 0144)
 
   IF p.is_prepared THEN
     SELECT id, cost INTO v_prep, v_cost FROM public.product_prep WHERE id_business = p_id_business AND id_product = p_id_product;
     IF NOT FOUND THEN
       PERFORM public.fn_raise('COST_MISSING', pg_catalog.format('prepared product %s has no cost', p_id_product), 'product', p_id_product);
     END IF;
+    PERFORM public.fn_check_amount(p_quantity * v_cost, 'product', p_id_product);
     INSERT INTO public.reservation_order (id_business, id_reservation, id_product, quantity, price_buy, price_sell, note,
       customer_number, id_staff, id_customer, id_product_prep, id_menu, id_reservation_order_pending, id_reservation_gift_receiver)
     VALUES (p_id_business, p_id_reservation, p_id_product, p_quantity, v_cost, v_price, p_note, p_customer_number, p_id_staff,
@@ -105,6 +110,7 @@ BEGIN
   LOOP
     EXIT WHEN v_need <= 0;
     v_take := LEAST(v_need, b.item_left);
+    PERFORM public.fn_check_amount(v_take * b.cost_base, 'product_finish', b.id);
     INSERT INTO public.reservation_order (id_business, id_reservation, id_product, quantity, price_buy, price_sell, note,
       customer_number, id_staff, id_customer, id_product_finish, parent_order_id, is_printed, id_menu,
       id_reservation_order_pending, id_reservation_gift_receiver)

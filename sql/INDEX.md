@@ -253,6 +253,8 @@ says which ones it uses.
 Add one line per function: `- [function_name](rpc/function_name.sql) — what it does`
 
 - [fn_raise](rpc/fn_raise.sql) — raises a coded business error (DETAIL {code, table, id})
+- [fn_check_quantity](rpc/fn_check_quantity.sql) — a quantity a person sends has at most 3 decimals and is below 100,000,000,000 (QUANTITY_DECIMALS, NUMBER_TOO_BIG, NUMBER LIMIT RULE)
+- [fn_check_amount](rpc/fn_check_amount.sql) — a money amount, typed or worked out, is at most 10^15 in its smallest unit (NUMBER_TOO_BIG, NUMBER LIMIT RULE)
 - [fn_block_on_lockdown](rpc/fn_block_on_lockdown.sql) — the business lock, then refuses writes on a closed, locked or replaced business
 - [fn_require_subscription](rpc/fn_require_subscription.sql) — on the cloud, refuses with SUBSCRIPTION_EXPIRED when the business has no paid time left; does nothing on the local server (SUBSCRIPTION RULE)
 - [fn_staff_login](rpc/fn_staff_login.sql) — first step of every staff function: login, business lock, still active, permission
@@ -687,4 +689,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0141_list_app_orders](migrations/0141_list_app_orders.sql) — both: list_app_orders, the approved app orders on their way, sorted, counted and paged in the database (TABLE READ RULE)
 - [0142_move_cloud_counters](migrations/0142_move_cloud_counters.sql) — cloud: fn_move_cloud_counters; switch_step('finish_to_cloud') and go_back_to_cloud move the shared id counters past the business's ids first
 - [0143_checkout_item_limit](migrations/0143_checkout_item_limit.sql) — cloud: checkout_order refuses more than 1,000 different items (TOO_MANY_ITEMS, INPUT SIZE RULE)
+- [0144_clear_number_errors](migrations/0144_clear_number_errors.sql) — both: fn_check_quantity and fn_check_amount; every function and money trigger that takes a quantity or an amount refuses odd ones with a clear code (NUMBER LIMIT RULE)
+- [0145_checkout_quantity_errors](migrations/0145_checkout_quantity_errors.sql) — cloud: checkout_order checks each quantity the same way (NUMBER LIMIT RULE)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

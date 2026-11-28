@@ -11,7 +11,7 @@
 -- TABLES:   business (lock), currency, exchange_rate, reservation, business_customer, reservation_transaction (read)
 -- LOCKS:    the business row FOR KEY SHARE; the rate FOR SHARE; for a payment the bill FOR UPDATE; for a debt
 --           payment the bill, then the customer FOR UPDATE
--- ERRORS:   NOT_FOUND, RATE_MISSING.
+-- ERRORS:   NOT_FOUND, RATE_MISSING, NUMBER_TOO_BIG (an amount above 10^15, NUMBER LIMIT RULE, 0144).
 
 CREATE FUNCTION public.fn_reservation_transaction_fill_base()
 RETURNS trigger
@@ -22,6 +22,7 @@ AS $$
 DECLARE v_pay_dec integer; v_base_dec integer; v_left bigint; v_owed bigint; o public.reservation_transaction%ROWTYPE;
 BEGIN
   PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
+  PERFORM public.fn_check_amount(NEW.amount, 'reservation_transaction', NULL);   -- NUMBER LIMIT RULE (0144), before any arithmetic on it
   IF NEW.id_corrected_transaction IS NOT NULL THEN
     SELECT * INTO o FROM public.reservation_transaction WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction;
     IF FOUND AND o.id_currency = NEW.id_currency AND o.amount = NEW.amount THEN

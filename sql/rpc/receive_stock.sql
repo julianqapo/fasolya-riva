@@ -17,7 +17,8 @@
 -- CALLED BY: stock page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, PRODUCT_IS_PREPARED, NEGATIVE_VALUE, INVALID_VALUE
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, PRODUCT_IS_PREPARED, NEGATIVE_VALUE, INVALID_VALUE,
+--            QUANTITY_DECIMALS, NUMBER_TOO_BIG (the quantity, the total or the cost of one: NUMBER LIMIT RULE, 0144)
 
 CREATE FUNCTION public.receive_stock(p_request_key uuid, p_id_product bigint, p_quantity numeric, p_total_cost bigint, p_source public.batch_source,
   p_id_invoice bigint DEFAULT NULL, p_expiry_date date DEFAULT NULL)
@@ -43,6 +44,8 @@ BEGIN
   IF p_quantity IS NULL OR NOT (p_quantity > 0 AND p_quantity < 'Infinity') OR p_total_cost IS NULL OR p_total_cost < 0 THEN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'quantity must be more than 0 and the total 0 or more', 'product', p_id_product);
   END IF;
+  PERFORM public.fn_check_quantity(p_quantity, 'product', p_id_product);   -- NUMBER LIMIT RULE (0144)
+  PERFORM public.fn_check_amount(p_total_cost, 'product', p_id_product);
   IF p_source IS NULL OR (p_source = 'purchase') <> (p_id_invoice IS NOT NULL) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a purchase needs its invoice; in-house production has none', 'product', p_id_product);
   END IF;

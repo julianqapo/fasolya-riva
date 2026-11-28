@@ -16,7 +16,8 @@
 -- CALLED BY: stock page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Not keyed: running it twice with the same values changes nothing more.
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, NEGATIVE_VALUE, BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, QUANTITY_DECIMALS,
+--            NUMBER_TOO_BIG (the quantity, the total or the cost of one: NUMBER LIMIT RULE, 0144)
 
 CREATE FUNCTION public.correct_batch(p_id_product_finish bigint, p_quantity numeric, p_total_cost bigint, p_note text DEFAULT NULL)
 RETURNS jsonb
@@ -46,6 +47,8 @@ BEGIN
   IF p_quantity IS NULL OR NOT (p_quantity > 0 AND p_quantity < 'Infinity') OR p_total_cost IS NULL OR p_total_cost < 0 THEN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'quantity must be more than 0 and the total 0 or more', 'product_finish', p_id_product_finish);
   END IF;
+  PERFORM public.fn_check_quantity(p_quantity, 'product_finish', p_id_product_finish);   -- NUMBER LIMIT RULE (0144)
+  PERFORM public.fn_check_amount(p_total_cost, 'product_finish', p_id_product_finish);
   v_moved := COALESCE((SELECT SUM(quantity) FROM public.product_finish_movement
                         WHERE id_business = l.o_id_business AND id_product_finish = p_id_product_finish), 0);
   IF p_quantity < v_moved THEN

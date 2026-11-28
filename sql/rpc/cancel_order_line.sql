@@ -2,8 +2,8 @@
 --
 -- RUNS ON:   both
 -- PURPOSE:   Cancels one line (its split children with it): "put back" returns the stock, "wasted" keeps it out
---            as damage (WASTED LINE RULE). The bill's totals follow by trigger. On a closed bill it fails
---            at the end (BILL_CLOSED) unless a correction gives the money back in the same call.
+--            as damage (WASTED LINE RULE). The bill's totals follow by trigger. Only on an open bill: a closed bill is
+--            refused at once (BILL_CLOSED, CLOSED BILL RULE); an item of a closed bill comes back only through return_items.
 -- INPUTS:    the parent line; true = wasted (opened, cooked, served), false = put back in stock
 -- OUTPUT:    {"id_reservation_order": the line}
 -- TABLES:    reservation (lock), reservation_order (update), log (insert)
@@ -11,7 +11,7 @@
 -- CHECKS:    permission 'cancel_order_line'; the line is in this business (NOT_FOUND), its bill open (BILL_CLOSED, CLOSED
 --            BILL RULE) and the line still active
 --            (LINE_ALREADY_CANCELLED); a split child is refused (SPLIT_CHILD, by trigger)
--- CALLED BY: bill screen, cancel_online_order, return_items
+-- CALLED BY: bill screen (cancel_online_order and return_items cancel their lines themselves, through the same trigger)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Not keyed: a second cancel finds the line cancelled.
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, LINE_ALREADY_CANCELLED, SPLIT_CHILD, BILL_CLOSED

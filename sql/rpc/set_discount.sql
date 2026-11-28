@@ -15,7 +15,7 @@
 -- CALLED BY: bill and invoice screens
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, NOT_FOUND, NEGATIVE_VALUE, OVERPAY, BILL_CLOSED
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE, NOT_FOUND, NEGATIVE_VALUE, OVERPAY, BILL_CLOSED, NUMBER_TOO_BIG
 
 CREATE FUNCTION public.set_discount(p_id_reservation bigint, p_id_invoice bigint, p_type public.discount_type, p_value bigint)
 RETURNS jsonb
@@ -32,6 +32,7 @@ BEGIN
   IF p_value IS NULL OR p_value <= 0 THEN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'a discount must be more than 0', NULL, NULL);
   END IF;
+  PERFORM public.fn_check_amount(p_value, NULL, NULL);   -- NUMBER LIMIT RULE (0144); a percent is also at most 100, below
   IF p_type = 'percent' AND p_value > 100 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a percent discount is 1 to 100', NULL, NULL);
   END IF;

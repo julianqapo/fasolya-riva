@@ -20,7 +20,8 @@
 --            amount (INVALID_VALUE)
 -- CALLED BY: record_payment, close_bill
 -- ACCESS:    internal, never granted. SET search_path = ''. 
--- ERRORS:    NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, CHANGE_NEEDS_CASH, BILL_CLOSED, RATE_MISSING, INSUFFICIENT_FUNDS
+-- ERRORS:    NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, CHANGE_NEEDS_CASH, BILL_CLOSED, RATE_MISSING, INSUFFICIENT_FUNDS,
+--            NUMBER_TOO_BIG (an amount, change or tip above 10^15, NUMBER LIMIT RULE, 0144)
 
 CREATE FUNCTION public.fn_take_payment(p_id_business bigint, p_id_staff bigint, p_id_reservation bigint, p_amount bigint,
   p_id_currency bigint, p_payment_method public.payment_method, p_change_amount bigint, p_change_id_currency bigint,
@@ -41,6 +42,10 @@ BEGIN
   IF p_amount IS NULL OR p_amount <= 0 OR v_change < 0 OR v_tip < 0 THEN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'the amount must be more than 0, change and tip 0 or more', 'reservation', p_id_reservation);
   END IF;
+  -- NUMBER LIMIT RULE (0144): before any arithmetic on them
+  PERFORM public.fn_check_amount(p_amount, 'reservation', p_id_reservation);
+  PERFORM public.fn_check_amount(v_change, 'reservation', p_id_reservation);
+  PERFORM public.fn_check_amount(v_tip, 'reservation', p_id_reservation);
   IF p_payment_method IS NULL OR (COALESCE(p_keep_change, false) AND (v_change > 0 OR v_tip > 0)) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose a payment method, and either keep the change or give change / a tip', 'reservation', p_id_reservation);
   END IF;

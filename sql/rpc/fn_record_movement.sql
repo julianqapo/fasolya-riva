@@ -12,7 +12,8 @@
 --            from a purchased batch (INVALID_VALUE); no more than the batch holds (INSUFFICIENT_STOCK, by trigger)
 -- CALLED BY: the four record_* functions
 -- ACCESS:    internal, never granted. SET search_path = ''. 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, INSUFFICIENT_STOCK
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, NEGATIVE_VALUE, INVALID_VALUE, INSUFFICIENT_STOCK,
+--            QUANTITY_DECIMALS, NUMBER_TOO_BIG (NUMBER LIMIT RULE, 0144)
 
 CREATE FUNCTION public.fn_record_movement(p_function text, p_type public.movement_type, p_request_key uuid, p_id_product_finish bigint,
   p_quantity numeric, p_note text)
@@ -39,6 +40,7 @@ BEGIN
   IF p_quantity IS NULL OR NOT (p_quantity > 0 AND p_quantity < 'Infinity') THEN
     PERFORM public.fn_raise('NEGATIVE_VALUE', 'quantity must be more than 0', 'product_finish', p_id_product_finish);
   END IF;
+  PERFORM public.fn_check_quantity(p_quantity, 'product_finish', p_id_product_finish);   -- NUMBER LIMIT RULE (0144)
   IF p_type = 'returned_to_supplier' AND b.source <> 'purchase' THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'only a purchased batch can go back to its supplier', 'product_finish', p_id_product_finish);
   END IF;

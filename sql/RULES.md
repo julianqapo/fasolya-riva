@@ -426,6 +426,16 @@ WRITE-FLOW RULE:
     characters on one app order; Riva's waiting-orders screen slows down, and once approved the kitchen printer prints
     metres of paper. (0083)
 
+  NUMBER LIMIT RULE (0144, 0145): a quantity a person sends has at most 3 decimals and is below 100,000,000,000 (every
+  quantity column is numeric(14,3)); a money amount, typed or worked out (a payment, change, tip, price, cost, discount, a
+  line's price times its quantity, a batch's total or its cost of one), is at most 1,000,000,000,000,000 in its currency's
+  smallest unit. Otherwise QUANTITY_DECIMALS or NUMBER_TOO_BIG, and nothing is saved. Held by fn_check_quantity and
+  fn_check_amount, called by every function that takes such a number, and for money rows and batches by the tables' own
+  triggers (the four ledgers' fill_base triggers, fn_product_finish_set_cost_base).
+    Why: such numbers got a bare database error or were rounded quietly. Example: 0.0004 of a dish became 0.000 and was
+    refused with "Something went wrong"; 1.0006 was sold as 1.001; a slip of the finger with 19 digits failed deep in a
+    total with "bigint out of range". The limit is far above any real bill, and keeps every total far inside bigint.
+
   MINIMUM INPUT RULE (closed decision, STRICT — no exceptions): a function takes only the
   minimum: what the user alone can know. Everything the database already knows is read from
   the database, never taken as an input.
@@ -2856,7 +2866,9 @@ ERROR LAYERS RULE (closed decision):
   a request that expired or was replaced), both OWNER EMAIL CHANGE RULE, SERVER_NOT_PENDING (approve_local_server or
   reject_local_server with no PC waiting, or for a PC a newer request replaced, SERVER APPROVAL RULE), SWITCH_BUSY
   (switch_step('finish_to_cloud') or go_back_to_cloud while another business held a synced table: try again, 0142),
-  TOO_MANY_ITEMS (checkout_order: more than 1,000 different items in one checkout, INPUT SIZE RULE, 0143), REAUTH_NEEDED (closing the business, pairing a
+  TOO_MANY_ITEMS (checkout_order: more than 1,000 different items in one checkout, INPUT SIZE RULE, 0143),
+  QUANTITY_DECIMALS and NUMBER_TOO_BIG (a quantity with more than 3 decimals or too big, an amount above 10^15: NUMBER
+  LIMIT RULE, 0144, 0145), REAUTH_NEEDED (closing the business, pairing a
   server, switching modes or changing the email without the owner's email login made in the last 10 minutes, with an
   email code, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
   STAFF PASSWORD RULE),

@@ -22,7 +22,8 @@
 -- CALLED BY: bill history screen, shop returns
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, INSUFFICIENT_FUNDS,
+--            QUANTITY_DECIMALS, NUMBER_TOO_BIG (a quantity back, NUMBER LIMIT RULE, 0144)
 
 CREATE FUNCTION public.return_items(p_request_key uuid, p_id_reservation bigint, p_items jsonb, p_back_to_stock boolean,
   p_refund_way public.payment_method, p_note text)
@@ -59,6 +60,7 @@ BEGIN
   FOR it IN SELECT * FROM pg_catalog.jsonb_array_elements(p_items) LOOP
     v_line := (it ->> 'id_reservation_order')::bigint;
     v_qty := (it ->> 'quantity')::numeric;
+    PERFORM public.fn_check_quantity(v_qty, 'reservation_order', v_line);   -- NUMBER LIMIT RULE (0144)
     PERFORM 1 FROM public.reservation_order WHERE id_business = l.o_id_business AND id_reservation = p_id_reservation
        AND (id = v_line OR parent_order_id = v_line) ORDER BY id FOR UPDATE;
     SELECT SUM(quantity) INTO v_total FROM public.reservation_order WHERE id_business = l.o_id_business AND id_reservation = p_id_reservation

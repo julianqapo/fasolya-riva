@@ -14,14 +14,15 @@
 -- LOCKS:     the business lock, request_key
 -- CHECKS:    a customer with an account (NOT_FOUND); at most 1,000 items, checked before the business lock is taken
 --            (TOO_MANY_ITEMS, INPUT SIZE RULE, 0143); an open business (BUSINESS_CLOSED); lines given
---            with quantity > 0 (INVALID_VALUE); each note of at most 500 characters (INVALID_VALUE, 0083); on-site: seated here
+--            with quantity > 0 (INVALID_VALUE), at most 3 decimals and below 100,000,000,000 (QUANTITY_DECIMALS, NUMBER_TOO_BIG,
+--            NUMBER LIMIT RULE, 0145); each note of at most 500 characters (INVALID_VALUE, 0083); on-site: seated here
 --            (NOT_SEATED); delivery: the caller's own phone and address (NOT_FOUND); active products of this business, in a menu
 --            section that is not removed, as get_menu shows them (PRODUCT_UNAVAILABLE, 0085; the table's trigger holds it too)
 -- CALLED BY: the customer app's checkout, through the cloud API
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
--- ERRORS:    NO_PERMISSION, NOT_FOUND, TOO_MANY_ITEMS, BUSINESS_CLOSED, INVALID_VALUE, NOT_SEATED, PRODUCT_UNAVAILABLE, PRICE_MISSING,
---            REQUEST_KEY_*
+-- ERRORS:    NO_PERMISSION, NOT_FOUND, TOO_MANY_ITEMS, BUSINESS_CLOSED, INVALID_VALUE, QUANTITY_DECIMALS, NUMBER_TOO_BIG (NUMBER
+--            LIMIT RULE, 0145), NOT_SEATED, PRODUCT_UNAVAILABLE, PRICE_MISSING, REQUEST_KEY_*
 
 CREATE FUNCTION public.checkout_order(p_request_key uuid, p_id_business bigint, p_lines jsonb, p_order_type public.order_type,
   p_id_contact bigint DEFAULT NULL, p_id_customer_location bigint DEFAULT NULL)
@@ -52,6 +53,9 @@ BEGIN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose at least one item, each more than 0', NULL, NULL);
   END IF;
   -- INPUT SIZE RULE (0083): the table refuses it too; this gives the clear message first
+  -- NUMBER LIMIT RULE (0145): each quantity has at most 3 decimals and is below 100,000,000,000
+  PERFORM public.fn_check_quantity((x ->> 'quantity')::numeric, 'reservation_order_pending', NULL)
+     FROM pg_catalog.jsonb_array_elements(p_lines) x;
   IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_lines) x WHERE pg_catalog.char_length(x ->> 'note') > 500) THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a note has at most 500 characters', NULL, NULL);
   END IF;

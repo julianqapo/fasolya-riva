@@ -11,7 +11,7 @@
 -- TABLES:   business (lock), currency, exchange_rate, invoice (read)
 -- LOCKS:    the business row FOR KEY SHARE (BASE CURRENCY LOCK), the rate FOR SHARE (fn_current_rate), the
 --           invoice row FOR UPDATE
--- ERRORS:   NOT_FOUND, RATE_MISSING.
+-- ERRORS:   NOT_FOUND, RATE_MISSING, NUMBER_TOO_BIG (an amount above 10^15, NUMBER LIMIT RULE, 0144).
 
 CREATE FUNCTION public.fn_invoice_transaction_fill_base()
 RETURNS trigger
@@ -23,6 +23,7 @@ DECLARE
   v_pay_dec integer; v_base_dec integer; v_inv_cur bigint; v_inv_dec integer; v_left bigint; v_inv_rate numeric;
 BEGIN
   PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
+  PERFORM public.fn_check_amount(NEW.amount, 'invoice_transaction', NULL);   -- NUMBER LIMIT RULE (0144), before any arithmetic on it
   NEW.exchange_rate := public.fn_current_rate(NEW.id_business, NEW.id_currency);
   SELECT ci.decimal_places, cb.decimal_places INTO v_pay_dec, v_base_dec
     FROM public.currency ci JOIN public.currency cb ON cb.id_business = ci.id_business AND cb.is_base
