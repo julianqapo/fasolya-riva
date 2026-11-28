@@ -239,7 +239,7 @@ export function TableWindows({ t, lang, s }: P) {
   const err = s.winError && <p className={ui.err} role="alert">{t(s.winError)}</p>;
   return (
     <>
-      <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={LogOut} tone="danger" context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")}
+      <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={X} tone="danger" context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")}
         footer={<><Button data-help="stay" onClick={s.closeWin}>{t("stay")}</Button>
           <Button variant="danger" data-help="leave" loading={s.busy} onClick={() => void s.leave()}>{t("leave_table")}</Button></>}>
         <ol className={ui.steps}><li>{t("leave.1")}</li><li>{t("leave.2")}</li><li>{t("leave.3")}</li></ol>
@@ -257,6 +257,10 @@ export function TableWindows({ t, lang, s }: P) {
         <div className={styles.wishgrid}>
           {s.o.dishes.filter((x) => x.available).map((x) => (
             <button key={x.id} type="button" className={`${styles.wishpick} ${s.wishPick === x.id ? styles.sel : ""}`} data-help="wish-pick" onClick={() => s.setWishPick(x.id)}>
+              <span className={styles.wishph}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload */}
+                {x.photos[0] && s.o.photos[x.photos[0]] ? <img src={s.o.photos[x.photos[0]]} alt="" /> : word(x.name, lang).slice(0, 1)}
+              </span>
               <b>{word(x.name, lang)}</b>{p && <em>{money(x.price, p.currency, lang)}</em>}
             </button>
           ))}

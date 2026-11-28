@@ -52,6 +52,10 @@
 .wishpick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; text-align: center; cursor: pointer; border-radius: 12px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); color: inherit; }
 .wishpick.sel { border-color: var(--accent-primary); background: var(--accent-primary-tint); }
+/* the dish's picture (or its first letter), as the design's dish on each card */
+.wishph { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; overflow: hidden; margin-bottom: 4px;
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 18px; font-weight: 700; }
+.wishph img { width: 100%; height: 100%; object-fit: cover; }
 .wishpick b { font-size: 13px; font-weight: 600; }
 .wishpick em { font-size: 12px; font-style: normal; color: var(--text-secondary); }
 .cols { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }

@@ -25,7 +25,7 @@ export function TablePhone({ t, rtl, lang, s }: ViewProps) {
       phoneBar={s.tab === "menu" ? <OrderBar t={t} lang={lang} o={s.o} onOpen={s.openOrder} /> : undefined}>
       {s.tab === "menu" && <MenuList t={t} lang={lang} o={s.o} />}
       {s.tab === "bill" && <><Waiting {...P} /><BillLines {...P} withRows /><LeaveRow t={t} s={s} /></>}
-      {s.tab === "gifts" && <><GiftCard {...P} /><Wishes {...P} /></>}
+      {s.tab === "gifts" && <><h2 className={ui.area}>{t("gifts_at", { name: s.o.place?.name ?? "" })}</h2><GiftCard {...P} /><Wishes {...P} /></>}
       {s.tab === "chat" && <People t={t} s={s} large={false} />}
       <TableWindows {...P} />
     </CustomerShell>
