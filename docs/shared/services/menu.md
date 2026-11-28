@@ -3,7 +3,11 @@
 What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs from the database, as one interface
 (`MenuDb`), so the page never knows whether it talks to Supabase or pretend data (CLAUDE.md section 5).
 
-- `load()` — the sections and products still in use, the base currency (code, decimals). Each product: section, name
+- `sections()` — the sections (each with how many products it holds) and the base currency: the Menu page's chips.
+- `list(q)` — one page of the Menu table from list_menu_products: 50 products of a section or all, sorted, searched and
+  counted by the database (TABLE READ RULE), each with its section's name and whether it is locked; the kitchen cost only
+  for those allowed (COST READ RULE).
+- `load()` — (the Bill's dish picker) the sections and products still in use, the base currency (code, decimals). Each product: section, name
   (`LocalText`), unit, made here or from stock, sold now, price (null = not sold yet), cost (made here only), stock
   left, and `locked` (stock or a cost: its kind and unit can no longer change).
 - `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`.

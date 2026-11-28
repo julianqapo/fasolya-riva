@@ -81,6 +81,27 @@ SELECT test.eq((SELECT bool_and(r -> 'name' ->> 'en' ILIKE '%' || substr((SELECT
 SELECT test.eq(jsonb_array_length(public.list_stock('all', '%', 'name', false, 'en', 0) -> 'rows')::bigint, 0::bigint, 'a % typed in the search is a plain character');
 SELECT test.expect_error($$SELECT public.list_stock('all', '', 'price', false, 'en', 0)$$, 'INVALID_VALUE');
 SELECT test.expect_error($$SELECT public.list_stock('all', '', 'name', false, 'en', -1)$$, 'INVALID_VALUE');
+-- list_menu_products: the Menu table, sorted, counted and paged by the database (TABLE READ RULE, 0129)
+SELECT public.list_menu_products(NULL, '', 'name', false, 'en', 0) AS lm \gset
+SELECT test.eq((:'lm'::jsonb ->> 'total')::bigint, (SELECT count(*) FROM public.product WHERE id_business = 1 AND NOT is_deleted),
+  'list_menu_products counts every product of the business, dishes made here too');
+SELECT test.eq(jsonb_array_length(:'lm'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50 rows');
+SELECT test.eq((SELECT count(DISTINCT r ->> 'id') FROM (SELECT jsonb_array_elements(public.list_menu_products(NULL, '', 'price', true, 'en', 0) -> 'rows') r
+  UNION ALL SELECT jsonb_array_elements(public.list_menu_products(NULL, '', 'price', true, 'en', 50) -> 'rows')) t), (:'lm'::jsonb ->> 'total')::bigint,
+  'the two pages hold every product once, even where prices tie');
+SELECT test.eq((SELECT (r ->> 'price')::bigint FROM jsonb_array_elements(:'lm'::jsonb -> 'rows') r WHERE (r ->> 'id')::bigint = 1000),
+  (SELECT price FROM public.product_price WHERE id_business = 1 AND id_product = 1000), 'a row shows the product''s price');
+SELECT test.eq((SELECT (r ->> 'locked')::boolean FROM jsonb_array_elements(:'lm'::jsonb -> 'rows') r WHERE (r ->> 'id')::bigint = 1000), true,
+  'cola has batches and sales: locked');
+SELECT test.eq((SELECT bool_and(a <= b) FROM (SELECT (r ->> 'stock')::numeric a, lead((r ->> 'stock')::numeric) OVER (ORDER BY o) b
+  FROM jsonb_array_elements(public.list_menu_products(NULL, '', 'stock', false, 'en', 0) -> 'rows') WITH ORDINALITY x(r, o)) t WHERE b IS NOT NULL), true,
+  'sorted by stock, smallest first');
+SELECT test.eq((public.list_menu_products(1000, '', 'name', false, 'en', 0) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.product WHERE id_business = 1 AND id_menu = 1000 AND NOT is_deleted), 'one section: only its products');
+SELECT test.eq((public.list_menu_products(NULL, 'Item 0', 'name', false, 'en', 0) ->> 'total')::bigint, 9::bigint, 'the search finds part of a name');
+SELECT test.eq((public.list_menu_products(NULL, '', 'cost', true, 'en', 0) ->> 'costs_seen')::boolean, true, 'the owner sees and sorts by kitchen cost');
+SELECT test.expect_error($$SELECT public.list_menu_products(999999, '', 'name', false, 'en', 0)$$, 'NOT_FOUND');
+SELECT test.expect_error($$SELECT public.list_menu_products(NULL, '', 'colour', false, 'en', 0)$$, 'INVALID_VALUE');
 RESET ROLE;
 -- Adam's waiter has no stock permission
 SELECT test.login(2, 1000);

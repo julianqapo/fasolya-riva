@@ -288,6 +288,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_rls_staff_business_with](rpc/fn_rls_staff_business_with.sql) — for the money tables' read policies: the login's business while the staff member is active and is the owner or holds one of the given permissions (FINANCE READ RULE)
 - [read_costs](rpc/read_costs.sql) — the cost and profit of batches, order lines or bills a screen shows, for the owner, view_reports (and receive_stock for batches); logins cannot read those columns from the tables (COST READ RULE)
 - [list_stock](rpc/list_stock.sql) — the Inventory table: stock products sorted, filtered, counted and paged by the database, 50 a page, with cost each and value only for those read_costs answers (TABLE READ RULE)
+- [list_menu_products](rpc/list_menu_products.sql) — the Menu table: products in a section or all, sorted, searched, counted and paged by the database, 50 a page, with the kitchen cost only for those allowed (TABLE READ RULE)
 - [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
 - [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
@@ -661,3 +662,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0126_ask_for_bill](migrations/0126_ask_for_bill.sql) — cloud: ask_for_bill, the customer's "Wants bill"
 - [0127_nightly_job_one_failure_stays_one](migrations/0127_nightly_job_one_failure_stays_one.sql) — both: run_daily_jobs logs one business's failure and goes on with the next (MISSED NIGHT RULE)
 - [0128_local_server_functions_own_rights](migrations/0128_local_server_functions_own_rights.sql) — both: the four functions the shop PC's role calls run with their own rights; the nightly job runs as the database owner only
+- [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

@@ -3,6 +3,7 @@
 // error codes (NOT_FOUND, PRODUCT_LOCKED, NEGATIVE_VALUE, INVALID_VALUE, NAME_REQUIRED, SECTION_NOT_EMPTY: NAME FILLED RULE and
 // SECTION EMPTY RULE), and a request key makes a repeated "add"
 // return the first one (REQUEST KEY RULE). One dish has already been sold, so its unit and kind are locked.
+import { pickText } from "../text.ts";
 import { DbError } from "../errors.ts";
 import { fullName, type MenuDb, type MenuProduct, type MenuSection, type ProductInput } from "../menu.ts";
 
@@ -55,6 +56,26 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
       sections: sections.filter((s) => !s.removed).map((s) => ({ id: s.id, name: { ...s.name } })),
       products: products.filter((p) => !p.removed).map(view),
     })),
+    sections: () => wait(() => ({ currency: { code: "IQD", decimals: 0 },
+      sections: sections.filter((s) => !s.removed).map((s) => ({ id: s.id, name: { ...s.name },
+        count: products.filter((p) => !p.removed && p.idMenu === s.id).length })) })),
+    // as list_menu_products: the chosen section, the search in every language, the chosen column (empty last), then id, 50 a page
+    list: (q) => wait(() => {
+      if (q.idMenu !== null && !sections.some((s) => s.id === q.idMenu && !s.removed)) throw new DbError("NOT_FOUND");
+      const needle = q.search.trim().toLowerCase();
+      const sec = (id: number) => sections.find((s) => s.id === id)!.name;
+      const rows = products.filter((p) => !p.removed && (q.idMenu === null || p.idMenu === q.idMenu)
+        && (!needle || Object.values(p.name).some((n) => n?.toLowerCase().includes(needle)))).map((p) => ({ ...view(p), section: { ...sec(p.idMenu) } }));
+      const key = (p: (typeof rows)[number]): string | number | null => ({ name: pickText(p.name, q.language), section: pickText(p.section, q.language),
+        kind: p.isPrepared ? 1 : 0, price: p.price, cost: p.cost, stock: p.stock })[q.sort];
+      rows.sort((a, b) => {
+        const ka = key(a), kb = key(b);
+        if (ka === null || kb === null) return ka === kb ? a.id - b.id : ka === null ? 1 : -1;
+        const c = typeof ka === "number" ? ka - (kb as number) : String(ka).localeCompare(String(kb));
+        return c !== 0 ? (q.descending ? -c : c) : a.id - b.id;
+      });
+      return { rows: rows.slice(q.offset, q.offset + 50), total: rows.length, costsSeen: true };
+    }),
     addSection: (key, name) => wait(() => once(key, () => {
       if (!filled(name)) throw new DbError("NAME_REQUIRED");
       const id = Math.max(0, ...sections.map((s) => s.id)) + 1;

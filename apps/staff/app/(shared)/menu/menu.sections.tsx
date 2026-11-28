@@ -1,8 +1,11 @@
-// apps/staff/app/(shared)/menu/menu.sections.tsx — the Menu page's parts, the same in every layout; each view arranges
-// them: the sections (a switch in the top bar), the products of the open section as cards with their
-// "sold now" switch, the product form, and the windows (a section's name, removing). Props in, callbacks out; no data access.
+// apps/staff/app/(shared)/menu/menu.sections.tsx — the Menu page's parts, as designed in parked/apple-design/studio.html
+// (owner, 2026-11-27); each view arranges them: the search, + Section and + Product at the end of the top bar; the sections
+// as chips (All, then each; the chosen one can be renamed); the products as the shared Table (large screen: Product,
+// Section, Kind, Price, Kitchen cost, In stock, Off; 50 at a time, sorted by the heading tapped) or a list (tablet, phone);
+// the chosen product in the detail column (its name in each language, its money, On sale, Remove, Change price, Edit);
+// and the windows (the product, a section, removing). Props in, callbacks out; no data access.
 import { AnimatePresence, m } from "motion/react";
-import { ChefHat, ChevronDown, Package, Pencil, Plus, Search, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, Search, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -11,9 +14,9 @@ import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Select } from "@fasolya/ui/components/Select";
-import { StatusPill } from "@fasolya/ui/components/StatusPill";
+import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
-import { TileAdd, TileStrip } from "@fasolya/ui/components/TileStrip";
+import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { formatMoney, formatNumber, isolate, LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { UNITS, type MenuProduct } from "@fasolya/services/menu";
 import type { LocalText } from "@fasolya/services/text";
@@ -24,103 +27,165 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: MenuState; touch: boolean };
 
 const money = (s: MenuState, language: Language, n: number) => formatMoney(n, s.currency.code, s.currency.decimals, language);
+const qty = (n: number, language: Language) => formatNumber(n, language, Number.isInteger(n) ? 0 : 3);
 
-/** The sections in the page's top bar, every size: a segmented switch, each with how many products it holds, the open
- *  one raised in white; the "+" adds a section. */
-export function SectionStrip({ t, language, s }: Pick<P, "t" | "language" | "s">) {
+/** The search, + Section and + Product, small, at the end of the top bar (large screen, tablet); the phone has the search
+ *  above its list and the two buttons in its row. */
+export function TopTools({ t, s, search = true }: Pick<P, "t" | "s"> & { search?: boolean }) {
   return (
-    <TileStrip label={t("sections")} data-help="section-pick" selected={s.query ? null : s.section?.id ?? null}
-      tiles={s.sections.map((x) => ({ id: x.id, label: s.name(x.name), count: formatNumber(x.count, language) }))}
-      onPick={(id) => s.pickSection(Number(id))}>
-      <TileAdd label={t("section.add")} data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())} />
-    </TileStrip>
+    <div className={styles.tools}>
+      {search && <SearchField t={t} s={s} />}
+      <Button className={styles.small} data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())}>
+        <Icon icon={FolderPlus} />{t("section.add")}</Button>
+      <Button variant="primary" className={styles.small} data-help="product-add" disabled={s.sections.length === 0} onClick={s.newProduct}>
+        <Icon icon={Plus} />{t("product.add")}</Button>
+    </div>
   );
 }
 
-/** The add-a-section button where a new menu starts (no section yet). */
-export function AddSection({ t, s }: Pick<P, "t" | "s">) {
+/** The search over every section: Apple's grey field. */
+export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: boolean }) {
   return (
-    <Button data-help="section-add" onClick={(e) => s.openSection(null, e.currentTarget.getBoundingClientRect())}>
-      <Icon icon={FolderPlus} />{t("section.add")}
-    </Button>
+    <label className={wide ? styles.searchWide : styles.search}><Icon icon={Search} size={15} />
+      <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.query}
+        onChange={(e) => s.setQuery(e.target.value)} /></label>
   );
 }
 
-/** The products panel's title: the open section, or "Search results" while searching. */
-export const productsTitle = (t: T, s: MenuState) => (s.query.trim() ? t("results") : s.section ? s.name(s.section.name) : t("title"));
-/** The product panel's or window's title: "New product", or the open product's name. */
-export const editorTitle = (t: T, s: MenuState) => (s.editing === "new" ? t("product.new") : s.current ? s.name(s.current.name) : t("editor.title"));
-
-/** The button beside the products panel's title that renames or removes the open section. */
-export function EditSection({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  if (!s.section || s.query.trim()) return null;
-  const sec = s.section;
+/** The sections as chips under the top bar: All, then each; the chosen one orange, with a pencil to rename or remove it. */
+export function SectionChips({ t, s }: Pick<P, "t" | "s">) {
+  const on = s.query.trim() ? -1 : s.section?.id ?? null;
   return (
-    <button type="button" className={`${styles.iconButton} ${touch ? styles.touchIcon : ""}`} aria-label={t("section.edit")}
-      title={t("section.edit")} data-help="section-edit" onClick={(e) => s.openSection(sec, e.currentTarget.getBoundingClientRect())}>
-      <Icon icon={Pencil} />
-    </button>
-  );
-}
-
-/** The search over every section, and the products of the open section (or what the search found). */
-export function ProductList({ t, language, s, touch }: P) {
-  if (s.loadError) return (
-    <div className={styles.empty}><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-      <Button data-help="retry" touch={touch} onClick={s.retry}>{t("retry")}</Button></div>
-  );
-  return (
-    <div className={styles.listArea}>
-      <div className={styles.search}>
-        <Icon icon={Search} />
-        <Input label={t("search")} touch={touch} type="search" value={s.query} onChange={(e) => s.setQuery(e.target.value)} />
-      </div>
-      {s.loading ? <div className={styles.skeleton} aria-busy /> : s.products.length === 0 ? (
-        <div className={styles.empty}><Icon icon={UtensilsCrossed} /><p>{t(s.query.trim() ? "empty.search" : s.sections.length ? "empty.section" : "empty.menu")}</p>
-          {/* a new business: the first step is right here */}
-          {!s.sections.length && !s.query.trim() && <AddSection t={t} s={s} />}</div>
-      ) : (
-        <div className={styles.rows}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            {s.products.map((p, i) => (
-              <ListRow key={p.id} index={i}><ProductRow t={t} language={language} s={s} touch={touch} p={p} /></ListRow>
-            ))}
-          </AnimatePresence>
-        </div>
+    <div className={styles.chips}>
+      <button type="button" className={styles.chip} aria-pressed={on === null} data-help="section-pick" onClick={() => s.pickSection(null)}>{t("all")}</button>
+      {s.sections.map((x) => (
+        <button key={x.id} type="button" className={styles.chip} aria-pressed={on === x.id} data-help="section-pick" onClick={() => s.pickSection(x.id)}>
+          {isolate(s.name(x.name))}</button>
+      ))}
+      {s.section && !s.query.trim() && (
+        <button type="button" className={styles.chipEdit} aria-label={t("section.edit")} title={t("section.edit")} data-help="section-edit"
+          onClick={(e) => s.openSection(s.section, e.currentTarget.getBoundingClientRect())}><Icon icon={Pencil} size={14} /></button>
       )}
     </div>
   );
 }
 
-/** One product as a card: its kind in a ring (made here or from stock), the "sold now" switch, its name (wrapping, never
- *  cut), its unit and stock left, and its price. */
-function ProductRow({ t, language, s, touch, p }: P & { p: MenuProduct }) {
-  const open = s.editing === p.id;
+/** The product window's title: "New product", or the open product's name. */
+export const editorTitle = (t: T, s: MenuState) => (s.editing === "new" ? t("product.new") : s.current ? s.name(s.current.name) : t("editor.title"));
+
+/** The table's columns; the kitchen cost sorts only for a login that may see it (COST READ RULE). */
+const columns = (t: T, s: MenuState): Column[] => [
+  { id: "name", label: t("col.product"), sortable: true }, { id: "section", label: t("col.section"), sortable: true },
+  { id: "kind", label: t("col.kind"), sortable: true }, { id: "price", label: t("col.price"), end: true, sortable: true },
+  { id: "cost", label: t("col.cost"), end: true, sortable: s.costsSeen }, { id: "stock", label: t("col.stock"), end: true, sortable: true },
+  { id: "state", label: "" }];
+
+function Problem({ t, s, touch }: Omit<P, "language">) {
+  const err = s.loadError ?? s.pageError;
+  return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(err ?? "")}</p>
+    <Button touch={touch} data-help="retry" onClick={() => { if (s.loadError) s.retry(); s.retryPage(); }}>{t("retry")}</Button></div>;
+}
+function Empty({ t, s }: Pick<P, "t" | "s">) {
+  return <div className={styles.empty}><Icon icon={UtensilsCrossed} /><p>{t(s.query.trim() ? "empty.search" : s.sections.length ? "empty.section" : "empty.menu")}</p></div>;
+}
+
+/** The large screen: every product of the chosen section (or all) in the shared Table, as designed. */
+export function MenuTable({ t, language, s }: Omit<P, "touch">) {
+  if (s.loadError || s.pageError) return <Problem t={t} s={s} touch={false} />;
   return (
-    <div className={[styles.product, open && styles.open, !p.isActive && styles.off].filter(Boolean).join(" ")}>
-      <div className={styles.cardTop}>
-        <span className={`${styles.ring} ${p.isPrepared ? styles.ringKitchen : styles.ringStock}`}><Icon icon={p.isPrepared ? ChefHat : Package} /></span>
-        <Switch on={p.isActive} label={t(p.isActive ? "sold_now" : "sold_out")} hideLabel touch={touch} disabled={s.switching.has(p.id)}
-          data-help="product-active" onChange={() => void s.toggleActive(p)} />
-      </div>
-      <button type="button" className={styles.productMain} aria-pressed={open} data-help="product-pick" onClick={() => s.openProduct(p)}>
-        <strong>{s.name(p.name)}</strong>
-        <span className={styles.meta}>
-          {/* the ring already says made here or from stock; only stock has a count to show */}
-          {p.isActive ? t(`unit.${p.unit}`) : t("sold_out")}{p.isPrepared ? "" : ` · ${t("stock_left", { n: formatNumber(p.stock, language) })}`}
-        </span>
-        {p.price === null ? <StatusPill tone="highlight" label={t("no_price")} />
-          : <span className={`numeric ${styles.price}`}>{money(s, language, p.price)}</span>}
-      </button>
-    </div>
+    <Table t={t} language={language} columns={columns(t, s)} sort={s.sort} onSort={s.setSort} paging={s.paging}
+      empty={!s.tableLoading && s.products.length === 0 && <Empty t={t} s={s} />}>
+      {s.tableLoading && [0, 1, 2, 3].map((i) => <tr key={i}><td colSpan={7}><Skeleton height={20} radius={6} /></td></tr>)}
+      {s.products.map((p) => (
+        <tr key={p.id} className={p.isActive ? "" : styles.off} data-help="product-pick" aria-selected={s.shown?.id === p.id} tabIndex={0}
+          onClick={() => s.pick(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(p.id); } }}>
+          <td><b className={styles.cellName}>{isolate(s.name(p.name))}</b></td>
+          <td className={styles.subCell}>{isolate(s.name(p.section))}</td>
+          <td>{t(p.isPrepared ? "kind.made" : "kind.bought")}</td>
+          <td className={`numeric ${styles.r}`}>{p.price === null ? <span className={styles.noPrice}>{t("no_price")}</span> : money(s, language, p.price)}</td>
+          <td className={`numeric ${styles.r}`}>{p.cost === null ? "—" : money(s, language, p.cost)}</td>
+          <td className={`numeric ${styles.r}`}>{p.isPrepared ? "—" : qty(p.stock, language)}</td>
+          <td className={styles.r}>{p.isActive ? "" : <span className={styles.badgeOff}>{t("off")}</span>}</td>
+        </tr>
+      ))}
+    </Table>
   );
 }
 
-/** The add-a-product button (a panel's footer, or the phone's bottom bar). */
-export function AddProduct({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+/** The tablet and the phone: the same products as one rounded list, with the sort above it and "50 of 120". */
+export function MenuList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
+  if (s.loadError || s.pageError) return <Problem t={t} s={s} touch />;
+  const Next = rtl ? ChevronLeft : ChevronRight;
   return (
-    <Button variant="primary" touch={touch} data-help="product-add" disabled={s.sections.length === 0}
-      onClick={s.newProduct}><Icon icon={Plus} />{t("product.add")}</Button>
+    <>
+      <div className={styles.listHead}>
+        <SortPicker t={t} columns={columns(t, s)} sort={s.sort} onSort={s.setSort} />
+        {s.paging.total > 0 && <span className={styles.listCount}>{loadedOf(t, language, s.paging)}</span>}
+      </div>
+      <div className={styles.inset}>
+        {s.tableLoading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
+        {!s.tableLoading && s.products.length === 0 && <Empty t={t} s={s} />}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {s.products.map((p, i) => (
+            <ListRow key={p.id} index={i}>
+              <button type="button" className={`${styles.insetRow} ${chosen && s.shown?.id === p.id ? styles.sel : ""} ${p.isActive ? "" : styles.off}`}
+                data-help="product-pick" aria-pressed={chosen ? s.shown?.id === p.id : undefined} onClick={() => s.pick(p.id)}>
+                <span className={styles.rowText}><span className={styles.cellName}>{isolate(s.name(p.name))}</span>
+                  <span className={styles.subCell}>{isolate(s.name(p.section))} · {t(p.isPrepared ? "kind.made" : "kind.bought")}</span></span>
+                {!p.isActive && <span className={styles.badgeOff}>{t("off")}</span>}
+                <span className={`numeric ${styles.rowPrice}`}>{p.price === null ? t("no_price") : money(s, language, p.price)}</span>
+                <span className={styles.chev}><Icon icon={Next} size={16} /></span>
+              </button>
+            </ListRow>
+          ))}
+        </AnimatePresence>
+      </div>
+      <PageEnd t={t} language={language} paging={s.paging} />
+    </>
+  );
+}
+
+/** Under the table: how many products are loaded of how many. */
+export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
+  return <div className={styles.legend}><span>{t("legend", { n: loadedOf(t, language, s.paging) })}</span></div>;
+}
+
+/** The chosen product in the detail column (on the phone, its own screen with Back): its section, kind and unit, its name
+ *  and price; its name in each language; its money (price, and the kitchen cost or what is in stock); On sale; Remove,
+ *  Change price and Edit (the product window). */
+export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rtl: boolean } }) {
+  const p = s.shown;
+  if (!p) return <aside className={styles.detail}>{!s.tableLoading && <div className={styles.empty}><Icon icon={UtensilsCrossed} /><p>{t("detail.none")}</p></div>}</aside>;
+  return (
+    <aside className={styles.detail}>
+      <div className={styles.head}>
+        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
+          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        <span className={styles.headSub}>{isolate(s.name(p.section))} · {t(p.isPrepared ? "kind.made" : "kind.bought")} · {t(`unit.${p.unit}`)}</span>
+        <b className={styles.headTitle}>{isolate(s.name(p.name))}</b>
+        <span className={`numeric ${styles.headLine}`}>{p.price === null ? t("no_price") : money(s, language, p.price)}</span>
+      </div>
+      <div className={styles.lines}>
+        <div className={styles.sec}>{t("names")}</div>
+        {(Object.keys(LANGUAGES) as Language[]).map((l) => (
+          <div key={l} className={styles.row} dir={LANGUAGES[l].dir}><span>{LANGUAGES[l].name}</span><span className={styles.value}>{p.name[l]?.trim() || "—"}</span></div>
+        ))}
+        <div className={styles.sec}>{t("money")}</div>
+        <div className={styles.row}>{t("col.price")}<span className="numeric">{p.price === null ? t("no_price") : money(s, language, p.price)}</span></div>
+        {p.isPrepared
+          ? <div className={styles.row}>{t("col.cost")}<span className="numeric">{p.cost === null ? "—" : money(s, language, p.cost)}</span></div>
+          : <div className={styles.row}>{t("col.stock")}<span className="numeric">{qty(p.stock, language)}</span></div>}
+        <div className={styles.row}>{t("on_sale")}
+          <Switch on={p.isActive} label={t(p.isActive ? "sold_now" : "sold_out")} hideLabel touch={touch} disabled={s.switching.has(p.id)}
+            data-help="product-active" onChange={() => void s.toggleActive(p)} /></div>
+      </div>
+      <div className={styles.acts}>
+        <Button variant="quietDanger" touch={touch} data-help="product-remove" onClick={(e) => s.askRemove("product", p.id, e.currentTarget.getBoundingClientRect())}>
+          <Icon icon={Trash2} />{t("remove")}</Button>
+        <Button touch={touch} data-help="price-change" onClick={() => s.openProduct(p)}>{t("price.change")}</Button>
+        <Button variant="primary" touch={touch} data-help="product-edit" onClick={() => s.openProduct(p)}><Icon icon={Pencil} />{t("edit")}</Button>
+      </div>
+    </aside>
   );
 }
 

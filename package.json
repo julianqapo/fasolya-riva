@@ -13,7 +13,7 @@
   },
   "scripts": {
     "test": "node --test \"shared/**/*.test.ts\" \"apps/*/app/**/*.test.ts\" \"cloud/**/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/staff/tsconfig.json --noEmit",
     "check": "npm run typecheck && npm test",
     "dev:staff": "npm run dev -w @fasolya/staff",
     "build:staff": "npm run build -w @fasolya/staff"

@@ -1,22 +1,26 @@
-// apps/staff/app/(shared)/menu/menu.view.desktop.tsx — Menu on a large screen: the sections as a switch in the top bar,
-// the open section's products as cards across the whole width (with search and the "sold now" switches); adding or
-// changing a product opens its window (ADD AND CHANGE IN A WINDOW). Props in, callbacks out; no data access.
+// apps/staff/app/(shared)/menu/menu.view.desktop.tsx — Menu on a large screen, as designed in parked/apple-design/studio.html:
+// the search, + Section and + Product at the end of the top bar; the sections as chips; the products as the shared Table
+// (50 at a time, sorted by the heading tapped); the chosen product in the detail column. Props in, callbacks out; no data access.
 import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
-import { Panel } from "@fasolya/ui/components/Panel";
 import { staffNav } from "../../../business-types/nav.ts";
 import { menuHelp } from "./menu.help.ts";
-import { AddProduct, EditSection, ProductList, ProductWindow, RemoveModal, SectionModal, SectionStrip, productsTitle } from "./menu.sections.tsx";
+import { Legend, MenuTable, ProductDetail, ProductWindow, RemoveModal, SectionChips, SectionModal, TopTools } from "./menu.sections.tsx";
 import type { ViewProps } from "./menu.view.shared.ts";
+import styles from "./menu.module.css";
 
 export function MenuDesktop({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/menu/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={menuHelp} t={t} rtl={rtl} />} band={<SectionStrip t={t} language={language} s={s} />}>
-      <Panel page="menu" id="products" tone="canvas" title={productsTitle(t, s)} t={t} collapsible={false} actions={<EditSection t={t} s={s} touch={false} />}
-        footer={<AddProduct t={t} s={s} touch={false} />}>
-        <ProductList t={t} language={language} s={s} touch={false} />
-      </Panel>
+      headerActions={<HelpButton help={menuHelp} t={t} rtl={rtl} />} bandEnd band={<TopTools t={t} s={s} />}>
+      <div className={styles.page}>
+        <section className={styles.main}>
+          <SectionChips t={t} s={s} />
+          <div className={styles.tableArea}><MenuTable t={t} language={language} s={s} /></div>
+          <Legend t={t} language={language} s={s} />
+        </section>
+        <ProductDetail t={t} language={language} s={s} touch={false} />
+      </div>
       <ProductWindow t={t} language={language} s={s} touch={false} />
       <SectionModal t={t} language={language} s={s} touch={false} />
       <RemoveModal t={t} s={s} touch={false} />

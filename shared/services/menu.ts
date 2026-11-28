@@ -25,9 +25,25 @@ export type MenuData = { currency: { code: string; decimals: number }; sections:
 /** What the person chooses for a product (MINIMUM INPUT RULE: never a total, a business or a staff member). */
 export type ProductInput = { idMenu: number; name: LocalText; unit: Unit; isPrepared: boolean };
 
+/** The Menu table's columns the database sorts by (list_menu_products, TABLE READ RULE); cost only for a login that may
+ *  see kitchen costs. */
+export type MenuSort = "name" | "section" | "kind" | "price" | "cost" | "stock";
+/** What the person chose for the table (a section or all, a search, a column and its way) and how many rows the screen has. */
+export type MenuQuery = { idMenu: number | null; search: string; sort: MenuSort; descending: boolean; language: "en" | "ar" | "syr" | "ku";
+  offset: number };
+/** One page of the Menu table: up to 50 products (with their section's name), how many match, and whether costs show. */
+export type MenuPage = { rows: (MenuProduct & { section: LocalText })[]; total: number; costsSeen: boolean };
+
 export interface MenuDb {
-  /** The sections and products still in use (removed ones are left out), sections in the order they were made. */
+  /** The sections and products still in use (removed ones are left out), sections in the order they were made. The Bill
+   *  reads it whole (its dish picker); the Menu page uses sections and list. */
   load(): Promise<MenuData>;
+  /** The sections (each with how many products it holds, so a section that is not empty is never offered for removal)
+   *  and the base currency, without the products: the Menu page's chips and windows. */
+  sections(): Promise<{ currency: MenuData["currency"]; sections: (MenuSection & { count: number })[] }>;
+  /** One page of the Menu table, sorted, searched and counted by the database (list_menu_products, TABLE READ RULE).
+   *  Errors: NO_PERMISSION (sort by kitchen cost without the permission), NOT_FOUND (a section removed), INVALID_VALUE. */
+  list(q: MenuQuery): Promise<MenuPage>;
   /** Errors: NO_PERMISSION, INVALID_VALUE, SUBSCRIPTION_EXPIRED, REQUEST_KEY_*. Returns the new section's id. */
   addSection(requestKey: string, name: LocalText): Promise<number>;
   renameSection(id: number, name: LocalText): Promise<void>;

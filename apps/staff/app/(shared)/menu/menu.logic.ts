@@ -1,12 +1,14 @@
-// apps/staff/app/(shared)/menu/menu.logic.ts — the Menu page's state and actions: the sections and products, which
-// section and product are open, the product form (name in the four languages, section, unit, kitchen or stock, price,
+// apps/staff/app/(shared)/menu/menu.logic.ts — the Menu page's state and actions: the sections (All, then each, as chips),
+// the products as a table loaded 50 at a time and sorted by the column tapped (the database sorts, pages and counts:
+// list_menu_products, TABLE READ RULE), the product shown in the detail column, the product form (name in the four languages, section, unit, kitchen or stock, price,
 // cost, sold now), the section window, removing, and the quick "sold now" switch in the list. Data only through
 // useServices() (CLAUDE.md section 5). No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import type { MenuData, MenuProduct, MenuSection, Unit } from "@fasolya/services/menu";
+import type { MenuData, MenuPage, MenuProduct, MenuSection, MenuSort, Unit } from "@fasolya/services/menu";
+import type { Sort } from "@fasolya/ui/components/Table";
 import { pickText, type LocalText } from "@fasolya/services/text";
 import { amountText, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
@@ -28,7 +30,16 @@ const hasName = (n: LocalText) => Object.values(n).some((v) => v?.trim());
 export function useMenu(t: T, language: Language) {
   const { db } = useServices();
   const toast = useToast();
-  const [data, setData] = useState<MenuData | null>(null);
+  const [data, setData] = useState<Awaited<ReturnType<typeof db.menu.sections>> | null>(null);
+  // the table: the pages loaded so far, as the database sorted them
+  const [page, setPage] = useState<MenuPage | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sort, setSort] = useState<Sort>({ by: "name", descending: false });   // its arrow from the first load
+  const [search, setSearch] = useState("");   // the search once typing pauses
+  const [picked, setPicked] = useState<number | null>(null);   // the product in the detail column
+  const asked = useRef(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sectionId, setSectionId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
@@ -48,10 +59,10 @@ export function useMenu(t: T, language: Language) {
   const load = useCallback(async (quiet = false) => {
     if (!quiet) { setLoadError(null); setData(null); }
     try {
-      const next = await withTimeout(db.menu.load());
+      const next = await withTimeout(db.menu.sections());
       setData(next);
       setLoadError(null);
-      setSectionId((id) => (id !== null && next.sections.some((s) => s.id === id) ? id : next.sections[0]?.id ?? null));
+      setSectionId((id) => (id !== null && next.sections.some((s) => s.id === id) ? id : null));   // All, as designed
       return next;
     } catch (e) {
       if (!quiet) setLoadError(errorKey(errorCode(e)));   // a failed quiet refresh keeps the menu on screen
@@ -59,23 +70,49 @@ export function useMenu(t: T, language: Language) {
     }
   }, [db]);
   useEffect(() => { void load(); }, [load]);
-
-  const sections = useMemo(() => (data?.sections ?? []).map((s) => ({
-    ...s, count: (data?.products ?? []).filter((p) => p.idMenu === s.id).length,
-  })), [data]);
+  const sections = data?.sections ?? [];
   const section = sections.find((s) => s.id === sectionId) ?? null;
-  // searching looks in every section; otherwise the open section's products
-  const products = useMemo(() => {
-    const all = data?.products ?? [];
-    const q = query.trim().toLowerCase();
-    if (q) return all.filter((p) => Object.values(p.name).some((n) => n?.toLowerCase().includes(q)));
-    return all.filter((p) => p.idMenu === sectionId);
-  }, [data, query, sectionId]);
-  const current = typeof editing === "number" ? data?.products.find((p) => p.id === editing) ?? null : null;
+  useEffect(() => { const id = setTimeout(() => setSearch(query.trim()), 300); return () => clearTimeout(id); }, [query]);
+  // the table's pages: searching looks in every section, as before
+  const ask = useCallback((offset: number) => withTimeout(db.menu.list({ idMenu: search ? null : sectionId, search, sort: sort.by as MenuSort,
+    descending: sort.descending, language, offset })), [db, search, sectionId, sort, language]);
+  // the first 50, or (quiet, after a change) as many as the screen had; the rows stay until the new ones come
+  const loadPage = useCallback(async (quiet = false) => {
+    const n = ++asked.current;
+    if (!quiet) { setPageError(null); setMoreError(null); }
+    try {
+      let p = await ask(0);
+      const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
+      while (p.rows.length < Math.min(want, p.total)) {
+        const next = await ask(p.rows.length);
+        if (next.rows.length === 0) break;
+        p = { ...next, rows: [...p.rows, ...next.rows] };
+      }
+      if (n === asked.current) { setPage(p); setPageError(null); }
+      return p;
+    } catch (e) { if (n === asked.current && !quiet) { setPage(null); setPageError(errorKey(errorCode(e))); } return null; }
+  }, [ask, page?.rows.length]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new section, search, sort or language starts again from the top
+  useEffect(() => { void loadPage(); }, [ask]);
+  const more = useCallback(async () => {
+    if (!page || loadingMore || page.rows.length >= page.total) return;
+    const n = asked.current;
+    setLoadingMore(true); setMoreError(null);
+    try {
+      const next = await ask(page.rows.length);
+      if (n !== asked.current) return;
+      setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows.filter((r) => !p.rows.some((x) => x.id === r.id))] });
+    } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
+    finally { setLoadingMore(false); }
+  }, [page, loadingMore, ask]);
+  const products = useMemo(() => page?.rows ?? [], [page]);
+  // the detail column: the product tapped, else the first one (large screen, tablet)
+  const shown = products.find((p) => p.id === picked) ?? products[0] ?? null;
+  const current = typeof editing === "number" ? products.find((p) => p.id === editing) ?? null : null;
   const name = (n: LocalText) => pickText(n, language);
   const decimals = data?.currency.decimals ?? 0;
 
-  const pickSection = useCallback((id: number) => { setSectionId(id); setQuery(""); }, []);
+  const pickSection = useCallback((id: number | null) => { setSectionId(id); setQuery(""); setPicked(null); }, []);
 
   const openProduct = useCallback((p: MenuProduct) => {
     setEditing(p.id);
@@ -128,9 +165,9 @@ export function useMenu(t: T, language: Language) {
       productKey.current = null;
       toast(t(editing === "new" ? "toast.added" : "toast.saved", { name: name(f.name) }));
       // the form now shows what was saved, as the database holds it ("٦٠٠٠" typed reads back as 6000)
-      const saved = (await load(true))?.products.find((p) => p.id === id);
+      const saved = (await loadPage(true))?.rows.find((p) => p.id === id);
       if (saved) openProduct(saved); else setEditing(id);
-      setSectionId(f.idMenu);
+      setPicked(id);
     } catch (e) {
       const code = errorCode(e);
       setProblem(code);
@@ -138,14 +175,14 @@ export function useMenu(t: T, language: Language) {
     } finally {
       setBusy(false);
     }
-  }, [form, decimals, current, editing, db, toast, t, load, language, openProduct]);   // name() reads language
+  }, [form, decimals, current, editing, db, toast, t, load, loadPage, language, openProduct]);   // name() reads language
 
   // the "sold now" switch in the list: one tap turns the product on or off at once (sold out for today)
   const toggleActive = useCallback(async (p: MenuProduct) => {
     setSwitching((s) => new Set(s).add(p.id));
     try {
       await withTimeout(db.menu.updateProduct(p.id, { idMenu: p.idMenu, name: p.name, unit: p.unit, isPrepared: p.isPrepared, isActive: !p.isActive }));
-      setData((d) => d && { ...d, products: d.products.map((x) => (x.id === p.id ? { ...x, isActive: !p.isActive } : x)) });
+      setPage((d) => d && { ...d, rows: d.rows.map((x) => (x.id === p.id ? { ...x, isActive: !p.isActive } : x)) });
       if (editing === p.id) setForm((f) => ({ ...f, isActive: !p.isActive }));
       toast(t(p.isActive ? "toast.sold_out" : "toast.on_sale", { name: name(p.name) }));
     } catch (e) {
@@ -198,7 +235,7 @@ export function useMenu(t: T, language: Language) {
     setRemoving({ kind, id, from });
   }, []);
   const removingName = removing
-    ? name((removing.kind === "product" ? data?.products : data?.sections)?.find((x) => x.id === removing.id)?.name ?? {}) : "";
+    ? name((removing.kind === "product" ? products : data?.sections)?.find((x) => x.id === removing.id)?.name ?? {}) : "";
   const confirmRemove = useCallback(async () => {
     const r = removing;
     if (!r || !data) return;
@@ -206,7 +243,7 @@ export function useMenu(t: T, language: Language) {
     setRemoveProblem(null);
     try {
       if (r.kind === "product") {
-        await withTimeout(db.menu.removeProduct(data.products.find((p) => p.id === r.id)!));
+        await withTimeout(db.menu.removeProduct(products.find((p) => p.id === r.id)!));
         if (editing === r.id) setEditing(null);
       } else {
         await withTimeout(db.menu.removeSection(data.sections.find((s) => s.id === r.id)!));
@@ -214,7 +251,7 @@ export function useMenu(t: T, language: Language) {
       }
       toast(t("toast.removed", { name: removingName }));
       setRemoving(null);
-      await load(true);
+      if (r.kind === "section") { setSectionId(null); await load(true); } else await loadPage(true);
     } catch (e) {
       const code = errorCode(e);
       setRemoveProblem(code);
@@ -222,11 +259,14 @@ export function useMenu(t: T, language: Language) {
     } finally {
       setBusy(false);
     }
-  }, [removing, data, db, editing, toast, t, removingName, load]);
+  }, [removing, data, products, db, editing, toast, t, removingName, load, loadPage]);
 
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(),
     currency: data?.currency ?? { code: "IQD", decimals: 0 }, sections, section, pickSection, query, setQuery, products,
+    tableLoading: page === null && pageError === null, pageError, retryPage: () => void loadPage(), costsSeen: page?.costsSeen ?? false,
+    sort, setSort, shown, pick: setPicked, picked,
+    paging: { loaded: products.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     editing, current, form, setField, setName, openProduct, newProduct, closeProduct, save, busy, problem,
     switching, toggleActive,
     sectionForm, openSection, setSectionName, saveSection, closeSection: () => setSectionForm(null), sectionProblem,

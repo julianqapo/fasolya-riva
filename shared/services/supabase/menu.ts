@@ -54,6 +54,29 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
         }),
       };
     },
+    async sections() {
+      const [sections, currency, held] = await withTimeout(Promise.all([
+        client.from("menu").select("id, name").eq("is_deleted", false).order("id"),
+        client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle(),
+        // only each product's section: how many each one holds (SECTION EMPTY RULE)
+        client.from("product").select("id_menu").eq("is_deleted", false),
+      ]));
+      for (const r of [sections, currency, held]) if (r.error) throw fail(r.error);
+      const count = (id: number) => (held.data ?? []).filter((p) => p.id_menu === id).length;
+      return { currency: { code: currency.data?.code ?? "IQD", decimals: currency.data?.decimal_places ?? 0 },
+        sections: (sections.data ?? []).map((s) => ({ id: s.id, name: s.name as LocalText, count: count(s.id) })) };
+    },
+    // the Menu table: one page sorted, searched and counted by the database (list_menu_products, TABLE READ RULE)
+    async list(q) {
+      const { data, error } = await withTimeout(Promise.resolve(client.rpc("list_menu_products", { p_id_menu: q.idMenu, p_search: q.search,
+        p_sort: q.sort, p_descending: q.descending, p_language: q.language, p_offset: q.offset })));
+      if (error) throw fail(error);
+      const page = data as { rows: { id: number; id_menu: number; name: LocalText; section: LocalText; unit: Unit; is_prepared: boolean; is_active: boolean;
+        price: number | string | null; cost: number | string | null; stock: number | string; locked: boolean }[]; total: number; costs_seen: boolean };
+      return { total: page.total, costsSeen: page.costs_seen, rows: page.rows.map((p) => ({ id: p.id, idMenu: p.id_menu, name: p.name, section: p.section,
+        unit: p.unit, isPrepared: p.is_prepared, isActive: p.is_active, price: p.price == null ? null : Number(p.price),
+        cost: p.cost == null ? null : Number(p.cost), stock: Number(p.stock), locked: p.locked })) };
+    },
     async addSection(requestKey, name) { return (await call("create_menu", { p_request_key: requestKey, p_name: fullName(name) })).id; },
     async renameSection(id, name) { await call("update_menu", { p_id_menu: id, p_name: fullName(name), p_is_deleted: false }); },
     async removeSection(s) { await call("update_menu", { p_id_menu: s.id, p_name: fullName(s.name), p_is_deleted: true }); },

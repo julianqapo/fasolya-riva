@@ -13,13 +13,18 @@ first job after sign-up: nothing can be sold until a product has a price.
   owner can log in (the Supabase adapter is written, not yet tried against it).
 
 ## What the owner sees and does
-- **Sections:** pick one to see its products, with how many each holds. Add a section (a name, in the owner's language
-  first and the other three when asked). The pencil beside the products' title renames the open section; Remove works
-  only when the section holds no product: the page turns it off, and the database refuses it too, whatever writes it
-  (SECTION EMPTY RULE, 0123: SECTION_NOT_EMPTY).
-- **Products:** each row shows the name (a long name wraps, never cut), its unit and, for stock, how many are left,
-  the price (or "No price": not sold yet), and a **Sold now** switch: one tap marks it sold out for today, or back.
-  The search looks in every section.
+As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
+- **The top bar:** at its end, beside the `?`: the search (every section, every language), + Section and + Product, small.
+- **Sections:** chips under the top bar: All, then each; the chosen one orange, with a pencil to rename it or, when it
+  holds no product, remove it (the database refuses a section that is not empty: SECTION EMPTY RULE).
+- **Products (large screen):** the shared Table (STRICT SCREEN RULES 18): Product, Section, Kind (made here or bought),
+  Price ("No price" in raspberry until one is set), Kitchen cost, In stock, Off; tapping a heading sorts every product by
+  it, with its arrow; 50 at a time as the person scrolls; "50 of 120 products" under it. The database sorts, searches,
+  counts and pages them (list_menu_products, TABLE READ RULE); the kitchen cost shows and sorts only for the owner,
+  view_reports and manage_menu (COST READ RULE).
+- **The chosen product (the detail column, the first until one is tapped):** its section, kind and unit, its name and
+  price; its name in each of the four languages; its price and kitchen cost (made here) or what is in stock (bought);
+  On sale (a switch: sold out for today in one tap); Remove, Change price and Edit (the product window).
 - **The product form:** name (own language first, the other three folded; at least one filled, held by the database too:
   NAME FILLED RULE), section, **Made here** (a dish: no stock,
   an optional cost to make one) or **From stock** (bought ready: counted by supplier bills), the unit it is sold by,
@@ -31,15 +36,10 @@ first job after sign-up: nothing can be sold until a product has a price.
   bills and reports keep it; to stop selling for a while, turn off Sold now.
 
 ## Each device (THREE APPS, ONE PER SCREEN; measured, page never scrolls)
-- **Large screen:** the products as cards across the whole width, scrolling inside their part; a product, new or
-  changed, opens in its window (ADD AND CHANGE IN A WINDOW, owner 2026-11-27), Save always in view.
-- **Every size:** the sections as a segmented switch in the top bar, the open one raised in white, "+" adds one;
-  the products as white cards on the page's grey, with their kind in a ring, the switch and the price.
-- **Tablet:** the same, touch-sized; the product window opens over the cards.
-- **Phone:** the products two cards to a row with their switch under the thumb, Add product in the
-  bottom bar; a product opens as a sheet from the bottom with Save under the thumb.
-Measured with a product open at 1920×1080, 1440×900, 1366×600, 1280×800, 1180×820, 820×1180, 390×844 and 360×600,
-in English and Arabic, light and dark: the page's height equals the window, nothing past the bottom, nothing cut.
+- **Large screen:** the chips and the table beside a 340px detail column; each scrolls inside itself.
+- **Tablet:** the same, touch-sized; the products as one rounded list with its sort (two chips) and "50 of 120" above it.
+- **Phone:** + Section and + Product under the large title, the chips, the search and the list; a tap slides the
+  product in as its own screen with Back.
 
 ## Answers
 NAME_REQUIRED (checked before sending, and by the database), SECTION_REQUIRED, PRICE_INVALID, COST_INVALID, PRICE_KEEP

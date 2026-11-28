@@ -224,6 +224,25 @@ SELECT atk.refused(atk.owner(901), format('SELECT public.list_stock(%s)', a), 'I
     $$'all', '', NULL, false, 'en', 0$$, $$'all', '', 'name', NULL, 'en', 0$$, $$'all', '', 'name', false, 'fr', 0$$,
     $$'all', '', 'name', false, NULL, 0$$, $$'all', '', 'name', false, 'en', -1$$, $$'all', '', 'name', false, 'en', 100001$$,
     $$'all', '', 'name', false, 'en', NULL$$, $$'all', repeat('x', 101), 'name', false, 'en', 0$$]) a;
+-- N16 list_menu_products (TABLE READ RULE, 0129): every staff member lists the menu, but only those product_prep's read policy
+-- lets in see or sort by the kitchen cost
+SELECT atk.refused(atk.staff(901, 5001), format('SELECT public.list_menu_products(NULL, %L, %L, %s, %L, 0)', '', 'cost', d, 'en'), 'NO_PERMISSION',
+  'N16 the waiter sorts the menu by kitchen cost') FROM unnest(ARRAY['true', 'false']) d;
+SELECT is(atk.val(atk.staff(901, 5001), $$SELECT public.list_menu_products(NULL, '', 'price', true, 'en', 0)$$) ->> 'costs_seen', 'false', 'N16 allowed: the waiter lists the menu, without costs');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_menu_products(NULL, '', 'name', false, 'en', 0)$$) -> 'rows') r
+  WHERE r ->> 'cost' IS NOT NULL), 0::bigint, 'N16 ... and no row carries a kitchen cost');
+SELECT is((SELECT r ->> 'cost' FROM jsonb_array_elements(atk.val(atk.owner(901), $$SELECT public.list_menu_products(NULL, '', 'cost', true, 'en', 0)$$) -> 'rows') r
+  WHERE (r ->> 'id')::bigint = 5001), '5000', 'N16 allowed: the owner sees the dish''s kitchen cost');
+SELECT is(atk.val(atk.staff(901, 5003), $$SELECT public.list_menu_products(NULL, '', 'cost', false, 'ar', 0)$$) ->> 'costs_seen', 'true', 'N16 allowed: view_reports sorts by cost');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_menu_products(NULL, '', 'name', false, 'en', 0)$$, 'STAFF_INACTIVE', 'N16 a suspended login lists the menu');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_menu_products(NULL, '', 'name', false, 'en', 0)$$, 'NO_PERMISSION', 'N16 a customer lists the menu');
+SELECT is((atk.val(atk.owner(901), $$SELECT public.list_menu_products(NULL, '', 'name', false, 'en', 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.product WHERE id_business = 901 AND NOT is_deleted), 'N16 901 counts only its own products');
+SELECT atk.refused(atk.owner(901), 'SELECT public.list_menu_products(999999, '''', ''name'', false, ''en'', 0)', 'NOT_FOUND', 'N16 a section that does not exist');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_menu_products(%s)', a), 'INVALID_VALUE', 'N16 list_menu_products(' || a || ')')
+  FROM unnest(ARRAY[$$NULL, '', 'colour', false, 'en', 0$$, $$NULL, '', NULL, false, 'en', 0$$, $$NULL, '', 'name', NULL, 'en', 0$$,
+    $$NULL, '', 'name', false, 'fr', 0$$, $$NULL, '', 'name', false, 'en', -1$$, $$NULL, '', 'name', false, 'en', 100001$$,
+    $$NULL, repeat('x', 101), 'name', false, 'en', 0$$]) a;
 -- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
 -- a money permission, so a new cost column cannot be left open to every staff member
 SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c

@@ -1,6 +1,6 @@
 // apps/staff/app/(shared)/menu/menu.help.ts — the help of the Menu page and of every button on it (CLAUDE.md section 7,
 // ONLY WHAT MATTERS). Removing a product or a section cannot be undone, so those carry a warning.
-import { panelHelp, sidebarHelp, signOutHelp, type PageHelp } from "@fasolya/ui/help";
+import { sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "@fasolya/ui/help";
 
 export const menuHelp: PageHelp = {
   page: "menu",
@@ -9,6 +9,9 @@ export const menuHelp: PageHelp = {
   steps: ["help.step.1", "help.step.2", "help.step.3"],
   notes: ["help.note.1", "help.note.2"],
   buttons: [
+    { id: "back", title: "title", summary: "help.back.summary", steps: ["help.back.step.1"] },
+    { id: "price-change", title: "price.change", summary: "help.price.summary", steps: ["help.price.step.1"] },
+    { id: "product-edit", title: "edit", summary: "help.edit.summary", steps: ["help.edit.step.1"] },
     { id: "section-pick", title: "help.section_pick.title", summary: "help.section_pick.summary", steps: ["help.section_pick.step.1"] },
     { id: "section-add", title: "section.add", summary: "help.section_add.summary", steps: ["help.section_add.step.1", "help.section_add.step.2"] },
     { id: "section-edit", title: "section.edit", summary: "help.section_edit.summary", steps: ["help.section_edit.step.1", "help.section_edit.step.2"] },
@@ -28,7 +31,7 @@ export const menuHelp: PageHelp = {
       warnings: ["help.remove_confirm.warning"] },
     { id: "remove-cancel", title: "cancel", summary: "help.remove_cancel.summary", steps: ["help.remove_cancel.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
-    panelHelp,
+    tableHelp,
     sidebarHelp,
     signOutHelp,
   ],
