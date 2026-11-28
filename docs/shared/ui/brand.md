@@ -16,7 +16,7 @@ a file it writes by hand, or the copies drift apart.
 
 - `shared/ui/brand/<logo>-<light|dark>.svg`: a full square. `…-rounded.svg`: rounded corners, see-through edges.
 - A copy of them in `parked/apple-design/logos/` for the design playground's `logos.html`.
-- Each app's icon files, made by `icons.mjs` (with `sharp`): the brand in `apps/customer/public/`, each built type's
+- Each app's icon files, made by `icons.mjs` (with `sharp`): the brand in `apps/customer/public/` (and `apps/website/public/` once the website exists), each built type's
   logo in `apps/staff/public/types/<type>/`. A type with a folder but no logo stops the script. A new type: make its folder (with its manifest), then run
   `make.py` (CLAUDE.md, Adding a new business type). The shop PC serves the same files for its business's type.
 

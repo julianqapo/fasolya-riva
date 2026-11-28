@@ -1,12 +1,12 @@
 // shared/ui/brand/icons.mjs — makes each app's icon files from the logo SVGs in this folder (ui-instructions.txt
 // section 1, the logo lines). Run by make.py; never edit a written file by hand.
-// Each app gets the same set, from its own logo: the brand (coffee beans) for the customer app, and each business
+// Each app gets the same set, from its own logo: the brand (coffee beans) for the customer app and the website, and each business
 // type's own logo for that type's folder in the staff app (public/types/<type>/, chosen by the address: vercel.json).
 //   icon.svg              the browser tab and inside the app (the install window): rounded corners
 //   icon-192.png, -512    the installed app on a computer (manifest "any"): rounded, Chrome and Edge show it as drawn
 //   icon-maskable-512.png Android's home screen (manifest "maskable"): a full square, Android cuts its own shape
 //   apple-touch-icon.png  iPhone and iPad: a full square, iOS rounds it and fills see-through corners with black
-import { copyFileSync, existsSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 
@@ -24,6 +24,13 @@ async function iconsFor(logo, dir) {
 }
 
 await iconsFor("brand", join("apps", "customer", "public"));
+// the product website (fasolya.com) shows the brand too; it is not built yet, so it gets its icons once apps/website/
+// exists (its public/ folder is made then), never a half-made app folder now
+const website = join("apps", "website");
+if (existsSync(website)) {
+  mkdirSync(join(website, "public"), { recursive: true });
+  await iconsFor("brand", join(website, "public"));
+}
 // only the types already built have a folder; a new type gets its icons once its folder exists
 const types = join("apps", "staff", "public", "types");
 for (const type of readdirSync(types)) {
