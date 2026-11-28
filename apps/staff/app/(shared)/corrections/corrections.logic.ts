@@ -1,0 +1,142 @@
+// apps/staff/app/(shared)/corrections/corrections.logic.ts — the Corrections page's state and actions, as designed in
+// parked/apple-design/studio.html: the bills closed in a period (or the one of a number typed) as a table sorted by the
+// column tapped, newest first at the start (the database does it: list_closed_bills, TABLE READ RULE); the bill picked (the
+// first until one is tapped) with its items and money rows (bills.bill); and the windows (ADD AND CHANGE IN A WINDOW):
+// money back, items back, fix a payment. Data only through useServices(); every correction carries a request key. No JSX.
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useServices } from "@fasolya/services/services";
+import { errorCode, withTimeout } from "@fasolya/services/errors";
+import type { BillDetail, BillMoney, Currency, PaymentMethod } from "@fasolya/services/bills";
+import type { ClosedPage, ClosedPeriod, ClosedSort } from "@fasolya/services/corrections";
+import type { Sort } from "@fasolya/ui/components/Table";
+import { amountText, parseAmount } from "@fasolya/ui/i18n";
+import { useToast } from "@fasolya/ui/components/Toast";
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+/** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
+const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
+  "ITEMS_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
+export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
+
+/** A money row staff may fix here: a payment not cancelled and not itself a cancellation (its change rows go with it). */
+export const fixable = (m: BillMoney) => m.type === "payment" && !m.isChange && !m.isReversal && !m.cancelled && m.method !== null;
+
+type Win = { kind: "money_back" } | { kind: "items_back" } | { kind: "fix"; money: BillMoney };
+
+export function useCorrections(t: T) {
+  const { db } = useServices();
+  const toast = useToast();
+  const [period, setPeriod] = useState<ClosedPeriod>("today");
+  const [search, setSearch] = useState("");
+  const [number, setNumber] = useState<number | null>(null);
+  const [page, setPage] = useState<ClosedPage | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sort, setSort] = useState<Sort>({ by: "closed", descending: true });   // newest first, its arrow from the first load
+  const asked = useRef(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [base, setBase] = useState<Currency | null>(null);   // every bill total is in it
+  const [detail, setDetail] = useState<BillDetail | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [win, setWin] = useState<Win | null>(null);
+  const [origin, setOrigin] = useState<DOMRect | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [form, setForm] = useState({ amount: "", method: "cash" as PaymentMethod, note: "", back: {} as Record<number, number>, toStock: true });
+  // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
+  const key = useRef<string | null>(null);
+  const keyNow = () => (key.current ??= crypto.randomUUID());
+
+  // a bill number typed finds that bill (a pause first, so each digit is not a request)
+  useEffect(() => {
+    const id = setTimeout(() => { const n = Number(search.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))); setNumber(search.trim() && Number.isInteger(n) && n > 0 ? n : null); }, 300);
+    return () => clearTimeout(id);
+  }, [search]);
+  const ask = useCallback((offset: number) => withTimeout(db.corrections.page({ period, number, sort: sort.by as ClosedSort, descending: sort.descending, offset })),
+    [db, period, number, sort]);
+  const load = useCallback(async () => {
+    const n = ++asked.current;
+    setLoadError(null); setMoreError(null); setPage(null); setPicked(null);
+    try { const p = await ask(0); if (n === asked.current) setPage(p); }
+    catch (e) { if (n === asked.current) setLoadError(errorKey(errorCode(e))); }
+  }, [ask]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void withTimeout(db.customers.currencies()).then((c) => setBase(c.find((x) => x.isBase) ?? null), () => setBase(null)); }, [db]);
+  const more = useCallback(async () => {
+    if (!page || loadingMore || page.rows.length >= page.total) return;
+    setLoadingMore(true); setMoreError(null);
+    try { const next = await ask(page.rows.length); setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows] }); }
+    catch (e) { setMoreError(errorKey(errorCode(e))); }
+    finally { setLoadingMore(false); }
+  }, [page, loadingMore, ask]);
+
+  const rows = useMemo(() => page?.rows ?? [], [page]);
+  const current = rows.find((b) => b.id === picked) ?? rows[0] ?? null;
+  const loadDetail = useCallback(async (id: number) => {
+    setDetailError(null);
+    try { setDetail(await withTimeout(db.bills.bill(id))); } catch (e) { setDetail(null); setDetailError(errorKey(errorCode(e))); }
+  }, [db]);
+  useEffect(() => { setDetail(null); if (current) void loadDetail(current.id); }, [current?.id, loadDetail]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const open = useCallback((w: Win, from: DOMRect | null) => {
+    setProblem(null); setOrigin(from); setWin(w); key.current = null;
+    setForm({ amount: w.kind === "fix" ? amountText(w.money.amount, w.money.currency.decimals) : "", method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
+      note: "", back: {}, toStock: true });
+  }, []);
+  const close = useCallback(() => setWin(null), []);
+  const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
+    setBusy(true); setProblem(null);
+    try { await withTimeout(work()); toast(message); setWin(null); key.current = null; if (current) await loadDetail(current.id); await reloadRow(); }
+    catch (e) { setProblem(errorCode(e)); }
+    finally { setBusy(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toast, current, loadDetail]);
+  // the bill's new total after a correction, without losing the list's place
+  const reloadRow = async () => {
+    if (!current) return;
+    try {
+      const one = await withTimeout(db.corrections.page({ period, number: current.id, sort: "closed", descending: true, offset: 0 }));
+      const fresh = one.rows[0];
+      if (fresh) setPage((p) => p && { ...p, rows: p.rows.map((r) => (r.id === fresh.id ? fresh : r)) });
+    } catch { /* the list keeps the old total; the detail shows the new one */ }
+  };
+
+  const saveMoneyBack = useCallback(async () => {
+    if (!detail) return;
+    const amount = parseAmount(form.amount, detail.base.decimals);
+    if (!amount) return setProblem("AMOUNT_REQUIRED");
+    if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
+    const id = detail.id;
+    await run(() => db.corrections.refund(keyNow(), id, amount, form.method, form.note), t("toast.money_back", { n: id }));
+  }, [detail, form, run, db, t]);
+  const saveItemsBack = useCallback(async () => {
+    if (!detail) return;
+    const items = Object.entries(form.back).filter(([, q]) => q > 0).map(([id, q]) => ({ idLine: Number(id), quantity: q }));
+    if (items.length === 0) return setProblem("ITEMS_REQUIRED");
+    if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
+    const id = detail.id;
+    await run(() => db.corrections.returnItems(keyNow(), id, items, form.toStock, form.method, form.note), t("toast.items_back", { n: id }));
+  }, [detail, form, run, db, t]);
+  const saveFix = useCallback(async () => {
+    if (win?.kind !== "fix") return;
+    const m = win.money;
+    const amount = parseAmount(form.amount, m.currency.decimals);
+    if (!amount) return setProblem("AMOUNT_REQUIRED");
+    if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
+    await run(() => db.corrections.fixPayment(keyNow(), m.id, form.method, amount, m.amount, form.note), t("toast.fixed"));
+  }, [win, form, run, db, t]);
+
+  return {
+    base, period, setPeriod, search, setSearch, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
+    detail, detailError, retryDetail: () => { if (current) void loadDetail(current.id); },
+    sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
+    win, origin, open, close, busy, problem,
+    form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
+    setBack: (idLine: number, n: number) => { setForm((f) => ({ ...f, back: { ...f.back, [idLine]: n } })); setProblem(null); },
+    saveMoneyBack, saveItemsBack, saveFix,
+  };
+}
+export type CorrectionsState = ReturnType<typeof useCorrections>;

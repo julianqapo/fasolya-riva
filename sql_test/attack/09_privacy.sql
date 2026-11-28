@@ -332,6 +332,29 @@ SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_printers('name', f
 SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_printers('name', false, 0)$$, 'NO_PERMISSION', 'N23 a customer reads the printers');
 SELECT atk.refused(atk.owner(901), format('SELECT public.list_printers(%s)', a), 'INVALID_VALUE', 'N23 list_printers(' || a || ')')
   FROM unnest(ARRAY[$$'colour', true, 0$$, $$NULL, true, 0$$, $$'name', NULL, 0$$, $$'name', true, -1$$, $$'name', true, 100001$$]) a;
+-- N24 list_bookings (TABLE READ RULE, 0138): every staff member reads the business's own bookings
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_bookings('later', 'when', false, 0)$$) -> 'rows') r
+  WHERE NOT EXISTS (SELECT 1 FROM public.booking b WHERE b.id_business = 901 AND b.id = (r ->> 'id')::bigint)), 0::bigint, 'N24 allowed: the waiter reads only 901''s bookings');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_bookings('today', 'when', false, 0)$$, 'STAFF_INACTIVE', 'N24 a suspended login reads the bookings');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_bookings('today', 'when', false, 0)$$, 'NO_PERMISSION', 'N24 a customer reads the bookings');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_bookings(%s)', a), 'INVALID_VALUE', 'N24 list_bookings(' || a || ')')
+  FROM unnest(ARRAY[$$'yesterday', 'when', false, 0$$, $$NULL, 'when', false, 0$$, $$'today', 'colour', false, 0$$, $$'today', 'when', NULL, 0$$,
+    $$'today', 'when', false, -1$$, $$'today', 'when', false, 100001$$]) a;
+-- N25 list_closed_bills (TABLE READ RULE, 0139): only corrections reads the closed bills to fix; 5001 has no corrections
+SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.list_closed_bills('30_days', NULL, 'closed', true, 0)$$, 'NO_PERMISSION', 'N25 the waiter lists closed bills');
+SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.list_closed_bills('30_days', NULL, 'closed', true, 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.reservation WHERE id_business = 901 AND is_discharged
+     AND COALESCE(discharged_at, updated_at) >= (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 901)) - interval '29 days')
+                                                AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 901)),
+  'N25 allowed: corrections lists 901''s closed bills, and only 901''s');
+SELECT is((atk.val(atk.owner(901), format('SELECT public.list_closed_bills(%L, %s, %L, true, 0)', '30_days',
+  (SELECT min(id) FROM public.reservation WHERE id_business <> 901 AND is_discharged AND id NOT IN (SELECT id FROM public.reservation WHERE id_business = 901)), 'closed')) ->> 'total')::bigint,
+  0::bigint, 'N25 another business''s bill number finds nothing');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_closed_bills('today', NULL, 'closed', true, 0)$$, 'STAFF_INACTIVE', 'N25 a suspended login lists closed bills');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_closed_bills('today', NULL, 'closed', true, 0)$$, 'NO_PERMISSION', 'N25 a customer lists closed bills');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_closed_bills(%s)', a), 'INVALID_VALUE', 'N25 list_closed_bills(' || a || ')')
+  FROM unnest(ARRAY[$$'year', NULL, 'closed', true, 0$$, $$NULL, NULL, 'closed', true, 0$$, $$'today', NULL, 'colour', true, 0$$, $$'today', NULL, NULL, true, 0$$,
+    $$'today', NULL, 'closed', NULL, 0$$, $$'today', NULL, 'closed', true, -1$$, $$'today', NULL, 'closed', true, 100001$$]) a;
 -- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
 -- a money permission, so a new cost column cannot be left open to every staff member
 SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c

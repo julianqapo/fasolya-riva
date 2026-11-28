@@ -19,6 +19,7 @@ Built:
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) (Wants bill, Reserved, Move) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
+- [Bookings](staff/(restaurant)/bookings/README.md) — a day's bookings as a sorted table beside the one picked; deposits, arrival, cancel (windows)
 - [Staff](staff/(shared)/staff/README.md) — the team beside the chosen person; Can log in and each permission a switch saved at once
 - [Settings](staff/(shared)/settings/README.md) — the currencies as a sorted table beside the one picked, rates, closing the business (windows)
 - [Change history](staff/(shared)/logs/README.md) — who changed what and when, as a sorted table 50 at a time; by period and person; each change field by field
@@ -28,16 +29,15 @@ Built:
 - [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry, sorted by any column and loaded 50 at a time; batches with supplier; stock out, correct, delete, made here (windows)
 - [Suppliers](staff/(shared)/suppliers/README.md) — suppliers in a table sorted by any column and loaded 50 at a time, their invoices (each in its window), stock received and money paid
 - [Customers](staff/(shared)/customers/README.md) — your customers in a table sorted by any column and loaded 50 at a time, what each owes per bill; add, edit, pay a debt, write off (windows)
+- [Corrections](staff/(shared)/corrections/README.md) — the closed bills as a sorted table beside the one picked; money back, items back, fix a payment (windows)
 - [Menu](staff/(shared)/menu/README.md) — sections as chips, every product in a table sorted by any column and loaded 50 at a time, prices, kitchen costs, on sale (photos and saved notes next)
 - [Design](staff/design/README.md) — every part the pages are built from, each in its own card (buttons, choices, chips, statuses, a field, a window, colours), as the studio draws it; a preview, not a restaurant page
   - [Motion](staff/design/motion/README.md) — every animation of the app in one place (rows, statuses, totals, messages, fields, loading, page changes); a preview too
 
 **Planned: the restaurant (owner's list, 2026-11-26; the restaurant is built first, CLAUDE.md Build order).**
 Each line becomes a link to its README when the page is built.
-- `(restaurant)/bookings/` — reserve a table for a time
 - `(shared)/online-orders/` — built (above); still to add: delivery status after approval
 - `(shared)/menu/` — built (above); still to add: photos, saved notes (shortcuts)
-- `(shared)/corrections/` — refund, returned items, fix a wrong payment, write off a debt
 
 ## Customer app pages (`apps/customer/`)
 
@@ -85,6 +85,8 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase and pretend versions
 - [Logs](shared/services/logs.md) — the change history, filtered and paged; Supabase and pretend versions
 - [Printers](shared/services/printers.md) — the printers, their sections and what the shop computer finds; Supabase and pretend versions
+- [Bookings](shared/services/bookings.md) — a day's bookings, places, and the booking functions; Supabase and pretend versions
+- [Corrections](shared/services/corrections.md) — closed bills and their corrections; Supabase and pretend versions
 - [Reports](shared/services/reports.md) — sales, totals, month-ends; Supabase and pretend versions
 - [Expenses](shared/services/expenses.md) — expenses, kinds, the drawer and cash moves; Supabase and pretend versions
 - [Inventory](shared/services/inventory.md) — stock, batches, losses, corrections; Supabase and pretend versions

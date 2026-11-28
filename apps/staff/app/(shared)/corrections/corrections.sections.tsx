@@ -1,0 +1,248 @@
+// apps/staff/app/(shared)/corrections/corrections.sections.tsx — the Corrections page's parts and windows, as designed in
+// parked/apple-design/studio.html (owner, 2026-11-27): Today / 7 days / 30 days and the bill-number search at the end of the
+// top bar; the closed bills as the shared Table (Bill, Closed, Where, Total; newest first, 50 at a time), on the tablet and
+// phone a list; the bill picked in the detail column (its items and total, its money rows: a payment taps open its fix;
+// Items back and Money back); and the windows (money back, items back, fix a payment). Props in, callbacks out.
+import { AnimatePresence } from "motion/react";
+import { ArrowLeft, ArrowRight, Banknote, ChevronLeft, ChevronRight, CreditCard, Landmark, Minus, Plus, Receipt, RotateCcw, Search, TriangleAlert,
+  Undo2, Wallet } from "lucide-react";
+import { AmountPad } from "@fasolya/ui/components/AmountPad";
+import { Button } from "@fasolya/ui/components/Button";
+import { Choice } from "@fasolya/ui/components/Choice";
+import { Icon } from "@fasolya/ui/components/Icon";
+import { Input } from "@fasolya/ui/components/Input";
+import { ListRow } from "@fasolya/ui/components/ListRow";
+import { Modal } from "@fasolya/ui/components/Modal";
+import { Reveal } from "@fasolya/ui/components/Reveal";
+import { Skeleton } from "@fasolya/ui/components/Skeleton";
+import { Switch } from "@fasolya/ui/components/Switch";
+import { TileStrip } from "@fasolya/ui/components/TileStrip";
+import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
+import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
+import { pickText } from "@fasolya/services/text";
+import type { ClosedBill, ClosedPeriod } from "@fasolya/services/corrections";
+import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts";
+import styles from "./corrections.module.css";
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
+export type P = { t: T; language: Language; s: CorrectionsState; touch: boolean };
+
+// shortcut: times in the device's time zone (the session does not carry the business's yet); upgrade when it does
+const when = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone,
+  { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const where = (t: T, language: Language, b: { orderType: string; placeNumber?: number | null }) =>
+  (b.placeNumber ? t("table_n", { n: formatNumber(b.placeNumber, language) }) : t(`type.${b.orderType}`));
+const METHODS = [{ id: "cash" as const, icon: Banknote }, { id: "card" as const, icon: CreditCard }, { id: "transfer" as const, icon: Landmark }];
+
+/** Today / 7 days / 30 days, as Apple's segmented switch. */
+export function PeriodStrip({ t, s }: Pick<P, "t" | "s">) {
+  return <TileStrip label={t("period.label")} data-help="period" tiles={(["today", "7_days", "30_days"] as const).map((p) => ({ id: p, label: t(`period.${p}`) }))}
+    selected={s.period} onPick={(id) => s.setPeriod(id as ClosedPeriod)} />;
+}
+
+/** The bill-number search: a number finds that bill in any period. */
+export function NumberSearch({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: boolean }) {
+  return (
+    <label className={wide ? styles.searchWide : styles.search}><Icon icon={Search} size={15} />
+      <input className={styles.searchInput} type="search" inputMode="numeric" placeholder={t("search")} aria-label={t("search")} value={s.search}
+        onChange={(e) => s.setSearch(e.target.value)} /></label>
+  );
+}
+
+const columns = (t: T): Column[] => [{ id: "bill", label: t("col.bill"), sortable: true }, { id: "closed", label: t("col.closed"), sortable: true },
+  { id: "where", label: t("col.where"), sortable: true }, { id: "total", label: t("col.total"), end: true, sortable: true }];
+function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => void; touch: boolean }) {
+  return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(text)}</p>
+    <Button touch={touch} data-help="retry" onClick={retry}>{t("retry")}</Button></div>;
+}
+const empty = (t: T, s: CorrectionsState) => <div className={styles.empty}><Icon icon={Receipt} /><p>{t(s.search.trim() ? "empty_search" : "empty")}</p></div>;
+const total = (s: CorrectionsState, b: ClosedBill, language: Language) => {
+  const n = s.detail && s.detail.id === b.id ? s.detail.finalTotal : b.finalTotal;   // the bill picked shows its total after a correction
+  return s.base ? formatMoney(n, s.base.code, s.base.decimals, language) : formatNumber(n, language);
+};
+
+/** The large screen: the closed bills in the shared Table, as designed. */
+export function BillTable({ t, language, s }: Omit<P, "touch">) {
+  if (s.loadError) return <Failed t={t} text={s.loadError} retry={s.retry} touch={false} />;
+  return (
+    <Table t={t} language={language} columns={columns(t)} sort={s.sort} onSort={s.setSort} paging={s.paging} empty={!s.loading && s.rows.length === 0 && empty(t, s)}>
+      {s.loading && [0, 1, 2].map((i) => <tr key={i}><td colSpan={4}><Skeleton height={20} radius={6} /></td></tr>)}
+      {s.rows.map((b) => (
+        <tr key={b.id} data-help="bill" aria-selected={s.current?.id === b.id} tabIndex={0} onClick={() => s.pick(b.id)}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(b.id); } }}>
+          <td className="numeric"><b className={styles.cellName}>#{formatNumber(b.id, language)}</b></td>
+          <td className="numeric">{when(b.closedAt, language)}</td>
+          <td>{where(t, language, b)}</td>
+          <td className={`numeric ${styles.r}`}>{total(s, b, language)}</td>
+        </tr>
+      ))}
+    </Table>
+  );
+}
+
+/** The tablet and the phone: the same bills as one rounded list, its sort and "5 of 5" above it. */
+export function BillList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
+  if (s.loadError) return <Failed t={t} text={s.loadError} retry={s.retry} touch />;
+  const Next = rtl ? ChevronLeft : ChevronRight;
+  return (
+    <>
+      <div className={styles.listHead}>
+        <SortPicker t={t} columns={columns(t)} sort={s.sort} onSort={s.setSort} />
+        {s.paging.total > 0 && <span className={styles.listCount}>{loadedOf(t, language, s.paging)}</span>}
+      </div>
+      <div className={styles.inset}>
+        {s.loading && [0, 1].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
+        {!s.loading && s.rows.length === 0 && empty(t, s)}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {s.rows.map((b, i) => (
+            <ListRow key={b.id} index={i}>
+              <button type="button" className={`${styles.insetRow} ${chosen && s.current?.id === b.id ? styles.sel : ""}`} data-help="bill"
+                aria-pressed={chosen ? s.current?.id === b.id : undefined} onClick={() => s.pick(b.id)}>
+                <span className={styles.rowText}><b className={styles.cellName}>#{formatNumber(b.id, language)}</b>
+                  <span className={styles.subCell}>{where(t, language, b)} · {when(b.closedAt, language)}</span></span>
+                <span className={`numeric ${styles.amount}`}>{total(s, b, language)}</span>
+                <span className={styles.chev}><Icon icon={Next} size={16} /></span>
+              </button>
+            </ListRow>
+          ))}
+        </AnimatePresence>
+      </div>
+      <PageEnd t={t} language={language} paging={s.paging} />
+    </>
+  );
+}
+
+/** Under the table: how many are loaded of how many. */
+export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
+  return <div className={styles.legend}><span>{t("legend", { n: loadedOf(t, language, s.paging) })}</span></div>;
+}
+
+/** The bill picked, in the detail column (on the phone, its own screen with Back): its items and total, its money rows (a
+ *  payment taps open its fix; a change row goes with its payment), Items back and Money back. */
+export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { rtl: boolean } }) {
+  const c = s.current;
+  if (!c) return <aside className={styles.detail}>{!s.loading && <div className={styles.empty}><Icon icon={Receipt} /><p>{t("pick")}</p></div>}</aside>;
+  const d = s.detail?.id === c.id ? s.detail : null;
+  const money = (n: number, cur = d?.base) => (cur ? formatMoney(n, cur.code, cur.decimals, language) : formatNumber(n, language));
+  return (
+    <aside className={styles.detail}>
+      <div className={styles.head}>
+        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
+          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        <span className={styles.headSub}>{where(t, language, c)} · {t("closed_at", { at: when(c.closedAt, language) })}</span>
+        <b className={styles.headTitle}>{t("bill_n", { n: formatNumber(c.id, language) })}</b>
+      </div>
+      <div className={styles.lines}>
+        {s.detailError && !d && <Failed t={t} text={s.detailError} retry={s.retryDetail} touch={touch} />}
+        {!d && !s.detailError && [0, 1, 2].map((i) => <div key={i} className={styles.line}><Skeleton height={20} radius={6} /></div>)}
+        {d && <>
+          <div className={styles.sec}>{t("items")}</div>
+          {d.lines.map((l) => (
+            <div key={l.id} className={styles.line}><span>{formatNumber(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
+              <span className="numeric">{money(l.quantity * l.price)}</span></div>
+          ))}
+          {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric">−{money(d.total - d.finalTotal)}</span></div>}
+          <div className={styles.line}><b>{t("col.total")}</b><b className="numeric">{money(d.finalTotal)}</b></div>
+          <div className={styles.sec}>{t("money")}</div>
+          {d.money.filter((m) => !m.isReversal).map((m) => {
+            const body = <>
+              <span className={styles.rowText}><span>{t(`kind.${m.isChange ? "change" : m.type}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
+                {m.method && <span className={styles.subCell}>{t(`method.${m.method}`)}</span>}</span>
+              <span className="numeric">{m.isChange ? "−" : ""}{money(Math.abs(m.amount), m.currency)}</span></>;
+            return fixable(m)
+              ? <button key={m.id} type="button" className={styles.moneyRow} data-help="fix-payment" onClick={(e) => s.open({ kind: "fix", money: m }, e.currentTarget.getBoundingClientRect())}>
+                  {body}<span className={`${styles.chev} ${styles.flip}`}><Icon icon={ChevronRight} size={16} /></span></button>
+              : <div key={m.id} className={`${styles.line} ${m.cancelled ? styles.faded : ""}`}>{body}</div>;
+          })}
+        </>}
+      </div>
+      <div className={styles.acts}>
+        <Button touch={touch} data-help="items-back" disabled={!d || d.lines.length === 0} onClick={(e) => s.open({ kind: "items_back" }, e.currentTarget.getBoundingClientRect())}>{t("items_back")}</Button>
+        <Button variant="primary" touch={touch} data-help="money-back" disabled={!d} onClick={(e) => s.open({ kind: "money_back" }, e.currentTarget.getBoundingClientRect())}>{t("money_back")}</Button>
+      </div>
+    </aside>
+  );
+}
+
+function Problem({ t, code }: { t: T; code: string | null }) {
+  return <Reveal show={!!code} gap={12}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{code ? t(errorKey(code)) : ""}</p></Reveal>;
+}
+function Method({ t, s, touch, label }: Pick<P, "t" | "s" | "touch"> & { label: string }) {
+  return <Choice label={label} value={s.form.method} data-help="method" touch={touch} fill onPick={(v) => s.setForm("method", v)}
+    options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} />;
+}
+
+export function CorrectionWindows({ t, language, s, touch }: P) {
+  const w = s.win;
+  const d = s.detail;
+  const fix = w?.kind === "fix" ? w.money : null;
+  const why = <Input label={t("why")} touch={touch} maxLength={500} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />;
+  return (
+    <>
+      <Modal open={w?.kind === "money_back"} onClose={s.close} title={t("money_back_title", { n: d ? formatNumber(d.id, language) : "" })} icon={Wallet}
+        context={t("title")} closeLabel={t("close")} origin={s.origin} wide
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="money-back-save" onClick={() => void s.saveMoneyBack()}>{t("give_back")}</Button>}>
+        {d && (
+          <div className={styles.wrap}><div className={styles.grid2}>
+            <div className={styles.form}>
+              <Method t={t} s={s} touch={touch} label={t("given_back_by")} />
+              {why}
+              <p className={styles.hint}>{t("money_back_hint")}</p>
+              <Problem t={t} code={s.problem} />
+            </div>
+            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("give_back")} currency={d.base.code} decimals={d.base.decimals}
+              eraseLabel={t("erase")} touch={touch} />
+          </div></div>
+        )}
+      </Modal>
+
+      <Modal open={w?.kind === "items_back"} onClose={s.close} title={t("items_back_title", { n: d ? formatNumber(d.id, language) : "" })} icon={Undo2}
+        context={t("title")} closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="items-back-save" onClick={() => void s.saveItemsBack()}>{t("take_back")}</Button>}>
+        {d && (
+          <div className={styles.form}>
+            <div className={styles.steps}>
+              {d.lines.map((l) => {
+                const n = s.form.back[l.id] ?? 0;
+                return (
+                  <div key={l.id} className={styles.stepRow}>
+                    <span className={styles.rowText}><span>{isolate(pickText(l.name, language))}</span>
+                      <span className={styles.subCell}>{t("of_n", { n: formatNumber(l.quantity, language) })}</span></span>
+                    <span className={styles.stepper}>
+                      <Button touch={touch} data-help="items-count" aria-label={t("less")} disabled={n <= 0} onClick={() => s.setBack(l.id, n - 1)}><Icon icon={Minus} /></Button>
+                      <b className={`numeric ${styles.count}`}>{formatNumber(n, language)}</b>
+                      <Button touch={touch} data-help="items-count" aria-label={t("more")} disabled={n >= l.quantity} onClick={() => s.setBack(l.id, n + 1)}><Icon icon={Plus} /></Button>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <Switch on={s.form.toStock} label={t("to_stock")} touch={touch} data-help="to-stock" onChange={(on) => s.setForm("toStock", on)} />
+            <Method t={t} s={s} touch={touch} label={t("money_given_back_by")} />
+            {why}
+            <Problem t={t} code={s.problem} />
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={!!fix} onClose={s.close} title={t("fix_title", { n: d ? formatNumber(d.id, language) : "" })} icon={RotateCcw} context={t("title")}
+        closeLabel={t("close")} origin={s.origin} wide
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="fix-save" onClick={() => void s.saveFix()}>{t("fix_it")}</Button>}>
+        {fix && (
+          <div className={styles.wrap}><div className={styles.grid2}>
+            <div className={styles.form}>
+              <p className={styles.hint}>{t("fix_was", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, fix.currency.decimals, language),
+                at: when(fix.createdAt, language) })}</p>
+              <Method t={t} s={s} touch={touch} label={t("paid_by")} />
+              {why}
+              <p className={styles.hint}>{t("fix_hint")}</p>
+              <Problem t={t} code={s.problem} />
+            </div>
+            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("amount")} currency={fix.currency.code} decimals={fix.currency.decimals}
+              eraseLabel={t("erase")} touch={touch} />
+          </div></div>
+        )}
+      </Modal>
+    </>
+  );
+}

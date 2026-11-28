@@ -127,4 +127,21 @@ SELECT public.close_bill(gen_random_uuid(), :bc, 'payment', 30000, 1000, 'cash')
 SELECT public.refund_bill(gen_random_uuid(), :bc, 20000, 'cash', 'complaint');
 SELECT test.eq((public.return_items(gen_random_uuid(), :bc, ('[{"id_reservation_order": ' || :lc || ', "quantity": 1}]')::jsonb, true, 'cash', 'returned')
                 -> 'money_back' ->> 'refund')::bigint, 5000::bigint, 'after a complaint the kept burger still costs 5,000');
+-- list_bookings (0138): the deposit booking above is in 'later' (in 2 days), with its deposit bill
+SELECT test.eq((SELECT (r ->> 'deposit')::bigint FROM jsonb_array_elements(public.list_bookings('later', 'when', false, 0) -> 'rows') r WHERE (r ->> 'id')::bigint = :bk),
+  10000::bigint, 'a booking carries what was paid on its deposit bill');
+SELECT test.eq((public.list_bookings('later', 'when', false, 0) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.booking WHERE id_business = 1 AND booked_for >= (((now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1))::date + 2)::timestamp
+     AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1))),
+  'later counts every booking from the day after tomorrow');
+SELECT test.expect_error($$SELECT public.list_bookings('yesterday', 'when', false, 0)$$, 'INVALID_VALUE');
+-- list_closed_bills (0139): the closed bills of today, and one found by its number
+SELECT test.eq((public.list_closed_bills('today', NULL, 'closed', true, 0) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.reservation WHERE id_business = 1 AND is_discharged AND COALESCE(discharged_at, updated_at) >=
+    (date_trunc('day', now() AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1))) AT TIME ZONE (SELECT timezone FROM public.business WHERE id = 1)),
+  'list_closed_bills counts the bills closed today');
+SELECT test.eq((public.list_closed_bills('today', :bc, 'closed', true, 0) -> 'rows' -> 0 ->> 'id')::bigint, :bc::bigint, 'a bill number finds its bill');
+SELECT test.eq((SELECT bool_and(a >= b) FROM (SELECT (r ->> 'final_total')::bigint a, lead((r ->> 'final_total')::bigint) OVER (ORDER BY o) b
+  FROM jsonb_array_elements(public.list_closed_bills('30_days', NULL, 'total', true, 0) -> 'rows') WITH ORDINALITY x(r, o)) t WHERE b IS NOT NULL), true, 'sorted by total, largest first');
+SELECT test.expect_error($$SELECT public.list_closed_bills('year', NULL, 'closed', true, 0)$$, 'INVALID_VALUE');
 RESET ROLE;

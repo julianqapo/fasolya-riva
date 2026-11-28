@@ -1,0 +1,32 @@
+// shared/services/supabase/corrections.ts — the Corrections service on the cloud: the closed bills through
+// list_closed_bills (sorted and paged by the database), and the corrections only through refund_bill, return_items and
+// correct_transaction (RPC ONLY RULE).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { OrderType } from "../online-orders.ts";
+import type { CorrectionsDb } from "../corrections.ts";
+import { caller } from "./rpc.ts";
+
+export function supabaseCorrections(client: SupabaseClient, onLoginGone: (code: string) => void): CorrectionsDb {
+  const { call } = caller(client, onLoginGone);
+  return {
+    async page(q) {
+      const r = await call<{ rows: { id: number; closed_at: string; order_type: OrderType; place_number: number | null; final_total: number | string }[];
+        total: number }>("list_closed_bills", { p_period: q.period, p_number: q.number, p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });
+      return { total: r.total, rows: r.rows.map((b) => ({ id: b.id, closedAt: new Date(b.closed_at), orderType: b.order_type, placeNumber: b.place_number,
+        finalTotal: Number(b.final_total) })) };
+    },
+    async refund(requestKey, idBill, amount, way, note) {
+      await call("refund_bill", { p_request_key: requestKey, p_id_reservation: idBill, p_amount: amount, p_refund_way: way, p_note: note.trim() });
+    },
+    async returnItems(requestKey, idBill, items, backToStock, way, note) {
+      await call("return_items", { p_request_key: requestKey, p_id_reservation: idBill,
+        p_items: items.map((i) => ({ id_reservation_order: i.idLine, quantity: i.quantity })), p_back_to_stock: backToStock, p_refund_way: way, p_note: note.trim() });
+    },
+    async fixPayment(requestKey, idMoney, method, amount, oldAmount, note) {
+      // a payment made smaller leaves the bill paid short: written off; made larger, the extra goes back by the right method
+      const settle = amount < oldAmount ? "write_off" : amount > oldAmount ? method : null;
+      await call("correct_transaction", { p_request_key: requestKey, p_id_transaction: idMoney, p_payment_method: method, p_id_business_customer: null,
+        p_id_currency: null, p_amount: amount === oldAmount ? null : amount, p_settle_way: settle, p_note: note.trim() });
+    },
+  };
+}

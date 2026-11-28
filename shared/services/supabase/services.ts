@@ -17,6 +17,8 @@ import { supabaseSettings } from "./settings.ts";
 import { supabaseReports } from "./reports.ts";
 import { supabaseLogs } from "./logs.ts";
 import { supabasePrinters } from "./printers.ts";
+import { supabaseBookings } from "./bookings.ts";
+import { supabaseCorrections } from "./corrections.ts";
 import { browserStaffToken } from "./staff-token.ts";
 
 export function supabaseServices(url: string, publishableKey: string): Services {
@@ -33,5 +35,6 @@ export function supabaseServices(url: string, publishableKey: string): Services 
     suppliers: supabaseSuppliers(dataClient, loginGone), inventory: supabaseInventory(dataClient, loginGone),
     expenses: supabaseExpenses(dataClient, loginGone), staff: supabaseStaff(dataClient, loginGone),
     settings: supabaseSettings(dataClient, loginGone), reports: supabaseReports(dataClient, loginGone),
-    logs: supabaseLogs(dataClient, loginGone), printers: supabasePrinters(dataClient, loginGone) } };
+    logs: supabaseLogs(dataClient, loginGone), printers: supabasePrinters(dataClient, loginGone),
+    bookings: supabaseBookings(dataClient, loginGone), corrections: supabaseCorrections(dataClient, loginGone) } };
 }

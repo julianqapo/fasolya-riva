@@ -18,6 +18,8 @@
     "./reports": "./reports.ts",
     "./logs": "./logs.ts",
     "./printers": "./printers.ts",
+    "./bookings": "./bookings.ts",
+    "./corrections": "./corrections.ts",
     "./auth": "./auth.ts",
     "./text": "./text.ts",
     "./supabase/*": "./supabase/*.ts",

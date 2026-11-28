@@ -1,0 +1,40 @@
+# Bookings (`apps/staff/app/(restaurant)/bookings/`)
+
+What it is for: tables booked for later, and the deposits paid on them. A restaurant page (its group's layout guard sends
+other types away).
+
+- Who sees it: every staff member reads the bookings; adding, changing, seating and cancelling need `take_orders`; a
+  deposit is a payment, so it needs `take_payment` too (the database refuses others).
+- Data: `shared/services/bookings.ts` (`page`: list_bookings, a day's bookings sorted, counted and paged by the database,
+  TABLE READ RULE; `setup`: the places and the base currency; `create`, `update`, `cancel`, `arrived`, `depositBill`) and
+  `bills.pay` (record_payment) for the deposit.
+
+## What staff see and do
+As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
+- **Top bar:** Today / Tomorrow / Later (the day after tomorrow on, in the business's time zone) and **+ Booking**.
+- **Bookings:** the shared Table (Time, Name with the phone under it, People, Table: "Not chosen" when it is picked on
+  the day; and its status: Waiting, Arrived, Cancelled, No-show, with "Deposit" when one was paid), the earliest first, 50
+  at a time. A cancelled or no-show booking stays, faded. Under it: "4 of 4 bookings · 8 people still to come".
+- **The booking picked** (the detail column; the first until one is tapped): people, table, phone, deposit, note; while
+  it waits: **Cancel**, **Edit**, **Deposit** (until one is paid) and **Arrived**.
+- **Windows** (ADD AND CHANGE IN A WINDOW): a booking (day, time, name, phone, people 1–7 or 8+ typed, a table or "chosen
+  when they arrive", a note; a table booked at an overlapping stay is refused: BOOKING_OVERLAP); the deposit (cash, card
+  or transfer and the pad: it is a payment on the booking's own bill, BOOKING DEPOSIT RULE); they arrived (the table,
+  the booked one first; a table with an open bill is refused: PLACE_TAKEN; the deposit bill becomes their bill); cancel
+  (cancelled or no-show and a note; refused while the deposit bill is open: BOOKING_BILL_OPEN, and the window says so).
+- Every add carries a request key: a double tap or "Try again" saves it once. A booking changed on another device
+  refreshes the list (BOOKING_NOT_PENDING).
+
+## Each device
+Large screen: the table beside the booking picked (340px column). Tablet: the bookings as one list with its sort picker.
+Phone: the list and its legend, then the booking with Back. Measured with no page scroll at 390×844, 820×1180 and 1180×820.
+
+## Answers
+INVALID_VALUE, NOT_FOUND, BOOKING_OVERLAP, BOOKING_NOT_PENDING, BOOKING_BILL_OPEN, PLACE_UNAVAILABLE, PLACE_TAKEN,
+NEGATIVE_VALUE, BILL_CLOSED, and the page's own TIME_REQUIRED, WHO_REQUIRED, PEOPLE_REQUIRED, AMOUNT_REQUIRED, plus the
+shared ones; anything else UNKNOWN.
+
+## Known limits
+Times are typed and shown in the device's time zone (shortcut comment in the code); the day buckets are the business's.
+Giving a deposit back, or keeping it as a fee, is done on the booking's bill (the Bill page), which opens from the Floor
+once the booking has a table.

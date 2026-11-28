@@ -123,7 +123,7 @@
 -- FUNCTIONS:     rpc/open_bill.sql, rpc/open_booking_bill.sql, rpc/mark_booking_arrived.sql, rpc/set_bill_request.sql,
 --                rpc/ask_for_bill.sql (cloud), rpc/move_bill.sql (id_place, 0125),
 --                rpc/close_bill.sql, rpc/approve_online_order.sql, the corrections, rpc/get_my_bill.sql,
---                rpc/read_costs.sql (reads profit, final_profit)
+--                rpc/read_costs.sql (reads profit, final_profit); rpc/list_bookings.sql, rpc/list_closed_bills.sql (read)
 -- RULES:
 --   Columns: logins do not read profit or final_profit from the table (COST READ RULE, 0104); the owner and
 --     view_reports read them through read_costs('bill', ids). A column added later is added to the table's SELECT

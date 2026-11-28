@@ -108,6 +108,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_month_ends', 'p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0135)
   ('list_currencies', 'p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0136)
   ('list_printers', 'p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0137)
+  ('list_bookings', 'p_day:choice p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0138)
+  ('list_closed_bills', 'p_period:choice p_number:row p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0139)
   ('receive_stock', 'p_request_key:key p_id_product:row p_quantity:count p_total_cost:supplier_cost p_source:choice p_id_invoice:row p_expiry_date:choice', NULL),
   ('record_add_take_money', 'p_request_key:key p_amount:money p_id_currency:currency p_is_tip_payout:choice p_note:text', NULL),
   ('record_consumption', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
