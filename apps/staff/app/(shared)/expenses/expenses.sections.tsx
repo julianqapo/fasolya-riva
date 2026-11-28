@@ -1,15 +1,21 @@
-// apps/staff/app/(shared)/expenses/expenses.sections.tsx — the Expenses page's parts, the same in every layout; each view
-// arranges them: the kinds of expense as a switch in the top bar, the expenses, and the drawer (cash per currency, the
-// staff's tips, cash put in or taken out). Every change opens a window (expenses.windows.tsx). Props in, callbacks out.
+// apps/staff/app/(shared)/expenses/expenses.sections.tsx — the Expenses page's parts, as designed in
+// parked/apple-design/studio.html (owner, 2026-11-27); each view arranges them: Kinds and + Expense at the end of the top bar
+// (the phone: Expenses or Drawer before them); the expenses as the shared Table (large screen: Date, Kind, Paid to, How,
+// Amount; newest first, 50 at a time, sorted by the heading tapped) or a list (tablet, phone); "50 of 80 expenses · This
+// month: X" under it; the cash drawer in the detail column (cash per currency and its tips, the cash put in or taken out,
+// Cash in or out). A cancelled expense stays, faded. Every change opens a window (expenses.windows.tsx). Props in,
+// callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { ArrowDownToLine, ArrowUpFromLine, Ban, HandCoins, Plus, Receipt, Settings2, TriangleAlert, Wallet } from "lucide-react";
+import { Plus, Receipt, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
+import { formatDateTime, formatMoney, isolate, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
+import type { ExpenseRow } from "@fasolya/services/expenses";
 import type { ExpensesState } from "./expenses.logic.ts";
 import styles from "./expenses.module.css";
 
@@ -17,109 +23,143 @@ export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: ExpensesState; touch: boolean };
 export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
 // shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const when = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { dateStyle: "medium", timeStyle: "short" });
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const day = (d: Date, language: Language) => formatDateTime(d, language, zone(), { day: "numeric", month: "short" });
+const when = (d: Date, language: Language) => formatDateTime(d, language, zone(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-/** All and each kind of expense in the top bar, each with its count. */
-export function KindStrip({ t, language, s }: Omit<P, "touch">) {
-  const tiles = [{ id: "all" as number | string, label: t("all"), count: formatNumber(s.counts.all ?? 0, language) },
-    ...(s.data?.types ?? []).map((x) => ({ id: x.id as number | string, label: x.name, count: formatNumber(s.counts[x.id] ?? 0, language) }))];
-  return <TileStrip label={t("kinds")} data-help="expense-kind" tiles={tiles} selected={s.kind} onPick={(id) => s.setKind(id as number | "all")} />;
+function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => void; touch: boolean }) {
+  return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(text)}</p>
+    <Button touch={touch} data-help="retry" onClick={retry}>{t("retry")}</Button></div>;
 }
 
-function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "error.UNKNOWN")}</p>
-    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
-}
-
-/** The expenses, newest first; a cancelled one stays, struck through. */
-export function ExpenseList({ t, language, s, touch }: P) {
-  if (s.loadError) return <Failed t={t} s={s} touch={touch} />;
-  if (s.loading) return <div className={styles.list}>{[0, 1, 2].map((i) => <Skeleton key={i} height={64} radius={18} />)}</div>;
-  if (s.shown.length === 0) return <div className={styles.empty}><Icon icon={Receipt} /><p>{t("empty.expenses")}</p></div>;
+/** Kinds and + Expense: small, at the end of the top bar (the phone: under the large title). */
+export function TopTools({ t, s }: Pick<P, "t" | "s">) {
   return (
-    <div className={styles.list}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        {s.shown.map((e, i) => (
-          <ListRow key={e.id} index={i}>
-            <button type="button" className={`${styles.row} ${e.cancelled ? styles.cancelled : ""}`} data-help="expense" disabled={e.cancelled}
-              onClick={(ev) => s.open({ kind: "cancel_expense", expense: e }, ev.currentTarget.getBoundingClientRect())}>
-              <span className={styles.icon}><Icon icon={e.cancelled ? Ban : Receipt} size={18} /></span>
-              <span className={styles.rowText}>
-                <span className={styles.name}>{s.typeName(e.idType)} · {e.recipient}</span>
-                <span className={styles.meta}>{e.cancelled ? t("cancelled") : [t(`method.${e.method}`), when(e.createdAt, language), e.note ?? ""].filter(Boolean).join(" · ")}</span>
-              </span>
-              <span className={`numeric ${styles.amount}`}>{money(e.amount, e.currency, language)}</span>
-            </button>
-          </ListRow>
-        ))}
-      </AnimatePresence>
-    </div>
+    <>
+      <Button className={styles.small} data-help="kinds" disabled={!s.data} onClick={(e) => s.open({ kind: "types" }, e.currentTarget.getBoundingClientRect())}>
+        {t("kinds")}</Button>
+      <Button variant="primary" className={styles.small} data-help="expense-add" disabled={!s.data}
+        onClick={(e) => s.open({ kind: "expense" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_short")}</Button>
+    </>
   );
 }
 
-export function ExpenseActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+/** The phone: the expenses or the drawer, as Apple's segmented switch. */
+export function PartStrip({ t, s }: Pick<P, "t" | "s">) {
+  return <TileStrip label={t("show")} data-help="part" tiles={[{ id: 0, label: t("expenses") }, { id: 1, label: t("drawer_short") }]} selected={s.part}
+    onPick={(id) => s.setPart(id as 0 | 1)} />;
+}
+
+const columns = (t: T): Column[] => [{ id: "date", label: t("col.date"), sortable: true }, { id: "kind", label: t("col.kind"), sortable: true },
+  { id: "recipient", label: t("col.recipient"), sortable: true }, { id: "method", label: t("col.method"), sortable: true },
+  { id: "amount", label: t("col.amount"), end: true, sortable: true }];
+const empty = (t: T) => <div className={styles.empty}><Icon icon={Receipt} /><p>{t("empty.expenses")}</p></div>;
+// a tap on an expense not cancelled opens it, to cancel it
+const openRow = (s: ExpensesState, e: ExpenseRow, from: Element) => { if (!e.cancelled) s.open({ kind: "cancel_expense", expense: e }, from.getBoundingClientRect()); };
+
+/** The large screen: the expenses in the shared Table, as designed. */
+export function ExpenseTable({ t, language, s }: Omit<P, "touch">) {
+  if (s.pageError) return <Failed t={t} text={s.pageError} retry={s.retryPage} touch={false} />;
   return (
-    <div className={styles.actions}>
-      <Button touch={touch} data-help="kinds" disabled={!s.data} onClick={(e) => s.open({ kind: "types" }, e.currentTarget.getBoundingClientRect())}>
-        <Icon icon={Settings2} />{t("kinds")}</Button>
-      <Button variant="primary" touch={touch} data-help="expense-add" disabled={!s.data}
-        onClick={(e) => s.open({ kind: "expense" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_expense")}</Button>
-    </div>
+    <Table t={t} language={language} columns={columns(t)} sort={s.sort} onSort={s.setSort} paging={s.paging}
+      empty={!s.tableLoading && s.shown.length === 0 && empty(t)}>
+      {s.tableLoading && [0, 1, 2].map((i) => <tr key={i}><td colSpan={5}><Skeleton height={20} radius={6} /></td></tr>)}
+      {s.shown.map((e) => (
+        <tr key={e.id} className={e.cancelled ? styles.faded : ""} data-help="expense" tabIndex={e.cancelled ? -1 : 0} onClick={(ev) => openRow(s, e, ev.currentTarget)}
+          onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openRow(s, e, ev.currentTarget); } }}>
+          <td className="numeric">{day(e.createdAt, language)}</td>
+          <td><b className={styles.cellName}>{isolate(e.kind)}</b>{e.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</td>
+          <td>{e.recipient ? isolate(e.recipient) : "—"}{e.note && <div className={styles.subCell}>{isolate(e.note)}</div>}</td>
+          <td>{t(`method.${e.method}`)}</td>
+          <td className={`numeric ${styles.r}`}>{money(e.amount, e.currency, language)}</td>
+        </tr>
+      ))}
+    </Table>
   );
 }
 
-/** The drawer: the cash per currency (and the staff's tips in it), then the cash put in or taken out. */
-export function DrawerPart({ t, language, s, touch }: P) {
-  if (s.loadError) return null;
-  if (s.loading) return <div className={styles.list}>{[0, 1].map((i) => <Skeleton key={i} height={80} radius={18} />)}</div>;
-  const d = s.data!;
+/** The tablet and the phone: the same expenses as one rounded list, its sort and "50 of 80" above it. */
+export function ExpenseList({ t, language, s }: Omit<P, "touch">) {
+  if (s.pageError) return <Failed t={t} text={s.pageError} retry={s.retryPage} touch />;
   return (
-    <div className={styles.list}>
-      <div className={styles.cash}>
-        {d.drawer.map((x) => (
-          <div key={x.currency.id} className={styles.cashCard}>
-            <span className={styles.meta}><Icon icon={Wallet} size={14} />{t("in_drawer")}</span>
-            <strong className={`numeric ${styles.cashValue}`}>{money(x.balance, x.currency, language)}</strong>
-            {x.tips > 0 && <span className={styles.tips}><Icon icon={HandCoins} size={14} />{t("of_which_tips", { n: money(x.tips, x.currency, language) })}</span>}
+    <>
+      <div className={styles.listHead}>
+        <SortPicker t={t} columns={columns(t)} sort={s.sort} onSort={s.setSort} />
+        {s.paging.total > 0 && <span className={styles.listCount}>{loadedOf(t, language, s.paging)}</span>}
+      </div>
+      <div className={styles.inset}>
+        {s.tableLoading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
+        {!s.tableLoading && s.shown.length === 0 && empty(t)}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {s.shown.map((e, i) => (
+            <ListRow key={e.id} index={i}>
+              <button type="button" className={`${styles.insetRow} ${e.cancelled ? styles.faded : ""}`} data-help="expense" disabled={e.cancelled}
+                onClick={(ev) => openRow(s, e, ev.currentTarget)}>
+                <span className={styles.rowText}>
+                  <span><b className={styles.cellName}>{isolate(e.kind)}</b>{e.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
+                  <span className={styles.subCell}>{[day(e.createdAt, language), e.recipient ? isolate(e.recipient) : "", t(`method.${e.method}`)].filter(Boolean).join(" · ")}</span>
+                </span>
+                <span className={`numeric ${styles.amount}`}>{money(e.amount, e.currency, language)}</span>
+              </button>
+            </ListRow>
+          ))}
+        </AnimatePresence>
+      </div>
+      <PageEnd t={t} language={language} paging={s.paging} />
+    </>
+  );
+}
+
+/** Under the table: how many are loaded of how many, and what this month's expenses not cancelled come to. */
+export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
+  return (
+    <div className={styles.legend}><span>{t("legend", { n: loadedOf(t, language, s.paging) })}</span>
+      {s.month !== null && <span className={`numeric ${styles.legendEnd}`}>{t("this_month", { amount: money(s.month, s.base, language) })}</span>}</div>
+  );
+}
+
+/** The cash drawer in the detail column (on the phone, the Drawer part): the cash per currency and its tips, counted by the
+ *  database from every payment, expense and cash move; the cash put in or taken out (a tap opens it, to cancel it); Cash
+ *  in or out. */
+export function DrawerDetail({ t, language, s, touch }: P) {
+  const d = s.data;
+  return (
+    <aside className={styles.detail}>
+      <div className={styles.head}>
+        <span className={styles.headSub}>{t("drawer_sub")}</span>
+        <b className={styles.headTitle}>{t("drawer")}</b>
+      </div>
+      <div className={styles.lines}>
+        {s.loadError && <Failed t={t} text={s.loadError} retry={s.retry} touch={touch} />}
+        {s.loading && [0, 1].map((i) => <div key={i} className={styles.line}><Skeleton height={20} radius={6} /></div>)}
+        {d?.drawer.map((x) => (
+          <div key={x.currency.id} className={styles.line}>
+            <span className={styles.rowText}><span>{x.currency.code}</span>
+              <span className={styles.subCell}>{x.tips > 0 ? t("of_which_tips", { n: money(x.tips, x.currency, language) }) : t("no_tips")}</span></span>
+            <b className={`numeric ${styles.amount}`}>{money(x.balance, x.currency, language)}</b>
           </div>
         ))}
+        {d && <div className={styles.sec}>{t("moves")}</div>}
+        {d?.moves.length === 0 && <div className={styles.line}><span className={styles.subCell}>{t("empty.moves")}</span></div>}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {d?.moves.map((m, i) => (
+            <ListRow key={m.id} index={i}>
+              <button type="button" className={`${styles.moveRow} ${m.cancelled ? styles.faded : ""}`} data-help="cash-move" disabled={m.cancelled}
+                onClick={(e) => s.open({ kind: "cancel_cash", move: m }, e.currentTarget.getBoundingClientRect())}>
+                <span className={styles.rowText}>
+                  <span>{t(m.isTipPayout ? "way.tips" : m.amount > 0 ? "way.in" : "way.out")}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
+                  <span className={styles.subCell}>{[when(m.createdAt, language), m.note ? isolate(m.note) : ""].filter(Boolean).join(" · ")}</span>
+                </span>
+                <span className={`numeric ${styles.amount} ${m.amount < 0 ? styles.out : ""}`}>{m.amount > 0 ? "+" : "−"}{money(Math.abs(m.amount), m.currency, language)}</span>
+              </button>
+            </ListRow>
+          ))}
+        </AnimatePresence>
       </div>
-      <h3 className={styles.sub}>{t("moves")}</h3>
-      {d.moves.length === 0 && <p className={styles.hint}>{t("empty.moves")}</p>}
-      <AnimatePresence mode="popLayout" initial={false}>
-        {d.moves.map((m, i) => (
-          <ListRow key={m.id} index={i}>
-            <button type="button" className={`${styles.row} ${m.cancelled ? styles.cancelled : ""}`} data-help="cash-move" disabled={m.cancelled}
-              onClick={(e) => s.open({ kind: "cancel_cash", move: m }, e.currentTarget.getBoundingClientRect())}>
-              <span className={`${styles.icon} ${m.amount > 0 ? styles.in : ""}`}><Icon icon={m.cancelled ? Ban : m.amount > 0 ? ArrowDownToLine : m.isTipPayout ? HandCoins : ArrowUpFromLine} size={18} /></span>
-              <span className={styles.rowText}>
-                <span className={styles.name}>{t(m.isTipPayout ? "way.tips" : m.amount > 0 ? "way.in" : "way.out")}</span>
-                <span className={styles.meta}>{m.cancelled ? t("cancelled") : [when(m.createdAt, language), m.note ?? ""].filter(Boolean).join(" · ")}</span>
-              </span>
-              <span className={`numeric ${styles.amount}`}>{m.amount > 0 ? "+" : "−"}{money(Math.abs(m.amount), m.currency, language)}</span>
-            </button>
-          </ListRow>
-        ))}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-export function DrawerActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
-  return <Button variant="primary" touch={touch} data-help="cash-add" disabled={!s.data}
-    onClick={(e) => s.open({ kind: "cash" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Wallet} />{t("cash_in_out")}</Button>;
-}
-
-/** The phone's bottom bar: the kinds, cash in or out, and Add expense. */
-export function PhoneActions({ t, s }: Pick<P, "t" | "s">) {
-  return (
-    <div className={styles.phoneBar}>
-      <Button touch data-help="kinds" disabled={!s.data} aria-label={t("kinds")} title={t("kinds")}
-        onClick={(e) => s.open({ kind: "types" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Settings2} /></Button>
-      <Button touch data-help="cash-add" disabled={!s.data} onClick={(e) => s.open({ kind: "cash" }, e.currentTarget.getBoundingClientRect())}>
-        <Icon icon={Wallet} />{t("cash")}</Button>
-      <Button variant="primary" touch data-help="expense-add" disabled={!s.data}
-        onClick={(e) => s.open({ kind: "expense" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_short")}</Button>
-    </div>
+      <div className={styles.acts}>
+        <Button variant="primary" touch={touch} data-help="cash-add" disabled={!d}
+          onClick={(e) => s.open({ kind: "cash" }, e.currentTarget.getBoundingClientRect())}>{t("cash_in_out")}</Button>
+      </div>
+    </aside>
   );
 }

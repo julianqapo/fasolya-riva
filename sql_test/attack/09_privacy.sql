@@ -272,6 +272,18 @@ SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_suppliers('', 'name'
 SELECT atk.refused(atk.owner(901), format('SELECT public.list_suppliers(%s)', a), 'INVALID_VALUE', 'N18 list_suppliers(' || a || ')')
   FROM unnest(ARRAY[$$'', 'colour', false, 0$$, $$'', NULL, false, 0$$, $$'', 'name', NULL, 0$$, $$'', 'name', false, -1$$,
     $$'', 'name', false, 100001$$, $$repeat('x', 101), 'name', false, 0$$]) a;
+-- N19 list_expenses (TABLE READ RULE, 0133): only the owner, view_reports, expenses or cancel_expense read the expenses
+-- (FINANCE READ RULE): the waiter 5001 has none, 5003 every one
+SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.list_expenses('date', true, 0)$$, 'NO_PERMISSION', 'N19 the waiter reads the expenses');
+SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.list_expenses('amount', true, 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.expenditure WHERE id_business = 901 AND id_reversed_transaction IS NULL), 'N19 allowed: expenses reads 901''s expenses, and only 901''s');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.owner(901), $$SELECT public.list_expenses('date', true, 0)$$) -> 'rows') r
+  WHERE NOT EXISTS (SELECT 1 FROM public.expenditure e WHERE e.id_business = 901 AND e.id = (r ->> 'id')::bigint AND e.id_reversed_transaction IS NULL)),
+  0::bigint, 'N19 every row is one of 901''s own expenses, never a reversal row');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_expenses('date', true, 0)$$, 'STAFF_INACTIVE', 'N19 a suspended login reads the expenses');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_expenses('date', true, 0)$$, 'NO_PERMISSION', 'N19 a customer reads the expenses');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_expenses(%s)', a), 'INVALID_VALUE', 'N19 list_expenses(' || a || ')')
+  FROM unnest(ARRAY[$$'colour', false, 0$$, $$NULL, false, 0$$, $$'date', NULL, 0$$, $$'date', false, -1$$, $$'date', false, 100001$$, $$'date', false, NULL$$]) a;
 -- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
 -- a money permission, so a new cost column cannot be left open to every staff member
 SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c

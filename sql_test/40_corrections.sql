@@ -45,6 +45,23 @@ SELECT test.eq((SELECT balance FROM public.business_summary WHERE id_business = 
 SELECT test.expect_error($$SELECT public.record_add_take_money(gen_random_uuid(), -3000, 1000, true)$$, 'TIPS_EXCEEDED');
 SELECT public.record_add_take_money(gen_random_uuid(), -2000, 1000, true);
 SELECT test.eq((SELECT tips FROM public.business_summary WHERE id_business = 1 AND id_currency = 1000), 450::bigint, 'tips 2,450 − 2,000 handed out');
+-- list_expenses: the Expenses table, sorted, counted and paged by the database (TABLE READ RULE, 0133); 55 more, paid by transfer
+SELECT count(public.record_expenditure(gen_random_uuid(), :et, 100 * i, 1000, 'transfer', NULL, 'Shop ' || lpad(i::text, 2, '0'))) FROM generate_series(1, 55) i;
+SELECT public.list_expenses('date', true, 0) AS le \gset
+SELECT test.eq((:'le'::jsonb ->> 'total')::bigint, (SELECT count(*) FROM public.expenditure WHERE id_business = 1 AND id_reversed_transaction IS NULL),
+  'list_expenses counts every expense, never a reversal row');
+SELECT test.eq(jsonb_array_length(:'le'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50 expenses');
+SELECT test.eq((SELECT count(DISTINCT r ->> 'id') FROM (SELECT jsonb_array_elements(public.list_expenses('method', false, 0) -> 'rows') r
+  UNION ALL SELECT jsonb_array_elements(public.list_expenses('method', false, 50) -> 'rows')) t), (:'le'::jsonb ->> 'total')::bigint,
+  'the two pages hold every expense once, even where the method ties');
+SELECT test.eq((SELECT (r ->> 'amount')::bigint FROM jsonb_array_elements(public.list_expenses('amount', true, 0) -> 'rows') r LIMIT 1),
+  (SELECT max(amount_in_base_currency) FROM public.expenditure WHERE id_business = 1 AND id_reversed_transaction IS NULL), 'sorted by amount, largest first');
+SELECT test.eq((SELECT (r ->> 'cancelled')::boolean FROM jsonb_array_elements(public.list_expenses('amount', true, 0) -> 'rows') r WHERE (r ->> 'id')::bigint = :ex),
+  true, 'the cancelled plumber stays, marked cancelled');
+SELECT test.eq((:'le'::jsonb ->> 'month')::bigint, (SELECT sum(e.amount_in_base_currency) FROM public.expenditure e WHERE e.id_business = 1
+  AND e.id_reversed_transaction IS NULL AND NOT EXISTS (SELECT 1 FROM public.expenditure r WHERE r.id_business = 1 AND r.id_reversed_transaction = e.id))::bigint,
+  'this month leaves the cancelled expense out');
+SELECT test.expect_error($$SELECT public.list_expenses('colour', false, 0)$$, 'INVALID_VALUE');
 
 -- a booking with a 10,000 deposit: it cannot be cancelled while the deposit bill is open
 SELECT (public.create_booking(gen_random_uuid(), NULL, now() + interval '2 days', 2, 'Sara', NULL) ->> 'id')::bigint AS bk \gset

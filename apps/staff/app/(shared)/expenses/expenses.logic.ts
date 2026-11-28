@@ -1,5 +1,6 @@
-// apps/staff/app/(shared)/expenses/expenses.logic.ts — the Expenses page's state and actions: the expenses (filtered by
-// kind), the cash in the drawer per currency with the staff's tips, the cash put in or taken out, and the windows (ADD
+// apps/staff/app/(shared)/expenses/expenses.logic.ts — the Expenses page's state and actions: the expenses as a table loaded
+// 50 at a time and sorted by the column tapped, newest first at the start (the database does it: list_expenses, TABLE READ
+// RULE), the cash in the drawer per currency with the staff's tips, the cash put in or taken out, and the windows (ADD
 // AND CHANGE IN A WINDOW): an expense, the kinds of expense, cash in or out (or tips handed out), and cancelling an
 // expense or a cash move. Data only through useServices(); every add carries a request key. No JSX.
 "use client";
@@ -7,7 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { PaymentMethod } from "@fasolya/services/bills";
-import type { CashMove, Expense, ExpenseType, ExpensesData } from "@fasolya/services/expenses";
+import type { CashMove, ExpenseRow, ExpensePage, ExpenseSort, ExpenseType, ExpensesData } from "@fasolya/services/expenses";
+import type { Sort } from "@fasolya/ui/components/Table";
 import { parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 
@@ -20,14 +22,21 @@ const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_FUN
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type CashWay = "in" | "out" | "tips";
-type Win = { kind: "expense" } | { kind: "types" } | { kind: "cash" } | { kind: "cancel_expense"; expense: Expense } | { kind: "cancel_cash"; move: CashMove };
+type Win = { kind: "expense" } | { kind: "types" } | { kind: "cash" } | { kind: "cancel_expense"; expense: ExpenseRow } | { kind: "cancel_cash"; move: CashMove };
 
 export function useExpenses(t: T) {
   const { db } = useServices();
   const toast = useToast();
   const [data, setData] = useState<ExpensesData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [kind, setKind] = useState<number | "all">("all");
+  // the table: the pages loaded so far, as the database sorted them
+  const [page, setPage] = useState<ExpensePage | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sort, setSort] = useState<Sort>({ by: "date", descending: true });   // newest first, its arrow from the first load
+  const asked = useRef(0);
+  const [part, setPart] = useState<0 | 1>(0);   // the phone: the expenses (0) or the drawer (1)
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,25 +49,52 @@ export function useExpenses(t: T) {
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= crypto.randomUUID());
 
-  const load = useCallback(async (quiet = false) => {
+  // the kinds, currencies and the drawer
+  const loadData = useCallback(async (quiet = false) => {
     if (!quiet) { setLoadError(null); setData(null); }
     try { setData(await withTimeout(db.expenses.load())); setLoadError(null); }
     catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
   }, [db]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void loadData(); }, [loadData]);
 
-  const typeName = useCallback((id: number) => data?.types.find((x) => x.id === id)?.name ?? t("removed_kind"), [data, t]);
-  const shown = useMemo(() => (data?.expenses ?? []).filter((e) => kind === "all" || e.idType === kind), [data, kind]);
-  const counts = useMemo(() => {
-    const live = (data?.expenses ?? []).filter((e) => !e.cancelled);
-    return { all: live.length, ...Object.fromEntries((data?.types ?? []).map((x) => [x.id, live.filter((e) => e.idType === x.id).length])) } as Record<string, number>;
-  }, [data]);
+  const ask = useCallback((offset: number) => withTimeout(db.expenses.page({ sort: sort.by as ExpenseSort, descending: sort.descending, offset })),
+    [db, sort]);
+  // the first 50, or (quiet, after a change) as many as the screen had; the rows stay until the new ones come
+  const loadPage = useCallback(async (quiet = false) => {
+    const n = ++asked.current;
+    if (!quiet) { setPageError(null); setMoreError(null); }
+    try {
+      let p = await ask(0);
+      const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
+      while (p.rows.length < Math.min(want, p.total)) {
+        const next = await ask(p.rows.length);
+        if (next.rows.length === 0) break;
+        p = { ...next, rows: [...p.rows, ...next.rows] };
+      }
+      if (n === asked.current) { setPage(p); setPageError(null); }
+    } catch (e) { if (n === asked.current && !quiet) { setPage(null); setPageError(errorKey(errorCode(e))); } }
+  }, [ask, page?.rows.length]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new sort starts again from the top
+  useEffect(() => { void loadPage(); }, [ask]);
+  const more = useCallback(async () => {
+    if (!page || loadingMore || page.rows.length >= page.total) return;
+    const n = asked.current;
+    setLoadingMore(true); setMoreError(null);
+    try {
+      const next = await ask(page.rows.length);
+      if (n !== asked.current) return;
+      setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows.filter((r) => !p.rows.some((x) => x.id === r.id))] });
+    } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
+    finally { setLoadingMore(false); }
+  }, [page, loadingMore, ask]);
+  const load = useCallback(async (quiet = false) => { await Promise.all([loadData(quiet), loadPage(quiet)]); }, [loadData, loadPage]);
+  const shown = useMemo(() => page?.rows ?? [], [page]);
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
-    setForm({ idType: kind === "all" ? data?.types[0]?.id ?? 0 : kind, method: "cash", idCurrency: data?.base.id ?? 0, amount: "", recipient: "", note: "", way: "in" });
+    setForm({ idType: data?.types[0]?.id ?? 0, method: "cash", idCurrency: data?.base.id ?? 0, amount: "", recipient: "", note: "", way: "in" });
     if (w.kind === "types") { setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name]))); setNewType(""); }
-  }, [data, kind]);
+  }, [data]);
   const close = useCallback(() => setWin(null), []);
   const run = useCallback(async (work: () => Promise<unknown>, message: string, keepOpen = false) => {
     setBusy(true); setProblem(null);
@@ -96,13 +132,15 @@ export function useExpenses(t: T) {
   const saveType = useCallback(async (x: ExpenseType, removed: boolean) => {
     const name = (typeNames[x.id] ?? x.name).trim();
     if (!name) return setProblem("NAME_REQUIRED");
-    if (await run(() => db.expenses.updateType(x, name, removed), t(removed ? "toast.kind_removed" : "toast.kind_saved", { name }), true) && removed && kind === x.id)
-      setKind("all");
-  }, [typeNames, run, db, t, kind]);
+    await run(() => db.expenses.updateType(x, name, removed), t(removed ? "toast.kind_removed" : "toast.kind_saved", { name }), true);
+  }, [typeNames, run, db, t]);
 
   return {
-    loading: data === null && loadError === null, loadError, retry: () => void load(), data, base: data?.base ?? null,
-    kind, setKind, shown, counts, typeName,
+    loading: data === null && loadError === null, loadError, retry: () => void loadData(), data, base: data?.base ?? null,
+    // the table
+    tableLoading: page === null && pageError === null, pageError, retryPage: () => void loadPage(), shown, month: page?.month ?? null,
+    sort, setSort, paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
+    part, setPart,
     win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
       setForm((f) => ({ ...f, [k]: v, ...(k === "idCurrency" ? { amount: "" } : {}) })); setProblem(null);

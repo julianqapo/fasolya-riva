@@ -291,6 +291,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_menu_products](rpc/list_menu_products.sql) — the Menu table: products in a section or all, sorted, searched, counted and paged by the database, 50 a page, with the kitchen cost only for those allowed (TABLE READ RULE)
 - [list_customers](rpc/list_customers.sql) — the Customers table: customers (all, owing, switched off) sorted, searched, counted and paged by the database, 50 a page, for those the customer list's read policy lets in (TABLE READ RULE)
 - [list_suppliers](rpc/list_suppliers.sql) — the Suppliers table: suppliers sorted, searched, counted and paged by the database, 50 a page, what is owed and the invoices only for the money permissions (TABLE READ RULE)
+- [list_expenses](rpc/list_expenses.sql) — the Expenses table: expenses sorted, counted and paged by the database, 50 a page, cancelled ones marked, this month's total, for those expenditure's read policy lets in (TABLE READ RULE)
 - [create_invoice](rpc/create_invoice.sql) — [K] opens a supplier invoice (number and rate set by the database)
 - [receive_stock](rpc/receive_stock.sql) — [K] adds a stock batch, bought on an invoice or made in-house, at the total on the supplier's paper (BATCH TOTAL RULE)
 - [correct_batch](rpc/correct_batch.sql) — fixes a batch's quantity or total and everything that came from it
@@ -667,4 +668,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0130_debt_refusal_codes](migrations/0130_debt_refusal_codes.sql) — both: cancel_transaction and correct_transaction refuse a partly paid or removed customer's debt with DEBT_ALREADY_PAID / CUSTOMER_REMOVED
 - [0131_list_customers](migrations/0131_list_customers.sql) — both: list_customers, the Customers table sorted, counted and paged in the database (TABLE READ RULE)
 - [0132_list_suppliers](migrations/0132_list_suppliers.sql) — both: list_suppliers, the Suppliers table sorted, counted and paged in the database (TABLE READ RULE)
+- [0133_list_expenses](migrations/0133_list_expenses.sql) — both: list_expenses, the Expenses table sorted, counted and paged in the database (TABLE READ RULE)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

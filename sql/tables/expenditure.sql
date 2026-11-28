@@ -64,7 +64,7 @@
 --   trg_expenditure_reverse    BEFORE INSERT WHEN cancelling → triggers/fn_expenditure_reverse.sql
 --   trg_expenditure_summary    AFTER INSERT → triggers/fn_business_summary_recompute.sql (E)
 --   trg_expenditure_immutable  BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
--- FUNCTIONS:     rpc/record_expenditure.sql, rpc/cancel_expenditure.sql
+-- FUNCTIONS:     rpc/record_expenditure.sql, rpc/cancel_expenditure.sql, rpc/list_expenses.sql (reads)
 -- RULES:
 --   CHECK exchange_rate a real number (not NaN or ±Infinity). Why: NaN orders above every number, so it passes
 --     every "> 0" check. Example: damage of NaN cans made the stock NaN, and then 50,000 cans sold from 10 (0039).

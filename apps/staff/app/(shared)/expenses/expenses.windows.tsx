@@ -111,7 +111,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
 
       {/* cancel an expense or a cash move */}
       <Modal open={w?.kind === "cancel_expense" || w?.kind === "cancel_cash"} onClose={s.close} tone="danger" icon={Ban} closeLabel={t("close")} origin={s.origin}
-        title={w?.kind === "cancel_expense" ? s.typeName(w.expense.idType) : w?.kind === "cancel_cash" ? t(w.move.isTipPayout ? "way.tips" : w.move.amount > 0 ? "way.in" : "way.out") : ""}
+        title={w?.kind === "cancel_expense" ? w.expense.kind : w?.kind === "cancel_cash" ? t(w.move.isTipPayout ? "way.tips" : w.move.amount > 0 ? "way.in" : "way.out") : ""}
         context={t(w?.kind === "cancel_cash" ? "drawer" : "title")}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="cancel-confirm" onClick={() => void s.cancel()}>
           <Icon icon={Ban} />{t("cancel_it")}</Button>}>

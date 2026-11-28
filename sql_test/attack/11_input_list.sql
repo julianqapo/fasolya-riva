@@ -103,6 +103,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_menu_products', 'p_id_menu:row p_search:text p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),   -- TABLE READ RULE (0129)
   ('list_customers', 'p_filter:choice p_search:text p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0131)
   ('list_suppliers', 'p_search:text p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0132)
+  ('list_expenses', 'p_sort:choice p_descending:choice p_offset:count', NULL),   -- TABLE READ RULE (0133)
   ('receive_stock', 'p_request_key:key p_id_product:row p_quantity:count p_total_cost:supplier_cost p_source:choice p_id_invoice:row p_expiry_date:choice', NULL),
   ('record_add_take_money', 'p_request_key:key p_amount:money p_id_currency:currency p_is_tip_payout:choice p_note:text', NULL),
   ('record_consumption', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),

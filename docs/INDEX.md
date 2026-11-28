@@ -23,7 +23,7 @@ Built:
 - [Settings](staff/(shared)/settings/README.md) — currencies and rates, closing the business (windows)
 - [Activity log](staff/(shared)/logs/README.md) — who changed what and when; filters by period, person and record; each change field by field
 - [Reports](staff/(shared)/reports/README.md) — sales of a period, money now, month-ends (reads only)
-- [Expenses](staff/(shared)/expenses/README.md) — expenses and their kinds, the cash drawer and tips; every change in a window
+- [Expenses](staff/(shared)/expenses/README.md) — the expenses as a sorted table, 50 at a time, beside the cash drawer and tips; every change in a window
 - [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry, sorted by any column and loaded 50 at a time; batches with supplier; stock out, correct, delete, made here (windows)
 - [Suppliers](staff/(shared)/suppliers/README.md) — suppliers in a table sorted by any column and loaded 50 at a time, their invoices (each in its window), stock received and money paid
 - [Customers](staff/(shared)/customers/README.md) — your customers in a table sorted by any column and loaded 50 at a time, what each owes per bill; add, edit, pay a debt, write off (windows)

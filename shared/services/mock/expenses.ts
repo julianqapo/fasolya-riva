@@ -4,7 +4,7 @@
 // nor tips handed out beyond the tips (TIPS_EXCEEDED), a cancel only once (ALREADY_CANCELLED), a request key counts once.
 import { DbError } from "../errors.ts";
 import type { Currency } from "../bills.ts";
-import type { CashMove, Expense, ExpenseType, ExpensesDb } from "../expenses.ts";
+import { expensePage, type CashMove, type Expense, type ExpenseType, type ExpensesDb } from "../expenses.ts";
 
 const IQD: Currency = { id: 1, code: "IQD", symbol: "د.ع", decimals: 0, isBase: true };
 const USD: Currency = { id: 2, code: "USD", symbol: "$", decimals: 2, isBase: false };
@@ -40,9 +40,12 @@ export function mockExpenses({ delayMs = 300, now = () => Date.now() }: { delayM
 
   return {
     load: () => wait(() => ({ base: IQD, currencies: CUR, types: types.filter((t) => !t.removed).map(({ removed: _r, ...t }) => t),
-      expenses: [...expenses].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).map((e) => ({ ...e })),
       drawer: CUR.map((c) => ({ currency: c, ...(drawer.get(c.id) ?? { balance: 0, tips: 0 }) })),
       moves: [...moves].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).map((m) => ({ ...m })) })),
+    page: (q) => wait(() => {
+      const d = new Date(now());
+      return expensePage(expenses.map((e) => ({ ...e, kind: types.find((x) => x.id === e.idType)?.name ?? "" })), q, new Date(d.getFullYear(), d.getMonth(), 1));
+    }),
     addType: (key, name) => wait(() => {
       let id = 0;
       once(key, () => { if (!nameOk(name, null)) throw new DbError("INVALID_VALUE"); id = ++seq; types.push({ id, name: name.trim(), removed: false }); });

@@ -1,36 +1,56 @@
 /* apps/staff/app/(shared)/expenses/expenses.module.css — the Expenses page's own layout. Tokens only, logical sides only. */
-.split { flex: 1; min-height: 0; gap: 0; }
-.split > :first-child { --col: 3; }
-.split > :last-child { --col: 2; }
-.split > :first-child:has(> [data-collapsed="false"]) { min-width: 320px; }
-.col { min-height: 0; display: flex; flex-direction: column; gap: 0; }
-.stack { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-
-.list { display: grid; gap: 2px; }
-.row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; border: 0;
-  background: transparent; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: none;
-  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
-@media (hover: hover) { .row:not(:disabled):hover { background: var(--bg-canvas); } }
-.row:active:not(:disabled) { transform: scale(0.99); }
-.row:disabled { cursor: default; }
-.row:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.cancelled { opacity: 0.55; }
-.cancelled .amount { text-decoration: line-through; }
-.icon { flex: none; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
-.in { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
-.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.name { font-weight: 700; overflow-wrap: anywhere; }
-.meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
-.amount { flex: none; font-weight: 800; }
-.cash { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.cashCard { display: grid; gap: 4px; padding: 14px; border-radius: 12px; background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
-.cashValue { font-size: clamp(18px, 2.8dvh, 24px); font-weight: 800; color: var(--text-primary); white-space: nowrap; }
-.tips { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: var(--accent-highlight-text); }
-.sub { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--text-secondary); }
-.hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+/* ===== the page, as designed in parked/apple-design/studio.html: the table beside the cash drawer ===== */
+.page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 100%; }
+.touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
+.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
+.tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 14px 14px; background: var(--bg-canvas); }
+.phoneArea { padding: 8px 16px 10px; }
+.legend { flex: none; display: flex; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface);
+  font-size: 12px; color: var(--text-secondary); }
+.legendEnd { margin-inline-start: auto; }
+.small { min-height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+/* the table's cells (the table itself is the shared Table) */
+.cellName { font-weight: 600; }
+.subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
+.r { text-align: end; }
+.faded { opacity: 0.55; }
+.badgeOff { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap;
+  background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
+/* the list on the tablet and the phone */
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 2px 8px; }
+.listCount { font-size: 12px; color: var(--text-secondary); }
+.inset { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.insetRow { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--border-hairline);
+  background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+.insetRow:last-child { border-bottom: 0; }
+.insetRow:active:not(:disabled) { transform: scale(0.99); }
+.insetRow:disabled { cursor: default; }
+.insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.amount { flex: none; font-weight: 700; white-space: nowrap; }
+.out { color: var(--danger-text); }
+/* the phone: one part at a time, sliding in */
+.level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.level > .detail { border: 0; flex: 1; }
+/* the cash drawer: the detail column, as the Suppliers' */
+.detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-inline-start: 1px solid var(--border-hairline); }
+.head { flex: none; display: grid; padding: 14px 16px 10px; border-bottom: 1px solid var(--border-hairline); }
+.headSub { font-size: 12px; color: var(--text-secondary); text-align: start; }
+.headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.line, .moveRow { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 6px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+  background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; }
+.moveRow { cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+@media (hover: hover) { .moveRow:not(:disabled):hover { background: var(--bg-canvas); } }
+.moveRow:active:not(:disabled) { transform: scale(0.99); }
+.moveRow:disabled { cursor: default; }
+.moveRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.sec { padding: 14px 16px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
 .empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
-.actions { width: 100%; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* the windows */
 .form { display: grid; gap: clamp(10px, 1.4dvh, 14px); align-content: start; min-width: 0; }
@@ -39,6 +59,7 @@
   color: var(--accent-highlight-text); font-size: 14px; }
 .fact { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--bg-surface); color: var(--text-secondary); }
 .fact strong { color: var(--text-primary); font-size: 17px; }
+.hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .wrap { container-type: inline-size; }
 .grid2 { display: grid; gap: 16px; }
 .grid2 > * { min-width: 0; }
@@ -47,6 +68,3 @@
 .addRow > :first-child, .typeRow > :first-child { flex: 1; min-width: 0; }
 .types { display: grid; gap: 8px; max-height: min(320px, 40dvh); overflow: auto; padding: 2px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-/* the phone's bar: the kinds as an icon, Cash, and Add, in one row */
-.phoneBar { width: 100%; display: flex; justify-content: flex-end; gap: 8px; }
-.phoneBar > * { padding-inline: 12px; }
