@@ -13,7 +13,9 @@ export type StaffSession = {
   username: string | null;   // the staff login's name, shown on the user card; the owner logs in by email and has none
   /** `syncType`: 'hybrid' when the shop's computer is the source of truth: on the cloud address the app is then view only
    *  (CLAUDE.md section 2, Hybrid view-only mode). */
-  business: { name: string; slug: string; type: string; syncType: "cloud" | "hybrid" };
+  business: { name: string; slug: string; type: string; syncType: "cloud" | "hybrid";
+    /** Its own time zone (business.timezone): every time on screen and every "today" is counted in it (zone.ts). */
+    timeZone: string };
 };
 
 /** What the owner types to create their business. The base currency's decimals: IQD 0, USD 2, KWD 3. */

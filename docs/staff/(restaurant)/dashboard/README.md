@@ -26,4 +26,4 @@ As many 220px cards to a row as fit (five on a large screen, three on a tablet h
 changes always across the width. The big number stays on one line.
 
 ## Known limit
-"Today" starts at midnight in the device's time zone; it moves to the business's when the session carries it.
+"Today" starts at midnight in the business's own time zone (`shared/services/zone.ts`), wherever the device is. Why: an owner abroad must see their restaurant's day, not the day where they are.

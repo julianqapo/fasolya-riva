@@ -3,6 +3,7 @@
 // top bar; the closed bills as the shared Table (Bill, Closed, Where, Total; newest first, 50 at a time), on the tablet and
 // phone a list; the bill picked in the detail column (its items and total, its money rows: a payment taps open its fix;
 // Items back and Money back); and the windows (money back, items back, fix a payment). Props in, callbacks out.
+import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Banknote, ChevronLeft, ChevronRight, CreditCard, Landmark, Minus, Plus, Receipt, RotateCcw, Search, TriangleAlert,
   Undo2, Wallet } from "lucide-react";
@@ -27,8 +28,8 @@ import styles from "./corrections.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: CorrectionsState; touch: boolean };
 
-// shortcut: times in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const when = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone,
+// times in the business's own time zone (zone.ts), wherever the device is
+const when = (d: Date, language: Language) => formatDateTime(d, language, businessZone(),
   { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const where = (t: T, language: Language, b: { orderType: string; placeNumber?: number | null }) =>
   (b.placeNumber ? t("table_n", { n: formatNumber(b.placeNumber, language) }) : t(`type.${b.orderType}`));

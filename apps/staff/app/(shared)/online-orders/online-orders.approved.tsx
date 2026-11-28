@@ -3,6 +3,7 @@
 // and delivery orders on their way as the shared Table (Bill, Customer, Type, Step, Total; 50 at a time, sorted by the
 // heading tapped), on the tablet and phone a list; the order picked in the detail column (its bill, phone, address, total,
 // its steps; Cancel order while it is not on the way, and its next step); and the cancel window. Props in, callbacks out.
+import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Ban, ChevronLeft, ChevronRight, PackageCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
@@ -23,8 +24,8 @@ import styles from "./online-orders.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: OnlineOrdersState };
 
-// shortcut: times in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const time = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone,
+// times in the business's own time zone (zone.ts), wherever the device is
+const time = (d: Date, language: Language) => formatDateTime(d, language, businessZone(),
   { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const who = (t: T, o: ApprovedOrder) => o.customer || o.phone || t("approved.no_name");
 const tone = (o: ApprovedOrder) => (o.step === "preparing" ? styles.badgeWait : o.step === "done" ? styles.badgeReady : styles.badgeWay);

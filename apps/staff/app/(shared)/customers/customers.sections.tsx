@@ -4,6 +4,7 @@
 // time, sorted by the heading tapped) or a list (tablet, phone); "12 of 12 customers · They owe: X" under it; the chosen
 // customer in the detail column (what they owe, their note, their debts oldest first: a tap chooses the one Pay debt and
 // Write off act on); and the windows (add or change a customer, take a debt payment, write off). Props in, callbacks out.
+import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Banknote, ChevronLeft, ChevronRight, CreditCard, HandCoins, Landmark, Pencil, Search, Trash2, TriangleAlert, UserPlus, Users } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
@@ -26,8 +27,8 @@ import styles from "./customers.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: CustomersState; touch: boolean };
 const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
-// shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const day = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { day: "numeric", month: "short" });
+// dates in the business's own time zone (zone.ts), wherever the device is
+const day = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short" });
 
 /** All, Owe and Off in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Omit<P, "touch">) {

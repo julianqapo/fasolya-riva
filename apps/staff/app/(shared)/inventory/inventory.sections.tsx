@@ -4,6 +4,7 @@
 // rounded list (tablet, phone), the count and the stock's value under them; and the chosen product on the right: Stock
 // out, Correct and Delete for the chosen batch, its batches (supplier, a bar of what is left) and the stock taken out. Every change opens a
 // window (inventory.windows.tsx). Props in, callbacks out; no data access.
+import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, Boxes, ChevronLeft, ChevronRight, Plus, Search, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
@@ -60,11 +61,12 @@ function State({ t, x }: { t: T; x: StockItem }) {
   return null;
 }
 
-/** A batch's date ("2026-11-28") as the playground shows it: "28 Nov". */
-// shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const short = (iso: string, language: Language) => formatDateTime(new Date(`${iso}T12:00:00`), language, Intl.DateTimeFormat().resolvedOptions().timeZone,
+/** A batch's date ("2026-11-28") as the playground shows it: "28 Nov". A plain date has no time zone: it is read and
+ *  shown as the same calendar day in UTC, so no device or business zone can move it to the day before. */
+const short = (iso: string, language: Language) => formatDateTime(new Date(`${iso}T12:00:00Z`), language, "UTC",
   { day: "numeric", month: "short" });
-const shortDay = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { day: "numeric", month: "short" });
+// moments (a batch received) in the business's own time zone (zone.ts), wherever the device is
+const shortDay = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short" });
 
 function Problem({ t, s, touch }: Omit<P, "language">) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>

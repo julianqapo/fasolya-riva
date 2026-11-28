@@ -5,6 +5,7 @@
 // month: X" under it; the cash drawer in the detail column (cash per currency and its tips, the cash put in or taken out,
 // Cash in or out). A cancelled expense stays, faded. Every change opens a window (expenses.windows.tsx). Props in,
 // callbacks out; no data access.
+import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
 import { Plus, Receipt, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
@@ -22,8 +23,8 @@ import styles from "./expenses.module.css";
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: ExpensesState; touch: boolean };
 export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
-// shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+// dates in the business's own time zone (zone.ts), wherever the device is
+const zone = () => businessZone();
 const day = (d: Date, language: Language) => formatDateTime(d, language, zone(), { day: "numeric", month: "short" });
 const when = (d: Date, language: Language) => formatDateTime(d, language, zone(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 

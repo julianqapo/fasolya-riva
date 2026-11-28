@@ -2,6 +2,7 @@
 // a bill's items, discount and money rows (their staff read policies limit every row to the login's business), and
 // changes them only through the database functions (RPC ONLY RULE). Money is never sent as a price or a total: only
 // what was handed over (MINIMUM INPUT RULE).
+import { businessZone, startOfDay } from "../zone.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BillMoney, BillsDb, Currency, KitchenLine, Place } from "../bills.ts";
 import type { OrderType } from "../online-orders.ts";
@@ -25,7 +26,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
 
   return {
     async floor() {
-      const end = new Date(); end.setHours(23, 59, 59, 999);   // shortcut: "today" on the device's clock (the session has no business time zone yet)
+      const end = startOfDay(new Date(), businessZone(), 1);   // the end of today on the business's own clock (zone.ts)
       const [places, bills, cur, bookings] = await Promise.all([
         rows<PlaceRow[]>(client.from("place").select("id, number, characters, status").eq("is_deleted", false).order("number")),
         rows<(BillRow & { bill_requested_at: string | null })[]>(client.from("reservation")
@@ -35,7 +36,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         // each table's bookings still waiting from now to the end of today: the Floor shows the first as "Reserved 21:00"
         rows<{ id_place: number; booked_for: string; people_count: number | null }[]>(client.from("booking")
           .select("id_place, booked_for, people_count").eq("status", "pending").gte("booked_for", new Date().toISOString())
-          .lte("booked_for", end.toISOString()).order("booked_for")),
+          .lt("booked_for", end.toISOString()).order("booked_for")),
       ]);
       return {
         base: cur.find((c) => c.isBase) ?? cur[0],

@@ -26,3 +26,8 @@ PC or pretend data (CLAUDE.md section 5).
   dev dashboard, its staff logins for the Staff tab, eight dishes, three test customers, three waiting orders) and `scripts/dev-new-order.sql` (one more
   order, to watch it arrive live). Every row is made through the database's functions with the person's login
   simulated, as the tests do. Never on production.
+- `zone.ts` — the business's own time zone: `businessZone()` (set by the session at login), `startOfDay`, `zonedParts`,
+  `zonedTime`, and the date and time fields (`dateField`, `timeField`, `fromFields`). Every staff screen shows times and
+  counts "today" with it, never with the device's clock; `zone-guard.test.ts` fails on any page that uses the device's
+  clock (the login page alone may, to suggest a new business's zone). Why: an owner in Toronto saw their Erbil
+  restaurant's 10 pm bills on the wrong day.

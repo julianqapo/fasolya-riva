@@ -5,6 +5,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useServices } from "@fasolya/services/services";
 import type { StaffSession } from "@fasolya/services/auth";
+import { setBusinessZone } from "@fasolya/services/zone";
 
 type Value = { session: StaffSession | null; ready: boolean; signOut: () => Promise<void> };
 const SessionContext = createContext<Value | null>(null);
@@ -15,8 +16,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let live = true;
-    auth.current().then((s) => { if (live) { setSession(s); setReady(true); } }, () => { if (live) setReady(true); });
-    const stop = auth.onChange((s) => { setSession(s); setReady(true); });
+    // the business's time zone is set before any page sees the session, so no page draws a time in the device's zone
+    const take = (s: StaffSession | null) => { setBusinessZone(s?.business.timeZone ?? null); setSession(s); setReady(true); };
+    auth.current().then((s) => { if (live) take(s); }, () => { if (live) setReady(true); });
+    const stop = auth.onChange(take);
     return () => { live = false; stop(); };
   }, [auth]);
   const value = useMemo<Value>(() => ({ session, ready, signOut: () => auth.signOut() }), [session, ready, auth]);

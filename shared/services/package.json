@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./errors": "./errors.ts",
+    "./zone": "./zone.ts",
     "./db": "./db.ts",
     "./online-orders": "./online-orders.ts",
     "./menu": "./menu.ts",
