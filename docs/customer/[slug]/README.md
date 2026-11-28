@@ -16,7 +16,7 @@ As drawn in the studio (Fresh):
 
 | Button | What it does |
 |---|---|
-| How you order | At my table (only while seated here), Takeaway, Delivery. |
+| How you order | At my table, Takeaway, Delivery (Apple's segmented switch, as designed). At my table is always offered at a restaurant; it sends only once you sit here (scanned its QR code), and until then says "Scan the QR code on your table first" (Why: the design shows it on every restaurant, and an order to a table nobody sits at would reach no one). |
 | A section | Jumps to its dishes. |
 | A dish / − + | Adds one, or changes how many. |
 | View order (phone) | Opens the order. |

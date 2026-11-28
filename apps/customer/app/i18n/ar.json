@@ -61,6 +61,7 @@
   "kind_of.retailer": "متجر",
   "where.table": "الطاولة {n}، من رمز QR",
   "where.table_any": "طاولتك",
+  "where.scan": "امسح رمز QR على طاولتك أولاً",
   "where.pick_up": "استلمه من {name}",
   "where.delivery": "إلى {street}",
   "where.add_details": "أضف هاتفاً وعنواناً في الحساب",

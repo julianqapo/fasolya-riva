@@ -3,6 +3,7 @@
   "subtitle": "What you ordered, and where it is now",
   "loading": "Loading…",
   "on_its_way": "On its way",
+  "ended_today": "Ended today",
   "none.title": "Nothing on its way",
   "none.line": "An order you place shows here, with where it is.",
   "finished_in": "Finished orders are in",

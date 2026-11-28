@@ -133,7 +133,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   currencies, the codes beside the amount switch between them. On a touch screen the phone's keyboard stays closed;
   with a keyboard the amount can be typed. Compact: at most 264px wide (300px touch), keys 40px high (48px on touch screens, never under), never stretched (rule 17). A quick amount ("Exactly 25,000") sits at the end of its label line.
 - `Choice` — pills to pick one of a few (paid by, percent or amount, how a bill is closed): every choice in view, one
-  tap. `fill` makes one segmented row across the width; `hideLabel` keeps the label for screen readers only, for pills that
+  tap. `fill` makes one row across the width; `segmented` draws it as Apple's switch (a grey strip, the chosen one raised in white; the customer app's How you order, Theme and the table's tabs, as designed); an option's `count` adds a small pill after its words (Chat 1); `hideLabel` keeps the label for screen readers only, for pills that
   name themselves. Pages give it a `data-help` (help check: like a button).
 - `view-only.ts` (`ViewOnlyProvider`, `useViewOnly`) — a view-only screen (CLAUDE.md section 2: a hybrid business on its
   cloud address, whose data is written on its shop computer and whose cloud copy refuses writes). The staff shell turns it

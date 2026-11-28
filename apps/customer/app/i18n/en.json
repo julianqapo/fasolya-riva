@@ -61,6 +61,7 @@
   "kind_of.retailer": "Shop",
   "where.table": "Table {n}, from the QR code",
   "where.table_any": "Your table",
+  "where.scan": "Scan the QR code on your table first",
   "where.pick_up": "Pick it up at {name}",
   "where.delivery": "To {street}",
   "where.add_details": "Add a phone and an address in Account",

@@ -7,8 +7,9 @@
   total and its one action open full screen.
 - **Tablet / desktop:** the cards, and the chosen order beside them. `?order=<key>` opens one (the cards on Places).
 
-Shown: orders still waiting, ones refused in the last day (with the reason), and approved takeaways and deliveries not
-yet delivered (`itemsOf`, tested in `orders.test.ts`). Finished ones are on History.
+Shown under "On its way": orders still waiting and approved takeaways and deliveries not yet delivered; under "Ended
+today": ones cancelled or refused in the last day, with the reason (Why: a customer whose order was refused must learn
+why; Places' "Right now" shows only the ones on their way, as designed). (`itemsOf`, tested in `orders.test.ts`). Finished ones are on History.
 
 | Button | What it does |
 |---|---|

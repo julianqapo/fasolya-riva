@@ -6,21 +6,19 @@ import { CustomerShell } from "../../../customer-shell.tsx";
 import { Frame } from "../../../frame.tsx";
 import { MenuList, OrderCard, SectionRail } from "../../../menu-parts.tsx";
 import { tableHelp } from "./table.help.ts";
-import { AskRow, BillLines, ChatPane, GiftCard, LeaveRow, NotHere, People, TableWindows, Tabs, Waiting, Wishes, type ViewProps } from "./table.sections.tsx";
+import { AskRow, BillLines, ChatPane, GiftCard, LeaveRow, NotHere, head, People, SideHead, TableWindows, Tabs, Waiting, Wishes, type ViewProps } from "./table.sections.tsx";
 import menu from "../../../menu.module.css";
 import ui from "../../../ui.module.css";
 import styles from "./table.module.css";
 
 export function TableLarge({ t, rtl, lang, s, layout }: ViewProps & { layout: "tablet" | "desktop" }) {
   const p = s.o.place, P = { t, lang, s };
-  const title = p?.name ?? "";
-  const subtitle = s.seat?.place ? t("you_sit", { table: s.seat.place }) : "";
-  const back = { label: title || t("back"), onBack: () => s.back() };
+  const { title, subtitle, back } = head({ t, lang, s });
   if (!s.here)
     return <CustomerShell t={t} rtl={rtl} layout={layout} help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}><NotHere t={t} s={s} /></CustomerShell>;
   const side = s.tab === "menu" ? <OrderCard t={t} lang={lang} o={s.o} onPlace={() => void s.placeOrder()} />
-    : s.tab === "bill" ? <div className={styles.side}><div className={ui.inset}><AskRow {...P} first /></div><LeaveRow t={t} s={s} /></div>
-    : s.tab === "gifts" ? <div className={styles.side}><GiftCard {...P} /></div>
+    : s.tab === "bill" ? <><SideHead {...P} of="bill" /><div className={styles.side}><div className={ui.inset}><AskRow {...P} first /></div><LeaveRow t={t} s={s} /></div></>
+    : s.tab === "gifts" ? <><SideHead {...P} of="gifts" /><div className={styles.side}><GiftCard {...P} /></div></>
     : <ChatPane {...P} />;
   return (
     <CustomerShell t={t} rtl={rtl} layout={layout} help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}

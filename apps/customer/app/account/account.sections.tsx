@@ -43,7 +43,7 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
       <h2 className={ui.area}>{t("choices")}</h2>
       <div className={ui.inset}>
         <div className={ui.row}><Icon icon={SunMoon} size={18} /><span className={ui.grow}>{t("theme")}</span>
-          <Choice label={t("theme")} hideLabel value={themeValue} data-help="theme"
+          <Choice label={t("theme")} hideLabel segmented value={themeValue} data-help="theme"
             onPick={(v) => s.setTheme(v === "auto" ? "automatic" : (s.themes.find((x) => x.scheme === v)?.id ?? "automatic"))}
             options={[{ id: "light", label: t("light") }, { id: "dark", label: t("dark") }, { id: "auto", label: t("auto") }]} />
         </div>

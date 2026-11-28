@@ -61,6 +61,7 @@
   "kind_of.retailer": "ܚܢܘܬܐ",
   "where.table": "ܦܬܘܪܐ {n}، ܡܢ ܪܡܙܐ QR",
   "where.table_any": "ܦܬܘܪܟ",
+  "where.scan": "ܣܪܘܩ ܩܘܕ QR ܕܥܠ ܦܬܘܪܟ ܩܕܡܝܐ",
   "where.pick_up": "ܫܩܘܠ ܠܗ ܡܢ {name}",
   "where.delivery": "ܠ {street}",
   "where.add_details": "ܐܘܣܦ ܬܠܝܦܘܢ ܘܡܘܢܥܐ ܒܚܘܫܒܢܐ",

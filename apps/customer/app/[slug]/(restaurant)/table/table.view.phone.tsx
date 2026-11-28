@@ -1,19 +1,17 @@
 // apps/customer/app/[slug]/(restaurant)/table/table.view.phone.tsx — the table page on a phone (Fresh): the place's name
-// as the large title, "You sit at table N" under it, the four tabs, then the tab: Menu (section chips, dishes, the
+// as the large title, "At <place> · since <time>" under it, the four tabs, then the tab: Menu (section chips, dishes, the
 // floating bar that opens the order full screen), Bill (waiting orders, the bill with Ask for the bill, Leave table),
 // Gifts (your gift card, the wishes here), Chat (the people here; an open chat full screen with Back). Props in, callbacks out.
 import { CustomerShell } from "../../../customer-shell.tsx";
 import { Frame } from "../../../frame.tsx";
 import { MenuList, OrderBar, OrderCard, SectionChips } from "../../../menu-parts.tsx";
 import { tableHelp } from "./table.help.ts";
-import { BillLines, ChatPane, GiftCard, LeaveRow, NotHere, People, TableWindows, Tabs, Waiting, Wishes, type ViewProps } from "./table.sections.tsx";
+import { BillLines, ChatPane, GiftCard, LeaveRow, NotHere, head, People, TableWindows, Tabs, Waiting, Wishes, type ViewProps } from "./table.sections.tsx";
 import ui from "../../../ui.module.css";
 
 export function TablePhone({ t, rtl, lang, s }: ViewProps) {
   const p = s.o.place, P = { t, lang, s };
-  const title = p?.name ?? "";
-  const subtitle = s.seat?.place ? t("you_sit", { table: s.seat.place }) : "";
-  const back = { label: title || t("back"), onBack: () => s.back() };
+  const { title, subtitle, back } = head({ t, lang, s });
   if (!s.here)
     return <CustomerShell t={t} rtl={rtl} layout="phone" help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}><NotHere t={t} s={s} /></CustomerShell>;
   const inChat = s.tab === "chat" && s.chat?.status === "accepted";

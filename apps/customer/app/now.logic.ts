@@ -1,5 +1,5 @@
 // apps/customer/app/now.logic.ts — what is happening now for the signed-in customer, for Places and a place's page: the
-// table they sit at (get_my_seat), their orders on their way (list_my_orders, the same list as Orders: itemsOf), and the
+// table they sit at (get_my_seat), their orders still on their way (list_my_orders, the same list as Orders: itemsOf, without the ended ones), and the
 // places of their finished orders (Order again). Read when the page opens and every 30 seconds after. A visitor who is
 // not signed in has none of these. Data only through useCustomerServices().
 "use client";
@@ -23,7 +23,8 @@ export function useNow() {
   }, [signedIn, place, orders]);
   useEffect(() => { void load(); const h = setInterval(() => void load(), 30_000); return () => clearInterval(h); }, [load]);
 
-  const items = useMemo(() => (mine ? itemsOf(mine) : []), [mine]);
+  // Right now shows only what is still on its way (as designed); a cancelled or refused one stays on Orders for a day
+  const items = useMemo(() => (mine ? itemsOf(mine).filter((i) => !i.ended) : []), [mine]);
   // Order again: the places of finished takeaways and deliveries, newest first, each once
   const again = useMemo<PlaceRef[]>(() => {
     if (!mine) return [];

@@ -2,6 +2,7 @@
   "title": "History",
   "subtitle": "Places you visited and what you ordered",
   "loading": "Loading…",
+  "one_place": "1 place",
   "n_places": "{n} places",
   "visits": "{n} visits",
   "visit": "1 visit",

@@ -19,7 +19,7 @@ export function PlaceList({ t, lang, s, large }: Omit<ViewProps, "rtl"> & { larg
   if (!s.places.length) return <Empty icon={Clock} title={t("none.title")} line={t("none.line")} />;
   return (
     <div>
-      <h2 className={ui.area}>{t("n_places", { n: s.places.length })}</h2>
+      <h2 className={ui.area}>{s.places.length === 1 ? t("one_place") : t("n_places", { n: s.places.length })}</h2>
       <div className={ui.inset}>
         {s.places.map((p) => (
           <button key={p.place.id} type="button" className={`${ui.row} ${large && s.place?.place.id === p.place.id ? ui.sel : ""}`} data-help="visit-place"

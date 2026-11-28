@@ -1,7 +1,7 @@
 // apps/customer/app/order.logic.ts — a place's menu and the order being built from it, the same on the place's page and
 // the table page's Menu tab: the place (get_business), its dishes (get_menu, photos signed for an hour), where the
 // customer sits (get_my_seat), the basket kept on this device for this place (sessionStorage: a refresh keeps it), how
-// they order (at their table only when seated there; takeaway; delivery with a saved phone and address), and sending it
+// they order (at their table, which sends only once seated there; takeaway; delivery with a saved phone and address), and sending it
 // (checkout_order through the cloud API, one request key per order so "Try again" never orders twice: REQUEST KEY RULE).
 // Data only through useCustomerServices().
 "use client";
@@ -59,7 +59,9 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const save = (b: Basket) => { setBasket(b); try { sessionStorage.setItem(basketKey(slug), JSON.stringify(b)); } catch { /* full or private */ } };
 
   const seatedHere = !!place && seat?.idBusiness === place.id;
-  const kinds: OrderType[] = opts.atTable ? ["on_site"] : [...(seatedHere ? ["on_site" as const] : []), "takeaway", "delivery"];
+  // a restaurant always offers "At my table" (as designed); it sends only once the customer sits here (scanned its QR code)
+  const kinds: OrderType[] = opts.atTable ? ["on_site"] : [...(place?.type === "restaurant" ? ["on_site" as const] : []), "takeaway", "delivery"];
+  const atTable = !!opts.atTable || seatedHere;
   const lines = useMemo(() => dishes.filter((d) => basket[d.id] > 0).map((d) => ({ dish: d, quantity: basket[d.id] })), [dishes, basket]);
   const count = lines.reduce((a, l) => a + l.quantity, 0);
   const total = lines.reduce((a, l) => a + l.quantity * l.dish.price, 0);
@@ -69,11 +71,13 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
     return [...seen.entries()].map(([id, name]) => ({ id, name, count: dishes.filter((d) => d.idSection === id).length }));
   }, [dishes]);
   const contact = contacts[0] ?? null, address = addresses[0] ?? null;
-  const canOrder = !!place && place.takesOrders && count > 0 && (kind !== "delivery" || (!!contact && !!address));
+  const canOrder = !!place && place.takesOrders && count > 0 && (kind !== "delivery" || (!!contact && !!address))
+    && (kind !== "on_site" || atTable);
 
   const send = useCallback(async (): Promise<boolean> => {
     if (!place || busy.current) return false;
     if (kind === "delivery" && (!contact || !address)) { setError(orderErrorKey("NO_DELIVERY_DETAILS")); return false; }
+    if (kind === "on_site" && !atTable) { setError(orderErrorKey("NOT_SEATED")); return false; }
     busy.current = true; setSending(true); setError(null);
     try {
       await svc.checkout(key.current, place.id, lines.map((l) => ({ idProduct: l.dish.id, quantity: l.quantity })), kind,
@@ -86,7 +90,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   }, [place, kind, contact, address, lines, svc]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
-    place, dishes, photos, sections, section, setSection, seat, seatedHere, signedIn,
+    place, dishes, photos, sections, section, setSection, seat, seatedHere, atTable, signedIn,
     basket, count, total, lines, kinds, kind, setKind: (k: OrderType) => { setKindValue(k); setError(null); },
     contact, address, canOrder, sending, error, retry: load, send,
     add: (id: number) => save({ ...basket, [id]: (basket[id] ?? 0) + 1 }),

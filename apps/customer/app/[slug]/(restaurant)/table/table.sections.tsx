@@ -25,10 +25,20 @@ export function Tabs({ t, s }: { t: T; s: TableState }) {
   const asks = s.chats.filter((c) => c.status === "requested" && !c.askedByMe).length;
   return (
     <div className={styles.tabs}>
-      <Choice label={t("tabs_label")} hideLabel fill value={s.tab} onPick={(v) => s.setTab(v as Tab)} data-help="table-tab"
-        options={TABS.map((k) => ({ id: k, label: k === "chat" && asks ? `${t(`tab.${k}`)} · ${asks}` : t(`tab.${k}`) }))} />
+      <Choice label={t("tabs_label")} hideLabel fill segmented value={s.tab} onPick={(v) => s.setTab(v as Tab)} data-help="table-tab"
+        options={TABS.map((k) => ({ id: k, label: t(`tab.${k}`), count: k === "chat" ? asks : 0 }))} />
     </div>
   );
+}
+
+/** The page's head, as designed: "Table 5", "At Riva · since 20:40", Back to Places. */
+export function head({ t, lang, s }: P) {
+  const name = s.o.place?.name ?? "";
+  return {
+    title: s.seat?.place ? t("table_n", { n: s.seat.place }) : t("your_table"),
+    subtitle: s.seat && name ? t("at_since", { name, time: clock(s.seat.since, lang) }) : "",
+    back: { label: t("to_places"), onBack: () => s.back() },
+  };
 }
 
 /** Not seated here (or still loading): what to do instead. */
@@ -60,6 +70,13 @@ export function Waiting({ t, lang, s }: P) {
       ))}
     </>
   );
+}
+
+/** Large screens: the head of the card beside the list, as designed (the bill's total, or your gift). */
+export function SideHead({ t, lang, s, of }: P & { of: "bill" | "gifts" }) {
+  return of === "bill"
+    ? <div className={ui.head}><div className={ui.sub}>{t("total_head", { n: s.seat?.place ?? "" })}</div><b className={ui.amt}>{money(s.bill?.total ?? 0, money0(s), lang)}</b></div>
+    : <div className={ui.head}><div className={ui.sub}>{t("at_place", { name: s.o.place?.name ?? "" })}</div><b>{t("your_gift")}</b></div>;
 }
 
 export function BillLines({ t, lang, s, withRows }: P & { withRows: boolean }) {

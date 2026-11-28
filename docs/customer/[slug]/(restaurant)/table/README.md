@@ -4,6 +4,9 @@
 **Who:** a signed-in customer seated at this place (`get_my_seat`); anyone else sees "Scan the QR code on your table".
 Restaurant only: the `(restaurant)` group's `layout.tsx` sends other types to the place's page.
 
+Its title is the table ("Table 1"), under it "At <place> · since <time>", and Back goes to Places, as designed. On large
+screens the card beside the Bill tab starts with the total so far, the Gifts tab's with "Your gift".
+
 Four tabs, each showing one thing (owner, 2026-11-27: everything at once was too much). `?tab=menu|bill|gifts|chat`
 opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
 

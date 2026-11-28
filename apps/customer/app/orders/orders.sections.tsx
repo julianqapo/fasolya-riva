@@ -18,14 +18,19 @@ export type ViewProps = { t: T; rtl: boolean; lang: Language; s: OrdersState };
 export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolean }) {
   if (s.error && !s.items.length) return <Failure text={t(s.error)} onRetry={s.retry} t={t} />;
   if (s.loading) return <p className={styles.note}>{t("loading")}</p>;
+  // on its way first, as designed; a cancelled or refused order stays a day under its own heading, so its reason is seen
+  const on = s.items.filter((i) => !i.ended), ended = s.items.filter((i) => i.ended);
+  const card = (i: OrdersState["items"][number]) => <LiveCard key={i.key} t={t} i={i} selected={large && s.item?.key === i.key} onOpen={() => s.choose(i.key)} />;
   return (
     <div>
-      {s.items.length ? <>
+      {on.length ? <>
         <h2 className={ui.area}>{t("on_its_way")}</h2>
-        <div className={live.lives}>
-          {s.items.map((i) => <LiveCard key={i.key} t={t} i={i} selected={large && s.item?.key === i.key} onOpen={() => s.choose(i.key)} />)}
-        </div>
+        <div className={live.lives}>{on.map(card)}</div>
       </> : <Empty icon={ShoppingBag} title={t("none.title")} line={t("none.line")} />}
+      {ended.length > 0 && <>
+        <h2 className={ui.area}>{t("ended_today")}</h2>
+        <div className={live.lives}>{ended.map(card)}</div>
+      </>}
       <p className={styles.note}>{t("finished_in")} <Link href="/orders/history" data-help="history-link">{t("tab.history")}</Link>.</p>
     </div>
   );

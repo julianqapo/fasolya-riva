@@ -61,6 +61,7 @@
   "kind_of.retailer": "دوکان",
   "where.table": "مێزی {n}، لە کۆدی QR",
   "where.table_any": "مێزەکەت",
+  "where.scan": "سەرەتا کۆدی QR ی سەر مێزەکەت بخوێنەرەوە",
   "where.pick_up": "لە {name} وەریبگرە",
   "where.delivery": "بۆ {street}",
   "where.add_details": "مۆبایل و ناونیشانێک لە هەژمار زیاد بکە",

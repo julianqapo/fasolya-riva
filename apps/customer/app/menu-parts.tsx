@@ -20,7 +20,7 @@ type P = { t: T; lang: Language; o: OrderState };
 export function whereLine({ t, lang, o }: P): string {
   const p = o.place;
   if (!p) return "";
-  if (o.kind === "on_site") return o.seat?.place ? t("where.table", { n: o.seat.place }) : t("where.table_any");
+  if (o.kind === "on_site") return !o.atTable ? t("where.scan") : o.seat?.place ? t("where.table", { n: o.seat.place }) : t("where.table_any");
   if (o.kind === "takeaway") return t("where.pick_up", { name: p.name });
   return o.address && o.contact ? t("where.delivery", { street: [o.address.street, word(o.address.city, lang)].filter(Boolean).join(", ") })
     : t("where.add_details");
@@ -28,7 +28,7 @@ export function whereLine({ t, lang, o }: P): string {
 
 export function KindSwitch({ t, o }: { t: T; o: OrderState }) {
   if (o.kinds.length < 2) return null;
-  return <Choice label={t("how")} hideLabel fill value={o.kind} onPick={(k) => o.setKind(k as OrderType)} data-help="kind"
+  return <Choice label={t("how")} hideLabel fill segmented value={o.kind} onPick={(k) => o.setKind(k as OrderType)} data-help="kind"
     options={o.kinds.map((k) => ({ id: k, label: t(`kind.${k}`) }))} />;
 }
 
