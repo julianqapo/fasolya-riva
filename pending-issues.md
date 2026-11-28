@@ -77,18 +77,17 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ## Move fasolya.com's DNS to Cloudflare (owner: last phase, 2026-11-26)
 
-- **Where it stands:** Cloudflare is chosen (CLAUDE.md section 2, Local address and HTTPS). fasolya.com was added to
-  the Cloudflare account support@fasolya.com on the Free plan (zone f066e611e4c23e124d87190428bd56ae), with the 10
-  records Namecheap answered on 2026-11-26 copied by hand and checked: the website (fasolya.com and www, Firebase) and
-  Microsoft 365 email (MX, SPF, autodiscover, DKIM selector1 and selector2, and the MS, hosting-site and Google
-  verification TXT records). Cloudflare's nameservers: aisha.ns.cloudflare.com, ashton.ns.cloudflare.com.
-- **What is left:** at Namecheap, set the domain's nameservers to those two. The domain is not in the Namecheap
-  account julianqapo (its invoice is): it was moved to another account, and must be found first.
-- **Example of what goes wrong if forgotten:** no shop PC can get its secure address (riva.local.fasolya.com), so no
-  tablet can install or open the staff app in hybrid mode.
-- **Before switching:** compare Namecheap's Advanced DNS page with Cloudflare's records again (a record added at
-  Namecheap since 2026-11-26 would be lost, e.g. email stops). If Cloudflare removed the zone for not being
-  activated, add it again and copy the records again.
+- **Where it stands (2026-11-28):** switched. fasolya.com is in the Cloudflare account support@fasolya.com on the Free
+  plan (zone f066e611e4c23e124d87190428bd56ae), and Namecheap's nameservers are set to aisha.ns.cloudflare.com and
+  ashton.ns.cloudflare.com. Before the switch, Cloudflare's records were compared with Namecheap's Advanced DNS line by
+  line: all 14 are in Cloudflare, DNS only: the website (fasolya.com and www), the Firebase addresses customer, owner,
+  sale and staff (added 2026-11-28; they were missing from the copy of 2026-11-26), and Microsoft 365 email (MX, SPF,
+  autodiscover, DKIM selector1 and selector2, and the MS, hosting-site and Google verification TXT records).
+- **What is left:** Cloudflare shows the zone as active once it sees the new nameservers (usually within hours); if it
+  still says "pending" after a day, press "Check nameservers now" on the zone's Overview page. From now on, every DNS
+  record is changed in Cloudflare only; Namecheap's Advanced DNS page no longer counts.
+- **Example of what goes wrong if forgotten:** a record added at Namecheap is never seen, e.g. Resend's records there
+  would never verify, and the code emails would still reach only the Resend account's own email.
 
 ## Syriac city names
 
