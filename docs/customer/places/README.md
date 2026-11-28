@@ -9,7 +9,7 @@ As drawn in the studio (Fresh):
   city · km, "Not taking orders now", its pin star.
 - **Tablet / desktop:** the search in the top bar, the chips under the greeting, each place as a card (two or three
   across), and "Right now · Your orders" beside the list: each order on its way (opens it on Orders), and Order again
-  with the places of finished orders.
+  with the places of finished orders and table visits (History's places), newest first, as designed.
 - **Every size:** while the customer sits at a table, "You're at <place> · Table N" comes first and opens the table page;
   on the phone their orders on their way follow it, above the list. Why: a seated customer's next step is their table,
   not a new search (live-parts.tsx, now.logic.ts, shared with a place's page and Orders).

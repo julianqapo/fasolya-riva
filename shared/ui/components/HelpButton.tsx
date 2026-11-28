@@ -21,7 +21,8 @@ import styles from "./Help.module.css";
 
 type T = (key: string) => string;
 
-export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolean }) {
+// className: an app may size and colour the "?" like the other buttons of its top bar (the customer app: as designed)
+export function HelpButton({ help, t, rtl, className }: { help: PageHelp; t: T; rtl: boolean; className?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState(0);
@@ -33,7 +34,7 @@ export function HelpButton({ help, t, rtl }: { help: PageHelp; t: T; rtl: boolea
 
   return (
     <>
-      <m.button ref={ref} type="button" className={[styles.button, seen !== "1" && styles.pulse].filter(Boolean).join(" ")} aria-label={t(help.title)} data-help="page-help"
+      <m.button ref={ref} type="button" className={[styles.button, seen !== "1" && styles.pulse, className].filter(Boolean).join(" ")} aria-label={t(help.title)} data-help="page-help"
         animate={{ rotate: turns * 180 }} transition={{ duration: duration.base / 1000, ease: easing.out }}
         onClick={() => { setTurns((n) => n + 1); setOpen(true); setSeen("1"); }}>
         <Icon icon={CircleHelp} />

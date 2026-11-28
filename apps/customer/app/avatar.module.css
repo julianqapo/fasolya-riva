@@ -2,6 +2,8 @@
 .av { border-radius: 50%; flex: none; display: grid; place-items: center; object-fit: cover; border: 1px solid var(--border-hairline); }
 .ini { background: var(--accent-primary); color: var(--on-accent-primary); font-weight: 700; }
 .top { width: 34px; height: 34px; font-size: 13px; }
-.tab { width: 26px; height: 26px; font-size: 11px; margin: 1px 0; }
+.tab { width: 26px; height: 26px; font-size: 11px; margin: 1px 0; outline: 2px solid transparent; transition: outline-color var(--dur-fast) var(--ease-out); }
+/* the phone's Account tab when it is the open page: an orange ring round the picture, as designed */
+:global([aria-current="page"]) > .tab { outline-color: var(--accent-primary); }
 .big { width: 52px; height: 52px; font-size: 18px; }
 .huge { width: 160px; height: 160px; font-size: 52px; }

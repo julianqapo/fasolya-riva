@@ -10,7 +10,7 @@ export default {
   tokens: {
     "bg-canvas": "#2C2C2E", "bg-surface": "#000000", "bg-card": "#1C1C1E",
     "border-hairline": "#38383A", "border-input": "#7C7C80",
-    "text-primary": "#F5F5F7", "text-secondary": "#C7C7CC", "text-muted": "#98989D",
+    "text-primary": "#F5F5F7", "text-secondary": "#98989D", "text-muted": "#98989D",
     "accent-primary": "#FF7A2E", "accent-primary-hover": "#FF915A", "accent-primary-tint": "#3A2214",
     "accent-primary-text": "#FF9A5C", "on-accent-primary": "#120F0C",
     "accent-secondary": "#32D74B", "accent-secondary-tint": "#16301C", "accent-secondary-text": "#32D74B",

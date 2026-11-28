@@ -11,8 +11,8 @@ As drawn in the studio (Fresh):
   full screen with Place order.
 - **Tablet / desktop:** the place's band over the menu (logo, name, star, kind, how you order), the sections on the side,
   the dishes as cards, and the order as a card beside them.
-- **Every size:** while the customer sits at a table here, "You're at <place> · Table N" sits above the dishes and opens
-  the table page.
+- **Phone:** while the customer sits at a table here, "You're at <place> · Table N" sits above the dishes and opens the
+  table page. On a tablet and a large screen it is not shown here, as designed: the table is reached from Places.
 
 | Button | What it does |
 |---|---|

@@ -3,7 +3,7 @@
 // orders waiting for the place, the bill with Ask for the bill and Leave table as rows, the gift card and the wishes
 // here, the people here with each one's state and answer buttons, the chat, and the windows (leave, make a wish, gift a
 // wish). Props in, callbacks out; no data access.
-import { Armchair, Ban, Check, Clock, Gift, LogOut, QrCode as QrIcon, Receipt, UserPlus, X } from "lucide-react";
+import { Armchair, Ban, Check, ChevronRight, Clock, Gift, LogOut, QrCode as QrIcon, Receipt, UserPlus, X } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -104,7 +104,7 @@ export function AskRow({ t, lang, s, first }: P & { first?: boolean }) {
     </div>
   ) : (
     <button type="button" className={`${styles.link} ${first ? styles.first : ""}`} data-help="ask-bill" onClick={() => void s.askForBill()}>
-      <Icon icon={Receipt} size={16} /><span className={ui.grow}>{t("ask_for_bill")}</span>
+      <Icon icon={Receipt} size={16} /><span className={ui.grow}>{t("ask_for_bill")}</span><span className={`${ui.sub} ${styles.next}`}><Icon icon={ChevronRight} size={16} /></span>
     </button>
   );
 }
@@ -140,7 +140,7 @@ export function GiftCard({ t, lang, s }: P) {
         </button>
       ) : (
         <button type="button" className={styles.link} data-help="make-wish" onClick={() => s.openWin("wish")}>
-          <Icon icon={Gift} size={16} /><span className={ui.grow}>{t("make_wish")}</span>
+          <Icon icon={Gift} size={16} /><span className={ui.grow}>{t("make_wish")}</span><span className={`${ui.sub} ${styles.next}`}><Icon icon={ChevronRight} size={16} /></span>
         </button>
       ))}
     </div>

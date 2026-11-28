@@ -71,7 +71,7 @@ function MoreWhenSeen({ onSeen }: { onSeen: () => void }) {
 }
 
 /** "Right now · Your orders" beside the list on large screens: the orders on their way (each opens on Orders), and Order
- *  again with the places of finished orders. */
+ *  again with the places of finished orders and table visits. */
 export function RightNow({ t, rtl, now }: { t: T; rtl: boolean; now: NowState }) {
   const router = useRouter();
   return (

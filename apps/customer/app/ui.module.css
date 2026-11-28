@@ -26,10 +26,10 @@ button.row:hover, a.row:hover { background: var(--bg-canvas); }
 [data-layout="phone"] .chip, [data-layout="tablet"] .chip { font-size: 14px; padding: 7px 14px; }
 .chip.on { background: var(--accent-primary); color: var(--on-accent-primary); }
 /* Apple's own search field: a soft grey fill, no outline; while typing it turns white and lifts a little, × clears it */
-.sfield { flex: none; width: 100%; height: 42px; border-radius: 12px; background: var(--bg-canvas); padding: 0 8px 0 12px; gap: 8px;
+.sfield { font-weight: 400; flex: none; width: 100%; height: 42px; border-radius: 12px; background: var(--bg-canvas); padding: 0 8px 0 12px; gap: 8px;
   display: flex; align-items: center; color: var(--text-muted); transition: background-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 .sfield:focus-within { background: var(--bg-card); box-shadow: var(--elev-2); border: 1px solid var(--border-hairline); }
-.sfield input { border: 0; background: none; outline: 0; font-size: 17px; color: var(--text-primary); flex: 1; min-width: 0; }
+.sfield input { border: 0; background: none; outline: 0; font-size: 17px; font-weight: 400; color: var(--text-primary); flex: 1; min-width: 0; }
 .sfield input::placeholder { color: var(--text-muted); }
 /* in the top bar the search gives way first (down to 140px), so the scan, the bell, the photo and the "?" always fit */
 [data-layout="desktop"] .sfield, [data-layout="tablet"] .sfield { height: 36px; width: 280px; flex: 0 1 280px; min-width: 140px; border-radius: 10px; }
@@ -39,6 +39,13 @@ button.row:hover, a.row:hover { background: var(--bg-canvas); }
 /* a place's logo: its initials on its colour (logoTone), and its pin star */
 .logo { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: var(--on-accent-primary); flex: none; }
 .tone0 { background: var(--accent-primary); } .tone1 { background: var(--accent-highlight); } .tone2 { background: var(--accent-secondary-text); } .tone3 { background: var(--text-secondary); }
+/* dark: the design keeps each place's deep colour with white initials (it never turns them bright with dark letters);
+   the dark theme's bright tones are deepened toward black, so the near-white initials stay readable (AA) */
+:global(html[data-theme="dark"]) .logo { color: var(--text-primary); }
+:global(html[data-theme="dark"]) .tone0 { background: color-mix(in srgb, var(--accent-primary) 70%, var(--shadow)); }
+:global(html[data-theme="dark"]) .tone1 { background: color-mix(in srgb, var(--accent-highlight) 70%, var(--shadow)); }
+:global(html[data-theme="dark"]) .tone2 { background: color-mix(in srgb, var(--accent-secondary-text) 50%, var(--shadow)); }
+:global(html[data-theme="dark"]) .tone3 { background: color-mix(in srgb, var(--text-secondary) 70%, var(--shadow)); }
 .pin { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--text-muted); cursor: pointer; flex: none; border: 0; background: none; padding: 0; }
 .pin.on { color: var(--accent-primary); }
 .pin.on svg { fill: currentColor; }

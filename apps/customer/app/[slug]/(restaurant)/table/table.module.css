@@ -15,6 +15,9 @@
 .link.done { color: var(--text-primary); cursor: default; align-items: flex-start; }
 .link.done:hover { background: none; }
 .link.first { border-top: 0; }
+/* the arrow at a row's end (Ask for the bill, Make a wish), as designed; it points the reading direction */
+.next { display: grid; }
+:global([dir="rtl"]) .next { transform: scaleX(-1); }
 .leave { margin-top: 18px; }
 .side { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .gift { display: flex; flex-direction: column; }

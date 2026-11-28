@@ -1,10 +1,15 @@
 /* apps/customer/app/frame.module.css — the frame's buttons and what they open, as designed (Fresh): the scan and bell
    buttons in the top bar; the camera window; the notification cards growing out of the bell, solid (never see-through),
    stacked from the top (under the bell on large screens, under the status bar on the phone). Tokens only. */
-.tool { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--accent-primary-text); border: 0; background: none;
+.tool { width: 32px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: var(--accent-primary-text); border: 0; background: none;
   cursor: pointer; flex: none; position: relative; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .tool:hover { background: var(--bg-canvas); }
 .tool:active { transform: scale(0.92); }
+/* the "?" (shared HelpButton) as designed: the same 32x30 orange button as scan and the bell, 22px icon; its first-visit
+   pulse stays (ui-instructions.txt section 6). button.help outranks the shared .button and its hover. */
+button.help { width: 32px; height: 30px; border-radius: 7px; color: var(--accent-primary-text); }
+button.help:hover { color: var(--accent-primary-text); }
+button.help svg { width: 22px; height: 22px; }
 .bell em { position: absolute; top: -2px; inset-inline-end: -3px; min-width: 17px; height: 17px; border-radius: 99px; background: var(--accent-primary);
   color: var(--on-accent-primary); font-size: 10px; font-weight: 700; font-style: normal; line-height: 17px; text-align: center; padding: 0 4px; }
 .veil { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--shadow) 18%, transparent); display: flex; justify-content: flex-end;

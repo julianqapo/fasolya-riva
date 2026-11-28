@@ -24,6 +24,7 @@ import { duration, easing } from "@fasolya/ui/motion";
 import { useSession } from "./session.tsx";
 import { Avatar } from "./avatar.tsx";
 import styles from "./customer-shell.module.css";
+import frame from "./frame.module.css";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -81,7 +82,7 @@ export function CustomerShell(p: ShellProps) {
   const { session, photoUrl } = useSession();
   const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: duration.base / 1000, ease: easing.out } };
   const key = `${path}|${p.contentKey ?? ""}|${p.phoneDetail ? "detail" : ""}`;
-  const help = <HelpButton help={p.help} t={p.t} rtl={p.rtl} />;
+  const help = <HelpButton help={p.help} t={p.t} rtl={p.rtl} className={frame.help} />;   // the "?" as designed: orange, like scan and the bell
 
   if (p.layout === "phone") {
     const det = p.phoneDetail && p.detail;

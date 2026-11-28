@@ -70,7 +70,7 @@ function Scan({ t }: { t: T }) {
   return (
     <>
       <button type="button" className={styles.tool} data-help="scan" aria-label={t("scan")} onClick={() => { setProblem(null); setOpen(true); }}>
-        <Icon icon={ScanLine} size={20} />
+        <Icon icon={ScanLine} size={22} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={t("scan.title")} icon={ScanLine} context={t("scan.context")} closeLabel={t("close")}
         footer={<Button data-help="scan" onClick={() => setOpen(false)}>{t("cancel")}</Button>}>
@@ -99,7 +99,7 @@ function Bells({ t }: { t: T }) {
   return (
     <>
       <button ref={bell} type="button" className={`${styles.tool} ${styles.bell}`} data-help="bell" aria-label={t("bell", { n: a.count })} onClick={a.toggle}>
-        <Icon icon={Bell} size={20} />{a.count > 0 && <em>{a.count}</em>}
+        <Icon icon={Bell} size={22} />{a.count > 0 && <em>{a.count}</em>}
       </button>
       {typeof document !== "undefined" && createPortal(
         <AnimatePresence>

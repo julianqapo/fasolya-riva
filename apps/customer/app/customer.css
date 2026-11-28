@@ -1,3 +1,7 @@
 /* apps/customer/app/customer.css — the customer app's page colour: a white page (black in dark), never the staff app's
    grey canvas (CLAUDE.md section 0, parked/: the customer app has its own frame). Tokens only. */
 body { background-color: var(--bg-surface); }
+/* line spacing as designed: the studio sets every text with the font shorthand, which means the normal line height (about
+   1.2), not base.css's 1.55 (shared with the staff app). With 1.55 every row, chip and title was taller than designed, and
+   "You're at Meeting Point · Table 1" wrapped onto two lines on the phone. */
+body { line-height: normal; }
