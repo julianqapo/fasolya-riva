@@ -9,3 +9,6 @@
 .steps { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .cities { max-height: 200px; overflow: auto; }
 .debt { flex-wrap: wrap; padding-block: 8px; }
+/* as designed: a row's icon is as tall as its words (1em, the text's colour); the value and the arrow are small and grey */
+.page .row > svg { width: 1em; height: 1em; }
+.page .row span > svg { width: 12px; height: 12px; }

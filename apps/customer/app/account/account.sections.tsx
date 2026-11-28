@@ -3,7 +3,7 @@
 // people), Your data (delete my account, log out), and the window each row opens (the shared Modal). Props in, callbacks
 // out; no data access.
 import { useRef } from "react";
-import { ChevronRight, ChevronLeft, Download, Globe, LogOut, MapPin, MessageCircle, Phone, SunMoon, Trash2, UserRound, Wallet, Camera, Ban } from "lucide-react";
+import { ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera, Ban } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -20,9 +20,9 @@ import styles from "./account.module.css";
 export type ViewProps = { t: T; rtl: boolean; lang: Language; photoUrl: string | null; s: AccountState };
 
 /** A row's inside: its icon, label, value and the arrow (the button around it carries its help id). */
-function RowBody({ icon, label, value, danger, rtl }: { icon: typeof Phone; label: string; value?: string; danger?: boolean; rtl: boolean }) {
+function RowBody({ icon, label, value, danger, rtl }: { icon?: typeof Phone; label: string; value?: string; danger?: boolean; rtl: boolean }) {
   return (
-    <><Icon icon={icon} size={18} /><span className={ui.grow}>{label}</span>{value && <span className={ui.sub}>{value}</span>}
+    <>{icon && <Icon icon={icon} size={18} />}<span className={ui.grow}>{label}</span>{value && <span className={ui.sub}>{value}</span>}
       {!danger && <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>}</>
   );
 }
@@ -42,7 +42,7 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
       </div>
       <h2 className={ui.area}>{t("choices")}</h2>
       <div className={ui.inset}>
-        <div className={ui.row}><Icon icon={SunMoon} size={18} /><span className={ui.grow}>{t("theme")}</span>
+        <div className={ui.row}><Icon icon={Sun} size={18} /><span className={ui.grow}>{t("theme")}</span>
           <Choice label={t("theme")} hideLabel segmented value={themeValue} data-help="theme"
             onPick={(v) => s.setTheme(v === "auto" ? "automatic" : (s.themes.find((x) => x.scheme === v)?.id ?? "automatic"))}
             options={[{ id: "light", label: t("light") }, { id: "dark", label: t("dark") }, { id: "auto", label: t("auto") }]} />
@@ -55,12 +55,12 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
         <button type="button" className={ui.row} data-help="phones" onClick={() => s.open("phones")}><RowBody icon={Phone} label={t("phones")} value={String(s.contacts.length)} rtl={rtl} /></button>
         <button type="button" className={ui.row} data-help="addresses" onClick={() => s.open("addresses")}><RowBody icon={MapPin} label={t("addresses")} value={s.addresses[0]?.street ?? ""} rtl={rtl} /></button>
         <button type="button" className={ui.row} data-help="debts" onClick={() => s.open("debts")}><RowBody icon={Wallet} label={t("debts")} value={String(s.pendingDebts.length)} rtl={rtl} /></button>
-        <button type="button" className={ui.row} data-help="blocks" onClick={() => s.open("blocks")}><RowBody icon={MessageCircle} label={t("blocked")} value={String(s.blocks.length)} rtl={rtl} /></button>
+        <button type="button" className={ui.row} data-help="blocks" onClick={() => s.open("blocks")}><RowBody icon={MessageCircle} label={t("chats")} rtl={rtl} /></button>
       </div>
       <h2 className={ui.area}>{t("your_data")}</h2>
       <div className={ui.inset}>
         <button type="button" className={`${ui.row} ${styles.danger}`} data-help="delete-account" onClick={() => s.open("delete")}><RowBody icon={Trash2} label={t("delete_account")} danger rtl={rtl} /></button>
-        <button type="button" className={ui.row} data-help="log-out" onClick={() => void s.logOut()}><RowBody icon={LogOut} label={t("log_out")} rtl={rtl} /></button>
+        <button type="button" className={ui.row} data-help="log-out" onClick={() => void s.logOut()}><RowBody label={t("log_out")} danger rtl={rtl} /></button>
       </div>
     </div>
   );

@@ -17,7 +17,7 @@ export const accountHelp: PageHelp = {
     b("save-profile", "save"), b("theme", "theme"), b("language", "language"), b("pick-language", "language"), b("install", "install"),
     b("phones", "phones"), b("add-phone", "add_phone"), b("remove-phone", "remove"), b("addresses", "addresses"), b("pick-city", "city"),
     b("add-address", "add_address"), b("remove-address", "remove"), b("debts", "debts"), b("confirm-debt", "confirm", 1, true),
-    b("deny-debt", "deny"), b("blocks", "blocked"), b("unblock", "unblock"), b("keep-account", "keep_account"),
+    b("deny-debt", "deny"), b("blocks", "chats"), b("unblock", "unblock"), b("keep-account", "keep_account"),
     b("delete-account", "delete_account", 1, true), b("log-out", "log_out"),
     ...frameHelp,
   ],
