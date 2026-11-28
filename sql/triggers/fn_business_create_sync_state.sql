@@ -11,6 +11,7 @@
 CREATE FUNCTION public.fn_business_create_sync_state()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
