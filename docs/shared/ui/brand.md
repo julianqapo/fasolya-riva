@@ -29,6 +29,7 @@ a file it writes by hand, or the copies drift apart.
 | Android home screen | `icon-maskable-512.png` (full square, manifest "maskable") | Android cuts its own shape. |
 | iPhone and iPad home screen | `apple-touch-icon.png` (full square, 180px) | iOS rounds it and fills see-through corners with black. |
 
-The dark files are not used yet: every place shows the light logo. The customer app's manifest is
+Every place shows the light logo, in dark mode too (owner, 2026-11-28: no dark logos for now). The dark files are kept
+for later; never use one without the owner's OK. Why: one logo everywhere is the one people learn. The customer app's manifest is
 `apps/customer/public/manifest.webmanifest` (checked by `apps/customer/app/manifest.test.ts`); the staff app's are per
 type (docs/staff/business-types/restaurant.md).
