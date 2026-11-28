@@ -130,9 +130,10 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   `v=DMARC1; p=none;`, and the TXT `resend-domain-verification=…` that moved the domain from the old Resend team
   (julian.qapo@gmail.com). Resend's optional "receive" MX was not added: it would take fasolya.com's mail away from
   Microsoft 365.
-- **Still to do:** the owner makes a sending-only key in the new Resend team (for fasolya.com) and puts it in the
-  development project's SMTP settings, with the sender `support@fasolya.com` (owner's choice); the old team's key no
-  longer may send from fasolya.com. Then the same on the production project before launch.
+- **Done (2026-11-28):** the development project sends through the new team: Resend's Supabase connection set its SMTP
+  (key "Supabase Integration", sender Fasolya `support@fasolya.com`, owner's choice). Checked: a code sent to a yahoo
+  address was delivered.
+- **Still to do before launch:** the same Resend connection for the production project.
 
 ## The shop PC program's two missing ways in (settle when the shop PC program is built)
 
