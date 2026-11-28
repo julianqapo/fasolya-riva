@@ -4,7 +4,7 @@
      Here the pages are designed one by one and tried before they are built in apps/staff. Not part of the app.
      Floor, Bill, Kitchen and Inventory work and share one state (Send puts a ticket in the Kitchen, Pay frees the table);
      Online orders, Dashboard, Menu, Customers, Suppliers, Expenses, Staff, Change history, Reports, Settings, Log in and Design
-     are designed too (2026-11-27), with their windows; Printers still says "Not designed yet". To add a page: one entry in PAGES. Open through a local server or as a file. -->
+     are designed too (2026-11-27), with their windows; Printers too (2026-11-27). To add a page: one entry in PAGES. Open through a local server or as a file. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -140,7 +140,9 @@ const D={
   ['27 Nov 10:15','Owner','Staff','rebin','change','Switched off'],['27 Nov 09:02','ali','Cash','#331','add','Cash in 200,000 IQD'],['26 Nov 23:40','Owner','Cash','#330','add','Tips paid 48,000 IQD'],
   ['26 Nov 18:20','System','Stock','Lemons','change','Out of stock'],['26 Nov 17:05','Owner','Supplier invoice','#214','add','Al-Noor Farms'],['26 Nov 16:44','sara','Discount','#5101','add','5%']],
  months:[['Nov 2026',3842000,312000,66000,212000],['Oct 2026',3510500,245000,48500,198000],['Sep 2026',3102000,190000,52000,176500],['Aug 2026',2875000,220500,31000,150000]],
- currencies:[['IQD','د.ع',0,null,1,1],['USD','$',2,1310,0,1],['EUR','€',2,1420,0,0]]
+ currencies:[['IQD','د.ع',0,null,1,1],['USD','$',2,1310,0,1],['EUR','€',2,1420,0,0]],
+ // printers: name, how it is connected, the sections it prints (menu_printer), whether the shop computer finds it now
+ printers:[['Kitchen printer','network',[0,2],1],['Bar printer','network',[3],1],['Cashier printer','usb',[],1],['Old grill printer','network',[0],0]]
 };
 const OT={delivery:['Delivery','truck'],on_site:['At a table','grid'],takeaway:['Takeaway','bag']};
 const onl=o=>o.lines.filter((l,j)=>!(o.off||[]).includes(j)).reduce((a,[q,,p])=>a+q*p,0);
@@ -172,6 +174,7 @@ const WINS={
  cash:()=>fwin('wallet','Cash in or out','Cash drawer',seg(['Cash in','Cash out','Tips paid'],0,'x')+fpad('Amount',f(0))+fi('Note','Change for the day',1),'Save'),
  staff:()=>fwin('staff','New person','Staff',fp(fi('Username','ali',1),fi('Password','At least 8 characters',1))+fnote('Then switch on what they may do.'),'Add person'),
  'staff-edit':()=>fwin('staff','Edit '+sel(D.staff)[0],'Staff',fp(fi('Username',sel(D.staff)[0]),fi('New password','Leave empty to keep it',1)),'Save'),
+ 'printer-forget':()=>fwin('minus','Forget '+sel(D.printers)[0],'Printers',fwarn('It stops printing its sections. If the shop computer finds it again, it is listed with no sections.'),'Forget it',1),
  'staff-remove':()=>fwin('minus','Remove '+sel(D.staff)[0],'Staff',fwarn('They can no longer log in. What they did stays in the history.'),'Remove',1),
  cur:()=>fwin('wallet','New currency','Settings',fp(fi('Code','EUR',1),fi('Symbol','€',1))+fi('Decimals','2',1),'Add currency'),
  'cur-edit':()=>fwin('wallet','Edit '+sel(D.currencies)[0],'Settings',fp(fi('Code',sel(D.currencies)[0]),fi('Symbol',sel(D.currencies)[1]))+fi('Decimals',sel(D.currencies)[2]),'Save'),
@@ -371,6 +374,20 @@ const PAGES={
      ${card('truck','You owe suppliers',f(369500),[['Suppliers',3]])}${card('users','Customers owe you',f(66000),[['Customers',3]])}</div>
      <div style="min-height:0">${v==='iphone'?'':'<div class="sec" style="padding-inline:4px">At each month\'s end</div>'}${table('reports',cols,rows,v,{main:'m',sub:['o'],end:'c',newest:1})}</div></div>`};
   }},
+ printers:{title:'Printers',sub:'Which printer prints which section',help:{what:'The printers the shop computer found, and the sections each one prints.',steps:['Tap a printer to see its sections.','Switch a section on or off; it works at once.','A section with no printer prints nowhere.']},
+  render(v){
+   const S=SECS.slice(1),cols=[['n','Printer'],['h','Connected'],['p','Prints'],['f','',0,false]];
+   const rows=D.printers.map(([n,h,p,f],i)=>({i,cls:f?'':'faded',v:{n,h,p:p.length},c:{n:`<b style="font-weight:600">${n}</b>`,h:h==='usb'?'USB':'Network',
+     p:p.length?p.map(j=>S[j]).join(', '):'<span class="sub">Nothing</span>',f:f?'':'<span class="badge b-r">Not found</span>'}}));
+   const [n,h,p,f]=sel(D.printers),none=S.filter((x,j)=>!D.printers.some(q=>q[2].includes(j)));
+   return {body:table('printers',cols,rows,v,{main:'n',sub:['h','p'],end:'f'}),
+    legend:`<span>${loaded(D.printers.length)} printers · found by the shop computer</span>${none.length?`<span class="danger" style="margin-inline-start:auto">${none.join(', ')}: no printer</span>`:''}`,dtitle:n,
+    detail:`<div class="head"><div class="sub">${h==='usb'?'USB printer':'Network printer'} · ${f?'found':'not found now'}</div><b>${n}</b></div>
+     <div class="lines">${f?'':'<div class="row"><span class="danger">The shop computer cannot find it. Its tickets wait until it is back.</span></div>'}
+     <div class="sec">Prints these sections</div>
+     ${S.map((x,j)=>`<div class="row" data-a="psec:${j}">${x}<span class="sw ${p.includes(j)?'on':''}" style="margin-inline-start:auto"></span></div>`).join('')}</div>
+     ${f?'':'<div class="acts"><button class="btn btn-d" data-a="fw:printer-forget">Forget it</button></div>'}`};
+  }},
  settings:{title:'Settings',sub:'Your currencies and your business',help:{what:'The money you take and the rates between them.',steps:['Tap a currency to change it or its rate.','The base currency is the one your totals are in.','Close the business only when you stop for good.']},
   render(v){
    const cols=[['c','Currency'],['s','Symbol'],['d','Decimals',1],['r','Rate',1],['st','',0,false]];
@@ -515,6 +532,7 @@ dev.addEventListener('click',e=>{
   case 'x':break;
   case 'ol':{const o=D.online[U.sel.online??0];o.off=o.off||[];o.off=o.off.includes(n)?o.off.filter(j=>j!==n):[...o.off,n];break}
   case 'approve':{const o=D.online.splice(U.sel.online??0,1)[0];U.sel.online=0;U.pd=false;toast(`${o.name}'s order approved · sent to the kitchen`);break}
+  case 'psec':{const p=sel(D.printers)[2],i=p.indexOf(n);i<0?p.push(n):p.splice(i,1);toast(`${SECS[n+1]}: ${i<0?'prints on':'no longer prints on'} ${sel(D.printers)[0]}`);break}
   case 'perm':{const p=sel(D.staff)[3],i=p.indexOf(n);i<0?p.push(n):p.splice(i,1);toast(`${D.perms[n][1]}: ${i<0?'on':'off'} for ${sel(D.staff)[0]}`);break}
   case 'fw':U.modal=WINS[x]();break;
   case 'fok':{const m=U.modal;U.modal=null;if(m.title==='Reject the order'){D.online.splice(U.sel.online??0,1);U.sel.online=0;U.pd=false}toast(`${m.ok}: done (designed; it is saved when built)`);break}
