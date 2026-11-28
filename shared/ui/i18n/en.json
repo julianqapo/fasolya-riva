@@ -42,6 +42,7 @@
   "help.sign_out.summary": "Opens the look, the language, Reduce animations and Log out.",
   "help.sign_out.step.1": "Tap your card at the bottom of the side menu (More on a phone).",
   "error.OFFLINE": "No internet connection. Check it and try again.",
+  "error.TOO_MANY_ITEMS": "One order can have at most 1,000 different items. Send the rest as a second order.",
   "theme": "Theme",
   "help.notes": "Good to know",
   "nav.menu": "Menu",

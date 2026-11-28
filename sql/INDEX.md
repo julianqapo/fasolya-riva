@@ -376,7 +376,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [join_reservation](rpc/join_reservation.sql) — (cloud) a customer joins a bill by scanning its QR code (HOW A CUSTOMER JOINS A BILL); locks the customer's own row first, so one account is seated in one place only (ONE PLACE RULE)
 - [leave_table](rpc/leave_table.sql) — (cloud) the customer taps "Leave table": ends their own open join at this business (chats deleted, open wish expired)
 - [ask_for_bill](rpc/ask_for_bill.sql) — (cloud) a customer seated at a table asks for the bill; for a hybrid business saved on the cloud copy only (SYNC LOCK GUARD exception)
-- [checkout_order](rpc/checkout_order.sql) — (cloud) a customer places an order (CHECKOUT RULE): every line of the checkout in one call, sharing one order_group the function makes
+- [checkout_order](rpc/checkout_order.sql) — (cloud) a customer places an order (CHECKOUT RULE): every line of the checkout in one call, sharing one order_group the function makes; at most 1,000 different items (0143)
 - [cancel_pending_order](rpc/cancel_pending_order.sql) — (cloud) the customer cancels their order while it still waits for staff: every line of that checkout together, in one statement
 - [create_gift_wish](rpc/create_gift_wish.sql) — (cloud) a seated customer wishes for one item others here can gift (GIFT WISH RULE, restaurants only): one open wish at a time, and not when a gift was already received here this month (business time zone)
 - [list_gift_wishes](rpc/list_gift_wishes.sql) — (cloud) the open wishes in the restaurant a seated customer may gift: only the wish, the wisher's nickname, the item and the table number, never anyone's id (customers stay anonymous)
@@ -684,4 +684,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0139_list_closed_bills](migrations/0139_list_closed_bills.sql) — both: list_closed_bills, the Corrections table sorted, counted and paged in the database (TABLE READ RULE)
 - [0140_paid_debt_stays](migrations/0140_paid_debt_stays.sql) — both: a debt moved or cancelled after part of it was paid on its bill is refused (DEBT_ALREADY_PAID, PAID DEBT STAYS)
 - [0142_move_cloud_counters](migrations/0142_move_cloud_counters.sql) — cloud: fn_move_cloud_counters; switch_step('finish_to_cloud') and go_back_to_cloud move the shared id counters past the business's ids first
+- [0143_checkout_item_limit](migrations/0143_checkout_item_limit.sql) — cloud: checkout_order refuses more than 1,000 different items (TOO_MANY_ITEMS, INPUT SIZE RULE)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

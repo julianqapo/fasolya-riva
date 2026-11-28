@@ -414,6 +414,10 @@ WRITE-FLOW RULE:
       about a saved row. Why: send_order holds the business lock while it saves, so one huge send froze every other
       tablet. Example: a broken tablet sends one hummus 50,000 times; nobody can pay or close a table for minutes.
       A fixed number, not an owner setting (owner, 2026-11-25): no real table, room or basket reaches it.
+    - the items of one app checkout (checkout_order): at most 1,000 different items, TOO_MANY_ITEMS (0143), checked before
+      the business lock is taken. Why: the same lock is held while the order is saved, and anyone who signs up can check
+      out. Example: one checkout of 20,000 items held Riva's lock for 3.5 seconds, so no waiter could send, pay or close a
+      bill, and it left 20,000 waiting lines on her Online orders screen.
     - a chat message (customer_chat_message.body): 1 to 1000 characters (already held, 0069);
     - a push subscription (customer_push_subscription, staff_push_subscription, save_push_subscription): endpoint at
       most 2000 characters, p256dh and auth_secret at most 200 each (a real one is a few hundred characters).
@@ -2851,7 +2855,8 @@ ERROR LAYERS RULE (closed decision):
   password or username change, suspension or removal, or without a 12-hour lifetime, STAFF TOKEN RULE), CHANGE_NOT_PENDING (confirm_email_change on
   a request that expired or was replaced), both OWNER EMAIL CHANGE RULE, SERVER_NOT_PENDING (approve_local_server or
   reject_local_server with no PC waiting, or for a PC a newer request replaced, SERVER APPROVAL RULE), SWITCH_BUSY
-  (switch_step('finish_to_cloud') or go_back_to_cloud while another business held a synced table: try again, 0142), REAUTH_NEEDED (closing the business, pairing a
+  (switch_step('finish_to_cloud') or go_back_to_cloud while another business held a synced table: try again, 0142),
+  TOO_MANY_ITEMS (checkout_order: more than 1,000 different items in one checkout, INPUT SIZE RULE, 0143), REAUTH_NEEDED (closing the business, pairing a
   server, switching modes or changing the email without the owner's email login made in the last 10 minutes, with an
   email code, OWNER REAUTH RULE), WEAK_PASSWORD (a new staff or owner POS password that is too weak,
   STAFF PASSWORD RULE),
