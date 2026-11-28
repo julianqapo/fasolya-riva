@@ -1,5 +1,7 @@
 // apps/staff/app/(shared)/customers/customers.logic.ts — the Customers page's state and actions: the business's own
-// customers (those who owe first), a search, the one picked with what each of their bills still owes, and the windows
+// customers as a table loaded 50 at a time, filtered (all, owe, off), searched and sorted by the column tapped (the
+// database does it: list_customers, TABLE READ RULE), the one picked with what each of their bills still owes and the
+// debt chosen for Pay debt and Write off (the oldest first), and the windows
 // (ADD AND CHANGE IN A WINDOW): add or change a customer, take a debt payment, write a debt off. Data only through
 // useServices(); every payment and write-off carries a request key, so "Try again" never saves it twice. No JSX.
 "use client";
@@ -7,9 +9,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { Currency, PaymentMethod } from "@fasolya/services/bills";
-import type { Customer, CustomerDebt } from "@fasolya/services/customers";
+import type { Customer, CustomerDebt, CustomerFilter, CustomerPage, CustomerSort } from "@fasolya/services/customers";
+import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, parseAmount } from "@fasolya/ui/i18n";
-import { useStored } from "@fasolya/ui/stored";
 import { useToast } from "@fasolya/ui/components/Toast";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -19,7 +21,7 @@ const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "CUSTOMER_HAS_DEBT", "DEBT_OVERPAY"
   "NAME_REQUIRED", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-export type Filter = "all" | "owe";
+export type Filter = CustomerFilter;
 type CustomerWin = { kind: "customer"; customer: Customer | null };
 type DebtWin = { kind: "pay" | "write_off"; debt: CustomerDebt };
 type Win = CustomerWin | DebtWin;
@@ -27,7 +29,13 @@ type Win = CustomerWin | DebtWin;
 export function useCustomers(t: T) {
   const { db } = useServices();
   const toast = useToast();
-  const [people, setPeople] = useState<Customer[] | null>(null);
+  const [page, setPage] = useState<CustomerPage | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sort, setSort] = useState<Sort>({ by: "name", descending: false });   // its arrow from the first load
+  const [query, setQuery] = useState("");   // the search once typing pauses
+  const [chosenDebt, setChosenDebt] = useState<number | null>(null);   // the bill Pay debt and Write off act on
+  const asked = useRef(0);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -41,33 +49,58 @@ export function useCustomers(t: T) {
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", phone: "", note: "", isActive: true });
   const [pay, setPay] = useState<{ idCurrency: number; method: PaymentMethod; amount: string; note: string }>({ idCurrency: 0, method: "cash", amount: "", note: "" });
-  const [, setDetailPart] = useStored("fasolya:panel:customers/detail", "open");
   // REQUEST KEY RULE: one key per window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
   const keyNow = () => (key.current ??= crypto.randomUUID());
 
   const base = currencies.find((c) => c.isBase) ?? null;
+  useEffect(() => { void withTimeout(db.customers.currencies()).then(setCurrencies, () => undefined); }, [db]);
+  useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
+  const ask = useCallback((offset: number) => withTimeout(db.customers.page({ filter, search: query, sort: sort.by as CustomerSort,
+    descending: sort.descending, offset })), [db, filter, query, sort]);
+  // the first 50, or (quiet, after a change) as many as the screen had; the rows stay until the new ones come
   const load = useCallback(async (quiet = false) => {
-    if (!quiet) { setLoadError(null); setPeople(null); }
+    const n = ++asked.current;
+    if (!quiet) { setLoadError(null); setMoreError(null); }
     try {
-      const [list, cur] = await Promise.all([withTimeout(db.customers.list()), withTimeout(db.customers.currencies())]);
-      setPeople(list); setCurrencies(cur); setLoadError(null);
-    } catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
-  }, [db]);
-  useEffect(() => { void load(); }, [load]);
+      let p = await ask(0);
+      const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
+      while (p.rows.length < Math.min(want, p.total)) {
+        const next = await ask(p.rows.length);
+        if (next.rows.length === 0) break;
+        p = { ...next, rows: [...p.rows, ...next.rows] };
+      }
+      if (n === asked.current) { setPage(p); setLoadError(null); }
+    } catch (e) { if (n === asked.current && !quiet) { setPage(null); setLoadError(errorKey(errorCode(e))); } }
+  }, [ask, page?.rows.length]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new filter, search or sort starts again from the top
+  useEffect(() => { void load(); }, [ask]);
+  const more = useCallback(async () => {
+    if (!page || loadingMore || page.rows.length >= page.total) return;
+    const n = asked.current;
+    setLoadingMore(true); setMoreError(null);
+    try {
+      const next = await ask(page.rows.length);
+      if (n !== asked.current) return;
+      setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows.filter((r) => !p.rows.some((x) => x.id === r.id))] });
+    } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
+    finally { setLoadingMore(false); }
+  }, [page, loadingMore, ask]);
 
+  // the debts, oldest first, so the oldest is the one Pay debt and Write off act on until another is tapped
   const loadDebts = useCallback(async (id: number) => {
-    setDebts(null); setDebtsError(null);
-    try { setDebts(await withTimeout(db.customers.debts(id))); } catch (e) { setDebtsError(errorKey(errorCode(e))); }
+    setDebts(null); setDebtsError(null); setChosenDebt(null);
+    try { setDebts((await withTimeout(db.customers.debts(id))).sort((a, b) => a.since.getTime() - b.since.getTime())); }
+    catch (e) { setDebtsError(errorKey(errorCode(e))); }
   }, [db]);
-  const pick = useCallback((id: number) => { setPicked(id); setDetailPart("open"); void loadDebts(id); }, [loadDebts, setDetailPart]);
+  const pick = useCallback((id: number | null) => setPicked(id), []);
 
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (people ?? []).filter((c) => (filter === "all" || c.debt > 0) && (!q || c.name.toLowerCase().includes(q) || (c.phone ?? "").includes(q)));
-  }, [people, filter, search]);
-  const counts = useMemo(() => ({ all: people?.length ?? 0, owe: people?.filter((c) => c.debt > 0).length ?? 0 }), [people]);
-  const current = people?.find((c) => c.id === picked) ?? null;
+  const shown = useMemo(() => page?.rows ?? [], [page]);
+  const counts = page?.counts ?? { all: 0, owe: 0, off: 0 };
+  // the detail column: the customer tapped, else the first one (a large screen and a tablet)
+  const current = shown.find((c) => c.id === picked) ?? shown[0] ?? null;
+  useEffect(() => { if (current) void loadDebts(current.id); else setDebts(null); }, [current?.id, loadDebts]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const debt = debts?.find((d) => d.idBill === chosenDebt) ?? debts?.[0] ?? null;
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w); key.current = null;
@@ -116,8 +149,10 @@ export function useCustomers(t: T) {
   }, [win, current, pay, payCurrency, db, t]);
 
   return {
-    loading: people === null && loadError === null, loadError, retry: () => void load(), base, currencies,
-    shown, counts, filter, setFilter, search, setSearch, picked, pick, current, debts, debtsError, retryDebts: () => picked && void loadDebts(picked),
+    loading: page === null && loadError === null, loadError, retry: () => void load(), base, currencies,
+    shown, counts, filter, setFilter: (f: Filter) => { setFilter(f); setPicked(null); }, search, setSearch, picked, pick, current, debts, debtsError,
+    retryDebts: () => current && void loadDebts(current.id), debt, chooseDebt: setChosenDebt, sort, setSort, owed: page?.owed ?? 0,
+    paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     win, origin, open, close, busy, problem,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveCustomer,

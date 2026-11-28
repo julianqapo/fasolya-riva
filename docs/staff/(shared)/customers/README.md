@@ -10,20 +10,26 @@ Every business type uses it.
   write_off_debt.
 
 ## What staff see and do
-- **Header band:** All and Owe money as tiles with their counts.
-- **List:** a search by name or phone; each customer with their phone and what they owe (or "Owes nothing"); those
-  who owe first. Tapping one shows them beside the list (on the phone, the Customer part opens under it).
-- **Customer:** name, phone, note, **Edit**; what they owe in all; each bill they still owe on, since when, with
-  **Take payment** and **Write off**.
+As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
+- **The top bar:** at its end, beside the `?`: All, Owe and Off with their counts, the search (name or phone) and
+  + Customer.
+- **The table (large screen):** the shared Table (STRICT SCREEN RULES 18): Name, Phone, Note, Owes; tapping a heading
+  sorts every customer by it, with its arrow; 50 at a time as the person scrolls; "12 of 12 customers · They owe: X"
+  under it. The database filters, sorts, searches, counts and pages them (list_customers, TABLE READ RULE), and only
+  for those the customer list's read policy lets in (DEBT CUSTOMER READ RULE).
+- **The chosen customer (the detail column, the first until one is tapped):** the phone, the name and what they owe;
+  the note; their debts, oldest first, each bill and since when: a tap chooses the bill (an orange edge), the oldest
+  chosen at first; **Edit**, **Write off** and **Pay debt** for the chosen bill. Why one bill at a time: a payment and
+  a write-off are recorded against a bill (record_debt_payment, write_off_debt).
 - **Windows** (ADD AND CHANGE IN A WINDOW): Add customer (name, phone: a phone already saved finds that customer);
   Edit (also the note, Active, Remove: someone who owes cannot be removed, CUSTOMER_HAS_DEBT); Take payment (paid by,
   the number pad with the currency beside the amount, what is owed in view; part of it is allowed, never more:
   DEBT_OVERPAY); Write off (amount, a required reason, a warning). Each payment and write-off carries a request key.
 
 ## Each device
-Large screen and tablet: the list beside the customer (2 : 3), each scrolling inside itself and folding to a strip;
-the payment windows put their choices beside the pad. Phone: the list over the customer, Add customer in the bar under
-the thumb, windows as sheets (measured at 390×844 with no scroll).
+Large screen: the table beside a 340px detail column, each scrolling inside itself. Tablet: the same, touch-sized, the
+customers as one rounded list with its sort and "50 of 120" above it. Phone: All, Owe, Off and + Customer under the large
+title, the search and the list; a tap slides the customer in as its own screen with Back; windows as sheets.
 
 ## Answers
 INVALID_VALUE, NOT_FOUND, CUSTOMER_HAS_DEBT, DEBT_OVERPAY, NEGATIVE_VALUE, RATE_MISSING, NOTE_REQUIRED, and the page's own

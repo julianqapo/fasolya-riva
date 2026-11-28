@@ -26,7 +26,7 @@ Built:
 - [Expenses](staff/(shared)/expenses/README.md) — expenses and their kinds, the cash drawer and tips; every change in a window
 - [Inventory](staff/(shared)/inventory/README.md) — stock per product with section, bar, cost, value and expiry, sorted by any column and loaded 50 at a time; batches with supplier; stock out, correct, delete, made here (windows)
 - [Suppliers](staff/(shared)/suppliers/README.md) — suppliers, their invoices, stock received and money paid; every change in a window
-- [Customers](staff/(shared)/customers/README.md) — your customers and what each owes per bill; add, edit, take a debt payment, write off (windows)
+- [Customers](staff/(shared)/customers/README.md) — your customers in a table sorted by any column and loaded 50 at a time, what each owes per bill; add, edit, pay a debt, write off (windows)
 - [Menu](staff/(shared)/menu/README.md) — sections as chips, every product in a table sorted by any column and loaded 50 at a time, prices, kitchen costs, on sale (photos and saved notes next)
 - [Design](staff/design/README.md) — a preview of the shared design (themes, shell, buttons, modal, help) in every layout and language; not a restaurant page
   - [Motion](staff/design/motion/README.md) — every animation of the app in one place (rows, statuses, totals, messages, fields, loading, page changes); a preview too

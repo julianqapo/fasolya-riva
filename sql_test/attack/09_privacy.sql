@@ -243,6 +243,18 @@ SELECT atk.refused(atk.owner(901), format('SELECT public.list_menu_products(%s)'
   FROM unnest(ARRAY[$$NULL, '', 'colour', false, 'en', 0$$, $$NULL, '', NULL, false, 'en', 0$$, $$NULL, '', 'name', NULL, 'en', 0$$,
     $$NULL, '', 'name', false, 'fr', 0$$, $$NULL, '', 'name', false, 'en', -1$$, $$NULL, '', 'name', false, 'en', 100001$$,
     $$NULL, repeat('x', 101), 'name', false, 'en', 0$$]) a;
+-- N17 list_customers (TABLE READ RULE, 0131): the customer list with its debts, read only by those the read policy lets in
+-- (DEBT CUSTOMER READ RULE): 5001 has take_payment, 5002 nothing
+SELECT atk.refused(atk.staff(901, 5002), $$SELECT public.list_customers('all', '', 'name', false, 0)$$, 'NO_PERMISSION', 'N17 a login with no permission reads the customers');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.list_customers('all', '', 'name', false, 0)$$, 'STAFF_INACTIVE', 'N17 a suspended login reads the customers');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_customers('all', '', 'name', false, 0)$$, 'NO_PERMISSION', 'N17 a customer reads the customer list');
+SELECT is((atk.val(atk.staff(901, 5001), $$SELECT public.list_customers('all', '', 'debt', true, 0)$$) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.business_customer WHERE id_business = 901 AND NOT is_deleted), 'N17 allowed: take_payment reads 901''s customers, and only 901''s');
+SELECT is((atk.val(atk.owner(901), $$SELECT public.list_customers('all', '', 'name', false, 0)$$) ->> 'owed')::bigint,
+  (SELECT COALESCE(sum(debt), 0) FROM public.business_customer WHERE id_business = 901 AND NOT is_deleted)::bigint, 'N17 what they owe together, 901''s only');
+SELECT atk.refused(atk.owner(901), format('SELECT public.list_customers(%s)', a), 'INVALID_VALUE', 'N17 list_customers(' || a || ')')
+  FROM unnest(ARRAY[$$'some', '', 'name', false, 0$$, $$NULL, '', 'name', false, 0$$, $$'all', '', 'colour', false, 0$$, $$'all', '', NULL, false, 0$$,
+    $$'all', '', 'name', NULL, 0$$, $$'all', '', 'name', false, -1$$, $$'all', '', 'name', false, 100001$$, $$'all', repeat('x', 101), 'name', false, 0$$]) a;
 -- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
 -- a money permission, so a new cost column cannot be left open to every staff member
 SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c

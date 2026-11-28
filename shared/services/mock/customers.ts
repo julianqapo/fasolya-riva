@@ -2,6 +2,7 @@
 // already used finds that customer, someone who owes cannot be removed (CUSTOMER_HAS_DEBT), a payment or write-off never
 // above what the bill owes (DEBT_OVERPAY), a write-off needs a note (NOTE_REQUIRED), a payment in dollars counted in
 // dinars at the pretend rate.
+import { customerPage } from "../customers.ts";
 import { DbError } from "../errors.ts";
 import type { Customer, CustomersDb } from "../customers.ts";
 import type { Currency } from "../bills.ts";
@@ -37,6 +38,7 @@ export function mockCustomers({ delayMs = 300 }: { delayMs?: number } = {}): Cus
   return {
     currencies: () => wait(() => [IQD, USD]),
     list: () => wait(() => people.filter((p) => !p.removed).map(({ removed: _r, ...p }) => ({ ...p })).sort((a, b) => Number(b.debt > 0) - Number(a.debt > 0))),
+    page: (q) => wait(() => customerPage(people.filter((p) => !p.removed).map(({ removed: _r, ...p }) => ({ ...p })), q)),
     findOrAdd: (name, phone) => wait(() => {
       if (!name.trim() || name.length > 200) throw new DbError("INVALID_VALUE");
       const same = phone ? people.find((p) => !p.removed && p.phone === phone) : undefined;

@@ -1,9 +1,11 @@
-// apps/staff/app/(shared)/customers/customers.sections.tsx — the Customers page's parts, the same in every layout: the
-// filter switch in the top bar, the list with its search, the picked customer with what each bill still owes, and
-// the windows (add or change a customer, take a debt payment, write off). Props in, callbacks out; no data access.
+// apps/staff/app/(shared)/customers/customers.sections.tsx — the Customers page's parts, as designed in
+// parked/apple-design/studio.html (owner, 2026-11-27); each view arranges them: All, Owe and Off with the search and
+// + Customer at the end of the top bar; the customers as the shared Table (large screen: Name, Phone, Note, Owes; 50 at a
+// time, sorted by the heading tapped) or a list (tablet, phone); "12 of 12 customers · They owe: X" under it; the chosen
+// customer in the detail column (what they owe, their note, their debts oldest first: a tap chooses the one Pay debt and
+// Write off act on); and the windows (add or change a customer, take a debt payment, write off). Props in, callbacks out.
 import { AnimatePresence } from "motion/react";
-import { Banknote, CircleCheck, CreditCard, HandCoins, Landmark, NotebookPen, Pencil, Phone, Receipt, Search, Trash2,
-  TriangleAlert, UserPlus, UserRound, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, ChevronLeft, ChevronRight, CreditCard, HandCoins, Landmark, Pencil, Search, Trash2, TriangleAlert, UserPlus, Users } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
@@ -14,8 +16,9 @@ import { Modal } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
+import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
 import { errorKey, type CustomersState } from "./customers.logic.ts";
 import styles from "./customers.module.css";
@@ -24,12 +27,29 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: CustomersState; touch: boolean };
 const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, c.decimals, language) : "");
 // shortcut: dates in the device's time zone (the session does not carry the business's yet); upgrade when it does
-const day = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { dateStyle: "medium" });
+const day = (d: Date, language: Language) => formatDateTime(d, language, Intl.DateTimeFormat().resolvedOptions().timeZone, { day: "numeric", month: "short" });
 
-/** All and Owe money in the top bar, each with its count. */
+/** All, Owe and Off in the top bar, each with its count. */
 export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
-  const tiles = (["all", "owe"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
+  const tiles = (["all", "owe", "off"] as const).map((f) => ({ id: f, label: t(`filter.${f}`), count: formatNumber(s.counts[f], language) }));
   return <TileStrip label={t("filter.label")} data-help="customers-filter" tiles={tiles} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;
+}
+
+/** The search by name or phone: Apple's grey field (in the top bar; above the list on the phone). */
+export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: boolean }) {
+  return (
+    <label className={wide ? styles.searchWide : styles.search}><Icon icon={Search} size={15} />
+      <input className={styles.searchInput} type="search" placeholder={t("search")} aria-label={t("search")} value={s.search}
+        onChange={(e) => s.setSearch(e.target.value)} /></label>
+  );
+}
+
+/** + Customer: small, at the end of the top bar (the phone: in its row). */
+export function AddCustomer({ t, s }: Pick<P, "t" | "s">) {
+  return (
+    <Button variant="primary" className={styles.small} data-help="customer-add"
+      onClick={(e) => s.open({ kind: "customer", customer: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={UserPlus} />{t("add")}</Button>
+  );
 }
 
 function Problem({ t, code }: { t: T; code: string | null }) {
@@ -39,93 +59,117 @@ function Problem({ t, code }: { t: T; code: string | null }) {
     </Reveal>
   );
 }
+function LoadFailed({ t, s, touch }: Omit<P, "language">) {
+  return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
+    <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>;
+}
+const empty = (t: T, s: CustomersState) => <div className={styles.empty}><Icon icon={Users} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>;
 
-/** The customers, those who owe first, with a search by name or phone. */
-export function CustomerList({ t, language, s, touch }: P) {
-  if (s.loadError) return (
-    <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-      <Button touch={touch} data-help="retry" onClick={s.retry}>{t("retry")}</Button></div>
-  );
+const columns = (t: T): Column[] => [{ id: "name", label: t("col.name"), sortable: true }, { id: "phone", label: t("col.phone"), sortable: true },
+  { id: "note", label: t("col.note"), sortable: true }, { id: "debt", label: t("col.owes"), end: true, sortable: true }];
+
+/** The large screen: the customers in the shared Table, as designed. */
+export function CustomerTable({ t, language, s }: Omit<P, "touch">) {
+  if (s.loadError) return <LoadFailed t={t} s={s} touch={false} />;
   return (
-    <div className={styles.list}>
-      <label className={styles.search}><Icon icon={Search} size={18} />
-        <Input label={t("search")} touch={touch} value={s.search} onChange={(e) => s.setSearch(e.target.value)} /></label>
-      {s.loading && [0, 1, 2, 3].map((i) => <Skeleton key={i} height={64} radius={18} />)}
-      {!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Users} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>}
-      <AnimatePresence mode="popLayout" initial={false}>
-        {s.shown.map((c, i) => (
-          <ListRow key={c.id} index={i}>
-            <button type="button" className={`${styles.row} ${s.picked === c.id ? styles.rowOn : ""} ${c.isActive ? "" : styles.off}`}
-              data-help="customer" aria-pressed={s.picked === c.id} onClick={() => s.pick(c.id)}>
-              <span className={styles.avatar}><Icon icon={UserRound} size={20} /></span>
-              <span className={styles.rowText}>
-                <span className={styles.name}>{c.name}</span>
-                <span className={styles.meta} dir="ltr">{c.phone ?? t("no_phone")}</span>
-              </span>
-              {c.debt > 0
-                ? <span className={`numeric ${styles.owes}`}>{money(c.debt, s.base, language)}</span>
-                : <span className={styles.clear}><Icon icon={CircleCheck} size={16} />{t("clear")}</span>}
-            </button>
-          </ListRow>
-        ))}
-      </AnimatePresence>
-    </div>
+    <Table t={t} language={language} columns={columns(t)} sort={s.sort} onSort={s.setSort} paging={s.paging} empty={!s.loading && s.shown.length === 0 && empty(t, s)}>
+      {s.loading && [0, 1, 2, 3].map((i) => <tr key={i}><td colSpan={4}><Skeleton height={20} radius={6} /></td></tr>)}
+      {s.shown.map((c) => (
+        <tr key={c.id} className={c.isActive ? "" : styles.off} data-help="customer" aria-selected={s.current?.id === c.id} tabIndex={0}
+          onClick={() => s.pick(c.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(c.id); } }}>
+          <td><b className={styles.cellName}>{isolate(c.name)}</b></td>
+          <td dir="ltr" className={styles.phoneCell}>{c.phone ?? "—"}</td>
+          <td className={styles.subCell}>{c.note ? isolate(c.note) : ""}</td>
+          <td className={`numeric ${styles.r}`}>{c.debt > 0 ? money(c.debt, s.base, language) : "—"}</td>
+        </tr>
+      ))}
+    </Table>
   );
 }
 
-/** Add customer: under the list (the phone: in the bottom bar). */
-export function AddCustomer({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+/** The tablet and the phone: the same customers as one rounded list, its sort and "50 of 120" above it. */
+export function CustomerList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
+  if (s.loadError) return <LoadFailed t={t} s={s} touch />;
+  const Next = rtl ? ChevronLeft : ChevronRight;
   return (
-    <Button variant="primary" touch={touch} data-help="customer-add"
-      onClick={(e) => s.open({ kind: "customer", customer: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={UserPlus} />{t("add")}</Button>
+    <>
+      <div className={styles.listHead}>
+        <SortPicker t={t} columns={columns(t)} sort={s.sort} onSort={s.setSort} />
+        {s.paging.total > 0 && <span className={styles.listCount}>{loadedOf(t, language, s.paging)}</span>}
+      </div>
+      <div className={styles.inset}>
+        {s.loading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
+        {!s.loading && s.shown.length === 0 && empty(t, s)}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {s.shown.map((c, i) => (
+            <ListRow key={c.id} index={i}>
+              <button type="button" className={`${styles.insetRow} ${chosen && s.current?.id === c.id ? styles.sel : ""} ${c.isActive ? "" : styles.off}`}
+                data-help="customer" aria-pressed={chosen ? s.current?.id === c.id : undefined} onClick={() => s.pick(c.id)}>
+                <span className={styles.rowText}><span className={styles.cellName}>{isolate(c.name)}</span>
+                  <span className={styles.subCell} dir="ltr">{c.phone ?? t("no_phone")}</span></span>
+                <span className={`numeric ${styles.amount}`}>{c.debt > 0 ? money(c.debt, s.base, language) : "—"}</span>
+                <span className={styles.chev}><Icon icon={Next} size={16} /></span>
+              </button>
+            </ListRow>
+          ))}
+        </AnimatePresence>
+      </div>
+      <PageEnd t={t} language={language} paging={s.paging} />
+    </>
   );
 }
 
-/** The picked customer: who they are, what they owe in all, and each bill they still owe on. */
-export function CustomerDetail({ t, language, s, touch }: P) {
+/** Under the table: how many are loaded of how many, and what every matching customer owes together. */
+export function Legend({ t, language, s }: Pick<P, "t" | "language" | "s">) {
+  return (
+    <div className={styles.legend}><span>{t("legend", { n: loadedOf(t, language, s.paging) })}</span>
+      <span className={`numeric ${styles.legendEnd}`}>{t("they_owe", { amount: money(s.owed, s.base, language) })}</span></div>
+  );
+}
+
+/** The chosen customer in the detail column (on the phone, its own screen with Back): their phone, name and what they owe;
+ *  their note; their debts, oldest first (a tap chooses the bill, marked with an orange edge); Edit, Write off and Pay debt. */
+export function CustomerDetail({ t, language, s, touch, back }: P & { back?: { rtl: boolean } }) {
   const c = s.current;
-  if (!c) return <div className={styles.empty}><Icon icon={UserRound} /><p>{t("pick")}</p></div>;
+  if (!c) return <aside className={styles.detail}>{!s.loading && <div className={styles.empty}><Icon icon={Users} /><p>{t("pick")}</p></div>}</aside>;
+  const d = s.debt;
   return (
-    <div className={styles.detail}>
+    <aside className={styles.detail}>
       <div className={styles.head}>
-        <span className={styles.bigAvatar}><Icon icon={UserRound} size={28} /></span>
-        <span className={styles.rowText}>
-          <span className={styles.bigName}>{c.name}</span>
-          <span className={styles.meta}><Icon icon={Phone} size={14} /><span dir="ltr">{c.phone ?? t("no_phone")}</span></span>
-          {c.note && <span className={styles.meta}><Icon icon={NotebookPen} size={14} />{c.note}</span>}
-        </span>
-        <Button touch={touch} data-help="customer-edit" onClick={(e) => s.open({ kind: "customer", customer: c }, e.currentTarget.getBoundingClientRect())}>
-          <Icon icon={Pencil} />{t("edit")}</Button>
+        {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
+          <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
+        <span className={styles.headSub} dir="ltr">{c.phone ?? t("no_phone")}{c.isActive ? "" : ` · ${t("off")}`}</span>
+        <b className={styles.headTitle}>{isolate(c.name)}</b>
+        <span className={`numeric ${styles.headLine}`}>{c.debt > 0 ? t("owes", { amount: money(c.debt, s.base, language) }) : t("owes_nothing")}</span>
       </div>
-      <div className={styles.total}>
-        <span>{t("owes_total")}</span>
-        <strong className="numeric">{money(c.debt, s.base, language)}</strong>
+      <div className={styles.lines}>
+        {c.note && <><div className={styles.sec}>{t("col.note")}</div><div className={styles.row}><span className={styles.value}>{isolate(c.note)}</span></div></>}
+        <div className={styles.sec}>{t("debts")}</div>
+        {s.debtsError && <div className={styles.empty} role="alert"><p>{t(s.debtsError)}</p>
+          <Button touch={touch} data-help="retry" onClick={() => s.retryDebts()}>{t("retry")}</Button></div>}
+        {!s.debtsError && s.debts === null && [0, 1].map((i) => <div key={i} className={styles.row}><Skeleton height={20} radius={6} /></div>)}
+        {s.debts?.length === 0 && <div className={styles.row}><span>{t("empty.debts")}</span></div>}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {s.debts?.map((x, i) => (
+            <ListRow key={x.idBill} index={i}>
+              <button type="button" className={`${styles.debt} ${d?.idBill === x.idBill ? styles.debtOn : ""}`} data-help="debt-pick"
+                aria-pressed={d?.idBill === x.idBill} onClick={() => s.chooseDebt(x.idBill)}>
+                <span className={styles.rowText}><span>{t("bill", { n: formatNumber(x.idBill, language) })}</span>
+                  <span className={styles.subCell}>{t("since", { date: day(x.since, language) })}</span></span>
+                <span className={`numeric ${styles.amount}`}>{money(x.owed, s.base, language)}</span>
+              </button>
+            </ListRow>
+          ))}
+        </AnimatePresence>
       </div>
-      {s.debtsError && <div className={styles.empty} role="alert"><p>{t(s.debtsError)}</p>
-        <Button touch={touch} data-help="retry" onClick={() => s.retryDebts()}>{t("retry")}</Button></div>}
-      {!s.debtsError && s.debts === null && [0, 1].map((i) => <Skeleton key={i} height={92} radius={18} />)}
-      {s.debts?.length === 0 && <div className={styles.empty}><Icon icon={CircleCheck} /><p>{t("empty.debts")}</p></div>}
-      <AnimatePresence mode="popLayout" initial={false}>
-        {s.debts?.map((d, i) => (
-          <ListRow key={d.idBill} index={i}>
-            <div className={styles.debt}>
-              <span className={styles.debtIcon}><Icon icon={Receipt} size={18} /></span>
-              <span className={styles.rowText}>
-                <span className={styles.name}>{t("bill", { n: formatNumber(d.idBill, language) })}</span>
-                <span className={styles.meta}>{t("since", { date: day(d.since, language) })}</span>
-              </span>
-              <strong className={`numeric ${styles.owes}`}>{money(d.owed, s.base, language)}</strong>
-              <div className={styles.debtActions}>
-                <Button touch={touch} variant="quietDanger" data-help="debt-write-off"
-                  onClick={(e) => s.open({ kind: "write_off", debt: d }, e.currentTarget.getBoundingClientRect())}>{t("write_off")}</Button>
-                <Button touch={touch} variant="primary" data-help="debt-pay"
-                  onClick={(e) => s.open({ kind: "pay", debt: d }, e.currentTarget.getBoundingClientRect())}><Icon icon={HandCoins} />{t("take_payment")}</Button>
-              </div>
-            </div>
-          </ListRow>
-        ))}
-      </AnimatePresence>
-    </div>
+      <div className={styles.acts}>
+        <Button touch={touch} data-help="customer-edit" onClick={(e) => s.open({ kind: "customer", customer: c }, e.currentTarget.getBoundingClientRect())}>{t("edit")}</Button>
+        {d && <Button touch={touch} variant="quietDanger" data-help="debt-write-off"
+          onClick={(e) => s.open({ kind: "write_off", debt: d }, e.currentTarget.getBoundingClientRect())}>{t("write_off")}</Button>}
+        {d && <Button touch={touch} variant="primary" data-help="debt-pay"
+          onClick={(e) => s.open({ kind: "pay", debt: d }, e.currentTarget.getBoundingClientRect())}>{t("pay_debt")}</Button>}
+      </div>
+    </aside>
   );
 }
 

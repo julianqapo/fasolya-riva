@@ -102,6 +102,21 @@ SELECT test.eq((public.list_menu_products(NULL, 'Item 0', 'name', false, 'en', 0
 SELECT test.eq((public.list_menu_products(NULL, '', 'cost', true, 'en', 0) ->> 'costs_seen')::boolean, true, 'the owner sees and sorts by kitchen cost');
 SELECT test.expect_error($$SELECT public.list_menu_products(999999, '', 'name', false, 'en', 0)$$, 'NOT_FOUND');
 SELECT test.expect_error($$SELECT public.list_menu_products(NULL, '', 'colour', false, 'en', 0)$$, 'INVALID_VALUE');
+-- list_customers: the Customers table, sorted, counted and paged by the database (TABLE READ RULE, 0131); 55 customers, one owing
+SELECT count(public.find_or_create_business_customer('Guest ' || lpad(i::text, 2, '0'), '0750' || lpad(i::text, 7, '0'))) FROM generate_series(1, 55) i;
+SELECT public.list_customers('all', '', 'name', false, 0) AS lc \gset
+SELECT test.eq((:'lc'::jsonb ->> 'total')::bigint, (SELECT count(*) FROM public.business_customer WHERE id_business = 1 AND NOT is_deleted), 'list_customers counts every customer');
+SELECT test.eq(jsonb_array_length(:'lc'::jsonb -> 'rows')::bigint, 50::bigint, 'a page holds 50 customers');
+SELECT test.eq((SELECT count(DISTINCT r ->> 'id') FROM (SELECT jsonb_array_elements(public.list_customers('all', '', 'debt', true, 0) -> 'rows') r
+  UNION ALL SELECT jsonb_array_elements(public.list_customers('all', '', 'debt', true, 50) -> 'rows')) t), (:'lc'::jsonb ->> 'total')::bigint,
+  'the two pages hold every customer once, even where debts tie');
+SELECT test.eq((SELECT bool_and(a >= b) FROM (SELECT (r ->> 'debt')::bigint a, lead((r ->> 'debt')::bigint) OVER (ORDER BY o) b
+  FROM jsonb_array_elements(public.list_customers('all', '', 'debt', true, 0) -> 'rows') WITH ORDINALITY x(r, o)) t WHERE b IS NOT NULL), true, 'sorted by debt, largest first');
+SELECT test.eq((public.list_customers('owe', '', 'name', false, 0) ->> 'total')::bigint,
+  (SELECT count(*) FROM public.business_customer WHERE id_business = 1 AND NOT is_deleted AND debt > 0), 'Owe shows only those who owe');
+SELECT test.eq((public.list_customers('all', '07500000012', 'name', false, 0) ->> 'total')::bigint, 1::bigint, 'the search finds a phone');
+SELECT test.eq((public.list_customers('all', 'Guest 1', 'name', false, 0) ->> 'total')::bigint, 10::bigint, 'the search finds part of a name');
+SELECT test.expect_error($$SELECT public.list_customers('all', '', 'colour', false, 0)$$, 'INVALID_VALUE');
 RESET ROLE;
 -- Adam's waiter has no stock permission
 SELECT test.login(2, 1000);

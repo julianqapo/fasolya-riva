@@ -1,33 +1,28 @@
-// apps/staff/app/(shared)/customers/customers.view.tablet.tsx — Customers on a tablet: the list on one side, the picked customer and
-// each bill they owe on beside it; each part scrolls inside itself and folds to a slim strip. Adding, changing, a
-// payment and a write-off open in windows. Props in, callbacks out; no data access.
+// apps/staff/app/(shared)/customers/customers.view.tablet.tsx — Customers on a tablet, as designed in
+// parked/apple-design/studio.html: All, Owe and Off, the search and + Customer at the end of the top bar; the customers as
+// a touch-sized list with its sort, 50 at a time, with the legend under them; the chosen customer in the detail column.
+// Props in, callbacks out; no data access.
 import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
-import { Panel } from "@fasolya/ui/components/Panel";
 import { staffNav } from "../../../business-types/nav.ts";
 import { customersHelp } from "./customers.help.ts";
-import { AddCustomer, CustomerDetail, CustomerList, FilterStrip, Windows } from "./customers.sections.tsx";
+import { AddCustomer, CustomerDetail, CustomerList, FilterStrip, Legend, SearchField, Windows } from "./customers.sections.tsx";
 import type { ViewProps } from "./customers.view.shared.ts";
 import styles from "./customers.module.css";
 
 export function CustomersTablet({ t, language, rtl, s }: ViewProps) {
-  const touch = true;
   return (
     <StaffShell nav={staffNav(t, "/customers/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={customersHelp} t={t} rtl={rtl} />} band={<FilterStrip t={t} language={language} s={s} />}>
-      <div className={styles.split} data-panel-row>
-        <div className={styles.col}>
-          <Panel page="customers" id="list" title={t("list")} t={t} footer={<AddCustomer t={t} s={s} touch={touch} />}>
-            <CustomerList t={t} language={language} s={s} touch={touch} />
-          </Panel>
-        </div>
-        <div className={styles.col}>
-          <Panel page="customers" id="detail" title={t("detail")} t={t}>
-            <CustomerDetail t={t} language={language} s={s} touch={touch} />
-          </Panel>
-        </div>
+      headerActions={<HelpButton help={customersHelp} t={t} rtl={rtl} />} bandEnd
+      band={<><FilterStrip t={t} language={language} s={s} /><SearchField t={t} s={s} /><AddCustomer t={t} s={s} /></>}>
+      <div className={`${styles.page} ${styles.touchPage}`}>
+        <section className={styles.main}>
+          <div className={styles.listArea}><CustomerList t={t} language={language} s={s} rtl={rtl} /></div>
+          <Legend t={t} language={language} s={s} />
+        </section>
+        <CustomerDetail t={t} language={language} s={s} touch={true} />
       </div>
-      <Windows t={t} language={language} s={s} touch={touch} />
+      <Windows t={t} language={language} s={s} touch={true} />
     </StaffShell>
   );
 }

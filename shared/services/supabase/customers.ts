@@ -19,6 +19,14 @@ export function supabaseCustomers(client: SupabaseClient, onLoginGone: (code: st
       return data.map((c) => ({ id: c.id, name: c.name, phone: c.phone_number, note: c.note, debt: Number(c.debt), isActive: c.is_active }))
         .sort((a, b) => Number(b.debt > 0) - Number(a.debt > 0));
     },
+    // the Customers table: one page filtered, sorted and counted by the database (list_customers, TABLE READ RULE)
+    async page(q) {
+      const r = await call<{ rows: { id: number; name: string; phone: string | null; note: string | null; debt: number | string; is_active: boolean }[];
+        total: number; counts: Record<"all" | "owe" | "off", number>; owed: number | string }>("list_customers",
+        { p_filter: q.filter, p_search: q.search, p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });
+      return { total: r.total, counts: r.counts, owed: Number(r.owed),
+        rows: r.rows.map((c) => ({ id: c.id, name: c.name, phone: c.phone, note: c.note, debt: Number(c.debt), isActive: c.is_active })) };
+    },
     async findOrAdd(name, phone) {
       return (await call<{ id: number }>("find_or_create_business_customer", { p_name: name, p_phone_number: phone })).id;
     },
