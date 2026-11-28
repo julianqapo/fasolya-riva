@@ -126,6 +126,9 @@ test("page buttons are word-wide", () => {
     assert.doesNotMatch(css, /^\.(\w*(Bar|bar|Actions|actions)|acts|answer|tools) \{[^}]*grid-template-columns:[^;}]*fr\b/m,
       `${f}: a row of buttons may not stretch them in grid columns (STRICT SCREEN RULES 17)`);
   }
+  // a lone button under a centred form is centred (owner, 2026-11-28): the login's submit
+  assert.match(readFileSync("apps/staff/app/login/login.module.css", "utf8"), /\.submit \{ justify-self: center; \}/,
+    "the login's lone button is centred (STRICT SCREEN RULES 17)");
   const shell = readFileSync("shared/ui/components/AppShell.module.css", "utf8");
   assert.match(shell, /\.actionBar > :not\(button\) \{ flex: 1; \}/, "the phone action bar never stretches a button");
 });

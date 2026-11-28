@@ -54,9 +54,11 @@ STAFF_FIELDS_REQUIRED (checked before sending), OFFLINE, TIMEOUT.
 
 ## The owner's two steps
 1. Email, then "Send me a code". Logging in never makes an account (sign-up is its own page).
-2. "We sent a 6-digit code to …": the code field (large, spaced digits; the phone offers the code from the email by
+2. One slim bar says "We sent a 6-digit code to …" with the email under it and "Use another email" at its end (so
+   the code field and the button get the height); then the code field (large, spaced digits; the phone offers the code from the email by
    itself, `one-time-code`); the sixth digit logs in by itself; Log in for a pasted code; "Use another email" goes
-   back; "Send the code again" works once a minute and counts down.
+   back; "Send the code again" works once a minute and counts down. Send again and Log in share the last row (Send
+   again at the reading start, Log in at the end), like a window's footer.
 The step change slides in from the reading direction. Each request runs once (busy and a lock); what was typed stays
 on a failure.
 
@@ -76,7 +78,7 @@ in 10 minutes; ignore it if you did not ask". Pasted into each Supabase project;
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27). Every size is one column in the middle of the screen:
 Fasolya's mark, name and line ("Orders, tables and the kitchen, in one app."); then the login in its own card ("Log in"
 at the reading start with its `?` at the end, Owner / Staff as Apple's segmented switch, one line on how it works, the
-form, the button at the reading end); then the theme and language in a
+form, the button centred under it: owner 2026-11-28; on the code step it shares a row with Send again); then the theme and language in a
 card of their own, two labelled rows split by a line. It fades and rises in when the page opens. Under the login, the theme and language card
 (`PreferencesBar`): the same choices as inside the app, saved in this browser for next time.
 - Desktop: a compact card, 400px (the studio's).
@@ -84,7 +86,7 @@ card of their own, two labelled rows split by a line. It fades and rises in when
 - Phone: the column fills the width, the cards with smaller padding; tall fields and button within thumb reach.
 The whole page fits the screen on every size, phones included, with no page scroll (FITS THE SCREEN): every size
 (the mark, gaps, padding, type) follows the screen's height, and on short screens the less important lines step aside
-first: the tagline below 700px of height, the hint below 780px (the mark then sits beside the name); the "Log in" header
+first: the tagline below 700px of height, the hint below 780px (the mark then sits beside the name, the tagline under the name); the "Log in" header
 always stays, since it holds the help button. When the content is still longer (the sign-up step), the login card scrolls
 inside itself. Measured with no overflow at 360×600, 375×667, 390×844, 430×932, 820×1180, 1180×820, 1024×768, 1280×680
 and 1440×900.

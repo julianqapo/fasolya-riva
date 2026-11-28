@@ -137,18 +137,22 @@ function OwnerForm({ t, s, touch, rtl, compact }: { t: T; s: LoginState; touch: 
       ) : (
         <m.form key="code" className={styles.form} onSubmit={s.submitCode} noValidate
           initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }}>
+          {/* one slim row: where the code went, and the way to change it (the code field gets the height) */}
           <div className={styles.sent}>
-            <span className={styles.sentIcon}><Icon icon={MailCheck} /></span>
-            <p>{t("code_sent")} <strong dir="ltr">{s.email}</strong></p>
+            <span className={styles.sentIcon}><Icon icon={MailCheck} size={18} /></span>
+            <p>{t("code_sent")}<strong dir="ltr">{s.email}</strong></p>
             <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>{t("change_email")}</button>
           </div>
           <Input className={styles.code} label={t("code")} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
             touch value={s.code} onChange={(e) => s.setCode(e.target.value)} autoFocus />
           <Problem t={t} error={s.error} />
-          <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} data-help="log-in">{t("log_in")}</Button>
-          <button type="button" className={styles.link} data-help="resend" disabled={s.resendIn > 0 || s.busy} onClick={s.resend}>
-            {s.resendIn > 0 ? t("resend_in", { n: s.resendIn }) : t("resend")}
-          </button>
+          {/* resend at the reading start, Log in at the end: one row, as a window's footer */}
+          <div className={styles.actions}>
+            <button type="button" className={styles.link} data-help="resend" disabled={s.resendIn > 0 || s.busy} onClick={s.resend}>
+              {s.resendIn > 0 ? t("resend_in", { n: s.resendIn }) : t("resend")}
+            </button>
+            <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} data-help="log-in">{t("log_in")}</Button>
+          </div>
         </m.form>
       )}
     </>

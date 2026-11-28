@@ -106,20 +106,31 @@
 }
 
 /* the code: six large digits, spaced, so it is read and typed at a glance */
-.code input { font-size: 30px; font-weight: 600; letter-spacing: 0.45em; text-align: center; font-variant-numeric: tabular-nums;
+.code input { font-size: 26px; font-weight: 600; letter-spacing: 0.45em; text-align: center; font-variant-numeric: tabular-nums;
   padding-inline-start: calc(12px + 0.45em); }
-.sent { display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--text-secondary); }
-.sent p { margin: 0; }
-.sent strong { color: var(--text-primary); overflow-wrap: anywhere; }
-.sentIcon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
-  background: var(--accent-secondary-tint); color: var(--accent-secondary-text); box-shadow: var(--elev-1); }
+/* where the code went: one slim bar (icon, the line with the email under it, "Use another email" at the end), like the
+   business step's "signed in as" bar, so the code field and the button get the height */
+.sent { display: flex; align-items: center; gap: 10px; padding-block: 6px; padding-inline: 10px 4px; border-radius: 12px;
+  background: var(--bg-surface); border: 1px solid var(--border-hairline); color: var(--text-secondary); font-size: 13px; }
+.sent p { flex: 1; min-width: 0; margin: 0; display: grid; text-align: start; line-height: 1.4; }
+/* justify-self follows the bar's direction, so the (left-to-right) email still sits under the line in Arabic */
+.sent strong { justify-self: start; color: var(--text-primary); font-size: 14px; overflow-wrap: anywhere; }
+.sent .link { flex: none; min-height: 36px; padding: 0 10px; font-size: 13px; }
+.sentIcon { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+/* the code step's last row: "Send again" at the reading start, Log in at the end */
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.actions .link { padding-inline: 8px; color: var(--accent-primary-text); }
+.actions .link:disabled { color: var(--text-muted); }
+.actions .submit { margin-inline-start: auto; }
 .link { justify-self: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
   color: var(--accent-primary-text); font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .link:hover:not(:disabled) { background: var(--accent-primary-tint); } }
 .link:disabled { color: var(--text-muted); cursor: default; }
 .link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
-.submit { justify-self: end; }
+/* a lone button under a centred form is centred (STRICT SCREEN RULES 17, owner 2026-11-28); in a row it keeps the end */
+.submit { justify-self: center; }
 .hint { margin: -6px 0 0; padding-inline: 4px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
 .hint strong { color: var(--accent-primary-text); }
 
@@ -128,7 +139,12 @@
 @media (max-height: 700px) { .brandLine { display: none; } }
 @media (max-height: 780px) {
   .subtitle, .modeHint { display: none; }
-  .brand { grid-auto-flow: column; align-items: center; justify-content: center; }   /* the mark beside the name */
+  /* the mark beside the name, the line under the name (never squeezed into a third column) */
+  .brand:not(.brandCompact) { grid-template-columns: auto auto; justify-content: center; justify-items: start; align-content: center;
+    column-gap: 14px; row-gap: 2px; text-align: start; }
+  .brand:not(.brandCompact) > .mark { grid-row: span 2; align-self: center; }
+  .brand:not(.brandCompact) > .brandTitle { align-self: end; }
+  .brand:not(.brandCompact) .brandLine { max-width: 30ch; font-size: 14px; }
 }
 /* the title and its line step aside, never the header itself: it holds the help button, which stays in the corner */
 @media (max-height: 620px) { .subtitle { display: none; } }

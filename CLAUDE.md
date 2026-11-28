@@ -1039,7 +1039,8 @@ One line each; the full rule with its why is below in this section (and section 
     screen as clean as possible").
 17. **WORD-WIDE BUTTONS:** no button is wider than its words or taller than 34px (48px on touch); a window's buttons sit
     at the reading end of its footer (only the phone's sheet shares the width), a page's buttons at the reading end of
-    their row, the phone's action bar included, the number pad stays compact (at most
+    their row, the phone's action bar included (a lone button under a centred form, as on the login, is centred: owner,
+    2026-11-28, since at one side it looked off), the number pad stays compact (at most
     264px) and a wide window is at most 760px (owner, 2026-11-27: "no button should be that big"). Example: "Add to
     stock" stretched across a 930px window, with 140px number keys beside it, looked like a banner; "Add expense" and
     "Cash in or out" stretched across their whole column.
