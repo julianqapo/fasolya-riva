@@ -282,3 +282,13 @@ svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .btn{white-space:nowrap}.tb .btn{padding:6px 11px;font-size:12px;border-radius:8px}
 /* the phone's tool row and a label row wrap instead of running off the screen (nothing cut, nothing covered) */
 .ptools{flex-wrap:wrap;overflow:visible;align-items:center}.lhead{flex-wrap:wrap}
+
+/* Menu: a product's photos in its detail column (up to 3, the main one first) and the photo window */
+.photos{display:flex;gap:8px;padding:4px 0 8px}
+.ph{position:relative;inline-size:64px;block-size:64px;border-radius:10px;border:1px solid var(--sep);background:var(--bg-grouped);font-size:30px;display:grid;place-items:center;cursor:pointer;box-shadow:var(--e1);transition:transform .15s,box-shadow .15s}
+.ph:hover{transform:translateY(-2px);box-shadow:var(--e2)}.ph:active{transform:scale(.97)}
+.ph-main{position:absolute;inset-block-end:4px;inset-inline-start:4px;font:600 10px var(--f);padding:1px 5px;border-radius:6px;background:var(--bg);color:var(--accent-text)}
+.ph-add{border-style:dashed;box-shadow:none;color:var(--accent-text);font:600 11px var(--f);display:flex;flex-direction:column;justify-content:center;gap:2px}
+.ph-add svg{inline-size:18px;block-size:18px}
+.ph-big{block-size:min(40dvh,260px);border-radius:12px;background:var(--bg-grouped);border:1px solid var(--sep);display:grid;place-items:center;font-size:96px;margin-block-end:10px}
+.ph-pick{font:600 14px var(--f);color:var(--accent-text);border-style:dashed;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px}

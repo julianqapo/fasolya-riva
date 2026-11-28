@@ -2,10 +2,10 @@
 // (owner, 2026-11-27); each view arranges them: the search, + Section and + Product at the end of the top bar; the sections
 // as chips (All, then each; the chosen one can be renamed); the products as the shared Table (large screen: Product,
 // Section, Kind, Price, Kitchen cost, In stock, Off; 50 at a time, sorted by the heading tapped) or a list (tablet, phone);
-// the chosen product in the detail column (its name in each language, its money, On sale, Remove, Change price, Edit);
-// and the windows (the product, a section, removing). Props in, callbacks out; no data access.
+// the chosen product in the detail column (its photos, its name in each language, its money, On sale, Remove, Change
+// price, Edit); and the windows (the product, a section, removing, adding a photo, one photo). Props in, callbacks out; no data access.
 import { AnimatePresence, m } from "motion/react";
-import { ArrowLeft, ArrowRight, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, Search, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
+import { ArrowLeft, ArrowRight, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, Search, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -166,6 +166,7 @@ export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rt
         <span className={`numeric ${styles.headLine}`}>{p.price === null ? t("no_price") : money(s, language, p.price)}</span>
       </div>
       <div className={styles.lines}>
+        <PhotoStrip t={t} s={s} />
         <div className={styles.sec}>{t("names")}</div>
         {(Object.keys(LANGUAGES) as Language[]).map((l) => (
           // the row keeps the page's direction (label first); only the name is written in its own language's direction
@@ -187,6 +188,75 @@ export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rt
         <Button variant="primary" touch={touch} data-help="product-edit" onClick={() => s.openProduct(p)}>{t("edit")}</Button>
       </div>
     </aside>
+  );
+}
+
+/** The product's photos, the main one first, and + Photo while it has fewer than 3. */
+function PhotoStrip({ t, s }: Pick<P, "t" | "s">) {
+  const ph = s.photos;
+  return (
+    <>
+      <div className={styles.sec}>{t("photos")}</div>
+      <div className={styles.photos}>
+        {ph.loadError
+          ? <Button className={styles.small} data-help="retry" onClick={ph.retry}>{t("retry")}</Button>
+          : ph.photos === null
+            ? <Skeleton height={64} radius={10} />
+            : <>
+              {ph.photos.map((p) => (
+                <button key={p.id} type="button" className={styles.ph} data-help="photo-open" aria-label={t("photo.open")}
+                  onClick={(e) => ph.view(p, e.currentTarget.getBoundingClientRect())}>
+                  <img src={p.url} alt="" loading="lazy" />{p.isMain && <span className={styles.phMain}>{t("photo.main")}</span>}</button>
+              ))}
+              <button type="button" className={`${styles.ph} ${styles.phAdd}`} data-help="photo-add" disabled={ph.full}
+                title={ph.full ? t("photo.full") : undefined} onClick={(e) => ph.openAdd(e.currentTarget.getBoundingClientRect())}>
+                <Icon icon={Plus} size={18} /><span>{t("photo.add")}</span></button>
+            </>}
+      </div>
+    </>
+  );
+}
+
+/** Adding a photo: one picked from this device, shown before it is saved (ADD AND CHANGE IN A WINDOW). */
+export function AddPhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+  const ph = s.photos;
+  const a = ph.adding;
+  return (
+    <Modal open={a !== null} onClose={ph.closeAdd} icon={ImagePlus} closeLabel={t("close")} origin={a?.from} context={t("title")}
+      title={t("photo.add_title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })}
+      footer={<div className={styles.actions}><Button variant="primary" touch={touch} loading={ph.busy} disabled={!a?.file}
+        data-help="photo-save" onClick={() => void ph.saveAdd()}>{t("photo.save")}</Button></div>}>
+      <div className={styles.form}>
+        <p className={styles.hint}>{t("photo.add_hint")}</p>
+        <label className={`${styles.phBig} ${a?.preview ? "" : styles.phPick}`}>
+          {a?.preview ? <img src={a.preview} alt="" /> : <><Icon icon={ImagePlus} /><span>{t("photo.choose")}</span></>}
+          <input type="file" accept="image/*" data-help="photo-choose" aria-label={t("photo.choose")} onChange={(e) => void ph.pickFile(e.target.files?.[0] ?? null)} />
+        </label>
+        <Reveal show={!!ph.problem} gap={14}>
+          <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{ph.problem ? t(errorKey(ph.problem)) : ""}</p>
+        </Reveal>
+      </div>
+    </Modal>
+  );
+}
+
+/** One photo, larger, with Remove (red: it cannot be undone). */
+export function PhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+  const ph = s.photos;
+  const v = ph.viewing;
+  return (
+    <Modal open={v !== null} onClose={ph.closeView} icon={ImagePlus} closeLabel={t("close")} origin={v?.from} context={t("title")}
+      title={t("photo.title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })}
+      footer={<div className={styles.actions}><Button variant="danger" touch={touch} loading={ph.busy} data-help="photo-remove"
+        onClick={() => void ph.remove()}><Icon icon={Trash2} />{t("photo.remove")}</Button></div>}>
+      <div className={styles.form}>
+        <div className={styles.phBig}>{v && <img src={v.photo.url} alt="" />}</div>
+        <p className={styles.hint}>{t(v?.photo.isMain ? "photo.main_hint" : "photo.other_hint")}</p>
+        <Reveal show={!!ph.problem} gap={14}>
+          <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{ph.problem ? t(errorKey(ph.problem)) : ""}</p>
+        </Reveal>
+      </div>
+    </Modal>
   );
 }
 

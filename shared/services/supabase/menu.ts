@@ -94,5 +94,39 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     },
     async setPrice(id, price) { await call("set_product_price", { p_id_product: id, p_price: price }); },
     async setCost(id, cost) { await call("set_product_prep_cost", { p_id_product: id, p_cost: cost }); },
+    // photos: the row through its functions, the file in the private 'products' bucket at the path the database built
+    async photos(idProduct) {
+      const { data, error } = await withTimeout(Promise.resolve(client.from("product_img").select("id, cloud_path, is_main")
+        .eq("id_product", idProduct).eq("is_uploaded", true).order("is_main", { ascending: false }).order("id")));
+      if (error) throw fail(error);
+      if (!data?.length) return [];
+      // shortcut: plain signed links (the files are already at most 1280px, PHOTO PATH RULE); use Storage's resizing
+      // (transform) once the project's plan has it and the menu shows many photos at once
+      const links = await withTimeout(client.storage.from("products").createSignedUrls(data.map((r) => r.cloud_path), 3600));
+      if (links.error) throw fail(links.error);
+      return data.map((r, i) => ({ id: r.id, isMain: r.is_main, url: links.data[i]?.signedUrl ?? "" })).filter((p) => p.url);
+    },
+    async addPhoto(idProduct, file) {
+      const { count, error } = await withTimeout(Promise.resolve(client.from("product_img").select("id", { count: "exact", head: true })
+        .eq("id_product", idProduct).eq("is_main", true)));
+      if (error) throw fail(error);
+      const row = await call("add_product_image", { p_id_product: idProduct, p_is_main: !count }) as unknown as { id: number; cloud_path: string };
+      try {
+        // an upload can take longer than a click (300 KB over the shop's Wi-Fi)
+        const up = await withTimeout(client.storage.from("products").upload(row.cloud_path, file, { contentType: "image/webp", upsert: true }), 30_000);
+        if (up.error) throw new DbError("UPLOAD_FAILED", up.error.message);
+        await call("mark_product_image_uploaded", { p_id_product_img: row.id });
+      } catch (e) {
+        // the row would hold one of the 3 places with no photo behind it: take it away again (best effort; a file that
+        // still arrives after a TIMEOUT stays in the bucket unseen, no row points to it)
+        await Promise.resolve(client.rpc("delete_product_image", { p_id_product_img: row.id })).catch(() => undefined);
+        throw e instanceof DbError ? e : new DbError("UPLOAD_FAILED", String(e));
+      }
+    },
+    async removePhoto(id) {
+      const gone = await call("delete_product_image", { p_id_product_img: id }) as unknown as { cloud_path: string };
+      // shortcut: a file whose delete fails stays in the bucket unseen (no row points to it); add a nightly sweep if it grows
+      await Promise.resolve(client.storage.from("products").remove([gone.cloud_path])).catch(() => undefined);
+    },
   };
 }

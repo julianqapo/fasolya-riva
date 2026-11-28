@@ -20,7 +20,9 @@ export function findButtons(source: string, fileName = "page.tsx"): FoundButton[
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(file);
       const attrs = new Map(node.attributes.properties.filter(ts.isJsxAttribute).map((a) => [a.name.getText(file), a]));
-      if (BUTTON_TAGS.has(tag) || (tag === "a" && attrs.has("href")) || attrs.has("onClick")) {
+      // a file input is tapped too (it opens the device's photo picker): it needs its help like a button
+      const fileInput = tag === "input" && /"file"/.test(attrs.get("type")?.initializer?.getText(file) ?? "");
+      if (BUTTON_TAGS.has(tag) || (tag === "a" && attrs.has("href")) || attrs.has("onClick") || fileInput) {
         const help = attrs.get("data-help")?.initializer;
         let id: string | null = null;
         if (help && ts.isStringLiteral(help)) id = help.text;

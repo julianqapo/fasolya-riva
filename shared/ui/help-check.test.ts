@@ -17,6 +17,11 @@ const SHARED_WORDS = Object.fromEntries(Object.keys(LANGUAGES).map((l) =>
 
 const pages = globSync("apps/*/app/**/*.help.ts");
 
+/** The customer app's shared parts and the help ids of the buttons they draw themselves. */
+const CUSTOMER_PARTS: Record<string, string[]> = {
+  CustomerShell: ["tabs", "brand", "back"], SearchField: ["search"], PinStar: ["pin"], Failure: ["retry"],
+};
+
 test("pages with help are found", () => assert.ok(pages.length >= 3));
 
 for (const helpFile of pages) {
@@ -41,11 +46,21 @@ for (const helpFile of pages) {
       if (/<(Table|SortPicker|PageEnd)\b/.test(source)) used.add(tableHelp.id), assert.ok(ids.has(tableHelp.id), `${view} uses Table, SortPicker or PageEnd: list tableHelp in ${helpFile}`);
       if (/<(AppShell|StaffShell)\b/.test(source)) used.add(sidebarHelp.id), assert.ok(ids.has(sidebarHelp.id), `${view} uses AppShell: list sidebarHelp in ${helpFile}`);
       if (/<StaffShell\b/.test(source)) used.add(signOutHelp.id), assert.ok(ids.has(signOutHelp.id), `${view} uses StaffShell: list signOutHelp in ${helpFile}`);
+      // the customer app's frame and its small shared parts draw their own buttons (apps/customer/app/customer-shell.tsx,
+      // ui.tsx): a page using one lists their help (frameHelp, and the part's own id)
+      if (view.startsWith("apps/customer/")) {
+        for (const [part, partIds] of Object.entries(CUSTOMER_PARTS))
+          if (new RegExp(`<${part}\\b`).test(source)) for (const id of partIds) used.add(id), assert.ok(ids.has(id), `${view} uses ${part}: list "${id}" in ${helpFile}`);
+        // a Next.js <Link> is a link too: its data-help counts the same as an <a href>'s
+        for (const m of source.matchAll(/<Link\b[^>]*?data-help="([^"]+)"/g)) assert.ok(ids.has(m[1]), `${view}: <Link data-help="${m[1]}"> is not in ${helpFile}`), used.add(m[1]);
+      }
     }
     for (const id of ids) assert.ok(used.has(id), `${helpFile}: "${id}" explains a button that no view of this page has`);
 
     for (const lang of Object.keys(LANGUAGES)) {
       const page = JSON.parse(readFileSync(`${dir}/i18n/${lang}.json`, "utf8")) as Record<string, string>;
+      // a customer page also speaks with its frame's words (apps/customer/app/frame.ts: withFrame)
+      if (dir.startsWith("apps/customer/")) Object.assign(page, { ...JSON.parse(readFileSync(`apps/customer/app/frame-i18n/${lang}.json`, "utf8")), ...page });
       for (const key of helpKeys(help))
         assert.ok(key in page || key in SHARED_WORDS[lang], `${helpFile}: "${key}" has no ${lang} text (${dir}/i18n/${lang}.json)`);
     }
@@ -62,7 +77,8 @@ for (const helpFile of pages) {
     assert.ok(help.steps.length <= 3, `${helpFile}: ${help.steps.length} steps; at most 3`);
     assert.ok(help.notes.length <= 2, `${helpFile}: ${help.notes.length} notes; at most 2`);
     for (const b of help.buttons) assert.ok(b.steps.length <= 2, `${helpFile}: "${b.id}" has ${b.steps.length} steps; at most 2`);
-    const en = { ...SHARED_WORDS.en, ...JSON.parse(readFileSync(`${dir}/i18n/en.json`, "utf8")) as Record<string, string> };
+    const frame = dir.startsWith("apps/customer/") ? JSON.parse(readFileSync("apps/customer/app/frame-i18n/en.json", "utf8")) as Record<string, string> : {};
+    const en = { ...SHARED_WORDS.en, ...frame, ...JSON.parse(readFileSync(`${dir}/i18n/en.json`, "utf8")) as Record<string, string> };
     for (const key of helpKeys(help))
       assert.ok((en[key] ?? "").length <= 120, `${helpFile}: "${key}" is ${en[key]?.length} characters; at most 120`);
   });
@@ -76,8 +92,10 @@ test("the check finds buttons however they are written, and refuses one without 
       <button type="button" onClick={close}>×</button>
       <a href="tel:1" data-help={panelHelp.id}>call</a>
       <StatusPill label="New" onClick={next} data-help="status" />
+      <input type="file" onChange={pick} data-help="photo" />
+      <input type="text" onChange={type} />
       <span>not a button</span>
     </div>`);
   assert.deepEqual(found.map((b) => [b.tag, b.help]),
-    [["Button", "send"], ["button", null], ["a", "panel-toggle"], ["StatusPill", "status"]]);
+    [["Button", "send"], ["button", null], ["a", "panel-toggle"], ["StatusPill", "status"], ["input", "photo"]]);
 });

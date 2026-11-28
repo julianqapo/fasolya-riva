@@ -5,7 +5,7 @@
 // return the first one (REQUEST KEY RULE). One dish has already been sold, so its unit and kind are locked.
 import { pickText } from "../text.ts";
 import { DbError } from "../errors.ts";
-import { fullName, type MenuDb, type MenuProduct, type MenuSection, type ProductInput } from "../menu.ts";
+import { fullName, type MenuPhoto, type MenuDb, type MenuProduct, type MenuSection, type ProductInput } from "../menu.ts";
 
 type Row = MenuProduct & { removed: boolean; sold: boolean };
 
@@ -30,6 +30,8 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
     product(7, 2, "Fresh orange juice", "عصير برتقال طازج", "piece", null),
   ];
   const keys = new Map<string, number>();
+  const photos = new Map<number, MenuPhoto[]>();
+  let photoId = 0;
   const wait = <T,>(value: () => T) => new Promise<T>((resolve, reject) =>
     setTimeout(() => { try { resolve(value()); } catch (e) { reject(e); } }, delayMs));
   const find = (id: number) => {
@@ -122,6 +124,22 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
       if (!row.isPrepared) throw new DbError("INVALID_VALUE");
       if (!Number.isInteger(cost) || cost < 0) throw new DbError("NEGATIVE_VALUE");
       row.cost = cost;
+    }),
+    // photos: at most 3 per product (MAX_IMAGES), the first one main; a removed main leaves the next one first
+    photos: (idProduct) => wait(() => { find(idProduct); return (photos.get(idProduct) ?? []).map((p) => ({ ...p })); }),
+    addPhoto: (idProduct, file) => wait(() => {
+      find(idProduct);
+      const list = photos.get(idProduct) ?? [];
+      if (list.length >= 3) throw new DbError("MAX_IMAGES");
+      list.push({ id: ++photoId, url: `mock:${file.size}`, isMain: list.length === 0 });
+      photos.set(idProduct, list);
+    }),
+    removePhoto: (id) => wait(() => {
+      for (const [k, list] of photos) {
+        const i = list.findIndex((p) => p.id === id);
+        if (i >= 0) { list.splice(i, 1); photos.set(k, list); return; }
+      }
+      throw new DbError("NOT_FOUND");
     }),
   };
 }

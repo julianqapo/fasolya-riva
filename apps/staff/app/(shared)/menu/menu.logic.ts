@@ -1,7 +1,7 @@
 // apps/staff/app/(shared)/menu/menu.logic.ts — the Menu page's state and actions: the sections (All, then each, as chips),
 // the products as a table loaded 50 at a time and sorted by the column tapped (the database sorts, pages and counts:
 // list_menu_products, TABLE READ RULE), the product shown in the detail column, the product form (name in the four languages, section, unit, kitchen or stock, price,
-// cost, sold now), the section window, removing, and the quick "sold now" switch in the list. Data only through
+// cost, sold now), the product's photos (menu.photos.ts), the section window, removing, and the quick "sold now" switch in the list. Data only through
 // useServices() (CLAUDE.md section 5). No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,11 +12,12 @@ import type { Sort } from "@fasolya/ui/components/Table";
 import { pickText, type LocalText } from "@fasolya/services/text";
 import { amountText, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { usePhotos } from "./menu.photos.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (its i18n or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED",
+const KNOWN = ["MAX_IMAGES", "UPLOAD_FAILED", "PHOTO_REQUIRED", "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED",
   "NOT_FOUND", "NEGATIVE_VALUE", "INVALID_VALUE", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -111,6 +112,8 @@ export function useMenu(t: T, language: Language) {
   const current = typeof editing === "number" ? products.find((p) => p.id === editing) ?? null : null;
   const name = (n: LocalText) => pickText(n, language);
   const decimals = data?.currency.decimals ?? 0;
+
+  const photos = usePhotos(t, shown?.id ?? null, shown ? name(shown.name) : "");
 
   const pickSection = useCallback((id: number | null) => { setSectionId(id); setQuery(""); setPicked(null); }, []);
 
@@ -270,7 +273,7 @@ export function useMenu(t: T, language: Language) {
     editing, current, form, setField, setName, openProduct, newProduct, closeProduct, save, busy, problem,
     switching, toggleActive,
     sectionForm, openSection, setSectionName, saveSection, closeSection: () => setSectionForm(null), sectionProblem,
-    removing, removingName, askRemove, confirmRemove, cancelRemove: () => setRemoving(null), removeProblem, name,
+    removing, removingName, askRemove, confirmRemove, cancelRemove: () => setRemoving(null), removeProblem, name, photos,
   };
 }
 export type MenuState = ReturnType<typeof useMenu>;

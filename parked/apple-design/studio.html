@@ -157,6 +157,9 @@ const D={
   [5115,'Today 12:41','Table 2',[[2,'Chicken tikka',12000],[2,'Rice & beans',3000]],[['Payment','Cash',20000],['Debt','Ahmed Ali',10000]]],
   [5109,'Yesterday 21:05','Table 9',[[4,'Mixed grill',15000],[4,'Turkish coffee',2000]],[['Payment','Transfer',68000]]],
   [5101,'Yesterday 19:40','Table 12',[[1,'Kunafa',5500],[2,'Baklava',4000]],[['Payment','Cash',13500]]]],
+ // approved app orders on their way: bill, customer, type, step, since, total, phone, address
+ approved:[[5122,'Zainab Kareem','delivery','shipping','14:02',16000,'0750 412 3388','Ankawa, Street 40, house 12'],[5124,'Huda Aziz','takeaway','done','14:10',26000,'0770 220 1914',null],
+  [5125,'Omar Saleh','delivery','preparing','14:18',12500,'0751 330 1177','Gulan Street, block 3']],
  printers:[['Kitchen printer','network',[0,2],1],['Bar printer','network',[3],1],['Cashier printer','usb',[],1],['Old grill printer','network',[0],0]]
 };
 const OT={delivery:['Delivery','truck'],on_site:['At a table','grid'],takeaway:['Takeaway','bag']};
@@ -175,6 +178,8 @@ const WINS={
  product:()=>fwin('fork','New product','Menu',fp(fi('English','Lentil soup',1),fi('العربية','شوربة عدس',1))+fp(fi('Section','Choose…',1),fi('Sold by','Portion',1))+seg(['Made here','Bought'],0,'x')+fnote('Made here: you set its kitchen cost. Bought: its cost comes from the supplier.'),'Add product'),
  'product-edit':()=>fwin('fork','Edit product','Menu',fp(fi('English',sel(menuRows()).n),fi('العربية','—',1))+fp(fi('Section',sel(menuRows()).sec),fi('Sold by','Portion')),'Save'),
  price:()=>fwin('wallet','Change price — '+sel(menuRows()).n,'Menu',fpad('New price',f(sel(menuRows()).p))+fnote('Bills already sent keep the price they had.'),'Save price'),
+ photo:()=>fwin('fork','Photo of '+sel(menuRows()).n,'Menu',`<div class="ph-big">${sel(menuRows()).e}</div>`+fnote('Customers see the main photo on the menu.'),'Remove photo',1),
+ 'photo-add':()=>fwin('plus','Add a photo of '+sel(menuRows()).n,'Menu',fnote('Choose a photo from this device. It is made smaller before it is saved.')+`<div class="ph-big ph-pick">${ic('plus')}<span>Choose photo</span></div>`,'Save photo'),
  'remove-product':()=>fwin('minus','Remove '+sel(menuRows()).n,'Menu',fwarn('It leaves the menu for good. Past bills keep it.'),'Remove',1),
  cust:()=>fwin('users','New customer','Customers',fp(fi('Name','Ahmed Ali',1),fi('Phone','0750 …',1))+fi('Note','Pays on Fridays',1),'Add customer'),
  'cust-edit':()=>fwin('users','Edit customer','Customers',fp(fi('Name',sel(D.customers)[0]),fi('Phone',sel(D.customers)[1]||'—'))+fi('Note',sel(D.customers)[3]||'—')+`<div class="row" style="border:0">Can buy on credit<span class="sw on" style="margin-inline-start:auto"></span></div>`,'Save'),
@@ -197,6 +202,7 @@ const WINS={
  'money-back':()=>fwin('wallet','Money back — Bill #'+sel(D.closed)[0],'Corrections',`<div class="sub">Given back by</div>`+seg(['Cash','Card','Transfer'],0,'x')+fpad('Give back',f(0))+fi('Why','Cold food, complaint',1)+fnote('The bill stays; its discount grows by what goes back.'),'Give it back'),
  'items-back':()=>fwin('undo','Items back — Bill #'+sel(D.closed)[0],'Corrections',sel(D.closed)[3].map(([q,n],j)=>`<div class="row">${n}<span class="sub" style="margin-inline-start:auto">of ${q}</span><span class="mseg"><span>−</span><span class="on">${j?0:1}</span><span>+</span></span></div>`).join('')+`<div class="row">Can be sold again<span class="sw on" style="margin-inline-start:auto"></span></div><div class="sub">Money given back by</div>`+seg(['Cash','Card','Transfer'],0,'x')+fi('Why','Wrong dish',1),'Take back'),
  'fix-pay':()=>fwin('wallet','Fix a payment — Bill #'+sel(D.closed)[0],'Corrections',fnote('Cash 50,000 IQD, saved at 13:58')+`<div class="sub">Paid by</div>`+seg(['Cash','Card','Transfer'],1,'x')+fpad('Amount',f(50000))+fi('Why','Paid by card, not cash',1)+fnote('The old row is cancelled and a right one saved; the drawer follows.'),'Fix it'),
+ 'order-cancel':()=>fwin('minus','Cancel order #'+sel(D.approved)[0],'Online orders',fi('Reason the customer sees','Sorry, we ran out of dough',1)+`<div class="row" style="border:0">The food was already made<span class="sw" style="margin-inline-start:auto"></span></div>`+fwarn('Any payment goes back first; the customer is told at once.'),'Cancel order',1),
  'printer-forget':()=>fwin('minus','Forget '+sel(D.printers)[0],'Printers',fwarn('It stops printing its sections. If the shop computer finds it again, it is listed with no sections.'),'Forget it',1),
  'staff-remove':()=>fwin('minus','Remove '+sel(D.staff)[0],'Staff',fwarn('They can no longer log in. What they did stays in the history.'),'Remove',1),
  cur:()=>fwin('wallet','New currency','Settings',fp(fi('Code','EUR',1),fi('Symbol','€',1))+fi('Decimals','2',1),'Add currency'),
@@ -280,6 +286,23 @@ const PAGES={
  // ===== designed 2026-11-27: the 12 pages (owner: "design the other 12 pages in the playground") =====
  online:{title:'Online orders',sub:'Orders from the app, waiting for you',help:{what:'Orders customers sent from the app. Approve them to put them on a bill.',steps:['Tap an order to see it.','Untick a dish you cannot make.','Approve: it goes to the kitchen.']},
   render(v){
+   // Waiting (the orders to answer) or Approved (takeaway and delivery orders on their way: each step tapped in turn)
+   const view=U.ov||0,vseg=`<div class="mseg">${['Waiting','Approved'].map((x,i)=>`<span class="${i===view?'on':''}" data-a="ov:${i}">${x}</span>`).join('')}</div>`;
+   if(view===1){
+    const STEP={preparing:['Preparing','b-o'],done:['Ready','b-g'],shipping:['On the way','b-p']};
+    const NEXT={preparing:'Ready',done:null,shipping:'Delivered'};
+    const cols=[['b','Bill'],['n','Customer'],['ty','Type'],['st','Step'],['tt','Total',1]];
+    const rows=D.approved.map(([b,n,ty,st,since,tt],i)=>({i,v:{b,n,ty,st,tt},c:{b:`<b style="font-weight:600">#${b}</b>`,n:`${n}<div class="sub">${since}</div>`,ty:ty==='delivery'?'Delivery':'Takeaway',
+      st:`<span class="badge ${STEP[st][1]}">${STEP[st][0]}</span>`,tt:f(tt)}}));
+    const [b,n,ty,st,since,tt,ph,ad]=sel(D.approved);
+    const next=st==='preparing'?'Ready':st==='done'?(ty==='delivery'?'On the way':'Picked up'):'Delivered';
+    return {tools:vseg,body:table('approved',cols,rows,v,{main:'n',sub:['ty','st'],end:'tt'}),
+     legend:`<span>${loaded(D.approved.length)} orders on their way</span>`,dtitle:'#'+b,
+     detail:`<div class="head"><div class="sub">${ty==='delivery'?'Delivery':'Takeaway'} · ${STEP[st][0]} · ${since}</div><b>${n}</b></div>
+      <div class="lines">${kv([['Bill','#'+b],ph?['Phone',ph]:null,ad?['Address',ad]:null,['Total',f(tt)]].filter(Boolean))}
+      <div class="sec">Steps</div>${['preparing','done',ty==='delivery'?'shipping':null].filter(Boolean).map(k=>`<div class="row">${{preparing:'Preparing',done:'Ready',shipping:'On the way'}[k]}<span class="sub" style="margin-inline-start:auto">${k===st?'now':(['preparing','done','shipping'].indexOf(k)<['preparing','done','shipping'].indexOf(st)?'✓':'')}</span></div>`).join('')}</div>
+      <div class="acts">${st==='shipping'?'':'<button class="btn btn-d" data-a="fw:order-cancel">Cancel order</button>'}<button class="btn btn-p" data-a="toast:${next}">${next}</button></div>`};
+   }
    const F=[null,'on_site','takeaway','delivery'],L=D.online.map((o,i)=>[o,i]).filter(([o])=>!filt('online')||o.type===F[filt('online')]);
    const c=k=>D.online.filter(o=>o.type===k).length;
    const row=([o,i])=>`<div class="row ${i===(U.sel.online??0)&&v!=='iphone'?'sel':''}" data-a="sel:${i}"><span class="qty">${ic(OT[o.type][1])}</span>
@@ -289,7 +312,7 @@ const PAGES={
    const lines=o?o.lines.map(([q,n,p,no],j)=>{const off=(o.off||[]).includes(j);return `<div class="row ${off?'faded':''}" data-a="ol:${j}"><span class="chk ${off?'':'on'}">${off?'':'✓'}</span><span class="qty">${q}</span>
      <div class="grow">${n}${no?`<div class="sub">${no}</div>`:''}</div><span class="amt">${f(q*p)}</span></div>`}).join(''):'';
    const n=o?o.lines.length-(o.off||[]).length:0;
-   return {tools:seg([`All ${D.online.length}`,`Table ${c('on_site')}`,`Takeaway ${c('takeaway')}`,`Delivery ${c('delivery')}`],filt('online'),'fl'),
+   return {tools:vseg+seg([`All ${D.online.length}`,`Table ${c('on_site')}`,`Takeaway ${c('takeaway')}`,`Delivery ${c('delivery')}`],filt('online'),'fl'),
     body:L.length?`<div style="padding:${v==='iphone'?0:'14px'}"><div class="inset">${L.map(row).join('')}</div></div>`:empty('bag','No orders waiting','New orders from the app appear here at once.'),
     legend:`<span>${D.online.length} waiting · an order not answered in 30 minutes expires</span>`,dtitle:o&&o.name,
     detail:o?`<div class="head"><div class="sub">${OT[o.type][0]} · ${o.min} min ago · ${30-o.min} min left</div><b>${o.name}</b></div>
@@ -324,7 +347,9 @@ const PAGES={
     top:`<div class="chips">${SECS.map((x,i)=>`<span class="chip ${i===filt('menu')?'on':''}" data-a="fl:${i}">${x}</span>`).join('')}</div>`,
     body:table('menu',cols,rows,v,{main:'n',sub:['sec','kind'],end:'p'}),legend:`<span>${loaded(L.length)} products</span>`,dtitle:r.n,
     detail:`<div class="head"><div class="sub">${r.sec} · ${r.prep?'made here':'bought'} · portion</div><b>${r.e} ${r.n}</b><div style="font:600 13px var(--f);margin-top:4px">${f(r.p)}</div></div>
-     <div class="lines"><div class="sec">Name in each language</div>${kv([['English',r.n],['العربية','—'],['ܣܘܪܝܝܐ','—'],['کوردی','—']])}
+     <div class="lines"><div class="sec">Photos</div>
+     <div class="photos">${(r.prep?[0,1]:[0]).map(k=>`<button class="ph" data-a="fw:photo">${r.e}${k===0?'<span class="ph-main">Main</span>':''}</button>`).join('')}<button class="ph ph-add" data-a="fw:photo-add">${ic('plus')}<span>Photo</span></button></div>
+     <div class="sec">Name in each language</div>${kv([['English',r.n],['العربية','—'],['ܣܘܪܝܝܐ','—'],['کوردی','—']])}
      <div class="sec">Money</div>${kv([['Price',f(r.p)],r.prep?['Kitchen cost',r.cost==null?'—':f(r.cost)]:['In stock',r.stock]])}
      <div class="row">On sale<span class="sw ${r.on?'on':''}" style="margin-inline-start:auto"></span></div></div>
      <div class="acts"><button class="btn btn-d" data-a="fw:remove-product">Remove</button><button class="btn btn-s" data-a="fw:price">Change price</button><button class="btn btn-p" data-a="fw:product-edit">Edit</button></div>`};
@@ -604,6 +629,7 @@ dev.addEventListener('click',e=>{
   case 'approve':{const o=D.online.splice(U.sel.online??0,1)[0];U.sel.online=0;U.pd=false;toast(`${o.name}'s order approved · sent to the kitchen`);break}
   case 'psec':{const p=sel(D.printers)[2],i=p.indexOf(n);i<0?p.push(n):p.splice(i,1);toast(`${SECS[n+1]}: ${i<0?'prints on':'no longer prints on'} ${sel(D.printers)[0]}`);break}
   case 'note-x':{const x=D.notes.splice(n,1);toast(`${x[0]} removed`);break}
+  case 'ov':U.ov=n;U.sel.online=0;U.sel.approved=0;U.pd=false;break;
   case 'perm':{const p=sel(D.staff)[3],i=p.indexOf(n);i<0?p.push(n):p.splice(i,1);toast(`${D.perms[n][1]}: ${i<0?'on':'off'} for ${sel(D.staff)[0]}`);break}
   case 'fw':U.modal=WINS[x]();break;
   case 'fok':{const m=U.modal;U.modal=null;if(m.title==='Reject the order'){D.online.splice(U.sel.online??0,1);U.sel.online=0;U.pd=false}toast(`${m.ok}: done (designed; it is saved when built)`);break}

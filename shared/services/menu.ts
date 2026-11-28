@@ -1,7 +1,8 @@
 // shared/services/menu.ts — what the Menu page needs from the database: the business's menu sections (sql/tables/menu.sql)
 // and its products with their price and, for a dish made in the kitchen, its cost (product, product_price, product_prep),
 // and the functions that change them (create_menu, update_menu, create_product, update_product, set_product_price,
-// set_product_prep_cost; every one needs the manage_menu permission). The page knows only this interface;
+// set_product_prep_cost, and a product's photos: add_product_image, mark_product_image_uploaded, delete_product_image;
+// every one needs the manage_menu permission). The page knows only this interface;
 // services.container.ts picks the real one (Supabase) or the pretend one (mock).
 import type { LocalText } from "./text.ts";
 
@@ -34,6 +35,10 @@ export type MenuQuery = { idMenu: number | null; search: string; sort: MenuSort;
 /** One page of the Menu table: up to 50 products (with their section's name), how many match, and whether costs show. */
 export type MenuPage = { rows: (MenuProduct & { section: LocalText })[]; total: number; costsSeen: boolean };
 
+/** A product's photo (product_img): a link that shows it for a while, and whether it is the one the menu shows first.
+ *  At most 3 per product (MAX_IMAGES). */
+export type MenuPhoto = { id: number; url: string; isMain: boolean };
+
 export interface MenuDb {
   /** The sections and products still in use (removed ones are left out), sections in the order they were made. The Bill
    *  reads it whole (its dish picker); the Menu page uses sections and list. */
@@ -59,6 +64,14 @@ export interface MenuDb {
   setPrice(id: number, price: number): Promise<void>;
   /** Only a product made in the kitchen. Errors: INVALID_VALUE, NEGATIVE_VALUE, NOT_FOUND. */
   setCost(id: number, cost: number): Promise<void>;
+  /** The product's uploaded photos, the main one first (a photo still uploading is left out: PHOTO PATH RULE). */
+  photos(idProduct: number): Promise<MenuPhoto[]>;
+  /** Adds a photo already made small and WebP (`toWebp`): add_product_image builds its path, the file is uploaded there,
+   *  then mark_product_image_uploaded. The first photo becomes the main one. A failed upload removes its row again, so it
+   *  never takes one of the 3 places. Errors: MAX_IMAGES, NOT_FOUND, NO_PERMISSION, UPLOAD_FAILED, TIMEOUT. */
+  addPhoto(idProduct: number, file: Blob): Promise<void>;
+  /** Removes a photo (delete_product_image), then its file. Errors: NOT_FOUND, NO_PERMISSION. */
+  removePhoto(id: number): Promise<void>;
 }
 
 /** The database needs the name in all four languages (CHECK menu/product name ?& en, ar, syr, ku); a language the

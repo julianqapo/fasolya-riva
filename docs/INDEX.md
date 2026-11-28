@@ -18,7 +18,7 @@ Built:
 - [Dashboard](staff/(restaurant)/dashboard/README.md) — today at a glance as cards (sales, floor, kitchen, online orders, stock, latest changes), each opening its page (the restaurant's home)
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) (Wants bill, Reserved, Move) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window
-- [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live (dev database)
+- [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live; follow approved ones to delivered or cancel them (dev database)
 - [Bookings](staff/(restaurant)/bookings/README.md) — a day's bookings as a sorted table beside the one picked; deposits, arrival, cancel (windows)
 - [Staff](staff/(shared)/staff/README.md) — the team beside the chosen person; Can log in and each permission a switch saved at once
 - [Settings](staff/(shared)/settings/README.md) — Currencies (a sorted table beside the one picked, rates), Business (where it is, the owner's POS login, closing it), Notes (saved order notes)
@@ -30,14 +30,12 @@ Built:
 - [Suppliers](staff/(shared)/suppliers/README.md) — suppliers in a table sorted by any column and loaded 50 at a time, their invoices (each in its window), stock received and money paid
 - [Customers](staff/(shared)/customers/README.md) — your customers in a table sorted by any column and loaded 50 at a time, what each owes per bill; add, edit, pay a debt, write off (windows)
 - [Corrections](staff/(shared)/corrections/README.md) — the closed bills as a sorted table beside the one picked; money back, items back, fix a payment (windows)
-- [Menu](staff/(shared)/menu/README.md) — sections as chips, every product in a table sorted by any column and loaded 50 at a time, prices, kitchen costs, on sale (photos and saved notes next)
+- [Menu](staff/(shared)/menu/README.md) — sections as chips, every product in a table sorted by any column and loaded 50 at a time, prices, kitchen costs, on sale, photos (up to 3)
 - [Design](staff/design/README.md) — every part the pages are built from, each in its own card (buttons, choices, chips, statuses, a field, a window, colours), as the studio draws it; a preview, not a restaurant page
   - [Motion](staff/design/motion/README.md) — every animation of the app in one place (rows, statuses, totals, messages, fields, loading, page changes); a preview too
 
 **Planned: the restaurant (owner's list, 2026-11-26; the restaurant is built first, CLAUDE.md Build order).**
 Each line becomes a link to its README when the page is built.
-- `(shared)/online-orders/` — built (above); still to add: delivery status after approval
-- `(shared)/menu/` — built (above); still to add: photos, saved notes (shortcuts)
 
 ## Customer app pages (`apps/customer/`)
 

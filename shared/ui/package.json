@@ -19,7 +19,8 @@
     "./monogram": "./monogram.ts",
     "./stored": "./stored.ts",
     "./reduce-motion": "./reduce-motion.tsx",
-    "./view-only": "./view-only.ts"
+    "./view-only": "./view-only.ts",
+    "./to-webp": "./to-webp.ts"
   },
   "peerDependencies": {
     "react": "^19.3.0",

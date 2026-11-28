@@ -66,3 +66,16 @@ test("prices and costs are 0 or more; only a kitchen dish has a cost; removed pr
   assert.ok(!(await d.load()).products.some((p) => p.id === 5));
   assert.equal(await code(d.updateProduct(5, tea)), "INVALID_VALUE");     // never brought back
 });
+
+test("a product has at most 3 photos, the first is the main one, and a removed one is gone (MAX_IMAGES)", async () => {
+  const d = db();
+  const file = new Blob([new Uint8Array(10)], { type: "image/webp" });
+  for (let i = 0; i < 3; i++) await d.addPhoto(3, file);
+  assert.equal(await code(d.addPhoto(3, file)), "MAX_IMAGES");
+  const list = await d.photos(3);
+  assert.deepEqual(list.map((p) => p.isMain), [true, false, false]);
+  await d.removePhoto(list[1].id);
+  assert.equal((await d.photos(3)).length, 2);
+  assert.equal(await code(d.removePhoto(list[1].id)), "NOT_FOUND");    // a second tap on Remove
+  assert.equal(await code(d.addPhoto(999, file)), "NOT_FOUND");        // a product that does not exist
+});

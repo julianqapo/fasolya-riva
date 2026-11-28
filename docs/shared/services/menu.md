@@ -14,6 +14,10 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
   The adds take a request key (REQUEST KEY RULE). No input is a business, a staff member or a total (MINIMUM INPUT RULE).
 - The database holds the NAME FILLED RULE (NAME_REQUIRED) and the SECTION EMPTY RULE (SECTION_NOT_EMPTY; a product
   into a removed section: NOT_FOUND), and so does the pretend menu.
+- `photos(id)`, `addPhoto(id, webp)`, `removePhoto(id)` — a product's photos (product_img, read by its staff policy;
+  links signed for an hour from the private 'products' bucket), adding one (add_product_image → upload → mark_product_image_uploaded,
+  the row taken away again if the upload fails) and removing one (delete_product_image, then the file). The photo is
+  made small first by `toWebp` (`shared/ui/to-webp.ts`).
 - `fullName()` — the four language keys the database needs (CHECK `name ?& en, ar, syr, ku`); an empty one is saved
   empty and shown as another filled language (`pickText`).
 - `supabase/menu.ts` — reads through the staff read policies (one business, from the login), writes only through the

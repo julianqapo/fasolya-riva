@@ -23,8 +23,19 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   counts and pages them (list_menu_products, TABLE READ RULE); the kitchen cost shows and sorts only for the owner,
   view_reports and manage_menu (COST READ RULE).
 - **The chosen product (the detail column, the first until one is tapped):** its section, kind and unit, its name and
-  price; its name in each of the four languages; its price and kitchen cost (made here) or what is in stock (bought);
+  price; its **photos** (below); its name in each of the four languages; its price and kitchen cost (made here) or what is in stock (bought);
   On sale (a switch: sold out for today in one tap); Remove, Change price and Edit (the product window).
+- **Photos (owner, 2026-11-27, as designed in the studio):** up to 3 square tiles, the main one marked "Main" (the one
+  customers see first; the first photo added is the main one), and **+ Photo** while there are fewer than 3. + Photo
+  opens a window: choose a photo from the device (or its camera); it is made at most 1280px and WebP before it is shown
+  and saved (IMAGE SYNC RULE; the bucket refuses anything else). Save photo: add_product_image builds its path, the file
+  is uploaded there, mark_product_image_uploaded checks it arrived (PHOTO PATH RULE). A failed upload takes its row away
+  again, so it never holds one of the 3 places. A tapped photo opens larger with **Remove photo** (red, cannot be
+  undone: delete_product_image, then its file). Why: a customer chooses a dish they can see. Example: a new dish with no
+  photo is passed over for the grill everyone knows.
+  Answers: MAX_IMAGES (another device added the third: the photos refresh), UPLOAD_FAILED, PHOTO_REQUIRED,
+  IMAGE_UNREADABLE (a file the browser cannot open, or no WebP), IMAGE_TOO_BIG, NOT_FOUND (removed on another device).
+  Not yet: choosing another photo as the main one (remove the main one and add it again); the customer app shows them.
 - **The product form:** name (own language first, the other three folded; at least one filled, held by the database too:
   NAME FILLED RULE), section, **Made here** (a dish: no stock,
   an optional cost to make one) or **From stock** (bought ready: counted by supplier bills), the unit it is sold by,
@@ -48,4 +59,4 @@ NOT_FOUND (removed on another device: the menu refreshes), NEGATIVE_VALUE, INVAL
 SUBSCRIPTION_EXPIRED, STAFF_INACTIVE, TIMEOUT, OFFLINE; anything else UNKNOWN.
 
 ## Not yet
-Product photos (`product_img`, add_product_image) and saved notes (`shortcut_order`) come next on this page.
+Making another photo the main one (needs its own function). Saved notes live on Settings (Notes).

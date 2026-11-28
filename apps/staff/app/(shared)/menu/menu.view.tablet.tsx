@@ -5,7 +5,7 @@ import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { menuHelp } from "./menu.help.ts";
-import { MenuList, ProductDetail, ProductWindow, RemoveModal, SectionChips, SectionModal, TopTools } from "./menu.sections.tsx";
+import { AddPhotoWindow, MenuList, PhotoWindow, ProductDetail, ProductWindow, RemoveModal, SectionChips, SectionModal, TopTools } from "./menu.sections.tsx";
 import type { ViewProps } from "./menu.view.shared.ts";
 import styles from "./menu.module.css";
 
@@ -23,6 +23,8 @@ export function MenuTablet({ t, language, rtl, s }: ViewProps) {
       <ProductWindow t={t} language={language} s={s} touch={true} />
       <SectionModal t={t} language={language} s={s} touch={true} />
       <RemoveModal t={t} s={s} touch={true} />
+      <AddPhotoWindow t={t} s={s} touch={true} />
+      <PhotoWindow t={t} s={s} touch={true} />
     </StaffShell>
   );
 }

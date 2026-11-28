@@ -139,7 +139,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - The error check (`error-messages.test.ts`, CLEAR ERRORS): every code the services and cloud functions can answer is
   handled by a page or has a shared message, and every code a page handles has its words in all four languages.
 - The help check (`help-check.ts`, `help-check.test.ts`): reads each page's view files with the TypeScript parser and
-  fails the commit when a button has no `data-help`, its id is not in the page's help, a help entry has no button
+  fails the commit when a button (or a file input, which opens the photo picker) has no `data-help`, its id is not in the page's help, a help entry has no button
   left, a page using `Panel` or `AppShell` does not list `panelHelp` / `sidebarHelp` (`help.ts`), or a help text is
   missing in a language.
 
@@ -152,3 +152,6 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - In the browser (the design page, below), 2026-11-26: desktop, tablet portrait and phone; Arabic right to left and
   English left to right; the three themes and Automatic; the modal's light opening from its button, a modal on top,
   Escape closing the top one first; the help modal and its sub-modals; the phone menu sheet; no console errors.
+- `to-webp.ts` (`toWebp`, `fitSize`): makes a photo the person picked at most 1280px on its long side and WebP,
+  lowering its quality until it is under 300 KB (IMAGE SYNC RULE), before it is uploaded. Used by the Menu page's photos.
+  Why: a 4 MB phone photo would be refused by the bucket (1 MB, WebP only) and load slowly on a customer's mobile data.
