@@ -11,7 +11,7 @@ import { useServices } from "@fasolya/services/services";
 import { DbError, errorCode } from "@fasolya/services/errors";
 import { useStored } from "@fasolya/ui/stored";
 import { useSession } from "../session.tsx";
-import { restaurant } from "../../business-types/restaurant.ts";
+import { TYPE } from "../../business-types/current.ts";
 import { nextPage } from "./login.next.ts";
 import { CURRENCIES, slugOk, suggestSlug } from "./login.business.ts";
 
@@ -45,7 +45,7 @@ export function useLogin() {
   const [error, setError] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const sending = useRef(false);   // one tap = one request, even before the button shows it is busy
-  const go = useCallback(() => router.replace(nextPage(window.location.search, restaurant.home)), [router]);
+  const go = useCallback(() => router.replace(nextPage(window.location.search, TYPE.home)), [router]);
 
   // already signed in on this device: straight on
   useEffect(() => { if (ready && session) go(); }, [ready, session, go]);

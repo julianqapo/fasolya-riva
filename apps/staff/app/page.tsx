@@ -4,10 +4,10 @@
 // type's product page and sign-up here instead (CLAUDE.md section 1), when they are built.
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { restaurant } from "../business-types/restaurant.ts";
+import { TYPE } from "../business-types/current.ts";
 
 export default function Home() {
   const router = useRouter();
-  useEffect(() => { router.replace(restaurant.home); }, [router]);
+  useEffect(() => { router.replace(TYPE.home); }, [router]);
   return null;
 }

@@ -31,7 +31,8 @@ function useOnline() {
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
   const check = useCallback(async () => {
-    try { const r = await fetch("/manifest.webmanifest", { cache: "no-store" }); setOnline(r.ok); } catch { setOnline(false); }
+    // any answer from this address means the connection is back (an address may have no page at "/", the answer still came)
+    try { await fetch("/", { method: "HEAD", cache: "no-store" }); setOnline(true); } catch { setOnline(false); }
   }, []);
   return { online, check };
 }

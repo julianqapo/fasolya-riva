@@ -29,9 +29,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   their icons on iPhone, iPad, Mac Safari and Firefox on Android; "open in Chrome, Edge or Safari" with Copy link
   elsewhere, and inside WhatsApp or Instagram "open in your phone's browser") and the banner, a slim line under the top
   bar with Not now and Install. Why a line and not a floating card: the card covered the Floor's Open bill button. The
-  app's icon is a stand-in "F" until the owner's logo is in `shared/ui/brand/` (pending-issues.md).
+  app's icon is a stand-in "F" until the owner's logo is in `shared/ui/brand/` (pending-issues.md). The install files of each business type are in `apps/staff/public/types/<type>/`, chosen by
+  the address (docs/staff/business-types/restaurant.md).
 - `AppStatus` — `OfflineScreen`: a card over the whole screen while the device has no network (the page stays under
-  it, so nothing typed is lost; it leaves by itself, Try again asks the address); `NewVersionNotice`: a slim line under
+  it, so nothing typed is lost; it leaves by itself; Try again counts any answer from the address as back online); `NewVersionNotice`: a slim line under
   the top bar when `/version.json` names another version than the running build's (`NEXT_PUBLIC_APP_VERSION`), checked
   when the app opens, every 30 minutes and when it comes back to the front; it never refreshes by itself.
 - `Icon` — Lucide icons at a 1.8px stroke; decorative unless given a label.

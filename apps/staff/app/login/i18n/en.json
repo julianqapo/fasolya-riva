@@ -1,7 +1,7 @@
 {
   "title": "Log in",
-  "brand.title": "Fasolya Restaurant",
-  "brand.line": "Orders, tables and the kitchen, in one app.",
+  "brand.title.restaurant": "Fasolya Restaurant",
+  "brand.line.restaurant": "Orders, tables and the kitchen, in one app.",
   "email": "Email",
   "log_in": "Log in",
   "error.LOGIN_BLOCKED": "Too many tries. Wait a few minutes, then try again.",

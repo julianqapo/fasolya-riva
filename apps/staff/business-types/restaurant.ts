@@ -9,7 +9,7 @@ import { BarChart3, Boxes, CalendarDays, ChefHat, Gauge, History, Printer, Recei
 export type TypePage = { href: string; label: string; icon: LucideIcon; group: "service" | "business" };
 
 export const restaurant = {
-  appName: "Fasolya Restaurant",   // the installed app's name, as in its manifest (public/manifest.webmanifest)
+  appName: "Fasolya Restaurant",   // the installed app's name, as in its manifest (public/types/restaurant/manifest.webmanifest)
   home: "/dashboard/",   // owner, 2026-11-27: the Dashboard opens after login; waiters reach the Floor in one tap
   pages: [
     { href: "/dashboard/", label: "nav.dashboard", icon: Gauge, group: "service" },

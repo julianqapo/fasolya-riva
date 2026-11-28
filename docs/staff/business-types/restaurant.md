@@ -7,3 +7,19 @@ page and its menu of pages. A page joins the menu here when it is built; the pla
 - Menu: Dashboard, Floor, Kitchen, Online orders, Bookings, Menu, Customers, Corrections, Suppliers, Inventory, Expenses, Staff, Reports, Change history, Printers, Settings (more join as they are built). The Bill opens from the Floor.
 - `business-types/nav.ts` builds the side menu from it for every page, marking the open one. While the design is
   reviewed, the Design and Motion previews are added at the end (a `shortcut:` comment; removed before launch).
+- Installed app: named "Fasolya Restaurant" (`appName`), the same name as its manifest. Its manifest and icons are in
+  `apps/staff/public/types/restaurant/`; the page always asks for `/manifest.webmanifest`, `/apple-touch-icon.png` and
+  `/icon.svg`, and the address gives the type's own files (`apps/staff/vercel.json`: `<type>.fasolya.com` →
+  `public/types/<type>/`; `next.config.ts` does the same for `<type>.localhost:3100` while developing). The login
+  door `business.fasolya.com` has no folder, so nothing installs there. The login's title and line are the type words
+  `brand.title.restaurant` and `brand.line.restaurant`.
+
+## One name for each type
+The type's name is the one key everywhere: `business_type.name`, the route group `app/(restaurant)/`, this file, its
+themes `themes/restaurant/`, its install files `public/types/restaurant/` and its address `restaurant.fasolya.com`.
+`business-types/index.ts` lists the types; `business-types/current.ts` reads the type from the address the app was
+opened on (an address that names none, such as the shop's `<slug>.local.fasolya.com`, uses the first type until a
+second type is built). The first frame's theme is chosen the same way (`app/layout.tsx`). `business-types/types.test.ts`
+fails when a type misses one of these, or when another file names a type's install files or app name. Why: the
+restaurant's name and icon were once written into the app's head, and a hotel would have installed as "Fasolya
+Restaurant".

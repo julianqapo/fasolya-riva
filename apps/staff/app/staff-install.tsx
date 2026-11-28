@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import { InstallProvider } from "@fasolya/ui/install-state";
 import { useT } from "@fasolya/ui/language";
-import { restaurant } from "../business-types/restaurant.ts";
+import { TYPE } from "../business-types/current.ts";
 import { useSession } from "./session.tsx";
 
 export function StaffInstall({ children }: { children: ReactNode }) {
@@ -13,5 +13,5 @@ export function StaffInstall({ children }: { children: ReactNode }) {
   const t = useT();
   const note = session?.business.syncType === "hybrid"
     ? t("install.local").replace("{address}", `${session.business.slug}.local.fasolya.com`) : undefined;
-  return <InstallProvider appName={restaurant.appName} note={note}>{children}</InstallProvider>;
+  return <InstallProvider appName={TYPE.appName} note={note}>{children}</InstallProvider>;
 }
