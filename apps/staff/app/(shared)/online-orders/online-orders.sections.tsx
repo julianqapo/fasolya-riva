@@ -72,7 +72,7 @@ export function OrderList({ t, language, s, rtl, chosen }: Omit<P, "touch"> & { 
               aria-pressed={chosen === null ? undefined : chosen === o.orderGroup} onClick={() => s.pick(o.orderGroup)}>
               <span className={styles.typeIcon}><Icon icon={iconOf(o)} size={18} label={kindOf(t, o)} /></span>
               <span className={styles.rowText}><span className={styles.name}>{isolate(nameOf(t, o.customerName))}</span>
-                <span className={styles.subCell}>{o.gift && <>{t("gift.row", { name: nameOf(t, o.gift.from) })} · </>}{isolate(where(t, language, o))} · {t("ago", { n: formatNumber(s.minutesWaiting(o), language) })}</span></span>
+                <span className={styles.subCell}>{o.gift && <>{t("gift.row", { name: nameOf(t, o.gift.from) })} · </>}{isolate(where(t, language, o))} · <span className={styles.nowrap}>{t("ago", { n: formatNumber(s.minutesWaiting(o), language) })}</span></span></span>
               <Left t={t} language={language} s={s} o={o} />
               <span className={`numeric ${styles.amount}`}>{m(s.totalOf(o))}</span>
               {chosen === null && <span className={styles.chev}><Icon icon={Next} size={16} /></span>}
@@ -110,7 +110,7 @@ export function OrderDetail({ t, language, s, touch, o, back }: P & { o: Waiting
       <div className={styles.lines}>
         {(o.table || o.idBill) && <div className={styles.row}>{t(o.gift ? "gift.to" : o.table ? "where.table" : "approved.col.bill")}
           <span>{isolate(spot(t, language, o.table, o.idBill)!)}</span></div>}
-        {o.gift && <div className={styles.row}>{t("gift.from")}<span>{isolate(`${nameOf(t, o.gift.from)} · ${spot(t, language, o.gift.fromTable, o.gift.fromBill)}`)}</span></div>}
+        {o.gift && <div className={styles.row}>{t("gift.from")}<span>{isolate([nameOf(t, o.gift.from), spot(t, language, o.gift.fromTable, o.gift.fromBill)].filter(Boolean).join(" · "))}</span></div>}
         {o.gift && <div className={styles.row}>{t("gift.paid_by")}<span>{isolate(t("gift.paid", { name: nameOf(t, o.gift.from) }))}</span></div>}
         {o.phone && <div className={styles.row}>{t("where.phone")}
           <a className={styles.call} href={`tel:${o.phone.replace(/\s/g, "")}`} data-help="call" aria-label={t("call", { phone: o.phone })} dir="ltr">{o.phone}</a></div>}

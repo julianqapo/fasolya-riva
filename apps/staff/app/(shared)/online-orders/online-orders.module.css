@@ -29,6 +29,8 @@
 .rowText { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
 .name { font-weight: 600; }
 .subCell { font-size: 12px; color: var(--text-secondary); }
+/* "5 min ago" stays on one line when a long row (a gift) wraps: never "5" on one line and "min" on the next */
+.nowrap { white-space: nowrap; }
 .amount { flex: none; font-weight: 600; white-space: nowrap; }
 .chev { display: grid; color: var(--text-muted); }
 /* the minutes left of the 30: orange, raspberry in the last 10 */
