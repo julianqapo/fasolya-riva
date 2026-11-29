@@ -9,7 +9,7 @@ import { toDbError } from "./errors.ts";
 
 export function supabasePush(client: SupabaseClient, app: "staff" | "customer", publicKey: string | undefined): PushService {
   const supported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!publicKey;
-  const standalone = () => window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+  const standalone = () => window.matchMedia?.("(display-mode: standalone), (display-mode: fullscreen)").matches || (navigator as { standalone?: boolean }).standalone === true;
   // the app's service worker is registered when the app starts (providers.tsx); a page waits for it at most 10 seconds
   const registration = () => withTimeout(navigator.serviceWorker.ready);
   const current = async () => (await registration()).pushManager.getSubscription();

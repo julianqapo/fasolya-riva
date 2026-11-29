@@ -1123,7 +1123,7 @@ checked by hand, every time.
       "Not now" hides the banner for 30 days on that device (`localStorage`); the menu item
       stays. Why: a banner before the user has seen anything is closed without reading.
   - Never shown when the app is already installed (opened as the installed app: display mode
-    `standalone`, or `navigator.standalone` on iPhone/iPad), and the banner hides itself right
+    `standalone` or `fullscreen`, or `navigator.standalone` on iPhone/iPad), and the banner hides itself right
     after the install finishes (`appinstalled` event).
   - How it decides what to show: first by what the browser can do, then by which browser it is.
     Why: the browser's name text (user agent) can be wrong; the install event is exact.
