@@ -2,7 +2,7 @@
 // they follow them to any device. Their picture (Fasolya's illustration, their own photo made small WebP first, or none:
 // CUSTOMER PHOTO RULE), name and nickname (update_my_profile), theme (light, dark, automatic) and language, the phones
 // and addresses a delivery uses (the city from the city list: CITY LIST RULE), the debts a place asks them to confirm
-// (DEBT CONFIRMATION RULE), the people they blocked, deleting the account (CUSTOMER ACCOUNT DELETION RULE), Log out.
+// (DEBT CONFIRMATION RULE), chat on or off (CUSTOMER CHAT RULE point 0) and the people they blocked, deleting the account (CUSTOMER ACCOUNT DELETION RULE), Log out.
 // Each change is saved at once. Data only through useCustomerServices().
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -111,6 +111,11 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     removeAddress: (id: number) => run(async () => { await account.removeAddress(id); setAddresses(await account.addresses()); }),
     answerDebt: (d: Debt, confirm: boolean) => run(async () => { await account.answerDebt(d, confirm); setDebts(await account.debts()); },
       confirm ? "debt_confirmed" : "debt_denied"),
+    setChat: (on: boolean) => run(async () => {
+      if (!me) return;
+      await account.setChat(on);
+      setProfile({ ...me, enableChat: on });
+    }, on ? "chat_turned_on" : "chat_turned_off"),
     unblock: (id: number) => run(async () => { await account.unblock(id); setBlocks(await account.blocks()); }, "unblocked"),
     deleteAccount: () => run(async () => { await account.deleteAccount(); router.replace("/login"); }),
     logOut: async () => { await signOut(); router.replace("/login"); },

@@ -54,6 +54,7 @@ export function mockCustomerServices(): CustomerServices & { sentTo: string[]; s
       async removeContact() {}, async addresses() { return []; }, async cities() { return []; },
       async addAddress(idCity, street) { if (!street.trim()) throw new DbError("INVALID_VALUE"); }, async removeAddress() {},
       async debts() { return []; }, async answerDebt() {}, async blocks() { return []; }, async unblock() {},
+      async setChat(on) { if (session?.profile) session = { ...session, profile: { ...session.profile, enableChat: on } }; },
       async setPhoto(choice, file) {
         if (choice === "own" && !file) throw new DbError("INVALID_VALUE");
         if (!session?.profile) throw new DbError("NO_PERMISSION");
@@ -87,7 +88,7 @@ export function mockCustomerServices(): CustomerServices & { sentTo: string[]; s
         if (!session) throw new DbError("NO_PERMISSION");
         if (nickname.trim().length > 30) throw new DbError("INVALID_VALUE");
         const p: Profile = { id: "00000000-0000-4000-8000-000000000001", name: name.trim(), email: session.email,
-          nickname: nickname.trim() || null, themeId: null, colorMode: "system", photoChoice: "default", photoPath: null };
+          nickname: nickname.trim() || null, themeId: null, colorMode: "system", photoChoice: "default", photoPath: null, enableChat: true };
         session = { ...session, profile: p };
         tell();
         return p;

@@ -35,7 +35,7 @@ export function profileFrom(row: Record<string, unknown> | null): Profile | null
   const photo = row.photo_choice === "own" || row.photo_choice === "none" ? row.photo_choice : "default";
   return { id: String(row.id), name: String(row.name ?? ""), email: String(row.email ?? ""),
     nickname: (row.nickname as string | null) ?? null, themeId: (row.theme_id as string | null) ?? null, colorMode: mode,
-    photoChoice: photo, photoPath: (row.photo_path as string | null) ?? null };
+    photoChoice: photo, photoPath: (row.photo_path as string | null) ?? null, enableChat: row.enable_chat !== false };
 }
 
 export function supabaseCustomerServices(url: string, publishableKey: string): CustomerServices {
@@ -173,6 +173,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string): C
     async answerDebt(d, confirm) { await api("answer_debt", { p_id_business: d.idBusiness, p_id_debt_confirmation: d.id, p_confirm: confirm }); },
     async blocks() { return ((await call<{ id: number; nickname: string }[]>("list_my_blocks")) ?? []).map((b) => ({ id: Number(b.id), nickname: b.nickname })); },
     async unblock(id) { await api("unblock_customer", { p_id_customer_block: id }); },
+    async setChat(on) { await api("set_enable_chat", { p_on: on }); },
     async setPhoto(choice, file) {
       let path: string | null = null;
       if (choice === "own") {

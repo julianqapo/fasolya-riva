@@ -153,5 +153,6 @@
   "help.invite.step.1": "ܒܨܐ ܠܗ، ܐܘ ܡܫܕܪ ܐܢܬ ܐܣܘܪܐ.",
   "help.copy-invite.summary": "ܢܣܟ ܐܣܘܪܐ ܕܦܬܘܪܟ ܠܡܫܕܪܘ.",
   "help.copy-invite.step.1": "ܣܝܡ ܠܗ ܒܐܓܪܬܐ ܠܚܒܪܟ.",
-  "gifts_at": "ܡܘܗܒ̈ܬܐ ܒ{name}"
+  "gifts_at": "ܡܘܗܒ̈ܬܐ ܒ{name}",
+  "error.CHAT_OFF": "ܡܡܠܠܐ ܕܝܠܟ ܡܛܦܝܐ. ܦܬܘܚ ܠܗ ܒܚܘܫܒܢܐ، ܒܡܡܠܠ̈ܐ."
 }

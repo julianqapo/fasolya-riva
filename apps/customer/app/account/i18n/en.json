@@ -128,5 +128,12 @@
   "nickname_is": "Nickname: {n}",
   "no_nickname": "No nickname: you are not listed at tables",
   "help.edit-name.summary": "Opens your name and nickname to change them.",
-  "help.edit-name.step.1": "Your nickname shows to people at your table; empty hides you."
+  "help.edit-name.step.1": "Your nickname shows to people at your table; empty hides you.",
+  "chat_on": "Open to chat",
+  "chat_on.hint_on": "People at the restaurant see you and can ask to chat.",
+  "chat_on.hint_off": "Off: nobody sees you or can ask you.",
+  "chat_turned_on": "Chat is on",
+  "chat_turned_off": "Chat is off",
+  "help.chat-switch.summary": "Turns chat on or off for you, at every restaurant.",
+  "help.chat-switch.step.1": "Off: you leave the people list, and requests waiting for you are declined."
 }

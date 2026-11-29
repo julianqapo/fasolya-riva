@@ -93,6 +93,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('get_my_seat', '', NULL),   -- 0147
   ('list_my_chats', 'p_id_business:row', NULL),   -- 0149
   ('set_my_photo', 'p_choice:choice p_path:text', NULL),   -- 0148
+  ('set_enable_chat', 'p_on:choice', NULL),   -- 0153
   ('list_my_visits', 'p_offset:count', NULL),   -- 0147
   ('list_people_here', 'p_id_business:row', NULL),
   ('mark_booking_arrived', 'p_id_booking:row p_id_place:row', NULL),

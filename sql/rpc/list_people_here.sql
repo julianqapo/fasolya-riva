@@ -2,7 +2,8 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   For chat (CUSTOMER CHAT RULE): the other seated customers here who have a nickname: nickname, table number and join
---            number only, never an id, name, phone or email; nobody blocked either way.
+--            number only, never an id, name, phone or email; nobody blocked either way; nobody who turned chat off
+--            (customer.enable_chat, 0153). The caller sees the list even with their own chat off (the page says it is off).
 -- INPUTS:    the business
 -- OUTPUT:    [{id_join_table, nickname, table_number}]
 -- TABLES:    join_table, customer, customer_block, reservation, place (read)
@@ -34,6 +35,7 @@ BEGIN
     FROM public.join_table j
     JOIN public.reservation r ON r.id_business = j.id_business AND r.id = j.id_reservation AND NOT r.is_discharged
     JOIN public.customer c ON c.id = j.id_customer AND NOT c.is_deleted AND c.nickname IS NOT NULL
+                           AND c.enable_chat   -- 0153: chat turned off = not listed
     LEFT JOIN public.place pl ON pl.id_business = r.id_business AND pl.id = r.id_place
    WHERE j.id_business = p_id_business AND NOT j.is_discharged AND j.id_customer <> v_me
      AND NOT EXISTS (SELECT 1 FROM public.customer_block b WHERE (b.id_customer_blocker = v_me AND b.id_customer_blocked = j.id_customer)

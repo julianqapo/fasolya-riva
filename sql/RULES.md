@@ -2493,9 +2493,20 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
   them. (The developer's admin access to the cloud database can technically reach any table;
   the app never shows chats to anyone else.)
 
+  0. CHAT ON OR OFF (owner, 2026-11-28; 0153) — customer.enable_chat, on for every account, changed only by the customer
+     with set_enable_chat (Account → Chats). Off: they are left out of every people list (point 1), nobody can ask them
+     (request_chat answers CHAT_UNAVAILABLE, the same words as a block, so the asker cannot tell which), they cannot ask
+     anyone (CHAT_OFF), and every request still waiting for their answer is declined at once, as if they had tapped
+     Decline (so that person cannot ask again this visit, point 2). Chats already accepted stay: they can still talk or
+     block. On again: they are listed again. Their nickname and gift wishes are not touched. A reopened account starts
+     on (register_customer). set_enable_chat locks the customer's row, the same row request_chat locks first, so a
+     request and the switch at the same second never pass each other.
+       Why: a customer who wants a quiet evening must not be bothered, and must not have to drop their nickname for it,
+       which gift wishes need. Example: Lana turns chat off on Friday; at table 4 nobody sees her in the list, and Omar's
+       request sent a second before is declined.
   1. WHO CAN BE ASKED — list_people_here(p_id_business): for a caller with an open join here,
      returns the nickname, the table number and the join number (join_table.id of their open
-     join) of the other customers here who have a nickname. Never their customer id, name,
+     join) of the other customers here who have a nickname and chat on (point 0). Never their customer id, name,
      phone or email. A customer without a nickname is not listed.
      Customers blocked by the caller, or who blocked the caller, are not listed.
      PERSON PICK RULE (closed decision): a customer is picked by their join number, never by
@@ -2867,7 +2878,8 @@ ERROR LAYERS RULE (closed decision):
   SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
   and a chat request need a nickname), WISH_EXISTS (one open wish at a time), WISH_MONTH_USED (a gift already received here
   this month), WISH_TAKEN (someone else gifted it first, or it is no longer open), WISH_ALREADY_GIFTED
-  (cancelling a wish someone gifted), CHAT_UNAVAILABLE (a block either way), CHAT_EXISTS (already asked this
+  (cancelling a wish someone gifted), CHAT_UNAVAILABLE (a block either way, or the other person turned chat off), CHAT_OFF (the asker turned chat
+  off, 0153), CHAT_EXISTS (already asked this
   visit), ORDER_ACTIVE (delete_customer_account with an unfinished order), HYBRID_READ_ONLY (a write on the cloud copy of a hybrid business, SYNC LOCK GUARD),
   ORDER_TYPE_NOT_ALLOWED (open_bill: staff open on-site or takeaway bills; delivery bills
   come only from approved app orders), INVALID_VALUE (an input out of range or a choice that does not

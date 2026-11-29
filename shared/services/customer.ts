@@ -16,6 +16,8 @@ export type Profile = {
   /** Their picture (CUSTOMER PHOTO RULE): Fasolya's illustration, their own photo (photoPath), or their initials. */
   photoChoice: "default" | "own" | "none";
   photoPath: string | null;
+  /** Open to chat (CUSTOMER CHAT RULE point 0): off = in nobody's people list, nobody can ask them, they cannot ask. */
+  enableChat: boolean;
 };
 
 /** Who is signed in on this device: their email, and their account once they made it (null = signed in, but the name
@@ -139,6 +141,8 @@ export interface AccountService {
   answerDebt(d: Debt, confirm: boolean): Promise<void>;
   blocks(): Promise<{ id: number; nickname: string }[]>;
   unblock(id: number): Promise<void>;
+  /** Chat on or off (set_enable_chat); off also declines the requests waiting for them. Errors: INVALID_VALUE, OFFLINE, TIMEOUT. */
+  setChat(on: boolean): Promise<void>;
   /** The picture: 'own' uploads the (already small WebP) file first. Errors: PHOTO_NOT_UPLOADED, INVALID_VALUE. */
   setPhoto(choice: Profile["photoChoice"], file?: Blob): Promise<{ photoChoice: Profile["photoChoice"]; photoPath: string | null }>;
   /** A short-lived link to the customer's own photo (the bucket is private). */

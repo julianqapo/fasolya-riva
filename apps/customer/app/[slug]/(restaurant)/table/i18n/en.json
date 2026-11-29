@@ -153,5 +153,6 @@
   "help.invite.step.1": "They scan it, or you send the link.",
   "help.copy-invite.summary": "Copies your table's join link to send.",
   "help.copy-invite.step.1": "Paste it in a message to your friend.",
-  "gifts_at": "Gifts at {name}"
+  "gifts_at": "Gifts at {name}",
+  "error.CHAT_OFF": "Your chat is off. Turn it on in Account, under Chats."
 }

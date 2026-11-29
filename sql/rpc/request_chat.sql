@@ -9,12 +9,14 @@
 -- LOCKS:     both customer rows FOR UPDATE, smaller id first (the same as block_customer), BEFORE either seat is read
 --            (0109): leave_table and join_reservation hold the leaver's row, a bill close holds this business lock, so a
 --            person leaving at the same second is seen as gone (NOT_FOUND), never asked; the one-chat-per-pair UNIQUE rule
--- CHECKS:    a restaurant (CHAT_UNAVAILABLE); the asker has a nickname (NICKNAME_REQUIRED, 0151); seated here (NOT_SEATED); the person is here, open, with a nickname (NOT_FOUND); no block either way (CHAT_UNAVAILABLE);
+-- CHECKS:    a restaurant (CHAT_UNAVAILABLE); the asker has a nickname (NICKNAME_REQUIRED, 0151) and chat on (CHAT_OFF, 0153);
+--            seated here (NOT_SEATED); the person is here, open, with a nickname (NOT_FOUND); no block either way, and their
+--            chat on (CHAT_UNAVAILABLE, 0153: the same words as a block, so the asker cannot tell which);
 --            no chat between them here yet, declined included (CHAT_EXISTS)
 -- CALLED BY: the customer app
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
--- ERRORS:    NO_PERMISSION, NICKNAME_REQUIRED, NOT_SEATED, NOT_FOUND, CHAT_UNAVAILABLE, CHAT_EXISTS
+-- ERRORS:    NO_PERMISSION, NICKNAME_REQUIRED, CHAT_OFF, NOT_SEATED, NOT_FOUND, CHAT_UNAVAILABLE, CHAT_EXISTS
 
 CREATE FUNCTION public.request_chat(p_id_business bigint, p_id_join_table bigint)
 RETURNS jsonb
@@ -38,6 +40,9 @@ BEGIN
   -- request from someone without one would wait unseen forever, and CHAT_EXISTS would stop them asking again
   PERFORM 1 FROM public.customer WHERE id = v_me AND NOT is_deleted AND nickname IS NOT NULL;
   IF NOT FOUND THEN PERFORM public.fn_raise('NICKNAME_REQUIRED', 'choose a nickname first', 'customer', NULL); END IF;
+  -- 0153: an asker with chat off is in nobody's list, so they may not ask either (read after the lock: set_enable_chat holds it)
+  PERFORM 1 FROM public.customer WHERE id = v_me AND enable_chat;
+  IF NOT FOUND THEN PERFORM public.fn_raise('CHAT_OFF', 'turn chat on in Account first', 'customer', NULL); END IF;
   SELECT j.id, j.id_reservation INTO v_join, v_bill FROM public.join_table j
     JOIN public.reservation r ON r.id_business = j.id_business AND r.id = j.id_reservation AND NOT r.is_discharged
    WHERE j.id_business = p_id_business AND j.id_customer = v_me AND NOT j.is_discharged;
@@ -48,8 +53,10 @@ BEGIN
     JOIN public.customer c ON c.id = j.id_customer AND NOT c.is_deleted AND c.nickname IS NOT NULL
    WHERE j.id_business = p_id_business AND j.id = p_id_join_table AND NOT j.is_discharged AND j.id_customer <> v_me;
   IF v_other IS NULL THEN PERFORM public.fn_raise('NOT_FOUND', 'this person is not here', 'join_table', p_id_join_table); END IF;
+  -- a block either way, or chat turned off (0153): the same answer, so the asker never learns which
   IF EXISTS (SELECT 1 FROM public.customer_block b WHERE (b.id_customer_blocker = v_me AND b.id_customer_blocked = v_other)
-                                                  OR (b.id_customer_blocker = v_other AND b.id_customer_blocked = v_me)) THEN
+                                                  OR (b.id_customer_blocker = v_other AND b.id_customer_blocked = v_me))
+     OR NOT EXISTS (SELECT 1 FROM public.customer WHERE id = v_other AND enable_chat) THEN
     PERFORM public.fn_raise('CHAT_UNAVAILABLE', 'this person isn''t available for chat', 'join_table', p_id_join_table);
   END IF;
   IF EXISTS (SELECT 1 FROM public.customer_chat WHERE id_business = p_id_business

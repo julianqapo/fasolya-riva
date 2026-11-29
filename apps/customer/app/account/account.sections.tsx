@@ -1,14 +1,15 @@
 // apps/customer/app/account/account.sections.tsx — Account's parts, as the Fresh layout draws them: the profile card
 // (picture, name, email), Choices (theme, language, install), For orders (phones, addresses, debts to confirm, blocked
-// people), Your data (delete my account, log out), and the window each row opens (the shared Modal). Props in, callbacks
+// people and chat on or off), Your data (delete my account, log out), and the window each row opens (the shared Modal). Props in, callbacks
 // out; no data access.
 import { useRef } from "react";
-import { ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera, Ban } from "lucide-react";
+import { ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { Modal } from "@fasolya/ui/components/Modal";
+import { Switch } from "@fasolya/ui/components/Switch";
 import { LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { Avatar } from "../avatar.tsx";
 import { money, word } from "../format.ts";
@@ -167,7 +168,15 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         {err}
       </Modal>
 
-      <Modal open={s.win === "blocks"} onClose={s.close} title={t("blocked")} icon={Ban} context={t("title")} closeLabel={close}>
+      <Modal open={s.win === "blocks"} onClose={s.close} title={t("chats")} icon={MessageCircle} context={t("title")} closeLabel={close}>
+        {me && <div className={ui.inset}>
+          <div className={ui.row}>
+            <div className={ui.grow}>{t("chat_on")}<div className={ui.sub}>{t(me.enableChat ? "chat_on.hint_on" : "chat_on.hint_off")}</div></div>
+            <Switch data-help="chat-switch" on={me.enableChat} label={t("chat_on")} hideLabel disabled={s.busy} touch
+              onChange={(on) => void s.setChat(on)} />
+          </div>
+        </div>}
+        <h2 className={ui.area}>{t("blocked")}</h2>
         {s.blocks.length ? <div className={ui.inset}>
           {s.blocks.map((b) => (
             <div key={b.id} className={ui.row}><span className={ui.grow}>{b.nickname}</span>

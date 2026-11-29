@@ -321,6 +321,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [update_product](rpc/update_product.sql) — changes a product: its section, name, whether it is sold now, or removes it (soft delete)
 - [set_product_description](rpc/set_product_description.sql) — the owner writes a dish's short line for the customer app's menu, per language ('manage_menu')
 - [set_my_photo](rpc/set_my_photo.sql) — the customer's picture: Fasolya's illustration, their own photo, or none (0148)
+- [set_enable_chat](rpc/set_enable_chat.sql) — the customer turns chat on or off; off also declines the requests waiting for them (0153)
 - [set_product_price](rpc/set_product_price.sql) — sets a product's current price in the base currency (0 = free)
 - [set_product_prep_cost](rpc/set_product_prep_cost.sql) — sets the cost of one unit of a product made in the kitchen (base currency), used as the line cost
 - [create_menu](rpc/create_menu.sql) — [K] adds a menu section that prints its own tickets (kitchen, bar)
@@ -390,7 +391,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [create_gift_wish](rpc/create_gift_wish.sql) — (cloud) a seated customer wishes for one item others here can gift (GIFT WISH RULE, restaurants only): one open wish at a time, and not when a gift was already received here this month (business time zone)
 - [list_gift_wishes](rpc/list_gift_wishes.sql) — (cloud) the open wishes in the restaurant a seated customer may gift: only the wish, the wisher's nickname, the item and the table number, never anyone's id (customers stay anonymous)
 - [gift_wish](rpc/gift_wish.sql) — (cloud) a seated customer at another table gifts a wish: the item will be billed to their bill once staff approve it
-- [list_people_here](rpc/list_people_here.sql) — (cloud) for chat (CUSTOMER CHAT RULE): the other seated customers here who have a nickname: nickname, table number and join number only, never an id, name, phone or email; nobody blocked either way
+- [list_people_here](rpc/list_people_here.sql) — (cloud) for chat (CUSTOMER CHAT RULE): the other seated customers here who have a nickname and chat on (0153): nickname, table number and join number only, never an id, name, phone or email; nobody blocked either way
 - [request_chat](rpc/request_chat.sql) — (cloud) asks a person picked by their join number for a one-to-one chat (CUSTOMER CHAT RULE)
 - [answer_chat](rpc/answer_chat.sql) — (cloud) the person asked accepts or declines a chat
 - [send_chat_message](rpc/send_chat_message.sql) — (cloud) sends a text message in an accepted chat, only while both people are still seated here
@@ -714,4 +715,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0150_push_outbox](migrations/0150_push_outbox.sql) — cloud: the push queue (push_outbox), its event triggers, push_batch / push_done for the sender, the paid-time reminders and wake_push_sender every 10 seconds; pg_net turned on
 - [0151_chat_asker_nickname](migrations/0151_chat_asker_nickname.sql) — cloud: request_chat refuses an asker with no nickname (NICKNAME_REQUIRED), whose request the other person could never see
 - [0152_wisher_sees_gift](migrations/0152_wisher_sees_gift.sql) — cloud: list_my_orders tells the wisher their wish was gifted, and from which table
+- [0153_customer_chat_switch](migrations/0153_customer_chat_switch.sql) — cloud: customer.enable_chat and set_enable_chat; people list and chat requests leave out who turned chat off
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

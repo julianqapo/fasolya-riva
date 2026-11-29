@@ -7,6 +7,7 @@
 -- -color_mode
 -- -photo_choice
 -- -photo_path
+-- -enable_chat
 -- -is_deleted
 -- -deleted_at
 -- -created_at
@@ -50,6 +51,11 @@
 --   -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'. 'system' =
 --                "Automatic", following the device; 'light' / 'dark' = the chosen theme's scheme.)
 --     Why on the account: the choice follows the customer to any phone (same rule as Staff).
+--   -enable_chat (boolean, NOT NULL, default true; 0153. Open to chat (CUSTOMER CHAT RULE point 0): off, the customer is
+--      left out of every people list, nobody can ask them to chat, they cannot ask anyone, and the requests waiting for
+--      them are declined when they turn it off. Chats already accepted stay. Every account starts on, as before 0153.
+--      Why (owner, 2026-11-28): a customer who wants a quiet evening must not be bothered, without having to drop their
+--      nickname, which gift wishes need. Example: Lana turns chat off on Friday; at table 4 nobody sees her in the list.)
 --   -is_deleted (boolean, default false. soft-delete: preserves order history, business_customer rows)
 --   -deleted_at (timestamp, nullable. filled when is_deleted → true)
 --   -created_at (timestamptz, NOT NULL, default now(). When the account was made.)
@@ -60,7 +66,8 @@
 --   -photo_path (text, NULL unless 'own'. Where their photo is: '<their id>/<random id>.webp' in the private bucket
 --      'customer-photos', which only they can read or write (its storage policies). set_my_photo checks the file is there.)
 -- TRIGGERS:      none
--- FUNCTIONS:     rpc/register_customer.sql, rpc/update_my_profile.sql, rpc/set_my_photo.sql, rpc/delete_customer_account.sql,
+-- FUNCTIONS:     rpc/register_customer.sql, rpc/update_my_profile.sql, rpc/set_my_photo.sql, rpc/set_enable_chat.sql,
+--                rpc/list_people_here.sql (reads enable_chat), rpc/delete_customer_account.sql,
 --                rpc/request_chat.sql and rpc/block_customer.sql (lock two rows, smaller id first)
 -- RULES:
 --   CHECK a deleted account keeps no name, email or nickname.
@@ -86,6 +93,7 @@ CREATE TABLE public.customer (
   color_mode public.color_mode NOT NULL DEFAULT 'system',
   photo_choice text       NOT NULL DEFAULT 'default',
   photo_path text         NULL,
+  enable_chat boolean     NOT NULL DEFAULT true,   -- 0153: open to chat (CUSTOMER CHAT RULE point 0)
   is_deleted boolean      NOT NULL DEFAULT false,
   deleted_at timestamptz  NULL,
   created_at timestamptz  NOT NULL DEFAULT pg_catalog.now(),
