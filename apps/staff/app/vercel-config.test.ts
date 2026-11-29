@@ -2,6 +2,9 @@
 // Deploying on Vercel). Why: JSON has no comments, and the file's header note was once written as a "$comment" key;
 // Vercel refused every build of the staff app with "should NOT have additional property `$comment`". The file's
 // explanation lives in docs/staff/business-types/restaurant.md instead.
+// Also: every address the staff app is served on finds its type's manifest and icons. Why: the service worker saves
+// /manifest.webmanifest when it installs; one missing file fails the install, and the notifications switch then waits
+// for a service worker that never comes. Example: on restaurant.dev.fasolya.com the rule once matched nothing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,4 +16,22 @@ const ALLOWED = ["$schema", "buildCommand", "cleanUrls", "crons", "devCommand", 
 test("apps/staff/vercel.json has only keys Vercel accepts", () => {
   const config = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
   for (const key of Object.keys(config)) assert.ok(ALLOWED.includes(key), `vercel.json: Vercel refuses the key "${key}"`);
+});
+
+// the rule's host pattern, matched the way Vercel matches it (the whole address); its "type" group picks public/types/<type>/
+const rule = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")).rewrites
+  .find((r: { destination: string }) => r.destination === "/types/:type/:file");
+const typeFor = (host: string) => new RegExp(`^${rule.has[0].value}$`).exec(host)?.groups?.type ?? null;
+
+test("the type's manifest and icons are found on its address and on its dev address", () => {
+  assert.equal(typeFor("restaurant.fasolya.com"), "restaurant");
+  assert.equal(typeFor("restaurant.dev.fasolya.com"), "restaurant");
+  assert.equal(typeFor("hotel.dev.fasolya.com"), "hotel");
+});
+test("no other address is taken for a type", () => {
+  for (const host of ["fasolya-staff-abc.vercel.app", "fasolya.com", "riva.local.fasolya.com", "restaurant.fasolya.com.evil.com"])
+    assert.equal(typeFor(host), null, host);
+});
+test("the rule serves exactly the files the page and the service worker ask for", () => {
+  for (const f of ["manifest.webmanifest", "icon.svg", "apple-touch-icon.png"]) assert.ok(rule.source.includes(f), f);
 });

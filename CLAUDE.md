@@ -179,6 +179,7 @@ see everything that runs in one place; a change for the shop PC never hides amon
 |---|---|
 | `https://fasolya.com` | Product website only (`apps/website/`, not one of the two PWAs). It links to each business type's address; nobody signs up here. |
 | `https://<type>.fasolya.com` — `restaurant.`, `hotel.`, `clinic.`, `retailer.fasolya.com` | The staff app (`apps/staff/`), for owners and staff, one address per business type. Logged out: that type's product page and sign-up. Logged in: that type's app. |
+| `https://<type>.dev.fasolya.com` — e.g. `restaurant.dev.fasolya.com` | The staff app's development build (owner, 2026-11-29), on the development database only (DEVELOPMENT DATABASE RULE). Why: testing on the phone needs our own HTTPS address, and the real `<type>.fasolya.com` is only for builds the release workflow publishes. Its first part is the type, so it opens as that type's app with its own name and icons. |
 | `https://go.fasolya.com` | The customer app (`apps/customer/`), one app for every business: the customer's login page and the place to install it. Signed in: every business of every type, with search (name, type, city, near me) and pinned favourites first (sql/RULES.md: BUSINESS DIRECTORY RULE). |
 | `https://go.fasolya.com/<organization_slug>` | One business's own link, e.g. `go.fasolya.com/riva` (QR codes, shared links). Opens that business at once, even before signing in; an account is needed only to order. Extra details for the screen (e.g. which table) go in the query. |
 
@@ -439,7 +440,7 @@ owner row, and her sign-up fails.
 
   | Vercel project | Root Directory | Domains |
   |---|---|---|
-  | `fasolya-staff` | `apps/staff` | `restaurant.fasolya.com`, `hotel.fasolya.com`, `clinic.fasolya.com`, `retailer.fasolya.com` |
+  | `fasolya-staff` | `apps/staff` | `restaurant.fasolya.com`, `hotel.fasolya.com`, `clinic.fasolya.com`, `retailer.fasolya.com`; its preview builds on `<type>.dev.fasolya.com` |
   | `fasolya-customer` | `apps/customer` | `go.fasolya.com` |
   | `fasolya-website` | `apps/website` | `fasolya.com`, `www.fasolya.com` (replaces today's Firebase site at the DNS switch) |
 

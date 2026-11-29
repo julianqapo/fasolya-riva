@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg)",
-      "has": [{ "type": "host", "value": "(?<type>[a-z]+)\\.fasolya\\.com" }],
+      "has": [{ "type": "host", "value": "(?<type>[a-z]+)\\.(dev\\.)?fasolya\\.com" }],
       "destination": "/types/:type/:file"
     }
   ]
