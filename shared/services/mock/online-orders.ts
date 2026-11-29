@@ -11,7 +11,7 @@ const MIN = 60_000;
 
 export function mockOnlineOrders({ delayMs = 450, newOrderAfterMs = 25_000, now = Date.now }: Options = {}): OnlineOrdersDb {
   const at = (minutesAgo: number) => new Date(now() - minutesAgo * MIN);
-  const order = (o: Omit<WaitingOrder, "expiresAt">): WaitingOrder => ({ ...o, expiresAt: new Date(o.createdAt.getTime() + 30 * MIN) });
+  const order = (o: Omit<WaitingOrder, "expiresAt" | "gift">): WaitingOrder => ({ ...o, gift: null, expiresAt: new Date(o.createdAt.getTime() + 30 * MIN) });
   let orders: WaitingOrder[] = [
     order({ orderGroup: "a1", orderType: "delivery", customerName: "Sara Youssef", phone: "0750 123 4567",
       address: "Iraq, Erbil, Erbil (أربيل), 100m Street, building 4, floor 2", table: null, createdAt: at(12),
@@ -24,8 +24,14 @@ export function mockOnlineOrders({ delayMs = 450, newOrderAfterMs = 25_000, now 
     // the owner raised the kebab's price after Rami ordered: approval refuses (SHOWN PRICE RULE)
     order({ orderGroup: "c3", orderType: "on_site", customerName: "Rami Toma", phone: null, address: null, table: "7",
       createdAt: at(3), lines: [{ id: 31, product: { en: "Kebab", ar: "كباب" }, quantity: 3, priceShown: 14000, note: null }] }),
+    // Lana at table 4 gifts Mona's wish (table 2): billed to Lana's bill, and it never expires on the 30-minute clock
+    { orderGroup: "g4", orderType: "on_site", customerName: "Mona Aziz", phone: null, address: null, table: "2", createdAt: at(40),
+      expiresAt: null, gift: { from: "Lana Hadi", fromTable: "4" },
+      lines: [{ id: 41, product: { en: "Cheesecake", ar: "تشيز كيك" }, quantity: 1, priceShown: 6000, note: null }] },
   ];
   const changedPrice = new Set([31]);
+  // still waiting: a gift has no 30-minute clock (GIFT WISH RULE)
+  const live = (o: WaitingOrder) => !o.expiresAt || o.expiresAt.getTime() > now();
   const listeners = new Set<() => void>();
   const wait = <T,>(value: () => T) => new Promise<T>((resolve, reject) =>
     setTimeout(() => { try { resolve(value()); } catch (e) { reject(e); } }, delayMs));
@@ -70,12 +76,12 @@ export function mockOnlineOrders({ delayMs = 450, newOrderAfterMs = 25_000, now 
     }),
     listWaiting: () => wait(() => ({
       currency: { code: "IQD", decimals: 0 },
-      orders: orders.filter((o) => o.expiresAt.getTime() > now()).map((o) => ({ ...o, lines: [...o.lines] })),
+      orders: orders.filter(live).map((o) => ({ ...o, lines: [...o.lines] })),
     })),
 
     approve: (orderGroup: string, rejected: RejectedLine[]) => wait(() => {
       const o = orders.find((x) => x.orderGroup === orderGroup);
-      if (!o || o.expiresAt.getTime() <= now()) throw new DbError("ORDER_NOT_PENDING");
+      if (!o || !live(o)) throw new DbError("ORDER_NOT_PENDING");
       if (rejected.some((r) => !o.lines.some((l) => l.id === r.id))) throw new DbError("INVALID_VALUE");
       if (rejected.some((r) => !r.reason.trim())) throw new DbError("NOTE_REQUIRED");
       const approved = o.lines.filter((l) => !rejected.some((r) => r.id === l.id));

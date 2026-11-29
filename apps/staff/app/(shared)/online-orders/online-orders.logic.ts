@@ -64,16 +64,17 @@ export function useOnlineOrders(t: T) {
   // the minutes waiting and left move on by themselves; an order past its 30 minutes leaves the list
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 5_000); return () => clearInterval(h); }, []);
 
-  const orders = useMemo(() => (data?.orders ?? []).filter((o) => o.expiresAt.getTime() > now), [data, now]);
+  const orders = useMemo(() => (data?.orders ?? []).filter((o) => !o.expiresAt || o.expiresAt.getTime() > now), [data, now]);
   const selectedOrder = orders.find((o) => o.orderGroup === selected) ?? null;
   const shown = useMemo(() => orders.filter((o) => filter === "all" || o.orderType === filter), [orders, filter]);
   const counts = useMemo(() => ({ all: orders.length, on_site: orders.filter((o) => o.orderType === "on_site").length,
     takeaway: orders.filter((o) => o.orderType === "takeaway").length, delivery: orders.filter((o) => o.orderType === "delivery").length }), [orders]);
 
   const minutesWaiting = (o: WaitingOrder) => Math.max(0, Math.floor((now - o.createdAt.getTime()) / MINUTE));
-  const minutesLeft = (o: WaitingOrder) => Math.max(0, Math.ceil((o.expiresAt.getTime() - now) / MINUTE));
+  // null for a gift: it has no 30-minute clock (GIFT WISH RULE)
+  const minutesLeft = (o: WaitingOrder) => (o.expiresAt ? Math.max(0, Math.ceil((o.expiresAt.getTime() - now) / MINUTE)) : null);
   // how much of its 30 minutes the order has used, 0 to 1: the time ring around its icon in the list
-  const usedShare = (o: WaitingOrder) => Math.min(1, Math.max(0, (now - o.createdAt.getTime()) / (o.expiresAt.getTime() - o.createdAt.getTime())));
+  const usedShare = (o: WaitingOrder) => (o.expiresAt ? Math.min(1, Math.max(0, (now - o.createdAt.getTime()) / (o.expiresAt.getTime() - o.createdAt.getTime()))) : 0);
   const linesOf = (o: WaitingOrder) => unticked[o.orderGroup] ?? {};
   const isTicked = (o: WaitingOrder, id: number) => !(id in linesOf(o));
   const totalOf = (o: WaitingOrder) => o.lines.filter((l) => isTicked(o, l.id)).reduce((s, l) => s + l.priceShown * l.quantity, 0);
@@ -95,8 +96,10 @@ export function useOnlineOrders(t: T) {
     setProblem(null);
     try {
       const r = await withTimeout(db.onlineOrders.approve(o.orderGroup, rejected));
-      toast(t(r.idReservation === null ? "toast.rejected" : rejected.length ? "toast.approved_some" : "toast.approved",
-        { name: o.customerName }));
+      const name = o.customerName || t("approved.no_name");
+      // a gift goes on the giver's own bill, never a new one (GIFT WISH RULE): the message says whose
+      toast(o.gift && r.idReservation !== null ? t("toast.gift", { from: o.gift.from || t("approved.no_name"), to: name })
+        : t(r.idReservation === null ? "toast.rejected" : rejected.length ? "toast.approved_some" : "toast.approved", { name }));
       setData((d) => d && { ...d, orders: d.orders.filter((x) => x.orderGroup !== o.orderGroup) });
       setUnticked((u) => { const { [o.orderGroup]: _gone, ...rest } = u; return rest; });
       setSelected((s) => (s === o.orderGroup ? null : s));

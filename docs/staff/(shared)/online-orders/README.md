@@ -16,18 +16,27 @@ even when the shop is offline; nothing touches money or stock until someone insi
 - **The top bar:** at its end, beside the `?`, as designed: Waiting / Approved, then (Waiting only) All, Table,
   Takeaway and Delivery, each with how many wait.
 - **The list:** every waiting order, oldest first, in one rounded white list on the grey page: how it reaches the
-  customer (an icon), the name, where it goes (the table, else the address) and how long ago, the minutes left of its 30
+  customer (an icon), the customer's nickname ("App customer" when they have none: staff never read names, CUSTOMER
+  NAME READ RULE), where it goes (the table, else the address) and how long ago, the minutes left of its 30
   (orange, raspberry in the last 10, so the one about to expire stands out), and the total. At 30 minutes the cloud
   expires it and it leaves the list by itself (WAITING ORDER TIMEOUT RULE). A new order slides in, glows, and a message
   says "A new order arrived" (Realtime). Under the list: "3 waiting · an order not answered in 30 minutes expires".
 - **The chosen order (the detail column, the oldest until one is tapped):** how it comes, how long ago and the minutes
-  left, the customer's name; the table, the phone (a tap calls) and the address; "Dishes · untick what you cannot
+  left, the customer's nickname; the table, the phone (a tap calls) and the address; "Dishes · untick what you cannot
   make": each dish with its tick, its quantity, its name and note, and its price at what the customer was shown (SHOWN
   PRICE RULE); the total of the ticked dishes; Reject (red words) and Approve, which says "Approve 2 of 3" when some are
   unticked. Buttons as wide as their words at the end of the column.
 - **Leave an item out:** tap it; it is crossed out and asks "Why not?" (the customer sees it). Approving with
   a left-out item but no reason is stopped before sending (NOTE_REQUIRED). Leaving every item out turns Approve into
   "Reject the order".
+- **Gifts (GIFT WISH RULE, owner 2026-11-29):** a customer's wish shows here once another customer gifted it, as its
+  own row: a gift icon, the wisher's name, "Gift from Lana · Table 2" and how long ago, with no countdown (a gift waits
+  until a bill closes, never 30 minutes). Its detail says For (the wisher's table), From (the giver and their table) and
+  Paid by (the giver, on their own bill). Approve puts it on the giver's bill and the kitchen ticket says which table it
+  goes to; Reject ends the wish with its reason, nobody pays, and the wisher may wish again (it does not count toward
+  their month). It counts under Table.
+  Why: before this, gifts never reached staff at all; a customer could gift a dish that nobody made, and it expired
+  when a bill closed. Example: Julian gifts Yahoo's Cola can; it now waits here like any order.
 - **Approve:** one tap, spinner, and the order leaves the list with "Sara's order is on a new bill".
 - **Reject:** asks for the reason in a window: four common ones with one tap, or typed; Reject stays off until a reason
   is there. It cannot be undone; the help warns.
@@ -83,5 +92,3 @@ open order's panel), `online-orders.sections.tsx` (list, order, actions, reject 
   `set_order_status` and `cancel_online_order`. In hybrid mode the shop PC approves (`approve_online_order`); this page
   on the cloud address is then view only (CLAUDE.md section 2), which comes with the adapter.
 
-## Not on this page yet
-- Gift wishes: they have their own flow (GIFT WISH RULE) and screen.

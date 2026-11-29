@@ -31,7 +31,8 @@ test("an order older than 30 minutes is no longer waiting", async () => {
   let t = Date.now();
   const d = mockOnlineOrders({ delayMs: 0, now: () => t });
   t += 31 * 60_000;
-  assert.equal((await d.listWaiting()).orders.length, 0);
+  // only the gift is left: it waits until a bill closes, not 30 minutes (GIFT WISH RULE)
+  assert.deepEqual((await d.listWaiting()).orders.map((o) => o.orderGroup), ["g4"]);
   assert.equal(await code(d.approve("b2", [])), "ORDER_NOT_PENDING");
 });
 test("a new order arrives and the page is told", async () => {

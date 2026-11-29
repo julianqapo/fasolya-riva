@@ -79,3 +79,28 @@ for (const file of files) {
     }
   });
 }
+
+// CUSTOMER NAME READ RULE (0054): logins may read only some customer columns (never the name or email); any other one
+// fails on the real database with "permission denied for table customer", and the whole screen with it. Example: the App
+// orders page read customer.name, so every tablet showed "Something went wrong" as soon as one order waited. The allowed
+// list is read from the latest migration that grants it, so a column added there is allowed here at once.
+const grant = globSync("sql/migrations/*.sql").sort().map((f) => readFileSync(f, "utf8")
+  .match(/GRANT SELECT \(([^)]*)\) ON public\.customer TO authenticated/)).filter(Boolean).pop();
+const CUSTOMER_READ = new Set(grant![1].split(",").map((x) => x.trim()));
+test("the customer columns logins may read are found", () => {
+  assert.ok(CUSTOMER_READ.has("nickname") && !CUSTOMER_READ.has("name") && !CUSTOMER_READ.has("email"));
+});
+for (const file of files) {
+  const src = readFileSync(file, "utf8");
+  test(`${file}: reads only the customer columns logins may read (CUSTOMER NAME READ RULE)`, () => {
+    for (const m of src.matchAll(/\.from\("(\w+)"\)\s*\.select\(\s*((?:"[^"]*"\s*\+?\s*)+)/g)) {
+      const list = [...m[2].matchAll(/"([^"]*)"/g)].map((x) => x[1]).join("");
+      // the top level when customer is the table read, and every embed of it (alias:customer!fk(...))
+      const parts = [m[1] === "customer" ? list.replace(/\([^()]*\)/g, "") : "",
+        ...[...list.matchAll(/(?<![\w])customer(?:![\w]+)?\(([^()]*)\)/g)].map((x) => x[1])];
+      for (const part of parts)
+        for (const c of part.split(",").map((x) => x.trim()).filter((x) => x && !x.includes(":")))
+          assert.ok(CUSTOMER_READ.has(c), `${file}: reads customer.${c}, which logins may not read (0054)`);
+    }
+  });
+}

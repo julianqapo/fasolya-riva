@@ -10,13 +10,13 @@ What it is for: what the Online orders page needs from the database, and nothing
   ORDER_NOT_PENDING, PRICE_CHANGED, NOTE_REQUIRED, NO_PERMISSION, SUBSCRIPTION_EXPIRED, PRODUCT_UNAVAILABLE,
   INSUFFICIENT_STOCK, and TIMEOUT from the app.
 - `approved(query)` — `list_app_orders`: the approved takeaway and delivery orders not finished yet (preparing, done,
-  shipping), sorted by bill, type, step or total, 50 at a time with the total count; the customers' names from
+  shipping), sorted by bill, type, step or total, 50 at a time with the total count; the customers' nicknames (never names: CUSTOMER NAME READ RULE) from
   `customer`. `nextStep(order)` says which step comes next.
 - `setStep(id, step)` — `set_order_status`. `cancelOrder(id, reason, wasted)` — `cancel_online_order`. Errors as codes:
   STATUS_ALREADY_CHANGED, STATUS_NOT_ALLOWED, REFUND_FIRST, NOTE_REQUIRED, NOT_FOUND, and TIMEOUT from the app.
 - `watch(onChange)` — tells the page when an order arrives, is cancelled or expires (Supabase Realtime on the cloud).
 - The Supabase one (`supabase/online-orders.ts`): reads the waiting lines with their product names and the bill's table
-  (RLS: online_orders or the owner, gift wishes excluded), the customers' names (customer_staff_read), and the base
+  (RLS: online_orders or the owner; a gift wish only once someone gifted it, as a gift with its giver and no 30-minute clock), the customers' nicknames, never names (CUSTOMER NAME READ RULE, 0054; customer_staff_read), and the base
   currency; groups the lines by order; approves through `approve_online_order_cloud`; hears changes through
   Realtime (the table is in the supabase_realtime publication). LOGIN_AGAIN or STAFF_INACTIVE signs the device out.
 - Implementations: the pretend one (`mock/online-orders.ts`: three orders, one with a changed price, a fourth that

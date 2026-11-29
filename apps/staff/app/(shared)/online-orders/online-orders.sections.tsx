@@ -3,9 +3,10 @@
 // bar; the waiting orders as one rounded list on the page's grey (how it comes, who, where, how long ago, the minutes left
 // of its 30 and its total); the legend under them; and the chosen order in the detail column: where it goes and the phone,
 // its dishes to tick or untick (an unticked one asks why), the total, Reject and Approve. Rejecting the whole order opens
-// a window (RejectModal). Props in, callbacks out; no data access.
+// a window (RejectModal). A gift (GIFT WISH RULE) shows as its own row: a gift icon, "Gift from Lana", no countdown,
+// and in its detail who gave it and that it goes on their bill. Props in, callbacks out; no data access.
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Inbox, ShoppingBag, Truck, TriangleAlert, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Gift, Inbox, ShoppingBag, Truck, TriangleAlert, UtensilsCrossed } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -25,9 +26,14 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 type P = { t: T; language: Language; s: OnlineOrdersState; touch: boolean };
 const TYPE_ICON: Record<OrderType, typeof Truck> = { delivery: Truck, takeaway: ShoppingBag, on_site: UtensilsCrossed };
 export const typeIcon = (type: OrderType) => TYPE_ICON[type];
+/** The order's icon and its name for a screen reader: a gift has its own. */
+const iconOf = (o: WaitingOrder) => (o.gift ? Gift : TYPE_ICON[o.orderType]);
+const kindOf = (t: T, o: WaitingOrder) => t(o.gift ? "type.gift" : `type.${o.orderType}`);
 
 const money = (s: OnlineOrdersState, language: Language) => (n: number) => formatMoney(n, s.currency.code, s.currency.decimals, language);
 /** Where the order goes, in one short line: its table, else its address, else how it comes. */
+/** The customer's nickname, or "App customer" when they have none (staff never read names: CUSTOMER NAME READ RULE). */
+const nameOf = (t: T, n: string) => n || t("approved.no_name");
 const where = (t: T, o: WaitingOrder) => (o.table ? t("table", { place: t("place"), n: o.table }) : o.address ?? t(`type.${o.orderType}`));
 
 /** All, at a table, takeaway and delivery, each with how many wait (at the end of the top bar, as designed). */
@@ -40,6 +46,7 @@ export function FilterStrip({ t, language, s }: Pick<P, "t" | "language" | "s">)
 /** The minutes left of the order's 30: orange, raspberry in its last 10 so the one about to expire stands out. */
 function Left({ t, language, s, o }: Pick<P, "t" | "language" | "s"> & { o: WaitingOrder }) {
   const left = s.minutesLeft(o);
+  if (left === null) return null;   // a gift has no 30-minute clock
   return <span className={`${styles.badge} ${left <= 10 ? styles.badgeLate : ""}`}>{t("left", { n: formatNumber(left, language) })}</span>;
 }
 
@@ -60,9 +67,9 @@ export function OrderList({ t, language, s, rtl, chosen }: Omit<P, "touch"> & { 
           <ListRow key={o.orderGroup} fresh={s.fresh.has(o.orderGroup)} index={i}>
             <button type="button" className={`${styles.insetRow} ${chosen === o.orderGroup ? styles.sel : ""}`} data-help="pick"
               aria-pressed={chosen === null ? undefined : chosen === o.orderGroup} onClick={() => s.pick(o.orderGroup)}>
-              <span className={styles.typeIcon}><Icon icon={TYPE_ICON[o.orderType]} size={18} label={t(`type.${o.orderType}`)} /></span>
-              <span className={styles.rowText}><span className={styles.name}>{isolate(o.customerName)}</span>
-                <span className={styles.subCell}>{isolate(where(t, o))} · {t("ago", { n: formatNumber(s.minutesWaiting(o), language) })}</span></span>
+              <span className={styles.typeIcon}><Icon icon={iconOf(o)} size={18} label={kindOf(t, o)} /></span>
+              <span className={styles.rowText}><span className={styles.name}>{isolate(nameOf(t, o.customerName))}</span>
+                <span className={styles.subCell}>{o.gift && <>{t("gift.row", { name: nameOf(t, o.gift.from) })} · </>}{isolate(where(t, o))} · {t("ago", { n: formatNumber(s.minutesWaiting(o), language) })}</span></span>
               <Left t={t} language={language} s={s} o={o} />
               <span className={`numeric ${styles.amount}`}>{m(s.totalOf(o))}</span>
               {chosen === null && <span className={styles.chev}><Icon icon={Next} size={16} /></span>}
@@ -93,11 +100,15 @@ export function OrderDetail({ t, language, s, touch, o, back }: P & { o: Waiting
       <div className={styles.head}>
         {back && <button type="button" className={styles.back} data-help="back" onClick={() => s.pick(null)}>
           <Icon icon={back.rtl ? ArrowRight : ArrowLeft} size={16} />{t("title")}</button>}
-        <span className={styles.headSub}>{t(`type.${o.orderType}`)} · {t("ago", { n: formatNumber(s.minutesWaiting(o), language) })} · {t("left", { n: formatNumber(s.minutesLeft(o), language) })}</span>
-        <b className={styles.headTitle}>{isolate(o.customerName)}</b>
+        <span className={styles.headSub}>{kindOf(t, o)} · {t("ago", { n: formatNumber(s.minutesWaiting(o), language) })}
+          {s.minutesLeft(o) !== null && <> · {t("left", { n: formatNumber(s.minutesLeft(o)!, language) })}</>}</span>
+        <b className={styles.headTitle}>{isolate(nameOf(t, o.customerName))}</b>
       </div>
       <div className={styles.lines}>
-        {o.table && <div className={styles.row}>{t("where.table")}<span>{isolate(t("table", { place: t("place"), n: o.table }))}</span></div>}
+        {o.table && <div className={styles.row}>{t(o.gift ? "gift.to" : "where.table")}<span>{isolate(t("table", { place: t("place"), n: o.table }))}</span></div>}
+        {o.gift && <div className={styles.row}>{t("gift.from")}<span>{isolate(o.gift.fromTable
+          ? `${nameOf(t, o.gift.from)} · ${t("table", { place: t("place"), n: o.gift.fromTable })}` : nameOf(t, o.gift.from))}</span></div>}
+        {o.gift && <div className={styles.row}>{t("gift.paid_by")}<span>{isolate(t("gift.paid", { name: nameOf(t, o.gift.from) }))}</span></div>}
         {o.phone && <div className={styles.row}>{t("where.phone")}
           <a className={styles.call} href={`tel:${o.phone.replace(/\s/g, "")}`} data-help="call" aria-label={t("call", { phone: o.phone })} dir="ltr">{o.phone}</a></div>}
         {o.address && <div className={styles.row}>{t("where.address")}<span className={styles.address}>{isolate(o.address)}</span></div>}
@@ -145,7 +156,7 @@ const QUICK = ["quick.closed", "quick.busy", "quick.out", "quick.far"];
 export function RejectModal({ t, s, touch }: Omit<P, "language">) {
   const o = s.orders.find((x) => x.orderGroup === s.rejecting?.group);
   return (
-    <Modal open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: o?.customerName ?? "" })}
+    <Modal open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: nameOf(t, o?.customerName ?? "") })}
       icon={TriangleAlert} tone="danger" context={t("title")} closeLabel={t("close")} origin={s.rejecting?.from}
       footer={<>
         <Button touch={touch} onClick={s.closeReject} data-help="reject-cancel">{t("cancel")}</Button>

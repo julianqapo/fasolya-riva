@@ -11,7 +11,8 @@ import type { LocalText } from "./text.ts";
  *  the product's name in the business's languages. */
 export type WaitingLine = { id: number; product: LocalText; quantity: number; priceShown: number; note: string | null };
 
-/** One checkout, waiting for staff (one order_group). Phone and address only for a delivery; table only at a table. */
+/** One checkout, waiting for staff (one order_group). Phone and address only for a delivery; table only at a table.
+ *  A gift (GIFT WISH RULE) is the wish of the customer at `table`, gifted by `gift.from`: it is billed to the giver's bill. */
 export type WaitingOrder = {
   orderGroup: string;
   orderType: OrderType;
@@ -20,7 +21,9 @@ export type WaitingOrder = {
   address: string | null;
   table: string | null;
   createdAt: Date;
-  expiresAt: Date;            // 30 minutes after it was sent, then the cloud expires it (WAITING ORDER TIMEOUT RULE)
+  expiresAt: Date | null;     // 30 minutes after it was sent, then the cloud expires it (WAITING ORDER TIMEOUT RULE);
+                              // null for a gift, which waits until a bill closes (GIFT WISH RULE)
+  gift: { from: string; fromTable: string | null } | null;   // who gave it and their table; null for a normal order
   lines: WaitingLine[];
 };
 

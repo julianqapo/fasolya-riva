@@ -16,6 +16,7 @@ type Row = {
   note: string | null; delivery_phone: string | null; delivery_address: string | null; created_at: string;
   id_customer: string | null; product: { name: LocalText } | null;
   bill: { place: { number: number | string } | null } | null;
+  is_gift_wish: boolean; id_customer_gifter: string | null; gifter_bill: { place: { number: number | string } | null } | null;
 };
 
 export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code: string) => void): OnlineOrdersDb {
@@ -31,22 +32,26 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
       const [rows, currency] = await Promise.all([
         client.from("reservation_order_pending")
           .select("id, order_group, order_type, quantity, price_shown, note, delivery_phone, delivery_address, created_at, id_customer," +
-            " product:product!reservation_order_pending_product_fkey(name)," +
-            " bill:reservation!reservation_order_pending_bill_fkey(place(number))")
-          .eq("status", "pending").eq("is_gift_wish", false).order("created_at").order("id"),
+            " is_gift_wish, id_customer_gifter, product:product!reservation_order_pending_product_fkey(name)," +
+            " bill:reservation!reservation_order_pending_bill_fkey(place(number))," +
+            " gifter_bill:reservation!reservation_order_pending_gifter_bill_fkey(place(number))")
+          // a wish waits for staff only once someone gifted it (GIFT WISH RULE, step 4); before that it is not an order
+          .eq("status", "pending").or("is_gift_wish.eq.false,id_customer_gifter.not.is.null").order("created_at").order("id"),
         client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle(),
       ]);
       if (rows.error) throw fail(rows.error);
       if (currency.error) throw fail(currency.error);
       const data = rows.data as unknown as Row[];
 
-      // the customers' names: staff may read the customers with an order waiting at their business (customer_staff_read)
-      const ids = [...new Set(data.map((r) => r.id_customer).filter((x): x is string => !!x))];
+      // the customers' nicknames, never their names (CUSTOMER NAME READ RULE: staff may read only id, nickname, …; 0054),
+      // for the customers with an order waiting at their business (customer_staff_read). No nickname: the page says "App customer"
+      // (a gift's giver too: they sit here, customer_staff_read's join rule)
+      const ids = [...new Set(data.flatMap((r) => [r.id_customer, r.id_customer_gifter]).filter((x): x is string => !!x))];
       const names = new Map<string, string>();
       if (ids.length) {
-        const c = await client.from("customer").select("id, name").in("id", ids);
+        const c = await client.from("customer").select("id, nickname").in("id", ids);
         if (c.error) throw fail(c.error);
-        for (const x of c.data) names.set(x.id, x.name ?? "");
+        for (const x of c.data) names.set(x.id, x.nickname ?? "");
       }
 
       const orders = new Map<string, WaitingOrder>();
@@ -56,7 +61,9 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
           const createdAt = new Date(r.created_at);
           o = { orderGroup: r.order_group, orderType: r.order_type, customerName: names.get(r.id_customer ?? "") ?? "",
             phone: r.delivery_phone, address: r.delivery_address, table: r.bill?.place ? String(r.bill.place.number) : null,
-            createdAt, expiresAt: new Date(createdAt.getTime() + EXPIRES_AFTER_MS), lines: [] };
+            createdAt, expiresAt: r.is_gift_wish ? null : new Date(createdAt.getTime() + EXPIRES_AFTER_MS),
+            gift: r.is_gift_wish ? { from: names.get(r.id_customer_gifter ?? "") ?? "",
+              fromTable: r.gifter_bill?.place ? String(r.gifter_bill.place.number) : null } : null, lines: [] };
           orders.set(r.order_group, o);
         }
         o.lines.push({ id: r.id, product: r.product?.name ?? {}, quantity: Number(r.quantity), priceShown: Number(r.price_shown), note: r.note });
@@ -79,13 +86,13 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
       if (r.error) throw fail(r.error);
       const d = r.data as { rows: { id: number; id_reservation: number; order_type: "takeaway" | "delivery"; status: "preparing" | "done" | "shipping"; since: string;
         id_customer: string | null; delivery_phone: string | null; delivery_address: string | null; final_total: number | string; paid: number | string }[]; total: number };
-      // the customers' names, as for the waiting orders (customer_staff_read: they ordered at this business)
+      // the customers' nicknames, as for the waiting orders (CUSTOMER NAME READ RULE; customer_staff_read)
       const ids = [...new Set(d.rows.map((x) => x.id_customer).filter((x): x is string => !!x))];
       const names = new Map<string, string>();
       if (ids.length) {
-        const c = await client.from("customer").select("id, name").in("id", ids);
+        const c = await client.from("customer").select("id, nickname").in("id", ids);
         if (c.error) throw fail(c.error);
-        for (const x of c.data) names.set(x.id, x.name ?? "");
+        for (const x of c.data) names.set(x.id, x.nickname ?? "");
       }
       return { total: d.total, rows: d.rows.map((x) => ({ id: x.id, idBill: x.id_reservation, orderType: x.order_type, step: x.status, since: new Date(x.since),
         customer: (x.id_customer && names.get(x.id_customer)) || null, phone: x.delivery_phone, address: x.delivery_address,
