@@ -62,11 +62,15 @@ export function messageFor(event: Event, audience: Audience, d: Data, l: Languag
   }
 }
 
-/** The push service's answer for a device: gone (forget it), done, or try later. */
-export function outcome(status: number): "gone" | "sent" | "later" {
+/** The push service's answer for a device: gone (forget it), sent, try later, or refused. Refused (400, 401, 403,
+ *  413…) will not get better by trying again, so it is not retried; but it is never counted as sent: the sender logs it
+ *  for the developer (PUSH_REFUSED). Example: a phone that turned push on with an old VAPID key is refused (403) on
+ *  every notification; counted as sent, it was lost with no trace. A 403 never forgets the device: Apple also answers
+ *  403 when our own key is wrong, and forgetting then would turn push off on every phone at once. */
+export function outcome(status: number): "gone" | "sent" | "later" | "refused" {
   if (status === 404 || status === 410) return "gone";
   if (status >= 200 && status < 300) return "sent";
-  return status === 429 || status >= 500 ? "later" : "sent";   // any other refusal will not get better by trying again
+  return status === 429 || status >= 500 ? "later" : "refused";
 }
 
 /** The sender's key, compared in constant time (only wake_push_sender knows it). */

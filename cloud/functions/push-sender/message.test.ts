@@ -33,7 +33,8 @@ test("the push service's answers: gone is forgotten, busy is tried again", () =>
   assert.equal(outcome(404), "gone");
   assert.equal(outcome(429), "later");
   assert.equal(outcome(503), "later");
-  assert.equal(outcome(400), "sent");   // a refusal that will not pass: not tried forever
+  // a refusal that will not pass: not tried again, and never counted as sent (it is logged as PUSH_REFUSED)
+  for (const s of [400, 401, 403, 413]) assert.equal(outcome(s), "refused");
 });
 
 test("only the right key wakes the sender", () => {

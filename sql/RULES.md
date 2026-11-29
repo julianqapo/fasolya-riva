@@ -2422,7 +2422,11 @@ cloud, in both modes, through one queue.
   5. One cloud Edge Function (cloud/functions/push-sender) sends the waiting rows. push_batch takes up to 100 and marks
      them claimed in the same statement (FOR UPDATE SKIP LOCKED), so two runs never take the same one (a run that died is
      taken over after 2 minutes); push_done marks each one sent with a compare-and-set (UPDATE … WHERE sent_at IS NULL)
-     and forgets the devices the push service answered "gone" for. A row older than a day is not sent any more. Rows
+     and forgets the devices the push service answered "gone" for. A device the push service refused (400, 401, 403,
+     413: a wrong key, a bad request) is not tried again but never counted as sent: the sender writes PUSH_REFUSED to
+     system_error_log (the HTTP codes and the event, never the device address), and keeps the device. Why: a refusal
+     counted as sent was lost with no trace; example: a phone that turned push on with an old VAPID key got nothing,
+     and nobody could tell. A row older than a day is not sent any more. Rows
      sent more than 7 days ago are hard-deleted by the hourly job (SOFT-DELETE RULE). Neither function is granted to any
      login; the sender uses the cloud's own database connection.
   6. Who gets it: the customer's own devices; or the owner's; or, for staff events, the owner's and the active staff's
@@ -2859,7 +2863,7 @@ ERROR LAYERS RULE (closed decision):
   RULE), SYNC_NOT_HYBRID (apply_sync_batch or set_pending_order_status for a business that is not hybrid), SYNC_RESTORE_TOO_OLD
   (requeue_after_cloud_restore: the cloud is back before rows the cleanup already deleted, SYNC POSITION RULE), SYNC_RESENT
   (system_error_log: rows sent again after a cloud restore, SYNC POSITION RULE), SYNC_ROW_FAILED
-  (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE),
+  (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE), PUSH_REFUSED (system_error_log: the push service refused a notification for good, PUSH RULE point 5),
   SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
   and a chat request need a nickname), WISH_EXISTS (one open wish at a time), WISH_MONTH_USED (a gift already received here
   this month), WISH_TAKEN (someone else gifted it first, or it is no longer open), WISH_ALREADY_GIFTED

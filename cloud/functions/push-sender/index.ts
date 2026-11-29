@@ -28,14 +28,26 @@ Deno.serve(async (req) => {
         try {
           const r = await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, JSON.stringify(m),
             { TTL: 3600, urgency: "high" });
-          return { d, o: outcome(r.statusCode) };
+          return { d, status: r.statusCode, o: outcome(r.statusCode) };
         } catch (e) {
-          return { d, o: outcome((e as { statusCode?: number }).statusCode ?? 503) };
+          const status = (e as { statusCode?: number }).statusCode ?? 503;
+          return { d, status, o: outcome(status) };
         }
       }));
       const gone = results.filter((x) => x.o === "gone").map((x) => x.d.endpoint);
       // every device failed for a reason that may pass: leave it claimed, the next run after 2 minutes tries again
       if (results.length > 0 && results.every((x) => x.o === "later")) continue;
+      // refused (a wrong key, a bad request): trying again will not help, so the row is still marked done, but the
+      // developer is told (never the device address: it identifies the phone)
+      const refused = results.filter((x) => x.o === "refused");
+      if (refused.length) {
+        try {
+          await sql`SELECT public.log_system_error(${row.id_business}, 'cron_job', 'PUSH_REFUSED',
+            ${`the push service refused ${refused.length} of ${results.length} devices`},
+            ${sql.json({ event: row.event, audience: row.audience, statuses: refused.map((x) => x.status) })},
+            'warning'::public.error_severity, 'push_outbox', ${row.id})`;
+        } catch (e) { console.error("push-sender: could not log", e instanceof Error ? e.message : e); }
+      }
       await sql`SELECT public.push_done(${row.id_business}, ${row.id}, ${gone})`;
       sent += results.filter((x) => x.o === "sent").length;
     }
