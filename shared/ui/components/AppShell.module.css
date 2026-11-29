@@ -31,6 +31,9 @@
 .rail .brand { padding: 4px 0 14px; }
 .nav { flex: 0 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; grid-auto-rows: max-content; gap: 2px;
   margin-inline: -4px; padding-inline: 4px; scrollbar-width: thin; }
+/* inside More (a sheet that scrolls as one piece) the list is shown whole and passes every swipe on to the sheet: its
+   own "contain" kept the swipe and the sheet never moved, so the switches under it were out of reach (owner, 2026-11-29) */
+.navSheet { overflow: visible; overscroll-behavior: auto; min-height: 0; }
 .link { position: relative; display: flex; align-items: center; min-height: 38px; padding: 5px 8px; border-radius: 11px;
   color: var(--text-secondary); text-decoration: none; font-size: 13.5px; font-weight: 600;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }

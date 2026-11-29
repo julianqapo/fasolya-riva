@@ -101,8 +101,10 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
     safety.current = setTimeout(() => setLeaving(false), 1500);
   };
   // each page with its icon in a small square; the chosen one tinted orange, its square solid orange (Blanc's menu)
-  const links = (compact: boolean) => (
-    <nav ref={navRef} className={styles.nav} aria-label={businessName}>
+  // `inSheet`: the list inside More (and the rail's menu) is not a scroller of its own, so a swipe on it scrolls the
+  // whole window; in the side menu it scrolls by itself (AppShell.test.ts)
+  const links = (compact: boolean, inSheet = false) => (
+    <nav ref={inSheet ? undefined : navRef} className={inSheet ? `${styles.nav} ${styles.navSheet}` : styles.nav} aria-label={businessName}>
       {nav.map((n, i) => (
         <Fragment key={`${n.href}|${n.label}`}>
         {/* the section's small title where a new group starts (not on the narrow rail) */}
@@ -167,7 +169,7 @@ export function AppShell({ businessName, businessDetail, nav, title, subtitle, t
   const menu = (
     <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={businessName} icon={Menu} context={t("menu.context")}
       closeLabel={t("close")}>
-      {links(false)}
+      {links(false, true)}
       {installRow(false)}
       <div className={styles.prefs}>{prefs}</div>
     </Modal>
