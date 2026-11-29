@@ -13,12 +13,6 @@ for (const f of manifests) test(`${f}: its bars are the page's grey`, () => {
   assert.equal(m.theme_color, "#F2F2F7");
   assert.equal(m.background_color, "#F2F2F7");
 });
-// full screen: Android hides its own bars, so the app is one piece from top to bottom in light and dark (owner,
-// 2026-11-29). With bars, the bottom strip took one fixed colour from theme_color and showed as a band under a dark app.
-// iPhone ignores it and opens as before. install.ts and push.ts count "fullscreen" as installed too.
-for (const f of manifests) test(`${f}: opens full screen`, () => {
-  assert.equal(JSON.parse(readFileSync(f, "utf8")).display, "fullscreen");
-});
 
 // the notification's status-bar icon (sw.js badge): Android keeps only its shape and paints it white, so it must be the
 // logo in white on see-through. The full-colour square it used before showed as a plain white square (owner, 2026-11-29).

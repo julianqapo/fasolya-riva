@@ -32,11 +32,10 @@ export function installCase({ ua, touchPoints, hasPrompt }: BrowserFacts): Insta
   return "other";
 }
 
-/** Opened as the installed app: then nothing about installing is shown. The staff app opens full screen on Android
- *  (its manifest), so both display modes count. */
+/** Opened as the installed app: then nothing about installing is shown. */
 export function isStandalone(): boolean {
   if (typeof window === "undefined") return false;
-  return window.matchMedia?.("(display-mode: standalone), (display-mode: fullscreen)").matches || (navigator as { standalone?: boolean }).standalone === true;
+  return window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
 /** "Not now" hides the banner for 30 days on this device; the menu item stays. */
