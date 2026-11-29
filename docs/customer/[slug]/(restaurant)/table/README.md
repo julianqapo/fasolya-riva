@@ -14,7 +14,7 @@ opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
 |---|---|---|
 | Menu | sections on the side, the dishes, the order card beside them | section chips, dishes, the floating bar opens the order |
 | Bill | orders waiting for the place and the bill; beside them Ask for the bill and Leave table | the same, one column |
-| Gifts | the wishes here; beside them your gift card (used this month, gifted and waiting for staff, your wish, or Make a wish) | your gift card, then the wishes |
+| Gifts | the wishes here; beside them your gift card (used this month, gifted and waiting for staff, your wish, or Make a wish; a placeholder until your orders are loaded, so it never says "unused" by mistake) | your gift card, then the wishes |
 | Chat | the people here with each one's state; beside them the open chat | the people; a chat opens full screen with Back |
 
 | Button | What it does |

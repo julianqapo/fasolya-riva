@@ -16,6 +16,7 @@ type Row = {
   note: string | null; delivery_phone: string | null; delivery_address: string | null; created_at: string;
   id_customer: string | null; product: { name: LocalText } | null;
   bill: { place: { number: number | string } | null } | null;
+  id_reservation: number | null; id_reservation_gifter: number | null;
   is_gift_wish: boolean; id_customer_gifter: string | null; gifter_bill: { place: { number: number | string } | null } | null;
 };
 
@@ -32,7 +33,7 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
       const [rows, currency] = await Promise.all([
         client.from("reservation_order_pending")
           .select("id, order_group, order_type, quantity, price_shown, note, delivery_phone, delivery_address, created_at, id_customer," +
-            " is_gift_wish, id_customer_gifter, product:product!reservation_order_pending_product_fkey(name)," +
+            " id_reservation, id_reservation_gifter, is_gift_wish, id_customer_gifter, product:product!reservation_order_pending_product_fkey(name)," +
             " bill:reservation!reservation_order_pending_bill_fkey(place(number))," +
             " gifter_bill:reservation!reservation_order_pending_gifter_bill_fkey(place(number))")
           // a wish waits for staff only once someone gifted it (GIFT WISH RULE, step 4); before that it is not an order
@@ -61,9 +62,10 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
           const createdAt = new Date(r.created_at);
           o = { orderGroup: r.order_group, orderType: r.order_type, customerName: names.get(r.id_customer ?? "") ?? "",
             phone: r.delivery_phone, address: r.delivery_address, table: r.bill?.place ? String(r.bill.place.number) : null,
+            idBill: r.id_reservation,
             createdAt, expiresAt: r.is_gift_wish ? null : new Date(createdAt.getTime() + EXPIRES_AFTER_MS),
             gift: r.is_gift_wish ? { from: names.get(r.id_customer_gifter ?? "") ?? "",
-              fromTable: r.gifter_bill?.place ? String(r.gifter_bill.place.number) : null } : null, lines: [] };
+              fromTable: r.gifter_bill?.place ? String(r.gifter_bill.place.number) : null, fromBill: Number(r.id_reservation_gifter) } : null, lines: [] };
           orders.set(r.order_group, o);
         }
         o.lines.push({ id: r.id, product: r.product?.name ?? {}, quantity: Number(r.quantity), priceShown: Number(r.price_shown), note: r.note });

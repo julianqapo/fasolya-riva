@@ -98,7 +98,9 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
 
   return {
     o, seat, here, tab, setTab: (x: Tab) => { setTabValue(x); setOrderOpen(false); setChatId(x === "chat" ? chatId : null); },
-    bill, inviteLink, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, messages, draft, setDraft,
+    // giftReady: my orders are loaded, so the gift card can tell unused, wished, gifted and used apart (before, it said
+    // "unused" with Make a wish for a moment while loading)
+    giftReady: mine !== null, bill, inviteLink, waiting, wishes, myWish, giftThisMonth, people, chats, chatOf, chat, messages, draft, setDraft,
     win, wishPick, setWishPick, error, winError, busy, orderOpen, retry: load, back: () => router.push("/"),
     openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false),
     openChat: (c: Chat) => { setChatId(c.id); setTabValue("chat"); }, closeChat: () => setChatId(null),

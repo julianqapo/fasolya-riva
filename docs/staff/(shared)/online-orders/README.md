@@ -32,7 +32,9 @@ even when the shop is offline; nothing touches money or stock until someone insi
 - **Gifts (GIFT WISH RULE, owner 2026-11-29):** a customer's wish shows here once another customer gifted it, as its
   own row: a gift icon, the wisher's name, "Gift from Lana · Table 2" and how long ago, with no countdown (a gift waits
   until a bill closes, never 30 minutes). Its detail says For (the wisher's table), From (the giver and their table) and
-  Paid by (the giver, on their own bill). Approve puts it on the giver's bill and the kitchen ticket says which table it
+  Paid by (the giver, on their own bill). A bill with no table (one from a booking) shows its number instead, "Bill
+  #1161", in the row and in For / From. Why: with no table staff could not tell where to bring the dish.
+  Approve puts it on the giver's bill and the kitchen ticket says which table it
   goes to; Reject ends the wish with its reason, nobody pays, and the wisher may wish again (it does not count toward
   their month). It counts under Table.
   Why: before this, gifts never reached staff at all; a customer could gift a dish that nobody made, and it expired

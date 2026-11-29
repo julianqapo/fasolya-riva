@@ -124,6 +124,13 @@ export function LeaveRow({ t, s }: { t: T; s: TableState }) {
 
 export function GiftCard({ t, lang, s }: P) {
   const g = s.giftThisMonth, w = s.myWish;
+  // still loading my orders: "Loading…" in the card, never a state that may be wrong ("unused" + Make a wish)
+  if (!s.giftReady) return (
+    <div className={`${ui.inset} ${styles.gift}`} aria-busy="true">
+      <div className={styles.gtop}><span className={styles.gic}><Icon icon={Gift} size={18} /></span>
+        <div className={ui.grow}><span className={ui.sub}>{t("loading")}</span></div></div>
+    </div>
+  );
   return (
     <div className={`${ui.inset} ${styles.gift} ${g ? styles.used : ""}`}>
       <div className={styles.gtop}>

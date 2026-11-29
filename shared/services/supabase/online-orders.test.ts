@@ -9,10 +9,11 @@ import { supabaseOnlineOrders } from "./online-orders.ts";
 const pending = [
   { id: 1, order_group: "g-order", order_type: "takeaway", quantity: 1, price_shown: 500, note: null, delivery_phone: null,
     delivery_address: null, created_at: "2026-11-29T02:00:00Z", id_customer: "sara", product: { name: { en: "Tea" } }, bill: null,
-    is_gift_wish: false, id_customer_gifter: null, gifter_bill: null },
+    is_gift_wish: false, id_customer_gifter: null, gifter_bill: null, id_reservation: null, id_reservation_gifter: null },
   { id: 2, order_group: "g-gift", order_type: "on_site", quantity: 1, price_shown: 150, note: null, delivery_phone: null,
     delivery_address: null, created_at: "2026-11-29T02:24:26Z", id_customer: "yahoo", product: { name: { en: "Cola can" } },
-    bill: { place: { number: 1 } }, is_gift_wish: true, id_customer_gifter: "julian", gifter_bill: { place: { number: 4 } } },
+    bill: { place: { number: 1 } }, is_gift_wish: true, id_customer_gifter: "julian", gifter_bill: { place: { number: 4 } },
+    id_reservation: 1164, id_reservation_gifter: 1161 },
 ];
 const names = [{ id: "sara", nickname: "Sara" }, { id: "yahoo", nickname: "Yahoo" }, { id: "julian", nickname: "Julian" }];
 
@@ -40,7 +41,8 @@ test("a gifted wish waits for staff as a gift: who gave it, their table, no 30-m
   const gift = (await db.listWaiting()).orders.find((o) => o.orderGroup === "g-gift")!;
   assert.equal(gift.customerName, "Yahoo");                      // the wisher, at their own table
   assert.equal(gift.table, "1");
-  assert.deepEqual(gift.gift, { from: "Julian", fromTable: "4" });
+  assert.deepEqual(gift.gift, { from: "Julian", fromTable: "4", fromBill: 1161 });
+  assert.equal(gift.idBill, 1164);                               // staff find a bill with no table by its number
   assert.equal(gift.expiresAt, null);
 });
 test("a normal order keeps its 30 minutes and has no gift", async () => {

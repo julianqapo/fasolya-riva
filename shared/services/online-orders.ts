@@ -20,10 +20,11 @@ export type WaitingOrder = {
   phone: string | null;
   address: string | null;
   table: string | null;
+  idBill: number | null;      // the bill it goes on at the table, if any: staff find it by number when it has no table
   createdAt: Date;
   expiresAt: Date | null;     // 30 minutes after it was sent, then the cloud expires it (WAITING ORDER TIMEOUT RULE);
                               // null for a gift, which waits until a bill closes (GIFT WISH RULE)
-  gift: { from: string; fromTable: string | null } | null;   // who gave it and their table; null for a normal order
+  gift: { from: string; fromTable: string | null; fromBill: number } | null;   // who gave it, their table and bill; null for a normal order
   lines: WaitingLine[];
 };
 
