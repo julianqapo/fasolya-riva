@@ -24,8 +24,7 @@ async function iconsFor(logo, dir) {
 }
 
 await iconsFor("brand", join("apps", "customer", "public"));
-// the product website (fasolya.com) shows the brand too; it is not built yet, so it gets its icons once apps/website/
-// exists (its public/ folder is made then), never a half-made app folder now
+// the product website (fasolya.com) shows the brand too (apps/website/public/: the browser tab and the shared AppLogo)
 const website = join("apps", "website");
 if (existsSync(website)) {
   mkdirSync(join(website, "public"), { recursive: true });

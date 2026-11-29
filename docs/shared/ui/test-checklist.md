@@ -123,3 +123,13 @@ Staff, Reports, Settings), in the app's built-in browser on pretend data (`npm r
   Online orders found none without one); double tap; the error messages of Online orders on pretend data.
 - Not done yet (needs real devices or people): Syriac and Kurdish on real devices and by a native speaker; a low-end
   tablet; screen readers; 200% zoom; offline and slow network (they need the real database adapter).
+
+2026-11-28, the product website fasolya.com (`apps/website/app/restaurant/`):
+- Done and passing: section 1; every size of section 3 (360×600 to 1920×1080, 13 sizes) in English, Arabic, Kurdish and
+  Syriac, every part (Home, the four feature groups, The apps, Price): page height = window, no sideways scroll, nothing
+  past the bottom, no cut label, no part scrolling at 390×844 and up (smaller phones scroll inside the part only). Seen
+  by eye: Home and Features at 1440×900 in Arabic, The apps and Price on an upright tablet in English, Features in Arabic
+  and Price in English on a 390×844 phone (light). Fixed from it: group names cut on small phones and the upright tablet;
+  Price 23px too tall on a 390×844 phone; the app and price cards stretched over an empty middle on a tall tablet.
+- Not done yet: dark theme by eye; the theme-and-language window and the phone's feature sheet by eye; the help window;
+  reduce animations; keyboard and screen readers; Syriac and Kurdish read by a native speaker.

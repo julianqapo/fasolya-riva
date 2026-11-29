@@ -63,8 +63,8 @@ list (sql/RULES.md: SLUG RULE: login, account, orders), so no business link can 
 
 ## Website pages (`apps/website/`)
 
-_None yet._ The product website fasolya.com. Add one line per page:
-`- [Page name](website/<page>/README.md) — what it is for`
+The product website fasolya.com: plain files, no login, no database. Add one line per page.
+- [Restaurant page](website/restaurant/README.md) — fasolya.com (and /restaurant/): what Fasolya does for a restaurant, its features, its two apps with their links, and the price
 
 ## Business types
 

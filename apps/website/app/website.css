@@ -1,0 +1,4 @@
+/* apps/website/app/website.css — the website's page colour: the customer app's white page (black in dark), so fasolya.com
+   looks like the app a visitor is about to open. Tokens only. */
+body { background-color: var(--bg-surface); line-height: normal; }
+html[data-theme="dark"] { --window-footer: var(--bg-surface); }

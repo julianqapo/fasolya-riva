@@ -6,7 +6,8 @@
     "shared/ui",
     "shared/services",
     "apps/staff",
-    "apps/customer"
+    "apps/customer",
+    "apps/website"
   ],
   "type": "module",
   "engines": {
@@ -14,12 +15,14 @@
   },
   "scripts": {
     "test": "node --test \"shared/**/*.test.ts\" \"apps/*/app/**/*.test.ts\" \"cloud/**/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.json && tsc -p apps/staff/tsconfig.json --noEmit && tsc -p apps/customer/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/staff/tsconfig.json --noEmit && tsc -p apps/customer/tsconfig.json --noEmit && tsc -p apps/website/tsconfig.json --noEmit",
     "check": "npm run typecheck && npm test",
     "dev:staff": "npm run dev -w @fasolya/staff",
     "build:staff": "npm run build -w @fasolya/staff",
     "dev:customer": "npm run dev -w @fasolya/customer",
-    "build:customer": "npm run build -w @fasolya/customer"
+    "build:customer": "npm run build -w @fasolya/customer",
+    "dev:website": "npm run dev -w @fasolya/website",
+    "build:website": "npm run build -w @fasolya/website"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

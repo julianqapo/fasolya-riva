@@ -315,7 +315,7 @@ app/
 
 | Layer | Choice |
 |---|---|
-| Apps | Two Next.js + TypeScript PWAs: staff (`apps/staff/`) and customer (`apps/customer/`), and the product website (`apps/website/`, plain Next.js pages). The staff app is built as plain files (static export); the customer app runs as a Next.js server on the cloud only (see How each app is served) |
+| Apps | Two Next.js + TypeScript PWAs: staff (`apps/staff/`) and customer (`apps/customer/`), and the product website (`apps/website/`, plain Next.js pages, built into plain files like the staff app: static export). The staff app is built as plain files (static export); the customer app runs as a Next.js server on the cloud only (see How each app is served) |
 | Cloud | Supabase (Postgres, Auth, Realtime, RLS, Storage) |
 | Local database (hybrid only) | Native PostgreSQL, installed as an OS service. **No Docker.** Why: staff must install it easily on low-RAM machines. |
 | Local server | One Node.js (TypeScript) service, used in both modes (`shop-pc/server/`) |

@@ -37,3 +37,27 @@ customer paying the whole bill from the app.
   the bill is closed while someone pays, a dish is added after paying.
 - The link stops working once the bill is closed, and after a time limit.
 - Check which Iraqi providers allow paying from a web page opened by a QR code (not checked yet).
+
+---
+
+## Shop from other businesses (offers between businesses)
+
+**What it does:** a subscribed business buys what it needs from other businesses on Fasolya, and can propose its own
+price (an offer) that the selling business accepts or declines.
+1. A business marks products it sells to other businesses.
+2. Another subscribed business finds them (search, like the customer app's directory), and orders at the price shown or
+   proposes an offer.
+3. The seller accepts or declines; an accepted order becomes the buyer's supplier invoice and the seller's sale.
+
+**Why:** owners lose hours driving from shop to shop to find a product. Example: Riva runs out of cups on Friday; she finds
+them at a wholesaler on Fasolya, offers 90,000 IQD instead of 100,000, and the wholesaler accepts.
+
+**Already promised:** fasolya.com lists it as a subscriber feature (owner's decision, 2026-11-28; docs/website/restaurant/README.md).
+Build it before the website goes live, or tell the owner the page promises something the app does not do yet.
+
+**Points to settle before building:**
+- How it links to the existing supplier and invoice tables (the seller as the buyer's `supplier`), without one business
+  ever reading another's rows (BUSINESS ISOLATION RULE): the offer lives in a cloud-only table both sides reach only
+  through functions.
+- Who delivers, and how payment between two businesses is recorded (cash on delivery first?).
+- Whether the buyer, the seller or both need a subscription.
