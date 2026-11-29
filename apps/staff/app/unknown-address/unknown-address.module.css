@@ -1,0 +1,37 @@
+/* apps/staff/app/unknown-address/unknown-address.module.css — the "Page not found" page. Tokens only, logical properties only. */
+/* every size: one centred column exactly the screen's height at most (FITS THE SCREEN), sizes following the height (dvh) */
+.center { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr);
+  place-items: center; padding: clamp(12px, 3dvh, 40px) 20px; overflow: hidden; }
+.phone { padding-top: max(clamp(10px, 2.5dvh, 28px), env(safe-area-inset-top));
+  padding-bottom: max(clamp(10px, 2dvh, 24px), env(safe-area-inset-bottom)); }
+.column { width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; gap: clamp(10px, 2dvh, 26px); }
+.column > * { flex: none; }
+.column > .card { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.desktopColumn { max-width: 420px; }
+.tabletColumn { max-width: 480px; }
+.phoneColumn { max-width: 420px; }
+
+.brand { display: grid; justify-items: center; gap: clamp(4px, 1.2dvh, 10px); text-align: center; }
+.mark { width: clamp(44px, 9dvh, 68px); height: clamp(44px, 9dvh, 68px); border-radius: clamp(14px, 2.4dvh, 20px);
+  display: block; overflow: hidden; box-shadow: var(--elev-2); }
+.brandTitle { margin: 0; font-size: clamp(19px, 3.2dvh, 26px); font-weight: 700; }
+
+.card { display: grid; gap: clamp(10px, 1.8dvh, 18px); padding: clamp(14px, 2.8dvh, 26px) clamp(16px, 2.8dvh, 26px);
+  border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-2); }
+/* the card's header is this page's top bar: title and line at the reading start, the "?" at its end, a hairline under it */
+.header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block-end: 12px;
+  border-block-end: 1px solid var(--border-hairline); }
+.headerText { display: grid; gap: 2px; min-width: 0; }
+.title { margin: 0; font-size: 17px; font-weight: 700; }
+.subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
+/* the address that was typed, set apart: the one thing the person must look at */
+.address { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-highlight-tint);
+  color: var(--accent-highlight-text); font-weight: 600; overflow-wrap: anywhere; text-align: center; }
+.facts { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; color: var(--text-secondary); font-size: 14px; }
+.facts li { display: flex; align-items: center; gap: 10px; }
+.facts svg { flex: none; color: var(--text-muted); }
+/* a lone button under a centred card is centred (STRICT SCREEN RULES 17) */
+.actions { display: flex; justify-content: center; }
+
+/* short screens: the name under the mark steps aside first */
+@media (max-height: 520px) { .brandTitle { display: none; } }

@@ -13,7 +13,8 @@ same way.
 - The whole app is closed to a device that is not signed in (`app/auth-gate.tsx`, in the root): every address but
   this page (the previews and a mistyped address included) shows only "Loading…" until the login is known, then goes
   to `/login/?next=<the address>` and comes back after. `/` goes to the type's home page. Tested
-  (`auth-gate.test.ts`): only `/login` is open.
+  (`auth-gate.test.ts`): only `/login` and the "Page not found" page are open. An address that is not a Fasolya app
+  (`foo.fasolya.com`) goes to "Page not found" first (docs/staff/unknown-address/README.md).
 - After logging in: back to the page in `?next=`, only when it is a page of this app (`login.next.ts`, tested), else
   the type's home page (`business-types/restaurant.ts`). Already signed in: the page goes straight on.
 - An account of another business type is told its own address (`(shared)/layout.tsx`).

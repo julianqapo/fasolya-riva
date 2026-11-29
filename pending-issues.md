@@ -90,6 +90,17 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Example of what goes wrong if forgotten:** a record added at Namecheap is never seen, e.g. Resend's records there
   would never verify, and the code emails would still reach only the Resend account's own email.
 
+## The "Page not found" redirect points to the dev address (switch at the first release)
+
+- **What:** Cloudflare's redirect rule for unknown addresses (`*.fasolya.com`, docs/staff/unknown-address/README.md)
+  sends them to `https://restaurant.dev.fasolya.com/unknown-address/`, because no production build exists yet and
+  `restaurant.fasolya.com` answers nothing.
+- **Example of what goes wrong if forgotten:** after launch, a restaurant owner who mistypes the address lands on the dev
+  build, and if they then tap through to the login they sign up into the development database.
+- **Fix:** in the release that first publishes the staff app to production, change the rule's target to
+  `https://restaurant.fasolya.com/unknown-address/?from=…` (Cloudflare, zone fasolya.com, Rules → Redirect Rules,
+  "Unknown address → Page not found"), and remove this entry.
+
 ## Syriac city names
 
 - **What goes wrong:** the city list (CITY LIST RULE, 0116) comes from GeoNames, which has a Syriac name for only one
