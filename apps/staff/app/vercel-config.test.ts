@@ -4,7 +4,7 @@
 // explanation lives in docs/staff/business-types/restaurant.md instead.
 // Also: every address the staff app is served on finds its type's manifest and icons. Why: the service worker saves
 // /manifest.webmanifest when it installs; one missing file fails the install, and the notifications switch then waits
-// for a service worker that never comes. Example: on restaurant.dev.fasolya.com the rule once matched nothing.
+// for a service worker that never comes. Example: on an address the rule did not match, the switch only ever timed out.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -23,13 +23,12 @@ const rule = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url),
   .find((r: { destination: string }) => r.destination === "/types/:type/:file");
 const typeFor = (host: string) => new RegExp(`^${rule.has[0].value}$`).exec(host)?.groups?.type ?? null;
 
-test("the type's manifest and icons are found on its address and on its dev address", () => {
+test("the type's manifest and icons are found on its address", () => {
   assert.equal(typeFor("restaurant.fasolya.com"), "restaurant");
-  assert.equal(typeFor("restaurant.dev.fasolya.com"), "restaurant");
-  assert.equal(typeFor("hotel.dev.fasolya.com"), "hotel");
+  assert.equal(typeFor("hotel.fasolya.com"), "hotel");
 });
 test("no other address is taken for a type", () => {
-  for (const host of ["fasolya-staff-abc.vercel.app", "fasolya.com", "riva.local.fasolya.com", "restaurant.fasolya.com.evil.com"])
+  for (const host of ["fasolya-staff-abc.vercel.app", "fasolya.com", "riva.local.fasolya.com", "restaurant.dev.fasolya.com", "restaurant.fasolya.com.evil.com"])
     assert.equal(typeFor(host), null, host);
 });
 test("the rule serves exactly the files the page and the service worker ask for", () => {

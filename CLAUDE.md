@@ -179,7 +179,6 @@ see everything that runs in one place; a change for the shop PC never hides amon
 |---|---|
 | `https://fasolya.com` | Product website only (`apps/website/`, not one of the two PWAs). It links to each business type's address; nobody signs up here. |
 | `https://<type>.fasolya.com` — `restaurant.`, `hotel.`, `clinic.`, `retailer.fasolya.com` | The staff app (`apps/staff/`), for owners and staff, one address per business type. Logged out: that type's product page and sign-up. Logged in: that type's app. |
-| `https://<type>.dev.fasolya.com` — e.g. `restaurant.dev.fasolya.com` | The staff app's development build (owner, 2026-11-29), on the development database only (DEVELOPMENT DATABASE RULE). Why: testing on the phone needs our own HTTPS address, and the real `<type>.fasolya.com` is only for builds the release workflow publishes. Its first part is the type, so it opens as that type's app with its own name and icons. |
 | any other `https://<name>.fasolya.com` | Not a Fasolya app: "Page not found" with the address typed and a link to `fasolya.com` (owner, 2026-11-29; staff app page `app/unknown-address/`). Cloudflare sends it there (a proxied `*.fasolya.com` record and one redirect rule, since Vercel serves a wildcard only when it runs the DNS), and the staff app does the same for any such address that reaches it. Why: a mistyped address must still lead to the app, not to the browser's error. |
 | `https://go.fasolya.com` | The customer app (`apps/customer/`), one app for every business: the customer's login page and the place to install it. Signed in: every business of every type, with search (name, type, city, near me) and pinned favourites first (sql/RULES.md: BUSINESS DIRECTORY RULE). |
 | `https://go.fasolya.com/<organization_slug>` | One business's own link, e.g. `go.fasolya.com/riva` (QR codes, shared links). Opens that business at once, even before signing in; an account is needed only to order. Extra details for the screen (e.g. which table) go in the query. |
@@ -441,7 +440,7 @@ owner row, and her sign-up fails.
 
   | Vercel project | Root Directory | Domains |
   |---|---|---|
-  | `fasolya-staff` | `apps/staff` | `restaurant.fasolya.com`, `hotel.fasolya.com`, `clinic.fasolya.com`, `retailer.fasolya.com`; its preview builds on `<type>.dev.fasolya.com` |
+  | `fasolya-staff` | `apps/staff` | `restaurant.fasolya.com`, `hotel.fasolya.com`, `clinic.fasolya.com`, `retailer.fasolya.com` |
   | `fasolya-customer` | `apps/customer` | `go.fasolya.com` |
   | `fasolya-website` | `apps/website` | `fasolya.com`, `www.fasolya.com` (replaces today's Firebase site at the DNS switch) |
 
@@ -450,9 +449,11 @@ owner row, and her sign-up fails.
   function would reach the staff app's translations and be forgotten in a second repo's customer app.
 - **Shared code:** the repo uses workspaces (npm or pnpm), and each app imports `shared/` as a
   package. Vercel includes files outside the Root Directory by default; keep that on.
-- **Production only through the release workflow** (Releases and updates, below): automatic
-  production deploys from git are off, so screens never go live before the cloud database has what
-  they call; every push still builds preview links.
+- **Every push to `main` goes live (owner, 2026-11-29, until launch):** each project builds production from `main`
+  whenever its folder or `shared/` changes, and nothing is tested on a deployed copy: changes are tried locally first.
+  Why: before launch nobody depends on the live apps, and one way to publish is simpler than previews and dev
+  addresses. Before launch this turns into the release workflow (Releases and updates, below), so screens never go
+  live before the cloud database has what they call (pending-issues.md: Before launch).
 - **Only what changed is rebuilt:** each project has "Skip deployments when there are no changes to
   the root directory or its dependencies" turned on. A change in `apps/customer/` does not redeploy
   the staff app; a change in `shared/` redeploys both. Why: a customer-app fix must never put a new
@@ -460,11 +461,12 @@ owner row, and her sign-up fails.
 - **App name and icon per address:** the staff project's `vercel.json` serves each type's
   `/manifest.webmanifest` by the address it was opened on (host-based rewrites), since the staff app
   is plain files (How each app is served).
-- **Keys per environment:** each project holds the development Supabase address and keys in its
-  Preview and Development environments, and the production ones only in Production. Every preview
-  link reaches only the development database (DEVELOPMENT DATABASE RULE, section 4). The staff app's
-  values are set when its files are built, so a preview build and a production build are two
-  different builds, never one build moved between them.
+- **Keys per environment:** until launch, every environment of every project, Production included, holds the
+  development Supabase address and keys (owner, 2026-11-29): the live addresses run on the development database, and
+  at launch only the connection changes to the production one (pending-issues.md: Before launch). After that,
+  Preview and Development keep the development values and only Production has the production ones (DEVELOPMENT
+  DATABASE RULE, section 4). The staff app's values are set when its files are built, so a build is never moved
+  between environments.
 - **Not on Vercel:** `<organization_slug>.local.fasolya.com` points to each shop's own PC (Local
   address and HTTPS). The shop PC serves the staff app files from its own release, not from Vercel
   (pending-issues.md: how updates reach each piece of the app).
@@ -677,8 +679,9 @@ owner row, and her sign-up fails.
 - **One GitHub Actions workflow makes every release, always in this order:**
   1. run the new migrations on the development database and pass `sql_test/` (DEVELOPMENT DATABASE RULE);
   2. run them on the production cloud database (SCHEMA DEPLOYMENT RULE: the cloud first);
-  3. only then publish the apps (staff, customer, website) to Vercel production; production is published only by this workflow, never by a
-     plain push (preview links still build on every push, against the development database);
+  3. only then publish the apps (staff, customer, website) to Vercel production; from launch on, production is published only
+     by this workflow, never by a plain push (until launch every push to `main` goes live, on the development database:
+     Deploying on Vercel, owner 2026-11-29);
   4. upload the shop PC package (the local server, the staff app's files and the migrations) to Supabase Storage under
      its version number, and add it to `releases.json` there: every version with its file name and checksum. Every
      version is kept.

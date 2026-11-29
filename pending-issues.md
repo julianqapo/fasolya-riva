@@ -90,16 +90,16 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Example of what goes wrong if forgotten:** a record added at Namecheap is never seen, e.g. Resend's records there
   would never verify, and the code emails would still reach only the Resend account's own email.
 
-## The "Page not found" redirect points to the dev address (switch at the first release)
+## Before launch: the live apps run on the development database (owner, 2026-11-29)
 
-- **What:** Cloudflare's redirect rule for unknown addresses (`*.fasolya.com`, docs/staff/unknown-address/README.md)
-  sends them to `https://restaurant.dev.fasolya.com/unknown-address/`, because no production build exists yet and
-  `restaurant.fasolya.com` answers nothing.
-- **Example of what goes wrong if forgotten:** after launch, a restaurant owner who mistypes the address lands on the dev
-  build, and if they then tap through to the login they sign up into the development database.
-- **Fix:** in the release that first publishes the staff app to production, change the rule's target to
-  `https://restaurant.fasolya.com/unknown-address/?from=…` (Cloudflare, zone fasolya.com, Rules → Redirect Rules,
-  "Unknown address → Page not found"), and remove this entry.
+- **Where it stands:** `restaurant.fasolya.com`, `go.fasolya.com` and `fasolya.com` are live on Vercel and built from
+  every push to `main`, and all of them use the development Supabase project (CLAUDE.md section 2, Deploying on Vercel).
+- **Example of what goes wrong if forgotten:** a real restaurant signs up on `restaurant.fasolya.com` after launch;
+  its business, bills and payments land in the development database, which the tests drop and rebuild.
+- **Fix, at launch:** create the production Supabase project from the migrations (SCHEMA DEPLOYMENT RULE), put its
+  address and keys in each Vercel project's Production environment (the staff app also its push key, with the
+  push-sender's secrets on that project), and turn the push-to-`main` builds into the release workflow (Releases and
+  updates), so a screen never goes live before the database it calls. Then remove this entry.
 
 ## Syriac city names
 

@@ -12,11 +12,11 @@ page, the address they typed, and a way to the website. Why: a person who mistyp
   Under it the theme and language (`PreferencesBar`), as on the login.
 - How a person gets here, two ways:
   1. **Cloudflare** (most addresses): `*.fasolya.com` is a proxied wildcard record, and one redirect rule sends every
-     address that is not ours to `https://restaurant.dev.fasolya.com/unknown-address/?from=<that address>`. Why
+     address that is not ours to `https://restaurant.fasolya.com/unknown-address/?from=<that address>`. Why
      Cloudflare: Vercel serves a wildcard domain only when Vercel runs the DNS, and ours is on Cloudflare (CLAUDE.md
      section 2, Local address and HTTPS). The rule lists the addresses that are ours (the website, `www`, `go`, every
-     type's address and its `.dev` address); a shop's `<shop>.local.fasolya.com` has its own record and never reaches
-     the rule. When the first release is published, its target moves to `restaurant.fasolya.com` (pending-issues.md).
+     type's address); a shop's `<shop>.local.fasolya.com` has its own record and never reaches
+     the rule.
   2. **The app itself**: an address `<name>.fasolya.com` whose first part is not a type, and that is not a shop's
      `<shop>.local.fasolya.com`, opens this page before anything else (`auth-gate.tsx`, `isUnknownAddress`, tested in
      `auth-gate.test.ts`). Why both: an address that reaches the app some other way still never shows the login of a

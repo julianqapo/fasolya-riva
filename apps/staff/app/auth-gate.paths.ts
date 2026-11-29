@@ -12,7 +12,7 @@ export const UNKNOWN_ADDRESS_PAGE = "/unknown-address/";
 
 /** True for <name>.fasolya.com when <name> is not a business type (foo.fasolya.com, restaurnt.fasolya.com): it is not a
  *  Fasolya app, so it shows "Page not found" with a link to fasolya.com (owner, 2026-11-29). Never for a type's address
- *  (restaurant.fasolya.com, restaurant.dev.fasolya.com: the type is the first part), a shop's own
+ *  (restaurant.fasolya.com: the type is the first part), a shop's own
  *  <slug>.local.fasolya.com (its type is its business's), or an address off fasolya.com (localhost while developing).
  *  `types` is every type's name (business-types/index.ts), passed in so this stays a plain function. */
 export function isUnknownAddress(host: string, types: readonly string[]): boolean {

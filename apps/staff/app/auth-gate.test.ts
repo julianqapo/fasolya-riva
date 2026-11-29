@@ -11,11 +11,11 @@ test("only the login and the unknown-address page are open", () => {
 // an address that is not a Fasolya app shows "Page not found" (owner, 2026-11-29); every real address keeps its app
 const TYPES = ["restaurant"];
 test("an address on fasolya.com whose first part is no type is unknown", () => {
-  for (const host of ["foo.fasolya.com", "restaurnt.fasolya.com", "www.fasolya.com", "foo.dev.fasolya.com", "FOO.fasolya.com."])
+  for (const host of ["foo.fasolya.com", "restaurnt.fasolya.com", "www.fasolya.com", "FOO.fasolya.com."])
     assert.ok(isUnknownAddress(host, TYPES), host);
 });
-test("a type's address, its dev address, a shop's own address and development addresses are not", () => {
-  for (const host of ["restaurant.fasolya.com", "Restaurant.fasolya.com", "restaurant.dev.fasolya.com", "riva.local.fasolya.com",
+test("a type's address, a shop's own address and development addresses are not", () => {
+  for (const host of ["restaurant.fasolya.com", "Restaurant.fasolya.com", "riva.local.fasolya.com",
     "restaurant.localhost", "localhost", "fasolya.com", "evilfasolya.com"])
     assert.ok(!isUnknownAddress(host, TYPES), host);
 });
