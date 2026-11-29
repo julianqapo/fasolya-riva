@@ -17,7 +17,7 @@ export type Alert =
   | { kind: "debt"; key: string; debt: Debt }
   | { kind: "chat"; key: string; chat: Chat; seat: Seat }
   | { kind: "chatok"; key: string; chat: Chat; seat: Seat }
-  | { kind: "gift"; key: string; idBusiness: number; slug: string; product: Record<string, string> | null; at: string };
+  | { kind: "gift"; key: string; idBusiness: number; slug: string; product: Record<string, string> | null; at: string; table: string | null };
 
 const SEEN = "fasolya:alerts-seen";
 const seen = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) ?? "[]"); } catch { return []; } };
@@ -46,7 +46,7 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
           .map<Alert>((c) => ({ kind: "chatok", key: `a${c.id}`, chat: c, seat: seat! })),
         ...mine.waiting.filter((w) => w.isGiftWish && w.status === "approved" && !done.includes(`g${w.group}`))
           .map<Alert>((w) => ({ kind: "gift", key: `g${w.group}`, idBusiness: w.idBusiness, slug: slugOf(w.idBusiness),
-            product: (w.lines[0]?.product as Record<string, string> | null) ?? null, at: w.createdAt })),
+            product: (w.lines[0]?.product as Record<string, string> | null) ?? null, at: w.createdAt, table: w.gifterTable })),
       ]);
     } catch { /* the bell keeps what it had; the next try comes in 30 seconds */ }
   }, [signedIn, account, place, orders, table]);

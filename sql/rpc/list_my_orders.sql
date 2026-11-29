@@ -6,12 +6,15 @@
 --            Only the current customer account's: an account opened again after deletion starts empty (0082).
 -- INPUTS:    none
 -- OUTPUT:    {waiting: [{id_business, order_group, id, id_product, product, quantity, price_shown, note, order_type, status,
---                       rejected_reason, is_gift_wish, created_at}],
+--                       rejected_reason, is_gift_wish, gifted, gifter_table, created_at}],
+--            (gifted: someone gave the wish, waiting for staff or approved; gifter_table: the giver's table number, null
+--             when their bill has no table. The table only, never who: GIFT WISH RULE step 4, 0152)
 --             tracking: [{id_business, id, id_reservation, order_type, status, created_at, final_total, lines: [{product,
 --                        quantity, price}]}],
 --             businesses: [{id, slug, name, currency}]}   (product names, prices, lines and places: 0147, for the Orders page)
 -- TABLES:    reservation_order_pending, customer_order_tracking, reservation (read: a delivery counts from its bill's time),
---            reservation_order, product, business, currency (read: the dishes, prices and places shown)
+--            reservation_order, product, business, currency (read: the dishes, prices and places shown), place (read: a gift's
+--            giver's table, 0152)
 -- LOCKS:     none (a read)
 -- CHECKS:    a customer login
 -- CALLED BY: the customer app
@@ -33,9 +36,13 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object(
     'waiting', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_business', o.id_business, 'order_group', o.order_group, 'id', o.id,
        'id_product', o.id_product, 'quantity', o.quantity, 'status', o.status, 'rejected_reason', o.rejected_reason, 'is_gift_wish', o.is_gift_wish,
-       'product', p.name, 'price_shown', o.price_shown, 'note', o.note, 'order_type', o.order_type, 'created_at', o.created_at) ORDER BY o.id DESC)
+       'product', p.name, 'price_shown', o.price_shown, 'note', o.note, 'order_type', o.order_type, 'created_at', o.created_at,
+       'gifted', o.id_customer_gifter IS NOT NULL, 'gifter_table', gp.number) ORDER BY o.id DESC)
        FROM public.reservation_order_pending o
        LEFT JOIN public.product p ON p.id_business = o.id_business AND p.id = o.id_product
+       -- the giver's table (0152): their bill, then its place, both of this business
+       LEFT JOIN public.reservation gr ON gr.id_business = o.id_business AND gr.id = o.id_reservation_gifter
+       LEFT JOIN public.place gp ON gp.id_business = gr.id_business AND gp.id = gr.id_place
        WHERE o.id_customer = v_me AND o.created_at > pg_catalog.now() - interval '30 days' AND o.created_at >= v_since), '[]'::jsonb),
     'tracking', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_business', t.id_business, 'id', t.id, 'order_type', t.order_type,
        'status', t.status, 'id_reservation', t.id_reservation, 'created_at', r.created_at, 'final_total', r.final_total,

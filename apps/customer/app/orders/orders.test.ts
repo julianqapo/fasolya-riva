@@ -11,10 +11,10 @@ const line = { product: null, quantity: 2, price: 1500 };
 
 test("waiting, refused today, and on its way show; old, finished and wishes do not", () => {
   const m: MyOrders = { places: [place], waiting: [
-    { idBusiness: 1, group: "a", type: "takeaway", lines: [line], status: "pending", rejectedReason: null, isGiftWish: false, createdAt: "2026-11-27T19:50:00Z", ids: [1] },
-    { idBusiness: 1, group: "b", type: "takeaway", lines: [line], status: "rejected", rejectedReason: "Closed early", isGiftWish: false, createdAt: "2026-11-27T10:00:00Z", ids: [2] },
-    { idBusiness: 1, group: "c", type: "takeaway", lines: [line], status: "rejected", rejectedReason: null, isGiftWish: false, createdAt: "2026-11-25T10:00:00Z", ids: [3] },
-    { idBusiness: 1, group: "d", type: "on_site", lines: [line], status: "pending", rejectedReason: null, isGiftWish: true, createdAt: "2026-11-27T19:00:00Z", ids: [4] },
+    { idBusiness: 1, group: "a", type: "takeaway", lines: [line], status: "pending", rejectedReason: null, isGiftWish: false, createdAt: "2026-11-27T19:50:00Z", ids: [1], gifted: false, gifterTable: null },
+    { idBusiness: 1, group: "b", type: "takeaway", lines: [line], status: "rejected", rejectedReason: "Closed early", isGiftWish: false, createdAt: "2026-11-27T10:00:00Z", ids: [2], gifted: false, gifterTable: null },
+    { idBusiness: 1, group: "c", type: "takeaway", lines: [line], status: "rejected", rejectedReason: null, isGiftWish: false, createdAt: "2026-11-25T10:00:00Z", ids: [3], gifted: false, gifterTable: null },
+    { idBusiness: 1, group: "d", type: "on_site", lines: [line], status: "pending", rejectedReason: null, isGiftWish: true, createdAt: "2026-11-27T19:00:00Z", ids: [4], gifted: false, gifterTable: null },
   ], tracking: [
     { idBusiness: 1, id: 9, idReservation: 5, type: "delivery", status: "shipping", createdAt: "2026-11-27T19:00:00Z", total: 3000, lines: [line] },
     { idBusiness: 1, id: 8, idReservation: 4, type: "takeaway", status: "picked_up", createdAt: "2026-11-27T18:00:00Z", total: 3000, lines: [line] },

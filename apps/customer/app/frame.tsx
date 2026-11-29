@@ -103,9 +103,10 @@ function Bells({ t }: { t: T }) {
 function notice(t: T, lang: ReturnType<typeof useLanguage>["language"], a: Alert, onAnswer: (yes: boolean) => void): Notice {
   const title = a.kind === "debt" ? t("alert.debt", { name: a.debt.placeName, amount: money(a.debt.amount, a.debt.currency, lang) })
     : a.kind === "chat" ? t("alert.chat", { name: a.chat.nickname }) : a.kind === "chatok" ? t("alert.chatok", { name: a.chat.nickname })
-    : t("alert.gift", { dish: word(a.product, lang) });
+    // the giver's table when their bill has one (GIFT WISH RULE step 4), else "Someone"
+    : a.table ? t("alert.gift_table", { dish: word(a.product, lang), table: a.table }) : t("alert.gift", { dish: word(a.product, lang) });
   const line = a.kind === "debt" ? t("alert.debt_line") : a.kind === "gift" ? t("alert.gift_line")
-    : t("alert.chat_line", { name: a.seat.name, table: a.chat.table ?? "" });
+    : a.chat.table ? t("alert.chat_line", { name: a.seat.name, table: a.chat.table }) : t("alert.chat_line_nt", { name: a.seat.name });
   const at = a.kind === "debt" ? a.debt.createdAt : a.kind === "gift" ? a.at : null;
   const actions = a.kind === "debt" ? <><Button data-help="alert" onClick={() => onAnswer(false)}>{t("deny")}</Button><Button variant="primary" data-help="alert" onClick={() => onAnswer(true)}>{t("confirm")}</Button></>
     : a.kind === "chat" ? <><Button data-help="alert" onClick={() => onAnswer(false)}>{t("decline")}</Button><Button variant="primary" data-help="alert" onClick={() => onAnswer(true)}>{t("accept")}</Button></>

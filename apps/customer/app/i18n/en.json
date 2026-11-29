@@ -33,6 +33,8 @@
   "alert.chat_line": "At {name}, table {table} · every chat starts with a yes",
   "alert.gift": "Someone gifted you {dish}",
   "alert.gift_line": "It comes to your table, free",
+  "alert.gift_table": "Table {table} gifted you {dish}",
+  "alert.chat_line_nt": "At {name} · every chat starts with a yes",
   "alert.debt_confirmed": "Debt confirmed",
   "alert.debt_denied": "Debt denied: the place is told",
   "alert.declined": "Request declined",

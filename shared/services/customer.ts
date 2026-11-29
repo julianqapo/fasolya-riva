@@ -101,7 +101,9 @@ export interface PlacePageService {
 export type Line = { product: Words | null; quantity: number; price: number; note?: string | null };
 /** An order sent from the app, still waiting for the place (one checkout = one group). */
 export type WaitingOrder = { idBusiness: number; group: string; type: OrderType; lines: Line[]; status: "pending" | "approved" | "rejected" | "expired" | "cancelled";
-  rejectedReason: string | null; isGiftWish: boolean; createdAt: string; ids: number[] };
+  rejectedReason: string | null; isGiftWish: boolean; createdAt: string; ids: number[];
+  /** A wish: someone gave it (waiting for staff or approved), and the giver's table, null when their bill has none (0152). */
+  gifted: boolean; gifterTable: string | null };
 /** An approved takeaway or delivery order, followed to the door (customer_order_tracking). */
 export type TrackedOrder = { idBusiness: number; id: number; idReservation: number; type: OrderType;
   status: "preparing" | "done" | "shipping" | "delivered" | "picked_up" | "cancelled"; createdAt: string; total: number; lines: Line[] };

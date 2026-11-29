@@ -14,7 +14,7 @@ opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
 |---|---|---|
 | Menu | sections on the side, the dishes, the order card beside them | section chips, dishes, the floating bar opens the order |
 | Bill | orders waiting for the place and the bill; beside them Ask for the bill and Leave table | the same, one column |
-| Gifts | the wishes here; beside them your gift card (used this month, your wish, or Make a wish) | your gift card, then the wishes |
+| Gifts | the wishes here; beside them your gift card (used this month, gifted and waiting for staff, your wish, or Make a wish) | your gift card, then the wishes |
 | Chat | the people here with each one's state; beside them the open chat | the people; a chat opens full screen with Back |
 
 | Button | What it does |
@@ -24,8 +24,8 @@ opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
 | Ask for the bill | `ask_for_bill`; then shows when you asked. |
 | Leave table | Window first (chats are deleted for both, the QR code is needed again), then `leave_table`. |
 | Make a wish / Wish for it | One dish (`create_gift_wish`); one gift a month at each restaurant (GIFT WISH RULE). |
-| Cancel my wish | Takes the wish back before anyone gifts it. |
-| Gift it | Window first (the price goes on your own bill), then `gift_wish`. |
+| Cancel my wish | Takes the wish back before anyone gifts it. Once gifted, the card says "Cola can is gifted to you · Table 4 gave it; it comes once staff approve" and Cancel is gone (`list_my_orders`' `gifted`, `gifter_table`, 0152). Why: Cancel was still offered and then refused (WISH_ALREADY_GIFTED), and the wisher was never told who gave it. |
+| Gift it | Window first (the price goes on your own bill), then `gift_wish`. A bill with no table (from a booking) gets the window's lines without a table number. Why: they said "your bill, table .". |
 | Ask to chat / ✓ / × | `request_chat`, `answer_chat`; every chat starts with a request (CUSTOMER CHAT RULE). Asking needs your own nickname: without one it says "Set a nickname in Account first" (`NICKNAME_REQUIRED`, 0151). Why: the other person sees only people with a nickname, so the request would wait unseen. |
 | Open / Send / Block | The chat, a message (`send_chat_message`), blocking (`block_customer`). |
 

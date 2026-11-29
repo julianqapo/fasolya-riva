@@ -129,12 +129,17 @@ export function GiftCard({ t, lang, s }: P) {
       <div className={styles.gtop}>
         <span className={styles.gic}><Icon icon={Gift} size={18} /></span>
         <div className={ui.grow}>
-          {g ? <><b>{t("gift.used")}</b><span className={ui.sub}>{t("gift.used_line", { dish: word(g.lines[0]?.product, lang) })}</span></>
+          {g ? <><b>{t("gift.used")}</b><span className={ui.sub}>{g.gifterTable
+              ? t("gift.used_line_table", { dish: word(g.lines[0]?.product, lang), table: g.gifterTable })
+              : t("gift.used_line", { dish: word(g.lines[0]?.product, lang) })}</span></>
+            // gifted, waiting for staff: say so, and offer no Cancel (the database refuses it: WISH_ALREADY_GIFTED)
+            : w?.gifted ? <><b>{t("gift.gifted", { dish: word(w.lines[0]?.product, lang) })}</b><span className={ui.sub}>{w.gifterTable
+              ? t("gift.gifted_line_table", { table: w.gifterTable }) : t("gift.gifted_line")}</span></>
             : w ? <><b>{t("gift.wished", { dish: word(w.lines[0]?.product, lang) })}</b><span className={ui.sub}>{t("gift.wished_line")}</span></>
             : <><b>{t("gift.unused")}</b><span className={ui.sub}>{t("gift.unused_line")}</span></>}
         </div>
       </div>
-      {!g && (w ? (
+      {!g && !w?.gifted && (w ? (
         <button type="button" className={`${styles.link} ${styles.red}`} data-help="cancel-wish" onClick={() => void s.cancelWish()}>
           <Icon icon={X} size={16} /><span className={ui.grow}>{t("cancel_wish")}</span>
         </button>
@@ -157,7 +162,7 @@ export function Wishes({ t, lang, s }: P) {
           return (
             <div key={w.id} className={ui.row}>
               <span className={styles.ph}>{word(d?.name, lang).slice(0, 1)}</span>
-              <div className={ui.grow}>{t("wisher", { name: w.nickname, table: w.table ?? "" })}
+              <div className={ui.grow}>{w.table ? t("wisher", { name: w.nickname, table: w.table }) : w.nickname}
                 <div className={ui.sub}>{t("wishes_for", { dish: word(d?.name, lang) })}{d ? ` · ${money(d.price, money0(s), lang)}` : ""}</div></div>
               <Button data-help="gift-it" onClick={() => s.openWin({ gift: w })}>{t("gift_it")}</Button>
             </div>
@@ -268,13 +273,15 @@ export function TableWindows({ t, lang, s }: P) {
         {err}
       </Modal>
       <Modal open={!!gift} onClose={s.closeWin} title={t("gift_q", { dish: word(d?.name, lang), name: gift?.nickname ?? "" })} icon={Gift}
-        context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")}
+        context={s.seat?.place ? t("table_n", { n: s.seat.place }) : t("gift_context")} closeLabel={t("close")}
         footer={<><Button data-help="stay" onClick={s.closeWin}>{t("not_now")}</Button>
           <Button variant="primary" data-help="gift-it" loading={s.busy} onClick={() => gift && void s.gift(gift)}>{t("gift_it")}</Button></>}>
         <ol className={ui.steps}>
-          <li>{t("gift.1", { price: d && p ? money(d.price, p.currency, lang) : "", table: s.seat?.place ?? "" })}</li>
-          <li>{t("gift.2", { table: gift?.table ?? "" })}</li>
-          <li>{t("gift.3", { name: gift?.nickname ?? "", table: s.seat?.place ?? "" })}</li>
+          {/* a bill with no table (from a booking, say) gets the lines without one, never "table ." */}
+          <li>{s.seat?.place ? t("gift.1", { price: d && p ? money(d.price, p.currency, lang) : "", table: s.seat.place })
+            : t("gift.1_nt", { price: d && p ? money(d.price, p.currency, lang) : "" })}</li>
+          <li>{gift?.table ? t("gift.2", { table: gift.table }) : t("gift.2_nt", { name: gift?.nickname ?? "" })}</li>
+          <li>{s.seat?.place ? t("gift.3", { name: gift?.nickname ?? "", table: s.seat.place }) : t("gift.3_nt", { name: gift?.nickname ?? "" })}</li>
         </ol>
         {err}
       </Modal>

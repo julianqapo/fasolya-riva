@@ -33,6 +33,8 @@
   "alert.chat_line": "ܒ {name}، ܦܬܘܪܐ {table} · ܟܠ ܡܡܠܠܐ ܫܪܐ ܒܐܝܢ",
   "alert.gift": "ܐܢܫ ܝܗܒ ܠܟ {dish}",
   "alert.gift_line": "ܐܬܐ ܠܦܬܘܪܟ ܡܓܢ",
+  "alert.gift_table": "ܦܬܘܪܐ {table} ܝܗܒ ܠܟ {dish}",
+  "alert.chat_line_nt": "ܒ {name} · ܟܠ ܡܡܠܠܐ ܫܪܐ ܒܐܝܢ",
   "alert.debt_confirmed": "ܚܘܒܐ ܐܫܬܪܪ",
   "alert.debt_denied": "ܚܘܒܐ ܐܣܬܠܩ: ܕܘܟܬܐ ܐܬܝܕܥܬ",
   "alert.declined": "ܫܘܐܠܐ ܐܣܬܠܩ",

@@ -33,6 +33,8 @@
   "alert.chat_line": "لە {name}، مێزی {table} · هەر چاتێک بە بەڵێ دەست پێدەکات",
   "alert.gift": "کەسێک {dish}ی بە دیاری بۆ ناردیت",
   "alert.gift_line": "بێ بەرامبەر دێتە سەر مێزەکەت",
+  "alert.gift_table": "مێزی {table} {dish}ی بە دیاری بۆ ناردیت",
+  "alert.chat_line_nt": "لە {name} · هەر چاتێک بە بەڵێ دەست پێدەکات",
   "alert.debt_confirmed": "قەرزەکە پشتڕاستکرایەوە",
   "alert.debt_denied": "قەرزەکە ڕەتکرایەوە: شوێنەکە ئاگادار کرا",
   "alert.declined": "داواکە ڕەتکرایەوە",

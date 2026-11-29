@@ -2262,7 +2262,11 @@ GIFT WISH RULE (closed decision, restaurant business type only):
      approve_online_order, a one-line order), with: the line billed to id_reservation_gifter, id_customer = the
      gifter, and reservation_order.id_reservation_gift_receiver = id_reservation (the
      wisher's bill). The kitchen ticket prints where to deliver it (SPLIT-PRINTING RULE).
-     The wisher sees "<gifter's table> gifted you <item>" in the app.
+     The wisher sees "<gifter's table> gifted you <item>" in the app ("Someone" when the giver's bill has no table).
+     From the moment it is gifted, before approval, the wisher sees it is gifted and from which table, and is no longer
+     offered Cancel (list_my_orders: gifted, gifter_table, 0152; cancel_pending_order refuses it, WISH_ALREADY_GIFTED).
+       Why: the wisher still saw "You wish for…" with Cancel, which was then refused. Example: Yahoo's Cola can, gifted
+       by Julian, showed nothing for Yahoo until staff approved it.
      Reject → status 'rejected'; it does not count toward the month.
      If the wisher's bill is already closed, approval is refused (fn_place_order_line,
      BILL_CLOSED) and the server sets the wish to 'expired' at once. The same for a normal

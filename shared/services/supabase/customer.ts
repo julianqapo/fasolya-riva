@@ -251,7 +251,8 @@ export function myOrdersFrom(r: Record<string, unknown> | null): MyOrders {
   for (const w of ((r?.waiting as Record<string, unknown>[]) ?? [])) {
     const key = String(w.order_group);
     const g = groups.get(key) ?? { idBusiness: Number(w.id_business), group: key, type: w.order_type as "on_site", lines: [], status: w.status as "pending",
-      rejectedReason: (w.rejected_reason as string | null) ?? null, isGiftWish: !!w.is_gift_wish, createdAt: String(w.created_at), ids: [] };
+      rejectedReason: (w.rejected_reason as string | null) ?? null, isGiftWish: !!w.is_gift_wish, createdAt: String(w.created_at), ids: [],
+      gifted: !!w.gifted, gifterTable: w.gifter_table == null ? null : String(w.gifter_table) };
     g.lines.push({ product: words(w.product), quantity: Number(w.quantity), price: Number(w.price_shown ?? 0), note: (w.note as string | null) ?? null });
     g.ids.push(Number(w.id));
     groups.set(key, g);

@@ -33,6 +33,8 @@
   "alert.chat_line": "في {name}، الطاولة {table} · كل دردشة تبدأ بموافقة",
   "alert.gift": "أحدهم أهداك {dish}",
   "alert.gift_line": "يصل إلى طاولتك مجاناً",
+  "alert.gift_table": "أهدتك الطاولة {table} {dish}",
+  "alert.chat_line_nt": "في {name} · كل دردشة تبدأ بموافقة",
   "alert.debt_confirmed": "أُكّد الدين",
   "alert.debt_denied": "رُفض الدين: أُبلغ المكان",
   "alert.declined": "رُفض الطلب",
