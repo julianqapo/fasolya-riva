@@ -29,7 +29,7 @@ test("every type has its route group, its file and its install files, named the 
     assert.ok(existsSync(join(app, "app", `(${name})`, "layout.tsx")), `app/(${name})/layout.tsx: the type's guard`);
     assert.ok(existsSync(join(app, "business-types", `${name}.ts`)), `business-types/${name}.ts`);
     const dir = join(app, "public", "types", name);
-    for (const f of ["manifest.webmanifest", "apple-touch-icon.png", "icon.svg"]) assert.ok(existsSync(join(dir, f)), `public/types/${name}/${f}`);
+    for (const f of ["manifest.webmanifest", "apple-touch-icon.png", "icon.svg", "badge.png"]) assert.ok(existsSync(join(dir, f)), `public/types/${name}/${f}`);
     const manifest = JSON.parse(readFileSync(join(dir, "manifest.webmanifest"), "utf8")) as { name: string; icons: { src: string }[] };
     assert.equal(manifest.name, type.appName, `public/types/${name}/manifest.webmanifest: the same name as business-types/${name}.ts`);
     for (const i of manifest.icons) {

@@ -51,4 +51,11 @@ for name, (draw, light, dark) in files.items():
             svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">'
                    f'<rect width="512" height="512" rx="{rx}" fill="{p["w"]}"/><g transform="translate(256 256) scale(3.4)">{draw(p)}</g></svg>\n')
             for out in OUTS: (out / f"{name}-{mode}{suffix}.svg").write_text(svg)
+    # "<name>-badge.svg": the logo's shape alone, white on see-through, cut close: the small icon Android shows in the
+    # status bar for a notification. Android keeps only the shape of that icon and paints it white, so a full-colour
+    # square showed as a plain white square (owner, 2026-11-29).
+    white = {k: "#FFFFFF" for k in light}
+    badge = (f'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="-46 -46 92 92">'
+             f'<g>{draw(white)}</g></svg>\n')
+    for out in OUTS: (out / f"{name}-badge.svg").write_text(badge)
 subprocess.run(["node", str(HERE / "icons.mjs")], check=True, cwd=ROOT)

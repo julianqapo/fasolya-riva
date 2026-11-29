@@ -6,6 +6,7 @@
 //   icon-192.png, -512    the installed app on a computer (manifest "any"): rounded, Chrome and Edge show it as drawn
 //   icon-maskable-512.png Android's home screen (manifest "maskable"): a full square, Android cuts its own shape
 //   apple-touch-icon.png  iPhone and iPad: a full square, iOS rounds it and fills see-through corners with black
+//   badge.png             Android's status bar, for a notification: the logo's shape, white on see-through, 96px
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
@@ -20,6 +21,7 @@ async function iconsFor(logo, dir) {
   await png(rounded, 512, "icon-512.png");
   await png(square, 512, "icon-maskable-512.png");
   await png(square, 180, "apple-touch-icon.png");
+  await png(join(brand, `${logo}-badge.svg`), 96, "badge.png");
   console.log(`${dir}: ${logo}`);
 }
 

@@ -6,6 +6,8 @@
 // - /version.json: always from the network, so "New version ready" is never fooled by a copy.
 // - push (CLAUDE.md section 8): a notification from the cloud's push sender is shown with its title and line; tapping it
 //   opens its page in the app (an open window of the app is used when there is one).
+//   Its small status-bar icon is /badge.png, the logo shape in white on see-through: Android keeps only the shape, so a
+//   full-colour icon there showed as a white square (owner, 2026-11-29).
 // While developing (/sw.js?dev=1) nothing is kept, so each change shows at once; push works the same.
 // shortcut: the copies of old builds stay until the browser clears them; delete caches by version if they grow.
 const CACHE = "fasolya-staff-1";
@@ -43,7 +45,7 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let m = { title: "Fasolya", body: "", url: "/" };
   try { m = { ...m, ...e.data.json() }; } catch { /* an empty push still shows the app's name */ }
-  e.waitUntil(self.registration.showNotification(m.title, { body: m.body, icon: "/apple-touch-icon.png", badge: "/apple-touch-icon.png",
+  e.waitUntil(self.registration.showNotification(m.title, { body: m.body, icon: "/apple-touch-icon.png", badge: "/badge.png",
     data: { url: m.url } }));
 });
 self.addEventListener("notificationclick", (e) => {

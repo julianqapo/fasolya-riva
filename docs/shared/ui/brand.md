@@ -28,6 +28,7 @@ a file it writes by hand, or the copies drift apart.
 | Installed app on a computer | `icon-192.png`, `icon-512.png` (rounded, manifest "any") | Chrome and Edge show it as drawn. |
 | Android home screen | `icon-maskable-512.png` (full square, manifest "maskable") | Android cuts its own shape. |
 | iPhone and iPad home screen | `apple-touch-icon.png` (full square, 180px) | iOS rounds it and fills see-through corners with black. |
+| Android status bar, for a notification (`sw.js` badge) | `badge.png` (the logo's shape, white on see-through, 96px, from `<name>-badge.svg`) | Android keeps only the shape and paints it white: the full-colour square showed as a plain white square (owner, 2026-11-29). |
 
 Every place shows the light logo, in dark mode too (owner, 2026-11-28: no dark logos for now). The dark files are kept
 for later; never use one without the owner's OK. Why: one logo everywhere is the one people learn. The customer app's manifest is

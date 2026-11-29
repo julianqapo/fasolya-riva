@@ -13,3 +13,18 @@ for (const f of manifests) test(`${f}: its bars are the page's grey`, () => {
   assert.equal(m.theme_color, "#F2F2F7");
   assert.equal(m.background_color, "#F2F2F7");
 });
+
+// the notification's status-bar icon (sw.js badge): Android keeps only its shape and paints it white, so it must be the
+// logo in white on see-through. The full-colour square it used before showed as a plain white square (owner, 2026-11-29).
+import sharp from "sharp";
+for (const f of globSync("apps/staff/public/types/*/badge.png")) test(`${f}: a white shape on see-through`, async () => {
+  const { data } = await sharp(f).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let clear = 0, shape = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) { clear++; continue; }
+    shape++;
+    assert.ok(data[i] > 240 && data[i + 1] > 240 && data[i + 2] > 240, "every visible pixel is white");
+  }
+  assert.ok(clear > data.length / 4 / 5 && shape > data.length / 4 / 5, "both see-through and shape");
+});
+test("every type has its badge", () => assert.equal(globSync("apps/staff/public/types/*/badge.png").length, manifests.length));
