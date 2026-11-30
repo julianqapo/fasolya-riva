@@ -1,0 +1,111 @@
+// shop-pc/server/src/cloud.ts — the shop PC's own connection to the cloud (CLAUDE.md section 2, Local server jobs), as the
+// business's active local server: its device token (login_kind 'server', TOKEN SIGNING RULE b), which pairing saves in a
+// file. With it the PC reads what exists only on the cloud (the waiting app orders, the customers' nicknames), calls the
+// cloud functions made for it (set_pending_order_status), and hears the waiting orders change (Realtime).
+// The token's business is the only one it ever asks for: the cloud's own policies give it nothing else
+// (fn_rls_server_business, fn_server_login). The PC never holds any other cloud key (SYNC CREDENTIAL RULE).
+// shortcut: the token file is written by hand while developing; pairing writes it (README, Not built yet: 5).
+import { readFileSync } from "node:fs";
+import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
+
+/** Why a cloud call failed, as a code the staff app has words for (CLEAR ERRORS): the cloud's own code (from its
+ *  `details`, ERROR LAYERS RULE), or one of the PC's: CLOUD_NOT_PAIRED (no device token yet), CLOUD_LOGIN_REFUSED (the
+ *  cloud no longer accepts it), CLOUD_UNREACHABLE (no answer: the internet is down or too slow). */
+/** Its status is 502 for the PC's own codes (this PC is the tablet's gateway to the cloud), never 503 or 520, which
+ *  Supabase's client retries by itself for a minute while the screen waits. */
+export class CloudError extends Error {
+  code: string;
+  status: number;
+  constructor(code: string, status: number, message = code) { super(message); this.code = code; this.status = status; }
+}
+
+export type CloudRead = { status: number; contentRange: string | null; body: string };
+export type Cloud = {
+  /** The business of the device token; null while the PC is not paired. */
+  businessId(): number | null;
+  /** GET /rest/v1/<table>?<search> on the cloud as the server login. */
+  read(table: string, search: URLSearchParams, headers?: { accept?: string; prefer?: string }): Promise<CloudRead>;
+  /** POST /rest/v1/rpc/<name> on the cloud as the server login; its JSON answer. */
+  rpc<T = unknown>(name: string, body: Record<string, unknown>): Promise<T>;
+  /** Hears every change of one table of this business; onConnected after each (re)connection, when changes may have
+   *  been missed. Returns the way to stop. */
+  watch(table: string, onChange: (op: "INSERT" | "UPDATE" | "DELETE") => void, onConnected: () => void): () => void;
+};
+
+const TIMEOUT_MS = 8_000;   // under the staff app's 10 seconds, so the tablet hears why instead of a bare TIMEOUT
+
+/** The device token's business, read from its middle part. The PC trusts its own file; the cloud checks the signature. */
+function businessOf(token: string): number | null {
+  try {
+    const claims = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { id_business?: unknown };
+    const id = Number(claims.id_business);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  } catch { return null; }
+}
+
+/** The cloud's error answer turned into a CloudError: its own code when it sent one, otherwise the HTTP meaning. */
+function failure(cloudStatus: number, text: string): CloudError {
+  // never 503 or 520 to the tablet: Supabase's client retries those by itself, and the screen would hang on "loading"
+  const status = cloudStatus >= 500 ? 502 : cloudStatus;
+  let body: { code?: string; message?: string; details?: string | null } = {};
+  try { body = JSON.parse(text); } catch { /* not JSON: a proxy's page */ }
+  try {
+    const d = body.details ? JSON.parse(body.details) as { code?: unknown } : null;
+    if (d && typeof d.code === "string") return new CloudError(d.code, status, body.message);
+  } catch { /* a detail that is not ours */ }
+  // the device token expired, was replaced or is not the cloud's: the owner approves this PC again (ONE ACTIVE SERVER RULE)
+  if (cloudStatus === 401 || body.code === "PGRST301" || body.code === "PGRST303") return new CloudError("CLOUD_LOGIN_REFUSED", 502, body.message);
+  if (cloudStatus >= 500) return new CloudError("CLOUD_UNREACHABLE", 502, body.message);
+  return new CloudError("UNKNOWN", status, body.message ?? text.slice(0, 200));
+}
+
+export function createCloud(opts: { url: string; key: string; tokenFile: string; fetch?: typeof fetch }): Cloud {
+  const doFetch = opts.fetch ?? fetch;
+  const base = opts.url.replace(/\/+$/, "");
+  // read each time: pairing (or a new approval) replaces the file without a restart
+  const token = (): string | null => {
+    try { const t = readFileSync(opts.tokenFile, "utf8").trim(); return t.split(".").length === 3 ? t : null; } catch { return null; }
+  };
+  const need = () => { const t = token(); if (!t) throw new CloudError("CLOUD_NOT_PAIRED", 502); return t; };
+
+  async function send(path: string, init: RequestInit): Promise<Response> {
+    const t = need();
+    try {
+      return await doFetch(base + path, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { apikey: opts.key, authorization: `Bearer ${t}`, ...(init.headers as Record<string, string>) } });
+    } catch (e) {
+      throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message);
+    }
+  }
+
+  return {
+    businessId: () => { const t = token(); return t ? businessOf(t) : null; },
+
+    async read(table, search, headers = {}) {
+      const r = await send(`/rest/v1/${encodeURIComponent(table)}?${search}`, {
+        headers: { accept: headers.accept ?? "application/json", ...(headers.prefer ? { prefer: headers.prefer } : {}) } });
+      const body = await r.text();
+      if (!r.ok && r.status !== 406) throw failure(r.status, body);   // 406: .single() found no row, the tablet reads it
+      return { status: r.status, contentRange: r.headers.get("content-range"), body };
+    },
+
+    async rpc<T>(name: string, body: Record<string, unknown>) {
+      const r = await send(`/rest/v1/rpc/${encodeURIComponent(name)}`, { method: "POST",
+        headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const text = await r.text();
+      if (!r.ok) throw failure(r.status, text);
+      return (text ? JSON.parse(text) : null) as T;
+    },
+
+    watch(table, onChange, onConnected) {
+      const t = token();
+      if (!t) return () => undefined;
+      // one Realtime subscription per business for the whole PC, never one per tablet (CLAUDE.md section 2)
+      const client = createClient(base, opts.key, { accessToken: async () => token() ?? t });
+      const channel: RealtimeChannel = client.channel(`shop-pc-${table}`)
+        .on("postgres_changes", { event: "*", schema: "public", table }, (p) => onChange(p.eventType))
+        .subscribe((status) => { if (status === "SUBSCRIBED") onConnected(); });
+      return () => { void client.removeChannel(channel); client.realtime.disconnect(); };
+    },
+  };
+}

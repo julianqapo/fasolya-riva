@@ -5,7 +5,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { DbError, errorCode, withTimeout } from "@fasolya/services/errors";
 import type { RejectedLine, WaitingOrder, WaitingOrders } from "@fasolya/services/online-orders";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useApproved } from "./online-orders.approved.ts";
@@ -14,8 +14,12 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for; anything else shows the general message (error.UNKNOWN). */
 const KNOWN = ["ORDER_NOT_PENDING", "PRICE_CHANGED", "NOTE_REQUIRED", "PRODUCT_UNAVAILABLE", "INSUFFICIENT_STOCK",
+  "ALREADY_ON_BILL", "CUSTOMER_CANCELLED", "CUSTOMER_CANCELLED_ON_BILL", "BILL_CLOSED", "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "CLOUD_UNREACHABLE",
+  "SERVER_REPLACED",
   "STATUS_ALREADY_CHANGED", "STATUS_NOT_ALLOWED", "REFUND_FIRST", "NOT_FOUND",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
+/** Answers after which the order is no longer waiting for this staff member (sql/RULES.md, Approval order). */
+const LEFT_THE_LIST = ["ORDER_NOT_PENDING", "ALREADY_ON_BILL", "CUSTOMER_CANCELLED", "CUSTOMER_CANCELLED_ON_BILL", "BILL_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 const MINUTE = 60_000;
@@ -108,9 +112,10 @@ export function useOnlineOrders(t: T) {
       return true;
     } catch (e) {
       const code = errorCode(e);
-      if (code === "ORDER_NOT_PENDING") {
-        // another tablet answered it, the customer cancelled it, or it expired: say so and refresh the list
-        toast(t("error.ORDER_NOT_PENDING"), "danger");
+      if (LEFT_THE_LIST.includes(code)) {
+        // another tablet answered it, the customer cancelled it, it expired, or (on the shop PC) it is already on a bill or
+        // its table's bill closed: say so, with the bill to open when there is one, and refresh the list
+        toast(t(`error.${code}`, { bill: e instanceof DbError ? e.bill ?? "" : "" }), "danger");
         setRejecting(null);
         void load(true);
       } else {

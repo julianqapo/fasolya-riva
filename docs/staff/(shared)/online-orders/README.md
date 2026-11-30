@@ -66,6 +66,15 @@ even when the shop is offline; nothing touches money or stock until someone insi
   customer orders again at the new price".
 - An item is no longer on the menu, or stock is short (PRODUCT_UNAVAILABLE, INSUFFICIENT_STOCK): leave it out or
   reject.
+- On the shop PC (hybrid), each of these also leaves the list with a red message (sql/RULES.md, How the shop PC does it):
+  already on a bill, so it cannot be rejected (ALREADY_ON_BILL, with the bill's number); the customer cancelled at that
+  same second and it came off the bill again (CUSTOMER_CANCELLED), or it is still on the bill because this waiter may not
+  cancel items (CUSTOMER_CANCELLED_ON_BILL, with the number); the table's bill is already closed (BILL_CLOSED).
+  Example: the internet drops as Ali approves Sara's pizza; Huda, still seeing it waiting, taps Reject and reads
+  "Already approved: it is on bill #412".
+- The shop PC cannot reach the cloud (CLOUD_UNREACHABLE), is not connected to it yet (CLOUD_NOT_PAIRED), the cloud no
+  longer accepts it (CLOUD_LOGIN_REFUSED) or another computer became the server (SERVER_REPLACED): the shared messages,
+  with "Try again" for the list.
 - No permission, account switched off, paid time ended: the shared messages.
 - No answer in 10 seconds (TIMEOUT): the message and the buttons work again; what was typed and unticked stays.
   "Try again" is safe: a second approval of the same order is refused (ORDER_NOT_PENDING).
@@ -91,6 +100,8 @@ open order's panel), `online-orders.sections.tsx` (list, order, actions, reject 
   `setStep`, `cancelOrder`.
 - Database: reads `reservation_order_pending` (its RLS: online_orders or the owner); reads the approved ones through
   `list_app_orders` (`customer_order_tracking`); writes only through `approve_online_order_cloud` (cloud mode),
-  `set_order_status` and `cancel_online_order`. In hybrid mode the shop PC approves (`approve_online_order`); this page
-  on the cloud address is then view only (CLAUDE.md section 2), which comes with the adapter.
+  `set_order_status` and `cancel_online_order`. In hybrid mode the page on the shop PC makes the same calls, and the shop
+  PC does the steps itself (reads the order on the cloud, `approve_online_order` here, `set_pending_order_status` there:
+  shop-pc/server/README.md); this page on the cloud address is then view only (CLAUDE.md section 2), which comes with the
+  adapter.
 

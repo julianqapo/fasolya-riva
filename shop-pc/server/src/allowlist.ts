@@ -23,6 +23,11 @@ export const ALLOWED_FUNCTIONS: readonly string[] = [
  *  shortcut: refused, not relayed; push sign-up, the business location, photo upload, sign-up and closing the business
  *  then fail on the shop PC address until the relay is built. */
 export const CLOUD_ONLY_FUNCTIONS: readonly string[] = [
-  "approve_online_order_cloud", "close_business", "mark_product_image_uploaded", "register_business",
+  "close_business", "mark_product_image_uploaded", "register_business",
   "remove_push_subscription", "save_push_subscription", "set_business_location",
 ];
+
+/** Functions of the cloud that this PC answers itself, doing their hybrid steps (orders.ts): approving or rejecting an
+ *  app order (sql/RULES.md, Approval order). Why not passed on: in hybrid the bill is on this PC, and the cloud's
+ *  approve_online_order_cloud refuses a hybrid business's staff (its copy is read-only, SYNC LOCK GUARD). */
+export const RELAYED_FUNCTIONS: readonly string[] = ["approve_online_order_cloud"];

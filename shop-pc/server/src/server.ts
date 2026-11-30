@@ -2,9 +2,11 @@
 // project answers, so the staff app's Supabase adapter works unchanged when it is opened on this PC (services.container.ts
 // picks this PC's own address):
 //   POST /functions/v1/staff-login   the POS login, checked by the database and signed with the local key (LOCAL LOGIN RULE)
-//   GET  /rest/v1/<table>            a table read (rest.ts), as the staff member's login, limited by RLS
+//   GET  /rest/v1/<table>            a table read (rest.ts), as the staff member's login, limited by RLS; the two tables
+//                                    that exist only on the cloud are read there (orders.ts)
 //   POST /rest/v1/rpc/<function>     a function call, allow-list only (rpc.ts, allowlist.ts); a failed one is written to
-//                                    the developer's error log afterwards (errorlog.ts)
+//                                    the developer's error log afterwards (errorlog.ts); approving an app order is done by
+//                                    this PC itself, step by step (orders.ts)
 //   everything else                  the staff app's files (static.ts)
 // Every answer that is not a file is JSON shaped like Supabase's, so the app's error codes stay the same (ERROR LAYERS
 // RULE: a database error's detail carries {"code": …}).
@@ -16,11 +18,14 @@ import { verifyJwt, type Claims } from "./jwt.ts";
 import { buildRead, RequestError } from "./rest.ts";
 import { buildCall, pickFunction } from "./rpc.ts";
 import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS } from "./allowlist.ts";
+import { CLOUD_TABLES, OrderError, type Orders } from "./orders.ts";
+import { CloudError } from "./cloud.ts";
 import { serveApp } from "./static.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
 import { claimsFor, readInput, signJwt } from "../../../cloud/functions/staff-login/login.ts";
 
-export type Deps = { db: Database; catalog: Catalog; key: string; slug: string; type: string; appDir: string; now?: () => number };
+/** orders: the hybrid online orders (orders.ts); missing while this PC has no cloud connection set up. */
+export type Deps = { db: Database; catalog: Catalog; key: string; slug: string; type: string; appDir: string; orders?: Orders; now?: () => number };
 
 const MAX_BODY = 1024 * 1024;   // a request body over 1 MB is refused unread: no screen sends anything near it
 const ALLOWED = new Set(ALLOWED_FUNCTIONS);
@@ -60,6 +65,8 @@ const tabletAddress = (req: IncomingMessage) => (req.socket.remoteAddress ?? "")
 function dbError(res: ServerResponse, e: unknown) {
   const err = e as { code?: string; message?: string; detail?: string; hint?: string };
   if (e instanceof RequestError) { json(res, e.status, { code: e.code, message: e.message, details: null, hint: null }); return; }
+  if (e instanceof OrderError) { json(res, e.status, { ...appError(e.code, e.message), details: JSON.stringify({ code: e.code, ...e.extra }) }); return; }
+  if (e instanceof CloudError) { json(res, e.status, appError(e.code, e.message)); return; }
   if (typeof err.code !== "string" || err.code.length !== 5) {
     console.error("request failed:", err.message);
     json(res, 500, appError("UNKNOWN", "the shop PC could not answer"));
@@ -92,6 +99,13 @@ export function createHandler(deps: Deps) {
   }
 
   async function read(req: IncomingMessage, res: ServerResponse, table: string, search: URLSearchParams, claims: Claims) {
+    if (CLOUD_TABLES.has(table)) {
+      // they exist only on the cloud (sql/INDEX.md: WHERE EACH TABLE EXISTS): read there, for this business only (orders.ts)
+      if (!deps.orders) throw new CloudError("CLOUD_NOT_PAIRED", 502);
+      const r = await deps.orders.read(claims, table, search, { accept: String(req.headers.accept ?? "") || undefined, prefer: String(req.headers.prefer ?? "") });
+      json(res, r.status, req.method === "HEAD" ? undefined : r.body, r.contentRange ? { "Content-Range": r.contentRange } : {});
+      return;
+    }
     const prefer = String(req.headers.prefer ?? "");
     const withCount = /count=(exact|planned|estimated)/.test(prefer);
     const r = buildRead(deps.catalog, table, search, withCount);
@@ -117,6 +131,14 @@ export function createHandler(deps: Deps) {
 
   async function call(req: IncomingMessage, res: ServerResponse, name: string, claims: Claims) {
     if (CLOUD_ONLY.has(name)) { json(res, 409, appError("CLOUD_ONLY", `${name} exists only on the cloud`)); return; }
+    if (name === "approve_online_order_cloud") {
+      // approving an app order in hybrid: this PC does the steps itself (orders.ts, RELAYED_FUNCTIONS)
+      if (!deps.orders) throw new CloudError("CLOUD_NOT_PAIRED", 502);
+      const body = await readBody(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "PGRST102", "the body must be a JSON object");
+      json(res, 200, await deps.orders.approve(claims, body as Record<string, unknown>));
+      return;
+    }
     const candidates = ALLOWED.has(name) ? deps.catalog.functions.get(name) : undefined;
     if (!candidates?.length) { json(res, 404, { code: "PGRST202", message: `no function "${name.slice(0, 64)}" may be called here`, details: null, hint: null }); return; }
     const body = await readBody(req);

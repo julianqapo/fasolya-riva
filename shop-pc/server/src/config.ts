@@ -21,6 +21,11 @@ export type Config = {
   keyFile: string;
   /** sql/migrations: run at start, the ones for this server only (SCHEMA DEPLOYMENT RULE). */
   migrationsDir: string;
+  /** The cloud (the Supabase project's address and its publishable key, which every app holds) and the file with this
+   *  PC's device token (cloud.ts). Empty address: the PC is not connected to the cloud; app orders answer CLOUD_NOT_PAIRED. */
+  cloudUrl: string;
+  cloudKey: string;
+  cloudTokenFile: string;
 };
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -37,6 +42,7 @@ export function readConfig(env: Record<string, string | undefined> = process.env
   if (!/^[a-z0-9-]{3,40}$/.test(slug)) throw new Error("FASOLYA_SLUG is not a link name (SLUG RULE)");
   if (!/^[a-z]+$/.test(type)) throw new Error("FASOLYA_TYPE is not a business type name");
   const port = Number(env.FASOLYA_PORT ?? 3400);
+  if (env.FASOLYA_CLOUD_URL?.trim() && !env.FASOLYA_CLOUD_KEY?.trim()) throw new Error("FASOLYA_CLOUD_KEY is not set (see shop-pc/server/README.md)");
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("FASOLYA_PORT is not a port number");
   return {
     dbUrl: need("FASOLYA_DB_URL"),
@@ -45,5 +51,8 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     appDir: env.FASOLYA_APP_DIR?.trim() || join(repoRoot, "apps/staff/out"),
     keyFile: env.FASOLYA_KEY_FILE?.trim() || join(repoRoot, "shop-pc/server/.data/local-key"),
     migrationsDir: env.FASOLYA_MIGRATIONS_DIR?.trim() || join(repoRoot, "sql/migrations"),
+    cloudUrl: env.FASOLYA_CLOUD_URL?.trim() ?? "",
+    cloudKey: env.FASOLYA_CLOUD_KEY?.trim() ?? "",
+    cloudTokenFile: env.FASOLYA_CLOUD_TOKEN_FILE?.trim() || join(repoRoot, "shop-pc/server/.data/cloud-token"),
   };
 }

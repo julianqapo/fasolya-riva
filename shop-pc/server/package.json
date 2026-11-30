@@ -1,13 +1,14 @@
 {
   "name": "@fasolya/shop-pc-server",
   "private": true,
-  "description": "The local server program on the shop's computer (CLAUDE.md section 2, Local server jobs): serves the staff app, answers its reads and function calls against the local PostgreSQL, and signs staff logins with the local key. Bundled with PostgreSQL into one installer (shop-pc/installer/).",
+  "description": "The local server program on the shop's computer (CLAUDE.md section 2, Local server jobs): serves the staff app, answers its reads and function calls against the local PostgreSQL, and signs staff logins with the local key, and handles the app orders that wait on the cloud. Bundled with PostgreSQL into one installer (shop-pc/installer/).",
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",
     "dev-setup": "bash scripts/dev-setup.sh"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "pg": "^8.16.0",
     "ws": "^8.23.1"
   },

@@ -453,6 +453,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch; the finish approves waiting orders already on a bill (0078); the finish first moves the cloud id counters past the business's ids (0142)
 - [fn_move_cloud_counters](rpc/fn_move_cloud_counters.sql) — (cloud) moves every synced table's shared id counter past one business's highest id, each table locked for a moment, before the cloud writes for it again (SYNC BARRIER step 4a, GO BACK TO CLOUD)
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
+- [list_app_order_lines](rpc/list_app_order_lines.sql) — local only, the shop PC program's own: the app orders already on one of its bills, for the APPROVAL CHECK (open bills) and the reject check (by pending id)
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
 - [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days and keeps the highest deleted id (SYNC POSITION RULE)
 - [run_cloud_hourly_jobs](rpc/run_cloud_hourly_jobs.sql) — (cloud) the hourly procedure: cloud-mode businesses erase deleted customers' delivery records; the owner's paid-time reminders are queued and sent notifications older than 7 days deleted
@@ -719,4 +720,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0154_log_system_error_definer](migrations/0154_log_system_error_definer.sql) — both: log_system_error runs as its owner (SECURITY DEFINER), like every function another role may call
 - [0155_local_server_writes_error_log](migrations/0155_local_server_writes_error_log.sql) — local: the local server program's role (fasolya_local_server) may call log_system_error, so every failed staff call on a shop PC is logged (WHO LOGS A FAILED ACTION)
 - [0156_live_updates_wakeup](migrations/0156_live_updates_wakeup.sql) — local: the sync wake-up NOTIFY names the business, the table and the change (never the row), for the shop PC's live updates
+- [0157_server_reads_customer_nickname](migrations/0157_server_reads_customer_nickname.sql) — cloud: the business's active local server reads the customers who joined or ordered there (customer_server_read), nickname only, as staff do
+- [0158_list_app_order_lines](migrations/0158_list_app_order_lines.sql) — local: list_app_order_lines, for the shop PC's hybrid online orders (APPROVAL CHECK, the reject check)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

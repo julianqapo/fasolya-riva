@@ -12,6 +12,8 @@ import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
 import { ALLOWED_FUNCTIONS } from "./allowlist.ts";
 import { createLive, listen } from "./live.ts";
+import { createCloud } from "./cloud.ts";
+import { createOrders, keepOrdersLive } from "./orders.ts";
 
 const config = readConfig();
 if (config.adminDbUrl) {
@@ -24,13 +26,22 @@ const missing = ALLOWED_FUNCTIONS.filter((f) => !catalog.functions.has(f));
 if (missing.length) throw new Error(`the database lacks allow-listed functions: ${missing.join(", ")}`);
 const key = loadLocalKey(config.keyFile);
 
-const server = createServer(createHandler({ db, catalog, key, slug: config.slug, type: config.type, appDir: config.appDir }));
 // live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts)
 const live = createLive({ key });
 const listener = listen(config.dbUrl, live);
+
+// app orders in hybrid (orders.ts): read and answered on the cloud with this PC's device token, kept live on the screens,
+// and checked against the bills after each reconnection and every 5 minutes (APPROVAL CHECK)
+const cloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: config.cloudTokenFile }) : null;
+const orders = cloud ? createOrders({ db, cloud }) : undefined;
+const stopOrders = cloud && orders ? keepOrdersLive(cloud, orders, live.deliver) : null;
+if (!cloud) console.log("not connected to the cloud (FASOLYA_CLOUD_URL): app orders are not served");
+
+const server = createServer(createHandler({ db, catalog, key, slug: config.slug, type: config.type, appDir: config.appDir, orders }));
 server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
 server.listen(config.port, () => console.log(`shop PC server for ${config.slug} on port ${config.port}`));
 const stop = () => {
+  stopOrders?.();
   live.close();
   server.close(() => void Promise.all([listener.close(), db.close()]).then(() => process.exit(0)));
 };

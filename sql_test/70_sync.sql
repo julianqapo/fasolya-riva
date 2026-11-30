@@ -107,3 +107,22 @@ SELECT test.eq((SELECT prosrc ~ 'pg_notify\(''sync_queue'', pg_catalog\.jsonb_bu
                   FROM pg_proc WHERE oid = 'public.fn_sync_enqueue()'::regprocedure), true,
   'the sync wake-up names only the business, the table and the change, never the row');
 \endif
+
+-- HYBRID ONLINE ORDERS (0158), local: the shop PC learns which app orders are already on one of its bills
+-- (Approval order: APPROVAL CHECK, On reject). Adam's takeaway above put waiting order 9100001 on a new open bill.
+\if :is_local
+SELECT test.eq((public.list_app_order_lines(2, NULL) -> 0 ->> 'id_pending')::bigint, 9100001::bigint, 'the open bill''s app line is listed');
+SELECT test.eq((public.list_app_order_lines(2, NULL) -> 0 ->> 'is_open')::boolean, true, 'on an open bill');
+SELECT test.eq((public.list_app_order_lines(2, ARRAY[9100001]::bigint[]) -> 0 ->> 'id_staff')::bigint, :adam_owner_local::bigint,
+  'by its pending id, with the staff member who approved it');
+SELECT test.eq(public.list_app_order_lines(1, NULL), '[]'::jsonb, 'Riva sees none of Adam''s lines (BUSINESS ISOLATION RULE)');
+SELECT test.eq(public.list_app_order_lines(1, ARRAY[9100001]::bigint[]), '[]'::jsonb, 'not even by its id');
+-- a cancelled line is on no bill any more
+UPDATE public.reservation_order SET is_deleted = true, deleted_at = now() WHERE id_business = 2 AND id_reservation_order_pending = 9100001;
+SELECT test.eq(public.list_app_order_lines(2, ARRAY[9100001]::bigint[]), '[]'::jsonb, 'a cancelled line is left out');
+-- only the shop PC program's own role may call it: it takes the business as an input
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r
+                 WHERE has_function_privilege(r, 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE')), 0::bigint, 'no login may call it');
+SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE'), true,
+  'the shop PC program may');
+\endif

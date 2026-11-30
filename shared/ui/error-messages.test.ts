@@ -1,7 +1,7 @@
 // shared/ui/error-messages.test.ts — CLEAR ERRORS (CLAUDE.md section 9): every error code the app can receive has a
 // message of its own, in every language. Reads the code itself:
 //   - the codes the services, cloud functions and the shop PC's server can answer: new DbError("X") in shared/services,
-//     code: "X" in cloud/functions, appError("X") and code: "X" in shop-pc/server;
+//     code: "X" in cloud/functions, appError("X"), code: "X", new CloudError("X") and new OrderError(n, "X") in shop-pc/server;
 //   - the codes each page handles: the KNOWN list in its <page>.logic.ts, each shown as t("error.X").
 // Fails when a page handles a code without words for it (page or shared i18n, all four languages), or when a code the
 // services can answer is handled by no page and has no shared message (it would only ever show "Something went wrong").
@@ -21,9 +21,10 @@ for (const f of globSync("shared/services/**/*.ts").filter((f) => !f.endsWith(".
   for (const m of readFileSync(f, "utf8").matchAll(/new DbError\("([A-Z_]+)"/g)) serviceCodes.add(m[1]);
 for (const f of globSync("cloud/functions/**/*.ts").filter((f) => !f.endsWith(".test.ts")))
   for (const m of readFileSync(f, "utf8").matchAll(/code: "([A-Z_]+)"/g)) serviceCodes.add(m[1]);
-// the shop PC's server answers the staff app too: its own codes (appError("X", …), code: "X")
+// the shop PC's server answers the staff app too: its own codes (appError("X", …), code: "X", new CloudError("X", …),
+// new OrderError(status, "X", …))
 for (const f of globSync("shop-pc/server/src/**/*.ts").filter((f) => !f.endsWith(".test.ts")))
-  for (const m of readFileSync(f, "utf8").matchAll(/(?:appError\(|code: )"([A-Z_]+)"/g)) serviceCodes.add(m[1]);
+  for (const m of readFileSync(f, "utf8").matchAll(/(?:appError\(|code: |new CloudError\(|new OrderError\(\d+, )"([A-Z_]+)"/g)) serviceCodes.add(m[1]);
 
 const pages = globSync("apps/*/app/**/*.logic.ts").map((f) => {
   const known = readFileSync(f, "utf8").match(/const KNOWN = \[([^\]]*)\]/);

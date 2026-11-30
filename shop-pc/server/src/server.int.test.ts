@@ -10,7 +10,7 @@ import pg from "pg";
 import { openDatabase, type Database } from "./db.ts";
 import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
-import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS } from "./allowlist.ts";
+import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS, RELAYED_FUNCTIONS } from "./allowlist.ts";
 import { claimsFor, signJwt } from "../../../cloud/functions/staff-login/login.ts";
 import { createLive, listen } from "./live.ts";
 import { createClient } from "@supabase/supabase-js";
@@ -32,6 +32,12 @@ before(async () => {
   server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  // the dev database keeps what earlier runs sold: the owner receives colas first, through the real function
+  const owner = await signJwt(claimsFor(1, Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id),
+    Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  const stocked = await post("/rest/v1/rpc/receive_stock", { p_request_key: randomUUID(), p_id_product: 1000, p_quantity: 30, p_total_cost: 30 * 750,
+    p_source: "purchase", p_id_invoice: 1000 }, owner);
+  if (stocked.status !== 200) throw new Error(`cannot stock the dev database: ${await stocked.text()}`);
 });
 after(async () => { if (skip) return; live.close(); await listener.close(); server.close(); await db.close(); await admin.end(); });
 
@@ -43,11 +49,11 @@ const loginAs = async (username = "waiter", password = "Waiter#2026", slug = "ri
   post("/functions/v1/staff-login", { slug, username, password });
 const token = async () => (await (await loginAs()).json()).token as string;
 
-test("every allow-listed function exists here and a staff login may call it; every cloud-only one does not exist", { skip }, async () => {
+test("every allow-listed function exists here and a staff login may call it; every cloud-only or relayed one does not exist", { skip }, async () => {
   const rows = (await admin.query(`SELECT n, EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname = n AND p.pronamespace = 'public'::regnamespace
       AND has_function_privilege('authenticated', p.oid, 'EXECUTE')) AS ok,
       EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname = n AND p.pronamespace = 'public'::regnamespace) AS here
-    FROM unnest($1::text[]) n`, [[...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS]])).rows;
+    FROM unnest($1::text[]) n`, [[...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS, ...RELAYED_FUNCTIONS]])).rows;
   for (const r of rows) assert.equal(ALLOWED_FUNCTIONS.includes(r.n) ? r.ok : !r.here, true, r.n);
 });
 
@@ -119,12 +125,15 @@ test("writes: a bill and an order are saved here, queued for the cloud, and a re
   const open = { p_request_key: key, p_id_place: 1000, p_order_type: "on_site" };
   const first = await (await post("/rest/v1/rpc/open_bill", open, t)).json();
   assert.deepEqual(await (await post("/rest/v1/rpc/open_bill", open, t)).json(), first, "Try again with the same key: the same answer");
-  const before = Number((await admin.query("SELECT count(*) FROM public.reservation_order WHERE id_business = 1")).rows[0].count);
+  // this bill's own lines: the other test file saves orders at the same time
+  const lines = async () => Number((await admin.query("SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_reservation = $1",
+    [first.id_reservation])).rows[0].count);
+  const before = await lines();
   const queued = Number((await admin.query("SELECT count(*) FROM public.sync_queue WHERE id_business = 1")).rows[0].count);
   const send = { p_request_key: randomUUID(), p_id_reservation: first.id_reservation, p_lines: [{ id_product: 1000, quantity: 1 }] };
   assert.equal((await post("/rest/v1/rpc/send_order", send, t)).status, 200);
   assert.equal((await post("/rest/v1/rpc/send_order", send, t)).status, 200, "the retry");
-  assert.equal(Number((await admin.query("SELECT count(*) FROM public.reservation_order WHERE id_business = 1")).rows[0].count), before + 1);
+  assert.equal(await lines(), before + 1);
   assert.ok(Number((await admin.query("SELECT count(*) FROM public.sync_queue WHERE id_business = 1")).rows[0].count) > queued, "queued for the cloud");
 });
 

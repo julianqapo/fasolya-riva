@@ -6,6 +6,9 @@ export class DbError extends Error {
   readonly code: string;
   /** When a refusal says how long to wait (LOGIN_BLOCKED): the time it may be tried again. */
   retryAt?: Date;
+  /** When a refusal names the bill it is about (ALREADY_ON_BILL, CUSTOMER_CANCELLED_ON_BILL from the shop PC): its number,
+   *  so the message can say which bill to open. */
+  bill?: number;
   constructor(code: string, message = code) { super(message); this.name = "DbError"; this.code = code; }
 }
 

@@ -2212,6 +2212,27 @@ On reject: the local server first checks that none of the order's pending ids is
   Why: a waiter who still sees an order "waiting" after an internet drop may reject it,
   although it is already on a bill and in the kitchen; the customer would see "rejected"
   and still receive (and be billed for) the dish.
+How the shop PC does it (built 2026-11-30, shop-pc/server/src/orders.ts). The tablet calls exactly what it calls in
+  Mode B, approve_online_order_cloud(p_order_group, p_rejected), so the staff app has one code path; the shop PC answers
+  it itself and never passes it to the cloud:
+  - Step 0 reads the rows from the cloud with the PC's device token (reservation_order_pending_server_read); the
+    tablet's login must hold online_orders on the local database (fn_rls_staff_business_with, as the cloud's staff
+    policy), and its business must be the device token's. A body with any other input is refused.
+  - Which waiting orders are already on a bill here (the reject check, the APPROVAL CHECK, the repair below) comes from
+    list_app_order_lines (0158), the PC program's own function; a cancelled line counts as on no bill.
+  - Step 2 finding the order cancelled, expired or rejected: the line comes off with cancel_order_line as the waiter's
+    own login (put back, not wasted); the waiter sees CUSTOMER_CANCELLED. A waiter without cancel_order_line keeps the
+    line and sees CUSTOMER_CANCELLED_ON_BILL with the bill's number, to take it off there (or ask someone who may).
+  - BILL_CLOSED from step 1 for an order whose own bill (the table's, or a wish's wisher's) is closed here: the PC sets it
+    'expired' at once (GIFT WISH RULE step 4). A closed gifter's bill is left to the cloud, which reopens the wish when
+    that bill arrives by sync (GIFT WISH RULE step 5).
+  - One answer per order at a time on the PC (two tablets, a "Try again"); step 2 failing for no internet returns the
+    bill anyway, and the APPROVAL CHECK finishes it after the next reconnection (Realtime subscribed again) and every 5
+    minutes. Its disagreements are kept by the PC; the screen that shows them to staff is not built yet
+    (pending-issues.md).
+  - The Online orders page's reads (the waiting rows, the customers' nicknames) are passed on to the cloud for the PC's
+    business only, with the staff policies' own limits: no online_orders → no rows; a wish nobody gifted stays hidden;
+    only the dish, the bill and its table may be joined.
 
 GIFT WISH RULE (closed decision, restaurant business type only):
   Idea: a customer seated in the restaurant wishes for one menu item. Every customer in the
@@ -2595,7 +2616,8 @@ customer_contact, customer_location, debt_confirmation).
 
 CUSTOMER NAME READ RULE (closed decision, 2026-11-22): no login reads a customer's name or email from the customer
 table: logins get SELECT only on id, nickname, theme_id, color_mode, is_deleted, deleted_at and created_at (0054). Staff
-see app customers by nickname only. The customer reads their own name and email through get_my_profile(). Functions
+see app customers by nickname only; in hybrid the business's active shop PC reads the same rows with its device token for
+the Online orders page (customer_server_read, 0157). The customer reads their own name and email through get_my_profile(). Functions
 still read them where the rules need them (a debt customer linked from a join keeps the account's name at the business,
 CUSTOMER ACCOUNT DELETION RULE point 4). A column added to customer later is added to that SELECT list in the same
 migration, like the PASSWORD HASH RULE.

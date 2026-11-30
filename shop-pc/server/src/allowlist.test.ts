@@ -5,19 +5,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS } from "./allowlist.ts";
+import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS, RELAYED_FUNCTIONS } from "./allowlist.ts";
 
 const dir = new URL("../../../shared/services/supabase/", import.meta.url);
 const services = readFileSync(new URL("services.ts", dir), "utf8");
 const files = [...services.matchAll(/from "\.\/([a-z-]+)\.ts"/g)].map((m) => m[1]);
 
-test("every function the staff app calls is on the allow-list or the cloud-only list, and nothing else is", () => {
+test("every function the staff app calls is on the allow-list, the cloud-only list or answered by the PC itself, and nothing else is", () => {
   assert.ok(files.includes("bills") && files.includes("auth"), "the staff app's adapter files are found");
   const called = new Set<string>();
   for (const f of files)
     for (const m of readFileSync(new URL(`${f}.ts`, dir), "utf8").matchAll(/(?:\bcall|\.rpc)(?:<[^()]*?>)?\(\s*"([a-z_]+)"/g)) called.add(m[1]);
-  const listed = [...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS];
-  assert.deepEqual([...called].filter((f) => !listed.includes(f)).sort(), [], "called by the staff app but on neither list");
+  const listed = [...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS, ...RELAYED_FUNCTIONS];
+  assert.deepEqual([...called].filter((f) => !listed.includes(f)).sort(), [], "called by the staff app but on no list");
   assert.deepEqual(listed.filter((f) => !called.has(f)).sort(), [], "listed but no longer called by the staff app");
   assert.equal(new Set(listed).size, listed.length, "a function is listed twice");
 });

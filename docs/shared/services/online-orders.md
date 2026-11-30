@@ -19,5 +19,8 @@ What it is for: what the Online orders page needs from the database, and nothing
   (RLS: online_orders or the owner; a gift wish only once someone gifted it, as a gift with its giver and no 30-minute clock), the customers' nicknames, never names (CUSTOMER NAME READ RULE, 0054; customer_staff_read), and the base
   currency; groups the lines by order; approves through `approve_online_order_cloud`; hears changes through
   Realtime (the table is in the supabase_realtime publication). LOGIN_AGAIN or STAFF_INACTIVE signs the device out.
+- On the shop PC (hybrid) the same Supabase one is used, pointed at the shop PC, which answers these reads and
+  `approve_online_order_cloud` itself (shop-pc/server/src/orders.ts). Its refusals carry the bill they are about
+  (ALREADY_ON_BILL, CUSTOMER_CANCELLED_ON_BILL): `DbError.bill`, read from the error's details (`supabase/errors.ts`).
 - Implementations: the pretend one (`mock/online-orders.ts`: three orders, one with a changed price, a fourth that
   arrives 25 seconds after the page opens; tested in `mock/online-orders.test.ts`). The Supabase one comes with login.

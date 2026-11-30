@@ -19,7 +19,8 @@
 --                (CUSTOMER ACCOUNT DELETION RULE).
 -- USED BY:       the customer app (register_customer, update_my_profile, delete_customer_account);
 --                staff see customers who joined or ordered at their business (RLS), by nickname only
---                (CUSTOMER NAME READ RULE); rpc/get_my_profile.sql (the customer's own name and email).
+--                (CUSTOMER NAME READ RULE), and so does the business's shop PC in hybrid (0157);
+--                rpc/get_my_profile.sql (the customer's own name and email).
 -- RELATIONSHIPS:
 --   customer(id) → customer_contact(id_customer), customer_location(id_customer),
 --     customer_push_subscription(id_customer)   (one-to-many, with foreign keys: all cloud only)
@@ -81,7 +82,8 @@
 --     email (CUSTOMER NAME READ RULE, 0054); the customer reads their own through get_my_profile.
 --   RLS: see policies in RLS section. Staff can only see customers who joined a
 --   table or placed an order at their own business (join_table /
---   reservation_order_pending), and never a deleted one. Customer can see own row,
+--   reservation_order_pending), and never a deleted one; the business's active local server reads the same rows
+--   (customer_server_read, 0157), for the Online orders page on the shop PC in hybrid. Customer can see own row,
 --   and changes it only through cloud functions (RPC ONLY RULE).
 
 CREATE TABLE public.customer (

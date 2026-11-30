@@ -8,6 +8,20 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## Hybrid: an app order cancelled after it went on a bill is not shown to staff yet
+
+- **What goes wrong:** the shop PC's APPROVAL CHECK (sql/RULES.md, reservation_order_pending) finds an app order that is
+  on a bill here while the cloud says the customer cancelled it, or it was rejected or expired. The rule says staff see
+  an alert and decide; the shop PC finds it and keeps it (`orders.disagreements()` in shop-pc/server/src/orders.ts), but
+  no screen shows it yet: only the shop PC's own log says it.
+- **Example:** at 20:01 the waiter approves Sara's pizza for delivery and the internet drops; at 20:25 Sara, still seeing
+  "waiting", cancels; at 20:30 the internet is back. The shop PC knows the pizza is cancelled, but the driver still takes it.
+- **Proposed fix:** design it in `parked/apple-design/studio.html` first: a card at the top of the Online orders page,
+  "Sara's order was cancelled after it was approved: it is on bill #412", with Open bill. The shop PC answers it to the
+  page as one more read (nothing changes in the database). Built with the page's three layouts, help and four languages.
+
+---
+
 ## A customer's "wants bill" in hybrid mode never reaches the shop
 
 - **What goes wrong:** a customer asks for the bill in the app (ask_for_bill). The phone talks only to the cloud, so for

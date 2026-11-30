@@ -833,8 +833,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 4. Customer app.
 5. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast; the staff app's
    `LocalServerAdapter`. (Started 2026-11-29: table reads, allow-listed function calls, the POS login with the local
-   key, migrations at start, the adapter and live updates are built; the cloud's parts in hybrid are next:
-   shop-pc/server/README.md.)
+   key, migrations at start, the adapter, live updates and app orders in hybrid are built; the other cloud parts in
+   hybrid are next: shop-pc/server/README.md.)
 6. Printer service with duplicate-print protection.
 7. Sync worker and SYNC BARRIER (hybrid).
 8. Cloud-mode Realtime relay.
@@ -1119,6 +1119,12 @@ One line each; the full rule with its why is below in this section (and section 
     into sections, each under its own short grey title and set apart from the next by space or a hairline, so a person
     sees at a glance what is there and where one group ends; never one long list mixing kinds. Example: Account puts
     Choices, Your orders and Your data each in its own titled group; Places puts its places under "All places".
+21. **IN PROPORTION — strict (owner, 2026-11-30):** every button and part is sized in proportion to what sits around
+    it, as Apple sizes its controls on each device: things in one row share one height; a button is never bigger or
+    bolder than the title or card it serves, nor tiny beside it; an icon matches the size of its words; a control's
+    48px touch area grows invisibly (rule 17) instead of making it look big. Why: one thing out of scale pulls the eye
+    and makes the screen look homemade. Example: on the phone, scan, the bell and `?` stay 32px circles beside the
+    32px row of Back, and each takes its 48px touch without growing.
 
 **REJECTED BEFORE — the owner has already refused each of these; never show one again:** the desktop design squeezed
 onto a phone; a login off to one side instead of centred; things floating loose with no container or dividing line;
@@ -1127,7 +1133,8 @@ a wall of text; a cut value or label; the `?` anywhere but the end of the top ba
 grows or switches at once; a page or window without its header; a phone screen where the button is under the fold; a button stretched across a window or a page, or giant number keys; a column heading not lined up with its values; a
 table that cannot be sorted, shows no arrow, loads everything at once or does not say how many are loaded of how many; anything that spills out of its
 place or is cut partly (an ellipsis, a card or its shadow cut by its list on hover); things crowded together, or touch areas
-that meet; different kinds of things mixed in one list with no section titles.
+that meet; different kinds of things mixed in one list with no section titles; a button or part out of scale with what sits
+around it.
 
 Checked automatically on every commit (`shared/ui/design-rules.test.ts`): no raw colors or shadows in a style file, no
 `left`/`right` sides, no `transition: all`, no text cut with an ellipsis in a style file or a view (rule 14), no
