@@ -318,7 +318,7 @@ app/
 | Cloud | Supabase (Postgres, Auth, Realtime, RLS, Storage) |
 | Local database (hybrid only) | Native PostgreSQL, installed as an OS service. **No Docker.** Why: staff must install it easily on low-RAM machines. |
 | Local server | One Node.js (TypeScript) service, used in both modes (`shop-pc/server/`) |
-| Local HTTPS | A real Let's Encrypt certificate for `<organization_slug>.local.fasolya.com`, with the name answered by the local server itself (see Local address and HTTPS) |
+| Local HTTPS | A real Let's Encrypt certificate for `<organization_slug>.local.fasolya.com`; during a long internet outage, a plain emergency address the shop PC announces on the Wi-Fi (see Local address and HTTPS) |
 
 Every table exists on both servers, on the cloud only, or on the local server only. The one list
 is in sql/INDEX.md, WHERE EACH TABLE EXISTS. Every table, function, trigger and RLS policy
@@ -752,7 +752,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 
 **How it works:**
 1. **Name:** each local server gets `<organization_slug>.local.fasolya.com` (e.g.
-   `riva.local.fasolya.com`). Staff always use this address, even if the server's IP changes.
+   `riva.local.fasolya.com`). Staff always use this address, even if the server's IP changes;
+   only during a long internet outage do they use the emergency page (step 5).
 2. **Certificate:** after pairing, the local server requests a Let's Encrypt certificate for its
    name. The private key is created on the local server and never leaves it. Let's Encrypt asks
    for proof that we own the name (a DNS TXT record); the local server asks the cloud, with its
@@ -766,21 +767,55 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
    at renewal, so an outage shorter than about a month changes nothing.
 4. **Public record:** on start, and whenever its IP changes, the local server asks the cloud to
    point the name to its current LAN IP.
-5. **Answering the name locally:** the local server runs a small DNS service. It answers its own
-   name with its LAN IP and passes every other lookup on to the internet.
-   Why: tablets turn the name into an address by asking DNS. With only the public record, that
-   needs internet, so during an outage (exactly when hybrid matters) tablets could not find the
-   server. Answering locally also avoids routers that block public names pointing to local
-   addresses (DNS rebinding protection).
-6. **Router, set once during install** (by the installer, never on each tablet; under review, the owner does not
-   want the router touched: pending-issues.md, Finding the shop PC during a long internet outage):
-   - a fixed LAN IP for the local server (DHCP reservation), so the router's DNS setting below
-     always points to it;
-   - DNS servers handed to devices: first the local server, second a public DNS (e.g.
-     `1.1.1.1`), so if the local server is down, the network still has internet name lookup.
-   If the router cannot be changed (locked by the internet provider), the install still works
-   with the public record only, and the installer warns: "staff tablets may not reach the server
-   during a long internet outage".
+5. **Emergency mode, when the name cannot be found (owner, 2026-11-29; hybrid only).** Tablets turn the name into
+   an address through the internet's public record, so during a long outage (exactly when hybrid matters) they cannot
+   find the shop PC, although it is on the same Wi-Fi. Then staff keep working on a plain `http` page of the shop PC.
+   Why: the owner wants no router touched, no setting on any tablet, no box and no app store, and outages are rare.
+   Example: Riva's internet drops on Friday at 9 pm for 3 hours; the waiter taps "Internet is down: keep working
+   here", logs in, and orders and kitchen tickets keep going on the shop PC.
+   (Replaced: the shop PC answered the name itself as a small DNS server, and the router was set once to send every
+   device to it, with a fixed address for the PC. Rejected first: the PC's own certificate on every tablet, a fixed
+   address the PC takes without the router, a list of addresses the app searches, a store app, a Wi-Fi box.)
+   - **The announced name:** the shop PC announces itself on the Wi-Fi as `<organization_slug>-fasolya.local`
+     (mDNS, the way printers are found), with its current address, so the name follows the PC to any address. Only
+     the active server announces (sql/RULES.md: ONE ACTIVE SERVER RULE). If another device already uses the name, the
+     network renames it (`riva-fasolya-2.local`), and the shop PC shows and hands out the name it really got.
+     Why the suffix: a printer or laptop called "riva" must not take the shop PC's name.
+   - **The door opens only when needed:** every minute the shop PC asks the router for its own name, as a tablet
+     does. While the answer is missing or wrong (an outage, or a router that blocks public names pointing to local
+     addresses), it serves the staff app on plain `http` at `http://<slug>-fasolya.local` and at its address;
+     otherwise those addresses only send staff to the normal one. Why: a plain page is the one unprotected way in,
+     so it stays shut on normal days. A router that always blocks the name keeps the shop in emergency mode; the
+     shop PC's screen then says so.
+   - **The link:** while connected, the installed app keeps the shop PC's address and announced name. When it cannot
+     reach the shop PC, its "server offline" screen shows "Internet is down: keep working here" with the `.local`
+     link, and under it the saved address, for a tablet that does not understand `.local` names (some older Android).
+     Cloud businesses never see it: without internet there is nothing to reach.
+   - **The shop PC's own screen** (its page, after any staff login) shows its current address and a QR code that
+     opens it: the way in when both links fail, e.g. a tablet that never saved them.
+   - **The emergency page** shows the business's name in big letters and "Emergency mode", so staff see they reached
+     the right PC. Staff log in again (another address keeps its own login; theme and language return from the
+     account). It is the normal staff app against the shop PC, printing included, but a browser tab: no install, no
+     push, no offline (browsers allow those only on padlock pages). Emergency logins work only through this door
+     and only while it is open.
+   - **When the name works again:** the page shows "Internet is back. Finish what you're doing, then go back to the
+     app", and the emergency logins end 5 minutes later, never at once. Why: a waiter with dishes tapped but not sent
+     would lose them. On Android the page often closes back into the app; on iPad and iPhone the message says to
+     close it and open Fasolya from the home screen (Safari cannot open a home-screen app from a link). The installed
+     app reconnects and re-fetches what changed (Resync), so nothing is typed twice.
+   - **The risk, accepted by the owner (2026-11-29):** on a plain page the password and the orders cross the Wi-Fi
+     unprotected; someone on the same Wi-Fi with the right tools could read or change them during an outage, e.g. a
+     customer who knows the shop's Wi-Fi password. Customers on a different Wi-Fi from staff removes most of it. A
+     stolen login ends with the outage; a stolen password does not, so that staff member changes it.
+   - **What the code must do for it:** everything the staff app needs works on a plain page. The request key
+     (sql/RULES.md: REQUEST KEY RULE) is made with `crypto.getRandomValues`, never `crypto.randomUUID`, which
+     browsers allow only on padlock pages (ten logic files use it today; changed when emergency mode is built).
+     Copy link, push and the offline worker already switch themselves off there. The container (section 5) picks
+     `LocalServerAdapter` for a `.local` name or a LAN address, which only the shop PC serves.
+   - **Built with the local server (Build order, step 5); test first** on real devices with the internet off: an
+     older Android tablet opening the `.local` name, how the page opens over the installed app and closes back on
+     Android and iPad, whether Chrome shows a "not secure" page before a plain address, and a staff phone with
+     mobile data on still reaching the shop PC.
 
 ### Build order
 
@@ -811,10 +846,10 @@ shows what the shared pages really need before the other types depend on them.
   owner's approval (Releases and updates); if it ever leaks, a new key needs a new install on every shop PC, since the
   old public key is the one they trust.
 - The local JWT claims must use exactly Supabase's claim names, or RLS behaves differently.
-- A router that cannot be set up (locked by the internet provider) leaves the local name
-  answered only by public DNS: staff tablets may not reach the server during a long internet
-  outage (see Local address and HTTPS, step 6). Test the router setup on the routers customers
-  commonly have.
+- During a long internet outage, hybrid staff work on a plain `http` page (emergency mode, Local address and HTTPS,
+  step 5): someone on the same Wi-Fi could read a password then. Older Android tablets may not understand the
+  announced `.local` name, and a Wi-Fi that keeps devices apart (often a guest Wi-Fi) blocks the shop PC entirely.
+  Test on the tablets and routers customers commonly have.
 - The RPC endpoint must check every function name against the allow-list.
 - The key that signs cloud logins can sign a login for any business. It lives only in the
   cloud's signing function (TOKEN SIGNING RULE in the design notes); if it ever leaks, it is
@@ -1101,8 +1136,9 @@ checked by hand, every time.
     from one PWA manifest per type chosen by the address (section 1, Web addresses).
     On the local server address, the manifest of the business's own type is served.
   - Push and installing only work on HTTPS with a certificate the device trusts. The local
-    server gets a real certificate for its name, and answers that name itself so it works
-    without internet (section 2, Local address and HTTPS). No setup on any tablet.
+    server gets a real certificate for its name. No setup on any tablet. During a long internet outage tablets
+    cannot find that name; hybrid staff then keep working on the shop PC's emergency page, a browser tab without
+    install or push (section 2, Local address and HTTPS, step 5).
   - Push still needs internet: the notification travels through the browser's push service
     (Apple / Google), even on the local network. When the internet is down, staff rely on the
     realtime on-screen update from the local server instead.

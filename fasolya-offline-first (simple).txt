@@ -71,9 +71,11 @@ MODE A — HYBRID (local server is source of truth)
   Chosen when: internet is unreliable, or the business needs local control.
 
   LOCAL ADDRESS RULE: staff reach the local server at
-  https://<organization_slug>.local.fasolya.com, with a real Let's Encrypt certificate, and the
-  local server answers that name itself so tablets find it with no internet. Full rule (name,
-  certificate, renewal, router setup): CLAUDE.md, section 2, "Local address and HTTPS".
+  https://<organization_slug>.local.fasolya.com, with a real Let's Encrypt certificate. During a
+  long internet outage tablets cannot find that name, so hybrid staff keep working on the shop PC's
+  plain emergency page, http://<organization_slug>-fasolya.local, which the PC announces on the
+  Wi-Fi. Full rule (name, certificate, renewal, emergency mode): CLAUDE.md, section 2, "Local
+  address and HTTPS".
 
   LOCAL START RULE (first install or reinstall, empty local database):
     1. Pairing has already made this server the active one (ONE ACTIVE SERVER RULE), so
