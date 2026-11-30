@@ -76,6 +76,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-29 (every customer page per device): Orders, History, the table's Bill, Gifts and Chat as card grids on the
+iPad and the Mac, the Bill tab in two columns; parked/apple-design/customer.html draws the Mac sidebar. Seen by eye with
+copied rows at 1440×900, 1180×820 and 820×1180 (Arabic); measured with 40 extra rows in every list at 360×600, 390×844,
+820×1180, 1180×820, 1366×600, 1440×900 and 1920×1080: no page scroll, nothing sideways, nothing cut. Not done: Syriac and
+Kurdish by eye; History with real visits (none in the data).
+
 2026-11-29 (the customer app as Apple apps): the large screen as a Mac app (sidebar, toolbar, inspector), the tablet's
 floating tabs and the phone's tab bar kept. Seen by eye at 1440×900 (Arabic light; English dark), the sidebar collapsed
 and opened (remembered after a reload); every page measured with 40 extra rows in each list at 1200×800, 1280×800,

@@ -25,7 +25,9 @@ export function TableLarge({ t, rtl, lang, s, layout }: ViewProps & { layout: "t
       top={<Tabs t={t} s={s} />} contentKey={s.tab} detail={side}>
       {s.tab === "menu" && <Waiting {...P} />}
       {s.tab === "menu" && <div className={menu.split}><SectionRail t={t} lang={lang} o={s.o} /><div className={menu.pane}><MenuList t={t} lang={lang} o={s.o} /></div></div>}
-      {s.tab === "bill" && <><Waiting {...P} /><BillLines {...P} withRows={false} /></>}
+      {/* the bill tab on a wide page: your orders waiting beside the bill, not one under the other across the width */}
+      {s.tab === "bill" && (s.waiting.length ? <div className={styles.billCols}><div className={ui.stack}><Waiting {...P} /></div><div className={ui.stack}><BillLines {...P} withRows={false} /></div></div>
+        : <div className={`${ui.stack} ${styles.billOnly}`}><BillLines {...P} withRows={false} /></div>)}
       {s.tab === "gifts" && <Wishes {...P} />}
       {s.tab === "chat" && <People t={t} s={s} large />}
       <TableWindows {...P} />

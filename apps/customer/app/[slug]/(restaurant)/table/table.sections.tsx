@@ -58,7 +58,7 @@ export function Waiting({ t, lang, s }: P) {
   return (
     <>
       <h2 className={ui.area}>{t("orders_at", { name: s.o.place?.name ?? "" })}</h2>
-      <div className={`${ui.list} ${ui.cards}`}>
+      <div className={`${ui.list} ${ui.cards} ${styles.waitGrid}`}>
       {s.waiting.map((w) => {
         const open = w.status === "pending";
         return (
@@ -174,7 +174,7 @@ export function Wishes({ t, lang, s }: P) {
   return (
     <>
       <h2 className={ui.area}>{t("wishes_here")}</h2>
-      <div className={`${ui.inset} ${ui.list}`}>
+      <div className={`${ui.inset} ${ui.list} ${styles.cards}`}>
         {s.wishes.length ? s.wishes.map((w) => {
           const d = s.o.dishes.find((x) => x.id === w.idProduct);
           return (
@@ -204,7 +204,7 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
   return (
     <>
       <h2 className={ui.area}>{t("people_here")}</h2>
-      <div className={`${ui.inset} ${ui.list}`}>
+      <div className={`${ui.inset} ${ui.list} ${styles.cards}`}>
         {s.people.length ? s.people.map((p) => {
           const st = state(s, p), c = s.chatOf(p.idJoin);
           return (

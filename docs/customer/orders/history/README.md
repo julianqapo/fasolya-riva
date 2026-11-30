@@ -9,3 +9,6 @@ had at Adam Grill last week; History shows it under Adam Grill with Order again.
 
 Reads `list_my_visits` (full past bills, owner's choice), grouped by place (`placesOf`, tested in `history.test.ts`).
 Order again opens the place's menu.
+
+**Large screens and tablets (owner, 2026-11-29):** each place is a card (logo, name, visits, spent), side by side, as
+many as fit; the phone keeps the grouped list. Why: one row stretched across the page wasted the width.

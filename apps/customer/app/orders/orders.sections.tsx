@@ -25,12 +25,12 @@ export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolea
     <div className={`${ui.list} ${ui.cards}`}>
       {on.length ? <>
         <h2 className={ui.area}>{t("on_its_way")}</h2>
-        <div className={live.lives}>{on.map(card)}</div>
+        <div className={`${live.lives} ${styles.grid}`}>{on.map(card)}</div>
       </> : ended.length ? <p className={styles.note}>{t("none.title")}</p>   // a short line, so the orders that ended today stay in view
         : <Empty icon={ShoppingBag} title={t("none.title")} line={t("none.line")} />}
       {ended.length > 0 && <>
         <h2 className={ui.area}>{t("ended_today")}</h2>
-        <div className={live.lives}>{ended.map(card)}</div>
+        <div className={`${live.lives} ${styles.grid}`}>{ended.map(card)}</div>
       </>}
       {/* as designed: with nothing on its way the empty state itself says where finished orders are, so the link line
           shows only under orders on their way, never twice */}

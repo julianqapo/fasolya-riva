@@ -69,3 +69,18 @@
 .wishpick em { font-size: 12px; font-style: normal; color: var(--text-secondary); }
 .cols { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
 .qr { display: grid; place-items: center; padding-block: 6px; }
+/* a tablet and a large screen (owner, 2026-11-29: use the space): the wishes, the people here and your orders waiting as
+   cards side by side, as many as fit; the bill tab puts your orders beside the bill; the bill alone keeps a receipt's width */
+[data-layout="tablet"] .cards, [data-layout="desktop"] .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px;
+  align-content: start; background: none; border: 0; border-radius: 0; overflow-y: auto; padding: 4px; margin: -4px; }
+[data-layout="tablet"] .cards > :nth-child(n), [data-layout="desktop"] .cards > :nth-child(n) { min-height: 64px; border: 1px solid var(--border-hairline); border-radius: 16px;
+  background: var(--bg-card); box-shadow: var(--elev-1); }
+[data-layout="tablet"] .waitGrid, [data-layout="desktop"] .waitGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-content: start; }
+[data-layout="tablet"] .waitGrid .wait, [data-layout="desktop"] .waitGrid .wait { margin: 0; }
+.billCols { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+.billOnly { max-width: 560px; width: 100%; }
+@container (min-width: 720px) {
+  .billCols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 24px; align-items: start; }
+  .billCols > * { max-height: 100%; }
+  .billCols .waitGrid { grid-template-columns: 1fr; }
+}

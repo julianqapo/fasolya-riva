@@ -42,3 +42,8 @@ the customer did not see it.
 Reads every 20 seconds (bill, wishes, people, chats) and live through Realtime while seated (chat changes, messages).
 Every refusal has its own message (`tableErrorKey`). Logic: `useTable()` (`table.logic.ts`) → `place`, `table`, `orders`
 (`shared/services/customer.ts`).
+
+**Large screens and tablets (owner, 2026-11-29):** the wishes, the people here and your orders waiting are cards side
+by side, as many as fit; on the Bill tab, where the page is 720px or wider, your orders waiting sit beside the bill
+instead of above it, and the bill alone keeps a receipt's width (560px). The phone keeps its lists. Why: rows stretched
+across the page left most of it empty.

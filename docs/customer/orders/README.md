@@ -20,3 +20,8 @@ why; Places' "Right now" shows only the ones on their way, as designed). (`items
 
 Logic: `useOrders()` → `orders.mine()` (`list_my_orders`) every 20 seconds. The card itself is `LiveCard`
 (`app/live-parts.tsx`), shared with Places.
+
+**Large screens and tablets (owner, 2026-11-29):** the orders are cards side by side, as many as fit (300px and up),
+the chosen one in the inspector (Mac) or the floating card (iPad). Why: one card per row stretched across the page
+wasted the width. With nothing on its way but orders that ended today, a short line says so above them (the large
+"nothing on its way" picture used to fill the list and hide them).
