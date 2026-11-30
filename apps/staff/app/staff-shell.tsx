@@ -12,6 +12,7 @@ import { ViewOnlyProvider } from "@fasolya/ui/view-only";
 import { useSession } from "./session.tsx";
 import { useNavCounts } from "./nav-counts.logic.ts";
 import { useStaffPush } from "./staff-push.ts";
+import { onShopPc } from "./local-address.ts";
 import styles from "./staff-shell.module.css";
 
 export function StaffShell(props: Omit<AppShellProps, "businessName" | "account">) {
@@ -20,9 +21,8 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
   const notifications = useStaffPush();
   const nav = props.nav.map((n) => ({ ...n, count: counts[n.href] || undefined }));
   const role = props.t(session?.isOwner ? "role.owner" : "role.staff");
-  // shortcut: this app reaches only the cloud today, so a hybrid business is always view only here; when the
-  // LocalServerAdapter is built (build order step 5), the shop's own address is not view only
-  const viewOnly = session?.business.syncType === "hybrid";
+  // a hybrid business changes data only on its shop PC; on the shop PC's own address it is not view only
+  const viewOnly = session?.business.syncType === "hybrid" && !onShopPc();
   return (
     <ViewOnlyProvider value={viewOnly}>
       <AppShell {...props} nav={nav} businessName={session?.business.name ?? ""} notifications={session ? notifications : undefined}

@@ -1,6 +1,6 @@
 // apps/customer/app/[slug]/[slug].view.desktop.tsx — a place's page on a large screen (Fresh): the place's band over the menu (its logo,
 // name and pin star, what it is, how you order), the sections listed on the side, the dishes as cards, and the order as a
-// floating card beside them with Place order. Props in, callbacks out.
+// inspector beside them (the Mac layout, customer-shell.tsx) with Place order. Props in, callbacks out.
 import { CustomerShell } from "../customer-shell.tsx";
 import { Frame } from "../frame.tsx";
 import { Cover, MenuList, OrderCard, SectionRail } from "../menu-parts.tsx";

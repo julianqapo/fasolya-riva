@@ -3441,7 +3441,7 @@ ERROR LAYERS RULE (closed decision):
 - Purpose: Capture unhandled database exceptions, background cron job failures, reconciliation mismatches, and third-party webhook errors in a dedicated, system-level table strictly isolated from tenant RLS visibility.
 - WHO LOGS A FAILED ACTION (closed decision): the caller, AFTER the database has undone the failed action, in a new separate transaction. Never the trigger or function that fails.
     - Triggers and functions only RAISE (WRITE-FLOW RULE). They never write system_error_log in a transaction that is about to fail.
-    - The local server (hybrid, every staff request goes through POST /rpc/:fn) and the cloud API (cloud mode, and every customer action) catch every database error and call log_system_error with:
+    - The local server (hybrid, every staff call goes through POST /rest/v1/rpc/<fn>; it calls log_system_error as its own role fasolya_local_server, 0155, local only) and the cloud API (cloud mode, and every customer action) catch every database error and call log_system_error with:
         id_business  (from the caller's login or device token; 0 for a customer-account action with no business),
         id_staff or id_customer (from the login, never from the app),
         table_name, record_id (from the guard's DETAIL JSON, ERROR LAYERS RULE),

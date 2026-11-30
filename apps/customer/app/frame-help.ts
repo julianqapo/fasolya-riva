@@ -5,6 +5,7 @@ import type { HelpEntry } from "@fasolya/ui/help";
 
 export const frameHelp: HelpEntry[] = [
   { id: "tabs", title: "help.tabs.title", summary: "help.tabs.summary", steps: ["help.tabs.step.1"] },
+  { id: "sidebar", title: "help.sidebar.title", summary: "help.sidebar.summary", steps: ["help.sidebar.step.1"] },
   { id: "brand", title: "help.brand.title", summary: "help.brand.summary", steps: ["help.brand.step.1"] },
   { id: "back", title: "back", summary: "help.back.summary", steps: ["help.back.step.1"] },
   { id: "scan", title: "help.scan.title", summary: "help.scan.summary", steps: ["help.scan.step.1"] },

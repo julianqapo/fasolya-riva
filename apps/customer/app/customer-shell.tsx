@@ -5,16 +5,18 @@
 //   large title with one line under it, the page's own tools, the page scrolling inside itself, the page's floating bar,
 //   and a floating tab bar with the four tabs (Places, Orders, History, Account; Account shows the customer's photo).
 //   A detail (your order, a chat, a visit) opens over the page on the phone, with Back to the page.
-//   Tablet and desktop: a top bar like a shop's website (Fasolya, the four tabs in a pill, the page's tools, scan, the
-//   bell, the customer's picture, the "?" last), the page below it across the whole width, and the detail as a
-//   floating card beside it.
+//   Tablet, as iPadOS draws it: a top bar (Fasolya, the four tabs floating in a pill, the page's tools, scan, the bell,
+//   the customer's picture, the "?" last), the page below it across the whole width, and the detail as a floating card
+//   beside it.
+//   Large screen, as a Mac app (owner, 2026-11-29): the sidebar, a slim toolbar and the detail as an inspector (MacShell).
 // The page never scrolls; only its lists and the detail's lines scroll inside themselves (FITS THE SCREEN). Changing page slides the
 // new one in (NOTHING POPS IN). Pages give their words, help and parts; this file decides where they sit.
 import { createContext, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { m } from "motion/react";
-import { ChevronLeft, ChevronRight, Clock, House, ShoppingBag, UserRound, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, House, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, ShoppingBag, UserRound, type LucideIcon } from "lucide-react";
+import { useStored } from "@fasolya/ui/stored";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
@@ -123,6 +125,7 @@ function Shell(p: ShellProps) {
   }
 
   const BackIcon = p.rtl ? ChevronRight : ChevronLeft;
+  if (p.layout === "desktop") return <MacShell p={p} on={on} help={help} enter={enter} contentKey={key} />;
   return (
     <div className={styles.cshell} data-layout={p.layout}>
       <header className={styles.ctop}>
@@ -150,6 +153,53 @@ function Shell(p: ShellProps) {
           <m.main key={key} className={styles.body} {...enter}>{p.children}</m.main>
         </section>
         {p.detail && <m.aside key={`${key}|d`} className={styles.cdetail} {...enter}>{p.detail}</m.aside>}
+      </div>
+    </div>
+  );
+}
+
+/** The large screen as a Mac app (owner, 2026-11-29: "as if it was designed by Apple", the Mac sidebar chosen): the
+ *  sidebar with Fasolya, the four sections and the customer at its foot (it collapses to icons, remembered on this
+ *  device); a slim toolbar over the content (collapse, Back, the page's tools, scan, the bell, the "?" last); the page
+ *  under its large title, and the detail as an inspector at the end, split off by a hairline, as Mac apps do. */
+function MacShell({ p, on, help, enter, contentKey }: { p: ShellProps; on: string; help: ReactNode; enter: object; contentKey: string }) {
+  const { session, photoUrl } = useSession();
+  const [side, storeSide] = useStored("fasolya:customer-sidebar", "open");
+  const rail = side === "closed";
+  const BackIcon = p.rtl ? ChevronRight : ChevronLeft;
+  const Toggle = rail ? (p.rtl ? PanelRightOpen : PanelLeftOpen) : (p.rtl ? PanelRightClose : PanelLeftClose);
+  const move = { duration: duration.base / 1000, ease: easing.inOut };
+  const me = session?.profile;
+  return (
+    <div className={styles.mshell} data-layout="desktop">
+      <m.aside layout transition={move} className={`${styles.side} ${rail ? styles.rail : ""}`}>
+        <Link href="/" className={styles.sbrand} data-help="brand" title="Fasolya"><i><AppLogo /></i>{!rail && <b>Fasolya</b>}</Link>
+        <nav className={styles.snav} aria-label={p.t("tabs")}>
+          {TABS.map((tb) => (
+            <Link key={tb.href} href={tb.href} className={on === tb.href ? styles.on : ""} data-help="tabs" title={rail ? p.t(tb.key) : undefined}
+              aria-current={on === tb.href ? "page" : undefined}><Icon icon={tb.icon} size={18} />{!rail && <span>{p.t(tb.key)}</span>}</Link>
+          ))}
+        </nav>
+        {me && <Link href="/account" className={styles.sme} data-help="tabs" title={rail ? me.name : undefined} aria-label={p.t("tab.account")}>
+          <Avatar profile={me} url={photoUrl} />{!rail && <span className={styles.smeText}><b>{me.name}</b><em>{me.email}</em></span>}
+        </Link>}
+      </m.aside>
+      <div className={styles.mmain}>
+        <header className={styles.mbar}>
+          <button type="button" className={styles.mtool} data-help="sidebar" aria-expanded={!rail} onClick={() => storeSide(rail ? "open" : "closed")}
+            aria-label={p.t(rail ? "expand_sidebar" : "collapse_sidebar")} title={p.t(rail ? "expand_sidebar" : "collapse_sidebar")}><Icon icon={Toggle} size={18} /></button>
+          {p.back && <button type="button" className={styles.mback} onClick={p.back.onBack} data-help="back"><Icon icon={BackIcon} size={18} />{p.back.label}</button>}
+          <span className={styles.mgap} />
+          <div className={styles.mtools}>{p.tools}{p.buttons}{help}</div>
+        </header>
+        <div className={styles.mbody}>
+          <section className={`${styles.cpage} ${styles.mpage}`}>
+            {!p.noHeading && <div className={styles.mhead}><h1>{p.title}{p.titleAfter}</h1><p>{p.subtitle}</p></div>}
+            {p.top}
+            <m.main key={contentKey} className={styles.body} {...enter}>{p.children}</m.main>
+          </section>
+          {p.detail && <m.aside key={`${contentKey}|d`} className={styles.insp} {...enter}>{p.detail}</m.aside>}
+        </div>
       </div>
     </div>
   );

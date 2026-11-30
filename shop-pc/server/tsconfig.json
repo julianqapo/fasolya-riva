@@ -1,0 +1,5 @@
+{
+  // Type check for the shop PC's server program (run directly by Node, which strips the types: no build step).
+  "extends": "../../tsconfig.json",
+  "include": ["src/**/*.ts", "../../cloud/functions/staff-login/login.ts"]
+}

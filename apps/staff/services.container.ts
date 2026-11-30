@@ -2,14 +2,19 @@
 // section 5). Switching a service = changing this file; no page changes.
 import type { Services } from "@fasolya/services/services";
 import { supabaseServices } from "@fasolya/services/supabase/services";
+import { isShopPcAddress } from "./app/local-address.ts";
 
 // The Supabase project comes from the environment, set when the files are built (CLAUDE.md section 2, Keys per
 // environment): development and preview builds get the development project only (DEVELOPMENT DATABASE RULE).
 // The app always runs on a real database (owner, 2026-11-27: "no more dummy data, use data from the database"); the
 // pretend services in shared/services/mock/ are for the unit tests only.
-// shortcut: always the cloud (SupabaseAdapter); the local server's address (<slug>.local.fasolya.com → LocalServerAdapter)
-// is added with the local server (Build order, step 5)
+// On a shop PC's own address (local-address.ts) the app talks to that PC: the shop PC answers the same paths as a Supabase
+// project (shop-pc/server/src/server.ts), so the same adapter is pointed at the PC's address; that is the
+// LocalServerAdapter of CLAUDE.md section 5. No push key there: push sign-up exists only on the cloud.
 export function createServices(): Services {
+  if (typeof window !== "undefined" && isShopPcAddress(window.location.hostname)) {
+    return supabaseServices(window.location.origin, "shop-pc");
+  }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error("No database set: copy apps/staff/.env.example to apps/staff/.env.local and fill in the development project");

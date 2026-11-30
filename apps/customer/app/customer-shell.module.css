@@ -1,6 +1,6 @@
 /* apps/customer/app/customer-shell.module.css — the customer app's frame, exactly as parked/apple-design/customer.html
-   ("Fresh") draws it: a white page, the phone's large title and floating tab bar, the large screens' top bar with the
-   tabs in a pill and the detail as a floating card. Tokens only (the studio's --label is --text-primary, --label2
+   ("Fresh") draws it: a white page, the phone's large title and floating tab bar, the tablet's top bar with the
+   tabs in a pill and the detail as a floating card, and the large screen as a Mac app (sidebar, toolbar, inspector). Tokens only (the studio's --label is --text-primary, --label2
    --text-secondary, --label3 --text-muted, --sep --border-hairline, --fill --bg-canvas, --bg --bg-card). */
 
 /* ===== Phone ===== */
@@ -63,3 +63,49 @@
 .cpage .body { flex: 1; min-height: 0; overflow: auto; margin-inline: -6px; padding-inline: 6px; padding-bottom: 6px; }
 .cdetail { width: clamp(280px, 28vw, 400px); margin-top: 22px; border-radius: 22px; background: var(--bg-card); box-shadow: var(--elev-3); border: 1px solid var(--border-hairline);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden; flex: none; }
+
+/* ===== Large screen: a Mac app (owner, 2026-11-29: the Mac sidebar) =====
+   The sidebar in the system's soft grey with a hairline at its edge, as Finder, Music and the App Store draw theirs:
+   Fasolya at the top, the four sections (the open one tinted orange), the customer at the foot. Collapsed, it keeps the
+   icons only; the choice is remembered on this device and the change glides (Framer Motion layout: transforms only). */
+.mshell { display: flex; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
+.side { flex: none; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px 12px; background: var(--bg-canvas);
+  border-inline-end: 0.5px solid var(--border-hairline); overflow: hidden; }
+.side.rail { width: 68px; align-items: center; padding-inline: 10px; }
+.sbrand { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px; margin-bottom: 10px; color: var(--text-primary); text-decoration: none; }
+.sbrand i { width: 30px; height: 30px; border-radius: 8px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }
+.sbrand b { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.snav { display: flex; flex-direction: column; gap: 2px; }
+.snav a { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 8px; color: var(--text-primary); text-decoration: none;
+  font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.snav a svg { color: var(--accent-primary-text); flex: none; }
+.snav a:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+.snav a.on { background: var(--accent-primary-tint); color: var(--accent-primary-text); font-weight: 600; }
+.rail .snav a { width: 44px; justify-content: center; padding: 0; }
+/* the customer at the foot of the sidebar: picture, name, email; tapped, Account */
+.sme { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; color: var(--text-primary); text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out); }
+.sme:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+.smeText { display: flex; flex-direction: column; min-width: 0; }
+.smeText b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.smeText em { font-style: normal; font-size: 11px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the content: a slim toolbar, then the page and its inspector, edge to edge */
+.mmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mbar { flex: none; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 14px; }
+.mtool { width: 32px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: var(--text-secondary); border: 0; background: none; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out); }
+.mtool:hover { background: var(--bg-canvas); }
+.mback { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 8px; border-radius: 7px; border: 0; background: none; cursor: pointer;
+  color: var(--accent-primary-text); font-size: 14px; font-weight: 600; transition: background-color var(--dur-fast) var(--ease-out); }
+.mback:hover { background: var(--bg-canvas); }
+.mgap { flex: 1; }
+.mtools { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mtools > * { flex-shrink: 0; }
+.mbody { flex: 1; min-height: 0; display: flex; }
+.mpage { padding: 0 28px 20px; }
+.mhead { padding: 4px 0 8px; }
+.mhead h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.025em; display: flex; align-items: center; gap: 6px; }
+.mhead p { margin: 2px 0 0; font-size: 14px; color: var(--text-secondary); }
+/* the inspector: the chosen thing's detail at the end, full height, split off by a hairline (no floating card) */
+.insp { flex: none; width: clamp(300px, 26vw, 380px); display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-card);
+  border-inline-start: 0.5px solid var(--border-hairline); }

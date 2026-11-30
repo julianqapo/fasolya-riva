@@ -7,11 +7,13 @@ import { InstallProvider } from "@fasolya/ui/install-state";
 import { useT } from "@fasolya/ui/language";
 import { TYPE } from "../business-types/current.ts";
 import { useSession } from "./session.tsx";
+import { onShopPc } from "./local-address.ts";
 
 export function StaffInstall({ children }: { children: ReactNode }) {
   const { session } = useSession();
   const t = useT();
-  const note = session?.business.syncType === "hybrid"
+  // on the shop PC itself the app is already installed from the right address: no note
+  const note = session?.business.syncType === "hybrid" && !onShopPc()
     ? t("install.local").replace("{address}", `${session.business.slug}.local.fasolya.com`) : undefined;
   return <InstallProvider appName={TYPE.appName} note={note}>{children}</InstallProvider>;
 }

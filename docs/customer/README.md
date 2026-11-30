@@ -9,9 +9,16 @@ WHO LOGS A FAILED ACTION). Why: a failed write must be logged for the developer,
 opened a tool for staff.
 - Phone: Back and the page's buttons (the `?` last), the large title, the page's tools, the page scrolling inside
   itself, its floating bar, and a floating tab bar with Places, Orders, History, Account.
-- Tablet and desktop: a top bar (Fasolya, the four tabs in a pill, the page's tools, the customer's picture, the `?`
-  last), the page across the whole width and height of the screen, the detail as a floating card beside it (28% of the width,
-  280–400px). Why: at 1240px a 1920 screen had 340px empty on each side, and a fixed 350px card left an upright tablet's
+- Large screen (desktop, 1200px+), as a Mac app (owner, 2026-11-29: "as if designed by Apple", the Mac sidebar
+  chosen over the top tabs): the sidebar in the system grey (Fasolya, Places, Orders, History, Account, the customer's
+  picture, name and email at its foot), collapsing to its icons with the button at the start of the toolbar
+  (remembered on the device, `fasolya:customer-sidebar`); a slim toolbar (collapse, Back, the page's tools, scan, the
+  bell, the `?` last); the page under its large title; the detail as an inspector at the end, full height, split off by
+  a hairline (300–380px). Why: a Mac user finds sections in a sidebar, and an inspector uses the height a floating card
+  left empty.
+- Tablet, as iPadOS draws it: a top bar (Fasolya, the four tabs floating in a pill, the page's tools, the customer's
+  picture, the `?` last), the page across the whole width and height of the screen, the detail as a floating card
+  beside it (28% of the width, 280–400px). Why: at 1240px a 1920 screen had 340px empty on each side, and a fixed 350px card left an upright tablet's
   menu 170px wide. The page is a container: its parts follow the room left beside the card.
 - **The top bar stays still (owner, 2026-11-29):** three zones (brand, the tabs, the page's tools and buttons) with the two
   sides always equal, so the tabs sit in the same place on every page; on a tablet the Places search sits under the

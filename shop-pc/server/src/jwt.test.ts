@@ -1,0 +1,35 @@
+// shop-pc/server/src/jwt.test.ts — only a login this PC signed, with HS256, inside its 12 hours, is accepted (jwt.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { verifyJwt } from "./jwt.ts";
+import { claimsFor, signJwt } from "../../../cloud/functions/staff-login/login.ts";
+
+const KEY = "k".repeat(43);
+const NOW = 1_800_000_000;
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const forge = (header: object, claims: object, key = KEY) => {
+  const body = `${b64(header)}.${b64(claims)}`;
+  return `${body}.${createHmac("sha256", key).update(body).digest("base64url")}`;
+};
+
+test("the PC's own login is accepted with its claims", async () => {
+  const token = await signJwt(claimsFor(1, 1000, NOW, "s"), KEY);
+  assert.deepEqual(verifyJwt(token, KEY, NOW + 60), { ...claimsFor(1, 1000, NOW, "s") });
+});
+
+test("refused: another key, a changed claim, alg none, expired, from the future, longer than a shift, bad claims", async () => {
+  const good = claimsFor(1, 1000, NOW, "s");
+  assert.equal(verifyJwt(await signJwt(good, "x".repeat(43)), KEY, NOW), null, "signed with another key (e.g. the cloud's)");
+  const [h, , s] = (await signJwt(good, KEY)).split(".");
+  assert.equal(verifyJwt(`${h}.${b64({ ...good, id_business: 2 })}.${s}`, KEY, NOW), null, "another business written in");
+  assert.equal(verifyJwt(`${b64({ alg: "none" })}.${b64(good)}.`, KEY, NOW), null, "alg none");
+  assert.equal(verifyJwt(forge({ alg: "HS512" }, good), KEY, NOW), null, "another algorithm");
+  assert.equal(verifyJwt(forge({ alg: "HS256" }, good), KEY, good.exp), null, "expired");
+  assert.equal(verifyJwt(forge({ alg: "HS256" }, { ...good, iat: NOW + 3600, exp: NOW + 7200 }), KEY, NOW), null, "issued in the future");
+  assert.equal(verifyJwt(forge({ alg: "HS256" }, { ...good, exp: NOW + 13 * 3600 }), KEY, NOW), null, "longer than 12 hours");
+  assert.equal(verifyJwt(forge({ alg: "HS256" }, { ...good, role: "service_role" }), KEY, NOW), null, "another role");
+  assert.equal(verifyJwt(forge({ alg: "HS256" }, { ...good, id_staff: "1000" }), KEY, NOW), null, "a staff id that is not a number");
+  assert.equal(verifyJwt("not.a.token", KEY, NOW), null);
+  assert.equal(verifyJwt("", KEY, NOW), null);
+});

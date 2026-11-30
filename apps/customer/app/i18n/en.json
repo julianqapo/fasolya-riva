@@ -124,5 +124,10 @@
   "ended.cancelled": "Cancelled",
   "seat.title": "You're at {name} · Table {table}",
   "seat.line": "Your bill, gifts and the people here",
-  "order_again": "Order again"
+  "order_again": "Order again",
+  "collapse_sidebar": "Collapse the sidebar",
+  "expand_sidebar": "Expand the sidebar",
+  "help.sidebar.title": "Sidebar",
+  "help.sidebar.summary": "Shows or hides the names in the sidebar, so the page gets more room.",
+  "help.sidebar.step.1": "Tap it once to keep only the icons; tap again to show the names."
 }

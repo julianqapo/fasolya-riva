@@ -1,0 +1,153 @@
+// shop-pc/server/src/server.int.test.ts — the whole server against the development shop PC database (fasolya_dev, built by
+// scripts/dev-setup.sh: Riva and Adam with the same ids). Runs only when FASOLYA_DEV_DB_URL (the server's login) and
+// FASOLYA_DEV_ADMIN_URL (the database owner, for checking what was saved) are set; skipped otherwise, e.g. in a commit on
+// a computer without that database. Each case is what a tablet could really send, allowed or refused.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { openDatabase, type Database } from "./db.ts";
+import { readCatalog } from "./schema.ts";
+import { createHandler } from "./server.ts";
+import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS } from "./allowlist.ts";
+import { claimsFor, signJwt } from "../../../cloud/functions/staff-login/login.ts";
+
+const DB_URL = process.env.FASOLYA_DEV_DB_URL, ADMIN_URL = process.env.FASOLYA_DEV_ADMIN_URL;
+const skip = !DB_URL || !ADMIN_URL ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL (scripts/dev-setup.sh)" : false;
+const KEY = "test-local-key-".padEnd(48, "x");
+let db: Database, server: Server, base = "", admin: pg.Client;
+
+before(async () => {
+  if (skip) return;
+  db = openDatabase(DB_URL!);
+  admin = new pg.Client({ connectionString: ADMIN_URL });
+  await admin.connect();
+  const catalog = await readCatalog(db.catalog, [...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS]);
+  server = createServer(createHandler({ db, catalog, key: KEY, slug: "riva", type: "restaurant", appDir: "/nonexistent" }));
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+});
+after(async () => { if (skip) return; server.close(); await db.close(); await admin.end(); });
+
+const post = (path: string, body: unknown, token?: string) => fetch(base + path, { method: "POST",
+  headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+const get = (path: string, token?: string, headers: Record<string, string> = {}) =>
+  fetch(base + path, { headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers } });
+const loginAs = async (username = "waiter", password = "Waiter#2026", slug = "riva") =>
+  post("/functions/v1/staff-login", { slug, username, password });
+const token = async () => (await (await loginAs()).json()).token as string;
+
+test("every allow-listed function exists here and a staff login may call it; every cloud-only one does not exist", { skip }, async () => {
+  const rows = (await admin.query(`SELECT n, EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname = n AND p.pronamespace = 'public'::regnamespace
+      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')) AS ok,
+      EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname = n AND p.pronamespace = 'public'::regnamespace) AS here
+    FROM unnest($1::text[]) n`, [[...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS]])).rows;
+  for (const r of rows) assert.equal(ALLOWED_FUNCTIONS.includes(r.n) ? r.ok : !r.here, true, r.n);
+});
+
+test("the server's database login has no rights of its own", { skip }, async () => {
+  const r = (await admin.query(`SELECT rolsuper, rolinherit, rolbypassrls, rolcreaterole, rolcreatedb,
+      ARRAY(SELECT g.rolname::text FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid WHERE m.member = r.oid ORDER BY 1) AS member_of
+    FROM pg_roles r WHERE rolname = 'fasolya_server'`)).rows[0];
+  assert.deepEqual(r, { rolsuper: false, rolinherit: false, rolbypassrls: false, rolcreaterole: false, rolcreatedb: false,
+    member_of: ["authenticated", "fasolya_local_server", "fasolya_login"] });
+});
+
+test("login: the right password; a wrong one, another business's link name and a bad body get nothing", { skip }, async () => {
+  const ok = await loginAs();
+  assert.equal(ok.status, 200);
+  const body = await ok.json();
+  assert.equal(body.is_admin, false);
+  assert.ok(body.expires_at - Date.now() / 1000 <= 12 * 3600);
+  for (const [r, code] of [[await loginAs("waiter", "wrong#Pass1"), "WRONG_LOGIN"], [await loginAs("waiter", "Waiter#2026", "adam"), "WRONG_LOGIN"],
+    [await post("/functions/v1/staff-login", { slug: "riva" }), "INVALID_VALUE"]] as const) {
+    assert.equal((await r.json()).code, code);
+  }
+});
+
+test("reads: only Riva's rows, with joined rows, a count and a single row", { skip }, async () => {
+  const t = await token();
+  const places = await (await get("/rest/v1/place?select=id,id_business,number", t)).json();
+  assert.ok(places.length >= 1 && places.every((p: { id_business: number }) => p.id_business === 1), "Adam's table 5 (same id) is not seen");
+  const products = await get("/rest/v1/product?select=id,menu:menu!product_menu_fkey(name)&order=id", t, { prefer: "count=exact" });
+  assert.match(products.headers.get("content-range") ?? "", /^0-1\/2$/);
+  assert.equal((await products.json())[0].menu.name.en, "Kitchen");
+  const one = await get("/rest/v1/product?select=id&id=eq.1000", t, { accept: "application/vnd.pgrst.object+json" });
+  assert.deepEqual(await one.json(), { id: 1000 });
+  const none = await get("/rest/v1/product?select=id&id=eq.999999", t, { accept: "application/vnd.pgrst.object+json" });
+  assert.equal(none.status, 406);
+});
+
+test("refused: no login, a forged or expired one, a password hash, a table write, an unknown table", { skip }, async () => {
+  const t = await token();
+  const now = Math.floor(Date.now() / 1000);
+  const forged = await signJwt(claimsFor(2, 1000, now, "x"), "another-key".padEnd(48, "y"));
+  const expired = await signJwt({ ...claimsFor(1, 1000, now - 13 * 3600, "x") }, KEY);
+  for (const auth of [undefined, forged, expired, "garbage"]) {
+    const r = await get("/rest/v1/place?select=id", auth);
+    assert.equal(r.status, 401);
+    assert.equal(JSON.parse((await r.json()).details).code, "LOGIN_AGAIN");
+  }
+  assert.equal((await (await get("/rest/v1/staff?select=*", t)).json()).code, "42501", "no login reads a password hash");
+  assert.equal((await (await get("/rest/v1/staff?select=password_hash", t)).json()).code, "42501");
+  assert.equal((await post("/rest/v1/place", { number: 9 }, t)).status, 405);
+  assert.equal((await fetch(`${base}/rest/v1/place?id=eq.1000`, { method: "DELETE", headers: { authorization: `Bearer ${t}` } })).status, 405);
+  assert.equal((await (await get("/rest/v1/pg_shadow?select=passwd", t)).json()).code, "PGRST205");
+});
+
+test("a token issued before the password changed is refused by the database (STAFF TOKEN RULE)", { skip }, async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const old = await signJwt(claimsFor(1, 1000, now - 600, randomUUID()), KEY);
+  await admin.query("UPDATE public.staff SET login_valid_from = now() - interval '60 seconds' WHERE id_business = 1 AND id = 1000");
+  try {
+    const r = await post("/rest/v1/rpc/open_bill", { p_request_key: randomUUID(), p_id_place: 1000, p_order_type: "on_site" }, old);
+    assert.equal(JSON.parse((await r.json()).details).code, "LOGIN_AGAIN");
+  } finally {
+    await admin.query("UPDATE public.staff SET login_valid_from = NULL WHERE id_business = 1 AND id = 1000");
+  }
+});
+
+test("writes: a bill and an order are saved here, queued for the cloud, and a retry saves nothing twice", { skip }, async () => {
+  const t = await token();
+  const key = randomUUID();
+  const open = { p_request_key: key, p_id_place: 1000, p_order_type: "on_site" };
+  const first = await (await post("/rest/v1/rpc/open_bill", open, t)).json();
+  assert.deepEqual(await (await post("/rest/v1/rpc/open_bill", open, t)).json(), first, "Try again with the same key: the same answer");
+  const before = Number((await admin.query("SELECT count(*) FROM public.reservation_order WHERE id_business = 1")).rows[0].count);
+  const queued = Number((await admin.query("SELECT count(*) FROM public.sync_queue WHERE id_business = 1")).rows[0].count);
+  const send = { p_request_key: randomUUID(), p_id_reservation: first.id_reservation, p_lines: [{ id_product: 1000, quantity: 1 }] };
+  assert.equal((await post("/rest/v1/rpc/send_order", send, t)).status, 200);
+  assert.equal((await post("/rest/v1/rpc/send_order", send, t)).status, 200, "the retry");
+  assert.equal(Number((await admin.query("SELECT count(*) FROM public.reservation_order WHERE id_business = 1")).rows[0].count), before + 1);
+  assert.ok(Number((await admin.query("SELECT count(*) FROM public.sync_queue WHERE id_business = 1")).rows[0].count) > queued, "queued for the cloud");
+});
+
+test("a failed call is written to the developer's error log, without the password (WHO LOGS A FAILED ACTION)", { skip }, async () => {
+  const t = await token();
+  const marker = `atk-${randomUUID().slice(0, 8)}`;
+  // the waiter may not add staff: refused, undone, then logged with the waiter's business and id, the password left out
+  const r = await post("/rest/v1/rpc/add_staff", { p_username: marker, p_password: "Secret#2026x" }, t);
+  assert.equal(JSON.parse((await r.json()).details).code, "NO_PERMISSION");
+  const row = (await admin.query(`SELECT id_business, id_staff, error_code, severity::text, error_details::text AS d
+    FROM public.system_error_log WHERE error_details::text LIKE $1 ORDER BY id DESC LIMIT 1`, [`%${marker}%`])).rows[0];
+  assert.deepEqual({ ...row, d: undefined }, { id_business: "1", id_staff: "1000", error_code: "NO_PERMISSION", severity: "info", d: undefined });
+  assert.match(row.d, /"p_password": "\[left out\]"/);
+  assert.doesNotMatch(row.d, /Secret#2026x/);
+  assert.equal(Number((await admin.query("SELECT count(*) FROM public.staff WHERE username = $1", [marker])).rows[0].count), 0, "nothing saved");
+});
+
+test("refused calls: off the allow-list, cloud only, another business's row, an extra input, not JSON", { skip }, async () => {
+  const t = await token();
+  const r1 = await post("/rest/v1/rpc/approve_online_order", {}, t);
+  assert.equal(r1.status, 404);
+  const r2 = await post("/rest/v1/rpc/register_business", {}, t);
+  assert.equal(JSON.parse((await r2.json()).details).code, "CLOUD_ONLY");
+  // Adam's open bill has the same kind of id; Riva's waiter sends to an id that is not in Riva's business
+  const r3 = await post("/rest/v1/rpc/send_order", { p_request_key: randomUUID(), p_id_reservation: 987654, p_lines: [{ id_product: 1000, quantity: 1 }] }, t);
+  assert.equal(JSON.parse((await r3.json()).details).code, "NOT_FOUND");
+  const r4 = await post("/rest/v1/rpc/open_bill", { p_request_key: randomUUID(), p_id_place: 1000, p_order_type: "on_site", p_id_business: 2 }, t);
+  assert.equal((await r4.json()).code, "PGRST202");
+  const r5 = await fetch(`${base}/rest/v1/rpc/open_bill`, { method: "POST", headers: { authorization: `Bearer ${t}` }, body: "{not json" });
+  assert.equal((await r5.json()).code, "PGRST102");
+});

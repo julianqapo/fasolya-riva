@@ -1,0 +1,49 @@
+// shop-pc/server/src/config.ts — what the shop PC's server program needs to start, read from its environment (the
+// installer writes it; while developing, scripts/dev-setup.sh prints it). Part of: the local server (CLAUDE.md section 2,
+// Local server jobs). Nothing here is a secret except the database password inside FASOLYA_DB_URL; the local key lives in
+// its own file (key.ts).
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+
+export type Config = {
+  /** The server's own database login (fasolya_server: setup.ts). Every request runs as a login role inside it. */
+  dbUrl: string;
+  /** The database owner's login, used only to run migrations at start; empty = migrations are not run. */
+  adminDbUrl: string;
+  port: number;
+  /** The business this PC serves: one business per server (BUSINESS ISOLATION RULE). Set at pairing. */
+  slug: string;
+  /** Its business type (business_type.name): which PWA manifest and icons the PC hands out (CLAUDE.md section 2). */
+  type: string;
+  /** The staff app's built files (apps/staff/out, from `npm run build:staff`). */
+  appDir: string;
+  /** The file holding the local key that signs staff logins (TOKEN SIGNING RULE, THE LOCAL KEY). */
+  keyFile: string;
+  /** sql/migrations: run at start, the ones for this server only (SCHEMA DEPLOYMENT RULE). */
+  migrationsDir: string;
+};
+
+const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
+
+/** Reads the settings; a missing one stops the start with its name, never a guess. */
+export function readConfig(env: Record<string, string | undefined> = process.env): Config {
+  const need = (name: string) => {
+    const v = env[name]?.trim();
+    if (!v) throw new Error(`${name} is not set (see shop-pc/server/README.md)`);
+    return v;
+  };
+  const slug = need("FASOLYA_SLUG").toLowerCase();
+  const type = need("FASOLYA_TYPE").toLowerCase();
+  if (!/^[a-z0-9-]{3,40}$/.test(slug)) throw new Error("FASOLYA_SLUG is not a link name (SLUG RULE)");
+  if (!/^[a-z]+$/.test(type)) throw new Error("FASOLYA_TYPE is not a business type name");
+  const port = Number(env.FASOLYA_PORT ?? 3400);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("FASOLYA_PORT is not a port number");
+  return {
+    dbUrl: need("FASOLYA_DB_URL"),
+    adminDbUrl: env.FASOLYA_ADMIN_DB_URL?.trim() ?? "",
+    port, slug, type,
+    appDir: env.FASOLYA_APP_DIR?.trim() || join(repoRoot, "apps/staff/out"),
+    keyFile: env.FASOLYA_KEY_FILE?.trim() || join(repoRoot, "shop-pc/server/.data/local-key"),
+    migrationsDir: env.FASOLYA_MIGRATIONS_DIR?.trim() || join(repoRoot, "sql/migrations"),
+  };
+}

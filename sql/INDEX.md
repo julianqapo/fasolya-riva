@@ -716,4 +716,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0151_chat_asker_nickname](migrations/0151_chat_asker_nickname.sql) — cloud: request_chat refuses an asker with no nickname (NICKNAME_REQUIRED), whose request the other person could never see
 - [0152_wisher_sees_gift](migrations/0152_wisher_sees_gift.sql) — cloud: list_my_orders tells the wisher their wish was gifted, and from which table
 - [0153_customer_chat_switch](migrations/0153_customer_chat_switch.sql) — cloud: customer.enable_chat and set_enable_chat; people list and chat requests leave out who turned chat off
+- [0154_log_system_error_definer](migrations/0154_log_system_error_definer.sql) — both: log_system_error runs as its owner (SECURITY DEFINER), like every function another role may call
+- [0155_local_server_writes_error_log](migrations/0155_local_server_writes_error_log.sql) — local: the local server program's role (fasolya_local_server) may call log_system_error, so every failed staff call on a shop PC is logged (WHO LOGS A FAILED ACTION)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

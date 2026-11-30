@@ -109,6 +109,10 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins; `customer-api`; `push-sender`, the push notifications
 - [Email templates](../cloud/email-templates/README.md) — the 6-digit code emails
 
+## Shop PC (`shop-pc/`)
+
+- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and allow-listed function calls against the local database as the staff member's login, the POS login signed with the local key, migrations at start
+
 ## Database
 
 See [sql/INDEX.md](../sql/INDEX.md) for every table, RPC and trigger function.

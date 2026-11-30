@@ -76,6 +76,14 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-29 (the customer app as Apple apps): the large screen as a Mac app (sidebar, toolbar, inspector), the tablet's
+floating tabs and the phone's tab bar kept. Seen by eye at 1440×900 (Arabic light; English dark), the sidebar collapsed
+and opened (remembered after a reload); every page measured with 40 extra rows in each list at 1200×800, 1280×800,
+1366×600, 1440×900 and 1920×1080, 1024×768, 768×1024, 390×844 and 360×600 in English and Arabic: no page scroll, nothing
+sideways, nothing cut. Fixed from it: Places' empty "Your orders" pane (now shown only with something in it); Orders
+hid today's ended orders under the empty picture. Not done: parked/apple-design/customer.html still draws the old top
+tabs on large screens; Syriac and Kurdish by eye.
+
 2026-11-29 (redesign of Account, Places' seat card): Account re-laid out per screen (profile card with Your data at the
 start and two group cards beside them on large screens; two cards over Your data on an upright tablet; the list on the
 phone); Places' "You're at" card sits in the place cards' grid. Seen by eye at 1920×1080, 1440×900, 1280×800, 1024×768,

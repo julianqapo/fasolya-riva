@@ -1,5 +1,5 @@
 // apps/customer/app/orders/orders.view.desktop.tsx — Orders on a large screen (Fresh): the orders on their way as cards, the chosen
-// one beside them as a floating card with its steps, dishes, total and its one action. Props in, callbacks out.
+// one beside them (the inspector on a large screen) with its steps, dishes, total and its one action. Props in, callbacks out.
 import { CustomerShell } from "../customer-shell.tsx";
 import { Frame } from "../frame.tsx";
 import { ordersHelp } from "./orders.help.ts";

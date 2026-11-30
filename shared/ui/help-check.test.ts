@@ -19,7 +19,7 @@ const pages = globSync("apps/*/app/**/*.help.ts");
 
 /** The customer app's shared parts and the help ids of the buttons they draw themselves. */
 const CUSTOMER_PARTS: Record<string, string[]> = {
-  CustomerShell: ["tabs", "brand", "back"], Frame: ["scan", "bell", "alert"], SearchField: ["search"], PinStar: ["pin"], Failure: ["retry"],
+  CustomerShell: ["tabs", "brand", "back", "sidebar"], Frame: ["scan", "bell", "alert"], SearchField: ["search"], PinStar: ["pin"], Failure: ["retry"],
   MenuList: ["dish"], SectionChips: ["section"], SectionRail: ["section"], KindSwitch: ["kind"], Cover: ["kind"], OrderCard: ["qty", "place-order"],
   OrderBar: ["view-order"], LiveCard: ["order"], LiveCards: ["order"], SeatCard: ["seat"], NowTop: ["seat", "order"], RightNow: ["order", "again"],
 };

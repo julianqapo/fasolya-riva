@@ -7,22 +7,24 @@
     "shared/services",
     "apps/staff",
     "apps/customer",
-    "apps/website"
+    "apps/website",
+    "shop-pc/server"
   ],
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test \"shared/**/*.test.ts\" \"apps/*/app/**/*.test.ts\" \"cloud/**/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.json && tsc -p apps/staff/tsconfig.json --noEmit && tsc -p apps/customer/tsconfig.json --noEmit && tsc -p apps/website/tsconfig.json --noEmit",
+    "test": "node --test \"shared/**/*.test.ts\" \"apps/*/app/**/*.test.ts\" \"cloud/**/*.test.ts\" \"shop-pc/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json && tsc -p shop-pc/server/tsconfig.json && tsc -p apps/staff/tsconfig.json --noEmit && tsc -p apps/customer/tsconfig.json --noEmit && tsc -p apps/website/tsconfig.json --noEmit",
     "check": "npm run typecheck && npm test",
     "dev:staff": "npm run dev -w @fasolya/staff",
     "build:staff": "npm run build -w @fasolya/staff",
     "dev:customer": "npm run dev -w @fasolya/customer",
     "build:customer": "npm run build -w @fasolya/customer",
     "dev:website": "npm run dev -w @fasolya/website",
-    "build:website": "npm run build -w @fasolya/website"
+    "build:website": "npm run build -w @fasolya/website",
+    "start:shop-pc": "npm run start -w @fasolya/shop-pc-server"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

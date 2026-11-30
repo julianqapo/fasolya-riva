@@ -19,7 +19,10 @@
 -- CALLED BY: the local server and the cloud API after a failed call; cron jobs; reconciliations;
 --            the sync worker.
 -- ACCESS:    internal, never granted to logins (a login could flood the log with fake alerts).
---            The servers call it with their own roles. SET search_path = ''.
+--            The servers call it with their own roles: on the local database the local server program's
+--            role fasolya_local_server (0155, local only: on the cloud that role is a shop PC's login).
+--            SECURITY DEFINER (0154): it writes the log with its owner's rights, so no caller needs a right
+--            on system_error_log. SET search_path = ''.
 -- ERRORS:    none of its own.
 
 CREATE FUNCTION public.log_system_error(p_id_business bigint, p_source public.error_source, p_code text,
@@ -27,6 +30,7 @@ CREATE FUNCTION public.log_system_error(p_id_business bigint, p_source public.er
   p_record_id bigint DEFAULT NULL, p_id_staff bigint DEFAULT NULL, p_id_customer uuid DEFAULT NULL)
 RETURNS void
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE

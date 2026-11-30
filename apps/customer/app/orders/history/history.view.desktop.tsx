@@ -1,5 +1,5 @@
 // apps/customer/app/orders/history/history.view.desktop.tsx — History on a large screen (Fresh): the places as one list, the chosen
-// place's visits beside it as a floating card with Order again. Props in, callbacks out.
+// place's visits beside it (the inspector on a large screen) with Order again. Props in, callbacks out.
 import { CustomerShell } from "../../customer-shell.tsx";
 import { Frame } from "../../frame.tsx";
 import { historyHelp } from "./history.help.ts";

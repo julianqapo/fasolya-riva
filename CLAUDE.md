@@ -140,8 +140,12 @@ a description. Beside it, `studio.html` (owner, 2026-11-27) is the **design stud
 with every page in its menu, where each page is designed and tried before it is built in `apps/staff`. Why: a page
 designed alone never shows how it works with the others (Send on the Bill must reach the Kitchen). `customer.html` is
 the same for the customer app (go.fasolya.com). Both take their colours and parts from `studio.css`, but the customer app
-has its own frame (owner, 2026-11-27): a white page, a top bar with four tabs on large screens and a floating tab bar on
-the phone, never the staff side menu. Why: a customer must never feel they opened a tool for staff. The four tabs are
+has its own frame, made as Apple would make it for each device (owner, 2026-11-29): on the phone a floating tab bar at
+the bottom, as iPhone apps have; on a tablet the four tabs floating at the top, as iPadOS has; on a large screen a Mac
+sidebar (the system grey, the four sections, the customer at its foot, collapsing to icons) with the detail as an
+inspector at the end. Never the staff side menu (white, the business's initials, a page per job). Why: a customer must
+never feel they opened a tool for staff, and each device should feel like its own Apple app. (Replaced 2026-11-29: a top
+bar with the four tabs on every large screen.) The four tabs are
 Places, Orders, History and Account (owner, 2026-11-27; replaced: three tabs, before History was added). Why History is a
 tab of its own: a customer looks back at the places they visited and what they had there, apart from the order on its
 way now. Example: Lana wants the grill she had at Adam Grill last week; History shows it under Adam Grill with Order again.
@@ -385,7 +389,9 @@ owner row, and her sign-up fails.
   (SUBSCRIPTION RULE) and the owner's business location setting (sql/RULES.md: BUSINESS DIRECTORY
   RULE), which search uses.
 - **Which adapter (section 5):** the staff app's container picks it from the address it was opened
-  from — `<organization_slug>.local.fasolya.com` → `LocalServerAdapter`; `<type>.fasolya.com` → `SupabaseAdapter`
+  from — `<organization_slug>.local.fasolya.com` (and the emergency page's addresses) → `LocalServerAdapter`, which
+  is the Supabase adapter pointed at the shop PC, since the shop PC answers a Supabase project's paths
+  (shop-pc/server/README.md); `<type>.fasolya.com` → `SupabaseAdapter`
   (read-only for hybrid businesses). The customer app always uses `SupabaseAdapter`:
   reads (menu, own orders) go straight to Supabase, but every customer **write** (checkout,
   joining a bill, adding a phone or address) goes through the cloud API (a Supabase Edge
@@ -479,7 +485,7 @@ owner row, and her sign-up fails.
 | Detect printers, route print jobs by section (the line's `id_menu` → `menu_printer`) | yes | yes |
 | Print, then mark printed (see Printing below) | yes | yes |
 | Broadcast live changes to staff devices (WebSocket or SSE) | from `LISTEN/NOTIFY` | from **one** Supabase Realtime subscription per business, not one per device |
-| RPC endpoint `POST /rpc/:fn`, only for functions on an allow-list | against local Postgres | forwards to Supabase |
+| Answer the staff app at a Supabase project's paths (shop-pc/server/README.md): table reads `GET /rest/v1/<table>` as the staff member's login, and function calls `POST /rest/v1/rpc/<fn>`, only for functions on the allow-list (`shop-pc/server/src/allowlist.ts`). Why: the staff app's one adapter then works unchanged on the shop PC | against local Postgres | forwards to Supabase |
 | JWT claims shim, so RLS works the same as on Supabase | yes | no |
 | Staff login (TOKEN SIGNING RULE in the design notes) | checks it and signs with its own local key | passes it on to the cloud's signing function; signs nothing |
 | Sync worker and SYNC BARRIER | yes | no |
@@ -826,7 +832,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 3. Staff app in cloud mode, with `SupabaseAdapter` (including hybrid view-only mode).
 4. Customer app.
 5. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast; the staff app's
-   `LocalServerAdapter`.
+   `LocalServerAdapter`. (Started 2026-11-29: table reads, allow-listed function calls, the POS login with the local
+   key, migrations at start and the adapter are built; live updates are next: shop-pc/server/README.md.)
 6. Printer service with duplicate-print protection.
 7. Sync worker and SYNC BARRIER (hybrid).
 8. Cloud-mode Realtime relay.
@@ -1006,7 +1013,8 @@ raises.
 
 - Every outside dependency (database, auth, printer, storage, notifications, …) is an
   **interface** in `shared/services/`, with one or more implementations
-  (example: `Db` → `SupabaseAdapter`, `LocalServerAdapter`).
+  (example: `Db` → `SupabaseAdapter`, `LocalServerAdapter`). The `LocalServerAdapter` is the Supabase adapter given
+  the shop PC's address, because the shop PC answers the same paths (shop-pc/server/README.md).
 - Development builds connect only to the development databases (section 4, DEVELOPMENT DATABASE
   RULE): `services.container.ts` reads the address and keys from the environment, and a development
   environment holds only development values.
