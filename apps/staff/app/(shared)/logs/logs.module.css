@@ -13,7 +13,8 @@
 /* the table's cells (the table itself is the shared Table) */
 .cellName { font-weight: 600; }
 .subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
-.change { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+/* a long change wraps onto more lines, never cut (STRICT SCREEN RULES 14); doubled to beat the shared Table's one-line cells */
+.change.change { min-width: 220px; white-space: normal; overflow-wrap: anywhere; color: var(--text-secondary); }
 /* the list on the tablet and the phone */
 .listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 2px 8px; }
 .listCount { font-size: 12px; color: var(--text-secondary); }

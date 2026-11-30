@@ -1130,7 +1130,8 @@ place or is cut partly (an ellipsis, a card or its shadow cut by its list on hov
 that meet; different kinds of things mixed in one list with no section titles.
 
 Checked automatically on every commit (`shared/ui/design-rules.test.ts`): no raw colors or shadows in a style file, no
-`left`/`right` sides, no `transition: all`, no on-screen text longer than 140 characters outside help (rule 13), no
+`left`/`right` sides, no `transition: all`, no text cut with an ellipsis in a style file or a view (rule 14), no
+on-screen text longer than 140 characters outside help (rule 13), no
 stretched window or page button and a compact number pad (rule 17), and
 every page folder has its `page.tsx`, logic, three views, help and the four languages. Everything else on this list is
 checked by hand, every time.

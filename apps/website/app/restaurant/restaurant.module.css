@@ -89,7 +89,7 @@
 /* each group as wide as its words, sharing what is left, so a long word ("Customers") is never cut */
 .groups { flex: none; display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg-canvas); }
 .groups button { flex: 1 1 auto; min-height: 32px; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; font: inherit; font-size: 13px;
-  font-weight: 600; color: var(--text-secondary); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 600; color: var(--text-secondary); cursor: pointer; line-height: 1.15; overflow-wrap: anywhere;   /* a word that does not fit wraps, never cut (STRICT SCREEN RULES 14) */
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .groups button.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
 .groups button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

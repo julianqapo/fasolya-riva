@@ -93,8 +93,9 @@
   transition: background-color var(--dur-fast) var(--ease-out); }
 .sme:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 .smeText { display: flex; flex-direction: column; min-width: 0; }
-.smeText b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.smeText em { font-style: normal; font-size: 11px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a long name or email wraps onto a second line, never cut (STRICT SCREEN RULES 14) */
+.smeText b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.smeText em { font-style: normal; font-size: 11px; color: var(--text-secondary); overflow-wrap: anywhere; }
 /* the content: a slim toolbar, then the page and its inspector, edge to edge */
 .mmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mbar { flex: none; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 14px; }

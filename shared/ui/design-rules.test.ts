@@ -1,6 +1,7 @@
 // shared/ui/design-rules.test.ts — the part of CLAUDE.md section 6, STRICT SCREEN RULES, that a test can see, run on
 // every commit (npm run check). Style files: colors and shadows only from tokens (rules 7 and 10), logical sides only so
-// RTL mirrors (rule 10), no `transition: all` (rule 8: animate only what is meant). Page folders: each has its entry,
+// RTL mirrors (rule 10), no `transition: all` (rule 8: animate only what is meant), no text cut with "…" (rule 14:
+// nothing cut, no matter what; it wraps). Page folders: each has its entry,
 // logic, three views (rule 1), help (rule 6), styles and the four languages. Text: nothing on screen longer than 140
 // characters outside help (rule 13: no walls of text). Finds every file by itself, so a new page or component is covered
 // without editing this file. The rest of the list is checked by hand (rule 15).
@@ -29,7 +30,7 @@ const SHADOW_OK = /^(none|var\(--elev-[0-4]\)|0 0 0 2px var\(--accent-primary-ti
 test("style files are found", () => assert.ok(styles.length >= 10));
 
 for (const file of styles) {
-  test(`${file}: tokens only, logical sides, no transition: all`, () => {
+  test(`${file}: tokens only, logical sides, no transition: all, no cut text`, () => {
     for (const d of declarations(file)) {
       const at = `${file}:${d.line} ${d.prop}: ${d.value}`;
       assert.doesNotMatch(d.value, /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/, `${at} — a raw color: use a theme token (STRICT SCREEN RULES 10)`);
@@ -40,12 +41,22 @@ for (const file of styles) {
         for (const part of d.value.split(/,(?![^(]*\))/)) assert.match(part.trim(), SHADOW_OK, `${at} — shadows only var(--elev-1..4) (STRICT SCREEN RULES 7)`);
       if (d.prop === "transition" || d.prop === "transition-property")
         assert.doesNotMatch(d.value, /(^|[\s,])all\b/, `${at} — name what animates, never all (STRICT SCREEN RULES 8)`);
+      if (d.prop === "text-overflow" || /line-clamp$/.test(d.prop))
+        assert.fail(`${at} — text is never cut: let it wrap or use shorter words (STRICT SCREEN RULES 14)`);
     }
   });
 }
 
 // A page is a folder with a page.tsx; the app's root page only forwards to the type's home, so it has no screen.
 const pages = globSync("apps/*/app/**/page.tsx").map(dirname).filter((d) => !/^apps\/[^/]+\/app$/.test(d));
+
+// rule 14 in code too: a style written in a view (style={{ textOverflow }}) may not cut text either
+test("no view cuts text with an ellipsis", () => {
+  const views = globSync(["apps/*/app/**/*.tsx", "shared/ui/**/*.tsx"]).filter((f) => !f.includes("node_modules") && !f.includes("/.next/"));
+  assert.ok(views.length >= 10);
+  for (const f of views)
+    assert.doesNotMatch(readFileSync(f, "utf8"), /textOverflow|lineClamp|text-overflow/, `${f}: text is never cut: let it wrap (STRICT SCREEN RULES 14)`);
+});
 
 test("pages are found", () => assert.ok(pages.length >= 3));
 
