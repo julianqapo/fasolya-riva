@@ -12,10 +12,20 @@ opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
 
 | Tab | Large screens | Phone |
 |---|---|---|
-| Menu | sections on the side, the dishes, the order card beside them | section chips, dishes, the floating bar opens the order |
-| Bill | orders waiting for the place and the bill; beside them Ask for the bill and Leave table | the same, one column |
+| Menu | your orders at this place (below), sections on the side (a row of pills on an upright tablet), the dishes, the order card beside them | your orders at this place, section chips, dishes, the floating bar opens the order |
+| Bill | your orders at this place and the bill; beside them Ask for the bill and Leave table | the same, one column |
 | Gifts | the wishes here; beside them your gift card (used this month, gifted and waiting for staff, your wish, or Make a wish; a placeholder until your orders are loaded, so it never says "unused" by mistake) | your gift card, then the wishes |
 | Chat | the people here with each one's state; beside them the open chat | the people; a chat opens full screen with Back |
+
+**Your orders at this place** (top of Menu and Bill, owner 2026-11-29): each order sent to the table and not yet on the
+bill, with its time and state: "waiting for approval" (with Cancel this order), or "not accepted" (the staff's reason, if
+any) or "not answered in time", with "Ask the staff, or order again." A refused one shows only if it was sent since the
+customer sat down. Why: after Place order the customer stayed on Menu and the order showed only under Bill, and a refused
+one simply vanished, so they did not know what happened. An approved order leaves the list: it is on the bill.
+
+**The chat follows the newest message** (owner, 2026-11-29): opening a chat, a message arriving and a message sent all
+scroll the messages to the last one (a glide; a jump with reduced motion). Why: a new message landed below the fold and
+the customer did not see it.
 
 | Button | What it does |
 |---|---|

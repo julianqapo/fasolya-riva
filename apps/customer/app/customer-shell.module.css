@@ -26,7 +26,8 @@
 
 /* ===== Tablet and desktop ===== */
 .cshell { display: flex; flex-direction: column; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
-.ctop { flex: none; height: 64px; display: flex; align-items: center; gap: 20px; padding: 0 28px; border-bottom: 0.5px solid var(--border-hairline); }
+.ctop { flex: none; height: 64px; display: flex; align-items: center; gap: 20px; border-bottom: 0.5px solid var(--border-hairline);
+  padding-inline: max(28px, calc((100% - 1600px) / 2 + 28px)); }   /* the brand and the "?" line up with the page under them on any width */
 .cshell[data-layout="tablet"] .ctop { height: 70px; }
 .cbrand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
 .cbrand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
@@ -37,11 +38,13 @@
 .ctabs a.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
 .ctools { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0; }
 .ctools > * { flex-shrink: 0; }
-/* an upright tablet: the tabs pill narrows and the brand keeps only its F, so the top bar's tools stay on the screen */
+/* an upright tablet: the detail card narrows to 280px so the page keeps the room; the tabs pill narrows and the brand keeps only its F, so the top bar's tools stay on the screen */
 @media (max-width: 900px) { .cshell[data-layout="tablet"] .ctabs a { padding: 9px 14px; } .cshell[data-layout="tablet"] .cbrand b { display: none; } .cshell[data-layout="tablet"] .ctop { gap: 14px; padding: 0 20px; } }
 .avMe { display: grid; cursor: pointer; }
-.cmain { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 0 28px 22px; width: 100%; max-width: 1240px; margin: 0 auto; }
-.cpage { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+/* the page uses the width up to 1600px (USE THE SPACE: a 1920 screen had 340px empty on each side at 1240px) */
+.cmain { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 0 28px 22px; width: 100%; max-width: 1600px; margin: 0 auto; }
+/* the page is a container: its parts (the menu's sections, Account's columns) follow the room left beside the detail card */
+.cpage { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
 .chead { padding: 22px 0 6px; }
 .chead.chNo { padding-bottom: 0; }
 .chead h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.025em; display: flex; align-items: center; gap: 6px; }
@@ -49,5 +52,5 @@
 .cback { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-primary-text); font-size: 14px; font-weight: 600;
   cursor: pointer; margin-bottom: 6px; border: 0; background: none; padding: 0; }
 .cpage .body { flex: 1; min-height: 0; overflow: auto; margin-inline: -6px; padding-inline: 6px; padding-bottom: 6px; }
-.cdetail { width: 350px; margin-top: 22px; border-radius: 22px; background: var(--bg-card); box-shadow: var(--elev-3); border: 1px solid var(--border-hairline);
+.cdetail { width: clamp(280px, 28vw, 400px); margin-top: 22px; border-radius: 22px; background: var(--bg-card); box-shadow: var(--elev-3); border: 1px solid var(--border-hairline);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden; flex: none; }

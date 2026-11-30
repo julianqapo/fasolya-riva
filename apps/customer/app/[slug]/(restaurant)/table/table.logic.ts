@@ -1,7 +1,7 @@
 // apps/customer/app/[slug]/(restaurant)/table/table.logic.ts — the table page (go.fasolya.com/<slug>/table), where the
 // seated customer orders, sees the bill, gifts and chats, in four tabs (owner, 2026-11-27):
 //   Menu: the place's menu ordering to this table (useOrder, at my table).
-//   Bill: the orders waiting for the place, the bill (get_my_bill), Ask for the bill (ask_for_bill), Leave table.
+//   Bill (and the top of Menu): the orders waiting for the place or refused by it, the bill (get_my_bill), Ask for the bill (ask_for_bill), Leave table.
 //   Gifts: this month's gift (one received per restaurant a month: GIFT WISH RULE), the customer's own wish (make,
 //   cancel), the wishes of others here (gift one: it goes on this table's bill).
 //   Chat: the people here (list_people_here) and each one's state (list_my_chats), asking to chat, answering, the chat
@@ -84,7 +84,10 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   }, [toast, t, load]);
 
   // this place's waiting orders (Bill) and this table's gift wish (Gifts), from the customer's own orders
-  const waiting = useMemo(() => (mine?.waiting ?? []).filter((w) => w.idBusiness === id && !w.isGiftWish && w.type === "on_site" && w.status === "pending"), [mine, id]);
+  // and the ones the place refused or never answered since the customer sat down, so an order never just vanishes
+  // (owner, 2026-11-29: "they don't know what happened"); an approved one is on the bill, a cancelled one was their own tap
+  const waiting = useMemo(() => (mine?.waiting ?? []).filter((w) => w.idBusiness === id && !w.isGiftWish && w.type === "on_site"
+    && (w.status === "pending" || ((w.status === "rejected" || w.status === "expired") && !!seat && w.createdAt >= seat.since))), [mine, id, seat]);
   const myWish = useMemo(() => (mine?.waiting ?? []).find((w) => w.idBusiness === id && w.isGiftWish && w.status === "pending") ?? null, [mine, id]);
   const giftThisMonth = useMemo(() => {
     const now = new Date();

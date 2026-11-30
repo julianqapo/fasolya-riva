@@ -1,5 +1,5 @@
 // apps/customer/app/[slug]/(restaurant)/table/table.large.tsx — the table page on a tablet and a large screen (Fresh),
-// shared by both views: the tabs under the heading; Menu = the sections on the side and the dishes, the order as the
+// shared by both views: the tabs under the heading; Menu = your orders waiting or refused, the sections on the side and the dishes, the order as the
 // card beside them; Bill = the waiting orders and the bill, beside them Ask for the bill and Leave table; Gifts = the
 // wishes here, beside them your own gift card; Chat = the people here, beside them the open chat. Props in, callbacks out.
 import { CustomerShell } from "../../../customer-shell.tsx";
@@ -23,6 +23,7 @@ export function TableLarge({ t, rtl, lang, s, layout }: ViewProps & { layout: "t
   return (
     <CustomerShell t={t} rtl={rtl} layout={layout} help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}
       top={<Tabs t={t} s={s} />} contentKey={s.tab} detail={side}>
+      {s.tab === "menu" && <Waiting {...P} />}
       {s.tab === "menu" && <div className={menu.split}><SectionRail t={t} lang={lang} o={s.o} /><div className={ui.grow}><MenuList t={t} lang={lang} o={s.o} /></div></div>}
       {s.tab === "bill" && <><Waiting {...P} /><BillLines {...P} withRows={false} /></>}
       {s.tab === "gifts" && <Wishes {...P} />}

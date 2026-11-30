@@ -21,7 +21,7 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
   scrollbar-width: none; overscroll-behavior-x: contain; }
 .hrow::-webkit-scrollbar { display: none; }
 .hrow > * { scroll-snap-align: start; flex: none; }
-.chips { display: flex; gap: 6px; padding: 8px 0 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 4px; }   /* wraps beside the detail card, never cut at its edge */
 .chip { font-size: 12px; font-weight: 500; padding: 5px 12px; border-radius: 99px; background: var(--bg-canvas); color: var(--text-primary); cursor: pointer;
   white-space: nowrap; border: 0; display: inline-flex; align-items: center; gap: 4px; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
 [data-layout="phone"] .chip, [data-layout="tablet"] .chip { font-size: 14px; padding: 7px 14px; }

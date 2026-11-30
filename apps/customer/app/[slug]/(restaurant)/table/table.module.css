@@ -3,6 +3,9 @@
    table), the gift card, the wishes, the people here with each one's state, the chat. Tokens only, logical sides only. */
 .tabs { padding: 6px 0 4px; max-width: 420px; width: 100%; }
 .wait { margin-bottom: 10px; }
+/* an order the place refused or never answered: grey, with what to do now */
+.refused .whead { color: var(--text-secondary); }
+.why { margin: 0; padding: 8px 14px; font-size: 13px; color: var(--text-secondary); border-bottom: 1px solid var(--border-hairline); }
 .whead { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--accent-primary-text);
   border-bottom: 1px solid var(--border-hairline); }
 .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; }

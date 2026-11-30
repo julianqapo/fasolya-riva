@@ -3,9 +3,11 @@
 // orders waiting for the place, the bill with Ask for the bill and Leave table as rows, the gift card and the wishes
 // here, the people here with each one's state and answer buttons, the chat, and the windows (leave, make a wish, gift a
 // wish). Props in, callbacks out; no data access.
+import { useEffect, useRef } from "react";
 import { Armchair, Ban, Check, ChevronRight, Clock, Gift, LogOut, QrCode as QrIcon, Receipt, UserPlus, X } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
+import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { QrCode } from "@fasolya/ui/components/QrCode";
@@ -55,19 +57,25 @@ export function Waiting({ t, lang, s }: P) {
   if (!s.waiting.length) return null;
   return (
     <>
-      <h2 className={ui.area}>{t("waiting_for", { name: s.o.place?.name ?? "" })}</h2>
-      {s.waiting.map((w) => (
-        <div key={w.group} className={`${ui.inset} ${styles.wait}`}>
-          <div className={styles.whead}><i className={`${styles.dot} ${styles.dotO}`} />{t("sent_at", { time: clock(w.createdAt, lang) })}</div>
-          {w.lines.map((l, n) => (
-            <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{word(l.product, lang)}</span>
-              <span className={ui.amt}>{money(l.quantity * l.price, money0(s), lang)}</span></div>
-          ))}
-          <button type="button" className={`${styles.link} ${styles.red}`} data-help="cancel-waiting" onClick={() => void s.cancelOrder(w.group)}>
-            <Icon icon={X} size={16} /><span className={ui.grow}>{t("cancel_this_order")}</span>
-          </button>
-        </div>
-      ))}
+      <h2 className={ui.area}>{t("orders_at", { name: s.o.place?.name ?? "" })}</h2>
+      {s.waiting.map((w) => {
+        const open = w.status === "pending";
+        return (
+          <div key={w.group} className={`${ui.inset} ${styles.wait} ${open ? "" : styles.refused}`}>
+            <div className={styles.whead}><i className={`${styles.dot} ${open ? styles.dotO : styles.dotX}`} />
+              <span className={ui.grow}>{t("sent_at", { time: clock(w.createdAt, lang) })} · {t(open ? "waiting_approval" : w.status === "rejected" ? "not_accepted" : "not_answered")}</span>
+            </div>
+            {!open && <p className={styles.why}>{w.rejectedReason ? `${w.rejectedReason}. ` : ""}{t("refused_line")}</p>}
+            {w.lines.map((l, n) => (
+              <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{word(l.product, lang)}</span>
+                <span className={ui.amt}>{money(l.quantity * l.price, money0(s), lang)}</span></div>
+            ))}
+            {open && <button type="button" className={`${styles.link} ${styles.red}`} data-help="cancel-waiting" onClick={() => void s.cancelOrder(w.group)}>
+              <Icon icon={X} size={16} /><span className={ui.grow}>{t("cancel_this_order")}</span>
+            </button>}
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -221,6 +229,14 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
 /** The open chat: who it is with, Block, the messages, the box to write. */
 export function ChatPane({ t, lang, s }: P) {
   const c = s.chat;
+  // the newest message is always in view: on opening the chat, on a message that arrives, and on one the customer sends
+  // (owner, 2026-11-29); a smooth glide unless the person asked for less motion
+  const box = useRef<HTMLDivElement>(null);
+  const last = s.messages.at(-1)?.id;
+  const calm = useReduceMotion();
+  useEffect(() => {
+    box.current?.scrollTo({ top: box.current.scrollHeight, behavior: calm ? "auto" : "smooth" });
+  }, [last, c?.id, calm]);
   if (!c || c.status !== "accepted")
     return <><div className={ui.head}><div className={ui.sub}>{s.o.place?.name}</div><b>{t("chat")}</b></div>
       <div className={ui.lines}><Empty icon={Ban} title={t("no_chat.title")} line={t("no_chat.line")} /></div></>;
@@ -231,7 +247,7 @@ export function ChatPane({ t, lang, s }: P) {
         <div className={ui.grow}><b>{c.nickname}</b><span className={ui.sub}>{t("table_n", { n: c.table ?? "" })} · {t("deleted_when_leave")}</span></div>
         <Button data-help="block" onClick={() => void s.block(c)}>{t("block")}</Button>
       </div>
-      <div className={styles.msgs}>
+      <div className={styles.msgs} ref={box}>
         {s.messages.length ? s.messages.map((m) => (
           <div key={m.id} className={`${styles.bub} ${m.mine ? styles.me : styles.them}`}><span>{m.body}</span><em>{clock(m.at, lang)}</em></div>
         )) : <p className={ui.sub}>{t("say_hello", { name: c.nickname })}</p>}

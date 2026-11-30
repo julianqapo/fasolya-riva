@@ -10,7 +10,9 @@ As drawn in the studio (Fresh):
   Takeaway, Delivery) and where it goes, the section chips, then the dishes; the floating bar shows the order, which opens
   full screen with Place order.
 - **Tablet / desktop:** the place's band over the menu (logo, name, star, kind, how you order), the sections on the side,
-  the dishes as cards, and the order as a card beside them.
+  the dishes as cards, and the order as a card beside them. On an upright tablet, where the page beside the card is under
+  620px, the sections become a row of pills over the dishes and how you order goes under the name. Why: the side list and
+  the card left the dishes 170px, so a price broke into four lines.
 - **Phone:** while the customer sits at a table here, "You're at <place> · Table N" sits above the dishes and opens the
   table page. On a tablet and a large screen it is not shown here, as designed: the table is reached from Places.
 

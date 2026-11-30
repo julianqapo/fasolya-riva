@@ -49,3 +49,15 @@
   box-shadow: var(--elev-3); border: 1px solid var(--border-hairline); cursor: pointer; text-align: start; color: inherit; }
 .pbar b { display: block; font-size: 15px; font-weight: 600; }
 .pcount { min-width: 26px; height: 22px; border-radius: 6px; background: var(--accent-primary); color: var(--on-accent-primary); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+/* an upright tablet: beside the order card the page is narrow, so the sections become a row of pills over the dishes
+   (as the phone's chips) and how you order goes under the place's name; before, the name broke in two and each dish's
+   price broke into four lines */
+@container (max-width: 620px) {
+  .split { flex-direction: column; align-items: stretch; gap: 4px; }
+  .rail { position: static; width: auto; flex-direction: row; gap: 6px; padding-top: 6px; overflow-x: auto; scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail button { flex: none; white-space: nowrap; }
+  .cover { flex-wrap: wrap; row-gap: 10px; }
+  .coverName { font-size: 24px; }
+  .how { flex-basis: 100%; align-items: flex-start; }
+}

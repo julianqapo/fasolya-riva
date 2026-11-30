@@ -2,7 +2,10 @@
 
 **For:** the customer's own details and choices. **Who:** a signed-in customer.
 
-Rows as in the studio, each opening its window (the shared `Modal`; a sheet on the phone):
+Rows as in the studio, each opening its window (the shared `Modal`; a sheet on the phone). One centred column on the
+phone and an upright tablet; where the page is 860px or wider, two columns (profile and Choices; For orders and Your data)
+under the title. On the phone the rows are 48px and the group titles smaller, so it fits a 390×844 phone. Why: one 640px
+column ran 144px off a 1024×768 tablet and 80px off a 390×844 phone, and left the sides of a computer empty.
 - **Profile:** photo (Lana's illustration by default for everyone, the customer's own photo, or none: initials;
   CUSTOMER PHOTO RULE, `set_my_photo`), name, nickname (others at a table see it).
 - **Choices:** theme (Light, Dark, Automatic, saved on the account), language, install the app.

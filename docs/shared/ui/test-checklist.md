@@ -76,6 +76,14 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-29, the customer app (go.fasolya.com) on the development database, signed in: Places, a place's menu, the table
+page (Menu tab), Orders, History and Account measured at all 12 sizes of section 3 in Arabic, and at 360×600, 390×844,
+768×1024, 1024×768, 1366×600 and 1920×1080 in English: no page scroll, no sideways scroll, nothing cut. Fixed from it: the
+page capped at 1240px (1920 screens empty at the sides); the 350px order card leaving an upright tablet's menu 170px; the
+Places chips cut beside the card; Account one narrow column that ran off a 1024×768 tablet, a 1366×600 laptop and a
+390×844 phone. Account still scrolls inside itself on phones under 390×844 (allowed). Not checked: dark theme, Syriac and
+Kurdish by eye, the Bill, Gifts and Chat tabs with real people at the table, a refused order (none in the data).
+
 2026-11-27, the new look "Apple-like + Blanc menu" on every page (pretend data): all 16 signed-in pages measured at
 360×640, 390×844, 820×1180, 1180×820, 1280×720 and 1440×900 in English, and 390×844 and 1280×720 in Arabic: no page
 scroll, no sideways scroll on any of them. Seen by eye: every page on the large screen (light), the login, the user card's

@@ -1,5 +1,5 @@
 // apps/customer/app/[slug]/(restaurant)/table/table.view.phone.tsx — the table page on a phone (Fresh): the place's name
-// as the large title, "At <place> · since <time>" under it, the four tabs, then the tab: Menu (section chips, dishes, the
+// as the large title, "At <place> · since <time>" under it, the four tabs, then the tab: Menu (your orders waiting or refused, section chips, dishes, the
 // floating bar that opens the order full screen), Bill (waiting orders, the bill with Ask for the bill, Leave table),
 // Gifts (your gift card, the wishes here), Chat (the people here; an open chat full screen with Back). Props in, callbacks out.
 import { CustomerShell } from "../../../customer-shell.tsx";
@@ -23,7 +23,7 @@ export function TablePhone({ t, rtl, lang, s }: ViewProps) {
       contentKey={s.tab} detail={detail} phoneDetail={phoneDetail}
       phoneTools={<><Tabs t={t} s={s} />{s.tab === "menu" && <div className={ui.hrow}><SectionChips t={t} lang={lang} o={s.o} /></div>}</>}
       phoneBar={s.tab === "menu" ? <OrderBar t={t} lang={lang} o={s.o} onOpen={s.openOrder} /> : undefined}>
-      {s.tab === "menu" && <MenuList t={t} lang={lang} o={s.o} />}
+      {s.tab === "menu" && <><Waiting {...P} /><MenuList t={t} lang={lang} o={s.o} /></>}
       {s.tab === "bill" && <><Waiting {...P} /><BillLines {...P} withRows /><LeaveRow t={t} s={s} /></>}
       {s.tab === "gifts" && <><h2 className={ui.area}>{t("gifts_at", { name: s.o.place?.name ?? "" })}</h2><GiftCard {...P} /><Wishes {...P} /></>}
       {s.tab === "chat" && <People t={t} s={s} large={false} />}

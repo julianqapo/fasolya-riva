@@ -1,6 +1,7 @@
 // apps/customer/app/account/account.sections.tsx — Account's parts, as the Fresh layout draws them: the profile card
-// (picture, name, email), Choices (theme, language, install), For orders (phones, addresses, debts to confirm, blocked
-// people and chat on or off), Your data (delete my account, log out), and the window each row opens (the shared Modal). Props in, callbacks
+// (picture, name, email), Choices (theme, language, install) in the first column, For orders (phones, addresses, debts to confirm, blocked
+// people and chat on or off) and Your data (delete my account, log out) in the second (side by side where the page is
+// wide, one under the other elsewhere), and the window each row opens (the shared Modal). Props in, callbacks
 // out; no data access.
 import { useRef } from "react";
 import { ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera } from "lucide-react";
@@ -34,6 +35,7 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
   const themeValue = s.theme === "automatic" ? "auto" : (s.themes.find((x) => x.id === s.theme)?.scheme ?? "auto");
   return (
     <div className={styles.page}>
+      <div className={styles.col}>
       <div className={ui.inset}>
         <button type="button" className={`${ui.row} ${styles.me}`} data-help="profile" onClick={() => s.open("profile")}>
           <Avatar profile={me} url={photoUrl} size="big" />
@@ -51,6 +53,8 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
         <button type="button" className={ui.row} data-help="language" onClick={() => s.open("language")}><RowBody icon={Globe} label={t("language")} value={LANGUAGES[lang].name} rtl={rtl} /></button>
         <button type="button" className={ui.row} data-help="install" onClick={() => s.open("install")}><RowBody icon={Download} label={t("install")} rtl={rtl} /></button>
       </div>
+      </div>
+      <div className={styles.col}>
       <h2 className={ui.area}>{t("for_orders")}</h2>
       <div className={ui.inset}>
         <button type="button" className={ui.row} data-help="phones" onClick={() => s.open("phones")}><RowBody icon={Phone} label={t("phones")} value={String(s.contacts.length)} rtl={rtl} /></button>
@@ -62,6 +66,7 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
       <div className={ui.inset}>
         <button type="button" className={`${ui.row} ${styles.danger}`} data-help="delete-account" onClick={() => s.open("delete")}><RowBody icon={Trash2} label={t("delete_account")} danger rtl={rtl} /></button>
         <button type="button" className={ui.row} data-help="log-out" onClick={() => void s.logOut()}><RowBody label={t("log_out")} danger rtl={rtl} /></button>
+      </div>
       </div>
     </div>
   );

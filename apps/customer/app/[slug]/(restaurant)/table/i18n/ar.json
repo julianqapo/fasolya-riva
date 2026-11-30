@@ -59,7 +59,6 @@
   "tab.chat": "الدردشة",
   "not_here.title": "أنت لست على طاولة هنا",
   "not_here.line": "امسح رمز QR على طاولتك لتنضم إليها.",
-  "waiting_for": "بانتظار {name}",
   "sent_at": "أُرسل الساعة {time}",
   "cancel_this_order": "ألغِ هذا الطلب",
   "your_bill": "فاتورتك",
@@ -154,5 +153,10 @@
   "help.copy-invite.summary": "ينسخ رابط الانضمام إلى طاولتك لترسله.",
   "help.copy-invite.step.1": "الصقه في رسالة إلى صديقك.",
   "gifts_at": "الهدايا في {name}",
-  "error.CHAT_OFF": "الدردشة لديك مغلقة. افتحها من الحساب، في المحادثات."
+  "error.CHAT_OFF": "الدردشة لديك مغلقة. افتحها من الحساب، في المحادثات.",
+  "orders_at": "طلباتك في {name}",
+  "waiting_approval": "بانتظار الموافقة",
+  "not_accepted": "لم يُقبل",
+  "not_answered": "لم يُرد عليه في الوقت",
+  "refused_line": "اسأل الموظفين، أو اطلب مرة أخرى."
 }
