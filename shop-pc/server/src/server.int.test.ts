@@ -11,7 +11,8 @@ import { openDatabase, type Database } from "./db.ts";
 import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
 import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS, RELAYED_FUNCTIONS } from "./allowlist.ts";
-import { claimsFor, signJwt } from "../../../cloud/functions/staff-login/login.ts";
+import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
+import { signJwt } from "./jwt.ts";
 import { createLive, listen } from "./live.ts";
 import { createClient } from "@supabase/supabase-js";
 

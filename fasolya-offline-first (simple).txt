@@ -200,13 +200,15 @@ MODE A — HYBRID (local server is source of truth)
             (login_kind 'server') and sync token (login_kind 'sync'), each
             with id_business and id_local_server (ONE ACTIVE SERVER RULE,
             SYNC CREDENTIAL RULE).
-       Built as cloud/functions/staff-login: the key is its secret FASOLYA_JWT_SECRET (the project's
-       JWT key, set by the owner in the dashboard, never in the repo); it reaches the database with the
+       Built as cloud/functions/staff-login: the key is its secret FASOLYA_JWT_PRIVATE_KEY, an ES256
+       private key the owner makes (scripts/make-signing-key.mjs) and imports into the project's JWT
+       Signing Keys, then sets in the dashboard, never in the repo (cloud/functions/README.md; replaced
+       2026-11-30: the legacy JWT secret, which Supabase is retiring); it reaches the database with the
        project's own database login and switches to the role fasolya_login for the check (that login is a
        member of fasolya_login, 0061). Point b (pairing) is built (2026-11-30): the PC asks with its business's link name
        and its own id (kind "server"); check_local_server (0159, as fasolya_login) says whether it is the active server;
        both tokens last 24 hours and the PC asks again each day, so a PC switched off gets none.
-       If the cloud key ever leaks, it is replaced in the Supabase project:
+       If the cloud key ever leaks, a new one is made, imported and rotated to, and the old one revoked:
        every staff device then logs in again and every local server is
        approved again.
     2. THE LOCAL KEY: each local server makes its own key at install, on that

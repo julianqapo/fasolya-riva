@@ -15,7 +15,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import type { Database } from "./db.ts";
 import type { Catalog } from "./schema.ts";
-import { verifyJwt, type Claims } from "./jwt.ts";
+import { signJwt, verifyJwt, type Claims } from "./jwt.ts";
 import { buildRead, RequestError } from "./rest.ts";
 import { buildCall, pickFunction } from "./rpc.ts";
 import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS } from "./allowlist.ts";
@@ -25,7 +25,7 @@ import { PairingError } from "./pairing.ts";
 import type { Lifecycle } from "./lifecycle.ts";
 import { serveApp } from "./static.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
-import { claimsFor, readInput, signJwt } from "../../../cloud/functions/staff-login/login.ts";
+import { claimsFor, readInput } from "../../../cloud/functions/staff-login/login.ts";
 
 /** orders: the hybrid online orders (orders.ts); missing while this PC has no cloud connection set up. */
 /** identity: the business this PC serves and whether it is ready for logins (lifecycle.ts): its link name and type are

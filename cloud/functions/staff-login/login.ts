@@ -64,13 +64,31 @@ export function serverClaimsFor(idBusiness: number, idLocalServer: string, kind:
 const b64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-/** Signs the claims with the project's key (HS256), the way Supabase checks its own logins. */
-export async function signJwt(claims: object, secret: string): Promise<string> {
+/** The key logins are signed with: the private half of an ES256 key the owner made and imported into the project's JWT
+ *  Signing Keys, and its kid (the name the cloud finds its public half by). */
+export type SigningKey = { kid: string; key: CryptoKey };
+
+/** Reads the secret FASOLYA_JWT_PRIVATE_KEY: an ES256 private key as JWK, with its kid. Null when it is missing or is not
+ *  one (the old plain legacy secret included), so the function signs nothing instead of a login the cloud refuses. */
+export async function readSigningKey(raw: string | undefined): Promise<SigningKey | null> {
+  try {
+    const jwk = JSON.parse(raw ?? "");
+    if (jwk?.kty !== "EC" || jwk.crv !== "P-256" || typeof jwk.d !== "string" || typeof jwk.kid !== "string" || !jwk.kid) return null;
+    const key = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y, d: jwk.d },
+      { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+    return { kid: jwk.kid, key };
+  } catch {
+    return null;
+  }
+}
+
+/** Signs the claims ES256 with the imported key; its kid in the header tells Supabase which public key checks it. */
+export async function signJwt(claims: object, k: SigningKey): Promise<string> {
   const enc = new TextEncoder();
-  const head = b64url(enc.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const head = b64url(enc.encode(JSON.stringify({ alg: "ES256", kid: k.kid, typ: "JWT" })));
   const body = b64url(enc.encode(JSON.stringify(claims)));
-  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`${head}.${body}`)));
+  // Web Crypto gives the signature as r||s, exactly the form a JWT carries
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k.key, enc.encode(`${head}.${body}`)));
   return `${head}.${body}.${b64url(sig)}`;
 }
 

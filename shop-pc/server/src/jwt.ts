@@ -1,11 +1,18 @@
-// shop-pc/server/src/jwt.ts — checks the staff logins this PC signed (HS256 with the local key: key.ts). Signing uses the
-// signing function's own code (cloud/functions/staff-login/login.ts), so a login looks exactly the same on both servers
-// (STAFF TOKEN RULE). The database still refuses a login issued before a password change (fn_staff_token_stale).
+// shop-pc/server/src/jwt.ts — signs and checks the staff logins of this PC (HS256 with the local key: key.ts). The claims
+// come from the signing function's own code (claimsFor in cloud/functions/staff-login/login.ts), so a login carries the
+// same claims on both servers (STAFF TOKEN RULE); only the key differs (the cloud signs ES256 with its imported key). The database still refuses a login issued before a password change (fn_staff_token_stale).
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type Claims = { sub: string; role: string; id_business: number; id_staff: number; iat: number; exp: number };
 
 const HOURS = 12;
+
+/** Signs the claims HS256 with this PC's local key; only this PC checks them (verifyJwt below). */
+export async function signJwt(claims: object, key: string): Promise<string> {
+  const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const head = part({ alg: "HS256", typ: "JWT" }), body = part(claims);
+  return `${head}.${body}.${createHmac("sha256", key).update(`${head}.${body}`).digest("base64url")}`;
+}
 
 /** The login's claims when the signature is ours, the algorithm is HS256, and it is inside its 12 hours; else null.
  *  Why each check: "alg":"none" or another algorithm would let anyone write their own claims; a token from the future or

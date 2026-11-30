@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import WebSocket from "ws";
 import { createLive, readChange } from "./live.ts";
-import { claimsFor, signJwt } from "../../../cloud/functions/staff-login/login.ts";
+import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
+import { signJwt } from "./jwt.ts";
 
 const KEY = "live-test-key-".padEnd(48, "z");
 let server: Server, live: ReturnType<typeof createLive>, url = "";

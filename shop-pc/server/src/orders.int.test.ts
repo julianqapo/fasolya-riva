@@ -14,7 +14,8 @@ import { createHandler } from "./server.ts";
 import { ALLOWED_FUNCTIONS } from "./allowlist.ts";
 import { createOrders, keepOrdersLive, type Orders } from "./orders.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
-import { claimsFor, signJwt } from "../../../cloud/functions/staff-login/login.ts";
+import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
+import { signJwt } from "./jwt.ts";
 
 const DB_URL = process.env.FASOLYA_DEV_DB_URL, ADMIN_URL = process.env.FASOLYA_DEV_ADMIN_URL;
 const skip = !DB_URL || !ADMIN_URL ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL (scripts/dev-setup.sh)" : false;

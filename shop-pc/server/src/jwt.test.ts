@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { verifyJwt } from "./jwt.ts";
-import { claimsFor, signJwt } from "../../../cloud/functions/staff-login/login.ts";
+import { signJwt, verifyJwt } from "./jwt.ts";
+import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 
 const KEY = "k".repeat(43);
 const NOW = 1_800_000_000;

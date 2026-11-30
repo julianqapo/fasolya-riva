@@ -2,8 +2,7 @@
 // counts tries by the address the proxy saw, and refuses odd requests before they reach the database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
-import { allowedOrigin, claimsFor, clientAddress, readInput, readServerInput, serverClaimsFor, signJwt } from "./login.ts";
+import { allowedOrigin, claimsFor, clientAddress, readInput, readServerInput, readSigningKey, serverClaimsFor, signJwt } from "./login.ts";
 
 const h = (o: Record<string, string>) => ({ get: (n: string) => o[n.toLowerCase()] ?? null });
 
@@ -24,12 +23,21 @@ test("the login lasts 12 hours, carries the database's ids, and no email or amr"
   assert.deepEqual([c.id_business, c.id_staff, c.role], [37, 5, "authenticated"]);
   assert.ok(!("email" in c) && !("amr" in c));
 });
-test("the signature is the HS256 Supabase checks", async () => {
-  const jwt = await signJwt({ a: 1 }, "secret");
+test("the signature is ES256 with the imported key's kid, and the key's public half checks it", async () => {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]) as CryptoKeyPair;
+  const jwk = { ...(await crypto.subtle.exportKey("jwk", pair.privateKey)), kid: "k-1" };
+  const key = await readSigningKey(JSON.stringify(jwk));
+  assert.ok(key);
+  const jwt = await signJwt({ a: 1 }, key);
   const [head, body, sig] = jwt.split(".");
-  const expected = createHmac("sha256", "secret").update(`${head}.${body}`).digest("base64url");
-  assert.equal(sig, expected);
+  assert.deepEqual(JSON.parse(Buffer.from(head, "base64url").toString()), { alg: "ES256", kid: "k-1", typ: "JWT" });
   assert.deepEqual(JSON.parse(Buffer.from(body, "base64url").toString()), { a: 1 });
+  assert.ok(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pair.publicKey, Buffer.from(sig, "base64url"),
+    new TextEncoder().encode(`${head}.${body}`)), "the cloud's public key accepts it");
+  // no key, the old plain legacy secret, a key without its kid, or the public half only: nothing is signed
+  const { d: _d, ...publicOnly } = jwk;
+  for (const bad of [undefined, "", "the-legacy-secret", JSON.stringify({ ...jwk, kid: undefined }), JSON.stringify(publicOnly),
+    JSON.stringify({ ...jwk, crv: "P-384" })]) assert.equal(await readSigningKey(bad), null, String(bad));
 });
 test("only the staff app's addresses may read the answer", () => {
   for (const ok of ["https://restaurant.fasolya.com", "https://riva.local.fasolya.com", "http://localhost:3100"]) assert.equal(allowedOrigin(ok), ok);
