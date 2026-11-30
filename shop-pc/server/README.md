@@ -15,6 +15,7 @@ filter on the Bills screen works on both at once, with no second adapter to forg
 | `POST /functions/v1/staff-login` | The POS login. `check_staff_password` runs as `fasolya_login` with the tablet's own address (LOGIN TRY LIMIT RULE). The answer is a 12-hour login signed with the local key (LOCAL LOGIN RULE, TOKEN SIGNING RULE). Only this PC's own business may log in. | `server.ts`, `key.ts` |
 | `GET /rest/v1/<table>` | A table read: columns, joined rows by foreign key, the filters `eq neq gt gte lt lte like ilike is in not or`, `order`, `limit`, `offset`, a count and a single row. It runs as the staff member's login, so RLS limits it to their business. | `rest.ts`, `schema.ts` |
 | `POST /rest/v1/rpc/<function>` | A function call, only for functions on the allow-list. Inputs are named and cast to the catalog's types; the answer is shaped like Supabase's. A failed call is written to the developer's error log afterwards, in its own transaction, without passwords, tokens, chat text, phones or addresses (WHO LOGS A FAILED ACTION). | `rpc.ts`, `allowlist.ts`, `errorlog.ts` |
+| `/realtime/v1/websocket` | Live updates: Supabase Realtime's protocol (2.0.0), so the app's `postgres_changes` subscriptions work unchanged. One LISTEN connection hears the database's wake-up, which names the business, table and change of every write (`fn_sync_enqueue`, 0156). Each change goes only to tablets logged in to that business, and carries no row: the screen reads again through RLS. A channel may join before its login arrives; it hears nothing until then and is closed after 10 seconds without one. After the LISTEN connection is lost, every screen reads again. | `live.ts` |
 | any other path | The staff app's built files. The PWA manifest and icons come from the business type's folder. | `static.ts` |
 
 On start it runs the missing migrations meant for this server (`migrate.ts`), reads the catalog, and refuses to start
@@ -35,6 +36,8 @@ if an allow-listed function is missing.
 - **The allow-list holds exactly the functions the staff app calls that exist here.** `allowlist.test.ts` reads the app's
   adapters, so a function the app starts calling fails here until it is added on purpose. Functions the server calls
   itself with values from the cloud (`approve_online_order`) are never on it.
+- **Live updates never carry a row,** and never cross businesses (`live.ts`). Why: Postgres lets any session LISTEN
+  to any channel, so the wake-up itself names only the business, table and change (0156).
 - **Only this PC's logins are accepted:** HS256 with the local key, inside 12 hours (`jwt.ts`). The database still
   refuses a login issued before a password change (STAFF TOKEN RULE).
 
@@ -75,18 +78,16 @@ database owner's login) are set, and is skipped otherwise.
 
 ## Not built yet, in this order
 
-1. **Live updates.** LISTEN/NOTIFY to the tablets, replacing Supabase Realtime. Until then the app tries
-   `/realtime/v1/websocket` and fails, so screens refresh only when reopened.
-2. **The cloud's parts in hybrid.**
+1. **The cloud's parts in hybrid.**
    - Online orders: read `reservation_order_pending` from the cloud, and approve with `approve_online_order`.
    - The functions in `CLOUD_ONLY_FUNCTIONS`.
    - Product photos.
 
    Until then those answer PGRST205 or CLOUD_ONLY, and the Online orders card shows an error.
-3. Printing.
-4. The sync worker and the SYNC BARRIER.
-5. Cloud mode, where the server passes everything on to the cloud.
-6. Pairing and the first download from the cloud (LOCAL START RULE).
-7. HTTPS for `<slug>.local.fasolya.com`.
-8. Emergency mode with the announced name (CLAUDE.md section 2, Local address and HTTPS).
-9. The installer.
+2. Printing.
+3. The sync worker and the SYNC BARRIER.
+4. Cloud mode, where the server passes everything on to the cloud.
+5. Pairing and the first download from the cloud (LOCAL START RULE).
+6. HTTPS for `<slug>.local.fasolya.com`.
+7. Emergency mode with the announced name (CLAUDE.md section 2, Local address and HTTPS).
+8. The installer.

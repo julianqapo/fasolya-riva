@@ -44,6 +44,7 @@ address blocked, the person elsewhere not), weak passwords (STAFF PASSWORD RULE)
 WebP only, 1 MB at most, its four policies (Supabase only: skipped on the local test database).
 `21_debt_confirmation.sql` the customer confirms or denies every debt on their account (DEBT CONFIRMATION RULE): who
 answers and reads, a no-app customer, a debt pushed from the shop's PC, a retry, a final answer, the books unchanged.
+`41_live_updates.sql` the local live-update wake-up (0156) names the table, never the row; it is the only NOTIFY.
 `40_local_server_error_log.sql` who may write the developer's error log (WHO LOGS A FAILED ACTION, 0154–0155): the shop PC program's role on its own database only, never a login, with a catalog guard.
 `23_subscription.sql` SUBSCRIPTION RULE: payments (one month each, a message sent twice, a wrong amount), only the billing role pays, the months append-only, an unpaid business refused by each function and by each table, what still works, an unpaid hybrid push, and the S20 guard that every table is guarded or listed. `22_database_gate.sql` DATABASE IS THE GATE RULE: each table rule tried with a bad row written straight into the
 table, past its function (overlapping bookings, look-alike supplier emails, and every rule added after the audit). Files 05–08 and 10 end with the nightly

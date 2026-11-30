@@ -12,11 +12,13 @@ import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
 import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS } from "./allowlist.ts";
 import { claimsFor, signJwt } from "../../../cloud/functions/staff-login/login.ts";
+import { createLive, listen } from "./live.ts";
+import { createClient } from "@supabase/supabase-js";
 
 const DB_URL = process.env.FASOLYA_DEV_DB_URL, ADMIN_URL = process.env.FASOLYA_DEV_ADMIN_URL;
 const skip = !DB_URL || !ADMIN_URL ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL (scripts/dev-setup.sh)" : false;
 const KEY = "test-local-key-".padEnd(48, "x");
-let db: Database, server: Server, base = "", admin: pg.Client;
+let db: Database, server: Server, base = "", admin: pg.Client, live: ReturnType<typeof createLive>, listener: { close(): Promise<void> };
 
 before(async () => {
   if (skip) return;
@@ -25,10 +27,13 @@ before(async () => {
   await admin.connect();
   const catalog = await readCatalog(db.catalog, [...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS]);
   server = createServer(createHandler({ db, catalog, key: KEY, slug: "riva", type: "restaurant", appDir: "/nonexistent" }));
+  live = createLive({ key: KEY });
+  listener = listen(DB_URL!, live);
+  server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 });
-after(async () => { if (skip) return; server.close(); await db.close(); await admin.end(); });
+after(async () => { if (skip) return; live.close(); await listener.close(); server.close(); await db.close(); await admin.end(); });
 
 const post = (path: string, body: unknown, token?: string) => fetch(base + path, { method: "POST",
   headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
@@ -150,4 +155,52 @@ test("refused calls: off the allow-list, cloud only, another business's row, an 
   assert.equal((await r4.json()).code, "PGRST202");
   const r5 = await fetch(`${base}/rest/v1/rpc/open_bill`, { method: "POST", headers: { authorization: `Bearer ${t}` }, body: "{not json" });
   assert.equal((await r5.json()).code, "PGRST102");
+});
+
+test("live: the staff app's own subscription hears a dish sent on another tablet; Adam's tablet hears nothing", { skip }, async () => {
+  const t = await token();
+  const adamToken = await signJwt(claimsFor(2, 1000, Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  // the same code the staff app runs (shared/services/supabase/bills.ts), pointed at the shop PC
+  const heard = { riva: 0, adam: 0 };
+  const watch = (who: "riva" | "adam", tok: string) => {
+    const client = createClient(base, "shop-pc", { accessToken: async () => tok });
+    // like the app, which subscribes on a screen well after its client loaded the login (the client then sends the login
+    // with the join; subscribed in the same instant, it would join first and log in later, also handled: live.test.ts)
+    return new Promise<() => void>((resolve) => setTimeout(resolve, 100)).then(() => new Promise<() => void>((resolve, reject) => {
+      const channel = client.channel(`bills-${who}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "reservation" }, () => { heard[who]++; })
+        .on("postgres_changes", { event: "*", schema: "public", table: "reservation_order" }, () => { heard[who]++; })
+        .subscribe((status) => {
+          // stop: leave the channel and close the socket, or it keeps reconnecting and the test never ends
+          if (status === "SUBSCRIBED") resolve(() => { void client.removeChannel(channel); client.realtime.disconnect(); });
+          else if (status !== "CLOSED") reject(new Error(status));
+        });
+    }));
+  };
+  const stopRiva = await watch("riva", t), stopAdam = await watch("adam", adamToken);
+  try {
+    const open = await (await post("/rest/v1/rpc/open_bill", { p_request_key: randomUUID(), p_id_place: 1000, p_order_type: "on_site" }, t)).json();
+    await post("/rest/v1/rpc/send_order", { p_request_key: randomUUID(), p_id_reservation: open.id_reservation, p_lines: [{ id_product: 1001, quantity: 1 }] }, t);
+    for (let i = 0; i < 40 && heard.riva === 0; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(heard.riva > 0, "Riva's screen hears the new dish");
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(heard.adam, 0, "Adam's screen hears nothing of Riva's business");
+  } finally { stopRiva(); stopAdam(); }
+});
+
+test("live: the database's wake-up names the business, table and change, never the row", { skip }, async () => {
+  const c = new pg.Client({ connectionString: DB_URL });
+  await c.connect();
+  const got: string[] = [];
+  c.on("notification", (n) => got.push(n.payload ?? ""));
+  await c.query("LISTEN sync_queue");
+  try {
+    const t = await token();
+    // a takeaway bill always opens a new bill, so something is written (table 5 may already have one open)
+    const open = await (await post("/rest/v1/rpc/open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" }, t)).json();
+    assert.ok(open.id_reservation, JSON.stringify(open));
+    await new Promise((r) => setTimeout(r, 200));
+    assert.ok(got.length > 0, "a wake-up was sent");
+    for (const p of got) assert.deepEqual(Object.keys(JSON.parse(p)).sort(), ["id_business", "op", "table"], p);
+  } finally { await c.end(); }
 });

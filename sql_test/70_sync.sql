@@ -97,3 +97,13 @@ SELECT test.eq((public.approve_online_order(2, :adam_owner_local, '[{"id_pending
   'takeaway', 'cccccccc-0000-0000-0000-000000000077', NULL, NULL, NULL, NULL) -> 'approved' -> 0)::bigint, 9100001::bigint,
   'the price the customer saw is still the price: approved');
 \endif
+
+-- LIVE UPDATES WAKE-UP (0156), local: the NOTIFY names the business, the table and the change, never the row, because
+-- any session may LISTEN to any channel (the payload itself is checked by shop-pc/server/src/server.int.test.ts)
+SELECT current_setting('app.origin') = 'local' AS is_local \gset
+\if :is_local
+SELECT test.eq((SELECT prosrc ~ 'pg_notify\(''sync_queue'', pg_catalog\.jsonb_build_object\(''id_business'', \(v_row ->> ''id_business''\)::bigint,\s*''table'', TG_TABLE_NAME, ''op'', TG_OP\)::text\)'
+                   AND (SELECT count(*) FROM regexp_matches(prosrc, 'pg_notify', 'g')) = 1
+                  FROM pg_proc WHERE oid = 'public.fn_sync_enqueue()'::regprocedure), true,
+  'the sync wake-up names only the business, the table and the change, never the row');
+\endif

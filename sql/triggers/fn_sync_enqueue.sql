@@ -4,7 +4,10 @@
 -- PURPOSE:  Hybrid mode: every change to a synced table on the local server adds a new sync_queue row
 --           with the full row, in the same transaction, so it reaches the cloud in commit order (SYNC
 --           RULES, NO COALESCING RULE). Its trigger is named a_sync_enqueue so it runs before every
---           other AFTER trigger of the table (ENQUEUE FIRST RULE). Wakes the sync worker (NOTIFY).
+--           other AFTER trigger of the table (ENQUEUE FIRST RULE). Wakes the sync worker and tells the local
+--           server's live updates which table changed (NOTIFY on channel sync_queue, at commit, 0156): the
+--           payload is {"id_business", "table", "op"} only, never the row, because any session on the
+--           database may LISTEN; Postgres sends one copy per transaction of each distinct payload.
 -- KIND:     COMPUTE
 -- ATTACHED: a_sync_enqueue AFTER INSERT OR UPDATE OR DELETE FOR EACH ROW on every table of group 1, local server only
 -- TABLES:   sync_queue (insert)
@@ -23,7 +26,8 @@ BEGIN
   INSERT INTO public.sync_queue (id_business, table_name, record_id, op, payload, next_attempt_at)
   VALUES ((v_row ->> 'id_business')::bigint, TG_TABLE_NAME, (v_row ->> 'id')::bigint,
           CASE WHEN TG_OP = 'DELETE' THEN 'delete'::public.sync_op ELSE 'upsert'::public.sync_op END, v_row, pg_catalog.now());
-  PERFORM pg_catalog.pg_notify('sync_queue', v_row ->> 'id_business');
+  PERFORM pg_catalog.pg_notify('sync_queue', pg_catalog.jsonb_build_object('id_business', (v_row ->> 'id_business')::bigint,
+    'table', TG_TABLE_NAME, 'op', TG_OP)::text);
   RETURN NULL;
 END
 $$;

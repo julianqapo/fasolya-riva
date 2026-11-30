@@ -111,7 +111,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 
 ## Shop PC (`shop-pc/`)
 
-- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and allow-listed function calls against the local database as the staff member's login, the POS login signed with the local key, migrations at start
+- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and allow-listed function calls against the local database as the staff member's login, the POS login signed with the local key, live updates from LISTEN/NOTIFY, migrations at start
 
 ## Database
 

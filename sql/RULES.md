@@ -2455,7 +2455,10 @@ publication supabase_realtime, so their changes are sent live (0037):
   Who receives a change is decided by the table's own RLS read policies: Supabase checks them
   for each subscriber, so a change reaches only logins that could read the row anyway. A
   deleted row (a chat message) sends only its key.
-  On the local server, live changes come from LISTEN/NOTIFY instead; it has no publication.
+  On the local server, live changes come from LISTEN/NOTIFY instead; it has no publication. The database's wake-up
+  (fn_sync_enqueue, 0156) names the business, the table and the change, never the row; the shop PC tells each tablet
+  only that a table of its own business changed, and the screen reads again through RLS (shop-pc/server/src/live.ts).
+  Why no row: any session may LISTEN to any channel, and the screens re-read anyway.
   A table added to this list is added in a new migration and here, in the same change.
   Why: without it no change is ever sent. Example: a customer orders from the app and the
   online-orders screen stays empty until someone reloads it.

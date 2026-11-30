@@ -1,0 +1,168 @@
+// shop-pc/server/src/live.ts — live updates on the shop's network (CLAUDE.md section 2, Local server jobs: "Broadcast
+// live changes to staff devices ... from LISTEN/NOTIFY"). It speaks the part of Supabase Realtime's protocol the staff app
+// uses (a WebSocket at /realtime/v1/websocket, protocol 2.0.0: [join_ref, ref, topic, event, payload]), so the app's own
+// `.on("postgres_changes", …)` subscriptions work unchanged on the shop PC.
+// One dedicated database connection LISTENs on channel sync_queue, where the database names the business, the table and
+// the change of every write (fn_sync_enqueue, 0156). Each change goes only to the channels of tablets logged in to that
+// business (BUSINESS ISOLATION RULE), and carries no row: the screen reads again through RLS (REALTIME RULE).
+// Why no row: the app only uses a change to re-read, and sending rows would mean checking RLS per tablet per change.
+import { WebSocketServer, type WebSocket } from "ws";
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
+import pg from "pg";
+import { verifyJwt, type Claims } from "./jwt.ts";
+
+export type Change = { id_business: number; table: string | null; op: "INSERT" | "UPDATE" | "DELETE" };
+type Binding = { id: number; event: string; schema: string; table: string };
+/** claims null: joined but not logged in yet. The Supabase client joins first and sends its login right after the join
+ *  is accepted ("access_token"); until then the channel hears nothing. */
+type Channel = { joinRef: string | null; claims: Claims | null; bindings: Binding[] };
+type Client = { ws: WebSocket; channels: Map<string, Channel> };
+
+const NAME = /^[a-z_][a-z0-9_]*$/;
+const EVENTS = new Set(["*", "INSERT", "UPDATE", "DELETE"]);
+const MAX_CHANNELS = 50;   // a screen opens a few; more is a broken or hostile tablet
+const LOGIN_WAIT_MS = 10_000;   // a channel that has not logged in by then is closed
+
+/** Reads one wake-up: {"id_business", "table", "op"}; null when it is not one (never trusted further than that). */
+export function readChange(payload: string): Change | null {
+  try {
+    const c = JSON.parse(payload) as Record<string, unknown>;
+    if (!Number.isSafeInteger(c.id_business) || typeof c.table !== "string" || !NAME.test(c.table)) return null;
+    if (c.op !== "INSERT" && c.op !== "UPDATE" && c.op !== "DELETE") return null;
+    return { id_business: c.id_business as number, table: c.table, op: c.op };
+  } catch { return null; }
+}
+
+export function createLive(opts: { key: string; now?: () => number }) {
+  const now = opts.now ?? (() => Math.floor(Date.now() / 1000));
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  const clients = new Set<Client>();
+  let nextId = 1;
+
+  const send = (c: Client, frame: unknown[]) => { if (c.ws.readyState === c.ws.OPEN) c.ws.send(JSON.stringify(frame)); };
+  const reply = (c: Client, joinRef: string | null, ref: string | null, topic: string, status: "ok" | "error", response: object) =>
+    send(c, [joinRef, ref, topic, "phx_reply", { status, response }]);
+
+  function join(c: Client, joinRef: string | null, ref: string | null, topic: string, payload: Record<string, unknown>) {
+    // a login sent with the join must be one this PC signed; none at all is allowed, for a few seconds (Channel)
+    const given = typeof payload.access_token === "string";
+    const claims = given ? verifyJwt(payload.access_token as string, opts.key, now()) : null;
+    if (given && !claims) { reply(c, joinRef, ref, topic, "error", { reason: "LOGIN_AGAIN" }); return; }
+    if (!c.channels.has(topic) && c.channels.size >= MAX_CHANNELS) { reply(c, joinRef, ref, topic, "error", { reason: "TOO_MANY_CHANNELS" }); return; }
+    const config = (payload.config ?? {}) as { postgres_changes?: unknown };
+    const wanted = Array.isArray(config.postgres_changes) ? config.postgres_changes : [];
+    const bindings: Binding[] = [];
+    for (const w of wanted as Record<string, unknown>[]) {
+      // only what the staff app asks: one table of the public schema, any or one kind of change, no row filter
+      if (w?.schema !== "public" || typeof w.table !== "string" || !NAME.test(w.table) || !EVENTS.has(String(w.event)) || w.filter !== undefined) {
+        reply(c, joinRef, ref, topic, "error", { reason: "UNSUPPORTED_SUBSCRIPTION" });
+        return;
+      }
+      bindings.push({ id: nextId++, event: String(w.event), schema: "public", table: w.table });
+    }
+    const channel: Channel = { joinRef, claims, bindings };
+    c.channels.set(topic, channel);
+    reply(c, joinRef, ref, topic, "ok", { postgres_changes: bindings });
+    if (!claims) setTimeout(() => {
+      if (c.channels.get(topic) === channel && !channel.claims) { c.channels.delete(topic); send(c, [joinRef, null, topic, "phx_close", {}]); }
+    }, LOGIN_WAIT_MS).unref();
+  }
+
+  function onMessage(c: Client, raw: string) {
+    let msg: unknown;
+    try { msg = JSON.parse(raw); } catch { return; }
+    if (!Array.isArray(msg) || msg.length !== 5 || typeof msg[2] !== "string" || typeof msg[3] !== "string") return;
+    const [joinRef, ref, topic, event] = msg as [string | null, string | null, string, string];
+    const payload = (msg[4] && typeof msg[4] === "object" ? msg[4] : {}) as Record<string, unknown>;
+    if (topic === "phoenix" && event === "heartbeat") { reply(c, null, ref, "phoenix", "ok", {}); return; }
+    if (event === "phx_join") { join(c, joinRef, ref, topic, payload); return; }
+    if (event === "phx_leave") { c.channels.delete(topic); reply(c, joinRef, ref, topic, "ok", {}); return; }
+    if (event === "access_token") {
+      // the first login opens the channel; a renewed one keeps it only for the same business and person; anything
+      // else closes it
+      const ch = c.channels.get(topic);
+      const claims = typeof payload.access_token === "string" ? verifyJwt(payload.access_token, opts.key, now()) : null;
+      if (!ch) return;
+      if (claims && (!ch.claims || (claims.id_business === ch.claims.id_business && claims.id_staff === ch.claims.id_staff))) ch.claims = claims;
+      else { c.channels.delete(topic); send(c, [ch.joinRef, null, topic, "phx_close", {}]); }
+    }
+    // broadcast and presence are not used by the staff app: ignored
+  }
+
+  /** Tells every channel of that business that shows the table. A login past its 12 hours gets nothing more: its
+   *  channel is closed, and the app's next call signs it out (STAFF TOKEN RULE). */
+  function deliver(change: Change) {
+    const at = new Date().toISOString();
+    for (const c of clients) {
+      for (const [topic, ch] of c.channels) {
+        if (!ch.claims || ch.claims.id_business !== change.id_business) continue;
+        if (ch.claims.exp <= now()) { c.channels.delete(topic); send(c, [ch.joinRef, null, topic, "phx_close", {}]); continue; }
+        const hit = ch.bindings.filter((b) => (change.table === null || b.table === change.table) && (b.event === "*" || b.event === change.op));
+        for (const table of new Set(hit.map((b) => b.table))) {
+          const ids = hit.filter((b) => b.table === table).map((b) => b.id);
+          send(c, [null, null, topic, "postgres_changes", { ids, data: { schema: "public", table, commit_timestamp: at,
+            type: change.op, columns: [], record: {}, old_record: {}, errors: null } }]);
+        }
+      }
+    }
+  }
+
+  wss.on("connection", (ws: WebSocket) => {
+    const c: Client = { ws, channels: new Map() };
+    clients.add(c);
+    ws.on("message", (data, isBinary) => { if (!isBinary) onMessage(c, data.toString()); });
+    ws.on("close", () => clients.delete(c));
+    ws.on("error", () => clients.delete(c));
+  });
+
+  return {
+    deliver,
+    /** The HTTP server's upgrade: only the realtime address becomes a WebSocket. */
+    upgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
+      if (new URL(req.url ?? "/", "http://shop-pc").pathname !== "/realtime/v1/websocket") { socket.destroy(); return; }
+      wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
+    },
+    /** After the database connection was lost, any table may have changed: every screen reads again (Resync). */
+    resyncAll() {
+      const ids = new Set<number>();
+      for (const c of clients) for (const ch of c.channels.values()) if (ch.claims) ids.add(ch.claims.id_business);
+      for (const id of ids) deliver({ id_business: id, table: null, op: "UPDATE" });
+    },
+    close() { for (const c of clients) c.ws.terminate(); wss.close(); },
+  };
+}
+
+/** The one LISTEN connection (design notes, Database Connections: a LISTEN needs a connection of its own). When it is lost
+ *  it connects again after 2 seconds and tells every screen to read again, since changes may have been missed. */
+export function listen(dbUrl: string, live: ReturnType<typeof createLive>): { close(): Promise<void> } {
+  let client: pg.Client | null = null, stopped = false, timer: NodeJS.Timeout | null = null, lost = false;
+  const connect = async () => {
+    const c = new pg.Client({ connectionString: dbUrl });
+    c.on("notification", (n) => { const change = n.payload ? readChange(n.payload) : null; if (change) live.deliver(change); });
+    const retry = () => {
+      if (stopped || client !== c) return;
+      client = null; lost = true;
+      timer = setTimeout(() => void connect(), 2000);
+    };
+    c.on("error", retry);
+    c.on("end", retry);
+    client = c;
+    try {
+      await c.connect();
+      await c.query("LISTEN sync_queue");
+      if (lost) { lost = false; live.resyncAll(); }
+    } catch (e) {
+      console.error("live updates: cannot listen:", (e as Error).message);
+      retry();
+    }
+  };
+  void connect();
+  return {
+    async close() {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      await client?.end().catch(() => undefined);
+    },
+  };
+}

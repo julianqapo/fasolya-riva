@@ -833,7 +833,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 4. Customer app.
 5. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast; the staff app's
    `LocalServerAdapter`. (Started 2026-11-29: table reads, allow-listed function calls, the POS login with the local
-   key, migrations at start and the adapter are built; live updates are next: shop-pc/server/README.md.)
+   key, migrations at start, the adapter and live updates are built; the cloud's parts in hybrid are next:
+   shop-pc/server/README.md.)
 6. Printer service with duplicate-print protection.
 7. Sync worker and SYNC BARRIER (hybrid).
 8. Cloud-mode Realtime relay.

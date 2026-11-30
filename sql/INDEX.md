@@ -555,7 +555,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_supplier_create_business_supplier_summary](triggers/fn_supplier_create_business_supplier_summary.sql) — A new supplier gets one zero summary row per currency of the business
 - [fn_supplier_summary_recompute](triggers/fn_supplier_summary_recompute.sql) — Keeps what is owed to a supplier in one currency (business_supplier_summary) equal to the sum of its invoices' final_total − amount_paid, and the same at each invoice's own rate
 - [fn_business_location_near_city](triggers/fn_business_location_near_city.sql) — (cloud) a business's map point is at most 50 km from the city it chose (LOCATION_TOO_FAR, BUSINESS DIRECTORY RULE)
-- [fn_sync_enqueue](triggers/fn_sync_enqueue.sql) — Hybrid mode: every change to a synced table on the local server adds a new sync_queue row with the full row, in the same transaction, so it reaches the cloud in commit order (SYNC RULES, NO COALESCING RULE)
+- [fn_sync_enqueue](triggers/fn_sync_enqueue.sql) — Hybrid mode: every change to a synced table on the local server adds a new sync_queue row with the full row, in the same transaction, so it reaches the cloud in commit order (SYNC RULES, NO COALESCING RULE); its NOTIFY wakes the sync worker and the shop PC's live updates with the business, table and change, never the row (0156)
 
 ## Migrations (`migrations/`)
 
@@ -718,4 +718,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0153_customer_chat_switch](migrations/0153_customer_chat_switch.sql) — cloud: customer.enable_chat and set_enable_chat; people list and chat requests leave out who turned chat off
 - [0154_log_system_error_definer](migrations/0154_log_system_error_definer.sql) — both: log_system_error runs as its owner (SECURITY DEFINER), like every function another role may call
 - [0155_local_server_writes_error_log](migrations/0155_local_server_writes_error_log.sql) — local: the local server program's role (fasolya_local_server) may call log_system_error, so every failed staff call on a shop PC is logged (WHO LOGS A FAILED ACTION)
+- [0156_live_updates_wakeup](migrations/0156_live_updates_wakeup.sql) — local: the sync wake-up NOTIFY names the business, the table and the change (never the row), for the shop PC's live updates
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

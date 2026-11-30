@@ -1,5 +1,6 @@
 // shop-pc/server/src/main.ts — starts the shop PC's server program: runs the missing migrations (when the owner's database
-// login is given), reads the catalog, loads the local key and listens. Part of: the local server (CLAUDE.md section 2).
+// login is given), reads the catalog, loads the local key, listens for the database's changes and serves. Part of: the
+// local server (CLAUDE.md section 2).
 // shortcut: plain http on this computer while developing; the Let's Encrypt certificate for <slug>.local.fasolya.com and
 // the emergency page come with pairing (Local address and HTTPS).
 import { createServer } from "node:http";
@@ -10,6 +11,7 @@ import { migrate } from "./migrate.ts";
 import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
 import { ALLOWED_FUNCTIONS } from "./allowlist.ts";
+import { createLive, listen } from "./live.ts";
 
 const config = readConfig();
 if (config.adminDbUrl) {
@@ -23,7 +25,14 @@ if (missing.length) throw new Error(`the database lacks allow-listed functions: 
 const key = loadLocalKey(config.keyFile);
 
 const server = createServer(createHandler({ db, catalog, key, slug: config.slug, type: config.type, appDir: config.appDir }));
+// live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts)
+const live = createLive({ key });
+const listener = listen(config.dbUrl, live);
+server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
 server.listen(config.port, () => console.log(`shop PC server for ${config.slug} on port ${config.port}`));
-const stop = () => server.close(() => void db.close().then(() => process.exit(0)));
+const stop = () => {
+  live.close();
+  server.close(() => void Promise.all([listener.close(), db.close()]).then(() => process.exit(0)));
+};
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
