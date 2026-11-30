@@ -109,8 +109,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   `hideLabel` keeps the words for screen readers only; `touch` makes it a 48px target. The help check treats it as a
   button (it needs a `data-help`).
 - `TileStrip` / `TileAdd` — a page's sections or filters in its top bar, as Apple's segmented switch: a grey strip, each
-  option a name and its count, the chosen one a white chip that glides from option to option; it slides sideways inside
-  itself when full, and takes the whole width on a phone. `TileAdd` is the "+" at its end. Both need a `data-help` (the help check treats them as buttons). The Menu's sections use it.
+  option a name and its count, the chosen one a white chip that glides from option to option; with more options than room it
+  wraps onto another line, never sliding with an option cut at its edge (owner, 2026-11-30, STRICT SCREEN RULES 14;
+  replaced: it slid sideways inside itself), and takes the whole width on a phone. `TileAdd` is the "+" at its end. Both need a `data-help` (the help check treats them as buttons). The Menu's sections use it.
 - `StatusPill` — a status: dot and word on the accent's tint, never color alone; a change cross-fades its colors and
   pulses once. With `onClick` it is a button.
 - `AnimatedNumber` — a total or counter that counts to its new value in 300ms, in tabular digits.

@@ -1,7 +1,7 @@
 "use client";
 // shared/ui/components/TileStrip.tsx — a page's sections or filters in its top bar, as Apple's segmented switch (owner,
 // 2026-11-27): each option a name and its count, the chosen one a white chip that glides from option to option (layout
-// animation: transforms only). It slides sideways inside itself when there are more options than room. Pages pass it
+// animation: transforms only). It wraps onto another line when there are more options than room (owner, 2026-11-30). Pages pass it
 // as the AppShell's `band`; a TileAdd at its end adds a new one. (Replaced: big white-on-orange tiles on the header band.)
 import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { m } from "motion/react";
