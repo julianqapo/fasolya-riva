@@ -26,7 +26,9 @@ opened a tool for staff.
   restaurant's table page, once checked, opens at once. Why: the tabs slid as the end of the bar changed width (a search
   on Places, none elsewhere), and the bell's count went out and came back on every page change.
 - **48px under a finger (2026-11-29):** on a phone and a tablet every button and link takes a 48px touch, as the rules
-  ask (Apple's own minimum is 44): the shared Button at its touch size (customer `ui.tsx` wraps it), the phone's tabs as
+  ask (Apple's own minimum is 44): a window's footer and a page's main action use the shared Button's large touch
+  size, while a button inside a row or a card keeps its normal look in proportion to its row and takes its 48px touch
+  invisibly (customer `ui.tsx`; STRICT SCREEN RULES 21, owner 2026-11-30: "Open" in a chat row was a 48px block), the phone's tabs as
   tall as the tab bar, and scan, the bell, the `?`, Back, the chips, the switches, the pin star and the tablet's top bar
   keep their look but take a larger invisible touch area, spaced so no two areas cover each other. (2026-11-30: the Places
   search moved 3px from the chips, and a place's title starts 4px lower, so its pin star's touch clears scan's.) Why: a scan measured

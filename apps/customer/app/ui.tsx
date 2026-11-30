@@ -1,6 +1,6 @@
 // apps/customer/app/ui.tsx — small parts every customer page draws the same way (parked/apple-design/customer.html):
 // a place's logo on its colour, the pin star, the search field, an empty state, a failure line with Try again, and the
-// shared Button at its touch size on a phone and a tablet. Props in,
+// shared Button, large for a main action and in proportion inside a row under a finger. Props in,
 // callbacks out; no data access.
 import { Search, Star, X, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -47,8 +47,13 @@ export function Empty({ icon, title, line }: { icon: LucideIcon; title: string; 
 /** The shared Button at the 48px touch size on a phone and a tablet, its compact size with a mouse (CLAUDE.md section 6:
  *  touch targets at least 48px; STRICT SCREEN RULES 17). Every customer page uses this one, so no button is left at 34px
  *  under a finger (a scan found Place order, Order again and Gift it at 34px on the iPad). */
-export function Button(p: ComponentProps<typeof SharedButton>) {
-  return <SharedButton touch={useLayoutClass() !== "desktop"} {...p} />;
+/** The shared Button, as Apple sizes it on each device (STRICT SCREEN RULES 21): under a finger a window's footer and a
+ *  page's main action (`touch`) are the large 48px button; a button inside a row or a card keeps its normal look, in
+ *  proportion to its row, and takes its 48px touch invisibly around it (ui.module.css .tap). On a large screen every
+ *  button is its normal size. */
+export function Button({ touch, className, ...p }: ComponentProps<typeof SharedButton>) {
+  const finger = useLayoutClass() !== "desktop";
+  return <SharedButton touch={finger && touch} className={[finger && !touch ? ui.tap : "", className ?? ""].join(" ").trim() || undefined} {...p} />;
 }
 
 export function Failure({ text, onRetry, t }: { text: string; onRetry: () => void; t: T }) {

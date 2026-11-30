@@ -133,7 +133,7 @@ export function OrderCard({ t, lang, o, onPlace }: P & { onPlace: () => void }) 
         {o.error && <p className={ui.err} role="alert">{t(o.error)}</p>}
       </div>
       <div className={ui.acts}>
-        <Button variant="primary" data-help="place-order" disabled={!o.canOrder} loading={o.sending} onClick={onPlace}>{t("place_order")}</Button>
+        <Button touch variant="primary" data-help="place-order" disabled={!o.canOrder} loading={o.sending} onClick={onPlace}>{t("place_order")}</Button>
       </div>
     </div>
   );

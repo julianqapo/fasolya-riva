@@ -72,7 +72,7 @@ function Scan({ t }: { t: T }) {
         <Icon icon={ScanLine} size={22} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={t("scan.title")} icon={ScanLine} context={where || t("scan.context")} closeLabel={t("close")}
-        footer={<Button data-help="scan" onClick={() => setOpen(false)}>{t("cancel")}</Button>}>
+        footer={<Button touch data-help="scan" onClick={() => setOpen(false)}>{t("cancel")}</Button>}>
         <div className={`${styles.cam} ${problem === "scan.blocked" || problem === "scan.no_reader" ? styles.off : ""}`}>
           <video ref={video} playsInline muted />
           <div className={styles.frame} />

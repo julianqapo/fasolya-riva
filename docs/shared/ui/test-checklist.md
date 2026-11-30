@@ -39,6 +39,8 @@ computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
       areas meet (tap 23px around each small button; STRICT SCREEN RULES 19).
 - [ ] Sections: different kinds of things sit in their own sections, each with its short title, split by space or a
       hairline (STRICT SCREEN RULES 20).
+- [ ] In proportion: things in one row share one height; no button bigger than the title or card it serves, or tiny
+      beside it; icons match their words (STRICT SCREEN RULES 21).
 - [ ] Every size, phones included: the page itself never scrolls (measure: the page's scroll height equals the
       screen's height); each part scrolls inside itself; adding rows to one part
       never moves another.
@@ -82,6 +84,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-30 (customer app, rules 14, 19, 20, 21): every page (Places, a place, the table's Menu, Bill, Gifts and Chat,
+Orders, History, Account) measured at 360×640, 390×844, 820×1180, 1180×820, 1280×800, 1440×900 and 1920×1080 (Arabic) for
+cut text, spills, gaps under 8px, rows of mixed heights, icons out of scale and touch areas that meet, and looked at on
+iPhone, iPad and MacBook. Fixed: chips 6px apart (now 8); buttons inside rows were 48px blocks (now their normal size with
+an invisible 48px touch); a dish's + had its shadow cut by the phone's list edge; "Nothing on its way" floated with no
+title; an ended order said its reason twice. Not fixed, waiting for the owner: the phone's chip rows slide sideways, so a
+chip is half cut at the edge. Not checked: the login (signed in), light theme, Syriac and Kurdish.
 2026-11-30 (customer app, hover): every card that lifts (what is happening now, places, dishes) checked on Places,
 Orders, History, Account, a place and its table at 1440×900, 1280×800, 1180×820, 1024×768 and 820×1180 (Arabic): the room
 its lifted shadow needs is inside every box that clips it, no page scroll; the hovered "You're at" card screenshotted

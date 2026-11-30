@@ -90,8 +90,8 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
   return (
     <>
       <Modal open={s.win === "profile"} onClose={s.close} title={t("your_profile")} icon={UserRound} context={t("title")} closeLabel={close}
-        footer={<>{me.photoChoice !== "none" && <Button data-help="remove-photo" loading={s.busy} onClick={() => void s.setPhoto("none")}>{t("remove_photo")}</Button>}
-          <Button variant="primary" data-help="choose-photo" onClick={() => file.current?.click()}>{t("choose_photo")}</Button></>}>
+        footer={<>{me.photoChoice !== "none" && <Button touch data-help="remove-photo" loading={s.busy} onClick={() => void s.setPhoto("none")}>{t("remove_photo")}</Button>}
+          <Button touch variant="primary" data-help="choose-photo" onClick={() => file.current?.click()}>{t("choose_photo")}</Button></>}>
         <div className={styles.photo}>
           <Avatar profile={me} url={photoUrl} size="huge" />
           <span className={ui.sub}>{t("photo_line")}</span>
@@ -108,7 +108,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
 
       <Modal open={s.win === "name"} onClose={s.close} title={t("name_title")} icon={UserRound} context={t("your_profile")} closeLabel={close}
         back={{ label: t("your_profile"), onBack: () => s.open("profile") }}
-        footer={<Button variant="primary" data-help="save-profile" loading={s.busy} onClick={() => void s.saveProfile()}>{t("save")}</Button>}>
+        footer={<Button touch variant="primary" data-help="save-profile" loading={s.busy} onClick={() => void s.saveProfile()}>{t("save")}</Button>}>
         <Input label={t("name")} value={s.name} maxLength={80} onChange={(e) => s.setName(e.target.value)} />
         <Input label={t("nickname")} value={s.nickname} maxLength={30} onChange={(e) => s.setNickname(e.target.value)} />
         <p className={ui.sub}>{t("nickname.hint")}</p>
@@ -134,7 +134,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
       </Modal>
 
       <Modal open={s.win === "phones"} onClose={s.close} title={t("phones")} icon={Phone} context={t("title")} closeLabel={close}
-        footer={<Button variant="primary" data-help="add-phone" loading={s.busy} onClick={() => void s.addPhone()}>{t("add_phone")}</Button>}>
+        footer={<Button touch variant="primary" data-help="add-phone" loading={s.busy} onClick={() => void s.addPhone()}>{t("add_phone")}</Button>}>
         {s.contacts.length > 0 && <div className={ui.inset}>
           {s.contacts.map((c) => (
             <div key={c.id} className={ui.row}><span className={ui.grow} dir="ltr">{c.phone}</span>
@@ -146,7 +146,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
       </Modal>
 
       <Modal open={s.win === "addresses"} onClose={s.close} title={t("addresses")} icon={MapPin} context={t("title")} closeLabel={close} wide
-        footer={<Button variant="primary" data-help="add-address" loading={s.busy} onClick={() => void s.addAddress()}>{t("add_address")}</Button>}>
+        footer={<Button touch variant="primary" data-help="add-address" loading={s.busy} onClick={() => void s.addAddress()}>{t("add_address")}</Button>}>
         {s.addresses.length > 0 && <div className={ui.inset}>
           {s.addresses.map((a) => (
             <div key={a.id} className={ui.row}><span className={ui.grow}>{[a.street, a.unit, word(a.city, lang)].filter(Boolean).join(", ")}</span>
@@ -200,8 +200,8 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
       </Modal>
 
       <Modal open={s.win === "delete"} onClose={s.close} title={t("delete_account")} icon={Trash2} tone="danger" context={t("title")} closeLabel={close}
-        footer={<><Button data-help="keep-account" onClick={s.close}>{t("keep_account")}</Button>
-          <Button variant="danger" data-help="delete-account" loading={s.busy} onClick={() => void s.deleteAccount()}>{t("delete")}</Button></>}>
+        footer={<><Button touch data-help="keep-account" onClick={s.close}>{t("keep_account")}</Button>
+          <Button touch variant="danger" data-help="delete-account" loading={s.busy} onClick={() => void s.deleteAccount()}>{t("delete")}</Button></>}>
         <b>{t("cannot_undo")}</b>
         <ol className={ui.steps}><li>{t("delete.1")}</li><li>{t("delete.2")}</li><li>{t("delete.3")}</li></ol>
         {err}

@@ -27,7 +27,7 @@ export function LiveCard({ t, i, selected, onOpen }: { t: T; i: OrderItem; selec
     <button type="button" className={`${styles.live} ${selected ? styles.sel : ""}`} data-help="order" onClick={onOpen}>
       {i.place && <Logo id={i.place.id} name={i.place.name} />}
       <div className={ui.grow}>
-        <b>{i.place?.name} · {i.ended ? t(`ended.${i.ended}`) : t(STEPS[i.step])}</b>
+        <b>{i.place?.name}{!i.ended && <> · {t(STEPS[i.step])}</>}</b>   {/* an ended order's reason is said once, on the line under */}
         <div className={i.ended ? styles.ended : ui.sub}>{nowText(t, i)}</div>
         {!i.ended && <div className={styles.track}>{STEPS.map((k, n) => <i key={k} className={n <= i.step ? styles.on : ""} />)}</div>}
       </div>

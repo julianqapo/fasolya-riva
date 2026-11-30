@@ -1113,7 +1113,8 @@ One line each; the full rule with its why is below in this section (and section 
 19. **ROOM BETWEEN THINGS — strict (owner, 2026-11-30):** separate things never touch or crowd each other: at least 8px
     between two things side by side or stacked inside a part (12px between cards), more between groups than inside a
     group, and on touch their 48px touch areas never meet. The parts of a page still touch, split by their hairline
-    (The look). Why: crowded things read as one, and a finger meant for one lands on its neighbour. Example: the
+    (The look), and the rows of one list (a sidebar, a grouped list) sit together as Apple draws them. Why: crowded
+    things read as one, and a finger meant for one lands on its neighbour. Example: the
     Places search's touch area reached into the chips', so a tap on its bottom edge could choose a chip.
 20. **SECTIONS SPLIT THE SCREEN — strict (owner, 2026-11-30):** a screen with more than one kind of thing splits them
     into sections, each under its own short grey title and set apart from the next by space or a hairline, so a person

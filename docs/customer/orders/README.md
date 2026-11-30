@@ -23,5 +23,6 @@ Logic: `useOrders()` → `orders.mine()` (`list_my_orders`) every 20 seconds. Th
 
 **Large screens and tablets (owner, 2026-11-29):** the orders are cards side by side, as many as fit (300px and up),
 the chosen one in the inspector (Mac) or the floating card (iPad). Why: one card per row stretched across the page
-wasted the width. With nothing on its way but orders that ended today, a short line says so above them (the large
-"nothing on its way" picture used to fill the list and hide them).
+wasted the width. With nothing on its way but orders that ended today, a short line says so under its own "On its
+way" title, above them (the large "nothing on its way" picture used to fill the list and hide them; the line alone floated
+with no title, STRICT SCREEN RULES 20). An ended order's card says its reason once, on the coloured line under the place.

@@ -26,7 +26,10 @@ export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolea
       {on.length ? <>
         <h2 className={ui.area}>{t("on_its_way")}</h2>
         <div className={`${live.lives} ${styles.grid}`}>{on.map(card)}</div>
-      </> : ended.length ? <p className={styles.note}>{t("none.title")}</p>   // a short line, so the orders that ended today stay in view
+      </> : ended.length ? <>   {/* a short line under its own title (STRICT SCREEN RULES 20), so the orders that ended today stay in view */}
+        <h2 className={ui.area}>{t("on_its_way")}</h2>
+        <p className={styles.note}>{t("none.title")}</p>
+      </>
         : <Empty icon={ShoppingBag} title={t("none.title")} line={t("none.line")} />}
       {ended.length > 0 && <>
         <h2 className={ui.area}>{t("ended_today")}</h2>
