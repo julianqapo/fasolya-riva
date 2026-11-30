@@ -89,8 +89,8 @@ Orders, History, Account) measured at 360×640, 390×844, 820×1180, 1180×820, 
 cut text, spills, gaps under 8px, rows of mixed heights, icons out of scale and touch areas that meet, and looked at on
 iPhone, iPad and MacBook. Fixed: chips 6px apart (now 8); buttons inside rows were 48px blocks (now their normal size with
 an invisible 48px touch); a dish's + had its shadow cut by the phone's list edge; "Nothing on its way" floated with no
-title; an ended order said its reason twice. Not fixed, waiting for the owner: the phone's chip rows slide sideways, so a
-chip is half cut at the edge. Not checked: the login (signed in), light theme, Syriac and Kurdish.
+title; an ended order said its reason twice; the phone's chip rows slid sideways with a chip half cut at the edge (now
+they wrap, owner's choice). Not checked: the login (signed in), light theme, Syriac and Kurdish.
 2026-11-30 (customer app, hover): every card that lifts (what is happening now, places, dishes) checked on Places,
 Orders, History, Account, a place and its table at 1440×900, 1280×800, 1180×820, 1024×768 and 820×1180 (Arabic): the room
 its lifted shadow needs is inside every box that clips it, no page scroll; the hovered "You're at" card screenshotted

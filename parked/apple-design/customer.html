@@ -38,11 +38,11 @@
 .prod .inc{position:absolute;inset-inline-end:8px;top:8px;min-width:28px;height:28px;border-radius:99px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 13px var(--f);padding:0 8px;box-shadow:var(--e2)}
 /* Places: pinned places as a row of icons on top, every place as a big cover card below (owner's choice, 2026-11-27) */
 .prow{display:flex;gap:12px;overflow:auto;padding:2px 2px 6px}
-/* rows that slide sideways (chips, sections): no scrollbar, room so a chip is never cut, each chip stops at the edge
-   (owner, 2026-11-27: the scrollbar over the chips looked ugly) */
-.hrow{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 0 4px;margin:-2px 0 -4px;scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain}
+/* rows of chips and sections wrap onto more lines, never cut at the edge (owner, 2026-11-30: "wrap them"; replaced:
+   rows that slid sideways, 2026-11-27) */
+.hrow{display:flex;flex-wrap:wrap;gap:8px}
 .hrow::-webkit-scrollbar,.chips::-webkit-scrollbar,.prow::-webkit-scrollbar{display:none}.chips,.prow{scrollbar-width:none}
-.hrow>*{scroll-snap-align:start;flex:none}
+.hrow>*{flex:none}
 .ptile{flex:none;width:92px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;text-align:center;font:600 12px var(--f)}
 .ptile .logo{width:52px;height:52px;font-size:17px;border-radius:15px}
 .ccgrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}.iphone .ccgrid{grid-template-columns:1fr}

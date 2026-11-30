@@ -46,6 +46,10 @@ opened a tool for staff.
 - Colours: the studio's names map onto the theme tokens (`--label` → `--text-primary`, `--fill` → `--bg-canvas`, the
   page → `--bg-surface`); the studio's hairline rings are real `1px` borders (DEPTH AND SHADOWS: only the four soft
   shadows). The `?` stays the last thing in the top bar (HELP AT THE END OF THE TOP BAR), so the picture sits before it.
+- **Chips wrap (owner, 2026-11-30: "wrap them"):** a row of chips (the type of place, a menu's sections, the upright
+  tablet's section pills) wraps onto more lines, 18px apart on touch so the touch areas never meet. Why: sliding
+  sideways, the row always showed a chip cut in half at the screen's edge (STRICT SCREEN RULES 14). (Replaced: rows that
+  slid sideways, 2026-11-27.)
 - A place's logo colour is one of four theme tones picked by its id (no colour is saved per place).
 
 **Pages:** [Login](login/README.md) · [Places](places/README.md)

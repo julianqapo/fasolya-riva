@@ -58,8 +58,7 @@
    price broke into four lines */
 @container (max-width: 620px) {
   .split { flex-direction: column; gap: 4px; }
-  .rail { width: auto; flex: none; flex-direction: row; gap: 8px; padding-top: 6px; overflow-x: auto; scrollbar-width: none; }
-  .rail::-webkit-scrollbar { display: none; }
+  .rail { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; gap: 8px; padding-top: 6px; overflow: visible; }   /* wraps, never cut (owner, 2026-11-30) */
   .rail button { flex: none; white-space: nowrap; }
   .cover { flex-wrap: wrap; row-gap: 10px; }
   .coverName { font-size: 24px; }

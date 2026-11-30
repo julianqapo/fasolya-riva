@@ -1,5 +1,5 @@
 /* apps/customer/app/ui.module.css — the parts every customer page shares, exactly as parked/apple-design/customer.html
-   draws them (studio.css + the Fresh block): section titles, grouped lists and their rows, chips that slide sideways,
+   draws them (studio.css + the Fresh block): section titles, grouped lists and their rows, chips that wrap,
    the search field, a place's logo and pin star, empty states. Tokens only, logical sides only. */
 .area { font-size: 17px; font-weight: 700; color: var(--text-primary); padding: 16px 2px 8px; margin: 0; letter-spacing: -0.01em; }
 .inset { background: var(--bg-card); border-radius: 18px; overflow: hidden; border: 1px solid var(--border-hairline); }
@@ -25,11 +25,10 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qty { min-width: 26px; height: 22px; border-radius: 6px; background: var(--bg-canvas); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
 .sec { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; padding: 14px 16px 6px; letter-spacing: 0.02em; }
-/* chips that slide sideways: no scrollbar, room so no chip is cut, each stops at the edge (owner, 2026-11-27) */
-.hrow { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 2px 0 4px; margin: -2px 0 -4px; scroll-snap-type: x proximity;
-  scrollbar-width: none; overscroll-behavior-x: contain; }
-.hrow::-webkit-scrollbar { display: none; }
-.hrow > * { scroll-snap-align: start; flex: none; }
+/* a row of chips wraps onto more lines, never slides sideways with a chip cut at the edge (owner, 2026-11-30: "wrap
+   them", STRICT SCREEN RULES 14; replaced: chips that slid sideways, 2026-11-27) */
+.hrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.hrow > * { flex: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 4px; }   /* wraps beside the detail card, never cut at its edge */
 .chip { font-size: 12px; font-weight: 500; padding: 5px 12px; border-radius: 99px; background: var(--bg-canvas); color: var(--text-primary); cursor: pointer;
   white-space: nowrap; border: 0; display: inline-flex; align-items: center; gap: 4px; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
@@ -94,10 +93,10 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 /* the pin star (32×32) takes a 48px touch on a phone and a tablet */
 [data-layout="phone"] .pin, [data-layout="tablet"] .pin { position: relative; }
 [data-layout="phone"] .pin::after, [data-layout="tablet"] .pin::after { content: ""; position: absolute; inset: -8px; }
-/* touch: a segment is at least 48px wide (they measured 40), and a sliding chip row leaves room above and below its chips
-   so their 48px touch areas are not clipped by the row's own sideways scroll */
+/* touch: a segment is at least 48px wide (they measured 40), and chips on two lines sit 18px apart, so their 48px touch
+   areas (9px above and under each chip) never meet */
 [data-layout="phone"] :global([role="radio"]), [data-layout="tablet"] :global([role="radio"]) { min-width: 48px; }
-[data-layout="phone"] .hrow, [data-layout="tablet"] .hrow { padding-block: 11px; margin-block: -11px; }
+[data-layout="phone"] .hrow, [data-layout="tablet"] .hrow { row-gap: 18px; }
 /* the phone: lists of cards leave 16px at their sides (the page's own margin), so a pin star's 48px touch area at a
    card's end and a dish's + with its shadow at its start are not cut; 10px above and under, the room the page body has */
 [data-layout="phone"] .cards { padding: 10px 16px; margin: -10px -16px; }
