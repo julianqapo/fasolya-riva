@@ -140,16 +140,13 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   address was delivered.
 - **Still to do before launch:** the same Resend connection for the production project.
 
-## The shop PC program's two missing ways in (settle when the shop PC program is built)
+## The shop PC's daily comparison with the cloud has no way in yet (settle with the daily check)
 
-- **What goes wrong:** found in the database audit (2026-11-27). Two jobs of the shop PC program have no function they may
-  call yet: (1) the sync worker reads its own pending `sync_queue` rows to send them, but no function granted to
-  `fasolya_local_server` returns them; (2) the daily check (SYNC HEALTH RULE) needs the cloud's checksum of the same
-  table, but no cloud function lets the shop PC's cloud login run `fn_sync_checksum` there.
-- **Example:** Riva's shop PC starts in hybrid; its sync worker cannot read the queue, so nothing reaches the cloud, and the
-  daily check never compares the two copies.
-- **Proposed fix:** when the program is written, add the two small functions it needs (one on the local server granted to
-  `fasolya_local_server`, one on the cloud for the server's login), each with its own rights and attack tests (Q12 guard).
-- **Why it waits:** the program is not written yet, so what it needs to read is not settled. Fixed 2026-11-27 (0128): the
-  four functions it already had now run (they were refused with "permission denied").
+- **What goes wrong:** found in the database audit (2026-11-27). The daily check (SYNC HEALTH RULE) needs the cloud's
+  checksum of each table, but no cloud function lets the shop PC's cloud login run `fn_sync_checksum` there. (The other way
+  in, the sync worker reading its own queue, was added with the worker, 0161.)
+- **Example:** Riva's shop PC sends its changes every day, but nothing ever compares the two copies, so a row the cloud lost
+  in a restore older than 30 days is never noticed.
+- **Proposed fix:** with the daily check in the shop PC program, one cloud function for the server's login
+  (fn_server_login, then fn_sync_checksum for its business), with its attack tests (Q12 guard).
 

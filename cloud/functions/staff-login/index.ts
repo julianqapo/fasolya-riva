@@ -3,9 +3,10 @@
 // database (check_staff_password, as the role fasolya_login: LOGIN TRY LIMIT RULE) and, only on its yes, signs a
 // 12-hour login with the project's key, which lives only here (secret FASOLYA_JWT_SECRET). It never reads a password
 // hash and never signs claims the request sent. Called by the staff app's login page (and, later, by a shop PC in
-// cloud mode for its tablets).
+// cloud mode for its tablets). Kind "server": a shop PC the owner approved asks for its device and sync logins (TOKEN
+// SIGNING RULE b), checked by check_local_server; it asks again every day, and a PC switched off gets nothing.
 import postgres from "npm:postgres@3.4.5";
-import { allowedOrigin, claimsFor, clientAddress, readInput, signJwt } from "./login.ts";
+import { allowedOrigin, claimsFor, clientAddress, readInput, readServerInput, serverClaimsFor, signJwt } from "./login.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
 const SECRET = Deno.env.get("FASOLYA_JWT_SECRET");
@@ -23,7 +24,27 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply(405, { code: "INVALID_VALUE" });
   if (!SECRET) return reply(503, { code: "LOGIN_UNAVAILABLE" });   // the key was not set up: no login is signed
 
-  const input = readInput(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  const pc = readServerInput(body);
+  if (pc) {
+    try {
+      const answer = await sql.begin(async (tx) => {
+        await tx`SET LOCAL ROLE fasolya_login`;
+        const [row] = await tx`SELECT public.check_local_server(${pc.slug}, ${pc.idLocalServer}::uuid) AS r`;
+        return row.r as { ok: boolean; code?: string; id_business?: number; type?: string; sync_type?: string; switch_requested_to?: string | null };
+      });
+      if (!answer.ok) return reply(403, { code: answer.code ?? "SERVER_NOT_ACTIVE" });
+      const now = Math.floor(Date.now() / 1000);
+      const server = serverClaimsFor(Number(answer.id_business), pc.idLocalServer, "server", now, crypto.randomUUID());
+      const sync = serverClaimsFor(Number(answer.id_business), pc.idLocalServer, "sync", now, crypto.randomUUID());
+      return reply(200, { server_token: await signJwt(server, SECRET), sync_token: await signJwt(sync, SECRET), expires_at: server.exp,
+        id_business: answer.id_business, type: answer.type, sync_type: answer.sync_type, switch_requested_to: answer.switch_requested_to ?? null });
+    } catch (e) {
+      console.error("server login failed", e instanceof Error ? e.message : e);
+      return reply(500, { code: "LOGIN_UNAVAILABLE" });
+    }
+  }
+  const input = readInput(body);
   if (!input) return reply(400, { code: "INVALID_VALUE" });
   const address = clientAddress(req.headers);
   if (!address) return reply(400, { code: "INVALID_VALUE" });

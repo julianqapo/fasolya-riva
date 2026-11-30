@@ -23,7 +23,9 @@ SELECT is(atk.run(r, s), '42501', 'S01 ' || (r ->> 'role') || ': ' || s)
        unnest(ARRAY['SELECT * FROM public.login_attempt', $$INSERT INTO public.login_attempt (ip, organization_slug, username) VALUES ('1.1.1.1', 'a', 'b')$$,
                     'DELETE FROM public.login_attempt']) s;
 SELECT is((SELECT string_agg(p.proname, ', ') FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
-            AND has_function_privilege('fasolya_login', p.oid, 'EXECUTE') AND p.proname <> 'check_staff_password'), NULL,
+            AND has_function_privilege('fasolya_login', p.oid, 'EXECUTE')
+            -- the signing function's two checks: a staff login, and a shop PC asking for its cloud logins (0159)
+            AND p.proname NOT IN ('check_staff_password', 'check_local_server')), NULL,
   'S01 GUARD fasolya_login may call no other function');
 SELECT ok(NOT has_table_privilege('fasolya_login', c.oid, 'SELECT') AND NOT has_table_privilege('fasolya_login', c.oid, 'INSERT'),
           'S01 GUARD fasolya_login has no right on table ' || c.relname)
@@ -116,10 +118,12 @@ SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), $$SELECT public.app
 --   add_staff, update_staff, set_owner_pos_login
 --   switches nothing off, so any owner login may do it (SERVER APPROVAL RULE): reject_local_server
 --   a public address that switches nothing off (BUSINESS DIRECTORY RULE): set_business_location
+--   reads only, the Shop PC card (0159): get_local_server_status
 SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
             AND p.prosrc ~ 'fn_staff_login\(NULL, true\)' AND p.prosrc !~ 'fn_owner_reauth\('
             AND p.proname <> ALL (ARRAY['add_currency', 'update_currency', 'delete_currency', 'set_exchange_rate', 'add_staff',
-                                        'update_staff', 'set_owner_pos_login', 'reject_local_server', 'set_business_location'])), NULL,
+                                        'update_staff', 'set_owner_pos_login', 'reject_local_server', 'set_business_location',
+                                        'get_local_server_status'])), NULL,
   'S08 GUARD every owner-only function asks for the email login or is listed with its reason');
 SELECT is((SELECT string_agg(f, ', ') FROM unnest(ARRAY['approve_local_server', 'close_business', 'request_mode_switch', 'go_back_to_cloud',
             'request_email_change']) f WHERE NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = f AND prosrc ~ 'fn_owner_reauth\(')), NULL,

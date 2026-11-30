@@ -7,7 +7,8 @@
 //   POST /rest/v1/rpc/<function>     a function call, allow-list only (rpc.ts, allowlist.ts); a failed one is written to
 //                                    the developer's error log afterwards (errorlog.ts); approving an app order is done by
 //                                    this PC itself, step by step (orders.ts)
-//   everything else                  the staff app's files (static.ts)
+//   GET/POST /setup/v1/…             pairing: the setup page's status, a staff member asking, asking again (lifecycle.ts)
+//   everything else                  the staff app's files (static.ts); a page before the PC is ready → the setup page
 // Every answer that is not a file is JSON shaped like Supabase's, so the app's error codes stay the same (ERROR LAYERS
 // RULE: a database error's detail carries {"code": …}).
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -20,12 +21,19 @@ import { buildCall, pickFunction } from "./rpc.ts";
 import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS } from "./allowlist.ts";
 import { CLOUD_TABLES, OrderError, type Orders } from "./orders.ts";
 import { CloudError } from "./cloud.ts";
+import { PairingError } from "./pairing.ts";
+import type { Lifecycle } from "./lifecycle.ts";
 import { serveApp } from "./static.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
 import { claimsFor, readInput, signJwt } from "../../../cloud/functions/staff-login/login.ts";
 
 /** orders: the hybrid online orders (orders.ts); missing while this PC has no cloud connection set up. */
-export type Deps = { db: Database; catalog: Catalog; key: string; slug: string; type: string; appDir: string; orders?: Orders; now?: () => number };
+/** identity: the business this PC serves and whether it is ready for logins (lifecycle.ts): its link name and type are
+ *  known from the owner's approval on, and logins are taken once the business was copied here. setup: the setup page's
+ *  answers (pairing), missing on a PC set up by hand while developing. */
+export type Identity = { slug: string | null; type: string | null; ready: boolean };
+export type Deps = { db: Database; catalog: Catalog; key: string; identity: () => Identity; appDir: string; orders?: Orders;
+  setup?: Pick<Lifecycle, "status" | "ask" | "startOver">; now?: () => number };
 
 const MAX_BODY = 1024 * 1024;   // a request body over 1 MB is refused unread: no screen sends anything near it
 const ALLOWED = new Set(ALLOWED_FUNCTIONS);
@@ -67,6 +75,7 @@ function dbError(res: ServerResponse, e: unknown) {
   if (e instanceof RequestError) { json(res, e.status, { code: e.code, message: e.message, details: null, hint: null }); return; }
   if (e instanceof OrderError) { json(res, e.status, { ...appError(e.code, e.message), details: JSON.stringify({ code: e.code, ...e.extra }) }); return; }
   if (e instanceof CloudError) { json(res, e.status, appError(e.code, e.message)); return; }
+  if (e instanceof PairingError) { json(res, e.status, { ...appError(e.code, e.message), retry_after: e.retryAfter }); return; }
   if (typeof err.code !== "string" || err.code.length !== 5) {
     console.error("request failed:", err.message);
     json(res, 500, appError("UNKNOWN", "the shop PC could not answer"));
@@ -88,7 +97,10 @@ export function createHandler(deps: Deps) {
     if (!input) { json(res, 400, { code: "INVALID_VALUE" }); return; }
     // this PC serves one business only: another link name gets the same answer as a wrong password (LOGIN TRY LIMIT
     // RULE point 5), and its tries are never counted against this business's logins
-    if (input.slug !== deps.slug) { json(res, 401, { code: "WRONG_LOGIN", retry_after: null }); return; }
+    const me = deps.identity();
+    // not ready yet (waiting for the owner, or still copying the business): the setup page says what happens
+    if (!me.ready) { json(res, 409, { code: "SHOP_PC_NOT_READY", retry_after: null }); return; }
+    if (input.slug !== me.slug) { json(res, 401, { code: "WRONG_LOGIN", retry_after: null }); return; }
     const address = tabletAddress(req);
     const answer = await deps.db.asLogin("fasolya_login", {}, async (query) =>
       (await query("SELECT public.check_staff_password($1, $2, $3, $4::inet) AS r", [input.slug, input.username, input.password, address])).rows[0].r) as
@@ -157,6 +169,22 @@ export function createHandler(deps: Deps) {
     json(res, 200, out ?? "null");
   }
 
+  /** The setup page's three calls (pairing): what stage the PC is in, a staff member asking for it, and asking again after
+   *  the owner said no. No login: asking carries the person's own username and password, which the cloud checks. */
+  async function setupCall(req: IncomingMessage, res: ServerResponse, path: string) {
+    if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
+    if (path === "/setup/v1/status" && req.method === "GET") { json(res, 200, deps.setup.status()); return; }
+    if (path === "/setup/v1/ask" && req.method === "POST") {
+      const input = readInput(await readBody(req));
+      if (!input) { json(res, 400, appError("INVALID_VALUE", "link name, username and password")); return; }
+      await deps.setup.ask(input.slug, input.username, input.password);
+      json(res, 200, deps.setup.status());
+      return;
+    }
+    if (path === "/setup/v1/start-over" && req.method === "POST") { deps.setup.startOver(); json(res, 200, deps.setup.status()); return; }
+    json(res, 404, appError("NOT_FOUND", "no such setup call"));
+  }
+
   return async function handle(req: IncomingMessage, res: ServerResponse) {
     try {
       const url = new URL(req.url ?? "/", "http://shop-pc");
@@ -166,6 +194,7 @@ export function createHandler(deps: Deps) {
         await staffLogin(req, res);
         return;
       }
+      if (path.startsWith("/setup/v1/")) { await setupCall(req, res, path); return; }
       if (path.startsWith("/rest/v1/")) {
         const claims = login(req);
         // a missing, changed or expired login: the app signs this device out and shows the login (STAFF TOKEN RULE)
@@ -184,7 +213,12 @@ export function createHandler(deps: Deps) {
       // the parts of a Supabase project this PC does not have: the owner's email login, photo storage, live updates
       if (/^\/(auth|storage|realtime|functions)\/v1\//.test(path)) { json(res, 404, appError("CLOUD_ONLY", "not on the shop PC")); return; }
       if (req.method !== "GET" && req.method !== "HEAD") { json(res, 405, { code: "INVALID_VALUE" }); return; }
-      serveApp(deps.appDir, deps.type, req, res, path);
+      // a page asked for before the PC is ready opens the setup page instead (the staff app's files are the same)
+      const me = deps.identity();
+      const isPage = !/\.[a-z0-9]+$/i.test(path);
+      if (!me.ready && isPage && !path.startsWith("/setup")) { res.writeHead(302, { Location: "/setup/", "Cache-Control": "no-store" }).end(); return; }
+      // shortcut: before the owner's approval the PC does not know its business type, so it shows the restaurant's icons
+      serveApp(deps.appDir, me.type ?? "restaurant", req, res, path);
     } catch (e) {
       if (!res.headersSent) dbError(res, e);
       else res.destroy();

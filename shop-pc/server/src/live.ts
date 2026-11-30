@@ -133,13 +133,15 @@ export function createLive(opts: { key: string; now?: () => number }) {
   };
 }
 
-/** The one LISTEN connection (design notes, Database Connections: a LISTEN needs a connection of its own). When it is lost
+/** The one LISTEN connection (design notes, Database Connections: a LISTEN needs a connection of its own); onQueued wakes
+ *  the sync worker. When it is lost
  *  it connects again after 2 seconds and tells every screen to read again, since changes may have been missed. */
-export function listen(dbUrl: string, live: ReturnType<typeof createLive>): { close(): Promise<void> } {
+export function listen(dbUrl: string, live: ReturnType<typeof createLive>, onQueued?: () => void): { close(): Promise<void> } {
   let client: pg.Client | null = null, stopped = false, timer: NodeJS.Timeout | null = null, lost = false;
   const connect = async () => {
     const c = new pg.Client({ connectionString: dbUrl });
-    c.on("notification", (n) => { const change = n.payload ? readChange(n.payload) : null; if (change) live.deliver(change); });
+    // every wake-up is a queued change: the screens of its business, and the sync worker (sync.ts)
+    c.on("notification", (n) => { const change = n.payload ? readChange(n.payload) : null; if (change) { live.deliver(change); onQueued?.(); } });
     const retry = () => {
       if (stopped || client !== c) return;
       client = null; lost = true;

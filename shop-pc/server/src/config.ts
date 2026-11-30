@@ -11,10 +11,13 @@ export type Config = {
   /** The database owner's login, used only to run migrations at start; empty = migrations are not run. */
   adminDbUrl: string;
   port: number;
-  /** The business this PC serves: one business per server (BUSINESS ISOLATION RULE). Set at pairing. */
+  /** The business this PC serves (one per server, BUSINESS ISOLATION RULE) and its type (which PWA manifest and icons it
+   *  hands out). Normally empty: pairing learns them from the cloud (pairing.ts). Set by hand only for a PC that is not
+   *  paired with a cloud (developing with the made-up businesses of scripts/dev-setup.sh). */
   slug: string;
-  /** Its business type (business_type.name): which PWA manifest and icons the PC hands out (CLAUDE.md section 2). */
   type: string;
+  /** The PC's own files: the local key, its id and pairing, its cloud logins (never in the repo). */
+  dataDir: string;
   /** The staff app's built files (apps/staff/out, from `npm run build:staff`). */
   appDir: string;
   /** The file holding the local key that signs staff logins (TOKEN SIGNING RULE, THE LOCAL KEY). */
@@ -37,10 +40,14 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     if (!v) throw new Error(`${name} is not set (see shop-pc/server/README.md)`);
     return v;
   };
-  const slug = need("FASOLYA_SLUG").toLowerCase();
-  const type = need("FASOLYA_TYPE").toLowerCase();
-  if (!/^[a-z0-9-]{3,40}$/.test(slug)) throw new Error("FASOLYA_SLUG is not a link name (SLUG RULE)");
-  if (!/^[a-z]+$/.test(type)) throw new Error("FASOLYA_TYPE is not a business type name");
+  const slug = (env.FASOLYA_SLUG ?? "").trim().toLowerCase();
+  const type = (env.FASOLYA_TYPE ?? "").trim().toLowerCase();
+  if (slug && !/^[a-z0-9-]{3,40}$/.test(slug)) throw new Error("FASOLYA_SLUG is not a link name (SLUG RULE)");
+  if (type && !/^[a-z]+$/.test(type)) throw new Error("FASOLYA_TYPE is not a business type name");
+  if (!slug !== !type) throw new Error("FASOLYA_SLUG and FASOLYA_TYPE go together (a PC set up by hand), or neither (paired)");
+  if (!slug && !env.FASOLYA_CLOUD_URL?.trim()) throw new Error("set FASOLYA_CLOUD_URL to pair this PC, or FASOLYA_SLUG and FASOLYA_TYPE to run it by hand");
+  if (!slug && !env.FASOLYA_ADMIN_DB_URL?.trim()) throw new Error("FASOLYA_ADMIN_DB_URL is needed to copy the business at pairing");
+  const dataDir = env.FASOLYA_DATA_DIR?.trim() || join(repoRoot, "shop-pc/server/.data");
   const port = Number(env.FASOLYA_PORT ?? 3400);
   if (env.FASOLYA_CLOUD_URL?.trim() && !env.FASOLYA_CLOUD_KEY?.trim()) throw new Error("FASOLYA_CLOUD_KEY is not set (see shop-pc/server/README.md)");
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("FASOLYA_PORT is not a port number");
@@ -49,10 +56,11 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     adminDbUrl: env.FASOLYA_ADMIN_DB_URL?.trim() ?? "",
     port, slug, type,
     appDir: env.FASOLYA_APP_DIR?.trim() || join(repoRoot, "apps/staff/out"),
-    keyFile: env.FASOLYA_KEY_FILE?.trim() || join(repoRoot, "shop-pc/server/.data/local-key"),
+    dataDir,
+    keyFile: env.FASOLYA_KEY_FILE?.trim() || join(dataDir, "local-key"),
     migrationsDir: env.FASOLYA_MIGRATIONS_DIR?.trim() || join(repoRoot, "sql/migrations"),
     cloudUrl: env.FASOLYA_CLOUD_URL?.trim() ?? "",
     cloudKey: env.FASOLYA_CLOUD_KEY?.trim() ?? "",
-    cloudTokenFile: env.FASOLYA_CLOUD_TOKEN_FILE?.trim() || join(repoRoot, "shop-pc/server/.data/cloud-token"),
+    cloudTokenFile: env.FASOLYA_CLOUD_TOKEN_FILE?.trim() || join(dataDir, "cloud-token"),
   };
 }

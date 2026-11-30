@@ -23,7 +23,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   (a warning, the email re-sign-in it needs: OWNER REAUTH RULE, and typing a word to confirm). The studio's closing window
   asks for an email password, but owners have none (EMAIL CODE LOGIN RULE), so the word and the fresh email sign-in stay.
 
-- **Business:** two small cards, each changed in its window (ADD AND CHANGE IN A WINDOW), then **Close the business**
+- **Business:** three small cards, each changed in its window (ADD AND CHANGE IN A WINDOW), then **Close the business**
   set apart in red ("Everything is kept; no one can sell any more"; moved here from under the currencies):
   - Where the business is (BUSINESS DIRECTORY RULE): city, street, building, directions, map point set or not; until it is
     set, the card says customers searching near the business cannot find it. The window: the city searched by name in any
@@ -32,6 +32,17 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     owner only, on the cloud; a point more than 50 km from the city is refused (LOCATION_TOO_FAR).
   - Your POS login: the owner's own username and password for the shop's tablets (set_owner_pos_login), needed before the
     shop computer (LOCAL LOGIN RULE); a first login needs a password; the STAFF PASSWORD RULE is shown and checked first.
+  - **Shop PC** (SERVER APPROVAL RULE; `db.shopPc`, `get_local_server_status`): the business's PC and since when, the PC
+    waiting ("Ali asked 30 Nov, 09:10", or "You asked"), and what the business works on (the cloud, the shop PC, or
+    switching). **Reject** answers at once (reject_local_server: it switches nothing off). **Approve** opens its window: whose
+    PC becomes the server, a red warning when an older PC is switched off for good (what it has not sent is lost), and the
+    fresh email sign-in it needs (approve_local_server, exactly the PC shown: SERVER_NOT_PENDING when another asked since).
+    Both stay open on a hybrid business's cloud address, which is otherwise view only: a dead PC is replaced from there.
+    Once a PC is approved and the business is in cloud mode, **Switch to the shop PC** opens its window: the cloud stops taking
+    orders while the PC copies the business, then staff work on the PC's address (request_mode_switch); off until the owner's
+    POS login is set. Example: Ali sets up the new mini-PC at 09:10; Riva, at home, sees "Ali asked 09:10", approves, then
+    switches; ten minutes later the restaurant works on the PC even with the internet down. On the shop PC's own address the
+    card says to do this on the cloud address (CLOUD_ONLY).
 - **Notes:** the saved order notes ("No onion") as chips, each with ✕ to remove it at once (remove_shortcut_order);
   **+ Note** opens its window (add_shortcut_order, 1–100 characters; a note already saved is kept once). Both need
   `manage_menu`. On the Bill, a dish's note window shows them as chips: a tap adds the note to the dish.
@@ -44,5 +55,5 @@ Measured with no page scroll at 390×844, 820×1180 and 1180×820, on each of th
 ## Answers
 INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, REAUTH_NEEDED, LOGIN_AGAIN, and the
 page's own RATE_REQUIRED, CODE_REQUIRED, CONFIRM_REQUIRED; for Business and Notes LOCATION_TOO_FAR, BUSINESS_CLOSED,
-WEAK_PASSWORD, USERNAME_TAKEN and the page's own CITY_REQUIRED, STREET_REQUIRED, NAME_REQUIRED, PASSWORD_REQUIRED,
+WEAK_PASSWORD, USERNAME_TAKEN, SERVER_NOT_PENDING, CLOUD_ONLY and the page's own CITY_REQUIRED, STREET_REQUIRED, NAME_REQUIRED, PASSWORD_REQUIRED,
 NOTE_REQUIRED, GPS_DENIED, GPS_FAILED; plus the shared ones; anything else UNKNOWN.

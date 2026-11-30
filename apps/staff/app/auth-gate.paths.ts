@@ -1,10 +1,13 @@
 // apps/staff/app/auth-gate.paths.ts — the only pages a device that is not signed in may see, and which addresses are not
 // a Fasolya app at all (auth-gate.tsx). Its own file so it can be tested without the browser.
 
-// the login, and the page an address that is not a Fasolya app is sent to (it has nobody to log in)
-const OPEN = ["/login", "/unknown-address"];
+// the login, the page an address that is not a Fasolya app is sent to (it has nobody to log in), and a shop PC's setup
+// page (nobody can log in on a PC before it is paired and has copied its business: CLAUDE.md section 2, Installation and
+// pairing; the page asks with a staff member's own login, which the cloud checks)
+const OPEN = ["/login", "/unknown-address", "/setup"];
 
-/** True for the login and the unknown-address page only; every other address (previews, a mistyped address) needs a login. */
+/** True for the login, the unknown-address and the setup page only; every other address (previews, a mistyped address)
+ *  needs a login. */
 export const isOpenPage = (path: string) => OPEN.some((p) => path === p || path.startsWith(`${p}/`));
 
 /** The page an unknown address is sent to (app/unknown-address/). */

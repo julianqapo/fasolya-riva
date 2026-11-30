@@ -6,8 +6,9 @@
 // windows (add or edit a currency, remove one, its rate, close the business). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, LocateFixed, MapPin, MessageSquareText, Plus, Trash2,
-  TriangleAlert, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, LocateFixed, MapPin, MessageSquareText, Plus,
+  Server, Trash2, TriangleAlert, X } from "lucide-react";
+import { businessZone } from "@fasolya/services/zone";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import type { City } from "@fasolya/services/settings";
 import { Button } from "@fasolya/ui/components/Button";
@@ -20,7 +21,7 @@ import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
 import type { SettingsCurrency } from "@fasolya/services/settings";
 import { errorKey, type Part, type SettingsState } from "./settings.logic.ts";
 import styles from "./settings.module.css";
@@ -271,9 +272,43 @@ export function BusinessPart({ t, language, s, touch }: P) {
         <Card icon={KeyRound} title={t("pos.title")} lines={[[t("pos.username"), s.biz.posUsername ?? t("pos.none")], [t("pos.password"), t(s.biz.posUsername ? "set" : "not_set")]]}>
           <Button touch={touch} data-help="pos-change" onClick={(e) => s.openBiz("pos", e.currentTarget.getBoundingClientRect())}>{t(s.biz.posUsername ? "change" : "set_it")}</Button>
         </Card>
+        <ShopPcCard t={t} language={language} s={s} touch={touch} />
       </div>
       <DangerZone t={t} s={s} touch={touch} />
     </div>
+  );
+}
+
+/** When it happened, short: "30 Nov, 09:10" in the business's time zone. */
+const when = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** The Shop PC (SERVER APPROVAL RULE): the business's PC and since when, the PC waiting for the owner (who asked and when)
+ *  with Reject and Approve, and the mode with "Switch to the shop PC" once a PC is approved. Approving and rejecting stay
+ *  open on a hybrid business's cloud address (a dead PC is replaced from there); every change is in a window or at once. */
+function ShopPcCard({ t, language, s, touch }: P) {
+  const pc = s.pc;
+  if (!pc) {
+    return (
+      <section className={styles.card}>
+        <h2 className={styles.cardTitle}><Icon icon={Server} size={14} />{t("shoppc.title")}</h2>
+        {s.pcError ? <p className={styles.hint} role="alert">{t(s.pcError)}</p> : <Skeleton height={60} radius={8} />}
+      </section>
+    );
+  }
+  const mode = pc.switchRequestedTo === "hybrid" ? t("shoppc.mode_switching") : t(pc.syncType === "hybrid" ? "shoppc.mode_hybrid" : "shoppc.mode_cloud");
+  const lines: [string, string][] = [[t("shoppc.server"), pc.hasServer && pc.approvedAt ? t("shoppc.since", { date: when(pc.approvedAt, language) }) : t("shoppc.none")],
+    [t("shoppc.mode"), mode]];
+  if (pc.pending) lines.splice(1, 0, [t("shoppc.waiting"), pc.pending.requestedBy
+    ? t("shoppc.asked", { name: pc.pending.requestedBy, date: when(pc.pending.requestedAt, language) }) : t("shoppc.asked_owner", { date: when(pc.pending.requestedAt, language) })]);
+  const canSwitch = pc.hasServer && !pc.pending && pc.syncType === "cloud" && pc.switchRequestedTo === null;
+  return (
+    <Card icon={Server} title={t("shoppc.title")} lines={lines}>
+      {pc.pending && <Button touch={touch} viewOnlyOk loading={s.busy} data-help="pc-reject" onClick={() => void s.rejectPc()}>{t("shoppc.reject")}</Button>}
+      {pc.pending && <Button variant="primary" touch={touch} viewOnlyOk data-help="pc-approve"
+        onClick={(e) => s.openBiz("approve_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.approve")}</Button>}
+      {canSwitch && <Button variant="primary" touch={touch} data-help="pc-switch"
+        onClick={(e) => s.openBiz("switch_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.switch")}</Button>}
+    </Card>
   );
 }
 
@@ -357,6 +392,30 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         <div className={styles.form}>
           <Input label={t("notes.note")} touch={touch} maxLength={100} value={s.noteText} onChange={(e) => s.setNoteText(e.target.value)} />
           <p className={styles.hint}>{t("notes.limit")}</p>
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+      <Modal open={w?.kind === "approve_pc"} onClose={s.close} title={t("shoppc.approve_title")} icon={Server} tone={s.pc?.hasServer ? "danger" : undefined}
+        context={t("shoppc.title")} closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pc-approve-confirm" onClick={() => void s.approvePc()}>
+          {t("shoppc.approve")}</Button>}>
+        <div className={styles.form}>
+          <p className={styles.hint}>{s.pc?.pending?.requestedBy ? t("shoppc.approve_what", { name: s.pc.pending.requestedBy }) : t("shoppc.approve_mine")}</p>
+          {s.pc?.hasServer && <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.approve_old")}</p>}
+          <p className={styles.hint}>{t("close.reauth")}</p>
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+
+      <Modal open={w?.kind === "switch_pc"} onClose={s.close} title={t("shoppc.switch")} icon={Server} context={t("shoppc.title")} closeLabel={t("close")}
+        origin={s.origin}
+        footer={<Button variant="primary" touch={touch} loading={s.busy} disabled={!s.pc?.ownerPosLogin} data-help="pc-switch-confirm"
+          onClick={() => void s.switchPc()}>{t("shoppc.switch")}</Button>}>
+        <div className={styles.form}>
+          <p className={styles.hint}>{t("shoppc.switch_what")}</p>
+          <p className={styles.hint}>{t("shoppc.switch_after")}</p>
+          {!s.pc?.ownerPosLogin && <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.need_pos")}</p>}
+          <p className={styles.hint}>{t("close.reauth")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

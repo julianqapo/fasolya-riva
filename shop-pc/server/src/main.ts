@@ -1,19 +1,24 @@
 // shop-pc/server/src/main.ts — starts the shop PC's server program: runs the missing migrations (when the owner's database
 // login is given), reads the catalog, loads the local key, listens for the database's changes and serves. Part of: the
 // local server (CLAUDE.md section 2).
-// shortcut: plain http on this computer while developing; the Let's Encrypt certificate for <slug>.local.fasolya.com and
-// the emergency page come with pairing (Local address and HTTPS).
+// A new PC starts unpaired and shows its setup page; pairing, the first copy of the business and the sync worker follow
+// (lifecycle.ts).
+// shortcut: plain http; the Let's Encrypt certificate for <slug>.local.fasolya.com and the emergency page come next
+// (README, Not built yet).
 import { createServer } from "node:http";
+import { join } from "node:path";
 import { readConfig } from "./config.ts";
 import { openDatabase } from "./db.ts";
 import { loadLocalKey } from "./key.ts";
 import { migrate } from "./migrate.ts";
 import { readCatalog } from "./schema.ts";
-import { createHandler } from "./server.ts";
+import { createHandler, type Identity } from "./server.ts";
 import { ALLOWED_FUNCTIONS } from "./allowlist.ts";
 import { createLive, listen } from "./live.ts";
 import { createCloud } from "./cloud.ts";
 import { createOrders, keepOrdersLive } from "./orders.ts";
+import { createPairing } from "./pairing.ts";
+import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 
 const config = readConfig();
 if (config.adminDbUrl) {
@@ -26,23 +31,40 @@ const missing = ALLOWED_FUNCTIONS.filter((f) => !catalog.functions.has(f));
 if (missing.length) throw new Error(`the database lacks allow-listed functions: ${missing.join(", ")}`);
 const key = loadLocalKey(config.keyFile);
 
-// live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts)
+// live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts); the same wake-up tells
+// the sync worker a change was queued
+let lifecycle: Lifecycle | null = null;
 const live = createLive({ key });
-const listener = listen(config.dbUrl, live);
+const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 
-// app orders in hybrid (orders.ts): read and answered on the cloud with this PC's device token, kept live on the screens,
-// and checked against the bills after each reconnection and every 5 minutes (APPROVAL CHECK)
+// the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts)
 const cloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: config.cloudTokenFile }) : null;
+const syncCloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: join(config.dataDir, "sync-token") }) : null;
 const orders = cloud ? createOrders({ db, cloud }) : undefined;
-const stopOrders = cloud && orders ? keepOrdersLive(cloud, orders, live.deliver) : null;
-if (!cloud) console.log("not connected to the cloud (FASOLYA_CLOUD_URL): app orders are not served");
+let stopOrders: (() => void) | null = null;
 
-const server = createServer(createHandler({ db, catalog, key, slug: config.slug, type: config.type, appDir: config.appDir, orders }));
+// pairing, the first copy and the sync worker, one after the other (lifecycle.ts); a PC set up by hand skips them
+const pairing = config.slug ? null : createPairing({ dataDir: config.dataDir, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey });
+if (pairing && cloud && syncCloud) {
+  lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, pairing, cloud, syncCloud,
+    onReady: () => { if (!stopOrders && orders) stopOrders = keepOrdersLive(cloud, orders, live.deliver); } });
+  console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
+} else if (cloud && orders) {
+  stopOrders = keepOrdersLive(cloud, orders, live.deliver);
+}
+const identity = (): Identity => {
+  if (!pairing) return { slug: config.slug, type: config.type, ready: true };
+  const s = pairing.state();
+  return { slug: s.paired ? s.slug : null, type: s.type, ready: pairing.stage() === "ready" };
+};
+
+const server = createServer(createHandler({ db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined }));
 server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
-server.listen(config.port, () => console.log(`shop PC server for ${config.slug} on port ${config.port}`));
+server.listen(config.port, () => console.log(`shop PC server on port ${config.port}`));
 const stop = () => {
   stopOrders?.();
   live.close();
+  void lifecycle?.stop();
   server.close(() => void Promise.all([listener.close(), db.close()]).then(() => process.exit(0)));
 };
 process.on("SIGINT", stop);

@@ -1,0 +1,59 @@
+/* apps/staff/app/setup/setup.module.css — the shop PC's setup page, laid out as the login: one centred column, Fasolya's mark
+   above one card, the appearance bar under it. Tokens only, logical properties only. FITS THE SCREEN: the column is at most
+   the screen's height and every size follows it (dvh); the card scrolls inside itself as a last resort. */
+.center { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center;
+  padding: clamp(12px, 3dvh, 40px) 20px; overflow: hidden; }
+.column { width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: clamp(8px, 1.8dvh, 26px); }
+.column > * { flex: none; }
+.column > .card { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.desktopColumn { max-width: 400px; }
+.tabletColumn { max-width: 520px; }
+.phoneColumn { max-width: 420px; }
+.phone { padding-top: max(clamp(10px, 2.5dvh, 28px), env(safe-area-inset-top)); padding-bottom: max(clamp(10px, 2dvh, 24px), env(safe-area-inset-bottom)); }
+.card { display: grid; gap: clamp(8px, 1.6dvh, 18px); padding: clamp(14px, 2.8dvh, 28px) clamp(16px, 2.8dvh, 28px);
+  border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-2); }
+
+.brand { display: grid; justify-items: center; gap: clamp(4px, 1.2dvh, 10px); text-align: center; }
+.mark { width: clamp(44px, 9dvh, 76px); height: clamp(44px, 9dvh, 76px); border-radius: clamp(14px, 2.6dvh, 22px); display: block;
+  overflow: hidden; box-shadow: var(--elev-2); }
+.brandTitle { margin: 0; font-size: clamp(19px, 3.3dvh, 28px); }
+.brandLine { margin: 0; color: var(--text-secondary); max-width: 32ch; }
+
+/* the card's header is this page's top bar: the title at the reading start, the "?" at its end */
+.header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: clamp(8px, 1.4dvh, 12px);
+  border-bottom: 1px solid var(--border-hairline); }
+.title { margin: 0; font-size: 17px; font-weight: 700; }
+
+.stage { display: grid; gap: clamp(10px, 1.8dvh, 16px); }
+.lines { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.stageIcon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; box-shadow: var(--elev-1); margin-bottom: 4px; }
+.ok { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
+.wait { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
+.danger { background: var(--danger-tint); color: var(--danger-text); }
+.stageTitle { font-size: 17px; }
+.line { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; max-width: 36ch; }
+.hint { margin: 0; color: var(--text-secondary); font-size: 14px; text-align: center; }
+
+.form { display: grid; gap: clamp(8px, 1.6dvh, 14px); }
+.passwordRow { display: flex; gap: 8px; align-items: stretch; }
+.password { flex: 1; }
+.show { flex: none; width: 52px; border-radius: 12px; border: 1px solid var(--border-input); background: var(--bg-canvas);
+  color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; box-shadow: var(--elev-1);
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .show:hover { transform: translateY(-1px); box-shadow: var(--elev-2); } }
+.show:active { transform: scale(0.95); }
+.show:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* a lone button under a centred form is centred (STRICT SCREEN RULES 17) */
+.submit { justify-self: center; }
+.error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
+
+/* the copy's progress: a hairline track and a bar that grows from the reading start (transform only) */
+.bar { height: 8px; border-radius: 999px; background: var(--bg-canvas); border: 1px solid var(--border-hairline); overflow: hidden; }
+.barFill { display: block; height: 100%; background: var(--accent-primary); transform-origin: 0 50%; transform: scaleX(0); }
+:global([dir="rtl"]) .barFill { transform-origin: 100% 50%; }
+.count { margin: 0; text-align: center; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+/* short screens: the line under Fasolya steps aside first (with an error shown, the form needs the height up to 860px) */
+@media (max-height: 860px) { .brandLine { display: none; } }
+@media (max-height: 560px) { .brand { grid-auto-flow: column; align-items: center; justify-content: center; gap: 10px; }
+  .mark { width: 40px; height: 40px; border-radius: 12px; } }

@@ -10,6 +10,7 @@ import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import { passwordProblem } from "@fasolya/services/staff";
 import type { BusinessSettings, City, CurrencyPage, CurrencySort, RateDirection, SettingsCurrency } from "@fasolya/services/settings";
+import type { ShopPcStatus } from "@fasolya/services/shop-pc";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
 
@@ -18,11 +19,13 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
 const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "LOCATION_TOO_FAR", "BUSINESS_CLOSED", "WEAK_PASSWORD", "USERNAME_TAKEN", "CITY_REQUIRED",
   "STREET_REQUIRED", "NAME_REQUIRED", "PASSWORD_REQUIRED", "NOTE_REQUIRED", "GPS_DENIED", "GPS_FAILED", "CURRENCY_LOCKED", "BASE_CURRENCY_DELETE", "CURRENCY_IN_USE", "REAUTH_NEEDED", "LOGIN_AGAIN",
-  "RATE_REQUIRED", "CODE_REQUIRED", "CONFIRM_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
+  "RATE_REQUIRED", "CODE_REQUIRED", "CONFIRM_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE",
+  "SERVER_NOT_PENDING", "CLOUD_ONLY"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
-  | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" } | { kind: "note" };
+  | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" } | { kind: "note" }
+  | { kind: "approve_pc" } | { kind: "switch_pc" };
 /** The three parts of Settings, a switch in the top bar (as designed in parked/apple-design/studio.html). */
 export type Part = "currencies" | "business" | "notes";
 
@@ -52,6 +55,9 @@ export function useSettings(t: T) {
   const [pos, setPos] = useState({ username: "", password: "" });
   const [noteText, setNoteText] = useState("");
   const [removing, setRemoving] = useState<number | null>(null);
+  // the Shop PC card (SERVER APPROVAL RULE): its own load, so a refusal on the shop PC's address (CLOUD_ONLY) leaves the rest
+  const [pc, setPc] = useState<ShopPcStatus | null>(null);
+  const [pcError, setPcError] = useState<string | null>(null);
 
   const ask = useCallback((offset: number) => withTimeout(db.settings.page({ sort: sort.by as CurrencySort, descending: sort.descending, offset })),
     [db, sort]);
@@ -93,10 +99,15 @@ export function useSettings(t: T) {
   const close = useCallback(() => setWin(null), []);
 
   // ── the Business and Notes parts ──
+  const loadPc = useCallback(async () => {
+    setPcError(null);
+    try { setPc(await withTimeout(db.shopPc.status())); } catch (e) { setPc(null); setPcError(errorKey(errorCode(e))); }
+  }, [db]);
   const loadBiz = useCallback(async () => {
     setBizError(null);
+    void loadPc();
     try { setBiz(await withTimeout(db.settings.business())); } catch (e) { setBizError(errorKey(errorCode(e))); }
-  }, [db]);
+  }, [db, loadPc]);
   useEffect(() => { if (part !== "currencies" && !biz) void loadBiz(); }, [part, biz, loadBiz]);
   // the cities matching what is typed (a pause first, so each letter is not a request)
   useEffect(() => {
@@ -104,7 +115,7 @@ export function useSettings(t: T) {
     const id = setTimeout(() => { void withTimeout(db.settings.cities(loc.search)).then(setCities, () => setCities([])); }, 250);
     return () => clearTimeout(id);
   }, [db, win?.kind, loc.search, loc.city]);
-  const openBiz = useCallback((kind: "location" | "pos" | "note", from: DOMRect | null) => {
+  const openBiz = useCallback((kind: "location" | "pos" | "note" | "approve_pc" | "switch_pc", from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin({ kind });
     const l = biz?.location;
     if (kind === "location") { setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
@@ -153,6 +164,25 @@ export function useSettings(t: T) {
     catch (e) { toast(t(errorKey(errorCode(e)))); }
     finally { await loadBiz(); setRemoving(null); }
   }, [removing, db, toast, t, loadBiz]);
+  // the Shop PC: approve exactly the PC shown (another may have asked since: SERVER_NOT_PENDING, and the card is read again),
+  // say no to it, or switch the business to the approved one
+  const approvePc = useCallback(async () => {
+    const id = pc?.pending?.id;
+    if (!id) return;
+    await runBiz(() => db.shopPc.approve(id), t("toast.pc_approved"));
+    void loadPc();
+  }, [pc, runBiz, db, t, loadPc]);
+  const rejectPc = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await withTimeout(db.shopPc.reject()); toast(t("toast.pc_rejected")); }
+    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    finally { setBusy(false); void loadPc(); }
+  }, [busy, db, toast, t, loadPc]);
+  const switchPc = useCallback(async () => {
+    await runBiz(() => db.shopPc.switchToShopPc(), t("toast.pc_switch"));
+    void loadPc();
+  }, [runBiz, db, t, loadPc]);
   const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); setWin(null); await load(true); }
@@ -200,6 +230,7 @@ export function useSettings(t: T) {
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
     pos, setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos,
     noteText, setNoteText: (v: string) => { setNoteText(v); setProblem(null); }, saveNote, removeNote, removing,
+    pc, pcError, approvePc, rejectPc, switchPc,
   };
 }
 export type SettingsState = ReturnType<typeof useSettings>;

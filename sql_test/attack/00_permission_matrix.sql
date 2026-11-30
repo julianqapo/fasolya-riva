@@ -44,7 +44,7 @@ INSERT INTO gate (fn, g) VALUES
   ('confirm_email_change','email_proof'),   -- any login; only one proven for the request's new email gets past NOT_FOUND
   ('set_my_theme','any_staff'), ('read_costs','any_staff'), ('list_stock','any_staff'), ('list_menu_products','any_staff'), ('list_customers','take_payment'), ('list_suppliers','any_staff'), ('list_expenses','expenses'), ('list_logs','any_staff'), ('list_month_ends','view_reports'), ('list_currencies','any_staff'), ('list_printers','any_staff'), ('list_bookings','any_staff'), ('list_closed_bills','corrections'), ('list_app_orders','online_orders'),   -- or manage_customers or corrections (DEBT CUSTOMER READ RULE)
     -- TABLE READ RULE (0124)
-  ('request_local_server','any_staff'), ('reject_local_server','owner'),   -- SERVER APPROVAL RULE (0095)
+  ('request_local_server','any_staff'), ('reject_local_server','owner'), ('get_local_server_status','owner'),   -- SERVER APPROVAL RULE (0095)
   ('save_push_subscription','customer'), ('remove_push_subscription','customer'),   -- with p_app = 'customer' (args below)
   ('register_customer','customer'), ('update_my_profile','customer'), ('add_contact','customer'), ('remove_contact','customer'),
   ('add_location','customer'), ('remove_location','customer'), ('join_reservation','customer'), ('leave_table','customer'), ('ask_for_bill','customer'),
@@ -57,7 +57,7 @@ INSERT INTO gate (fn, g) VALUES
   ('register_business','signup'),
   ('apply_sync_batch','sync'),
   ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('list_deleted_customers','server'),
-  ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'),
+  ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'), ('download_rows','server'),
   ('fn_rls_staff_business','rls'), ('fn_rls_staff_business_with','rls'), ('fn_rls_server_business','rls'),
   ('fn_rls_customer_since','rls'), ('fn_rls_customer_order_current','rls');
 -- functions that check their inputs before the login: called with valid inputs

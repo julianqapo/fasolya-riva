@@ -176,8 +176,12 @@ WRITE-FLOW RULE:
          list of columns that leaves out password_hash (REVOKE SELECT ON staff, then GRANT
          SELECT (id, id_business, username, ...) ON staff), so no login can ever read a hash.
          Only functions read it: check_staff_password (the one login check, called by the
-         login servers' role fasolya_login, LOGIN TRY LIMIT RULE) and the functions that set or
-         change a password. No login server needs a database role that reads the hash itself,
+         login servers' role fasolya_login, LOGIN TRY LIMIT RULE), the functions that set or
+         change a password, and download_rows, which hands the business's ACTIVE shop PC its copy
+         of the staff rows, hashes included (0160). Why that one: the shop PC checks logins
+         itself without internet (LOCAL LOGIN RULE), so it must hold them; no person's login
+         gets them, only the PC the owner approved, and its sync pushes send them back up the
+         same way. No login server needs a database role that reads the hash itself,
          and neither does Supabase's login service: its role supabase_auth_admin only runs the
          token hook, which reads staff as its owner (0064). A guard test checks every app and
          Supabase role.
@@ -3577,6 +3581,11 @@ business and refuses every other one.
     at 09:10" on her phone and approves it. And if Ali connects his own laptop at home instead, it only waits: the
     restaurant's PC keeps working and Riva rejects it.
     (Replaced: only the owner could start pairing, logged in on the new PC itself.)
+  Built 2026-11-30 (0159): the owner sees the waiting PC, who asked and when, in Settings → Shop PC
+  (get_local_server_status) and approves exactly that one; the approved PC then asks the signing function for its device
+  and sync tokens with its link name and its own id (check_local_server, TOKEN SIGNING RULE b), every day, and a PC switched
+  off gets none (shop-pc/server/src/pairing.ts). Its own id is its credential: made once at install, sent once when it asks,
+  shown to nobody but the approving owner.
   Every approval leaves a record (0048): business_sync.server_approved_at, and in cloud mode a Log row with the old and
   the new server id (a hybrid business's Log on the cloud is read-only, SYNC LOCK GUARD). Mode-switch requests, going
   back to cloud and closing the business are recorded the same way. Why: pairing switches the shop's PC off; if someone
@@ -3653,6 +3662,8 @@ SYNC BATCH RULE (closed decision): the sync worker wakes up when a new row is qu
     2. if the failing row was not the first of the batch, immediately resends the rows before it as their own batch. They succeed, and the failing row becomes the oldest pending row, so the rows after it wait behind it (ORDER rule).
   Why: the batch is all or nothing, so one bad row (e.g. row 157 of 200) undoes all 200. Without the queue id, the worker cannot tell which row failed: all 200 would get the same error and the SYNC_STUCK_ROWS alert would point at row 1, which is fine, and rows 1–156 would never reach the cloud although nothing is wrong with them. One error handler for the whole batch is used instead of one per row because a per-row handler opens a sub-transaction for every row, which is slower.
   A failure at COMMIT (after every row was applied) cannot be blamed on one row and is still logged as SYNC_COMMIT_LOOP.
+  Built 2026-11-30 (shop-pc/server/src/sync.ts, 0161): the worker reads its batch with next_sync_batch, marks it done with
+  finish_sync_rows, and marks the failing row with fail_sync_row (the program's own role; no login may call them).
   ONE WORKER: the worker holds pg_try_advisory_lock(1, id_business::integer) (a session lock, two-number name, see LOCK NAMES) for as long as it runs. A second worker that cannot get the lock exits.
   Why a two-number name and not pg_try_advisory_lock(id_business): Postgres treats locks with the same name as one lock, and every staff write takes pg_advisory_xact_lock(id_business) (fn_block_on_lockdown). A worker holding that same name for as long as it runs would make every sale, payment and order wait until the worker stops, so the business would freeze. A two-number name never clashes with a one-number name. Only the worker holding the lock may reset 'in_progress' rows to 'pending'. This stops two workers from pushing the same rows and the slower one writing old copies over newer ones. apply_sync_batch() applies them one row at a time in that same order inside a single transaction (all or nothing). It never groups rows by table or removes repeated versions of the same row, because the exact order must be kept. The table and business checks (SYNC PUSH CHECK) are done once for the whole batch before any row is written. In the same check, the batch is rejected if the cloud's Business.sync_type for this business is not 'hybrid': after a switch to cloud, a late push from the old local server must never overwrite rows the cloud has written since. It is also rejected with SERVER_REPLACED when the batch's server id is not the cloud's business_sync.id_local_server (ONE ACTIVE SERVER RULE).
 

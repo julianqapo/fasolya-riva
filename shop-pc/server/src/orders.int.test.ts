@@ -67,7 +67,7 @@ before(async () => {
   await admin.connect();
   const catalog = await readCatalog(db.catalog, ALLOWED_FUNCTIONS);
   orders = createOrders({ db, cloud: fakeCloud });
-  server = createServer(createHandler({ db, catalog, key: KEY, slug: "riva", type: "restaurant", appDir: "/nonexistent", orders }));
+  server = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent", orders }));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   const ownerId = Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id);

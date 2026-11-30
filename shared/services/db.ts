@@ -15,6 +15,7 @@ import type { LogsDb } from "./logs.ts";
 import type { PrintersDb } from "./printers.ts";
 import type { BookingsDb } from "./bookings.ts";
 import type { CorrectionsDb } from "./corrections.ts";
+import type { ShopPcDb } from "./shop-pc.ts";
 import type { AuthService } from "./auth.ts";
 
 export type Db = {
@@ -32,6 +33,7 @@ export type Db = {
   printers: PrintersDb;
   bookings: BookingsDb;
   corrections: CorrectionsDb;
+  shopPc: ShopPcDb;
 };
 
 /** Everything an app's logic hooks may use (useServices): the database, the login, and push on this device. */

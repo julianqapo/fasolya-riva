@@ -3,9 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isOpenPage, isUnknownAddress } from "./auth-gate.paths.ts";
 
-test("only the login and the unknown-address page are open", () => {
-  for (const open of ["/login", "/login/", "/unknown-address", "/unknown-address/"]) assert.ok(isOpenPage(open), open);
-  for (const closed of ["/", "/online-orders/", "/design/", "/design/motion/", "/loginx/", "/no-such-page/"]) assert.ok(!isOpenPage(closed), closed);
+test("only the login, the unknown-address and the shop PC's setup page are open", () => {
+  for (const open of ["/login", "/login/", "/unknown-address", "/unknown-address/", "/setup", "/setup/"]) assert.ok(isOpenPage(open), open);
+  for (const closed of ["/", "/online-orders/", "/design/", "/design/motion/", "/loginx/", "/setupx/", "/settings/", "/no-such-page/"])
+    assert.ok(!isOpenPage(closed), closed);
 });
 
 // an address that is not a Fasolya app shows "Page not found" (owner, 2026-11-29); every real address keeps its app

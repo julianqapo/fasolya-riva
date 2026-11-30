@@ -126,3 +126,47 @@ SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'faso
 SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE'), true,
   'the shop PC program may');
 \endif
+
+-- SYNC WORKER (0161), local: the worker's batch in queue order, the RETRY RULE, and switching itself off
+\if :is_local
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
+INSERT INTO public.sync_queue (id, id_business, table_name, record_id, payload) VALUES
+  (9200001, 1, 'place', 1, '{"id": 1}'), (9200002, 1, 'place', 2, '{"id": 2}'), (9200003, 1, 'place', 3, '{"id": 3}'),
+  (9200004, 2, 'place', 4, '{"id": 4}');
+SELECT test.eq((SELECT jsonb_agg(x -> 'queue_id') FROM jsonb_array_elements(public.next_sync_batch(1, 2)) x), '[9200001, 9200002]'::jsonb,
+  'the oldest rows first, as many as asked, and only Riva''s');
+SELECT test.eq((SELECT count(*) FROM public.sync_queue WHERE id IN (9200001, 9200002) AND status = 'in_progress'), 2::bigint, 'they are being sent');
+-- the cloud refused the second one: it waits 10 seconds, the first goes back to waiting as it was
+SELECT test.eq(public.fail_sync_row(1, 9200002, 'SYNC_ROW_FAILED') > now() + interval '9 seconds', true, 'the failed row waits 10 seconds');
+SELECT test.eq((SELECT attempts || ' ' || status FROM public.sync_queue WHERE id = 9200002), '1 pending', 'counted, still waiting: no failed state');
+SELECT test.eq((SELECT attempts || ' ' || status FROM public.sync_queue WHERE id = 9200001), '0 pending', 'the row before it is untouched');
+-- the rows before it go out on their own; then the queue waits behind the failed row (ORDER: never skip ahead)
+SELECT test.eq((SELECT jsonb_agg(x -> 'queue_id') FROM jsonb_array_elements(public.next_sync_batch(1, 1)) x), '[9200001]'::jsonb, 'the row before it alone');
+SELECT test.eq(public.finish_sync_rows(1, ARRAY[9200001, 9200004]::bigint[]), 1, 'saved by the cloud; Adam''s row is not Riva''s to finish');
+SELECT test.eq(public.next_sync_batch(1, 200), '[]'::jsonb, 'the failed row is now the oldest and waits: nothing skips ahead');
+SELECT test.eq((SELECT status FROM public.sync_queue WHERE id = 9200003), 'pending'::public.sync_status, 'the row after it waits behind it');
+-- the backoff grows: 10 s, 30 s, 1 min, 2 min, then 5 min forever
+UPDATE public.sync_queue SET attempts = 7 WHERE id = 9200002;
+SELECT test.eq(public.fail_sync_row(1, 9200002, 'x') BETWEEN now() + interval '299 seconds' AND now() + interval '301 seconds', true, 'then every 5 minutes');
+SELECT test.expect_error($$SELECT public.fail_sync_row(1, 9200004, 'x')$$, 'NOT_FOUND');
+SELECT test.expect_error($$SELECT public.next_sync_batch(1, 201)$$, 'INVALID_VALUE');
+-- a row left in progress by a stopped worker is sent again by the next one
+UPDATE public.sync_queue SET next_attempt_at = now() - interval '1 second' WHERE id = 9200002;
+UPDATE public.sync_queue SET status = 'in_progress' WHERE id = 9200003;
+SELECT test.eq((SELECT jsonb_agg(x -> 'queue_id') FROM jsonb_array_elements(public.next_sync_batch(1, 200)) x), '[9200002, 9200003]'::jsonb,
+  'a stopped worker''s rows are sent again, in order');
+-- switched off: no write is taken any more (ONE ACTIVE SERVER RULE point 3)
+SELECT public.mark_server_replaced(1);
+SELECT test.eq((SELECT is_replaced FROM public.business_sync WHERE id_business = 1), true, 'the PC switched itself off');
+SELECT test.login(1, 1000);
+SET ROLE authenticated;
+SELECT test.expect_error($$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'SERVER_REPLACED');
+RESET ROLE;
+UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1;
+-- no login may call them: only the shop PC program's own role
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r,
+                 unnest(ARRAY['public.next_sync_batch(bigint,integer)', 'public.finish_sync_rows(bigint,bigint[])',
+                              'public.fail_sync_row(bigint,bigint,text)', 'public.mark_server_replaced(bigint)']) f
+                 WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'no login may run the sync worker''s functions');
+DELETE FROM public.sync_queue WHERE id BETWEEN 9200001 AND 9200004;
+\endif

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { allowedOrigin, claimsFor, clientAddress, readInput, signJwt } from "./login.ts";
+import { allowedOrigin, claimsFor, clientAddress, readInput, readServerInput, serverClaimsFor, signJwt } from "./login.ts";
 
 const h = (o: Record<string, string>) => ({ get: (n: string) => o[n.toLowerCase()] ?? null });
 
@@ -34,4 +34,16 @@ test("the signature is the HS256 Supabase checks", async () => {
 test("only the staff app's addresses may read the answer", () => {
   for (const ok of ["https://restaurant.fasolya.com", "https://riva.local.fasolya.com", "http://localhost:3100"]) assert.equal(allowedOrigin(ok), ok);
   for (const bad of ["https://fasolya.com.evil.example", "https://evilfasolya.com", "http://restaurant.fasolya.com", null]) assert.equal(allowedOrigin(bad), null);
+});
+
+test("a shop PC asks with its link name and its own id only; its logins last a day and are no person's", () => {
+  const id = "cccccccc-0000-4000-8000-000000000001";
+  assert.deepEqual(readServerInput({ kind: "server", slug: " Riva ", id_local_server: id }), { slug: "riva", idLocalServer: id });
+  for (const bad of [null, { slug: "riva", id_local_server: id }, { kind: "server", slug: "riva", id_local_server: "1" },
+    { kind: "server", slug: "", id_local_server: id }, { kind: "staff", slug: "riva", id_local_server: id }])
+    assert.equal(readServerInput(bad), null, JSON.stringify(bad));
+  const c = serverClaimsFor(37, id, "sync", 1000, "u");
+  assert.equal(c.exp - c.iat, 24 * 3600);
+  assert.deepEqual([c.id_business, c.login_kind, c.id_local_server, c.role], [37, "sync", id, "authenticated"]);
+  assert.ok(!("id_staff" in c) && !("email" in c), "no person: every staff or owner check refuses it");
 });

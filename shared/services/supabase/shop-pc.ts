@@ -1,0 +1,52 @@
+// shared/services/supabase/shop-pc.ts — the Shop PC service: on the cloud the owner's pairing functions (owner only, the
+// business from the login), on the shop PC its own setup calls (/setup/v1/, answered by the PC program itself, never by a
+// database). Failures come back as DbError codes like every service (ERROR LAYERS RULE).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SetupStatus, ShopPcDb, ShopPcStatus } from "../shop-pc.ts";
+import { DbError, withTimeout } from "../errors.ts";
+import { caller } from "./rpc.ts";
+
+type SetupAnswer = { stage: SetupStatus["stage"]; slug: string | null; asked_by: string | null; asked_at: string | null;
+  progress: { tablesDone: number; tables: number; rows: number } | null; problem: string | null };
+const setup = (a: SetupAnswer): SetupStatus => ({ stage: a.stage, slug: a.slug, askedBy: a.asked_by, askedAt: a.asked_at ? new Date(a.asked_at) : null,
+  progress: a.progress ? { tablesDone: a.progress.tablesDone, tables: a.progress.tables, rows: a.progress.rows } : null, problem: a.problem });
+
+export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone: (code: string) => void): ShopPcDb {
+  const { call } = caller(client, onLoginGone);
+  /** One of the shop PC's own setup calls; its refusals carry {code} like the database's. */
+  async function pc(path: string, body?: object): Promise<SetupStatus> {
+    let r: Response;
+    try {
+      // the setup calls exist only on the PC itself, so they go to the address the page was opened on (the installer opens
+      // it at http://localhost:<port>/setup/, before the PC has any name of its own)
+      const origin = typeof window !== "undefined" ? window.location.origin : base;
+      r = await withTimeout(fetch(`${origin}/setup/v1/${path}`, body ? { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify(body) } : {}), 15_000);
+    } catch (e) {
+      throw e instanceof DbError ? e : new DbError("OFFLINE");
+    }
+    const answer = await r.json().catch(() => ({})) as SetupAnswer & { code?: string; retry_after?: string | null };
+    if (!r.ok) {
+      const err = new DbError(answer.code ?? "UNKNOWN");
+      if (answer.retry_after) err.retryAt = new Date(answer.retry_after);
+      throw err;
+    }
+    return setup(answer);
+  }
+  return {
+    async status() {
+      const s = await call<{ sync_type: "cloud" | "hybrid"; switch_requested_to: "cloud" | "hybrid" | null; has_server: boolean; approved_at: string | null;
+        owner_pos_login: boolean; pending: { id: string; requested_by: string | null; requested_at: string } | null }>("get_local_server_status", {});
+      const out: ShopPcStatus = { syncType: s.sync_type, switchRequestedTo: s.switch_requested_to, hasServer: s.has_server,
+        approvedAt: s.approved_at ? new Date(s.approved_at) : null, ownerPosLogin: s.owner_pos_login,
+        pending: s.pending ? { id: s.pending.id, requestedBy: s.pending.requested_by, requestedAt: new Date(s.pending.requested_at) } : null };
+      return out;
+    },
+    async approve(id) { await call("approve_local_server", { p_id_local_server: id }); },
+    async reject() { await call("reject_local_server", {}); },
+    async switchToShopPc() { await call("request_mode_switch", { p_to: "hybrid" }); },
+    setupStatus: () => pc("status"),
+    ask: (slug, username, password) => pc("ask", { slug, username, password }),
+    startOver: () => pc("start-over", {}),
+  };
+}

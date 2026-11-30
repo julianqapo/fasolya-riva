@@ -28,7 +28,8 @@
     "./services": "./services.tsx",
     "./mock/*": "./mock/*.ts",
     "./customer": "./customer.ts",
-    "./customer-services": "./customer-services.tsx"
+    "./customer-services": "./customer-services.tsx",
+    "./shop-pc": "./shop-pc.ts"
   },
   "peerDependencies": {
     "react": "^19.3.0",

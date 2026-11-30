@@ -5,6 +5,9 @@ installer (`shop-pc/installer/`, not built yet) puts both into one file the owne
 
 ## What it does today (hybrid mode)
 
+(Built: 2026-11-29 reads, calls, logins and live updates; 2026-11-30 app orders, pairing, the first copy and the sync
+worker.)
+
 It answers the same paths a Supabase project answers, so the staff app's Supabase adapter works unchanged on the shop
 PC. Only the address changes (`apps/staff/services.container.ts`, `apps/staff/app/local-address.ts`).
 Why: one adapter for the cloud and the shop PC means a screen never behaves differently in the shop. Example: a new
@@ -19,10 +22,30 @@ filter on the Bills screen works on both at once, with no second adapter to forg
 | `GET /rest/v1/reservation_order_pending`, `GET /rest/v1/customer` | The two tables the staff app reads that exist only on the cloud (the waiting app orders, the customers' nicknames). Passed on to the cloud with this PC's device token, for this business only, with the cloud staff policies' own limits: no `online_orders` permission → no rows; a wish nobody gifted stays hidden; only the dish, the bill and its table may be joined. | `orders.ts`, `cloud.ts` |
 | `POST /rest/v1/rpc/approve_online_order_cloud` | Approving or rejecting an app order, as the tablet asks in cloud mode. The PC does the hybrid steps itself (sql/RULES.md, Approval order): it reads the order from the cloud, puts the ticked lines on a bill here with `approve_online_order`, then tells the cloud with `set_pending_order_status`. An order the customer cancelled at that same second comes off the bill again. With no internet at step 2 the bill keeps the lines; the APPROVAL CHECK tells the cloud later. A reject is refused once the order is on a bill. One answer per order at a time. | `orders.ts` |
 | (no path) | One Realtime subscription on the cloud for the waiting orders: each change reaches this business's screens as a live update. After each reconnection the screens read again and the APPROVAL CHECK runs, as it does every 5 minutes. | `orders.ts` (`keepOrdersLive`) |
-| any other path | The staff app's built files. The PWA manifest and icons come from the business type's folder. | `static.ts` |
+| `GET /setup/v1/status`, `POST /setup/v1/ask`, `POST /setup/v1/start-over` | Pairing, for the staff app's setup page (`apps/staff/app/setup/`): where this PC stands, a staff member asking for it with their own login (checked by the cloud's signing function, then `request_local_server` as that person; the password is never kept), and asking again after the owner said no. | `lifecycle.ts`, `pairing.ts` |
+| any other path | The staff app's built files. The PWA manifest and icons come from the business type's folder. Before the PC is ready, a page opens the setup page instead. | `static.ts` |
 
 On start it runs the missing migrations meant for this server (`migrate.ts`), reads the catalog, and refuses to start
 if an allow-listed function is missing.
+
+## From install to work (`lifecycle.ts`)
+
+1. **Its own id.** Made once and kept in its data folder (`pairing.json`). It is the PC's credential with the cloud: sent
+   once when it asks, shown to nobody but the owner who approves it.
+2. **A staff member asks** on the setup page. The PC only waits; the business's current PC keeps working (SERVER APPROVAL RULE).
+3. **The owner approves** it from anywhere: Settings → Business → Shop PC. From then on the cloud's signing function gives the
+   PC its device token (reads and answers on the cloud) and its sync token (sends its changes), each for 24 hours; the PC
+   asks again when fewer than 12 are left (`pairing.ts`, `check_local_server`). A PC switched off gets nothing more.
+4. **The owner switches to the shop PC** (Settings → Shop PC), or the business is already hybrid (a replaced PC). The PC
+   freezes the cloud, copies the whole business into its empty database in one transaction with the triggers off, moves every
+   id counter past the copied rows, records itself as the server, tells the cloud, and only then takes logins
+   (`download.ts`, `download_rows`, LOCAL START RULE). The old change history follows in the background. The copy runs as the
+   database's owner, the installer's login, the only one that may turn the triggers off; a failure undoes all of it and is
+   tried again.
+5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time, woken by
+   the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE); app orders as above.
+6. **Switched off** (SERVER_REPLACED from any cloud call): the PC marks itself replaced and takes no more writes (ONE ACTIVE
+   SERVER RULE).
 
 ## Safety, and why
 
@@ -69,18 +92,27 @@ npm run build:staff
 FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@127.0.0.1:54329/fasolya_dev' FASOLYA_SLUG=riva FASOLYA_TYPE=restaurant npm run start:shop-pc
 ```
 
-Open `http://riva.local.localhost:3400` and log in on the Staff tab as `riva` / `waiter` / `Waiter#2026`.
+Open `http://riva.local.localhost:3400` and log in on the Staff tab as `riva` / `waiter` / `Waiter#2026`. That PC is set up
+by hand (its business named in the settings), so it skips pairing and has no cloud.
+
+To pair a PC with the development cloud instead, start it with an empty database of its own (built by the migrations at
+start), the cloud's address and publishable key, and no business named; then open `/setup/` on it:
+
+```bash
+FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@127.0.0.1:54329/fasolya_shop' FASOLYA_ADMIN_DB_URL='postgres://postgres@127.0.0.1:54329/fasolya_shop' FASOLYA_CLOUD_URL='https://ujnhhywkyiucczmmgtto.supabase.co' FASOLYA_CLOUD_KEY='<the dev project publishable key>' FASOLYA_DATA_DIR=shop-pc/server/.data-shop npm run start:shop-pc
+```
 
 | Setting | What it is |
 |---|---|
 | `FASOLYA_DB_URL` | the server's own database login (required) |
-| `FASOLYA_SLUG`, `FASOLYA_TYPE` | the one business this PC serves and its type (required; set at pairing later) |
-| `FASOLYA_ADMIN_DB_URL` | the database owner's login; when set, missing migrations run at start |
+| `FASOLYA_SLUG`, `FASOLYA_TYPE` | a PC set up by hand: its one business and type (no pairing, no cloud). Empty on a real PC: pairing learns them |
+| `FASOLYA_ADMIN_DB_URL` | the database owner's login: missing migrations run at start, and pairing copies the business with it (required to pair) |
+| `FASOLYA_DATA_DIR` | the PC's own files: its id and pairing, its local key, its cloud logins; default `shop-pc/server/.data` (never in the repo) |
 | `FASOLYA_PORT` | default 3400 |
 | `FASOLYA_APP_DIR` | the staff app's built files; default `apps/staff/out` |
-| `FASOLYA_KEY_FILE` | the local key; default `shop-pc/server/.data/local-key` (made on first start, never in the repo) |
-| `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY` | the Supabase project's address and publishable key; empty: not connected to the cloud, and app orders answer CLOUD_NOT_PAIRED |
-| `FASOLYA_CLOUD_TOKEN_FILE` | this PC's device token; default `shop-pc/server/.data/cloud-token`. Pairing writes it (not built yet), so for now app orders work only against a pretend cloud in the tests |
+| `FASOLYA_KEY_FILE` | the local key; default `<data>/local-key` (made on first start) |
+| `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY` | the Supabase project's address and publishable key (required to pair); empty: not connected, app orders answer CLOUD_NOT_PAIRED |
+| `FASOLYA_CLOUD_TOKEN_FILE` | this PC's device token; default `<data>/cloud-token`, written by pairing (the sync token beside it, `sync-token`) |
 
 ## Tests
 
@@ -88,8 +120,12 @@ Open `http://riva.local.localhost:3400` and log in on the Staff tab as `riva` / 
 `server.int.test.ts` runs the whole server against `fasolya_dev`: logins, isolation between Riva and Adam, refusals, a
 retry, and a write that reaches `sync_queue`. `orders.int.test.ts` runs the app orders the same way, with a pretend
 cloud that keeps the waiting orders as the real one does: approve, reject, part of an order, a customer cancelling at the
-same second, the internet dropping between the two steps, the APPROVAL CHECK, the reads. Both run when `FASOLYA_DEV_DB_URL` and `FASOLYA_DEV_ADMIN_URL` (the
-database owner's login) are set, and are skipped otherwise.
+same second, the internet dropping between the two steps, the APPROVAL CHECK, the reads. `shoppc.int.test.ts` builds a
+brand-new PC database (`fasolya_shop_test`) and copies Riva into it from `fasolya_dev` playing the cloud: every row and
+nothing of Adam, the id counters, the waiter's own login offline; then the sync worker sends a new bill in order, a refused
+row waits while the rows before it go, and a switched-off PC takes no more writes. These run when `FASOLYA_DEV_DB_URL` and
+`FASOLYA_DEV_ADMIN_URL` (the database owner's login) are set, and are skipped otherwise. `pairing.test.ts` and
+`cloud.test.ts` use a pretend cloud on this computer and always run.
 
 ## Not built yet, in this order
 
@@ -100,10 +136,12 @@ database owner's login) are set, and are skipped otherwise.
      (pending-issues.md; the APPROVAL CHECK already finds it).
 
    Until then those answer CLOUD_ONLY. (Online orders: built 2026-11-30, above.)
+   - Product photos are not copied at pairing yet (LOCAL START RULE step 4).
 2. Printing.
-3. The sync worker and the SYNC BARRIER.
-4. Cloud mode, where the server passes everything on to the cloud.
-5. Pairing and the first download from the cloud (LOCAL START RULE).
-6. HTTPS for `<slug>.local.fasolya.com`.
-7. Emergency mode with the announced name (CLAUDE.md section 2, Local address and HTTPS).
-8. The installer.
+3. The rest of sync: the SYNC BARRIER (back to cloud), the stale-queue alert and the daily comparison (SYNC HEALTH RULE,
+   pending-issues.md), the error log's own path to the cloud, and the UNSENT CHANGES screen of a switched-off PC.
+4. Cloud mode, where the server passes everything on to the cloud (a PC paired with a cloud-mode business waits for the
+   owner's switch until then).
+5. HTTPS for `<slug>.local.fasolya.com`.
+6. Emergency mode with the announced name (CLAUDE.md section 2, Local address and HTTPS).
+7. The installer.

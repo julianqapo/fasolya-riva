@@ -26,7 +26,7 @@ before(async () => {
   admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
   const catalog = await readCatalog(db.catalog, [...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS]);
-  server = createServer(createHandler({ db, catalog, key: KEY, slug: "riva", type: "restaurant", appDir: "/nonexistent" }));
+  server = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent" }));
   live = createLive({ key: KEY });
   listener = listen(DB_URL!, live);
   server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));

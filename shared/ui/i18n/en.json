@@ -48,6 +48,7 @@
   "error.CLOUD_LOGIN_REFUSED": "The cloud no longer accepts this shop PC. The owner approves it again.",
   "error.CLOUD_UNREACHABLE": "The cloud can't be reached. App orders wait there until the internet is back.",
   "error.SERVER_REPLACED": "Another computer is now this business's server. Use that one.",
+  "error.SHOP_PC_NOT_READY": "This shop PC is not ready yet. Open its setup page to see what it waits for.",
   "error.TOO_MANY_ITEMS": "One order can have at most 1,000 different items. Send the rest as a second order.",
   "error.QUANTITY_DECIMALS": "A quantity can have at most 3 decimals. Check it and type it again.",
   "error.NUMBER_TOO_BIG": "This number is too big. Check it and type it again.",

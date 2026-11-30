@@ -38,6 +38,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('apply_sync_batch', 'p_rows:server', NULL),
   ('answer_debt', 'p_id_business:row p_id_debt_confirmation:row p_confirm:choice', NULL),
   ('approve_local_server', 'p_id_local_server:row', NULL),
+  ('get_local_server_status', '', NULL),
   ('reject_local_server', '', NULL),
   ('request_local_server', 'p_id_local_server:device', NULL),   -- the new PC's own id, made by the PC at install
   ('approve_online_order_cloud', 'p_order_group:row p_rejected:json', '{id,reason}'),
@@ -158,6 +159,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('set_product_price', 'p_id_product:row p_price:price_setting', NULL),
   ('set_staff_permission', 'p_id_staff:row p_id_access_list:row p_is_active:choice', NULL),
   ('switch_step', 'p_step:server', NULL),
+  ('download_rows', 'p_table:server p_offset:server', NULL),   -- the shop PC copies its business, table by table (0160)
   ('unblock_customer', 'p_id_customer_block:row', NULL),
   ('update_booking', 'p_id_booking:row p_id_place:row p_booked_for:choice p_people_count:count p_booker_name:text p_booker_phone:text p_departure_at:choice p_note:text', NULL),
   ('update_business_customer', 'p_id_business_customer:row p_name:text p_phone_number:text p_note:text p_is_active:choice p_is_deleted:choice', NULL),

@@ -14,6 +14,7 @@ Add one line per page, under its group, when it is built:
 
 Built:
 - [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password), the guard that closes every other page, log out
+- [Set up this shop PC](staff/setup/README.md) — on a new shop PC: a staff member asks for it, the owner approves it, the business is copied; then the login
 - [Page not found](staff/unknown-address/README.md) — an address on fasolya.com that is no Fasolya app: the address typed and a link to fasolya.com
 - [Bill](staff/(restaurant)/bill/README.md) — one bill: dishes tapped in the menu beside it and sent to the kitchen in one go, cancel an item, discount, payments with a number pad, closing (pay, debt, write-off)
 - [Dashboard](staff/(restaurant)/dashboard/README.md) — today at a glance as cards (sales, floor, kitchen, online orders, stock, latest changes), each opening its page (the restaurant's home)
@@ -22,7 +23,7 @@ Built:
 - [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live; follow approved ones to delivered or cancel them (dev database)
 - [Bookings](staff/(restaurant)/bookings/README.md) — a day's bookings as a sorted table beside the one picked; deposits, arrival, cancel (windows)
 - [Staff](staff/(shared)/staff/README.md) — the team beside the chosen person; Can log in and each permission a switch saved at once
-- [Settings](staff/(shared)/settings/README.md) — Currencies (a sorted table beside the one picked, rates), Business (where it is, the owner's POS login, closing it), Notes (saved order notes)
+- [Settings](staff/(shared)/settings/README.md) — Currencies (a sorted table beside the one picked, rates), Business (where it is, the owner's POS login, the shop PC: approve it, switch to it; closing it), Notes (saved order notes)
 - [Change history](staff/(shared)/logs/README.md) — who changed what and when, as a sorted table 50 at a time; by period and person; each change field by field
 - [Printers](staff/(shared)/printers/README.md) — which printer prints which section, as a sorted table beside the printer picked; the sections no printer prints
 - [Reports](staff/(shared)/reports/README.md) — four cards (sales of a period, cash, what you owe and are owed) over the month-end table (reads only)
@@ -102,6 +103,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Customer services](shared/services/customer.md) — the customer app's sign-in, account and places; reads direct, writes through the customer cloud API
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
 - [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase and pretend versions
+- [Shop PC](shared/services/shop-pc.md) — the owner's Shop PC card (approve, reject, switch) and the shop PC's setup page; Supabase and pretend versions
 - [Push](shared/services/push.md) — notifications on this device: on, off, following whoever signs in; Supabase and pretend versions
 
 ## Cloud functions (`cloud/functions/`)
@@ -111,7 +113,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 
 ## Shop PC (`shop-pc/`)
 
-- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and allow-listed function calls against the local database as the staff member's login, the POS login signed with the local key, live updates from LISTEN/NOTIFY, app orders in hybrid (read and answered on the cloud with the PC's device token, the bill here), migrations at start
+- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and allow-listed function calls against the local database as the staff member's login, the POS login signed with the local key, live updates from LISTEN/NOTIFY, app orders in hybrid (read and answered on the cloud with the PC's device token, the bill here), pairing, the first copy of the business, the sync worker, migrations at start
 
 ## Database
 

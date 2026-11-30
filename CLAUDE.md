@@ -385,9 +385,10 @@ owner row, and her sign-up fails.
   read-only: every button that changes data is disabled, and its help says changes are made on the
   business's local network. Why: the cloud copy of a hybrid business rejects writes (SYNC LOCK
   GUARD), and the data shown is a few seconds behind the local server.
-  Two exceptions stay enabled, because they exist only on the cloud: the "Pay" button
-  (SUBSCRIPTION RULE) and the owner's business location setting (sql/RULES.md: BUSINESS DIRECTORY
-  RULE), which search uses.
+  Three exceptions stay enabled, because they exist only on the cloud: the "Pay" button
+  (SUBSCRIPTION RULE), the owner's business location setting (sql/RULES.md: BUSINESS DIRECTORY
+  RULE), which search uses, and approving or rejecting a new shop PC (Settings → Shop PC, SERVER APPROVAL RULE). Why the
+  last: a hybrid business whose shop PC died is moved to its new PC from there.
 - **Which adapter (section 5):** the staff app's container picks it from the address it was opened
   from — `<organization_slug>.local.fasolya.com` (and the emergency page's addresses) → `LocalServerAdapter`, which
   is the Supabase adapter pointed at the shop PC, since the shop PC answers a Supabase project's paths
@@ -833,8 +834,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 4. Customer app.
 5. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast; the staff app's
    `LocalServerAdapter`. (Started 2026-11-29: table reads, allow-listed function calls, the POS login with the local
-   key, migrations at start, the adapter, live updates and app orders in hybrid are built; the other cloud parts in
-   hybrid are next: shop-pc/server/README.md.)
+   key, migrations at start, the adapter, live updates, app orders in hybrid, pairing, the first copy of the business and
+   the sync worker are built (steps 7 and 9's pairing with it; the installer is not); next: shop-pc/server/README.md.)
 6. Printer service with duplicate-print protection.
 7. Sync worker and SYNC BARRIER (hybrid).
 8. Cloud-mode Realtime relay.

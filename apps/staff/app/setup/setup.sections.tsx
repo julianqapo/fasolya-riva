@@ -1,0 +1,163 @@
+// apps/staff/app/setup/setup.sections.tsx — the setup page's parts, the same in every layout; each view arranges them:
+// Fasolya's mark, then one card with its header and the stage this PC is in (CLAUDE.md section 2, Installation and pairing):
+// the form a staff member asks with, waiting for the owner, approved, copying the business, ready, or switched off.
+// Each stage cross-fades into the next. Props in, callbacks out; no data access.
+import { m } from "motion/react";
+import { CircleCheck, Eye, EyeOff, Hourglass, Server, ServerOff, TriangleAlert, Download, ShieldCheck } from "lucide-react";
+import { AppLogo } from "@fasolya/ui/components/AppLogo";
+import { Button } from "@fasolya/ui/components/Button";
+import { HelpButton } from "@fasolya/ui/components/HelpButton";
+import { Icon } from "@fasolya/ui/components/Icon";
+import { Input } from "@fasolya/ui/components/Input";
+import { Reveal } from "@fasolya/ui/components/Reveal";
+import { Skeleton } from "@fasolya/ui/components/Skeleton";
+import { formatDateTime, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { businessZone } from "@fasolya/services/zone";
+import { setupHelp } from "./setup.help.ts";
+import { setupErrorKey, type SetupState } from "./setup.logic.ts";
+import styles from "./setup.module.css";
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
+type P = { t: T; language: Language; s: SetupState; touch: boolean };
+
+/** Fasolya and what this page is for. */
+export function Brand({ t }: { t: T }) {
+  return (
+    <div className={styles.brand}>
+      <span className={styles.mark}><AppLogo /></span>
+      <h1 className={styles.brandTitle}>{t("brand.title")}</h1>
+      <p className={styles.brandLine}>{t("brand.line")}</p>
+    </div>
+  );
+}
+
+/** The card's header (CLEAR HEADERS): its title and the help at its end. */
+export function SetupHeader({ t, rtl }: { t: T; rtl: boolean }) {
+  return (
+    <header className={styles.header}>
+      <h2 className={styles.title}>{t("title")}</h2>
+      <HelpButton help={setupHelp} t={t} rtl={rtl} />
+    </header>
+  );
+}
+
+/** The stage this PC is in; a new stage fades in (its key). */
+export function Stage({ t, language, s, touch }: P) {
+  const st = s.status;
+  if (!st) {
+    return s.loadError ? <Failed t={t} code={s.loadError} onRetry={s.retry} touch={touch} /> : <Skeleton height={120} radius={12} />;
+  }
+  return (
+    <m.div key={st.stage} className={styles.stage} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24 }}>
+      {st.stage === "unpaired" ? <AskForm t={t} s={s} touch={touch} />
+        : st.stage === "waiting" ? <Waiting t={t} language={language} s={s} />
+        : st.stage === "request_gone" ? <Gone t={t} s={s} touch={touch} />
+        : st.stage === "approved" ? <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line"), t("approved.next")]} />
+        : st.stage === "preparing" ? <Copying t={t} language={language} s={s} />
+        : st.stage === "ready" ? <Ready t={t} touch={touch} />
+        : st.stage === "replaced" ? <Lines icon={ServerOff} tone="danger" title={t("replaced.title")} lines={[t("replaced.line"), t("replaced.next")]} />
+        : <Lines icon={ServerOff} tone="danger" title={t("closed.title")} lines={[t("closed.line")]} />}
+      {/* what went wrong while it works on its own (no internet, a copy that must be tried again) */}
+      <Problem t={t} error={st.problem && st.stage !== "unpaired" ? setupErrorKey(st.problem) : null} />
+    </m.div>
+  );
+}
+
+/** A stage told in a few short lines under its icon and title (NO WALLS OF TEXT). */
+function Lines({ icon, tone, title, lines }: { icon: typeof Server; tone: "ok" | "wait" | "danger"; title: string; lines: string[] }) {
+  return (
+    <div className={styles.lines}>
+      <span className={`${styles.stageIcon} ${styles[tone]}`}><Icon icon={icon} /></span>
+      <b className={styles.stageTitle}>{title}</b>
+      {lines.map((l) => <p key={l} className={styles.line}>{l}</p>)}
+    </div>
+  );
+}
+
+/** A staff member asks for this PC with their own login: the business's link name, username and password. */
+function AskForm({ t, s, touch }: Omit<P, "language">) {
+  return (
+    <form className={styles.form} onSubmit={s.ask} noValidate>
+      <p className={styles.hint}>{t("ask.hint")}</p>
+      <Input label={t("slug")} autoComplete="organization" autoCapitalize="none" spellCheck={false} dir="ltr" touch={touch}
+        value={s.slug} onChange={(e) => s.setSlug(e.target.value)} />
+      <Input label={t("username")} autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" touch={touch}
+        value={s.username} onChange={(e) => s.setUsername(e.target.value)} />
+      <div className={styles.passwordRow}>
+        <Input className={styles.password} label={t("password")} type={s.showPassword ? "text" : "password"} autoComplete="current-password" dir="ltr"
+          touch={touch} value={s.password} onChange={(e) => s.setPassword(e.target.value)} />
+        <button type="button" className={styles.show} data-help="show-password" aria-pressed={s.showPassword}
+          aria-label={t(s.showPassword ? "hide_password" : "show_password")} onClick={s.toggleShow}>
+          <Icon icon={s.showPassword ? EyeOff : Eye} />
+        </button>
+      </div>
+      <Problem t={t} error={s.error} minutes={s.blockedMinutes} />
+      <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} data-help="setup-ask">{t("ask")}</Button>
+    </form>
+  );
+}
+
+/** Waiting for the owner: who asked and when, and where the owner answers. */
+function Waiting({ t, language, s }: Omit<P, "touch">) {
+  const st = s.status!;
+  const at = st.askedAt ? formatDateTime(st.askedAt, language, businessZone(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
+  return <Lines icon={Hourglass} tone="wait" title={t("waiting.title")} lines={[t("waiting.asked", { name: st.askedBy ?? "", time: at, slug: st.slug ?? "" }),
+    t("waiting.where")]} />;
+}
+
+/** The owner said no, or another PC asked after this one: this PC may ask again. */
+function Gone({ t, s, touch }: Omit<P, "language">) {
+  return (
+    <>
+      <Lines icon={TriangleAlert} tone="danger" title={t("gone.title")} lines={[t("gone.line")]} />
+      <Button variant="primary" touch={touch} className={styles.submit} loading={s.busy} data-help="setup-again" onClick={() => void s.startOver()}>{t("again")}</Button>
+      <Problem t={t} error={s.error} />
+    </>
+  );
+}
+
+/** Copying the business: the tables done of all, and the rows so far, with a bar that fills (transform only). */
+function Copying({ t, language, s }: Omit<P, "touch">) {
+  const p = s.status!.progress;
+  const share = p && p.tables ? Math.min(1, p.tablesDone / p.tables) : 0;
+  return (
+    <>
+      <Lines icon={Download} tone="wait" title={t("copying.title")} lines={[t("copying.line")]} />
+      <div className={styles.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
+        <m.span className={styles.barFill} initial={false} animate={{ scaleX: share }} transition={{ duration: 0.4 }} />
+      </div>
+      <p className={styles.count}>{p ? t("copying.count", { n: formatNumber(p.rows, language) }) : t("copying.start")}</p>
+    </>
+  );
+}
+
+/** Ready: staff log in on this PC. */
+function Ready({ t, touch }: { t: T; touch: boolean }) {
+  return (
+    <>
+      <Lines icon={CircleCheck} tone="ok" title={t("ready.title")} lines={[t("ready.line")]} />
+      <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
+        {t("open_app")}</Button>
+    </>
+  );
+}
+
+function Failed({ t, code, onRetry, touch }: { t: T; code: string; onRetry: () => void; touch: boolean }) {
+  return (
+    <div className={styles.lines} role="alert">
+      <span className={`${styles.stageIcon} ${styles.danger}`}><Icon icon={TriangleAlert} /></span>
+      <p className={styles.line}>{t(code)}</p>
+      <Button touch={touch} className={styles.submit} data-help="retry" onClick={onRetry}>{t("retry")}</Button>
+    </div>
+  );
+}
+
+/** The answer when something fails: it opens smoothly, and closes the same way. */
+function Problem({ t, error, minutes = 0 }: { t: T; error: string | null; minutes?: number }) {
+  const text = error === "error.LOGIN_BLOCKED" && minutes ? t("error.LOGIN_BLOCKED_FOR", { n: minutes }) : error ? t(error) : "";
+  return (
+    <Reveal show={!!error} gap={12}>
+      <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{text}</p>
+    </Reveal>
+  );
+}

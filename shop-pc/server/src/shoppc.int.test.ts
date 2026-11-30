@@ -1,0 +1,141 @@
+// shop-pc/server/src/shoppc.int.test.ts — a new shop PC from its first copy to sending its changes, against real databases:
+// the development database (fasolya_dev, scripts/dev-setup.sh: Riva and Adam) plays the cloud, and a brand-new database
+// built from the migrations (fasolya_shop_test, dropped and built again each run) is the new PC. Runs only when
+// FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL are set (this computer's development databases only).
+// It checks the LOCAL START RULE (every row of Riva and nothing of Adam, the id counters past them, the waiters' logins
+// working without the cloud) and the sync worker (SYNC BATCH RULE, FAILING ROW, RETRY RULE, ONE ACTIVE SERVER RULE).
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { migrate } from "./migrate.ts";
+import { openDatabase, type Database } from "./db.ts";
+import { downloadBusiness, downloadLog } from "./download.ts";
+import { startSync } from "./sync.ts";
+import { CloudError, type Cloud } from "./cloud.ts";
+
+const DEV_URL = process.env.FASOLYA_DEV_DB_URL, DEV_ADMIN = process.env.FASOLYA_DEV_ADMIN_URL;
+const skip = !DEV_URL || !DEV_ADMIN ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL (scripts/dev-setup.sh)" : false;
+const SHOP = "fasolya_shop_test";
+const swap = (url: string, db: string) => { const u = new URL(url); u.pathname = `/${db}`; return u.toString(); };
+let shopAdmin = "", shopUrl = "", source: pg.Client, shop: pg.Client, db: Database;
+const PC = randomUUID();
+
+/** The pretend cloud's copy: the dev database's rows of business 1, the way download_rows answers (0160). */
+async function sourceRows(table: string, offset: number) {
+  const pk = (await source.query(`SELECT string_agg(quote_ident(a.attname), ', ' ORDER BY k.ord) AS pk FROM pg_index i
+      CROSS JOIN LATERAL unnest(i.indkey) WITH ORDINALITY k(attnum, ord) JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+     WHERE i.indrelid = $1::regclass AND i.indisprimary`, [`public.${table}`])).rows[0].pk;
+  const where = table === "business" ? "id" : "id_business";
+  return (await source.query(`SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]') AS r FROM (SELECT * FROM public.${table} WHERE ${where} = 1 ORDER BY ${pk} OFFSET $1 LIMIT 1000) x`,
+    [offset])).rows[0].r as unknown[];
+}
+let syncedTables: string[] = [];
+const sent: { queue_id: number; table_name: string }[][] = [];
+const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[] };
+const fakeCloud: Cloud = {
+  businessId: () => 1,
+  read: async () => ({ status: 200, contentRange: null, body: "[]" }),
+  watch: () => () => undefined,
+  async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
+    if (cloudState.replaced) throw new CloudError("SERVER_REPLACED", 400);
+    if (name === "switch_step") { cloudState.steps.push(String(body.p_step)); return { sync_type: "hybrid" } as T; }
+    if (name === "download_rows") {
+      if (body.p_table === null) return { tables: ["business", "business_sync", ...syncedTables], log_max_id: 500 } as T;
+      return { rows: await sourceRows(String(body.p_table), Number(body.p_offset)) } as T;
+    }
+    if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position } as T;
+    if (name === "apply_sync_batch") {
+      const rows = body.p_rows as { queue_id: number; table_name: string }[];
+      if (cloudState.failOn !== null && rows.some((r) => r.queue_id === cloudState.failOn)) {
+        const e = new CloudError("SYNC_ROW_FAILED", 400, "a row the cloud refused"); e.id = cloudState.failOn; throw e;
+      }
+      sent.push(rows);
+      cloudState.position = Math.max(cloudState.position, ...rows.map((r) => r.queue_id));
+      return { applied: rows.length } as T;
+    }
+    throw new Error(`unexpected ${name}`);
+  },
+};
+
+before(async () => {
+  if (skip) return;
+  source = new pg.Client({ connectionString: DEV_ADMIN }); await source.connect();
+  syncedTables = (await source.query(`SELECT DISTINCT c.relname AS t FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+     WHERE t.tgfoid = 'public.fn_sync_enqueue'::regproc ORDER BY 1`)).rows.map((r) => r.t);
+  const admin = new pg.Client({ connectionString: DEV_ADMIN }); await admin.connect();
+  await admin.query(`DROP DATABASE IF EXISTS ${SHOP} WITH (FORCE)`);
+  await admin.query(`CREATE DATABASE ${SHOP}`);
+  await admin.query(`ALTER DATABASE ${SHOP} SET app.origin = 'local'`);
+  await admin.query(`ALTER DATABASE ${SHOP} SET timezone = 'UTC'`);
+  await admin.end();
+  shopAdmin = swap(DEV_ADMIN!, SHOP); shopUrl = swap(DEV_URL!, SHOP);
+  await migrate(shopAdmin, new URL("../../../sql/migrations/", import.meta.url).pathname);
+  shop = new pg.Client({ connectionString: shopAdmin }); await shop.connect();
+  db = openDatabase(shopUrl);
+});
+after(async () => { if (skip) return; await db.close(); await shop.end(); await source.end(); });
+
+const count = async (c: pg.Client, table: string) =>
+  Number((await c.query(`SELECT count(*) AS n FROM public.${table} WHERE ${table === "business" ? "id" : "id_business"} = 1`)).rows[0].n);
+
+test("the first copy: every row of Riva, nothing of Adam, the counters past them, and the waiter logs in without the cloud", { skip }, async () => {
+  const done = await downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: true });
+  assert.deepEqual(cloudState.steps, ["freeze_for_hybrid"], "the cloud was frozen first");
+  assert.ok(done.rows > 20);
+  for (const t of ["business", "business_sync", ...syncedTables.filter((x) => x !== "log")]) {
+    assert.equal(await count(shop, t), await count(source, t), `${t}: every row`);
+  }
+  assert.equal(Number((await shop.query("SELECT count(*) AS n FROM public.business WHERE id <> 1")).rows[0].n), 0, "nothing of Adam");
+  assert.equal(Number((await shop.query("SELECT count(*) AS n FROM public.sync_queue")).rows[0].n), 0, "nothing queued back to the cloud");
+  const s = (await shop.query("SELECT id_local_server::text AS id, is_log_download_done AS log FROM public.business_sync WHERE id_business = 1")).rows[0];
+  assert.deepEqual(s, { id: PC, log: false }, "this PC is the server; the Log comes next");
+  const bill = Number((await shop.query("SELECT max(id) AS m FROM public.reservation")).rows[0].m);
+  assert.ok(Number((await shop.query("SELECT last_value FROM public.reservation_id_seq")).rows[0].last_value) > bill, "a new bill gets a new id");
+  assert.ok(Number((await shop.query("SELECT last_value FROM public.log_id_seq")).rows[0].last_value) > 500, "a new Log row never takes an old one's id");
+  const login = await db.asLogin("fasolya_login", {}, async (q) =>
+    (await q("SELECT public.check_staff_password('riva', 'waiter', 'Waiter#2026', '10.0.0.9') AS r")).rows[0].r);
+  assert.equal(login.ok, true, "the waiter's own password works on the new PC, offline");
+  await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: false }),
+    /already holds a business/, "never over a business already here");
+  assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: 500 }) !== null, true, "then the old Log rows");
+  assert.equal(await count(shop, "log"), await count(source, "log"));
+  assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: 500 }), null, "once only");
+});
+
+test("the sync worker sends the PC's changes in order; a refused row waits, the rows before it go; switched off, it stops", { skip }, async () => {
+  const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
+  const open = () => db.asLogin("authenticated", claims, async (q) =>
+    (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r);
+  await open();
+  const queued = (await shop.query("SELECT id FROM public.sync_queue WHERE id_business = 1 ORDER BY id")).rows.map((r) => Number(r.id));
+  assert.ok(queued.length >= 2, "a new bill queued its rows");
+  let replaced = false;
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => { replaced = true; }, log: () => undefined, sleepMs: 200 });
+  const until = async (ok: () => Promise<boolean>) => { for (let i = 0; i < 100 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 50)); };
+  const pending = async () => Number((await shop.query("SELECT count(*) AS n FROM public.sync_queue WHERE status <> 'completed'")).rows[0].n);
+  await until(async () => (await pending()) === 0);
+  assert.equal(await pending(), 0, "all sent");
+  assert.deepEqual(sent.flat().map((r) => r.queue_id), queued, "in queue order, each once");
+  // the cloud refuses the second row of the next bill: the first goes alone, the second waits for its retry
+  sent.length = 0;
+  const before = Number((await shop.query("SELECT max(id) AS m FROM public.sync_queue")).rows[0].m);
+  await open();
+  const next = (await shop.query("SELECT id FROM public.sync_queue WHERE id > $1 ORDER BY id", [before])).rows.map((r) => Number(r.id));
+  cloudState.failOn = next[1];
+  sync.wake();
+  await until(async () => Number((await shop.query("SELECT attempts FROM public.sync_queue WHERE id = $1", [next[1]])).rows[0].attempts) > 0
+    && sent.flat().some((r) => r.queue_id === next[0]));
+  const failed = (await shop.query("SELECT status, attempts, next_attempt_at > now() AS later FROM public.sync_queue WHERE id = $1", [next[1]])).rows[0];
+  assert.deepEqual(failed, { status: "pending", attempts: 1, later: true }, "the refused row waits for its retry, counted");
+  assert.deepEqual(sent.flat().map((r) => r.queue_id), [next[0]], "the row before it went alone; nothing after it skipped ahead");
+  // a newer PC is approved: this one switches itself off and takes no more writes
+  cloudState.failOn = null; cloudState.replaced = true;
+  await shop.query("UPDATE public.sync_queue SET next_attempt_at = now() WHERE id = $1", [next[1]]);
+  sync.wake();
+  await until(async () => replaced);
+  assert.equal(replaced, true);
+  assert.equal((await shop.query("SELECT is_replaced AS r FROM public.business_sync WHERE id_business = 1")).rows[0].r, true);
+  await assert.rejects(open(), (e: { detail?: string }) => (e.detail ?? "").includes("SERVER_REPLACED"), "no write after it was switched off");
+  await sync.stop();
+});

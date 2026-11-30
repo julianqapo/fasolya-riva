@@ -1,0 +1,110 @@
+// shop-pc/server/src/lifecycle.ts — the shop PC from install to work, one step after the other (CLAUDE.md section 2,
+// Installation and pairing; design notes LOCAL START RULE; sql/RULES.md SWITCH FROM CLOUD TO HYBRID):
+//   unpaired → (a staff member asks on the setup page) → waiting → (the owner approves) → approved
+//   → (the owner switches to the shop PC; or the business is already hybrid) → preparing: the copy (download.ts)
+//   → ready: logins and orders, the sync worker (sync.ts) and the old Log rows in the background
+//   → replaced: a newer PC was approved, or the business went back to cloud; it stops for good.
+// It asks the cloud every 5 seconds while it waits for the owner, every 15 while approved or preparing, and every
+// 30 minutes once ready (fresh logins each day: pairing.ts). The setup page shows status().
+import type { Database } from "./db.ts";
+import type { Cloud } from "./cloud.ts";
+import { PairingError, type Pairing } from "./pairing.ts";
+import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./download.ts";
+import { startSync, type Sync } from "./sync.ts";
+import { CloudError } from "./cloud.ts";
+
+export type SetupStatus = { stage: string; slug: string | null; asked_by: string | null; asked_at: string | null;
+  progress: Progress | null; problem: string | null };
+
+export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
+  onReady: () => void; log?: (m: string) => void }) {
+  const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
+  const p = opts.pairing;
+  let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
+  let timer: NodeJS.Timeout | null = null, round = 0;
+
+  function startWork() {
+    const id = p.identity();
+    if (!id || sync || p.stage() !== "ready") return;
+    sync = startSync({ db: opts.db, dbUrl: opts.dbUrl, cloud: opts.syncCloud, idBusiness: id.id_business,
+      onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; } });
+    void copyLog(id.id_business);
+    opts.onReady();
+  }
+
+  /** LOCAL START RULE step 5, in the background, until it is done (business_sync.is_log_download_done): a failure or a
+   *  restart goes on at the next start, skipping the rows already here. */
+  async function copyLog(idBusiness: number) {
+    try {
+      const list = await opts.cloud.rpc<{ log_max_id: number }>("download_rows", { p_table: null, p_offset: 0 });
+      const n = await downloadLog({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness, logMaxId: list.log_max_id });
+      if (n !== null) say(`old change history copied (${n} rows)`);
+    } catch (e) {
+      say(`change history copy waits for the next start: ${(e as Error).message}`);
+    }
+  }
+
+  async function prepare() {
+    const id = p.identity();
+    const s = p.state();
+    if (!id || preparing) return;
+    preparing = true;
+    try {
+      const switching = s.switch_requested_to === "hybrid";
+      say(`copying ${id.slug} from the cloud`);
+      const done = await downloadBusiness({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness: id.id_business, idLocalServer: s.id_local_server,
+        freeze: switching && s.sync_type === "cloud", onProgress: (x) => { progress = x; } });
+      // only now does the cloud stop waiting; refused when the owner went back to cloud meanwhile (SERVER_REPLACED)
+      if (switching) await opts.cloud.rpc("switch_step", { p_step: "hybrid_started" });
+      p.markReady();
+      problem = null;
+      say(`ready: ${done.rows} rows copied`);
+      startWork();
+    } catch (e) {
+      problem = e instanceof DownloadError || e instanceof CloudError ? e.code : "UNKNOWN";
+      if (problem === "SERVER_REPLACED") p.markReplaced();
+      say(`copy failed (${problem}): ${(e as Error).message}; trying again`);
+    } finally {
+      preparing = false;
+    }
+  }
+
+  // each round schedules the next; a round started by ask() makes an older one in flight stop there (one loop only)
+  async function tick(mine = ++round) {
+    if (stopped) return;
+    try {
+      await p.renew(p.stage() === "approved" || p.stage() === "preparing");
+      problem = problem === "CLOUD_UNREACHABLE" ? null : problem;
+    } catch (e) {
+      problem = e instanceof PairingError ? e.code : "CLOUD_UNREACHABLE";
+    }
+    const stage = p.stage();
+    if (stage === "preparing") void prepare();
+    if (stage === "ready") startWork();
+    if (stage === "replaced" && sync) { await sync.stop(); sync = null; }
+    if (mine !== round || stopped) return;
+    const next = stage === "waiting" ? 5_000 : stage === "approved" || stage === "preparing" ? 15_000 : stage === "ready" ? 30 * 60_000 : 60_000;
+    timer = setTimeout(() => void tick(), next);
+  }
+  void tick();
+
+  return {
+    status: (): SetupStatus => {
+      const s = p.state();
+      return { stage: p.stage(), slug: s.slug, asked_by: s.asked_by, asked_at: s.asked_at, progress: p.stage() === "preparing" ? progress : null,
+        problem };
+    },
+    /** A staff member asks from the setup page; the answer is fetched at once. */
+    async ask(slug: string, username: string, password: string) {
+      await p.ask(slug, username, password);
+      if (timer) clearTimeout(timer);
+      await tick();
+    },
+    startOver() { p.startOver(); problem = null; },
+    ready: () => p.stage() === "ready",
+    wake: () => sync?.wake(),
+    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); },
+  };
+}
+
+export type Lifecycle = ReturnType<typeof startLifecycle>;

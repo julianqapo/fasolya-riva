@@ -1,0 +1,51 @@
+// shared/services/shop-pc.ts — what the staff app needs to make a computer at the business its server (CLAUDE.md
+// section 2, Installation and pairing; sql/RULES.md SERVER APPROVAL RULE, SWITCH FROM CLOUD TO HYBRID):
+//   - on the cloud, the owner's Shop PC card in Settings: which PC waits and who asked (get_local_server_status), approve or
+//     reject it (approve_local_server, reject_local_server), and switch the business to the shop PC (request_mode_switch);
+//   - on the shop PC itself, its setup page: where pairing stands, a staff member asking for it, asking again
+//     (the PC's own /setup/v1/ calls: shop-pc/server/src/lifecycle.ts).
+// The pages know only this interface; services.container.ts picks the real one or the pretend one.
+
+/** The owner's view of the shop PC. `pending`: the PC waiting for the owner's answer, who asked (null when the owner did)
+ *  and when; its id is what approve takes, so the owner approves exactly the PC shown. */
+export type ShopPcStatus = {
+  syncType: "cloud" | "hybrid";
+  switchRequestedTo: "cloud" | "hybrid" | null;
+  hasServer: boolean;
+  approvedAt: Date | null;
+  ownerPosLogin: boolean;
+  pending: { id: string; requestedBy: string | null; requestedAt: Date } | null;
+};
+
+/** Where this PC stands: unpaired (nobody asked), waiting (for the owner), request_gone (the owner said no, or another PC
+ *  asked after it), approved (the owner may now switch to it), preparing (copying the business), ready, replaced (a newer
+ *  PC was approved: switched off for good), closed (the business was closed). */
+export type SetupStage = "unpaired" | "waiting" | "request_gone" | "approved" | "preparing" | "ready" | "replaced" | "closed";
+export type SetupStatus = {
+  stage: SetupStage;
+  slug: string | null;
+  askedBy: string | null;
+  askedAt: Date | null;
+  progress: { tablesDone: number; tables: number; rows: number } | null;
+  problem: string | null;    // the last thing that went wrong while it works on its own (CLOUD_UNREACHABLE, LOCAL_NOT_EMPTY, …)
+};
+
+export interface ShopPcDb {
+  /** The owner's Shop PC card. Errors: NO_PERMISSION (owner only), CLOUD_ONLY (on the shop PC's own address). */
+  status(): Promise<ShopPcStatus>;
+  /** Approves the waiting PC; any older one stops for good. Errors: REAUTH_NEEDED (sign in with the email code in the last
+   *  10 minutes), SERVER_NOT_PENDING (another PC asked since: look again), NO_PERMISSION. */
+  approve(id: string): Promise<void>;
+  /** Says no to the waiting PC. Errors: SERVER_NOT_PENDING, NO_PERMISSION. */
+  reject(): Promise<void>;
+  /** Switches the business to the shop PC: the PC freezes the cloud and copies the business. Errors: REAUTH_NEEDED,
+   *  INVALID_VALUE (the owner's POS login is not set, or no PC is approved), NO_PERMISSION. */
+  switchToShopPc(): Promise<void>;
+  /** The setup page, on the shop PC. */
+  setupStatus(): Promise<SetupStatus>;
+  /** A staff member asks for this PC. Errors: WRONG_LOGIN, LOGIN_BLOCKED, STAFF_INACTIVE, BUSINESS_CLOSED,
+   *  CLOUD_UNREACHABLE, ALREADY_PAIRED. */
+  ask(slug: string, username: string, password: string): Promise<SetupStatus>;
+  /** After the owner said no: ask again (maybe for another business). */
+  startOver(): Promise<SetupStatus>;
+}

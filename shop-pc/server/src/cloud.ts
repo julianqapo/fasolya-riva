@@ -16,6 +16,8 @@ import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 export class CloudError extends Error {
   code: string;
   status: number;
+  /** The row a refusal is about, when the cloud named one (fn_raise's `id`; SYNC_ROW_FAILED: the failing queue row). */
+  id: number | null = null;
   constructor(code: string, status: number, message = code) { super(message); this.code = code; this.status = status; }
 }
 
@@ -50,8 +52,12 @@ function failure(cloudStatus: number, text: string): CloudError {
   let body: { code?: string; message?: string; details?: string | null } = {};
   try { body = JSON.parse(text); } catch { /* not JSON: a proxy's page */ }
   try {
-    const d = body.details ? JSON.parse(body.details) as { code?: unknown } : null;
-    if (d && typeof d.code === "string") return new CloudError(d.code, status, body.message);
+    const d = body.details ? JSON.parse(body.details) as { code?: unknown; id?: unknown } : null;
+    if (d && typeof d.code === "string") {
+      const err = new CloudError(d.code, status, body.message);
+      if (Number.isSafeInteger(d.id)) err.id = d.id as number;
+      return err;
+    }
   } catch { /* a detail that is not ours */ }
   // the device token expired, was replaced or is not the cloud's: the owner approves this PC again (ONE ACTIVE SERVER RULE)
   if (cloudStatus === 401 || body.code === "PGRST301" || body.code === "PGRST303") return new CloudError("CLOUD_LOGIN_REFUSED", 502, body.message);

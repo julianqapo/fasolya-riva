@@ -1,2 +1,3 @@
 # the local key and anything else this PC makes for itself (key.ts): never in the repo
 .data/
+.data-*/

@@ -1,0 +1,41 @@
+# Set up this shop PC (`apps/staff/app/setup/`)
+
+What it is for: making a computer at the business its server (CLAUDE.md section 2, Installation and pairing). The shop PC
+opens it by itself until it is ready: every page asked for before then is sent here (shop-pc/server/src/server.ts), and the
+sign-in guard leaves it open (`auth-gate.paths.ts`), since nobody can log in on a PC that holds no business yet. Outside the
+business-type groups: before the owner approves it, the PC does not know its business.
+Why a page of the staff app and not one of the PC program: it is the same app the tablets open on the PC, with its themes,
+languages and help, and the PC serves no second set of screens.
+
+Who uses it: any active staff member (or the owner with their POS login), standing at the new PC.
+
+## What it shows (one card, its stage cross-fading into the next)
+- **Ask to use this PC:** the business's link name (kept on the device, as the login does), username and password. The PC
+  checks the login with the cloud's signing function and asks, as that person, to become the server (request_local_server).
+  The password is never kept. Why one's own login: the owner sees who asked, and an outsider's laptop gets nothing.
+- **Waiting for the owner:** who asked, for which business and when, and where the owner answers (Settings → Business →
+  Shop PC). The page reads the PC again every 3 seconds.
+- **Not approved:** the owner said no, or another PC asked after this one. **Ask again** starts over (the PC keeps its id).
+- **Approved:** the PC holds its cloud logins; next the owner taps **Switch to the shop PC**.
+- **Copying the business:** a bar and the rows copied so far; the cloud takes no orders meanwhile (SWITCH FROM CLOUD TO
+  HYBRID). A business already in hybrid (a replaced PC) is copied at once.
+- **Ready:** **Open the app** goes to the login on this PC.
+- **Switched off** (a newer PC was approved, or the business went back to the cloud) and **Business closed**: the PC takes
+  no more orders.
+- What went wrong while the PC works on its own (no internet, a copy tried again) shows under the stage.
+
+## Every failure (CLEAR ERRORS)
+WRONG_LOGIN, LOGIN_BLOCKED (with the minutes left), STAFF_INACTIVE, BUSINESS_CLOSED, LOGIN_UNAVAILABLE, FIELDS_REQUIRED;
+INVALID_VALUE (the PC is already the server); ALREADY_PAIRED; SERVER_REPLACED; LOCAL_NOT_EMPTY (this PC's database already
+holds a business: reinstall it); CLOUD_UNREACHABLE (the page tries again by itself); CLOUD_LOGIN_REFUSED; OFFLINE (the PC's
+program does not answer) and TIMEOUT with **Try again**.
+
+## Layouts
+As the login: one centred column, Fasolya's mark above the card and the appearance bar under it: 400px on a large screen,
+520px on a tablet, the width of a phone (clear of the notch). The page never scrolls; the card scrolls inside itself as a last
+resort, and the line under Fasolya steps aside on short screens.
+
+## Files and services
+`page.tsx`, `setup.logic.ts` (`useSetup`), `setup.sections.tsx`, the three views, `setup.module.css`, `setup.help.ts`, `i18n/`.
+`useServices().db.shopPc` (`shared/services/shop-pc.ts`): `setupStatus`, `ask`, `startOver`, answered by the PC itself at
+`/setup/v1/` (shop-pc/server/src/lifecycle.ts). No database table is read by the page.

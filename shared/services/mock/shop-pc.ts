@@ -1,0 +1,48 @@
+// shared/services/mock/shop-pc.ts — a pretend shop PC and its owner's card, so the Shop PC card and the setup page are
+// tested with no cloud (CLAUDE.md section 5). It answers like the real ones: a wrong password asks nothing (WRONG_LOGIN);
+// the PC waits until the owner approves exactly it (SERVER_NOT_PENDING otherwise); approving and switching need the
+// owner's fresh email login (REAUTH_NEEDED); switching needs the owner's POS login and an approved PC (INVALID_VALUE).
+import { DbError } from "../errors.ts";
+import type { SetupStatus, ShopPcDb, ShopPcStatus } from "../shop-pc.ts";
+
+export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026" }: { delayMs?: number; fresh?: boolean; password?: string } = {}): ShopPcDb {
+  const card: ShopPcStatus = { syncType: "cloud", switchRequestedTo: null, hasServer: false, approvedAt: null, ownerPosLogin: true, pending: null };
+  let pc: SetupStatus = { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null };
+  const PC_ID = "cccccccc-0000-4000-8000-000000000001";
+  const wait = <T,>(value: () => T) => new Promise<T>((resolve, reject) =>
+    setTimeout(() => { try { resolve(value()); } catch (e) { reject(e); } }, delayMs));
+  const reauth = () => { if (!fresh) throw new DbError("REAUTH_NEEDED"); };
+  return {
+    status: () => wait(() => ({ ...card, pending: card.pending && { ...card.pending } })),
+    approve: (id) => wait(() => {
+      reauth();
+      if (!card.pending || card.pending.id !== id) throw new DbError("SERVER_NOT_PENDING");
+      Object.assign(card, { hasServer: true, approvedAt: new Date(), pending: null });
+      pc = { ...pc, stage: "approved" };
+    }),
+    reject: () => wait(() => {
+      if (!card.pending) throw new DbError("SERVER_NOT_PENDING");
+      card.pending = null;
+      pc = { ...pc, stage: "request_gone" };
+    }),
+    switchToShopPc: () => wait(() => {
+      reauth();
+      if (!card.ownerPosLogin || !card.hasServer || card.syncType === "hybrid") throw new DbError("INVALID_VALUE");
+      card.switchRequestedTo = "hybrid";
+      pc = { ...pc, stage: "preparing", progress: { tablesDone: 0, tables: 38, rows: 0 } };
+    }),
+    setupStatus: () => wait(() => ({ ...pc })),
+    ask: (slug, username, typed) => wait(() => {
+      if (pc.stage !== "unpaired") throw new DbError("ALREADY_PAIRED");
+      if (typed !== password) throw new DbError("WRONG_LOGIN");
+      pc = { ...pc, stage: "waiting", slug: slug.trim().toLowerCase(), askedBy: username.trim().toLowerCase(), askedAt: new Date() };
+      card.pending = { id: PC_ID, requestedBy: pc.askedBy, requestedAt: pc.askedAt! };
+      return { ...pc };
+    }),
+    startOver: () => wait(() => {
+      if (pc.stage !== "request_gone") throw new DbError("ALREADY_PAIRED");
+      pc = { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null };
+      return { ...pc };
+    }),
+  };
+}
