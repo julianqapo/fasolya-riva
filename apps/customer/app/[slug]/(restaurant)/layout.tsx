@@ -6,14 +6,18 @@ import { use, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 
+// places already found to be restaurants while the app is open: going back to one shows it at once, instead of a blank
+// screen (no top bar, no bell) while the same answer is read again (owner, 2026-11-29). A business's type never changes.
+const restaurants = new Set<string>();
+
 export default function RestaurantOnly({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const { place } = useCustomerServices();
   const router = useRouter();
-  const [ok, setOk] = useState(false);
+  const [ok, setOk] = useState(() => restaurants.has(slug));
   useEffect(() => {
     let live = true;
-    place.get(slug).then((p) => { if (!live) return; if (p?.type === "restaurant") setOk(true); else router.replace(`/${slug}`); },
+    place.get(slug).then((p) => { if (!live) return; if (p?.type === "restaurant") { restaurants.add(slug); setOk(true); } else router.replace(`/${slug}`); },
       () => { if (live) setOk(true); });   // offline: the page itself shows the failure
     return () => { live = false; };
   }, [place, slug, router]);

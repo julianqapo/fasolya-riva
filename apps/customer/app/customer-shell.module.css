@@ -30,16 +30,21 @@
 
 /* ===== Tablet and desktop ===== */
 .cshell { display: flex; flex-direction: column; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
-.ctop { flex: none; height: 64px; display: flex; align-items: center; gap: 20px; padding: 0 28px; border-bottom: 0.5px solid var(--border-hairline); }
+/* three zones: the brand, the tabs in the true centre, the page's tools and buttons at the end. The two sides are always
+   equal, so the tabs never move from page to page (owner, 2026-11-29: they slid as the end changed width: the search on
+   Places, none elsewhere) */
+.ctop { flex: none; height: 64px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 20px;
+  padding: 0 28px; border-bottom: 0.5px solid var(--border-hairline); }
+.cbrand { justify-self: start; }
 .cshell[data-layout="tablet"] .ctop { height: 70px; }
 .cbrand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
 .cbrand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
-.ctabs { display: flex; gap: 4px; margin-inline: auto; background: var(--bg-canvas); border-radius: 99px; padding: 4px; }
+.ctabs { display: flex; gap: 4px; background: var(--bg-canvas); border-radius: 99px; padding: 4px; }
 .ctabs a { font-size: 14px; font-weight: 600; padding: 7px 20px; border-radius: 99px; color: var(--text-secondary); text-decoration: none;
   display: flex; gap: 6px; align-items: center; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 .cshell[data-layout="tablet"] .ctabs a { font-size: 16px; padding: 9px 24px; }
 .ctabs a.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--elev-1); }
-.ctools { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0; }
+.ctools { display: flex; align-items: center; gap: 10px; justify-self: end; min-width: 0; max-width: 100%; }
 .ctools > * { flex-shrink: 0; }
 /* an upright tablet: the detail card narrows to 280px so the page keeps the room; the tabs pill narrows and the brand keeps only its F, so the top bar's tools stay on the screen */
 @media (max-width: 900px) { .cshell[data-layout="tablet"] .ctabs a { padding: 9px 14px; } .cshell[data-layout="tablet"] .cbrand b { display: none; } .cshell[data-layout="tablet"] .ctop { gap: 14px; padding: 0 20px; } }

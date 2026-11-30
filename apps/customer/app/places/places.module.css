@@ -22,3 +22,6 @@
 [data-layout="tablet"] .now, [data-layout="desktop"] .now { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 [data-layout="tablet"] .now > *, [data-layout="desktop"] .now > * { margin: 0; }
 .nowBox { padding: 12px; }
+/* a tablet: the search under the greeting, as wide as the chips' row allows, the chips under it */
+.tabletTop { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
+[data-layout] .tabletTop > label { width: min(100%, 420px); flex: none; }   /* beats the top bar search's sizes (ui.module.css) */

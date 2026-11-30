@@ -13,6 +13,11 @@ opened a tool for staff.
   last), the page across the whole width and height of the screen, the detail as a floating card beside it (28% of the width,
   280–400px). Why: at 1240px a 1920 screen had 340px empty on each side, and a fixed 350px card left an upright tablet's
   menu 170px wide. The page is a container: its parts follow the room left beside the card.
+- **The top bar stays still (owner, 2026-11-29):** three zones (brand, the tabs, the page's tools and buttons) with the two
+  sides always equal, so the tabs sit in the same place on every page; on a tablet the Places search sits under the
+  greeting, where the top bar has no room for it. The bell keeps its last count while a new page reads it again, and a
+  restaurant's table page, once checked, opens at once. Why: the tabs slid as the end of the bar changed width (a search
+  on Places, none elsewhere), and the bell's count went out and came back on every page change.
 - **Only lists scroll (owner, 2026-11-29):** the page body is a column; titles, cards, totals and buttons always stay in
   view, and each list (places, dishes, sections, your orders at a table, the bill's dishes, wishes, people, orders,
   visits, Account's rows) shrinks to the room left and scrolls inside itself (`ui.list`, `ui.stack` in ui.module.css).

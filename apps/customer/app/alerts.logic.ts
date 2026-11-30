@@ -1,7 +1,7 @@
 // apps/customer/app/alerts.logic.ts — what waits for the customer, shown by the bell on every page (CLAUDE.md section 8,
 // The bell): a debt a place asks them to confirm (list_my_debts), someone at their restaurant asking to chat and a chat
 // someone accepted (list_my_chats, where they sit now: get_my_seat), and a gift wish someone gifted (list_my_orders).
-// Read when a page opens, every 30 seconds after, and live while they sit at a table (chat changes). An accepted chat and a
+// Read when a page opens (showing the last count meanwhile), every 30 seconds after, and live while they sit at a table (chat changes). An accepted chat and a
 // gift show once: what was seen is remembered on this device. Answering removes the card. Data only through
 // useCustomerServices().
 "use client";
@@ -20,6 +20,9 @@ export type Alert =
   | { kind: "gift"; key: string; idBusiness: number; slug: string; product: Record<string, string> | null; at: string; table: string | null };
 
 const SEEN = "fasolya:alerts-seen";
+// the last alerts read, kept while the app is open: every page builds its own top bar, and the bell used to start at
+// zero on each one and blink back on after its read (owner, 2026-11-29); now it shows what it had while it reads again
+let last: Alert[] = [];
 const seen = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) ?? "[]"); } catch { return []; } };
 
 export function useAlerts(t: (k: string, v?: Record<string, string | number>) => string) {
@@ -27,7 +30,8 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
   const { session } = useSession();
   const router = useRouter();
   const toast = useToast();
-  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [alerts, setAlerts] = useState<Alert[]>(() => last);
+  useEffect(() => { last = alerts; }, [alerts]);
   const [open, setOpen] = useState(false);
   const busy = useRef(false);
   const signedIn = !!session?.profile;
