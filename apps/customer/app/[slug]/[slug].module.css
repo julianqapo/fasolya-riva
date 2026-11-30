@@ -2,3 +2,5 @@
    here only the phone's tools under the title. Tokens only. */
 .tools { width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .star { display: inline-grid; vertical-align: middle; margin-inline-start: 6px; translate: 0 -3px; }
+/* the star beside a place's large title takes its touch area beside and below it, never up into the scan button's */
+.star.star button::after { top: 0; }

@@ -11,7 +11,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, ScanLine, Wallet, MessageCircle, Gift } from "lucide-react";
 import { Icon } from "@fasolya/ui/components/Icon";
-import { Button } from "@fasolya/ui/components/Button";
+import { Button } from "./ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Modal } from "@fasolya/ui/components/Modal";
 import { useLanguage } from "@fasolya/ui/language";
 import { Notifications, type Notice } from "@fasolya/ui/components/Notifications";

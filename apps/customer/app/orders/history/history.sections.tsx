@@ -2,7 +2,7 @@
 // one grouped list (logo, name, how many visits and the last, the total spent), and the chosen place's visits (when, how,
 // each dish and price, the bill's total) with Order again. Props in, callbacks out; no data access.
 import { Clock } from "lucide-react";
-import { Button } from "@fasolya/ui/components/Button";
+import { Button } from "../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import type { Language } from "@fasolya/ui/i18n";
 import { Empty, Failure, Logo } from "../../ui.tsx";
 import { dayTime, money, word } from "../../format.ts";

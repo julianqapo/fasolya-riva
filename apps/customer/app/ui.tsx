@@ -1,9 +1,12 @@
 // apps/customer/app/ui.tsx — small parts every customer page draws the same way (parked/apple-design/customer.html):
-// a place's logo on its colour, the pin star, the search field, an empty state, a failure line with Try again. Props in,
+// a place's logo on its colour, the pin star, the search field, an empty state, a failure line with Try again, and the
+// shared Button at its touch size on a phone and a tablet. Props in,
 // callbacks out; no data access.
 import { Search, Star, X, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Icon } from "@fasolya/ui/components/Icon";
-import { Button } from "@fasolya/ui/components/Button";
+import type { ComponentProps } from "react";
+import { Button as SharedButton } from "@fasolya/ui/components/Button";
+import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { initials } from "@fasolya/ui/components/MonogramBadge";
 import ui from "./ui.module.css";
 
@@ -39,6 +42,13 @@ export function Empty({ icon, title, line }: { icon: LucideIcon; title: string; 
   return (
     <div className={ui.empty}><div className={ui.emptyBox}><span className={ui.emptyIc}><Icon icon={icon} size={26} /></span><b>{title}</b><span>{line}</span></div></div>
   );
+}
+
+/** The shared Button at the 48px touch size on a phone and a tablet, its compact size with a mouse (CLAUDE.md section 6:
+ *  touch targets at least 48px; STRICT SCREEN RULES 17). Every customer page uses this one, so no button is left at 34px
+ *  under a finger (a scan found Place order, Order again and Gift it at 34px on the iPad). */
+export function Button(p: ComponentProps<typeof SharedButton>) {
+  return <SharedButton touch={useLayoutClass() !== "desktop"} {...p} />;
 }
 
 export function Failure({ text, onRetry, t }: { text: string; onRetry: () => void; t: T }) {

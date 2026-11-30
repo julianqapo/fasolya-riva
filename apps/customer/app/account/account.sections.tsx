@@ -5,7 +5,7 @@
 // out; no data access.
 import { useRef } from "react";
 import { ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera, LogOut } from "lucide-react";
-import { Button } from "@fasolya/ui/components/Button";
+import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";

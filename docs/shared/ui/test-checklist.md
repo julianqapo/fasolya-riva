@@ -76,6 +76,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-29 (customer app, full scan): every page (Places, a place, the table's Menu, Bill, Gifts and Chat, Orders,
+History, Account) measured with 40 extra rows in every list at 360×600, 390×844, 430×932, 768×1024, 820×1180, 1180×820,
+1280×800, 1366×600 and 1920×1080 (Arabic): no page scroll, nothing sideways, nothing cut. Touch tested by tapping 23px
+around every small button on phone and tablet: all reach their button, except the place page's star, whose own box sits
+3px under the scan button. Fixed from it: every touch target under 48px on phone and tablet.
+
 2026-11-29 (every customer page per device): Orders, History, the table's Bill, Gifts and Chat as card grids on the
 iPad and the Mac, the Bill tab in two columns; parked/apple-design/customer.html draws the Mac sidebar. Seen by eye with
 copied rows at 1440×900, 1180×820 and 820×1180 (Arabic); measured with 40 extra rows in every list at 360×600, 390×844,

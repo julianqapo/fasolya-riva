@@ -4,7 +4,7 @@
 // screens), each dish (name, the line under it, price, photo with +), the order card, the phone's floating bar.
 // Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their help: menuHelp (menu-help.ts).
 import { Choice } from "@fasolya/ui/components/Choice";
-import { Button } from "@fasolya/ui/components/Button";
+import { Button } from "./ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import type { Language } from "@fasolya/ui/i18n";
 import type { OrderType } from "@fasolya/services/customer";
 import type { OrderState } from "./order.logic.ts";

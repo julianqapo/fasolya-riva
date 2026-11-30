@@ -63,3 +63,6 @@
   .coverName { font-size: 24px; }
   .how { flex-basis: 100%; align-items: flex-start; }
 }
+/* a tablet: the section list's entries are 48px tall under a finger (they measured 33); a taller entry, not an invisible
+   area, since they sit 2px apart and the areas would cover each other */
+[data-layout="tablet"] .rail button { min-height: 48px; align-items: center; }

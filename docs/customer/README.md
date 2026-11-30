@@ -25,6 +25,11 @@ opened a tool for staff.
   greeting, where the top bar has no room for it. The bell keeps its last count while a new page reads it again, and a
   restaurant's table page, once checked, opens at once. Why: the tabs slid as the end of the bar changed width (a search
   on Places, none elsewhere), and the bell's count went out and came back on every page change.
+- **48px under a finger (2026-11-29):** on a phone and a tablet every button and link takes a 48px touch, as the rules
+  ask (Apple's own minimum is 44): the shared Button at its touch size (customer `ui.tsx` wraps it), the phone's tabs as
+  tall as the tab bar, and scan, the bell, the `?`, Back, the chips, the switches, the pin star and the tablet's top bar
+  keep their look but take a larger invisible touch area, spaced so no two areas cover each other. Why: a scan measured
+  scan, the bell and the `?` at 32×30, Back at 22 tall and the switches at 27, too small for a finger.
 - **Only lists scroll (owner, 2026-11-29):** the page body is a column; titles, cards, totals and buttons always stay in
   view, and each list (places, dishes, sections, your orders at a table, the bill's dishes, wishes, people, orders,
   visits, Account's rows) shrinks to the room left and scrolls inside itself (`ui.list`, `ui.stack` in ui.module.css).

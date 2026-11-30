@@ -23,3 +23,8 @@ button.help svg { width: 22px; height: 22px; }
 .cam.off .frame { opacity: 0.3; }
 .camLine { margin: 10px 0 0; text-align: center; font-size: 13px; color: var(--text-secondary); }
 .problem { margin: 10px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }
+/* phone and tablet: scan, the bell and the "?" keep their 32×30 look, but a finger can hit them anywhere in 48×48 around
+   them (CLAUDE.md section 6: touch targets at least 48px; they measured 32×30) */
+:global([data-layout="phone"]) .tool::after, :global([data-layout="tablet"]) .tool::after,
+:global([data-layout="phone"]) button.help::after, :global([data-layout="tablet"]) button.help::after { content: ""; position: absolute; inset: -9px -8px; }
+:global([data-layout="phone"]) button.help, :global([data-layout="tablet"]) button.help { position: relative; }

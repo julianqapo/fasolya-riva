@@ -109,3 +109,18 @@
 /* the inspector: the chosen thing's detail at the end, full height, split off by a hairline (no floating card) */
 .insp { flex: none; width: clamp(300px, 26vw, 380px); display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-card);
   border-inline-start: 0.5px solid var(--border-hairline); }
+/* phone and tablet: Back looks the same but takes a 48px tall touch (it measured 22 and 17) */
+.bk, .cback { position: relative; }
+.bk::after, .cback::after { content: ""; position: absolute; inset: -16px -6px; }
+/* the phone's tabs take the tab bar's whole height under the finger (they measured 40 tall) */
+.tab { align-self: stretch; justify-content: center; }
+/* the tablet's top bar: the tabs (38), Fasolya and the picture (34) take a 48px touch without changing their look */
+.ctabs a, .cbrand, .avMe { position: relative; }
+.ctabs a::after { content: ""; position: absolute; inset: -5px 0; }
+.cbrand::after, .avMe::after { content: ""; position: absolute; inset: -7px; }
+/* touch: scan, the bell, the picture and the "?" 16px apart, so each one's 48px touch area is its own (6px apart, they
+   covered each other's) */
+.nbt { gap: 16px; }
+.cshell .ctools { gap: 16px; }
+/* the phone's tools under the title (the table's tabs over the section chips) leave room so their touch areas never meet */
+.ptools { row-gap: 20px; }

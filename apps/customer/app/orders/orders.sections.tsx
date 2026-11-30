@@ -3,7 +3,7 @@
 // its one action (Cancel order while it waits, otherwise Order again). Props in, callbacks out; no data access.
 import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
-import { Button } from "@fasolya/ui/components/Button";
+import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import type { Language } from "@fasolya/ui/i18n";
 import { Empty, Failure } from "../ui.tsx";
 import { LiveCard, nowText, STEPS } from "../live-parts.tsx";

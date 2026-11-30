@@ -1,7 +1,7 @@
 // apps/customer/app/[slug]/join/[id]/[token]/[token].sections.tsx — joining a table: "Joining your table…", or why it
 // could not, with Try again and the place's menu. Props in, callbacks out.
 import { Armchair } from "lucide-react";
-import { Button } from "@fasolya/ui/components/Button";
+import { Button } from "../../../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Empty } from "../../../../ui.tsx";
 import type { T } from "../../../../customer-shell.tsx";
 import type { JoinState } from "./[token].logic.ts";

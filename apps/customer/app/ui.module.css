@@ -80,3 +80,20 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 .steps li { display: flex; gap: 10px; align-items: flex-start; counter-increment: step; }
 .steps li::before { content: counter(step); flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 12px; font-weight: 700; }
+/* phone and tablet: the chips and the segmented switches (how you order, the table's tabs, the theme) keep their look, but
+   take a 48px tall touch (they measured 31 and 27); the extra area reaches above and below, never onto a neighbour */
+[data-layout="phone"] .chip, [data-layout="tablet"] .chip { position: relative; }
+[data-layout="phone"] .chip::after, [data-layout="tablet"] .chip::after { content: ""; position: absolute; inset: -9px 0; }
+/* chips that wrap onto a second row (a tablet's Places) leave 18px between rows, so the areas never cover each other */
+[data-layout="tablet"] .chips { row-gap: 18px; }
+[data-layout="phone"] :global([role="radio"]), [data-layout="tablet"] :global([role="radio"]) { position: relative; }
+[data-layout="phone"] :global([role="radio"])::after, [data-layout="tablet"] :global([role="radio"])::after { content: ""; position: absolute; inset: -11px 0; }
+/* the pin star (32×32) takes a 48px touch on a phone and a tablet */
+[data-layout="phone"] .pin, [data-layout="tablet"] .pin { position: relative; }
+[data-layout="phone"] .pin::after, [data-layout="tablet"] .pin::after { content: ""; position: absolute; inset: -8px; }
+/* touch: a segment is at least 48px wide (they measured 40), and a sliding chip row leaves room above and below its chips
+   so their 48px touch areas are not clipped by the row's own sideways scroll */
+[data-layout="phone"] :global([role="radio"]), [data-layout="tablet"] :global([role="radio"]) { min-width: 48px; }
+[data-layout="phone"] .hrow, [data-layout="tablet"] .hrow { padding-block: 11px; margin-block: -11px; }
+/* the phone: lists of cards leave 10px at their sides, so a pin star's 48px touch area at a card's end is not clipped */
+[data-layout="phone"] .cards { padding: 10px; margin: -10px; }

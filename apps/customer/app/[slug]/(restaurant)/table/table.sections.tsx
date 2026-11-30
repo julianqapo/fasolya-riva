@@ -5,7 +5,7 @@
 // wish). Props in, callbacks out; no data access.
 import { useEffect, useRef } from "react";
 import { Armchair, Ban, Check, ChevronRight, Clock, Gift, LogOut, QrCode as QrIcon, Receipt, UserPlus, X } from "lucide-react";
-import { Button } from "@fasolya/ui/components/Button";
+import { Button } from "../../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Choice } from "@fasolya/ui/components/Choice";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { Icon } from "@fasolya/ui/components/Icon";
