@@ -146,5 +146,13 @@
   "push.hint.unsupported": "ܡܦܠܚܢܐ ܗܢܐ ܠܐ ܡܩܒܠ ܡܘܕܥܢܘܬ̈ܐ. ܦܠܘܚ ܥܡ ܟܪܘܡ، ܐܝܕܓ ܐܘ ܣܦܪܝ.",
   "error.PUSH_BLOCKED": "ܟܦܪܬ ܒܡܦܠܚܢܐ. ܐܦܣ ܡܘܕܥܢܘܬ̈ܐ ܒܛܘܝܒ̈ܐ ܘܢܣܝ ܬܘܒ.",
   "error.PUSH_UNSUPPORTED": "ܡܦܠܚܢܐ ܗܢܐ ܠܐ ܡܩܒܠ ܡܘܕܥܢܘܬ̈ܐ.",
-  "error.NEEDS_INSTALL": "ܐܣܩ ܬܘܠܦܢܐ ܩܕܡ، ܘܦܬܚܝܗܝ ܡܢ ܐܝܩܘܢܐ."
+  "error.NEEDS_INSTALL": "ܐܣܩ ܬܘܠܦܢܐ ܩܕܡ، ܘܦܬܚܝܗܝ ܡܢ ܐܝܩܘܢܐ.",
+  "password.rules": "ܡܐ ܕܣܢܝܩܐ ܠܡܠܬܐ ܕܥܘܒܪܐ",
+  "password.length": "8 ܐܬܘ̈ܬܐ ܐܘ ܝܬܝܪ",
+  "password.letter": "ܐܬܐ، ܒܟܠ ܠܫܢܐ",
+  "password.number": "ܡܢܝܢܐ",
+  "password.sign": "ܪܘܫܡܐ ܐܝܟ # ܐܘ !",
+  "password.met": "ܓܡܝܪ",
+  "password.missing": "ܚܣܝܪ",
+  "password.too_long": "ܐܪܝܟܐ ܛܒ: ܦܚܘܬ ܐܬܘ̈ܬܐ (ܐܬܘ̈ܬܐ ܥܪ̈ܒܝܐ ܡܬܡܢܝܢ ܬܪܬܝܢ ܙܒ̈ܢܝܢ)."
 }

@@ -105,6 +105,14 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   person must make themselves (the base currency at sign-up).
 - `Input` — the text field: its edge always visible, the border blends to the accent and a 2px ring grows on focus,
   the label floats up (it never disappears like a placeholder).
+- `PasswordRules` — the checklist under every field where a staff or owner password is chosen (the Staff window, Settings'
+  username and password login): 8 characters or more, a letter in any language, a number, a sign like # or !, each with an
+  empty circle that turns into a green tick as the person types, and one red line that opens only when the password is too
+  long (over 72 bytes; Arabic letters count double). Props in: `passwordChecks` (shared/services/staff.ts), the database's
+  own test character for character (shared/services/password.int.test.ts compares them), so every line ticked is a
+  password the database accepts. Why: "8 or more, with a letter, a number and a sign" in one grey line was read once and
+  forgotten; a line that ticks itself shows what is still missing. Example: Sara types "sara2026", sees three ticks and an
+  empty circle by "A sign like # or !", adds "#", and the last one ticks.
 - `Switch` — an on/off switch (sold now, a setting): the knob slides (transform only), the track takes the accent;
   `hideLabel` keeps the words for screen readers only; `touch` makes it a 48px target. The help check treats it as a
   button (it needs a `data-help`).

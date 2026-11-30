@@ -146,5 +146,13 @@
   "push.hint.unsupported": "This browser cannot get notifications. Use Chrome, Edge or Safari.",
   "error.PUSH_BLOCKED": "You said no in the browser. Allow notifications in its settings, then try again.",
   "error.PUSH_UNSUPPORTED": "This browser cannot get notifications. Use Chrome, Edge or Safari.",
-  "error.NEEDS_INSTALL": "Install the app first, then open it from its icon and turn this on there."
+  "error.NEEDS_INSTALL": "Install the app first, then open it from its icon and turn this on there.",
+  "password.rules": "What the password needs",
+  "password.length": "8 characters or more",
+  "password.letter": "A letter, in any language",
+  "password.number": "A number",
+  "password.sign": "A sign like # or !",
+  "password.met": "done",
+  "password.missing": "missing",
+  "password.too_long": "Too long: use fewer characters (Arabic letters count double)."
 }

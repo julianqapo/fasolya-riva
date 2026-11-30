@@ -1,7 +1,7 @@
 # Settings (`apps/staff/app/(shared)/settings/`)
 
 What it is for: the currencies the business takes and their rates to the base currency, where the business is (customers
-find it by it), the owner's own POS login, the saved order notes, and closing the business for good. Every business type uses it; owner only (the database refuses others).
+find it by it), the owner's own username and password login, the saved order notes, and closing the business for good. Every business type uses it; owner only (the database refuses others).
 
 - Data: `shared/services/settings.ts` (`page`: list_currencies, sorted, counted and paged by the database, TABLE READ RULE;
   `currencies`, `addCurrency`, `updateCurrency`, `deleteCurrency`, `setRate`,
@@ -30,8 +30,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     language from the fixed city list (CITY LIST RULE), street, building, directions, and **Use my current location** (the
     device's point, asked of the browser; refused or failed says so: GPS_DENIED, GPS_FAILED). set_business_location: the
     owner only, on the cloud; a point more than 50 km from the city is refused (LOCATION_TOO_FAR).
-  - Your POS login: the owner's own username and password for the shop's tablets (set_owner_pos_login), needed before the
-    shop computer (LOCAL LOGIN RULE); a first login needs a password; the STAFF PASSWORD RULE is shown and checked first.
+  - Username and password login (the owner's POS login): the owner's own username and password to log in without their
+    email (set_owner_pos_login), needed to log in on the shop PC, which allows only a username and password (LOCAL LOGIN
+    RULE); a first login needs a password. Under the password, the shared `PasswordRules` ticks each part of the STAFF
+    PASSWORD RULE as it is typed. Why the name: "POS login" told an owner nothing; this says what it is and why.
+    (Replaced 2026-11-30: "Your POS login".)
   - **Shop PC** (SERVER APPROVAL RULE; `db.shopPc`, `get_local_server_status`): the business's PC and since when, the PC
     waiting ("Ali asked 30 Nov, 09:10", or "You asked"), and what the business works on (the cloud, the shop PC, or
     switching). **Reject** answers at once (reject_local_server: it switches nothing off). **Approve** opens its window: whose

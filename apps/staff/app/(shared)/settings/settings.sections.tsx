@@ -15,6 +15,7 @@ import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
+import { PasswordRules } from "@fasolya/ui/components/PasswordRules";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
@@ -382,6 +383,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
             <Input label={t(s.biz?.posUsername ? "pos.new_password" : "pos.password")} touch={touch} dir="ltr" type="password" autoComplete="new-password" maxLength={72}
               value={s.pos.password} onChange={(e) => s.setPos("password", e.target.value)} />
           </div>
+          <PasswordRules checks={s.posChecks} />
           <p className={styles.hint}>{t("pos.hint")}</p>
           <Problem t={t} code={s.problem} />
         </div>

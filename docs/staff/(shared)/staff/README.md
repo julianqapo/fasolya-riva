@@ -19,8 +19,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   refusal shows its reason and the switch stays as the database has it. Why: the design says "it works at once"; a
   permissions window with Save hid what a person may do behind a second tap. The owner may do everything, and their
   switch cannot be turned (ADMIN_LOCKED). **Remove** and **Edit** at the foot.
-- **Windows** (ADD AND CHANGE IN A WINDOW): a new person (username, password with the STAFF PASSWORD RULE shown and checked
-  first); edit (username, a new password or empty to keep it; a new password or a switch-off logs them out everywhere:
+- **Windows** (ADD AND CHANGE IN A WINDOW): a new person (username, password with the STAFF PASSWORD RULE as a checklist that
+  ticks each part as it is typed, the shared `PasswordRules`, and checked first); edit (username, a new password or empty to keep it; a new password or a switch-off logs them out everywhere:
   STAFF TOKEN RULE); remove (a warning: they can no longer log in, what they did stays in the history).
 
 ## Each device

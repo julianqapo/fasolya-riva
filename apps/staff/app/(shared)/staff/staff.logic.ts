@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { passwordProblem, type StaffData, type StaffMember } from "@fasolya/services/staff";
+import { passwordChecks, passwordProblem, type StaffData, type StaffMember } from "@fasolya/services/staff";
 import { useToast } from "@fasolya/ui/components/Toast";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -104,7 +104,7 @@ export function useStaff(t: T) {
     loading: data === null && loadError === null, loadError, retry: () => void load(), data,
     shown, canLogIn, picked, pick, back: () => setPicked(null), current,
     win, origin, open, close, busy, problem,
-    form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
+    form, pwChecks: passwordChecks(form.password), setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     savePerson, saving, setActive, setPermission,
   };
 }

@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
-import { passwordProblem } from "@fasolya/services/staff";
+import { passwordChecks, passwordProblem } from "@fasolya/services/staff";
 import type { BusinessSettings, City, CurrencyPage, CurrencySort, RateDirection, SettingsCurrency } from "@fasolya/services/settings";
 import type { ShopPcStatus } from "@fasolya/services/shop-pc";
 import type { Sort } from "@fasolya/ui/components/Table";
@@ -228,7 +228,7 @@ export function useSettings(t: T) {
     saveCurrency, saveRate, closeBusiness,
     part, setPart, biz, bizError, retryBiz: () => void loadBiz(), openBiz,
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
-    pos, setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos,
+    pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos,
     noteText, setNoteText: (v: string) => { setNoteText(v); setProblem(null); }, saveNote, removeNote, removing,
     pc, pcError, approvePc, rejectPc, switchPc,
   };

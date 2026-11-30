@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Pencil, Plus, Trash2,
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
+import { PasswordRules } from "@fasolya/ui/components/PasswordRules";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
@@ -128,7 +129,7 @@ export function StaffWindows({ t, s, touch }: P) {
               maxLength={72} value={s.form.password}
               onChange={(e) => s.setForm("password", e.target.value)} />
           </div>
-          <p className={styles.hint}>{t("field.password_hint")}</p>
+          <PasswordRules checks={s.pwChecks} />
           <p className={styles.hint}>{t(pw?.person ? "field.logout_hint" : "then_switch")}</p>
           <Problem t={t} code={s.problem} />
         </div>

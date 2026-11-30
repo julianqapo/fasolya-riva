@@ -19,8 +19,26 @@ export interface StaffDb {
   setPermission(idStaff: number, idPermission: number, on: boolean): Promise<void>;
 }
 
-/** STAFF PASSWORD RULE, checked before sending so the person sees it at once (the database checks it again):
- *  8 characters or more, a letter in any language, a number and a special character. */
+// STAFF PASSWORD RULE's character classes, the same code points as fn_check_password (sql/rpc/fn_check_password.sql), so a
+// password the screen ticks is one the database accepts: numbers 0-9 and the Arabic-Indic and Persian / Kurdish digits;
+// signs the ASCII symbols and the Arabic ، ؛ ؟ ٪ ٫ ٬ ۔; a letter is any other character but a space or a control one.
+const NUMBER = "0-9\u0660-\u0669\u06F0-\u06F9";
+const SIGN = "!-\\/:-@\\[-`{-~\u060C\u061B\u061F\u066A-\u066C\u06D4";
+
+/** Each part of the STAFF PASSWORD RULE, met or not, for the checklist under a password field (shared PasswordRules):
+ *  8 characters or more, a letter in any language, a number, a sign, and not over 72 bytes (bcrypt ignores the rest). */
+export function passwordChecks(p: string) {
+  return {
+    length: [...p].length >= 8,
+    letter: new RegExp(`[^\\s\\p{Cc}${NUMBER}${SIGN}]`, "u").test(p),
+    number: new RegExp(`[${NUMBER}]`, "u").test(p),
+    sign: new RegExp(`[${SIGN}]`, "u").test(p),
+    fits: new TextEncoder().encode(p).length <= 72,
+  };
+}
+export type PasswordChecks = ReturnType<typeof passwordChecks>;
+
+/** STAFF PASSWORD RULE, checked before sending so the person sees it at once (the database checks it again). */
 export function passwordProblem(p: string): "WEAK_PASSWORD" | null {
-  return p.length >= 8 && /\p{L}/u.test(p) && /\p{N}/u.test(p) && /[^\p{L}\p{N}\s]/u.test(p) && new TextEncoder().encode(p).length <= 72 ? null : "WEAK_PASSWORD";
+  return Object.values(passwordChecks(p)).every(Boolean) ? null : "WEAK_PASSWORD";
 }
