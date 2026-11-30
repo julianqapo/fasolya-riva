@@ -15,7 +15,9 @@
 import pg from "pg";
 import type { Cloud } from "./cloud.ts";
 
-export type Progress = { table: string; tablesDone: number; tables: number; rows: number };
+/** How far the copy is: rows copied of all it brings (total: from the cloud's list, null from a cloud older than 0162),
+ *  and the tables done, for the setup page's percentage. */
+export type Progress = { table: string; tablesDone: number; tables: number; rows: number; total: number | null };
 const PAGE = 1000;   // download_rows answers at most 1000 rows a page
 const NAME = /^[a-z_][a-z0-9_]*$/;
 
@@ -28,13 +30,15 @@ export class DownloadError extends Error {
 export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; idBusiness: number; idLocalServer: string;
   freeze: boolean; onProgress?: (p: Progress) => void }): Promise<{ rows: number; logMaxId: number }> {
   if (opts.freeze) await opts.cloud.rpc("switch_step", { p_step: "freeze_for_hybrid" });
-  const list = await opts.cloud.rpc<{ tables: string[]; log_max_id: number }>("download_rows", { p_table: null, p_offset: 0 });
+  const list = await opts.cloud.rpc<{ tables: string[]; log_max_id: number; total_rows?: number }>("download_rows", { p_table: null, p_offset: 0 });
   // the names come from the cloud's own catalog; still checked, since they are written into SQL below
   if (!list.tables.every((t) => NAME.test(t))) throw new DownloadError("UNKNOWN", "the cloud sent a table name that is not one");
   const tables = list.tables.filter((t) => t !== "log");
+  const total = typeof list.total_rows === "number" ? list.total_rows : null;
+  opts.onProgress?.({ table: tables[0] ?? "", tablesDone: 0, tables: tables.length + 1, rows: 0, total });   // "0 of n" at once
   const client = new pg.Client({ connectionString: opts.adminUrl });
   await client.connect();
-  let total = 0;
+  let rows = 0;
   try {
     await client.query("BEGIN");
     await client.query("SET LOCAL session_replication_role = replica");   // triggers off for this copy only
@@ -52,9 +56,9 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
         if (page.rows.length) {
           await client.query(`INSERT INTO public.${table} SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.${table}, $1)`,
             [JSON.stringify(page.rows)]);
-          total += page.rows.length;
+          rows += page.rows.length;
         }
-        opts.onProgress?.({ table, tablesDone: i, tables: tables.length + 1, rows: total });
+        opts.onProgress?.({ table, tablesDone: i, tables: tables.length + 1, rows, total });
         if (page.rows.length < PAGE) break;
       }
     }
@@ -79,7 +83,7 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
   } finally {
     await client.end().catch(() => undefined);
   }
-  return { rows: total, logMaxId: list.log_max_id };
+  return { rows, logMaxId: list.log_max_id };
 }
 
 /** LOCAL START RULE step 5: the old Log rows, oldest first, after the PC has started. A restart simply goes on (a row

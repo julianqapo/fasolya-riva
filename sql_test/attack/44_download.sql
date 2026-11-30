@@ -21,6 +21,12 @@ SELECT ok(atk.val(:'pc', 'SELECT public.download_rows(NULL, 0)') -> 'tables' ?& 
   'D02 the tables to copy');
 SELECT ok(NOT (atk.val(:'pc', 'SELECT public.download_rows(NULL, 0)') -> 'tables' ?| ARRAY['customer', 'join_table', 'reservation_order_pending',
   'customer_chat', 'push_outbox', 'business_subscription', 'sync_queue', 'login_attempt']), 'D02 never a cloud-only or own-server table');
+-- D02 and how many rows the copy brings (0162): every row of 901 in the listed tables but the Log, nothing of 902
+SELECT is((atk.val(:'pc', 'SELECT public.download_rows(NULL, 0)') ->> 'total_rows')::bigint,
+  (SELECT sum(n)::bigint FROM (SELECT t, (xpath('//n/text()', query_to_xml(format('SELECT count(*) AS n FROM public.%I WHERE %I = 901', t,
+     CASE WHEN t = 'business' THEN 'id' ELSE 'id_business' END), false, false, '')))[1]::text::bigint AS n
+     FROM jsonb_array_elements_text(atk.val(:'pc', 'SELECT public.download_rows(NULL, 0)') -> 'tables') t WHERE t <> 'log') c),
+  'D02 total_rows: every row the copy will bring, the Log aside');
 -- D03 only this business's rows, the password hashes with them (the PC checks logins itself, LOCAL LOGIN RULE)
 SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(:'pc', $$SELECT public.download_rows('staff', 0)$$) -> 'rows') r
             WHERE (r ->> 'id_business')::bigint <> 901), 0::bigint, 'D03 no row of another business');

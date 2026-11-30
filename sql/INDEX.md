@@ -453,7 +453,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC; it waits for the owner (SERVER APPROVAL RULE)
 - [check_local_server](rpc/check_local_server.sql) — (cloud) the signing function's check that a shop PC asking for its cloud logins is the business's active server (TOKEN SIGNING RULE b)
 - [get_local_server_status](rpc/get_local_server_status.sql) — (cloud) the owner's Shop PC card: the business's PC, the one waiting with who asked and when, the mode
-- [download_rows](rpc/download_rows.sql) — (cloud) the active shop PC copies its business page by page while the cloud is frozen, the staff's password hashes too (LOCAL START RULE)
+- [download_rows](rpc/download_rows.sql) — (cloud) the active shop PC copies its business page by page while the cloud is frozen, the staff's password hashes too, and learns first how many rows will come (LOCAL START RULE)
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
@@ -732,4 +732,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0159_pairing_checks](migrations/0159_pairing_checks.sql) — cloud: check_local_server (the signing function hands an approved PC its logins) and get_local_server_status (the owner's Shop PC card)
 - [0160_download_rows](migrations/0160_download_rows.sql) — cloud: download_rows, the shop PC's first copy of its business
 - [0161_sync_worker_functions](migrations/0161_sync_worker_functions.sql) — local: next_sync_batch, finish_sync_rows, fail_sync_row, mark_server_replaced for the sync worker
+- [0162_download_rows_total](migrations/0162_download_rows_total.sql) — cloud: download_rows' list also says how many rows the copy brings (total_rows), for the setup page's percentage
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

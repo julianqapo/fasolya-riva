@@ -37,7 +37,8 @@ export function useSetup() {
   const stage = status?.stage;
   useEffect(() => {
     if (!stage || !MOVING.includes(stage)) return;
-    const h = setInterval(() => void load(), 3000);
+    // every second while copying, so the percentage keeps rising; every 3 while it waits for the owner
+    const h = setInterval(() => void load(), stage === "preparing" ? 1000 : 3000);
     return () => clearInterval(h);
   }, [stage, load]);
 

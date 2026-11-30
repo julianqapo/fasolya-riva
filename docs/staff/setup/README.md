@@ -14,11 +14,15 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   checks the login with the cloud's signing function and asks, as that person, to become the server (request_local_server).
   The password is never kept. Why one's own login: the owner sees who asked, and an outsider's laptop gets nothing.
 - **Waiting for the owner:** who asked, for which business and when, and where the owner answers (Settings → Business →
-  Shop PC). The page reads the PC again every 3 seconds.
+  Shop PC). The page reads the PC again every 3 seconds (every second while it copies).
 - **Not approved:** the owner said no, or another PC asked after this one. **Ask again** starts over (the PC keeps its id).
 - **Approved:** the PC holds its cloud logins; next the owner taps **Switch to the shop PC**.
-- **Copying the business:** a bar and the rows copied so far; the cloud takes no orders meanwhile (SWITCH FROM CLOUD TO
-  HYBRID). A business already in hybrid (a replaced PC) is copied at once.
+- **Copying the business:** the percentage, a bar that fills and "1,240 of 3,000 records", rising every second (the page
+  reads the PC every second while it copies): the cloud says first how many records the copy brings (download_rows'
+  total_rows, 0162), and the PC counts each page it writes. Why: a bar that moved only between tables sat still for
+  minutes on a business with thousands of bills, and the owner could not tell a slow copy from a stuck one. The cloud
+  takes no orders meanwhile (SWITCH FROM CLOUD TO HYBRID). A business already in hybrid (a replaced PC) is copied at once.
+  The old change history comes afterwards in the background and is not in the percentage.
 - **Ready:** **Open the app** goes to the login on this PC.
 - **Switched off** (a newer PC was approved, or the business went back to the cloud) and **Business closed**: the PC takes
   no more orders.

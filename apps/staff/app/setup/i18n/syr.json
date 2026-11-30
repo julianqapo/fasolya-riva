@@ -23,6 +23,7 @@
   "copying.title": "ܡܦܩ ܨܘܪܬܐ ܕܥܒܕܐ",
   "copying.line": "ܥܢܢܐ ܡܣܟܐ ܥܕ ܕܫܠܡܐ ܨܘܪܬܐ. ܫܒܘܩ ܡܚܫܒܢܐ ܦܠܚ.",
   "copying.count": "{n} ܣܪ̈ܛܐ ܐܬܦܩܘ",
+  "copying.of": "{done} ܡܢ {total} ܣܪ̈ܛܐ",
   "copying.start": "ܡܫܪܐ…",
   "ready.title": "ܡܛܝܒ",
   "ready.line": "ܦܠܚ̈ܐ ܥܐܠܝܢ ܥܠ ܢܝܫܢܐ ܕܡܚܫܒܢܐ ܗܢܐ، ܐܦ ܕܠܐ ܐܝܢܬܪܢܝܬ.",

@@ -29,7 +29,7 @@ export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026
       reauth();
       if (!card.ownerPosLogin || !card.hasServer || card.syncType === "hybrid") throw new DbError("INVALID_VALUE");
       card.switchRequestedTo = "hybrid";
-      pc = { ...pc, stage: "preparing", progress: { tablesDone: 0, tables: 38, rows: 0 } };
+      pc = { ...pc, stage: "preparing", progress: { tablesDone: 0, tables: 38, rows: 0, total: 3000 } };
     }),
     setupStatus: () => wait(() => ({ ...pc })),
     ask: (slug, username, typed) => wait(() => {

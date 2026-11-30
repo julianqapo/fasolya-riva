@@ -116,17 +116,22 @@ function Gone({ t, s, touch }: Omit<P, "language">) {
   );
 }
 
-/** Copying the business: the tables done of all, and the rows so far, with a bar that fills (transform only). */
+/** Copying the business: the percentage, a bar that fills (transform only) and "1,240 of 3,000 records", rising every
+ *  second as the page asks again. A cloud that does not say the total shows the tables done of all instead. */
 function Copying({ t, language, s }: Omit<P, "touch">) {
   const p = s.status!.progress;
-  const share = p && p.tables ? Math.min(1, p.tablesDone / p.tables) : 0;
+  const share = !p ? 0 : p.total ? Math.min(1, p.rows / p.total) : p.tables ? Math.min(1, p.tablesDone / p.tables) : 0;
   return (
     <>
       <Lines icon={Download} tone="wait" title={t("copying.title")} lines={[t("copying.line")]} />
       <div className={styles.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
         <m.span className={styles.barFill} initial={false} animate={{ scaleX: share }} transition={{ duration: 0.4 }} />
       </div>
-      <p className={styles.count}>{p ? t("copying.count", { n: formatNumber(p.rows, language) }) : t("copying.start")}</p>
+      <p className={styles.count}>
+        {p ? <><b className={styles.percent}>{formatNumber(Math.floor(share * 100), language)}%</b>
+          {p.total !== null ? t("copying.of", { done: formatNumber(p.rows, language), total: formatNumber(p.total, language) })
+            : t("copying.count", { n: formatNumber(p.rows, language) })}</> : t("copying.start")}
+      </p>
     </>
   );
 }

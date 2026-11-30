@@ -23,6 +23,7 @@
   "copying.title": "Copying the business",
   "copying.line": "The cloud waits until the copy is done. Keep this PC on.",
   "copying.count": "{n} rows copied",
+  "copying.of": "{done} of {total} records",
   "copying.start": "Starting…",
   "ready.title": "Ready",
   "ready.line": "Staff log in on this PC's address, even without internet.",

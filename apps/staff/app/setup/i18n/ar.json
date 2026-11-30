@@ -23,6 +23,7 @@
   "copying.title": "نسخ العمل",
   "copying.line": "تنتظر السحابة حتى ينتهي النسخ. أبقِ الحاسوب يعمل.",
   "copying.count": "تم نسخ {n} صف",
+  "copying.of": "{done} من {total} سجل",
   "copying.start": "جارٍ البدء…",
   "ready.title": "جاهز",
   "ready.line": "يدخل الموظفون على عنوان هذا الحاسوب، حتى بلا إنترنت.",

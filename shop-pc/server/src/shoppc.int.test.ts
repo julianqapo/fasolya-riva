@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { migrate } from "./migrate.ts";
 import { openDatabase, type Database } from "./db.ts";
-import { downloadBusiness, downloadLog } from "./download.ts";
+import { downloadBusiness, downloadLog, type Progress } from "./download.ts";
 import { startSync } from "./sync.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
 
@@ -41,7 +41,11 @@ const fakeCloud: Cloud = {
     if (cloudState.replaced) throw new CloudError("SERVER_REPLACED", 400);
     if (name === "switch_step") { cloudState.steps.push(String(body.p_step)); return { sync_type: "hybrid" } as T; }
     if (name === "download_rows") {
-      if (body.p_table === null) return { tables: ["business", "business_sync", ...syncedTables], log_max_id: 500 } as T;
+      if (body.p_table === null) {
+        let total = 0;
+        for (const t of ["business", "business_sync", ...syncedTables].filter((x) => x !== "log")) total += await count(source, t);
+        return { tables: ["business", "business_sync", ...syncedTables], log_max_id: 500, total_rows: total } as T;
+      }
       return { rows: await sourceRows(String(body.p_table), Number(body.p_offset)) } as T;
     }
     if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position } as T;
@@ -80,7 +84,11 @@ const count = async (c: pg.Client, table: string) =>
   Number((await c.query(`SELECT count(*) AS n FROM public.${table} WHERE ${table === "business" ? "id" : "id_business"} = 1`)).rows[0].n);
 
 test("the first copy: every row of Riva, nothing of Adam, the counters past them, and the waiter logs in without the cloud", { skip }, async () => {
-  const done = await downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: true });
+  const seen: Progress[] = [];
+  const done = await downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: true, onProgress: (p) => seen.push(p) });
+  assert.deepEqual([seen[0].rows, seen.at(-1)!.rows], [0, done.rows], "the progress starts at 0 and ends at every row copied");
+  assert.equal(seen.at(-1)!.total, done.rows, "of the total the cloud announced: 100%");
+  assert.ok(seen.every((p, i) => i === 0 || p.rows >= seen[i - 1].rows), "and it only rises");
   assert.deepEqual(cloudState.steps, ["freeze_for_hybrid"], "the cloud was frozen first");
   assert.ok(done.rows > 20);
   for (const t of ["business", "business_sync", ...syncedTables.filter((x) => x !== "log")]) {

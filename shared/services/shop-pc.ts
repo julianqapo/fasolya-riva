@@ -26,7 +26,8 @@ export type SetupStatus = {
   slug: string | null;
   askedBy: string | null;
   askedAt: Date | null;
-  progress: { tablesDone: number; tables: number; rows: number } | null;
+  /** the copy: rows copied of total (null from a cloud that does not say: then tables done of tables shows instead) */
+  progress: { tablesDone: number; tables: number; rows: number; total: number | null } | null;
   problem: string | null;    // the last thing that went wrong while it works on its own (CLOUD_UNREACHABLE, LOCAL_NOT_EMPTY, …)
 };
 
