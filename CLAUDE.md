@@ -1073,9 +1073,13 @@ One line each; the full rule with its why is below in this section (and section 
     bar; the advice the person must act on is set apart. A paragraph is never longer than about two lines; the long
     explanation belongs in the page's help. Example: the base-currency reason was one 9-line paragraph; now it is four
     short lines and one highlighted line.
-14. **NOTHING CUT, NOTHING COVERED:** no value or label is cut short ("Choose your currenc…", "rica/Toronto"); a field
-    beside another gets short words (a city for a time zone, "Choose…" under a label that already says what); nothing
-    sits under the `?`.
+14. **NOTHING OVERFLOWS, NOTHING CUT, NOTHING COVERED — strict, no matter what (owner, 2026-11-30):** nothing on any
+    screen ever spills out of its place, is cut partly or sits under something else, in any state: not a value or label
+    ("Choose your currenc…", "rica/Toronto"), not a card, not its shadow when it lifts on hover, not a focus ring, not a
+    part in the longest language or with the most rows. Text wraps or gets shorter words (a city for a time zone,
+    "Choose…" under a label that already says what), never an ellipsis; a box that scrolls or clips leaves the room its
+    content's lift and shadow need; nothing sits under the `?`. Example: the customer app's "You're at … · Table 1" card
+    had 4px of room in its list; on hover its shadow became a grey box and its top edge was sliced off.
 15. **MEASURED BEFORE REPORTED, EVERY STATE:** before saying a screen is done, open it and measure every state it has
     (each form step, an error shown, each part open and closed, the longest language), not only the first screen: the
     page's `scrollHeight` equals the window height, the last element's bottom is inside the window, and no part has to
@@ -1106,13 +1110,24 @@ One line each; the full rule with its why is below in this section (and section 
     how many there are ("50 of 312"). The database sorts and counts (sql/RULES.md: TABLE READ RULE), never the screen.
     Why: a sorted, counted table is understood at a glance. Example: sorting only the 50 rows loaded would show the
     dearest of those 50 as the dearest product, while a dearer one waits in the next 50.
+19. **ROOM BETWEEN THINGS — strict (owner, 2026-11-30):** separate things never touch or crowd each other: at least 8px
+    between two things side by side or stacked inside a part (12px between cards), more between groups than inside a
+    group, and on touch their 48px touch areas never meet. The parts of a page still touch, split by their hairline
+    (The look). Why: crowded things read as one, and a finger meant for one lands on its neighbour. Example: the
+    Places search's touch area reached into the chips', so a tap on its bottom edge could choose a chip.
+20. **SECTIONS SPLIT THE SCREEN — strict (owner, 2026-11-30):** a screen with more than one kind of thing splits them
+    into sections, each under its own short grey title and set apart from the next by space or a hairline, so a person
+    sees at a glance what is there and where one group ends; never one long list mixing kinds. Example: Account puts
+    Choices, Your orders and Your data each in its own titled group; Places puts its places under "All places".
 
 **REJECTED BEFORE — the owner has already refused each of these; never show one again:** the desktop design squeezed
 onto a phone; a login off to one side instead of centred; things floating loose with no container or dividing line;
 a page that scrolls, or a part cut off at the bottom of the screen; a narrow column with empty sides on a wide screen;
 a wall of text; a cut value or label; the `?` anywhere but the end of the top bar, or covering text; anything that appears,
 grows or switches at once; a page or window without its header; a phone screen where the button is under the fold; a button stretched across a window or a page, or giant number keys; a column heading not lined up with its values; a
-table that cannot be sorted, shows no arrow, loads everything at once or does not say how many are loaded of how many.
+table that cannot be sorted, shows no arrow, loads everything at once or does not say how many are loaded of how many; anything that spills out of its
+place or is cut partly (an ellipsis, a card or its shadow cut by its list on hover); things crowded together, or touch areas
+that meet; different kinds of things mixed in one list with no section titles.
 
 Checked automatically on every commit (`shared/ui/design-rules.test.ts`): no raw colors or shadows in a style file, no
 `left`/`right` sides, no `transition: all`, no on-screen text longer than 140 characters outside help (rule 13), no

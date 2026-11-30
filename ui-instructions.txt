@@ -144,6 +144,9 @@ animated smoothly. Built once in the shared `Panel` and `AppShell`. (CLAUDE.md s
   no gaps between its parts, no floating cards: the side menu, the top bar and the parts touch, split by `1px`
   hairlines. Content inside a part (dishes, tables, tickets) sits as small white cards (`12px` corners) on
   `--bg-canvas`.
+  Inside a part, separate things keep room between them (at least `8px`, `12px` between cards), different kinds of
+  things sit in titled sections, and nothing overflows or is cut, a lifted card's shadow included (CLAUDE.md
+  STRICT SCREEN RULES 14, 19 and 20, owner 2026-11-30).
 - **Large (desktop): the side menu and the page.**
   - Side menu (Blanc's), `220px` wide (inline-start, so it moves to the right in RTL), background `--bg-surface`, a
     hairline on its inner edge. It holds:

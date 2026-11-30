@@ -33,6 +33,12 @@ computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
 - [ ] Wide screens use the width (side by side, not one narrow column); no wall of text; no value cut short; nothing
       under the `?`; none of REJECTED BEFORE (CLAUDE.md section 6).
 - [ ] No sideways scrolling anywhere, no cut-off text, in LTR and RTL.
+- [ ] Nothing overflows or is cut partly, in any state: no ellipsis, and every card that lifts on hover shows whole with
+      its shadow (hover each one; STRICT SCREEN RULES 14).
+- [ ] Room between things: at least 8px between separate things (12px between cards), and on touch no two 48px touch
+      areas meet (tap 23px around each small button; STRICT SCREEN RULES 19).
+- [ ] Sections: different kinds of things sit in their own sections, each with its short title, split by space or a
+      hairline (STRICT SCREEN RULES 20).
 - [ ] Every size, phones included: the page itself never scrolls (measure: the page's scroll height equals the
       screen's height); each part scrolls inside itself; adding rows to one part
       never moves another.
