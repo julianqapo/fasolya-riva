@@ -105,7 +105,7 @@ function Shell(p: ShellProps) {
             {back ? <button type="button" className={styles.bk} onClick={back.onBack} data-help="back"><Icon icon={BackIcon} size={22} />{back.label}</button> : <span />}
             <span className={styles.nbt}>{p.buttons}{help}</span>
           </div>
-          <h1 className={styles.lt}>{det ? p.phoneDetail!.title : p.title}{!det && p.titleAfter}</h1>
+          <h1 className={`${styles.lt} ${!det && p.titleAfter ? styles.ltAfter : ""}`}>{det ? p.phoneDetail!.title : p.title}{!det && p.titleAfter}</h1>
           {!det && <p className={styles.psub}>{p.subtitle}</p>}
           {!det && p.phoneTools && <div className={styles.ptools}>{p.phoneTools}</div>}
         </header>

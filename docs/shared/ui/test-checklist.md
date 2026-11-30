@@ -76,6 +76,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-30 (customer app, hover): every card that lifts (what is happening now, places, dishes) checked on Places,
+Orders, History, Account, a place and its table at 1440×900, 1280×800, 1180×820, 1024×768 and 820×1180 (Arabic): the room
+its lifted shadow needs is inside every box that clips it, no page scroll; the hovered "You're at" card screenshotted
+whole. Touch probes on tablet and phone (360×640, 390×844, 430×932): no overlaps, every page fits. Fixed from it on the
+phone: the Places search sits 3px further from the chips, and a place's title starts 4px lower, so the pin star's touch
+(48px, beside and below it) no longer meets the scan button's. Not checked: light theme, Syriac, Kurdish.
 2026-11-29 (customer app, full scan): every page (Places, a place, the table's Menu, Bill, Gifts and Chat, Orders,
 History, Account) measured with 40 extra rows in every list at 360×600, 390×844, 430×932, 768×1024, 820×1180, 1180×820,
 1280×800, 1366×600 and 1920×1080 (Arabic): no page scroll, nothing sideways, nothing cut. Touch tested by tapping 23px

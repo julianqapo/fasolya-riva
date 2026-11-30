@@ -16,8 +16,11 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
    is a column: customer-shell.module.css) */
 .list { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .stack { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
-/* cards that lift on hover keep their shadow inside the list's edge */
-.cards { padding: 4px; margin: -4px; }
+/* cards that lift on hover keep their shadow inside the list's edge: a list clips what spills out, and the lifted shadow
+   (--elev-2) reaches about 16px to the sides and 24px down. The room reaches into the page's margin, so nothing moves; the
+   top keeps 4px, since the room above would cover the chips over the list and take their taps. (Owner, 2026-11-30: the
+   "You're at" card was cut on hover.) */
+.cards { padding: 4px 16px 24px; margin: -4px -16px -24px; }
 .sub { font-size: 12px; color: var(--text-secondary); }
 .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qty { min-width: 26px; height: 22px; border-radius: 6px; background: var(--bg-canvas); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }

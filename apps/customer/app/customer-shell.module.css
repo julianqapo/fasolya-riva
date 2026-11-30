@@ -11,6 +11,8 @@
 .bk { display: flex; align-items: center; gap: 2px; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; padding: 0; }
 .nbt { display: flex; gap: 6px; align-items: center; }
 .lt { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+/* a title with a button after it (a place's pin star) starts 4px lower, so the star's touch is below the scan button's */
+.lt.ltAfter { margin-top: 4px; }
 .psub { margin: 0; font-size: 13px; color: var(--text-secondary); padding: 1px 0 8px; }
 .ptools { padding: 0 0 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 /* the body is a column: its lists (ui.list) shrink to the room left and scroll inside themselves, while titles, cards,
@@ -60,7 +62,11 @@
 .chead p { margin: 2px 0 0; font-size: 15px; color: var(--text-secondary); }
 .cback { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-primary-text); font-size: 14px; font-weight: 600;
   cursor: pointer; margin-bottom: 6px; border: 0; background: none; padding: 0; }
-.cpage .body { flex: 1; min-height: 0; overflow: auto; margin-inline: -6px; padding-inline: 6px; padding-bottom: 6px; }
+/* the body scrolls too, so it leaves the same room as a card list (ui.module.css .cards), reaching into the page's margin */
+.cpage .body { flex: 1; min-height: 0; overflow: auto; margin: -4px -16px -20px; padding: 4px 16px 24px; }
+/* a tablet is touched: 6px more above, so the 48px touch of a row of chips over the page (9px under each chip) ends
+   before the first card starts */
+.cshell[data-layout="tablet"] .cpage .body { padding-top: 10px; }
 .cdetail { width: clamp(280px, 28vw, 400px); margin-top: 22px; border-radius: 22px; background: var(--bg-card); box-shadow: var(--elev-3); border: 1px solid var(--border-hairline);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden; flex: none; }
 

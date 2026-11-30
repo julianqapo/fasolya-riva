@@ -28,13 +28,19 @@ opened a tool for staff.
 - **48px under a finger (2026-11-29):** on a phone and a tablet every button and link takes a 48px touch, as the rules
   ask (Apple's own minimum is 44): the shared Button at its touch size (customer `ui.tsx` wraps it), the phone's tabs as
   tall as the tab bar, and scan, the bell, the `?`, Back, the chips, the switches, the pin star and the tablet's top bar
-  keep their look but take a larger invisible touch area, spaced so no two areas cover each other. Why: a scan measured
+  keep their look but take a larger invisible touch area, spaced so no two areas cover each other. (2026-11-30: the Places
+  search moved 3px from the chips, and a place's title starts 4px lower, so its pin star's touch clears scan's.) Why: a scan measured
   scan, the bell and the `?` at 32×30, Back at 22 tall and the switches at 27, too small for a finger.
 - **Only lists scroll (owner, 2026-11-29):** the page body is a column; titles, cards, totals and buttons always stay in
   view, and each list (places, dishes, sections, your orders at a table, the bill's dishes, wishes, people, orders,
   visits, Account's rows) shrinks to the room left and scrolls inside itself (`ui.list`, `ui.stack` in ui.module.css).
   Why: the whole page scrolled as one block, so the bill's total or the Place order button could sit below the fold
   and the customer had to scroll to find them. Checked with 40 extra rows forced into every list at every size.
+- **A lifted card is never cut (owner, 2026-11-30):** a list that scrolls cuts what spills past its edge, so every list of
+  cards and the page body leave the room the hover shadow needs (16px at the sides, 24px under, 4px above), reaching into the
+  page's margin so nothing moves; the cards of what is happening now rest at the normal shadow and lift one height on hover,
+  like every card. On a tablet the body starts 6px lower, so the chips' touch above it ends before the first card. Why: the
+  "You're at … · Table 1" card had 4px of room; on hover its shadow became a grey box and its top edge was sliced off.
 - Colours: the studio's names map onto the theme tokens (`--label` → `--text-primary`, `--fill` → `--bg-canvas`, the
   page → `--bg-surface`); the studio's hairline rings are real `1px` borders (DEPTH AND SHADOWS: only the four soft
   shadows). The `?` stays the last thing in the top bar (HELP AT THE END OF THE TOP BAR), so the picture sits before it.
