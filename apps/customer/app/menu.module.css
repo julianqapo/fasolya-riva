@@ -11,8 +11,10 @@
 .how [role="radio"] { min-height: 28px; font-size: 13px; padding-inline: 12px; }
 .where { font-size: 12px; color: var(--text-secondary); }
 .closed { margin: 8px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 600; }
-.split { display: flex; gap: 22px; align-items: flex-start; }
-.rail { position: sticky; top: 0; width: 150px; flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 12px; }
+/* the sections beside the dishes: each scrolls inside itself, the place's band stays in view */
+.split { display: flex; gap: 22px; flex: 0 1 auto; min-height: 0; }
+.rail { width: 150px; flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 12px; overflow-y: auto; }
+.pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .rail button { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600;
   color: var(--text-secondary); cursor: pointer; border: 0; background: none; text-align: start;
   transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
@@ -53,8 +55,8 @@
    (as the phone's chips) and how you order goes under the place's name; before, the name broke in two and each dish's
    price broke into four lines */
 @container (max-width: 620px) {
-  .split { flex-direction: column; align-items: stretch; gap: 4px; }
-  .rail { position: static; width: auto; flex-direction: row; gap: 6px; padding-top: 6px; overflow-x: auto; scrollbar-width: none; }
+  .split { flex-direction: column; gap: 4px; }
+  .rail { width: auto; flex: none; flex-direction: row; gap: 6px; padding-top: 6px; overflow-x: auto; scrollbar-width: none; }
   .rail::-webkit-scrollbar { display: none; }
   .rail button { flex: none; white-space: nowrap; }
   .cover { flex-wrap: wrap; row-gap: 10px; }

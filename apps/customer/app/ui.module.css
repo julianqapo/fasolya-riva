@@ -12,6 +12,12 @@ button.row:hover, a.row:hover { background: var(--bg-canvas); }
 button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the chosen row stays tinted (button.row's background: none hid .sel) */
 .sel { background: var(--accent-primary-tint); }
 .grow { flex: 1; min-width: 0; }
+/* a list scrolls inside itself and gives up height first; a stack passes that down to the list inside it (the page body
+   is a column: customer-shell.module.css) */
+.list { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.stack { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+/* cards that lift on hover keep their shadow inside the list's edge */
+.cards { padding: 4px; margin: -4px; }
 .sub { font-size: 12px; color: var(--text-secondary); }
 .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qty { min-width: 26px; height: 22px; border-radius: 6px; background: var(--bg-canvas); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }

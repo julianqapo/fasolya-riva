@@ -17,7 +17,7 @@ export function PlaceDesktop({ t, rtl, lang, s }: ViewProps) {
       back={{ label: t("back_places"), onBack: s.back }}
       top={ready ? <Cover t={t} lang={lang} o={o} star={<Star t={t} s={s} />} /> : undefined}
       detail={ready ? <OrderCard t={t} lang={lang} o={o} onPlace={() => void s.placeOrder()} /> : undefined}>
-      {ready ? <div className={menu.split}><SectionRail t={t} lang={lang} o={o} /><div className={ui.grow}><MenuList t={t} lang={lang} o={o} /></div></div>
+      {ready ? <div className={menu.split}><SectionRail t={t} lang={lang} o={o} /><div className={menu.pane}><MenuList t={t} lang={lang} o={o} /></div></div>
         : <Status t={t} s={s} />}
     </CustomerShell>
   );

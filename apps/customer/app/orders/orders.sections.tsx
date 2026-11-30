@@ -22,7 +22,7 @@ export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolea
   const on = s.items.filter((i) => !i.ended), ended = s.items.filter((i) => i.ended);
   const card = (i: OrdersState["items"][number]) => <LiveCard key={i.key} t={t} i={i} selected={large && s.item?.key === i.key} onOpen={() => s.choose(i.key)} />;
   return (
-    <div>
+    <div className={`${ui.list} ${ui.cards}`}>
       {on.length ? <>
         <h2 className={ui.area}>{t("on_its_way")}</h2>
         <div className={live.lives}>{on.map(card)}</div>

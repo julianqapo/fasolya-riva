@@ -10,9 +10,14 @@ opened a tool for staff.
 - Phone: Back and the page's buttons (the `?` last), the large title, the page's tools, the page scrolling inside
   itself, its floating bar, and a floating tab bar with Places, Orders, History, Account.
 - Tablet and desktop: a top bar (Fasolya, the four tabs in a pill, the page's tools, the customer's picture, the `?`
-  last), the page centred (at most 1600px, the top bar's brand and "?" lined up with it), the detail as a floating card beside it
-  (28% of the width, 280–400px). Why: at 1240px a 1920 screen had 340px empty on each side, and a fixed 350px card left
-  an upright tablet's menu 170px wide. The page is a container: its parts follow the room left beside the card.
+  last), the page across the whole width and height of the screen, the detail as a floating card beside it (28% of the width,
+  280–400px). Why: at 1240px a 1920 screen had 340px empty on each side, and a fixed 350px card left an upright tablet's
+  menu 170px wide. The page is a container: its parts follow the room left beside the card.
+- **Only lists scroll (owner, 2026-11-29):** the page body is a column; titles, cards, totals and buttons always stay in
+  view, and each list (places, dishes, sections, your orders at a table, the bill's dishes, wishes, people, orders,
+  visits, Account's rows) shrinks to the room left and scrolls inside itself (`ui.list`, `ui.stack` in ui.module.css).
+  Why: the whole page scrolled as one block, so the bill's total or the Place order button could sit below the fold
+  and the customer had to scroll to find them. Checked with 40 extra rows forced into every list at every size.
 - Colours: the studio's names map onto the theme tokens (`--label` → `--text-primary`, `--fill` → `--bg-canvas`, the
   page → `--bg-surface`); the studio's hairline rings are real `1px` borders (DEPTH AND SHADOWS: only the four soft
   shadows). The `?` stays the last thing in the top bar (HELP AT THE END OF THE TOP BAR), so the picture sits before it.

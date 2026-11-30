@@ -6,9 +6,9 @@
 //   and a floating tab bar with the four tabs (Places, Orders, History, Account; Account shows the customer's photo).
 //   A detail (your order, a chat, a visit) opens over the page on the phone, with Back to the page.
 //   Tablet and desktop: a top bar like a shop's website (Fasolya, the four tabs in a pill, the page's tools, scan, the
-//   bell, the customer's picture, the "?" last), the page centred below it (at most 1240px), and the detail as a
+//   bell, the customer's picture, the "?" last), the page below it across the whole width, and the detail as a
 //   floating card beside it.
-// The page never scrolls; its body and the detail scroll inside themselves (FITS THE SCREEN). Changing page slides the
+// The page never scrolls; only its lists and the detail's lines scroll inside themselves (FITS THE SCREEN). Changing page slides the
 // new one in (NOTHING POPS IN). Pages give their words, help and parts; this file decides where they sit.
 import { createContext, type ReactNode } from "react";
 import Link from "next/link";

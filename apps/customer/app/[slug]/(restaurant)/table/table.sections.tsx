@@ -58,6 +58,7 @@ export function Waiting({ t, lang, s }: P) {
   return (
     <>
       <h2 className={ui.area}>{t("orders_at", { name: s.o.place?.name ?? "" })}</h2>
+      <div className={`${ui.list} ${ui.cards}`}>
       {s.waiting.map((w) => {
         const open = w.status === "pending";
         return (
@@ -76,6 +77,7 @@ export function Waiting({ t, lang, s }: P) {
           </div>
         );
       })}
+      </div>
     </>
   );
 }
@@ -92,11 +94,12 @@ export function BillLines({ t, lang, s, withRows }: P & { withRows: boolean }) {
   return (
     <>
       <h2 className={ui.area}>{t("your_bill")}</h2>
-      <div className={ui.inset}>
-        {(b?.lines ?? []).map((l, n) => (
+      {/* the dishes scroll inside the card; the total and Ask for the bill stay in view */}
+      <div className={`${ui.inset} ${ui.stack}`}>
+        {(b?.lines ?? []).length > 0 && <div className={`${ui.list} ${styles.billLines}`}>{(b?.lines ?? []).map((l, n) => (
           <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{dishName(s, l.idProduct, lang)}</span>
             <span className={ui.amt}>{money(l.quantity * l.price, money0(s), lang)}</span></div>
-        ))}
+        ))}</div>}
         <div className={ui.row}><b className={ui.grow}>{t("total_so_far")}</b><b className={ui.amt}>{money(b?.total ?? 0, money0(s), lang)}</b></div>
         {withRows && <AskRow t={t} lang={lang} s={s} />}
       </div>
@@ -171,7 +174,7 @@ export function Wishes({ t, lang, s }: P) {
   return (
     <>
       <h2 className={ui.area}>{t("wishes_here")}</h2>
-      <div className={ui.inset}>
+      <div className={`${ui.inset} ${ui.list}`}>
         {s.wishes.length ? s.wishes.map((w) => {
           const d = s.o.dishes.find((x) => x.id === w.idProduct);
           return (
@@ -201,7 +204,7 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
   return (
     <>
       <h2 className={ui.area}>{t("people_here")}</h2>
-      <div className={ui.inset}>
+      <div className={`${ui.inset} ${ui.list}`}>
         {s.people.length ? s.people.map((p) => {
           const st = state(s, p), c = s.chatOf(p.idJoin);
           return (

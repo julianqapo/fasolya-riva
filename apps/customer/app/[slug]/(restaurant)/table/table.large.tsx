@@ -24,7 +24,7 @@ export function TableLarge({ t, rtl, lang, s, layout }: ViewProps & { layout: "t
     <CustomerShell t={t} rtl={rtl} layout={layout} help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}
       top={<Tabs t={t} s={s} />} contentKey={s.tab} detail={side}>
       {s.tab === "menu" && <Waiting {...P} />}
-      {s.tab === "menu" && <div className={menu.split}><SectionRail t={t} lang={lang} o={s.o} /><div className={ui.grow}><MenuList t={t} lang={lang} o={s.o} /></div></div>}
+      {s.tab === "menu" && <div className={menu.split}><SectionRail t={t} lang={lang} o={s.o} /><div className={menu.pane}><MenuList t={t} lang={lang} o={s.o} /></div></div>}
       {s.tab === "bill" && <><Waiting {...P} /><BillLines {...P} withRows={false} /></>}
       {s.tab === "gifts" && <Wishes {...P} />}
       {s.tab === "chat" && <People t={t} s={s} large />}

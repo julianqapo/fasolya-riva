@@ -39,9 +39,10 @@ export function Chips({ t, s }: { t: T; s: PlacesState }) {
 export function PlaceList({ t, lang, s }: { t: T; lang: Language; s: PlacesState }) {
   if (!s.list.length && !s.loading && !s.error) return <Empty icon={Search} title={t("none.title")} line={t("none.line")} />;
   return (
-    <div>
+    <div className={ui.stack}>
       {s.error && <Failure text={t(s.error)} onRetry={s.retry} t={t} />}
       {s.list.length > 0 && <h2 className={ui.area}>{t(s.near ? "nearest" : "all_places")}</h2>}
+      <div className={`${ui.list} ${ui.cards}`}>
       <div className={styles.list}>
         {s.list.map((p) => (
           <Link key={p.id} href={`/${p.slug}`} className={styles.place} data-help="place">
@@ -58,6 +59,7 @@ export function PlaceList({ t, lang, s }: { t: T; lang: Language; s: PlacesState
       {s.loading && <p className={styles.loading}>{t("loading")}</p>}
       {/* the next 30 load when the end of the list comes into view */}
       {s.hasMore && <MoreWhenSeen onSeen={s.more} />}
+      </div>
     </div>
   );
 }
@@ -101,7 +103,7 @@ export function NowTop({ t, rtl, now, withOrders }: { t: T; rtl: boolean; now: N
   const router = useRouter();
   if (!now.seat && !(withOrders && now.items.length)) return null;
   return (
-    <div className={styles.now}>
+    <div className={`${styles.now} ${ui.list} ${ui.cards}`}>
       {now.seat && <SeatCard t={t} seat={now.seat} rtl={rtl} />}
       {withOrders && <LiveCards t={t} items={now.items} onOpen={(i) => router.push(`/orders?order=${i.key}`)} />}
     </div>

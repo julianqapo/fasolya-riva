@@ -76,6 +76,11 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-29 (later), the customer app across the whole screen, only lists scrolling: every page (Places, a place's menu,
+the table's Menu, Bill, Gifts and Chat tabs, Orders, History, Account) with 40 extra rows forced into every list, at
+360×600, 375×667, 390×844, 768×1024, 820×1180, 1024×768, 1180×820, 1280×800, 1366×600, 1440×900 and 1920×1080 in
+English and Arabic: the page body never scrolls, nothing sideways, nothing cut; each list scrolls inside itself.
+
 2026-11-29, the customer app (go.fasolya.com) on the development database, signed in: Places, a place's menu, the table
 page (Menu tab), Orders, History and Account measured at all 12 sizes of section 3 in Arabic, and at 360×600, 390×844,
 768×1024, 1024×768, 1366×600 and 1920×1080 in English: no page scroll, no sideways scroll, nothing cut. Fixed from it: the

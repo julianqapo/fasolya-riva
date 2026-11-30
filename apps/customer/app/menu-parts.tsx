@@ -80,7 +80,7 @@ export function MenuList({ t, lang, o }: P) {
   const p = o.place!;
   const shown = o.sections.filter((s) => !o.section || s.id === o.section);
   return (
-    <div>
+    <div className={`${ui.list} ${ui.cards}`}>
       {shown.map((s) => (
         <section key={s.id}>
           <h2 className={styles.h}>{word(s.name, lang)}</h2>

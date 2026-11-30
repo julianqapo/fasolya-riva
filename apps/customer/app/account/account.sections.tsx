@@ -34,7 +34,8 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
   if (!me) return null;
   const themeValue = s.theme === "automatic" ? "auto" : (s.themes.find((x) => x.id === s.theme)?.scheme ?? "auto");
   return (
-    <div className={styles.page}>
+    // a list of settings: on a phone too short for every row (360×600) the rows scroll inside, the page never does
+    <div className={`${styles.page} ${ui.list}`}>
       <div className={styles.col}>
       <div className={ui.inset}>
         <button type="button" className={`${ui.row} ${styles.me}`} data-help="profile" onClick={() => s.open("profile")}>

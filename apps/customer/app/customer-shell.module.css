@@ -13,6 +13,10 @@
 .lt { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 .psub { margin: 0; font-size: 13px; color: var(--text-secondary); padding: 1px 0 8px; }
 .ptools { padding: 0 0 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+/* the body is a column: its lists (ui.list) shrink to the room left and scroll inside themselves, while titles, cards,
+   totals and buttons stay in view (owner, 2026-11-29: "the screen should fit everything; a list scrolls within itself").
+   The body itself scrolls only as a last resort, on a phone too small even for the parts that are not lists. */
+.body { display: flex; flex-direction: column; }
 .pshell .body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 12px; }
 .pshell .detailIn { padding: 0; background: var(--bg-card); display: flex; flex-direction: column; }
 /* the floating tab bar: frosted, round, the chosen tab in orange */
@@ -26,8 +30,7 @@
 
 /* ===== Tablet and desktop ===== */
 .cshell { display: flex; flex-direction: column; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
-.ctop { flex: none; height: 64px; display: flex; align-items: center; gap: 20px; border-bottom: 0.5px solid var(--border-hairline);
-  padding-inline: max(28px, calc((100% - 1600px) / 2 + 28px)); }   /* the brand and the "?" line up with the page under them on any width */
+.ctop { flex: none; height: 64px; display: flex; align-items: center; gap: 20px; padding: 0 28px; border-bottom: 0.5px solid var(--border-hairline); }
 .cshell[data-layout="tablet"] .ctop { height: 70px; }
 .cbrand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
 .cbrand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
@@ -41,8 +44,9 @@
 /* an upright tablet: the detail card narrows to 280px so the page keeps the room; the tabs pill narrows and the brand keeps only its F, so the top bar's tools stay on the screen */
 @media (max-width: 900px) { .cshell[data-layout="tablet"] .ctabs a { padding: 9px 14px; } .cshell[data-layout="tablet"] .cbrand b { display: none; } .cshell[data-layout="tablet"] .ctop { gap: 14px; padding: 0 20px; } }
 .avMe { display: grid; cursor: pointer; }
-/* the page uses the width up to 1600px (USE THE SPACE: a 1920 screen had 340px empty on each side at 1240px) */
-.cmain { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 0 28px 22px; width: 100%; max-width: 1600px; margin: 0 auto; }
+/* the page takes the whole width and height of the screen (owner, 2026-11-29: "take the full width"; before, it stopped
+   at 1240px and a 1920 screen was empty at the sides) */
+.cmain { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 0 28px 22px; width: 100%; }
 /* the page is a container: its parts (the menu's sections, Account's columns) follow the room left beside the detail card */
 .cpage { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
 .chead { padding: 22px 0 6px; }

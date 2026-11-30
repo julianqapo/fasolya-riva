@@ -1,12 +1,12 @@
-/* apps/customer/app/account/account.module.css — Account as the Fresh layout draws it: grouped lists in one centred
-   column (at most 640px), or two side by side where the page is wide; the profile card a little taller; red rows for
+/* apps/customer/app/account/account.module.css — Account as the Fresh layout draws it: grouped lists in one column
+   across the page, or two side by side where the page is wide (the whole width, owner 2026-11-29); the profile card a little taller; red rows for
    what cannot be undone. Tokens only. */
-.page { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; }
+.page { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; }
 .col { display: flex; flex-direction: column; gap: 6px; }
 /* a wide page (a sideways tablet, a computer): two columns, so nothing scrolls and the sides are not left empty; before,
    one 640px column ran 144px off a 1024×768 tablet and 232px off a 1366×600 laptop. Lined up under the page title. */
 @container (min-width: 860px) {
-  .page { max-width: 1200px; width: 100%; margin: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-items: start; }
+  .page { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-items: start; }
 }
 /* the phone: rows at the 48px touch size and smaller group titles, so the whole page fits a 390×844 phone (it ran 80px
    past it) */
