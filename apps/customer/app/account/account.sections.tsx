@@ -4,7 +4,7 @@
 // wide, one under the other elsewhere), and the window each row opens (the shared Modal). Props in, callbacks
 // out; no data access.
 import { useRef } from "react";
-import { ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera } from "lucide-react";
+import { ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera, LogOut } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -34,40 +34,47 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
   if (!me) return null;
   const themeValue = s.theme === "automatic" ? "auto" : (s.themes.find((x) => x.id === s.theme)?.scheme ?? "auto");
   return (
-    // a list of settings: on a phone too short for every row (360×600) the rows scroll inside, the page never does
+    // a list of settings: on a phone too short for every row (360×600) the rows scroll inside, the page never does.
+    // Phone: the profile row, then each group's title over its rows. Larger: each group a card with its title inside,
+    // placed by account.module.css for the room there is.
     <div className={`${styles.page} ${ui.list}`}>
-      <div className={styles.col}>
-      <div className={ui.inset}>
+      <div className={`${ui.inset} ${styles.profile}`}>
         <button type="button" className={`${ui.row} ${styles.me}`} data-help="profile" onClick={() => s.open("profile")}>
           <Avatar profile={me} url={photoUrl} size="big" />
-          <div className={ui.grow}><b>{me.name}</b><div className={ui.sub}>{me.email}</div></div>
-          <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
+          <div className={`${ui.grow} ${styles.who}`}><b>{me.name}</b><div className={ui.sub}>{me.email}</div></div>
+          <span className={`${ui.sub} ${styles.arrow}`}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
+          <span className={styles.edit}>{t("your_profile")}</span>
         </button>
       </div>
-      <h2 className={ui.area}>{t("choices")}</h2>
-      <div className={ui.inset}>
-        <div className={ui.row}><Icon icon={Sun} size={18} /><span className={ui.grow}>{t("theme")}</span>
-          <Choice label={t("theme")} hideLabel segmented value={themeValue} data-help="theme"
-            onPick={(v) => s.setTheme(v === "auto" ? "automatic" : (s.themes.find((x) => x.scheme === v)?.id ?? "automatic"))}
-            options={[{ id: "light", label: t("light") }, { id: "dark", label: t("dark") }, { id: "auto", label: t("auto") }]} />
-        </div>
-        <button type="button" className={ui.row} data-help="language" onClick={() => s.open("language")}><RowBody icon={Globe} label={t("language")} value={LANGUAGES[lang].name} rtl={rtl} /></button>
-        <button type="button" className={ui.row} data-help="install" onClick={() => s.open("install")}><RowBody icon={Download} label={t("install")} rtl={rtl} /></button>
-      </div>
-      </div>
-      <div className={styles.col}>
-      <h2 className={ui.area}>{t("for_orders")}</h2>
-      <div className={ui.inset}>
-        <button type="button" className={ui.row} data-help="phones" onClick={() => s.open("phones")}><RowBody icon={Phone} label={t("phones")} value={String(s.contacts.length)} rtl={rtl} /></button>
-        <button type="button" className={ui.row} data-help="addresses" onClick={() => s.open("addresses")}><RowBody icon={MapPin} label={t("addresses")} value={s.addresses[0]?.street ?? ""} rtl={rtl} /></button>
-        <button type="button" className={ui.row} data-help="debts" onClick={() => s.open("debts")}><RowBody icon={Wallet} label={t("debts")} value={String(s.pendingDebts.length)} rtl={rtl} /></button>
-        <button type="button" className={ui.row} data-help="blocks" onClick={() => s.open("blocks")}><RowBody icon={MessageCircle} label={t("chats")} rtl={rtl} /></button>
-      </div>
-      <h2 className={ui.area}>{t("your_data")}</h2>
-      <div className={ui.inset}>
-        <button type="button" className={`${ui.row} ${styles.danger}`} data-help="delete-account" onClick={() => s.open("delete")}><RowBody icon={Trash2} label={t("delete_account")} danger rtl={rtl} /></button>
-        <button type="button" className={ui.row} data-help="log-out" onClick={() => void s.logOut()}><RowBody label={t("log_out")} danger rtl={rtl} /></button>
-      </div>
+      <div className={styles.groups}>
+        <section className={`${styles.group} ${styles.choices}`}>
+          <h2 className={ui.area}>{t("choices")}</h2>
+          <div className={`${ui.inset} ${styles.rows}`}>
+            <div className={ui.row}><Icon icon={Sun} size={18} /><span className={ui.grow}>{t("theme")}</span>
+              <Choice label={t("theme")} hideLabel segmented value={themeValue} data-help="theme"
+                onPick={(v) => s.setTheme(v === "auto" ? "automatic" : (s.themes.find((x) => x.scheme === v)?.id ?? "automatic"))}
+                options={[{ id: "light", label: t("light") }, { id: "dark", label: t("dark") }, { id: "auto", label: t("auto") }]} />
+            </div>
+            <button type="button" className={ui.row} data-help="language" onClick={() => s.open("language")}><RowBody icon={Globe} label={t("language")} value={LANGUAGES[lang].name} rtl={rtl} /></button>
+            <button type="button" className={ui.row} data-help="install" onClick={() => s.open("install")}><RowBody icon={Download} label={t("install")} rtl={rtl} /></button>
+          </div>
+        </section>
+        <section className={`${styles.group} ${styles.orders}`}>
+          <h2 className={ui.area}>{t("for_orders")}</h2>
+          <div className={`${ui.inset} ${styles.rows}`}>
+            <button type="button" className={ui.row} data-help="phones" onClick={() => s.open("phones")}><RowBody icon={Phone} label={t("phones")} value={String(s.contacts.length)} rtl={rtl} /></button>
+            <button type="button" className={ui.row} data-help="addresses" onClick={() => s.open("addresses")}><RowBody icon={MapPin} label={t("addresses")} value={s.addresses[0]?.street ?? ""} rtl={rtl} /></button>
+            <button type="button" className={ui.row} data-help="debts" onClick={() => s.open("debts")}><RowBody icon={Wallet} label={t("debts")} value={String(s.pendingDebts.length)} rtl={rtl} /></button>
+            <button type="button" className={ui.row} data-help="blocks" onClick={() => s.open("blocks")}><RowBody icon={MessageCircle} label={t("chats")} rtl={rtl} /></button>
+          </div>
+        </section>
+        <section className={`${styles.group} ${styles.data}`}>
+          <h2 className={ui.area}>{t("your_data")}</h2>
+          <div className={`${ui.inset} ${styles.rows}`}>
+            <button type="button" className={`${ui.row} ${styles.danger}`} data-help="delete-account" onClick={() => s.open("delete")}><RowBody icon={Trash2} label={t("delete_account")} danger rtl={rtl} /></button>
+            <button type="button" className={ui.row} data-help="log-out" onClick={() => void s.logOut()}><RowBody icon={LogOut} label={t("log_out")} danger rtl={rtl} /></button>
+          </div>
+        </section>
       </div>
     </div>
   );

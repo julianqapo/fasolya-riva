@@ -76,6 +76,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-11-29 (redesign of Account, Places' seat card): Account re-laid out per screen (profile card with Your data at the
+start and two group cards beside them on large screens; two cards over Your data on an upright tablet; the list on the
+phone); Places' "You're at" card sits in the place cards' grid. Seen by eye at 1920×1080, 1440×900, 1280×800, 1024×768,
+768×1024 and 390×844 (Arabic; 1280×800 in English) and measured on every page at 360×600, 390×844, 768×1024, 820×1180,
+1024×768, 1366×600 and 1920×1080: no page scroll, nothing sideways, nothing cut.
+
 2026-11-29 (later), the customer app across the whole screen, only lists scrolling: every page (Places, a place's menu,
 the table's Menu, Bill, Gifts and Chat tabs, Orders, History, Account) with 40 extra rows forced into every list, at
 360×600, 375×667, 390×844, 768×1024, 820×1180, 1024×768, 1180×820, 1280×800, 1366×600, 1440×900 and 1920×1080 in
