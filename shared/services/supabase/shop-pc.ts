@@ -8,22 +8,22 @@ import { caller } from "./rpc.ts";
 
 type SetupAnswer = { stage: SetupStatus["stage"]; slug: string | null; asked_by: string | null; asked_at: string | null;
   progress: { tablesDone: number; tables: number; rows: number; total?: number | null } | null; problem: string | null;
-  move?: SetupStatus["move"] };
+  move?: SetupStatus["move"]; start_again?: { unsent: number | null } | null };
 const setup = (a: SetupAnswer): SetupStatus => ({ stage: a.stage, slug: a.slug, askedBy: a.asked_by, askedAt: a.asked_at ? new Date(a.asked_at) : null,
   progress: a.progress ? { tablesDone: a.progress.tablesDone, tables: a.progress.tables, rows: a.progress.rows, total: a.progress.total ?? null } : null, problem: a.problem,
-  move: a.move ?? null });
+  move: a.move ?? null, startAgain: a.start_again ?? null });
 
 export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone: (code: string) => void): ShopPcDb {
   const { call } = caller(client, onLoginGone);
   /** One of the shop PC's own setup calls; its refusals carry {code} like the database's. */
-  async function pc(path: string, body?: object): Promise<SetupStatus> {
+  async function pc(path: string, body?: object, ms = 15_000): Promise<SetupStatus> {
     let r: Response;
     try {
       // the setup calls exist only on the PC itself, so they go to the address the page was opened on (the installer opens
       // it at http://localhost:<port>/setup/, before the PC has any name of its own)
       const origin = typeof window !== "undefined" ? window.location.origin : base;
       r = await withTimeout(fetch(`${origin}/setup/v1/${path}`, body ? { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify(body) } : {}), 15_000);
+        body: JSON.stringify(body) } : {}), ms);
     } catch (e) {
       throw e instanceof DbError ? e : new DbError("OFFLINE");
     }
@@ -69,5 +69,7 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     setupStatus: () => pc("status"),
     ask: (slug, username, password) => pc("ask", { slug, username, password }),
     startOver: () => pc("start-over", {}),
+    // the PC empties and rebuilds its database meanwhile: up to two minutes
+    startAgain: (username, password, confirm) => pc("start-again", { username, password, confirm }, 120_000),
   };
 }

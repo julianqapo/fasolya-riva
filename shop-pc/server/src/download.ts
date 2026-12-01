@@ -42,7 +42,7 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
   try {
     await client.query("BEGIN");
     await client.query("SET LOCAL session_replication_role = replica");   // triggers off for this copy only
-    // LOCAL START RULE: an empty database only. A PC that held a business before is emptied by a reinstall, after the
+    // LOCAL START RULE: an empty database only. A PC that held a business before is emptied first (fresh.ts), after the
     // UNSENT CHANGES warning (TRYING HYBRID AGAIN), never here
     if (Number((await client.query("SELECT count(*) AS n FROM public.business")).rows[0].n) > 0) {
       throw new DownloadError("LOCAL_NOT_EMPTY", "this PC's database already holds a business");

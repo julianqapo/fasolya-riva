@@ -1,7 +1,8 @@
 // apps/staff/app/setup/setup.logic.ts — the shop PC's setup page (CLAUDE.md section 2, Installation and pairing): where this
 // PC stands, read from the PC itself every few seconds while something is on its way (the owner's answer, the copy of the
 // business); a staff member asking for it with their own login; asking again after the owner said no; and, once ready,
-// the way to the login. Data only through useServices(). No JSX.
+// the way to the login; on a PC switched off (or whose business moved back to the cloud), starting it again with the owner's
+// login (TRYING HYBRID AGAIN), after being told what never reached the cloud. Data only through useServices(). No JSX.
 "use client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useServices } from "@fasolya/services/services";
@@ -11,7 +12,8 @@ import { useStored } from "@fasolya/ui/stored";
 
 /** Codes this page has its own words for; anything else shows error.UNKNOWN. */
 const KNOWN = ["WRONG_LOGIN", "LOGIN_BLOCKED", "STAFF_INACTIVE", "BUSINESS_CLOSED", "LOGIN_UNAVAILABLE", "INVALID_VALUE", "ALREADY_PAIRED",
-  "SERVER_REPLACED", "LOCAL_NOT_EMPTY", "CLOUD_UNREACHABLE", "CLOUD_LOGIN_REFUSED", "FIELDS_REQUIRED", "OFFLINE", "TIMEOUT"];
+  "SERVER_REPLACED", "LOCAL_NOT_EMPTY", "CLOUD_UNREACHABLE", "CLOUD_LOGIN_REFUSED", "FIELDS_REQUIRED", "OFFLINE", "TIMEOUT", "OWNER_ONLY",
+  "UNSENT_CHANGES"];
 export const setupErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 /** While one of these, the page reads the PC again every 3 seconds: something is on its way. */
 const MOVING: SetupStatus["stage"][] = ["waiting", "approved", "preparing"];
@@ -28,6 +30,8 @@ export function useSetup() {
   const [error, setError] = useState<string | null>(null);
   const [blockedMinutes, setBlockedMinutes] = useState(0);
   const sending = useRef(false);   // one tap = one request
+  // TRYING HYBRID AGAIN: the form opens on a tap (it erases this PC), with the owner's own username and password
+  const [againOpen, setAgainOpen] = useState(false);
 
   const load = useCallback(async () => {
     try { setStatus(await withTimeout(db.shopPc.setupStatus())); setLoadError(null); }
@@ -35,12 +39,14 @@ export function useSetup() {
   }, [db]);
   useEffect(() => { void load(); }, [load]);
   const stage = status?.stage;
+  const offerAgain = !!status?.startAgain;
   useEffect(() => {
-    if (!stage || !MOVING.includes(stage)) return;
+    // a PC that may start again is read every 3 seconds too: its count of changes never sent comes in the background
+    if (!stage || (!MOVING.includes(stage) && !offerAgain)) return;
     // every second while copying, so the percentage keeps rising; every 3 while it waits for the owner
     const h = setInterval(() => void load(), stage === "preparing" ? 1000 : 3000);
     return () => clearInterval(h);
-  }, [stage, load]);
+  }, [stage, offerAgain, load]);
 
   const ask = useCallback(async (e?: FormEvent) => {
     e?.preventDefault();
@@ -59,6 +65,23 @@ export function useSetup() {
     }
   }, [db, slug, username, password]);
 
+  /** Empties this PC and asks again, as the owner; `confirm` once the changes never sent were shown. */
+  const startAgain = useCallback(async (confirm: boolean) => {
+    if (sending.current) return;
+    if (!username.trim() || !password) { setError("error.FIELDS_REQUIRED"); return; }
+    sending.current = true; setBusy(true); setError(null);
+    try {
+      setStatus(await withTimeout(db.shopPc.startAgain(username, password, confirm), 125_000));   // the database is rebuilt: up to two minutes
+      setPassword(""); setAgainOpen(false);
+    } catch (x) {
+      const code = errorCode(x);
+      setError(setupErrorKey(code));
+      setBlockedMinutes(code === "LOGIN_BLOCKED" && x instanceof DbError && x.retryAt ? Math.max(1, Math.ceil((x.retryAt.getTime() - Date.now()) / 60_000)) : 0);
+    } finally {
+      sending.current = false; setBusy(false);
+    }
+  }, [db, username, password]);
+
   const startOver = useCallback(async () => {
     setBusy(true); setError(null);
     try { setStatus(await withTimeout(db.shopPc.startOver())); }
@@ -70,6 +93,7 @@ export function useSetup() {
     status, loadError, retry: () => void load(), slug, setSlug: (v: string) => { setSlug(v); setError(null); },
     username, setUsername: (v: string) => { setUsername(v); setError(null); }, password, setPassword: (v: string) => { setPassword(v); setError(null); },
     showPassword, toggleShow: () => setShowPassword((v) => !v), busy, error, blockedMinutes, ask, startOver,
+    againOpen, openAgain: () => { setAgainOpen(true); setError(null); }, startAgain,
   };
 }
 export type SetupState = ReturnType<typeof useSetup>;

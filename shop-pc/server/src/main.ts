@@ -46,7 +46,7 @@ let stopOrders: (() => void) | null = null;
 // pairing, the first copy and the sync worker, one after the other (lifecycle.ts); a PC set up by hand skips them
 const pairing = config.slug ? null : createPairing({ dataDir: config.dataDir, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey });
 if (pairing && cloud && syncCloud) {
-  lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, pairing, cloud, syncCloud,
+  lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
     onReady: () => { if (!stopOrders && orders) stopOrders = keepOrdersLive(cloud, orders, live.deliver); } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 } else if (cloud && orders) {

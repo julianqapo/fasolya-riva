@@ -12,6 +12,10 @@ export const setupHelp: PageHelp = {
     { id: "show-password", title: "show_password", summary: "help.show.summary", steps: ["help.show.step.1"] },
     { id: "setup-again", title: "again", summary: "help.again.summary", steps: ["help.again.step.1"] },
     { id: "setup-open", title: "open_app", summary: "help.open.summary", steps: ["help.open.step.1"] },
+    { id: "setup-start-again", title: "again_pc.button", summary: "help.start_again.summary", steps: ["help.start_again.step.1"],
+      warnings: ["help.start_again.warning"] },
+    { id: "setup-again-go", title: "again_pc.go", summary: "help.again_go.summary", steps: ["help.again_go.step.1"], warnings: ["help.start_again.warning"] },
+    { id: "setup-unsent-list", title: "again_pc.list", summary: "help.unsent_list.summary", steps: ["help.unsent_list.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
   ],
 };

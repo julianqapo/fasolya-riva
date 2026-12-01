@@ -29,6 +29,12 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 - **Switched off** (a newer PC was approved, or the business went back to the cloud): the PC takes no more orders, and
   **Open the app** leads to the login: after it, the screen "Changes not sent to the cloud" lists what never reached the
   cloud, to enter on the cloud address (UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx).
+- **Moved back to the cloud** ("This business works on the cloud now") and **Switched off** also offer **Start again on
+  this PC** (TRYING HYBRID AGAIN): one tap opens it (it erases this PC); the owner's own username and password (anyone
+  else: OWNER_ONLY); when changes never reached the cloud, "12 changes on this PC never reached the cloud. Starting again
+  erases them: enter them on the cloud first", with **Show list** (the login, then the list) and **Start anyway**. Then
+  the PC is emptied, asks again as a new PC, and shows "Waiting"; the owner approves it and switches to it on the cloud.
+  Why the owner's login: it erases what this PC holds. Why at the PC: a switched-off PC hears nothing from the cloud.
 - **Business closed**: the PC takes no more orders.
 - What went wrong while the PC works on its own (no internet, a copy tried again) shows under the stage.
 

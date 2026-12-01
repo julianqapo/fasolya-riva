@@ -8,7 +8,7 @@
 //      asks again before they run out. A PC switched off (a newer one approved) gets nothing more: it stops for good.
 // What the person typed is never stored: only the business's link name and who asked.
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** Where the PC is in pairing, as the setup page shows it. */
@@ -148,6 +148,30 @@ export function createPairing(opts: { dataDir: string; cloudUrl: string; cloudKe
     startOver() {
       if (state.paired) throw new PairingError(409, state.replaced ? "SERVER_REPLACED" : "ALREADY_PAIRED");
       Object.assign(state, { slug: null, asked_by: null, asked_at: null, answer: null });
+      save();
+    },
+
+    /** TRYING HYBRID AGAIN (sql/RULES.md): the owner's own login, checked by the cloud, empties this PC (`empty`: its
+     *  database dropped and built again) and makes it a new PC (a new id, no cloud logins), which asks at once, as the
+     *  owner, to become the business's server again; the owner approves it and switches, and the business is copied
+     *  fresh. Only the owner: it erases what this PC holds (OWNER_ONLY for anyone else); a wrong password erases nothing. */
+    async startAgain(username: string, password: string, empty: () => Promise<void>) {
+      const slug = state.slug;
+      if (!slug || !state.paired) throw new PairingError(409, "INVALID_VALUE");
+      const login = await post("/functions/v1/staff-login", { slug, username, password });
+      if (login.status !== 200 || typeof login.body.token !== "string") {
+        throw new PairingError(login.status === 401 ? 401 : 400, String(login.body.code ?? "WRONG_LOGIN"),
+          typeof login.body.retry_after === "string" ? login.body.retry_after : null);
+      }
+      if (login.body.is_admin !== true) throw new PairingError(403, "OWNER_ONLY");
+      await empty();
+      for (const f of ["cloud-token", "sync-token"]) rmSync(join(opts.dataDir, f), { force: true });
+      state = fresh();
+      save();
+      const asked = await post("/rest/v1/rpc/request_local_server", { p_id_local_server: state.id_local_server }, login.body.token);
+      // emptied already: a refusal here leaves an empty, unpaired PC whose setup page asks again
+      if (asked.status !== 200) throw new PairingError(asked.status === 401 ? 401 : 400, dbCode(asked.body) ?? "UNKNOWN");
+      Object.assign(state, { slug, asked_by: username.trim().toLowerCase(), asked_at: new Date(now() * 1000).toISOString(), answer: "SERVER_NOT_APPROVED" });
       save();
     },
 

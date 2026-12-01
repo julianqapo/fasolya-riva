@@ -3,7 +3,7 @@
 // the form a staff member asks with, waiting for the owner, approved, copying the business, ready, or switched off.
 // Each stage cross-fades into the next. Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { CircleCheck, Eye, EyeOff, Hourglass, Server, ServerOff, TriangleAlert, Download, ShieldCheck } from "lucide-react";
+import { CircleCheck, CloudUpload, Eye, EyeOff, Hourglass, Server, ServerOff, TriangleAlert, Download, ShieldCheck } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { ProgressBar } from "@fasolya/ui/components/ProgressBar";
 import { Button } from "@fasolya/ui/components/Button";
@@ -55,8 +55,9 @@ export function Stage({ t, language, s, touch }: P) {
         : st.stage === "request_gone" ? <Gone t={t} s={s} touch={touch} />
         : st.stage === "approved" ? <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line"), t("approved.next")]} />
         : st.stage === "preparing" ? <Copying t={t} language={language} s={s} />
+        : st.stage === "ready" && st.startAgain ? <Moved t={t} language={language} s={s} touch={touch} />
         : st.stage === "ready" ? <Ready t={t} touch={touch} />
-        : st.stage === "replaced" ? <Replaced t={t} touch={touch} />
+        : st.stage === "replaced" ? <Replaced t={t} language={language} s={s} touch={touch} />
         : <Lines icon={ServerOff} tone="danger" title={t("closed.title")} lines={[t("closed.line")]} />}
       {/* what went wrong while it works on its own (no internet, a copy that must be tried again) */}
       <Problem t={t} error={st.problem && st.stage !== "unpaired" ? setupErrorKey(st.problem) : null} />
@@ -132,14 +133,58 @@ function Copying({ t, language, s }: Omit<P, "touch">) {
   );
 }
 
-/** Switched off: no more orders; staff still log in to read what never reached the cloud (UNSENT CHANGES screen). */
-function Replaced({ t, touch }: { t: T; touch: boolean }) {
+/** Switched off: no more orders; staff still log in to read what never reached the cloud (UNSENT CHANGES screen); the
+ *  owner may start this PC again (TRYING HYBRID AGAIN). */
+function Replaced({ t, language, s, touch }: P) {
   return (
     <>
       <Lines icon={ServerOff} tone="danger" title={t("replaced.title")} lines={[t("replaced.line"), t("replaced.next"), t("replaced.unsent")]} />
       <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
         {t("open_app")}</Button>
+      <StartAgain t={t} language={language} s={s} touch={touch} />
     </>
+  );
+}
+
+/** The business moved back to the cloud: this PC takes no more orders; the owner may start it again. */
+function Moved({ t, language, s, touch }: P) {
+  return (
+    <>
+      <Lines icon={CloudUpload} tone="ok" title={t("moved.title")} lines={[t("moved.line")]} />
+      <StartAgain t={t} language={language} s={s} touch={touch} />
+    </>
+  );
+}
+
+/** TRYING HYBRID AGAIN: one tap opens it (it erases this PC); the owner's username and password; when changes never reached
+ *  the cloud, how many, Show list (the login, then the list) and Start anyway. Split from the stage by a hairline. */
+function StartAgain({ t, language, s, touch }: P) {
+  const unsent = s.status?.startAgain?.unsent ?? 0;
+  return (
+    <div className={styles.again}>
+      <Reveal show={!s.againOpen}>
+        <Button touch={touch} className={styles.submit} data-help="setup-start-again" onClick={s.openAgain}>{t("again_pc.button")}</Button>
+      </Reveal>
+      <Reveal show={s.againOpen}>
+        <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); void s.startAgain(unsent > 0); }}>
+          <p className={styles.hint}>{t("again_pc.line")}</p>
+          <Input label={t("username")} autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" touch={touch}
+            value={s.username} onChange={(e) => s.setUsername(e.target.value)} />
+          <Input label={t("password")} type="password" autoComplete="current-password" dir="ltr" touch={touch}
+            value={s.password} onChange={(e) => s.setPassword(e.target.value)} />
+          <Reveal show={unsent > 0}>
+            <div className={styles.warn} role="alert">
+              <p className={styles.line}>{t("again_pc.unsent", { n: formatNumber(unsent, language) })}</p>
+              <p className={styles.line}><b>{t("again_pc.erases")}</b></p>
+              <Button touch={touch} data-help="setup-unsent-list" onClick={() => { window.location.href = "/login/"; }}>{t("again_pc.list")}</Button>
+            </div>
+          </Reveal>
+          <Problem t={t} error={s.error} minutes={s.blockedMinutes} />
+          <Button type="submit" variant="danger" touch className={styles.submit} loading={s.busy} data-help="setup-again-go">
+            {t(unsent > 0 ? "again_pc.anyway" : "again_pc.go")}</Button>
+        </form>
+      </Reveal>
+    </div>
   );
 }
 

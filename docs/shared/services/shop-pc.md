@@ -11,7 +11,9 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   asked since), `reject()` (`reject_local_server`), `switchToShopPc()` (`request_mode_switch('hybrid')`), `moveToCloud()` (`request_mode_switch('cloud')`, SYNC BARRIER;
   INVALID_VALUE when the business is not on its shop PC). On the shop PC's
   own address these answer CLOUD_ONLY: the owner pairs from the cloud address.
-- On the shop PC, its setup page: `setupStatus()`, `ask(slug, username, password)`, `startOver()`, answered by the PC program
+- On the shop PC, its setup page: `setupStatus()`, `ask(slug, username, password)`, `startOver()`,
+  `startAgain(username, password, confirm)` (TRYING HYBRID AGAIN: the owner empties a switched-off or moved-back PC; its
+  status's `startAgain` says it may, with how many changes never reached the cloud), answered by the PC program
   at `/setup/v1/` (never a database). `setupStatus().move` is the move back to the cloud on this PC (moving, locked, moved,
   refused, with changes sent of the total), which the staff app shows on every screen (apps/staff/app/shop-pc-move.tsx).
   `unsentChanges()` (list_unsent_changes): on a switched-off PC, what never reached the cloud, a bill's actions on one card

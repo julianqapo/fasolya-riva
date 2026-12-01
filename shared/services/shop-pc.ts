@@ -47,6 +47,9 @@ export type SetupStatus = {
   /** the move back to the cloud on this PC (SYNC BARRIER): still working while it sends ("moving"), locked for the last
    *  changes ("locked"), done ("moved": staff work on the cloud address now), or stopped ("refused"); null: none */
   move: { stage: "moving" | "locked" | "moved" | "refused"; sent: number; total: number } | null;
+  /** TRYING HYBRID AGAIN: this PC may be emptied and paired again (switched off, or its business moved back to the cloud),
+   *  with how many of its changes never reached the cloud (null: not counted yet); null when it may not */
+  startAgain: { unsent: number | null } | null;
 };
 
 /** UNSENT CHANGES (a switched-off shop PC): one action never sent to the cloud, as the change history holds it, with its
@@ -80,6 +83,11 @@ export interface ShopPcDb {
   /** A staff member asks for this PC. Errors: WRONG_LOGIN, LOGIN_BLOCKED, STAFF_INACTIVE, BUSINESS_CLOSED,
    *  CLOUD_UNREACHABLE, ALREADY_PAIRED. */
   ask(slug: string, username: string, password: string): Promise<SetupStatus>;
+  /** TRYING HYBRID AGAIN, on a PC switched off or whose business moved back to the cloud: the owner's username and
+   *  password (checked by the cloud) empty this PC, which then asks to become the server again. `confirm` once the owner
+   *  saw that changes never reached the cloud. Errors: OWNER_ONLY, UNSENT_CHANGES (not confirmed), WRONG_LOGIN,
+   *  LOGIN_BLOCKED, INVALID_VALUE (this PC still works), CLOUD_UNREACHABLE. */
+  startAgain(username: string, password: string, confirm: boolean): Promise<SetupStatus>;
   /** After the owner said no: ask again (maybe for another business). */
   startOver(): Promise<SetupStatus>;
 }

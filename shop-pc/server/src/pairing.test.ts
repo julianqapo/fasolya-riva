@@ -1,6 +1,7 @@
 // shop-pc/server/src/pairing.test.ts — pairing (pairing.ts) against a pretend cloud on this computer: a staff member asks,
 // the PC waits for the owner, gets its two logins once approved and renews them each day; a PC the owner said no to may
-// ask again; a PC switched off stops for good; nothing a person typed is kept.
+// ask again; a PC switched off stops for good; nothing a person typed is kept; TRYING HYBRID AGAIN: only the owner empties
+// it, and it asks again as a new PC.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
@@ -32,7 +33,8 @@ before(async () => {
         return send(403, { code: body.id_local_server === cloud.pending ? "SERVER_NOT_APPROVED" : "SERVER_NOT_ACTIVE" });
       }
       if (req.url === "/functions/v1/staff-login") {
-        return body.password === "Right#2026" ? send(200, { token: "staff.token.x" }) : send(401, { code: "WRONG_LOGIN", retry_after: null });
+        return body.password === "Right#2026" ? send(200, { token: "staff.token.x", is_admin: body.username === "owner" })
+          : send(401, { code: "WRONG_LOGIN", retry_after: null });
       }
       if (req.url === "/rest/v1/rpc/request_local_server") {
         if (req.headers.authorization !== "Bearer staff.token.x") return send(401, { code: "PGRST301", message: "JWT" });
@@ -107,4 +109,29 @@ test("a closed business; and no internet changes nothing", async () => {
   const gone = createPairing({ dataDir: join(dir, "d"), cloudUrl: "http://127.0.0.1:9", cloudKey: "k" });
   assert.equal(await code(gone.ask("riva", "ali", "Right#2026")), "CLOUD_UNREACHABLE");
   assert.equal(gone.stage(), "unpaired");
+});
+
+test("starting again: only the owner's own login empties the PC; then it is a new PC that asks at once", async () => {
+  const data = join(dir, "again");
+  const p = createPairing({ dataDir: data, cloudUrl: url, cloudKey: "k" });
+  let emptied = 0;
+  const empty = async () => { emptied++; };
+  assert.equal(await code(p.startAgain("owner", "Right#2026", empty)), "INVALID_VALUE", "a PC never paired has nothing to start again");
+  await p.ask("riva", "ali", "Right#2026");
+  cloud.active = p.state().id_local_server; cloud.pending = null;
+  await p.renew(true);
+  const oldId = p.state().id_local_server;
+  assert.equal(await code(p.startAgain("owner", "wrong", empty)), "WRONG_LOGIN", "a wrong password");
+  assert.equal(await code(p.startAgain("ali", "Right#2026", empty)), "OWNER_ONLY", "a staff member's login");
+  assert.equal(emptied, 0, "neither erased anything");
+  assert.equal(p.state().id_local_server, oldId);
+  await p.startAgain("owner", "Right#2026", empty);
+  assert.equal(emptied, 1, "the owner's login emptied it");
+  assert.notEqual(p.state().id_local_server, oldId, "a new PC id");
+  assert.equal(cloud.pending, p.state().id_local_server, "which asked at once, as the owner");
+  assert.equal(p.stage(), "waiting", "and waits for the owner's approval");
+  assert.equal(p.state().paired, false);
+  assert.throws(() => readFileSync(join(data, "cloud-token"), "utf8"), "the old cloud logins are gone");
+  assert.throws(() => readFileSync(join(data, "sync-token"), "utf8"));
+  assert.ok(!readFileSync(join(data, "pairing.json"), "utf8").includes("Right#2026"), "the password is kept nowhere");
 });

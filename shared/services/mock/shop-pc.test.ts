@@ -47,3 +47,12 @@ test("moving back to the cloud: only a business on its shop PC, with a fresh ema
 test("the list of changes never sent exists only on a switched-off PC", async () => {
   assert.equal(await code(mockShopPc({ delayMs: 0 }).unsentChanges()), "INVALID_VALUE");
 });
+
+test("starting a switched-off PC again: only the owner, and only once told about the changes never sent", async () => {
+  assert.equal(await code(mockShopPc({ delayMs: 0 }).startAgain("owner", "Right#2026", true)), "INVALID_VALUE", "a PC still working");
+  const pc = mockShopPc({ delayMs: 0, switchedOff: 3 });
+  assert.equal(await code(pc.startAgain("owner", "wrong", true)), "WRONG_LOGIN");
+  assert.equal(await code(pc.startAgain("ali", "Right#2026", true)), "OWNER_ONLY");
+  assert.equal(await code(pc.startAgain("owner", "Right#2026", false)), "UNSENT_CHANGES");
+  assert.equal((await pc.startAgain("owner", "Right#2026", true)).stage, "waiting", "emptied, it asks again");
+});

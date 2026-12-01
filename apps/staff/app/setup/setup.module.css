@@ -51,6 +51,11 @@
 .count { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 8px; font-size: 13px;
   color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 
+/* TRYING HYBRID AGAIN: set apart from the stage by a hairline; the warning about changes never sent in the highlight */
+.again { display: grid; gap: 12px; padding-block-start: 14px; border-block-start: 1px solid var(--border-hairline); }
+.warn { display: grid; gap: 8px; justify-items: center; padding: 12px 14px; border-radius: 12px; background: var(--accent-highlight-tint); }
+.warn .line { color: var(--accent-highlight-text); text-align: center; }
+
 /* short screens: the line under Fasolya steps aside first (with an error shown, the form needs the height up to 860px) */
 @media (max-height: 860px) { .brandLine { display: none; } }
 @media (max-height: 560px) { .brand { grid-auto-flow: column; align-items: center; justify-content: center; gap: 10px; }

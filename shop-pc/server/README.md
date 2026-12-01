@@ -69,6 +69,11 @@ if an allow-listed function is missing.
    SERVER RULE). It still takes staff logins and serves the app (`main.ts`: identity), only so staff read the UNSENT CHANGES
    screen: what people did here that never reached the cloud (list_unsent_changes), one card per bill, with Print list.
    Every save is refused by the database (SERVER_REPLACED).
+7. **Started again** (TRYING HYBRID AGAIN, a PC switched off or whose business moved back to the cloud): the setup page's
+   "Start again on this PC" takes the owner's own username and password (checked by the cloud; OWNER_ONLY otherwise),
+   warns first when changes never reached the cloud (UNSENT_CHANGES until "Start anyway"), then drops and rebuilds this
+   PC's database from migration 0001 (`fresh.ts`), forgets its pairing and cloud logins, and asks again as a new PC
+   (`pairing.ts`: startAgain). The owner approves it and switches; the copy follows as on the first day.
 
 ## Safety, and why
 
@@ -164,9 +169,8 @@ new password from the cloud reaches the owner's row once and nobody else's. Thes
    Until then those answer CLOUD_ONLY. (Online orders: built 2026-11-30, above.)
    - Product photos are not copied at pairing yet (LOCAL START RULE step 4).
 2. Printing.
-3. The rest of sync: TRYING HYBRID AGAIN (a PC that moved back to the cloud empties its database before it copies the
-   business again). (Built 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the daily comparison,
-   the move back to the cloud and the UNSENT CHANGES screen, above.)
+3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the daily comparison, the move
+   back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)
 4. Cloud mode, where the server passes everything on to the cloud (a PC paired with a cloud-mode business waits for the
    owner's switch until then).
 5. HTTPS for `<slug>.local.fasolya.com`.

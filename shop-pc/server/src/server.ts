@@ -33,7 +33,7 @@ import { claimsFor, readInput } from "../../../cloud/functions/staff-login/login
  *  answers (pairing), missing on a PC set up by hand while developing. */
 export type Identity = { slug: string | null; type: string | null; ready: boolean };
 export type Deps = { db: Database; catalog: Catalog; key: string; identity: () => Identity; appDir: string; orders?: Orders;
-  setup?: Pick<Lifecycle, "status" | "ask" | "startOver">; now?: () => number };
+  setup?: Pick<Lifecycle, "status" | "ask" | "startOver" | "startAgain">; now?: () => number };
 
 const MAX_BODY = 1024 * 1024;   // a request body over 1 MB is refused unread: no screen sends anything near it
 const ALLOWED = new Set(ALLOWED_FUNCTIONS);
@@ -182,6 +182,19 @@ export function createHandler(deps: Deps) {
       return;
     }
     if (path === "/setup/v1/start-over" && req.method === "POST") { deps.setup.startOver(); json(res, 200, deps.setup.status()); return; }
+    // TRYING HYBRID AGAIN: the owner's own username and password (checked by the cloud) empty this PC; `confirm` once the
+    // owner was told what never reached the cloud
+    if (path === "/setup/v1/start-again" && req.method === "POST") {
+      const raw = await readBody(req);
+      const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+      if (typeof b.username !== "string" || typeof b.password !== "string" || !b.username.trim() || !b.password
+          || b.username.length > 100 || b.password.length > 200) {
+        json(res, 400, appError("INVALID_VALUE", "username and password")); return;
+      }
+      await deps.setup.startAgain(b.username, b.password, b.confirm === true);
+      json(res, 200, deps.setup.status());
+      return;
+    }
     json(res, 404, appError("NOT_FOUND", "no such setup call"));
   }
 

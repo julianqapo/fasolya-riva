@@ -12,12 +12,17 @@ import { PairingError, type Pairing } from "./pairing.ts";
 import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./download.ts";
 import { startSync, type MoveState, type Sync } from "./sync.ts";
 import { startLogPush, type LogPush } from "./logs.ts";
+import { emptyDatabase } from "./fresh.ts";
+import { migrate } from "./migrate.ts";
 import { CloudError } from "./cloud.ts";
 
 export type SetupStatus = { stage: string; slug: string | null; asked_by: string | null; asked_at: string | null;
-  progress: Progress | null; problem: string | null; move: MoveState };
+  progress: Progress | null; problem: string | null; move: MoveState;
+  /** TRYING HYBRID AGAIN: this PC may be emptied and paired again (switched off, or the business moved back to the cloud),
+   *  and how many of its changes never reached the cloud (null: not counted yet) */
+  start_again: { unsent: number | null } | null };
 
-export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
+export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
   onReady: () => void; log?: (m: string) => void }) {
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
@@ -85,6 +90,18 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     }
   }
 
+  /** A PC that may start again: switched off, or its business moved back to the cloud (the sync worker says so). */
+  const mayStartAgain = () => p.stage() === "replaced" || sync?.move()?.stage === "moved";
+  let unsent: number | null = null, counting = false;
+  /** Its changes that never reached the cloud, counted in the background for the setup page (asked every second). */
+  function countUnsent() {
+    const id = p.identity();
+    if (!id || counting) return;
+    counting = true;
+    void opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q("SELECT public.count_unsent_sync_rows($1) AS n", [id.id_business])).rows[0].n)
+      .then((n) => { unsent = Number(n); }, () => undefined).finally(() => { counting = false; });
+  }
+
   // each round schedules the next; a round started by ask() makes an older one in flight stop there (one loop only)
   async function tick(mine = ++round) {
     if (stopped) return;
@@ -109,7 +126,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     status: (): SetupStatus => {
       const s = p.state();
       return { stage: p.stage(), slug: s.slug, asked_by: s.asked_by, asked_at: s.asked_at, progress: p.stage() === "preparing" ? progress : null,
-        problem, move: sync?.move() ?? null };
+        problem, move: sync?.move() ?? null,
+        start_again: mayStartAgain() ? (countUnsent(), { unsent }) : null };
     },
     /** A staff member asks from the setup page; the answer is fetched at once. */
     async ask(slug: string, username: string, password: string) {
@@ -118,6 +136,25 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       await tick();
     },
     startOver() { p.startOver(); problem = null; },
+    /** TRYING HYBRID AGAIN: the owner's login empties this PC and asks again (pairing.ts). Changes that never reached the
+     *  cloud are erased only once the owner said so (`confirm`; UNSENT_CHANGES until then: the setup page shows the list's
+     *  way). */
+    async startAgain(username: string, password: string, confirm: boolean) {
+      if (!mayStartAgain()) throw new PairingError(409, "INVALID_VALUE");
+      const id = p.identity();
+      const n = id ? Number(await opts.db.asLogin("fasolya_local_server", {}, async (q) =>
+        (await q("SELECT public.count_unsent_sync_rows($1) AS n", [id.id_business])).rows[0].n)) : 0;
+      if (n > 0 && !confirm) throw new PairingError(409, "UNSENT_CHANGES");
+      await p.startAgain(username, password, async () => {
+        await sync?.stop(); sync = null; await logs?.stop(); logs = null;
+        await emptyDatabase(opts.adminUrl);
+        await migrate(opts.adminUrl, opts.migrationsDir);
+        say("emptied for a fresh start; waiting for the owner's approval");
+      });
+      progress = null; problem = null; unsent = null;
+      if (timer) clearTimeout(timer);
+      await tick();
+    },
     ready: () => p.stage() === "ready",
     wake: () => sync?.wake(),
     async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); await logs?.stop(); },
