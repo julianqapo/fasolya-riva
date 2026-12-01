@@ -258,5 +258,6 @@
   "unsent.none": "هیچ ون نەبوو: هەموو گۆڕانکارییەک گەیشتە هەور.",
   "unsent.table": "مێزی {n}",
   "unsent.opened": "کرایەوە {time}",
-  "field.source": "سەرچاوە"
+  "field.source": "سەرچاوە",
+  "unsent.start_again": "دەستپێکردنەوەی ئەم کۆمپیوتەرە"
 }

@@ -258,5 +258,6 @@
   "unsent.none": "لم يضع شيء: وصل كل تغيير إلى السحابة.",
   "unsent.table": "طاولة {n}",
   "unsent.opened": "فُتحت {time}",
-  "field.source": "المصدر"
+  "field.source": "المصدر",
+  "unsent.start_again": "بدء هذا الحاسوب من جديد"
 }

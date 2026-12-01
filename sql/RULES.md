@@ -4079,7 +4079,8 @@ UNSENT CHANGES screen (closed decision): on a local server that was switched off
   BUILT (0176, 2026-12-01): list_unsent_changes (local only; its own login check, since fn_staff_login refuses every call
   on a switched-off PC) and the screen over the staff app after a login (apps/staff/app/shop-pc-unsent.tsx); the
   switched-off PC still takes logins for it (shop-pc/server/src/main.ts) while the database refuses every save. Each action
-  reads in the Change history's words (shared/ui/log-words.ts), with the dish's name and the money's currency.
+  reads in the Change history's words (shared/ui/log-words.ts), with the dish's name and the money's currency. Its
+  "Start this PC again" leads to the setup page (TRYING HYBRID AGAIN), which the screen never covers.
   Why: "N changes never reached the cloud" alone tells staff that something is missing but not what. Example: table 5's bill, a yogurt delivery and a cleaning expense were saved on the switched-off server; with only "3 changes", staff would have to guess, and the yogurt delivery (stock and supplier debt) would likely be forgotten.
 Downtime: between steps 2 and 3 nobody can write, for as long as one business's download takes (usually minutes). Do the switch outside opening hours.
 Why this order: freezing first, then copying, then opening the local server means there is never a moment with two writers (RULE 1) and never a row that was written but not copied.

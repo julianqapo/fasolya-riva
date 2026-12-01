@@ -11,7 +11,7 @@
 // were saved here after 07:30; with this list none is forgotten, and none is entered twice.
 import { useEffect, useState } from "react";
 import { AnimatePresence, m } from "motion/react";
-import { Printer, Receipt, ServerOff } from "lucide-react";
+import { Printer, Receipt, RotateCcw, ServerOff } from "lucide-react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode } from "@fasolya/services/errors";
 import type { UnsentCard, UnsentEntry } from "@fasolya/services/shop-pc";
@@ -64,7 +64,9 @@ export function UnsentScreen() {
   const touch = useLayoutClass() !== "desktop";
   const { shopPc } = useServices().db;
   const { session } = useSession();
-  const show = useShopPcStatus()?.stage === "replaced" && !!session;
+  // never over the setup page itself: that is where the owner starts this PC again (TRYING HYBRID AGAIN)
+  const onSetup = typeof window !== "undefined" && window.location.pathname.startsWith("/setup");
+  const show = useShopPcStatus()?.stage === "replaced" && !!session && !onSetup;
   const [list, setList] = useState<{ total: number; cards: UnsentCard[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -88,8 +90,13 @@ export function UnsentScreen() {
                 <b id="unsent-title" className={styles.title}>{t("unsent.title")}</b>
                 <span className={styles.sub}>{t("unsent.line", { address: cloud })}</span>
               </div>
-              {list && list.total > 0 && <Button touch={touch} data-help="unsent-print" className={styles.noPrint} onClick={() => window.print()}>
-                <Icon icon={Printer} size={16} />{t("unsent.print")}</Button>}
+              <div className={`${styles.acts} ${styles.noPrint}`}>
+                {list && list.total > 0 && <Button touch={touch} data-help="unsent-print" onClick={() => window.print()}>
+                  <Icon icon={Printer} size={16} />{t("unsent.print")}</Button>}
+                {/* once every item is entered on the cloud: the setup page, where the owner starts this PC again */}
+                <Button touch={touch} data-help="unsent-start-again" onClick={() => { window.location.href = "/setup/"; }}>
+                  <Icon icon={RotateCcw} size={16} />{t("unsent.start_again")}</Button>
+              </div>
             </header>
             {list && list.total > 0 && <p className={styles.count}>{t("unsent.count", { n: formatNumber(list.total, language) })}</p>}
             <div className={styles.list}>

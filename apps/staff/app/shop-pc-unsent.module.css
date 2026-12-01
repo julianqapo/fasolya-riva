@@ -8,6 +8,7 @@
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 18px; border-block-end: 1px solid var(--border-hairline); }
 .icon { inline-size: 44px; block-size: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--danger-tint);
   color: var(--danger-text); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 .headText { flex: 1 1 200px; min-inline-size: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
 .sub { font-size: 13px; color: var(--text-secondary); }
@@ -23,8 +24,6 @@
 .none { margin: 0; padding: 24px 0; text-align: center; color: var(--text-secondary); }
 .error { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
 
-/* a narrow screen: Print list takes its own line at the reading end, under the title (nothing squeezed or cut) */
-@container (max-width: 480px) { .head > :last-child:not(.headText) { margin-inline-start: auto; } }
 
 /* Print list: only this list, every card whole, on plain paper */
 @media print {

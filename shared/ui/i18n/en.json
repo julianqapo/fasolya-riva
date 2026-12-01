@@ -258,5 +258,6 @@
   "unsent.none": "Nothing was lost: every change reached the cloud.",
   "unsent.table": "Table {n}",
   "unsent.opened": "opened {time}",
-  "field.source": "Source"
+  "field.source": "Source",
+  "unsent.start_again": "Start this PC again"
 }
