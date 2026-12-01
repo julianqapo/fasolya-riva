@@ -323,7 +323,8 @@ Goal: anyone can use the app with no training.
 - Provide a way to test UI in isolation with a mock `Db` and Storybook (or an equivalent).
 
 ## 9. Accessibility and performance
-- Keyboard navigation and visible focus rings (use `--accent-primary`) on all controls.
+- Keyboard navigation and visible focus rings on all controls: one `2px` `--accent-primary` ring, shown for keyboard focus
+  only, drawn inside a row whose card clips so it is never cut (CLAUDE.md section 6, STRICT SCREEN RULES 26).
 - Proper ARIA roles for modals, tabs, tables and toasts.
 - The app must run well on low-RAM tablets. Avoid heavy libraries, lazy-load pages, and keep animations on the GPU.
 

@@ -1130,6 +1130,43 @@ One line each; the full rule with its why is below in this section (and section 
     48px touch area grows invisibly (rule 17) instead of making it look big. Why: one thing out of scale pulls the eye
     and makes the screen look homemade. Example: on the phone, scan, the bell and `?` stay 32px circles beside the
     32px row of Back, and each takes its 48px touch without growing.
+22. **NOTHING SQUASHED — strict (owner, 2026-12-01):** what sits in a part that scrolls keeps its own height: the part
+    scrolls, its cards never shrink (a scrolling list's children get `flex-shrink: 0`, built once in the app's shared
+    list style). A card with round corners clips (`overflow: hidden`), so in a column too short for it the browser
+    shrinks it to a strip instead of scrolling. Example: Account's profile card was a thin strip on a 375×667 phone and
+    gone on 360×600.
+23. **ONE WAY TO SAY "NOTHING", "LOADING" AND "FAILED" — strict (owner, 2026-12-01):** a page with nothing to show,
+    still loading, or unable to load shows the app's one shared part for each (customer app: `Empty`, `Loading`,
+    `PageFailure` in `apps/customer/app/ui.tsx`), returned straight into the page's body and centred in it, never inside
+    a list, which is only as tall as its rows. Example: Orders' empty state sat at the top while History's was centred,
+    and loading was a bare line in four different styles.
+24. **ONE SPACING SCALE — strict (owner, 2026-12-01):** two gaps only: one between the cards and rows of one group
+    (12px), one between groups (24px; 16px on a phone): under the title, tools or band before the content, above every
+    section title, between groups side by side. A page never invents its own number (customer app: `--space-item`,
+    `--space-group` in `customer.css`). Example: the first card on Places sat 10px under the chips while other gaps ran
+    from 2 to 26px, so the screen looked crowded and unplanned.
+25. **WINDOWS BREATHE TOO — strict (owner, 2026-12-01):** a window's stacked parts (fields, a list, a note, an error)
+    sit 12px apart in one column (customer app: `ui.form`), since the shared window body adds no space by itself; a list
+    of choices inside a window opens only when it is needed (a city list once the person types). Example: the address
+    window's three fields touched, and its city list stood open before anyone typed, like a stuck dropdown.
+26. **ONE KEYBOARD RING — strict (owner, 2026-12-01):** everything that can be pressed shows the same 2px accent ring for
+    keyboard focus, never on a tap, set once for the whole app; a row inside a card or list that clips draws the ring
+    inside itself so it is never cut. Example: the app's own cards showed the browser's thin 1px ring while the shared
+    buttons showed the 2px one, and Account's rows had theirs cut off by their card.
+27. **NO BLANK VALUES — strict (owner, 2026-12-01):** a label whose value can be missing (a table number, a name, a
+    count) has its own words for the missing case, never a sentence with a hole in it. Example: Places said "You're at
+    Meeting Point · Table" for a seat with no table number; it now says "You're at Meeting Point".
+28. **ONE LOOK FOR ONE THING — strict (owner, 2026-12-01: "so the user knows it is the same app"):** the same thing looks
+    the same on every page and in every window: a dish without a photo, an error line, a section title, a card, an
+    empty state. A part is drawn once and reused, never restyled on one page. Example: the wish window drew a dish
+    without a photo as an orange tile while the menu drew a grey one.
+29. **SWEPT BEFORE REPORTED — strict (owner, 2026-12-01: "I don't want to keep on telling you"):** before saying any
+    screen work is done, run `scripts/ui-sweep.js` in the browser on every page, every tab and every window the change
+    can reach, signed in with real data, at every size of the design test checklist (section 3), in Arabic and English.
+    It must report no page scroll, no sideways scroll, no squashed part, no parts on top of each other, no cut text, no
+    control off the screen and no crowded fields in a window. Then look at every screenshot against REJECTED BEFORE. Why:
+    checking only that the page does not scroll let a squashed card, touching fields and a blank table number reach the
+    owner, who found them one at a time. A screen not swept is not done.
 
 **REJECTED BEFORE — the owner has already refused each of these; never show one again:** the desktop design squeezed
 onto a phone; a login off to one side instead of centred; things floating loose with no container or dividing line;
@@ -1139,14 +1176,19 @@ grows or switches at once; a page or window without its header; a phone screen w
 table that cannot be sorted, shows no arrow, loads everything at once or does not say how many are loaded of how many; anything that spills out of its
 place or is cut partly (an ellipsis, a card or its shadow cut by its list on hover); things crowded together, or touch areas
 that meet; different kinds of things mixed in one list with no section titles; a button or part out of scale with what sits
-around it.
+around it; a card squashed to a strip in a short column; an empty, loading or failed message placed differently from one
+page to the next; gaps with no rule (one card 10px under the chips, another 26px); window fields touching; a list of
+choices standing open before it is needed; an error that pops in; two different keyboard rings, or one cut by its card;
+a label with a blank where its value should be ("Table "); the same thing drawn two ways on two pages.
 
 Checked automatically on every commit (`shared/ui/design-rules.test.ts`): no raw colors or shadows in a style file, no
 `left`/`right` sides, no `transition: all`, no text cut with an ellipsis in a style file or a view (rule 14), no
 on-screen text longer than 140 characters outside help (rule 13), no
 stretched window or page button and a compact number pad (rule 17), and
-every page folder has its `page.tsx`, logic, three views, help and the four languages. Everything else on this list is
-checked by hand, every time.
+every page folder has its `page.tsx`, logic, three views, help and the four languages. In the customer app also
+(`apps/customer/app/layout-guard.test.ts`, `table-label.test.ts`): a scrolling list's cards never shrink (rule 22), no
+error line pops in (rule 8), a window with two fields spaces them (rule 25), and no table label has a blank number (rule
+27). The rest is measured by `scripts/ui-sweep.js` (rule 29) and checked by eye, every time.
 
 - **Customers use their own separate app (`apps/customer/`) as a Progressive Web App (PWA)**: they open
   `go.fasolya.com` or a business's own link (`go.fasolya.com/<organization_slug>`) and can install it on
@@ -1637,6 +1679,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Every new or changed table and function has attack tests, and every function input is on the
       input list with its kind (sql/RULES.md: ATTACK TEST RULE).
 - [ ] For a screen: every line of STRICT SCREEN RULES (section 6) checked on the real screen.
+- [ ] For a screen: `scripts/ui-sweep.js` run on every page, tab and window it touches, signed in, at every checklist
+      size, in Arabic and English, and it reports nothing (STRICT SCREEN RULES 29).
 - [ ] For a screen: the design test checklist passes (docs/shared/ui/test-checklist.md), and its "Last run" says
       what was checked and what was not.
 - [ ] Nothing contradicts anything else. Report anything you could not check.

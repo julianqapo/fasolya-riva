@@ -48,6 +48,21 @@ computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
 - [ ] The sidebar collapses to icons and back; it starts open (a sideways tablet too); upright a tablet always shows icons.
 - [ ] Phone: the main actions sit in the bottom bar or the sheet's footer, reachable with the thumb.
 - [ ] Touch targets at least 48px on phone and tablet.
+- [ ] **The sweep (STRICT SCREEN RULES 29):** `scripts/ui-sweep.js` run on every page, every tab and every window, signed
+      in with real data, at every size above, in Arabic and English; it reports nothing. How: open the page in the test
+      browser, paste the file's text into the console (or the browser tool's JavaScript), read its answer. It finds a
+      page that scrolls, sideways scroll, a squashed part (content taller than a box that clips), parts on top of each
+      other, cut text, a control off the screen, and fields in a window closer than 6px. Open each window and run it
+      again. Why: checking only that the page fits let a squashed card and touching fields reach the owner.
+      Two things it reports that are not faults: a hidden test browser pauses animations, so a part still mid slide-in
+      (8px down) can show as overlapping or squashed; check it again with the browser shown before fixing anything.
+- [ ] Nothing squashed: every card in a part that scrolls has its full height on the shortest phone (STRICT SCREEN RULES 22).
+- [ ] Empty, loading and failed look and sit the same on every page: the shared part, centred in the body (rule 23).
+- [ ] Gaps follow the one scale: 12px inside a group, 24px between groups (16px on a phone); no other number (rule 24).
+- [ ] Every window: its fields and parts 12px apart; a list of choices opens only when needed (rule 25).
+- [ ] Tab through the page with the keyboard: one 2px accent ring everywhere, never cut by a card (rule 26).
+- [ ] Every label with a value that can be missing reads well without it (rule 27).
+- [ ] The same thing looks the same on every page and window it appears in (rule 28).
 
 ## 4. Languages and direction
 - [ ] Switch to each language while on a page: the text changes and the layout mirrors with no reload and no flash.

@@ -1,0 +1,50 @@
+// scripts/ui-sweep.js — the screen sweep (CLAUDE.md section 6, STRICT SCREEN RULES 29; docs/shared/ui/test-checklist.md
+// section 3). Paste this file's text into the browser's console, or run it with the browser tool's JavaScript, on any page
+// of any Fasolya app; open each window and run it again. It answers in one line what it found on the screen as it is now:
+//   ps     how far the page itself scrolls (must be 0: FITS THE SCREEN)
+//   ss     how far the page scrolls sideways (must be 0)
+//   squash parts that clip (overflow: hidden) whose content is taller than them: a card shrunk in a short column (rule 22)
+//   overlap parts lying on top of their neighbours by more than 6px (rule 19)
+//   cut    text wider than the box that clips it (rule 14)
+//   off    buttons, links and titles outside the screen and not inside a part that scrolls (rule 15)
+//   crowd  stacked fields, lists or notes in an open window closer than 6px (rule 25)
+// Every list must be empty. Why a script: checking by eye that a page does not scroll let a squashed card, touching fields
+// and a blank label reach the owner, one at a time (owner, 2026-12-01).
+// Not a fault: a hidden test browser pauses animations, so a part still sliding in (8px down) may show as overlap or
+// squash; run it again with the browser shown before fixing anything. Icons (svg) and the dev tools' own badge are skipped.
+(() => {
+  const W = innerWidth, H = innerHeight, d = document.documentElement;
+  const name = (e) => (e.dataset?.help || e.getAttribute("role") || e.tagName.toLowerCase())
+    + (typeof e.className === "string" && e.className ? "." + e.className.split(" ")[0].replace(/^[^_]*__/, "").replace(/__.*/, "") : "")
+    + ":" + (e.innerText || "").trim().slice(0, 18).replace(/\n/g, " ");
+  const inScroller = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const c = getComputedStyle(p); if (/auto|scroll/.test(c.overflowY + c.overflowX)) return true; } return false; };
+  const all = [...document.querySelectorAll("body *")].filter((e) => !e.closest("nextjs-portal") && !e.closest("svg"));
+  const out = { size: `${W}x${H}`, page: location.pathname + location.search, ps: d.scrollHeight - H, ss: d.scrollWidth - W, squash: [], overlap: [], cut: [], off: [], crowd: [] };
+  for (const e of all) {
+    const c = getComputedStyle(e);
+    if (c.display === "none" || c.visibility === "hidden") continue;
+    const r = e.getBoundingClientRect();
+    if (!r.width && !r.height) continue;
+    if (/hidden|clip/.test(c.overflowY) && e.children.length && e.scrollHeight > e.clientHeight + 2) out.squash.push(`${name(e)} ${e.clientHeight}<${e.scrollHeight}`);
+    if (/hidden|clip/.test(c.overflowX) && e.textContent.trim() && e.scrollWidth > e.clientWidth + 2) out.cut.push(`${name(e)} w${e.clientWidth}<${e.scrollWidth}`);
+    if (e.matches("button,a,input,select,[role=radio],h1,h2") && (r.bottom > H + 1 || r.right > W + 1 || r.left < -1) && !inScroller(e)) out.off.push(name(e));
+  }
+  for (const p of all) {
+    const kids = [...p.children].filter((k) => { const c = getComputedStyle(k), r = k.getBoundingClientRect(); return c.position !== "absolute" && c.position !== "fixed" && c.display !== "none" && r.width > 0 && r.height > 0; });
+    for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
+      const a = kids[i].getBoundingClientRect(), b = kids[j].getBoundingClientRect();
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 6 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 6) out.overlap.push(`${name(kids[i])} X ${name(kids[j])}`);
+    }
+  }
+  const win = document.querySelector("dialog[open], [role=dialog]");
+  if (win) for (const p of win.querySelectorAll("*")) {
+    const kids = [...p.children].filter((k) => { const r = k.getBoundingClientRect(); return getComputedStyle(k).position !== "absolute" && r.height > 20 && r.width > 40
+      && (k.matches("input,label,section,ol,ul,p") || /inset|field|form/.test(String(k.className)) || k.querySelector("input")); });
+    for (let i = 1; i < kids.length; i++) {
+      const a = kids[i - 1].getBoundingClientRect(), b = kids[i].getBoundingClientRect(), gap = b.top - a.bottom;
+      if (Math.abs(a.left - b.left) < 40 && gap >= 0 && gap < 6) out.crowd.push(`${name(kids[i - 1])} | ${name(kids[i])} gap ${Math.round(gap)}`);
+    }
+  }
+  for (const k of ["squash", "overlap", "cut", "off", "crowd"]) out[k] = [...new Set(out[k])].slice(0, 15);
+  return JSON.stringify(out);
+})();
