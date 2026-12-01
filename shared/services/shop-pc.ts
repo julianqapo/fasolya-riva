@@ -8,6 +8,19 @@
 //     (the PC's own /setup/v1/ calls: shop-pc/server/src/lifecycle.ts).
 // The pages know only this interface; services.container.ts picks the real one or the pretend one.
 
+/** The product photos a hybrid shop PC moves once its tables are in (IMAGE SYNC RULE; owner, 2026-12-01: the business works
+ *  first, the photos follow with their own bar): fetched from the cloud of those to fetch (a new PC), sent to it of those to
+ *  send. */
+export type PhotoMoves = { fetched: number; toFetch: number; sent: number; toSend: number };
+
+/** The one photo bar both screens show (ONE LOOK FOR ONE THING): both directions added up, and which words fit ("copied" from
+ *  the cloud, "sent" to it, or plain "photos" while both move). Why one bar: a second bar for the few photos added meanwhile
+ *  only takes room; the owner wants to know when the photos are done. */
+export function photoBar(p: PhotoMoves): { done: number; total: number; kind: "fetched" | "sent" | "both" } {
+  const fetching = p.fetched < p.toFetch, sending = p.sent < p.toSend;
+  return { done: p.fetched + p.sent, total: p.toFetch + p.toSend, kind: fetching && sending ? "both" : sending ? "sent" : "fetched" };
+}
+
 /** The owner's view of the shop PC. `pending`: the PC waiting for the owner's answer, who asked (null when the owner did)
  *  and when; its id is what approve takes, so the owner approves exactly the PC shown. */
 export type ShopPcStatus = {
@@ -21,6 +34,8 @@ export type ShopPcStatus = {
   copy: { rows: number; toCopy: number } | null;
   /** the move back to the cloud while under way: changes sent of those to send (SYNC BARRIER), else null */
   move: { sent: number; toSend: number } | null;
+  /** the photos while the active PC still moves some (report_local_server), else null */
+  photos: PhotoMoves | null;
   /** the owner's new shop PC password set on the cloud, while the PC has not taken it yet (when it was asked), else null */
   posResetAt: Date | null;
   /** its changes still waiting to reach the cloud (null before it first said), when the cloud last received some, and
@@ -47,6 +62,8 @@ export type SetupStatus = {
   /** the move back to the cloud on this PC (SYNC BARRIER): still working while it sends ("moving"), locked for the last
    *  changes ("locked"), done ("moved": staff work on the cloud address now), or stopped ("refused"); null: none */
   move: { stage: "moving" | "locked" | "moved" | "refused"; sent: number; total: number } | null;
+  /** the photos once the tables are in, while some still move (photos.ts); null when none does */
+  photos: PhotoMoves | null;
   /** TRYING HYBRID AGAIN: this PC may be emptied and paired again (switched off, or its business moved back to the cloud),
    *  with how many of its changes never reached the cloud (null: not counted yet); null when it may not */
   startAgain: { unsent: number | null } | null;

@@ -63,6 +63,8 @@
 .warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 14px; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
+/* the photos' bars on the Shop PC card: copying and sending, one above the other (IMAGE SYNC RULE) */
+.bars { display: grid; gap: 12px; }
 /* the Business and Notes parts: small white cards on the grey page colour, as designed */
 .partBody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 12px; align-content: start; padding: 14px; background: var(--bg-canvas); }
 .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }

@@ -56,10 +56,19 @@
 .warn { display: grid; gap: 8px; justify-items: center; padding: 12px 14px; border-radius: 12px; background: var(--accent-highlight-tint); }
 .warn .line { color: var(--accent-highlight-text); text-align: center; }
 
-/* emergency mode: the QR code of this PC's own address, centred */
+/* emergency mode: this PC's own address beside the QR code that opens it, so the Ready card stays short enough for the photo
+   bar too; a long name wraps anywhere instead of being cut */
+.door { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.doorText { display: grid; gap: 8px; }
+.door .hint { text-align: start; }
+.address { margin: 0; display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .qr { display: grid; justify-items: center; }
+.door .qr svg { width: clamp(88px, 11dvh, 120px); height: clamp(88px, 11dvh, 120px); }
 
 /* short screens: the line under Fasolya steps aside first (with an error shown, the form needs the height up to 860px) */
 @media (max-height: 860px) { .brandLine { display: none; } }
+/* a short screen with the photo bar and the emergency address both on Ready: Fasolya's mark above the card is smaller */
+@media (max-height: 960px) {
+  .mark { width: clamp(44px, 6.4dvh, 56px); height: clamp(44px, 6.4dvh, 56px); border-radius: 16px; } .brandTitle { font-size: clamp(19px, 2.6dvh, 22px); } }
 @media (max-height: 560px) { .brand { grid-auto-flow: column; align-items: center; justify-content: center; gap: 10px; }
   .mark { width: 40px; height: 40px; border-radius: 12px; } }

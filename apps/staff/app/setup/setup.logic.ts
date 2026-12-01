@@ -41,8 +41,9 @@ export function useSetup() {
   const stage = status?.stage;
   const offerAgain = !!status?.startAgain;
   useEffect(() => {
-    // a PC that may start again is read every 3 seconds too: its count of changes never sent comes in the background
-    if (!stage || (!MOVING.includes(stage) && !offerAgain)) return;
+    // a PC that may start again is read every 3 seconds too: its count of changes never sent comes in the background; a
+    // ready PC too: its photos follow the tables, with their own bar (IMAGE SYNC RULE), and the emergency door's state
+    if (!stage || (!MOVING.includes(stage) && !offerAgain && stage !== "ready")) return;
     // every second while copying, so the percentage keeps rising; every 3 while it waits for the owner
     const h = setInterval(() => void load(), stage === "preparing" ? 1000 : 3000);
     return () => clearInterval(h);

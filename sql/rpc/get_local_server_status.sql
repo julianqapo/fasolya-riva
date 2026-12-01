@@ -18,6 +18,8 @@
 --            During the move back to the cloud (0171) the card follows it too: "move" is how many changes the shop PC has
 --            sent of those it had to send (it reports them in copy_rows / copy_total during the request), and OUT_OF_TOUCH
 --            and STUCK keep working, so a move stuck on a silent PC is seen.
+--            Once the tables are copied the business works, and the photos follow (0183, IMAGE SYNC RULE): "photos" is how
+--            many the PC fetched of those to fetch from the cloud and sent of those to send, while either is not done.
 --            Why 30 minutes: the PC reports about every 30 seconds, so a few minutes of silence is a passing blip, and
 --            half an hour is long enough that the owner should know.
 -- INPUTS:    none
@@ -26,6 +28,7 @@
 --             "copy": null | {"rows", "to_copy"} (only while the active PC's copy is under way),
 --             "move": null | {"sent", "to_send"} (only while moving back to the cloud, once the PC reported),
 --             "pos_reset_at": null | when the owner's new shop PC password was asked, while the PC has not taken it (0173),
+--             "photos": null | {"fetched", "to_fetch", "sent", "to_send"} (only while the active PC still moves photos: 0183),
 --             "unsent": null | n, "last_synced_at", "pc_seen_at" (the active PC's last report), "sync_problem": null | code}
 -- TABLES:    business, business_sync, staff, system_error_log (read)
 -- LOCKS:     the business lock (fn_staff_login), so it never reads in the middle of an approval
@@ -50,7 +53,8 @@ BEGIN
   -- only what the active PC reported since it was approved counts (an older PC's numbers mean nothing now); a PC with no
   -- approval time (made active before 0047 kept it) counts from the beginning
   IF s.id_local_server IS NOT NULL THEN
-    v_seen := NULLIF(GREATEST(COALESCE(s.copy_reported_at, '-infinity'), COALESCE(s.unsent_reported_at, '-infinity')), '-infinity');
+    v_seen := NULLIF(GREATEST(COALESCE(s.copy_reported_at, '-infinity'), COALESCE(s.unsent_reported_at, '-infinity'),
+                              COALESCE(s.photos_reported_at, '-infinity')), '-infinity');
     IF v_seen < COALESCE(s.server_approved_at, '-infinity') THEN v_seen := NULL; END IF;
     v_unsent := CASE WHEN s.unsent_reported_at >= COALESCE(s.server_approved_at, '-infinity') THEN s.unsent_count END;
     -- the move back to the cloud refused (SYNC BARRIER step 4c, 0171): the shop PC's SYNC_CHECKSUM_MISMATCH for this
@@ -84,6 +88,11 @@ BEGIN
                       AND s.copy_reported_at >= GREATEST(s.switch_requested_at, COALESCE(s.server_approved_at, '-infinity'))
              THEN pg_catalog.jsonb_build_object('sent', s.copy_rows, 'to_send', s.copy_total) END,
     'pos_reset_at', s.pos_reset_at,
+    -- the photos (0183): reported by this PC since its approval, and not all done yet
+    'photos', CASE WHEN s.id_local_server IS NOT NULL AND s.photos_reported_at >= COALESCE(s.server_approved_at, '-infinity')
+                        AND (s.photos_fetched < s.photos_to_fetch OR s.photos_sent < s.photos_to_send)
+             THEN pg_catalog.jsonb_build_object('fetched', s.photos_fetched, 'to_fetch', s.photos_to_fetch,
+                    'sent', s.photos_sent, 'to_send', s.photos_to_send) END,
     'unsent', v_unsent, 'last_synced_at', s.last_synced_at, 'pc_seen_at', v_seen, 'sync_problem', v_problem);
 END
 $$;

@@ -164,7 +164,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('set_staff_permission', 'p_id_staff:row p_id_access_list:row p_is_active:choice', NULL),
   ('switch_step', 'p_step:server', NULL),
   ('download_rows', 'p_table:server p_offset:server', NULL),   -- the shop PC copies its business, table by table (0160)
-  ('report_local_server', 'p_copied:server p_to_copy:server p_unsent:server', NULL),   -- the shop PC's progress and queue (0164)
+  ('report_local_server', 'p_copied:server p_to_copy:server p_unsent:server p_photos_fetched:server p_photos_to_fetch:server p_photos_sent:server p_photos_to_send:server', NULL),   -- the shop PC's progress and queue (0164), its photos (0183)
   ('get_sync_checksum', 'p_table:server p_columns:server', NULL),
   ('request_owner_pos_password', 'p_password:text', NULL),   -- the owner's new shop PC password, from the cloud (0174)
   ('confirm_owner_pos_password', 'p_requested_at:server', NULL),   -- the shop PC took it (0174)   -- the daily comparison, one synced table (0168)

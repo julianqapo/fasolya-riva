@@ -15,6 +15,7 @@ import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { formatDateTime, formatNumber, type Language } from "@fasolya/ui/i18n";
 import { businessZone } from "@fasolya/services/zone";
+import { photoBar } from "@fasolya/services/shop-pc";
 import { setupHelp } from "./setup.help.ts";
 import { setupErrorKey, type SetupState } from "./setup.logic.ts";
 import styles from "./setup.module.css";
@@ -57,7 +58,7 @@ export function Stage({ t, language, s, touch }: P) {
         : st.stage === "approved" ? <Approved t={t} touch={touch} />
         : st.stage === "preparing" ? <Copying t={t} language={language} s={s} />
         : st.stage === "ready" && st.startAgain ? <Moved t={t} language={language} s={s} touch={touch} />
-        : st.stage === "ready" ? <Ready t={t} s={s} touch={touch} />
+        : st.stage === "ready" ? <Ready t={t} language={language} s={s} touch={touch} />
         : st.stage === "replaced" ? <Replaced t={t} language={language} s={s} touch={touch} />
         : <Lines icon={ServerOff} tone="danger" title={t("closed.title")} lines={[t("closed.line")]} />}
       {/* what went wrong while it works on its own (no internet, a copy that must be tried again) */}
@@ -201,19 +202,30 @@ function Approved({ t, touch }: { t: T; touch: boolean }) {
   );
 }
 
-/** Ready: staff log in on this PC. */
-function Ready({ t, s, touch }: { t: T; s: SetupState; touch: boolean }) {
+/** Ready: staff log in on this PC. The photos follow the tables (IMAGE SYNC RULE): while some still move, a bar for each
+ *  direction under Open the app, since the business already works. */
+function Ready({ t, language, s, touch }: { t: T; language: Language; s: SetupState; touch: boolean }) {
   const e = s.status?.emergency;
+  const ph = s.status?.photos ? photoBar(s.status.photos) : null;
   return (
     <>
       <Lines icon={CircleCheck} tone="ok" title={t("ready.title")} lines={[t("ready.line")]} />
       <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
         {t("open_app")}</Button>
+      <Reveal show={!!ph}>
+        {ph && <div className={styles.again}>
+          <ProgressBar label={t("photos.title")} done={ph.done} total={ph.total}
+            detail={t(`photos.${ph.kind}`, { done: formatNumber(ph.done, language), total: formatNumber(ph.total, language) })} />
+        </div>}
+      </Reveal>
       {/* emergency mode: this PC's own address on the Wi-Fi and a QR code that opens it, the way in when the links fail */}
       <Reveal show={!!e?.address}>
-        {e?.address && <div className={styles.again}>
-          <p className={styles.hint}>{t(e.state === "closed" ? "emergency_pc.normal" : "emergency_pc.open")}</p>
-          <p className={styles.count}><b>http://{e.name}</b> · http://{e.address}</p>
+        {e?.address && <div className={`${styles.again} ${styles.door}`}>
+          <div className={styles.doorText}>
+            <p className={styles.hint}>{t(e.state === "closed" ? "emergency_pc.normal" : "emergency_pc.open")}</p>
+            {/* the announced name, and under it the saved address for a tablet that does not understand .local names */}
+            <p className={styles.address}><b>http://{e.name}</b><span>http://{e.address}</span></p>
+          </div>
           <div className={styles.qr}><QrCode text={`http://${e.address}/`} label={t("emergency_pc.qr")} size={160} /></div>
         </div>}
       </Reveal>

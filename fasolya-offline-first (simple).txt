@@ -108,9 +108,11 @@ MODE A — HYBRID (local server is source of truth)
        server does not start, because it cannot know which ids are taken.
     4. In the background, after the server has started: for every product_img
        row with is_uploaded = true, download the file from cloud_path to
-       products/{id_product}/{id}.webp (the shop PC's photo worker, a few at a
-       time; its local_path is left as it is: the PC finds the file by its
-       cloud_path). A row with is_uploaded = false and no file here for 10
+       products/{id_product}/{id}.webp (the shop PC's photo worker, 4 at a
+       time, round after round until done, with its own progress bar and time
+       left on the setup page and the owner's card: sql/RULES.md IMAGE SYNC
+       RULE, THE TABLES FIRST, THEN THE PHOTOS; its local_path is left as it is:
+       the PC finds the file by its cloud_path). A row with is_uploaded = false and no file here for 10
        minutes has no copy anywhere (the file was only on the old disk, or never
        arrived): mark_product_image_lost sets its local_path to NULL and writes a
        warning to system_error_log (error_source 'sync', error_code

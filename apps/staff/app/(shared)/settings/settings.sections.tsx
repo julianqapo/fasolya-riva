@@ -9,6 +9,7 @@ import { AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, KeyRound, LocateFixed, MapPin, MessageSquareText, Plus,
   Server, Trash2, TriangleAlert, X } from "lucide-react";
 import { businessZone } from "@fasolya/services/zone";
+import { photoBar } from "@fasolya/services/shop-pc";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import type { City } from "@fasolya/services/settings";
 import { Button } from "@fasolya/ui/components/Button";
@@ -329,10 +330,14 @@ function ShopPcCard({ t, language, s, touch }: P) {
   const canSwitch = pc.hasServer && !pc.pending && pc.syncType === "cloud" && pc.switchRequestedTo === null;
   // back to the cloud from the shop PC (SYNC BARRIER step 1); asked again after a refusal, once someone looked
   const canMove = pc.hasServer && pc.syncType === "hybrid" && (pc.switchRequestedTo === null || pc.syncProblem === "SWITCH_REFUSED");
+  const photos = pc.photos ? photoBar(pc.photos) : null;
   const bar = pc.copy ? <ProgressBar label={t("shoppc.copying")} done={pc.copy.rows} total={pc.copy.toCopy}
       detail={t("shoppc.copy_of", { done: formatNumber(pc.copy.rows, language), total: formatNumber(pc.copy.toCopy, language) })} />
     : pc.move ? <ProgressBar label={t("shoppc.moving")} done={pc.move.sent} total={pc.move.toSend}
-      detail={t("shoppc.move_of", { done: formatNumber(pc.move.sent, language), total: formatNumber(pc.move.toSend, language) })} /> : null;
+      detail={t("shoppc.move_of", { done: formatNumber(pc.move.sent, language), total: formatNumber(pc.move.toSend, language) })} />
+    // the photos after the tables (IMAGE SYNC RULE): the business already works; one bar while they move
+    : photos ? <ProgressBar label={t("shoppc.photos")} done={photos.done} total={photos.total}
+      detail={t(`shoppc.photos_${photos.kind}`, { done: formatNumber(photos.done, language), total: formatNumber(photos.total, language) })} /> : null;
   return (
     <Card icon={Server} title={t("shoppc.title")} lines={lines}
       extra={<><Reveal show={!!bar} gap={8}>{bar}</Reveal>

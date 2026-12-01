@@ -8,6 +8,9 @@
 //     (mark_product_image_sent); fetches from the cloud the files this PC does not have yet (a new or emptied PC); marks a
 //     photo lost whose file is nowhere for 10 minutes (mark_product_image_lost); removes files whose photo was removed, here
 //     and, once an hour, in the cloud (list_orphan_product_images).
+//   - It starts once the tables are copied, so the business works at once and the photos follow (owner, 2026-12-01). While
+//     photos are still to fetch it goes on at once, 4 side by side, and its progress (fetched of those to fetch, sent of
+//     those to send) shows on this PC's setup page and, every 5 seconds, on the owner's Shop PC card (report_local_server).
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -88,12 +91,20 @@ type Row = { id: number; id_product: number; cloud_path: string; local_path: str
 const LOST_MS = 10 * 60_000;          // a file missing this long is lost (a tablet's Save takes seconds)
 const LEFT_MS = 10 * 60_000;          // a file with no row this long was removed (a new one's row is always made first)
 const CLOUD_SWEEP_MS = 60 * 60_000;   // the cloud's left files, once an hour
-const DOWNLOADS = 20;                 // files fetched per round, so a big menu never holds the round for long
+const DOWNLOADS = 40;                 // files fetched per round, so a removal or a new photo never waits long behind them
+const AT_ONCE = 4;                    // files fetched side by side: a small file's time is mostly waiting for the cloud
+const CATCH_UP_MS = 500;              // while photos are still to fetch, the next round starts almost at once
+const REPORT_MS = 5_000;              // the photo progress goes to the owner's card every 5 seconds while photos move
 /** After a failed try, as the sync worker waits (fail_sync_row): 10 s, 30 s, 1 min, 2 min, then every 5 min. */
 const RETRY_MS = [10_000, 30_000, 60_000, 120_000, 300_000];
 
+/** How far the photos are: fetched from the cloud of those to fetch (a new or emptied PC), sent to it of those to send. */
+export type PhotoProgress = { fetched: number; to_fetch: number; sent: number; to_send: number };
+
 export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness: number; store: PhotoStore; sleepMs?: number;
-  now?: () => number; log?: (m: string) => void; onRound?: () => void }) {
+  now?: () => number; log?: (m: string) => void; onRound?: () => void;
+  /** the progress for the owner's card (report_local_server); a failure only waits for the next */
+  report?: (p: PhotoProgress) => Promise<unknown> }) {
   const say = opts.log ?? ((m: string) => console.log(`photos: ${m}`));
   const now = opts.now ?? Date.now;
   const asPc = <T>(sql: string, params: unknown[]) =>
@@ -101,6 +112,24 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
   const missingSince = new Map<number, number>();
   const tries = new Map<number, { n: number; next: number }>();
   let cloudSweptAt = 0, stopped = false, wakeUp: (() => void) | null = null;
+  // the photos on the move: counted from the first one seen until none is left, so the bar fills once from 0 to 100%
+  // (the business already works: the tables were copied first)
+  let fetching: { done: number; total: number } | null = null, sending: { done: number; total: number } | null = null;
+  // a photo the cloud has no file for (marked uploaded, its file gone) is still tried now and then, but not counted, so
+  // the bar can finish
+  const notInCloud = new Set<number>();
+  let reportedAt = 0, reported = "", fetchedNow = 0;
+  const progress = (): PhotoProgress | null => (fetching || sending
+    ? { fetched: fetching?.done ?? 0, to_fetch: fetching?.total ?? 0, sent: sending?.done ?? 0, to_send: sending?.total ?? 0 } : null);
+  /** To the owner's card: every 5 seconds while it changes, and always the last numbers (all done), so the card's bar ends. */
+  async function tell(last = false) {
+    const p = progress();
+    if (!p || !opts.report) return;
+    const key = JSON.stringify(p);
+    if (key === reported || (!last && now() - reportedAt < REPORT_MS)) return;
+    reportedAt = now();
+    try { await opts.report(p); reported = key; } catch { /* the next report says it again */ }
+  }
   const due = (id: number) => (tries.get(id)?.next ?? 0) <= now();
   const failed = (id: number) => {
     const n = (tries.get(id)?.n ?? 0) + 1;
@@ -113,6 +142,11 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
 
   async function round() {
     const rows = await asPc<Row[]>("SELECT public.list_product_images($1) AS r", [opts.idBusiness]);
+    // the bar's totals: what was moved since the first photo was seen, plus what is left now
+    const fetchLeft = rows.filter((x) => x.is_uploaded && !notInCloud.has(x.id) && !opts.store.has(x.cloud_path)).length;
+    const sendLeft = rows.filter((x) => x.local_path && !x.is_uploaded && opts.store.has(x.cloud_path)).length;
+    if (fetchLeft) fetching = { done: fetching?.done ?? 0, total: (fetching?.done ?? 0) + fetchLeft };
+    if (sendLeft) sending = { done: sending?.done ?? 0, total: (sending?.done ?? 0) + sendLeft };
     // new photos: the file goes after its row reached the cloud, so the cloud never holds a file without its row
     for (const r of rows.filter((x) => x.local_path && !x.is_uploaded)) {
       if (!opts.store.has(r.cloud_path)) {
@@ -131,25 +165,43 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
         await opts.cloud.putPhoto(r.cloud_path, opts.store.read(r.cloud_path)!);
         await asPc("SELECT public.mark_product_image_sent($1, $2) AS r", [opts.idBusiness, r.id]);
         tries.delete(r.id);
+        if (sending) sending.done++;
+        await tell();
       } catch (e) {
         failed(r.id);
         say(`photo ${r.id} waits: ${(e as Error).message}`);
       }
     }
-    // photos the cloud has and this PC does not (a new or emptied PC: LOCAL START RULE step 4), a few each round
-    let fetched = 0;
-    for (const r of rows.filter((x) => x.is_uploaded && !opts.store.has(x.cloud_path) && due(x.id))) {
-      if (fetched++ >= DOWNLOADS) break;
-      try {
-        const bytes = await opts.cloud.getPhoto(r.cloud_path);
-        if (!bytes || !isWebp(bytes)) { failed(r.id); continue; }
-        opts.store.write(r.cloud_path, bytes);
-        tries.delete(r.id);
-      } catch (e) {
-        failed(r.id);
-        say(`photo ${r.id} not fetched yet: ${(e as Error).message}`);
-      }
+    // photos the cloud has and this PC does not (a new or emptied PC: LOCAL START RULE step 4), a few side by side
+    fetchedNow = 0;
+    const toFetch = rows.filter((x) => x.is_uploaded && !opts.store.has(x.cloud_path) && due(x.id)).slice(0, DOWNLOADS);
+    for (let i = 0; i < toFetch.length; i += AT_ONCE) {
+      await Promise.all(toFetch.slice(i, i + AT_ONCE).map(async (r) => {
+        try {
+          const bytes = await opts.cloud.getPhoto(r.cloud_path);
+          if (!bytes || !isWebp(bytes)) {
+            failed(r.id);
+            // counted as to fetch, but the cloud has no file for it: off the bar, so the bar can finish
+            if (!notInCloud.has(r.id)) { notInCloud.add(r.id); if (fetching) fetching.total--; }
+            return;
+          }
+          opts.store.write(r.cloud_path, bytes);
+          tries.delete(r.id);
+          if (fetching && !notInCloud.delete(r.id)) fetching.done++;
+          fetchedNow++;
+        } catch (e) {
+          failed(r.id);
+          say(`photo ${r.id} not fetched yet: ${(e as Error).message}`);
+        }
+      }));
+      await tell();
     }
+    // all moved: the last numbers go to the owner's card (its bar ends), then no bar until the next photo
+    const f = fetching as { done: number; total: number } | null, sd = sending as { done: number; total: number } | null;
+    if ((f || sd) && (!f || f.done >= f.total) && (!sd || sd.done >= sd.total)) {
+      await tell(true);
+      fetching = null; sending = null;
+    } else await tell();
     // files whose photo was removed: here at once (after a while, so a photo being added is never taken)
     const kept = new Set(rows.map((r) => r.cloud_path.replace(/^\d+\//, "")));
     for (const f of opts.store.list())
@@ -168,13 +220,19 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
     while (!stopped) {
       try { await round(); } catch (e) { say(`waiting: ${(e as Error).message}`); }
       opts.onRound?.();
-      if (!stopped) await sleep(opts.sleepMs ?? 30_000);
+      // catching up after a switch: the next round at once while photos are still to fetch and the last ones came (not
+      // while the cloud cannot be reached: then the usual wait)
+      const f = progress();   // read again: round() changed it
+      const catchingUp = !!f && f.fetched < f.to_fetch && fetchedNow > 0;
+      if (!stopped) await sleep(catchingUp ? CATCH_UP_MS : opts.sleepMs ?? 30_000);
     }
   })();
 
   return {
     /** Something changed in the database (live.ts wake-up): look now instead of at the next round. */
     wake() { wakeUp?.(); },
+    /** How far the photos are (the shop PC's setup page); null when none is on the move. */
+    progress,
     async stop() { stopped = true; wakeUp?.(); await done; },
   };
 }

@@ -70,6 +70,29 @@ SELECT atk.allowed(:'sync', 'SELECT public.report_local_server(NULL, NULL, 0)', 
 UPDATE public.business_sync SET last_synced_at = now() - interval '3 days' WHERE id_business = 901;
 SELECT is(pg_temp.card() ->> 'sync_problem', NULL, 'R06 nothing waiting and nothing sent for days is fine: nothing changed');
 
+-- R08 the photos after the tables (0182, 0183): the card shows them while they move, as their own bar, then not at all
+UPDATE public.business_sync SET unsent_reported_at = now() - interval '40 minutes', copy_reported_at = now() - interval '40 minutes' WHERE id_business = 901;
+SELECT atk.allowed(:'sync', 'SELECT public.report_local_server(NULL, NULL, NULL, 120, 300, 0, 0)', 'R08 the PC: 120 of 300 photos fetched');
+SELECT is(pg_temp.card() -> 'photos', '{"fetched": 120, "to_fetch": 300, "sent": 0, "to_send": 0}'::jsonb, 'R08 the card shows 120 of 300');
+SELECT is(pg_temp.card() ->> 'sync_problem', NULL, 'R08 a photo report is the PC in touch too');
+SELECT atk.allowed(:'pc', 'SELECT public.report_local_server(NULL, NULL, 2, 300, 300, 1, 3)', 'R08 all fetched, 1 of 3 new ones sent, 2 changes waiting');
+SELECT is(pg_temp.card() -> 'photos', '{"fetched": 300, "to_fetch": 300, "sent": 1, "to_send": 3}'::jsonb, 'R08 still shown: photos still to send');
+SELECT is((pg_temp.card() ->> 'unsent')::int, 2, 'R08 and the changes waiting, in the same report');
+SELECT atk.allowed(:'sync', 'SELECT public.report_local_server(NULL, NULL, NULL, 300, 300, 3, 3)', 'R08 all done');
+SELECT is(pg_temp.card() -> 'photos', 'null'::jsonb, 'R08 done: no photo bar');
+SELECT is((pg_temp.card() ->> 'unsent')::int, 2, 'R08 a photo report leaves the changes waiting as they were');
+SELECT atk.allowed(:'sync', 'SELECT public.report_local_server(NULL, NULL, 0)', 'R08 a PC still on the older version reports with three inputs');
+SELECT atk.refused(:'pc', format('SELECT public.report_local_server(NULL, NULL, NULL, %s, %s, %s, %s)', a, b, c, d), 'INVALID_VALUE', 'R08 refused: ' || w)
+  FROM (VALUES ('301', '300', '0', '0', 'more fetched than to fetch'), ('-1', '300', '0', '0', 'negative fetched'),
+               ('0', '0', '4', '3', 'more sent than to send'), ('0', '0', '0', '-1', 'negative to send'),
+               ('5', '10', 'NULL', 'NULL', 'half the photo counts'), ('NULL', '10', '0', '0', 'no photos fetched'),
+               ('NULL', 'NULL', '1', '1', 'only the sent ones')) v(a, b, c, d, w);
+SELECT is((SELECT photos_fetched FROM public.business_sync WHERE id_business = 901), 300, 'R08 a refused report saved nothing');
+SELECT is((SELECT photos_reported_at FROM public.business_sync WHERE id_business = 902), NULL::timestamptz, 'R08 902 untouched');
+SELECT throws_ok($$UPDATE public.business_sync SET photos_fetched = 400, photos_to_fetch = 300 WHERE id_business = 901$$, '23514', NULL,
+  'R08 the table refuses more photos fetched than to fetch');
+SELECT throws_ok($$UPDATE public.business_sync SET photos_sent = NULL WHERE id_business = 901$$, '23514', NULL, 'R08 and half a photo report');
+
 -- R07 a newly approved PC starts clean: the old PC's numbers are not shown as its own
 UPDATE public.business_sync SET server_approved_at = now() + interval '1 second' WHERE id_business = 901;
 SELECT is(pg_temp.card() -> 'unsent', 'null'::jsonb, 'R07 an older PC''s count is not the new one''s');

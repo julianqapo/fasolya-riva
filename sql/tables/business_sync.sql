@@ -22,6 +22,11 @@
 -- -copy_reported_at
 -- -unsent_count
 -- -unsent_reported_at
+-- -photos_fetched
+-- -photos_to_fetch
+-- -photos_sent
+-- -photos_to_send
+-- -photos_reported_at
 -- -last_compared_day
 -- -pos_reset_hash
 -- -pos_reset_at
@@ -162,6 +167,14 @@
 --     shop's internet has been down since yesterday; the card now says in red that the shop PC has not reached the
 --     cloud since 21:10, so the owner knows the cloud copy is old and nothing since then is backed up
 --     (get_local_server_status: sync_problem).
+--   -photos_fetched, -photos_to_fetch (integer, nullable. Cloud copy: the product photos the shop PC moves after the tables
+--   -photos_sent, -photos_to_send      (IMAGE SYNC RULE): photos fetched from the cloud of those to fetch (a new PC), and
+--   -photos_reported_at                sent to the cloud of those to send, and when it last said so (report_local_server,
+--                                      every few seconds while they move, once more when done). All five set together or
+--                                      all NULL. Not used on the local copy.)
+--     Why (0182, owner 2026-12-01): the business works as soon as its tables are copied, and the photos follow; the owner
+--     sees them as their own bar with the time left. Example: Riva switches to her shop PC with 300 dish photos; orders
+--     start once the tables are in, and the card shows "Photos: 120 of 300, about 1 min left".
 --   -last_compared_day                (date, nullable. Local copy: the business's own day (fn_business_today) of the last
 --                                      daily comparison with the cloud (SYNC HEALTH RULE, finish_sync_comparison). NULL until
 --                                      the first. Not used on the cloud copy.)
@@ -185,8 +198,8 @@
 -- FUNCTIONS:     fn_block_on_lockdown (reads), the pairing, sync worker, SYNC BARRIER and switch
 --                functions (write); request_local_server, reject_local_server (the waiting PC);
 --                apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
---                (write the queue ids; apply_sync_batch also last_synced_at); report_local_server (the copy and
---                unsent fields); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison
+--                (write the queue ids; apply_sync_batch also last_synced_at); report_local_server (the copy,
+--                unsent and photo fields); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison
 --                (reads last_compared_day), finish_sync_comparison (writes it); sync_barrier_lock, sync_barrier_progress,
 --                sync_barrier_end (local: the lockdown fields, SYNC BARRIER); request_owner_pos_password and
 --                confirm_owner_pos_password (cloud: the pos_reset fields), get_sync_position and get_local_server_status
@@ -203,6 +216,8 @@
 --   CHECK the copy fields all set or all NULL, rows copied between 0 and the rows to copy; the unsent fields both set
 --   or both NULL, the count 0 or more (0163, NOT VALID: SAFE CONSTRAINT RULE; every older row has them NULL). Why: a
 --   card reading "4,000 of 3,000 records" or "-2 waiting" would tell the owner nothing true.
+--   CHECK the photo fields all set or all NULL, photos done between 0 and the photos to do (0182, NOT VALID: SAFE
+--     CONSTRAINT RULE; every older row has them NULL). Why: "Photos: 310 of 300" would tell the owner nothing true.
 --   CHECK a waiting shop PC password is a bcrypt hash with the time it was asked (0173, NOT VALID: SAFE CONSTRAINT RULE).
 --     Why: anything else saved there would become the owner's password on the shop PC and lock them out.
 --   Not synced: each server's copy means something different (SYNC BARRIER).
@@ -239,6 +254,11 @@ CREATE TABLE public.business_sync (
   copy_reported_at              timestamptz NULL,
   unsent_count                  integer     NULL,
   unsent_reported_at            timestamptz NULL,
+  photos_fetched                integer     NULL,
+  photos_to_fetch               integer     NULL,
+  photos_sent                   integer     NULL,
+  photos_to_send                integer     NULL,
+  photos_reported_at            timestamptz NULL,
   last_compared_day             date        NULL,
   pos_reset_hash                text        NULL,
   pos_reset_at                  timestamptz NULL,
@@ -271,5 +291,10 @@ CREATE TABLE public.business_sync (
   CONSTRAINT business_sync_report_check CHECK (
     (copy_rows IS NULL) = (copy_total IS NULL) AND (copy_rows IS NULL) = (copy_reported_at IS NULL)
     AND (copy_rows IS NULL OR (copy_rows >= 0 AND copy_rows <= copy_total))
-    AND (unsent_count IS NULL) = (unsent_reported_at IS NULL) AND (unsent_count IS NULL OR unsent_count >= 0))
+    AND (unsent_count IS NULL) = (unsent_reported_at IS NULL) AND (unsent_count IS NULL OR unsent_count >= 0)),
+  -- the photos (0182): all five or none, each count whole and never more than its total
+  CONSTRAINT business_sync_photo_report_check CHECK (
+    (photos_reported_at IS NULL) = (photos_fetched IS NULL) AND (photos_reported_at IS NULL) = (photos_to_fetch IS NULL)
+    AND (photos_reported_at IS NULL) = (photos_sent IS NULL) AND (photos_reported_at IS NULL) = (photos_to_send IS NULL)
+    AND (photos_reported_at IS NULL OR (photos_fetched BETWEEN 0 AND photos_to_fetch AND photos_sent BETWEEN 0 AND photos_to_send)))
 );

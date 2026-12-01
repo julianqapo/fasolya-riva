@@ -180,3 +180,32 @@ test("the worker: sends a photo after its row, marks it; fetches what it lacks; 
     await worker.stop();
   }
 });
+
+test("the photo progress: fetched of those to fetch and sent of those to send, a photo the cloud lacks never holds the bar, the last report ends it", { skip }, async () => {
+  await admin.query("DELETE FROM public.product_img WHERE id_business = 1");
+  // a new PC: three photos the cloud has (marked uploaded), one of them with no file there any more
+  const add = async (product: number) => (await (await rpc("add_product_image", { p_id_product: product, p_is_main: false }, owner)).json()) as { id: number; cloud_path: string };
+  const copied = [await add(1000), await add(1000), await add(1000)];
+  await admin.query("UPDATE public.product_img SET is_uploaded = true WHERE id_business = 1 AND id = ANY($1)", [copied.map((c) => c.id)]);
+  const cloudFiles = new Map(copied.slice(0, 2).map((c) => [c.cloud_path, webp()] as const));
+  // and one new photo added here, to send
+  const fresh = await add(1001);
+  store.write(fresh.cloud_path, webp());
+  await sent(fresh.id);
+  const reports: { fetched: number; to_fetch: number; sent: number; to_send: number }[] = [];
+  const cloud = { putPhoto: async () => undefined, getPhoto: async (p: string) => cloudFiles.get(p) ?? null, removePhotos: async () => undefined,
+    rpc: async () => [] } as unknown as Cloud;
+  let rounds = 0;
+  const worker = startPhotoWorker({ db, cloud, idBusiness: 1, store, sleepMs: 3_600_000, log: () => undefined, onRound: () => { rounds++; },
+    report: async (p) => { reports.push(p); } });
+  try {
+    while (rounds < 1) await new Promise((r) => setTimeout(r, 20));   // one round does it all
+    assert.deepEqual(reports.at(-1), { fetched: 2, to_fetch: 2, sent: 1, to_send: 1 }, "the last report: all done (the card's bar ends)");
+    assert.equal(worker.progress(), null, "nothing on the move any more: the setup page shows no bar");
+    assert.ok(reports.every((r) => r.fetched <= r.to_fetch && r.sent <= r.to_send), "never more done than to do");
+    assert.ok(store.has(copied[0].cloud_path) && store.has(copied[1].cloud_path), "both fetched");
+    assert.equal(store.has(copied[2].cloud_path), false, "the one the cloud lacks: not here, and not counted");
+  } finally {
+    await worker.stop();
+  }
+});

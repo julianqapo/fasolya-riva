@@ -78,9 +78,11 @@ if an allow-listed function is missing.
 **Photos** (photos.ts, IMAGE SYNC RULE; hybrid): the tablets send a new photo's file to the PC as they would to Supabase
    Storage, and see the PC's own copy (links signed by the PC), so photos work without internet. The PC keeps a file only
    for a login that may add photos, where the database put its row (check_photo_upload), and only a WebP of 1 MB at most,
-   in its data folder (`photos/`). Every 30 seconds the photo worker sends each new photo to the cloud once its row is
-   there, then marks it sent; fetches the photos it does not have (a new or emptied PC); marks a photo lost whose file never
-   came (10 minutes); removes files whose photo was removed, here and, once an hour, in the cloud.
+   in its data folder (`photos/`). The photo worker starts once the tables are in (the business works first). Every 30
+   seconds it sends each new photo to the cloud once its row is there, then marks it sent; fetches the photos it does not
+   have (a new or emptied PC: 4 at a time, round after round until done); marks a photo lost whose file never came (10
+   minutes); removes files whose photo was removed, here and, once an hour, in the cloud. Its progress (one bar, both ways,
+   with the time left) shows on the setup page and, every 5 seconds, on the owner's card (report_local_server).
 **Cloud mode with a shop PC** (proxy.ts; lifecycle.ts: cloudMode): approved for a business that works on the cloud, the PC
    serves at once. The staff app on its address sends its database reads and calls, the owner's email login, photos and
    the staff login to the PC, which passes them on to the cloud as they came (the cloud's publishable key in place of the

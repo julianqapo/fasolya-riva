@@ -2,16 +2,19 @@
 // business from the login), on the shop PC its own setup calls (/setup/v1/, answered by the PC program itself, never by a
 // database). Failures come back as DbError codes like every service (ERROR LAYERS RULE).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { SetupStatus, ShopPcDb, ShopPcStatus, UnsentCard } from "../shop-pc.ts";
+import type { PhotoMoves, SetupStatus, ShopPcDb, ShopPcStatus, UnsentCard } from "../shop-pc.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { caller } from "./rpc.ts";
 
 type SetupAnswer = { stage: SetupStatus["stage"]; slug: string | null; asked_by: string | null; asked_at: string | null;
   progress: { tablesDone: number; tables: number; rows: number; total?: number | null } | null; problem: string | null;
-  move?: SetupStatus["move"]; start_again?: { unsent: number | null } | null; emergency?: SetupStatus["emergency"] };
+  move?: SetupStatus["move"]; start_again?: { unsent: number | null } | null; emergency?: SetupStatus["emergency"]; photos?: PhotoAnswer | null };
+type PhotoAnswer = { fetched: number; to_fetch: number; sent: number; to_send: number };
+const photoMoves = (p: PhotoAnswer | null | undefined): PhotoMoves | null => (p
+  ? { fetched: Number(p.fetched), toFetch: Number(p.to_fetch), sent: Number(p.sent), toSend: Number(p.to_send) } : null);
 const setup = (a: SetupAnswer): SetupStatus => ({ stage: a.stage, slug: a.slug, askedBy: a.asked_by, askedAt: a.asked_at ? new Date(a.asked_at) : null,
   progress: a.progress ? { tablesDone: a.progress.tablesDone, tables: a.progress.tables, rows: a.progress.rows, total: a.progress.total ?? null } : null, problem: a.problem,
-  move: a.move ?? null, startAgain: a.start_again ?? null, emergency: a.emergency ?? null });
+  move: a.move ?? null, startAgain: a.start_again ?? null, emergency: a.emergency ?? null, photos: photoMoves(a.photos) });
 
 export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone: (code: string) => void): ShopPcDb {
   const { call } = caller(client, onLoginGone);
@@ -40,13 +43,13 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
       const s = await call<{ sync_type: "cloud" | "hybrid"; switch_requested_to: "cloud" | "hybrid" | null; has_server: boolean; approved_at: string | null;
         owner_pos_login: boolean; pending: { id: string; requested_by: string | null; requested_at: string } | null;
         copy?: { rows: number; to_copy: number } | null; move?: { sent: number; to_send: number } | null; pos_reset_at?: string | null; unsent?: number | null; last_synced_at?: string | null; pc_seen_at?: string | null;
-        sync_problem?: ShopPcStatus["syncProblem"] }>("get_local_server_status", {});
+        photos?: PhotoAnswer | null; sync_problem?: ShopPcStatus["syncProblem"] }>("get_local_server_status", {});
       const out: ShopPcStatus = { syncType: s.sync_type, switchRequestedTo: s.switch_requested_to, hasServer: s.has_server,
         approvedAt: s.approved_at ? new Date(s.approved_at) : null, ownerPosLogin: s.owner_pos_login,
         pending: s.pending ? { id: s.pending.id, requestedBy: s.pending.requested_by, requestedAt: new Date(s.pending.requested_at) } : null,
         copy: s.copy ? { rows: Number(s.copy.rows), toCopy: Number(s.copy.to_copy) } : null,
         move: s.move ? { sent: Number(s.move.sent), toSend: Number(s.move.to_send) } : null,
-        posResetAt: s.pos_reset_at ? new Date(s.pos_reset_at) : null, unsent: s.unsent ?? null,
+        posResetAt: s.pos_reset_at ? new Date(s.pos_reset_at) : null, unsent: s.unsent ?? null, photos: photoMoves(s.photos),
         lastSyncedAt: s.last_synced_at ? new Date(s.last_synced_at) : null, pcSeenAt: s.pc_seen_at ? new Date(s.pc_seen_at) : null,
         syncProblem: s.sync_problem ?? null };
       return out;

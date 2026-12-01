@@ -64,7 +64,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     while the business works on it), from what the PC reports (report_local_server, 0164): during the copy a bar with
     "46%", "1,380 of 3,000 records" and the time left ("About 3 min left", worked out from how fast the count rises: the
     shared ProgressBar), the same as the PC's own setup page; during the move back the same bar with "30 of 80 changes
-    sent" (owner, 2026-12-01: the progress and the time left on both sides); afterwards "Waiting to send" (its changes not yet on the
+    sent" (owner, 2026-12-01: the progress and the time left on both sides); then, while the photos follow the tables,
+    the same bar with "138 of 300 photos copied" (IMAGE SYNC RULE: the business already works); afterwards "Waiting to send" (its changes not yet on the
     cloud) and "Last change received". A red line opens when something is wrong, decided on the database's clock:
     OUT_OF_TOUCH (the PC has not reached the cloud for 30 minutes: "not backed up since 21:10, check its internet") or STUCK
     (changes wait and none has arrived for 30 minutes: "check the shop PC's screen"). Why: before, the owner saw only

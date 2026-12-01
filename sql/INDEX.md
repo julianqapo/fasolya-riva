@@ -470,9 +470,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner approves the PC waiting to become the business's one active local server (SERVER APPROVAL RULE)
 - [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC; it waits for the owner (SERVER APPROVAL RULE)
 - [check_local_server](rpc/check_local_server.sql) — (cloud) the signing function's check that a shop PC asking for its cloud logins is the business's active server (TOKEN SIGNING RULE b)
-- [get_local_server_status](rpc/get_local_server_status.sql) — (cloud) the owner's Shop PC card: the business's PC, the one waiting with who asked and when, the mode, the copy's progress, the changes waiting and OUT_OF_TOUCH / STUCK
+- [get_local_server_status](rpc/get_local_server_status.sql) — (cloud) the owner's Shop PC card: the business's PC, the one waiting with who asked and when, the mode, the copy's progress, the photos' progress (0183), the changes waiting and OUT_OF_TOUCH / STUCK
 - [download_rows](rpc/download_rows.sql) — (cloud) the active shop PC copies its business page by page while the cloud is frozen, the staff's password hashes too, and learns first how many rows will come (LOCAL START RULE)
-- [report_local_server](rpc/report_local_server.sql) — (cloud) the active shop PC reports its copy's progress and its changes waiting, for the owner's Shop PC card
+- [report_local_server](rpc/report_local_server.sql) — (cloud) the active shop PC reports its copy's progress, its changes waiting and its photos fetched and sent (0183), for the owner's Shop PC card
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
@@ -781,4 +781,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0179_server_dns_name](migrations/0179_server_dns_name.sql) — cloud: server_dns_name (the shop PC's DNS name, for HTTPS)
 - [0180_photos_on_the_shop_pc](migrations/0180_photos_on_the_shop_pc.sql) — local: list_product_images, check_photo_upload, mark_product_image_sent, mark_product_image_lost (a hybrid business's photos)
 - [0181_orphan_product_images](migrations/0181_orphan_product_images.sql) — cloud: list_orphan_product_images (photo files left in the cloud after a delete on the shop PC)
+- [0182_photo_progress_fields](migrations/0182_photo_progress_fields.sql) — both: business_sync.photos_fetched, photos_to_fetch, photos_sent, photos_to_send, photos_reported_at (the photos' bar)
+- [0183_photo_progress_report](migrations/0183_photo_progress_report.sql) — cloud: report_local_server takes the photo counts; get_local_server_status answers "photos"
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

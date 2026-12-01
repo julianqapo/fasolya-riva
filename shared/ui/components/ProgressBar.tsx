@@ -2,8 +2,8 @@
 // shared/ui/components/ProgressBar.tsx — a long job shown as it goes, the same on every screen that waits for one (owner,
 // 2026-12-01): a bar that fills from the reading start (transform only), the percentage in big type, a line of what is
 // counted ("1,240 of 3,000 records") and the time left ("About 3 min left"). Used by the shop PC's setup page (its first
-// copy of the business), the owner's Shop PC card on the cloud (that copy, and the move back to the cloud) and the shop
-// PC's staff screens during the move (MoveScreen).
+// copy of the business, then its photos), the owner's Shop PC card on the cloud (that copy, the photos, and the move back to
+// the cloud) and the shop PC's staff screens during the move (MoveScreen).
 // Why the time left: a percentage alone does not say whether to wait at the PC or come back tomorrow. It is worked out on
 // this device from how fast the count rose since this screen first saw it, so both sides (the shop PC and the cloud)
 // show the same kind of answer with no extra call; until the count has moved for a few seconds it says it is working it

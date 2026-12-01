@@ -15,13 +15,15 @@ import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./d
 import { startSync, type MoveState, type Sync } from "./sync.ts";
 import { startLogPush, type LogPush } from "./logs.ts";
 import { startPrinting, type Printing } from "./print.ts";
-import { startPhotoWorker, type PhotoStore, type PhotoWorker } from "./photos.ts";
+import { startPhotoWorker, type PhotoProgress, type PhotoStore, type PhotoWorker } from "./photos.ts";
 import { emptyDatabase } from "./fresh.ts";
 import { migrate } from "./migrate.ts";
 import { CloudError } from "./cloud.ts";
 
 export type SetupStatus = { stage: string; slug: string | null; asked_by: string | null; asked_at: string | null;
   progress: Progress | null; problem: string | null; move: MoveState;
+  /** the photos once the tables are in: fetched of those to fetch, sent of those to send (photos.ts); null when none moves */
+  photos: PhotoProgress | null;
   /** TRYING HYBRID AGAIN: this PC may be emptied and paired again (switched off, or the business moved back to the cloud),
    *  and how many of its changes never reached the cloud (null: not counted yet) */
   start_again: { unsent: number | null } | null };
@@ -55,7 +57,10 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [id.id_business]),
       mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [id.id_business, ids]) } });
     // the photos: sent to the cloud after their rows, fetched from it when this PC lacks them (photos.ts, IMAGE SYNC RULE)
-    if (opts.photos) photoWork = startPhotoWorker({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business, store: opts.photos });
+    // after the tables, never before: the business already works while they come (owner, 2026-12-01)
+    if (opts.photos) photoWork = startPhotoWorker({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business, store: opts.photos,
+      report: (x) => opts.cloud.rpc("report_local_server", { p_copied: null, p_to_copy: null, p_unsent: null, p_photos_fetched: x.fetched,
+        p_photos_to_fetch: x.to_fetch, p_photos_sent: x.sent, p_photos_to_send: x.to_send }) });
     void copyLog(id.id_business);
     opts.onReady();
   }
@@ -165,7 +170,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     status: (): SetupStatus => {
       const s = p.state();
       return { stage: p.stage(), slug: s.slug, asked_by: s.asked_by, asked_at: s.asked_at, progress: p.stage() === "preparing" ? progress : null,
-        problem, move: sync?.move() ?? null,
+        problem, move: sync?.move() ?? null, photos: photoWork?.progress() ?? null,
         start_again: mayStartAgain() ? (countUnsent(), { unsent }) : null };
     },
     /** A staff member asks from the setup page; the answer is fetched at once. */
