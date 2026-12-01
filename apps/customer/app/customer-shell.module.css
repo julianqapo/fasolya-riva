@@ -19,7 +19,8 @@
    totals and buttons stay in view (owner, 2026-11-29: "the screen should fit everything; a list scrolls within itself").
    The body itself scrolls only as a last resort, on a phone too small even for the parts that are not lists. */
 .body { display: flex; flex-direction: column; }
-.pshell .body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 12px; }
+/* the content starts a group gap under the title or the tools (their own 10px included) */
+.pshell .body { flex: 1; min-height: 0; overflow: auto; padding: calc(var(--space-group) - 10px) 16px 12px; }
 .pshell .detailIn { padding: 0; background: var(--bg-card); display: flex; flex-direction: column; }
 /* the order (or another detail) open on the phone: the whole screen takes the card colour, so the sheet reads as one piece;
    before, its title sat on black and its lines on grey in dark mode (light mode has white for both) */
@@ -66,10 +67,10 @@
 .cback { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-primary-text); font-size: 14px; font-weight: 600;
   cursor: pointer; margin-bottom: 6px; border: 0; background: none; padding: 0; }
 /* the body scrolls too, so it leaves the same room as a card list (ui.module.css .cards), reaching into the page's margin */
-.cpage .body { flex: 1; min-height: 0; overflow: auto; margin: -4px -16px -20px; padding: 4px 16px 24px; }
+.cpage .body { flex: 1; min-height: 0; overflow: auto; margin: calc(var(--space-group) - 4px) -16px -20px; padding: 4px 16px 24px; }   /* a group gap under the heading or the band */
 /* a tablet is touched: 6px more above, so the 48px touch of a row of chips over the page (9px under each chip) ends
    before the first card starts */
-.cshell[data-layout="tablet"] .cpage .body { padding-top: 10px; }
+.cshell[data-layout="tablet"] .cpage .body { padding-top: 10px; margin-top: calc(var(--space-group) - 10px); }
 .cdetail { width: clamp(280px, 28vw, 400px); margin-top: 22px; border-radius: 22px; background: var(--bg-card); box-shadow: var(--elev-3); border: 1px solid var(--border-hairline);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden; flex: none; }
 

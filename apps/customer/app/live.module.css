@@ -1,6 +1,6 @@
 /* apps/customer/app/live.module.css — the cards of what is happening now (live-parts.tsx), shared by Orders, Places and a
    place's page: each order on its way with its place, step and a five-part progress bar, and the table you sit at. Tokens only. */
-.lives { display: flex; flex-direction: column; gap: 10px; }
+.lives { display: flex; flex-direction: column; gap: var(--space-item); }
 .live { display: flex; align-items: center; gap: 12px; padding: 11px 13px;   /* 12px 14px as designed, less the 1px border */
   border-radius: 18px; background: var(--bg-card); box-shadow: var(--elev-1);   /* resting, like every card; hover lifts it one height */
   border: 1px solid var(--border-hairline); cursor: pointer; text-align: start; color: inherit; width: 100%; text-decoration: none;
@@ -16,5 +16,5 @@
 /* the arrow at a card's end points the reading direction */
 .next { display: grid; }
 :global([dir="rtl"]) .next { transform: scaleX(-1); }
-.seat { margin-block-end: 10px; border: 1.5px solid var(--accent-primary); padding: 10.5px 12.5px; }   /* the same 68px card as designed: its thicker ring comes out of the padding */
+.seat { margin-block-end: var(--space-item); border: 1.5px solid var(--accent-primary); padding: 10.5px 12.5px; }   /* the same 68px card as designed: its thicker ring comes out of the padding */
 .again { display: flex; flex-direction: column; }

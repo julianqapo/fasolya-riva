@@ -7,19 +7,18 @@
 .place b { display: block; font-size: 16px; font-weight: 600; }
 .place .logo { width: 52px; height: 52px; font-size: 17px; border-radius: 14px; }
 .off { display: block; font-size: 12px; font-weight: 600; color: var(--accent-highlight-text); margin-top: 2px; }
-[data-layout="tablet"] .list, [data-layout="desktop"] .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+[data-layout="tablet"] .list, [data-layout="desktop"] .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-item); }
 [data-layout="tablet"] .place, [data-layout="desktop"] .place { border: 0; padding: 14px; border-radius: 18px; background: var(--bg-card);
   box-shadow: var(--elev-1); border: 1px solid var(--border-hairline); }
 @media (hover: hover) { [data-layout="desktop"] .place:hover { transform: translateY(-2px); box-shadow: var(--elev-2); border: 1px solid var(--border-hairline); } }
 .place:active { transform: scale(0.97); }
 .more { height: 1px; }
-.loading { padding: 14px 2px; font-size: 13px; color: var(--text-secondary); }
 .tools { display: flex; flex-direction: column; gap: 13px; width: 100%; }   /* 13px: the search's 48px touch ends where the chips' begins */
 .nothing { padding: 0; font-size: 12px; color: var(--text-secondary); }
-.now { display: flex; flex-direction: column; gap: 10px; margin-block-end: 6px; }
+.now { display: flex; flex-direction: column; gap: var(--space-item); margin-block-end: 6px; }
 /* large screens: the table you sit at and your orders sit in the same grid as the place cards, never one card stretched
    across the whole page (owner, 2026-11-29) */
-[data-layout="tablet"] .now, [data-layout="desktop"] .now { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px;
+[data-layout="tablet"] .now, [data-layout="desktop"] .now { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-item);
   margin-block-end: -14px; }   /* the list's 24px room under the cards (ui.module.css .cards), less 10px of gap to the places */
 [data-layout="tablet"] .now > *, [data-layout="desktop"] .now > * { margin: 0; }
 .nowBox { padding: 12px; }

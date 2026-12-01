@@ -38,7 +38,11 @@ export function SearchField({ value, onChange, onClear, placeholder, t }: { valu
   );
 }
 
-/** An empty state: its icon, what is (not) here, the next step, and that step's button when there is one. */
+/** A page's whole-body message, the same on every page (owner, 2026-12-01: "so the user knows it is the same app"):
+ *  centred in the space the page has, its icon, what is (not) here, the next step, and that step's button when there is
+ *  one. Used for an empty page, a page that failed to load (PageFailure) and a step in progress (joining a table). A page
+ *  returns it straight into its body, never inside a list, which is only as tall as its rows (Orders' empty state sat at
+ *  the top while History's was centred). */
 export function Empty({ icon, title, line, action }: { icon: LucideIcon; title: string; line: string; action?: React.ReactNode }) {
   return (
     <div className={ui.empty}><div className={ui.emptyBox}><span className={ui.emptyIc}><Icon icon={icon} size={26} /></span><b>{title}</b><span>{line}</span>
@@ -58,6 +62,21 @@ export function Button({ touch, className, ...p }: ComponentProps<typeof SharedB
   return <SharedButton touch={finger && touch} className={[finger && !touch ? ui.tap : "", className ?? ""].join(" ").trim() || undefined} {...p} />;
 }
 
+/** While a page reads what it shows: one muted line in the same centred place as Empty, so loading, empty and failed
+ *  all sit in one spot. It fades in after 300ms, so a quick read never flashes it (base.css's own reduced-motion rule
+ *  shortens it). */
+export function Loading({ t }: { t: T }) {
+  return <div className={ui.empty} aria-busy><span className={ui.loading}>{t("loading")}</span></div>;
+}
+
+/** A page that could not read anything: Empty's centred layout with what happened and Try again. A failure while the
+ *  page already shows rows stays the short line over them (Failure), so the rows stay in view. */
+export function PageFailure({ text, onRetry, t }: { text: string; onRetry: () => void; t: T }) {
+  return <Empty icon={TriangleAlert} title={t("load_failed")} line={text}
+    action={<Button touch variant="primary" onClick={onRetry} data-help="retry">{t("try_again")}</Button>} />;
+}
+
+/** A failure over rows that are already shown: one line with Try again. */
 export function Failure({ text, onRetry, t }: { text: string; onRetry: () => void; t: T }) {
   return (
     <p className={ui.err} role="alert"><span><Icon icon={TriangleAlert} size={15} /> {text}</span>

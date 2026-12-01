@@ -8,3 +8,9 @@ body { line-height: normal; }
 /* a window's footer band in dark is the black page colour, as designed (the customer app's dark grey fill is lighter than the
    staff app's, so the shared Modal's default would show a grey band) */
 html[data-theme="dark"] { --window-footer: var(--bg-surface); }
+/* the customer app's spacing, one scale on every page (owner, 2026-12-01: "give enough space for components to breathe"):
+   --space-item between cards and rows of one group, --space-group between groups (a page's tools or band and its content,
+   one section and the next, side-by-side groups). A phone's height is short, so its group gap is smaller. Why: the first
+   card sat 10px under the chips on Places while other gaps ran from 2 to 26px, so parts read as crowded and unplanned. */
+:root { --space-item: 12px; --space-group: 24px; }
+[data-layout="phone"] { --space-group: 16px; }

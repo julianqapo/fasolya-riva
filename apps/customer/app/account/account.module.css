@@ -22,7 +22,7 @@
    top, Choices and For orders side by side, Your data across the bottom, so no card is left alone beside a hole */
 @container (min-width: 600px) {
   .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "profile profile" "choices orders" "data data";
-    gap: 18px; padding-top: 10px; align-items: start; }
+    gap: var(--space-group); padding-top: 0; align-items: start; }
   .groups { display: contents; }
   .profile { grid-area: profile; box-shadow: var(--elev-1); }
   .choices { grid-area: choices; } .orders { grid-area: orders; } .data { grid-area: data; }
@@ -34,7 +34,7 @@
    two groups beside them, lined up at the top */
 @container (min-width: 900px) {
   .page { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "profile choices orders" "data choices orders";
-    grid-template-rows: auto 1fr; gap: 18px 24px; }
+    grid-template-rows: auto 1fr; gap: var(--space-group); }
   .profile .me { flex-direction: column; justify-content: center; text-align: center; gap: 6px; padding: 26px 18px 18px; }
   .profile .me > :first-child { width: 96px; height: 96px; font-size: 32px; margin-bottom: 6px; box-shadow: var(--elev-2); }
   .profile .who b { font-size: 20px; font-weight: 700; }

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, MapPin, Search } from "lucide-react";
 import type { Language } from "@fasolya/ui/i18n";
 import { Icon } from "@fasolya/ui/components/Icon";
-import { Empty, Failure, Logo, PinStar, SearchField } from "../ui.tsx";
+import { Empty, Failure, Loading, Logo, PageFailure, PinStar, SearchField } from "../ui.tsx";
 import type { PlacesState } from "./places.logic.ts";
 import { TYPES } from "./places.logic.ts";
 import type { T } from "../customer-shell.tsx";
@@ -37,7 +37,9 @@ export function Chips({ t, s }: { t: T; s: PlacesState }) {
 }
 
 export function PlaceList({ t, lang, s }: { t: T; lang: Language; s: PlacesState }) {
-  if (!s.list.length && !s.loading && !s.error) return <Empty icon={Search} title={t("none.title")} line={t("none.line")} />;
+  // nothing shown yet: loading, failed or none, each centred in the page's body as on every page
+  if (!s.list.length) return s.error ? <PageFailure text={t(s.error)} onRetry={s.retry} t={t} />
+    : s.loading ? <Loading t={t} /> : <Empty icon={Search} title={t("none.title")} line={t("none.line")} />;
   return (
     <div className={ui.stack}>
       {s.error && <Failure text={t(s.error)} onRetry={s.retry} t={t} />}
@@ -56,7 +58,7 @@ export function PlaceList({ t, lang, s }: { t: T; lang: Language; s: PlacesState
           </Link>
         ))}
       </div>
-      {s.loading && <p className={styles.loading}>{t("loading")}</p>}
+      {s.loading && <p className={ui.note}>{t("loading")}</p>}
       {/* the next 30 load when the end of the list comes into view */}
       {s.hasMore && <MoreWhenSeen onSeen={s.more} />}
       </div>

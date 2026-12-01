@@ -13,7 +13,7 @@ import { Modal } from "@fasolya/ui/components/Modal";
 import { QrCode } from "@fasolya/ui/components/QrCode";
 import type { Language } from "@fasolya/ui/i18n";
 import type { Person } from "@fasolya/services/customer";
-import { Empty, Failure } from "../../../ui.tsx";
+import { Empty, Loading, PageFailure } from "../../../ui.tsx";
 import { clock, money, word } from "../../../format.ts";
 import type { T } from "../../../customer-shell.tsx";
 import { TABS, type Tab, type TableState } from "./table.logic.ts";
@@ -45,8 +45,8 @@ export function head({ t, lang, s }: P) {
 
 /** Not seated here (or still loading): what to do instead. */
 export function NotHere({ t, s }: { t: T; s: TableState }) {
-  if (s.error && s.seat === undefined) return <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} />;
-  if (s.seat === undefined || s.o.place === undefined) return <p className={styles.note}>{t("loading")}</p>;
+  if (s.error && s.seat === undefined) return <PageFailure text={t(s.error)} onRetry={() => void s.retry()} t={t} />;
+  if (s.seat === undefined || s.o.place === undefined) return <Loading t={t} />;
   return <Empty icon={Armchair} title={t("not_here.title")} line={t("not_here.line")} />;
 }
 
@@ -224,7 +224,7 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
           );
         }) : <div className={ui.row}><span className={ui.sub}>{t("no_people")}</span></div>}
       </div>
-      <p className={styles.note}>{t("chat_note")}</p>
+      <p className={ui.note}>{t("chat_note")}</p>
     </>
   );
 }

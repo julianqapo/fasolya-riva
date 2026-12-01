@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
 import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import type { Language } from "@fasolya/ui/i18n";
-import { Empty, Failure } from "../ui.tsx";
+import { Empty, Loading, PageFailure } from "../ui.tsx";
 import { LiveCard, nowText, STEPS } from "../live-parts.tsx";
 import { money, word } from "../format.ts";
 import type { T } from "../customer-shell.tsx";
@@ -16,8 +16,10 @@ import live from "../live.module.css";
 
 export type ViewProps = { t: T; rtl: boolean; lang: Language; s: OrdersState };
 export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolean }) {
-  if (s.error && !s.items.length) return <Failure text={t(s.error)} onRetry={s.retry} t={t} />;
-  if (s.loading) return <p className={styles.note}>{t("loading")}</p>;
+  if (s.error && !s.items.length) return <PageFailure text={t(s.error)} onRetry={s.retry} t={t} />;
+  if (s.loading) return <Loading t={t} />;
+  // nothing at all: the empty state straight in the page's body, centred as on every page (inside the list it sat at the top)
+  if (!s.items.length) return <Empty icon={ShoppingBag} title={t("none.title")} line={t("none.line")} />;
   // on its way first, as designed; a cancelled or refused order stays a day under its own heading, so its reason is seen
   const on = s.items.filter((i) => !i.ended), ended = s.items.filter((i) => i.ended);
   const card = (i: OrdersState["items"][number]) => <LiveCard key={i.key} t={t} i={i} selected={large && s.item?.key === i.key} onOpen={() => s.choose(i.key)} />;
@@ -26,18 +28,17 @@ export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolea
       {on.length ? <>
         <h2 className={ui.area}>{t("on_its_way")}</h2>
         <div className={`${live.lives} ${styles.grid}`}>{on.map(card)}</div>
-      </> : ended.length ? <>   {/* a short line under its own title (STRICT SCREEN RULES 20), so the orders that ended today stay in view */}
+      </> : <>   {/* only orders that ended today: a short line under its own title (STRICT SCREEN RULES 20), so they stay in view */}
         <h2 className={ui.area}>{t("on_its_way")}</h2>
-        <p className={styles.note}>{t("none.title")}</p>
-      </>
-        : <Empty icon={ShoppingBag} title={t("none.title")} line={t("none.line")} />}
+        <p className={ui.note}>{t("none.title")}</p>
+      </>}
       {ended.length > 0 && <>
         <h2 className={ui.area}>{t("ended_today")}</h2>
         <div className={`${live.lives} ${styles.grid}`}>{ended.map(card)}</div>
       </>}
       {/* as designed: with nothing on its way the empty state itself says where finished orders are, so the link line
           shows only under orders on their way, never twice */}
-      {on.length > 0 && <p className={styles.note}>{t("finished_in")} <Link href="/orders/history" data-help="history-link">{t("tab.history")}</Link>.</p>}
+      {on.length > 0 && <p className={ui.note}>{t("finished_in")} <Link href="/orders/history" data-help="history-link">{t("tab.history")}</Link>.</p>}
     </div>
   );
 }

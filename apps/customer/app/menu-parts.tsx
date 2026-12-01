@@ -85,7 +85,7 @@ export function MenuList({ t, lang, o }: P) {
     <div className={`${ui.list} ${ui.cards}`}>
       {shown.map((s) => (
         <section key={s.id}>
-          <h2 className={styles.h}>{word(s.name, lang)}</h2>
+          <h2 className={ui.area}>{word(s.name, lang)}</h2>
           <div className={styles.dishes}>
             {o.dishes.filter((d) => d.idSection === s.id).map((d) => {
               const n = o.basket[d.id] ?? 0;

@@ -142,5 +142,8 @@
   "help.signed_out.step.2": "Type the 6-digit code we send you. You come back here.",
   "help.sign_in.summary": "Opens the login, then brings you back to this page.",
   "help.sign_in.step.1": "Tap it, then enter your email and the code.",
-  "order_empty": "Your order is empty"
+  "order_empty": "Your order is empty",
+  "loading": "Loading…",
+  "load_failed": "This page did not load",
+  "try_again": "Try again"
 }

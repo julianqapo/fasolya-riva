@@ -4,7 +4,7 @@
 import { Clock } from "lucide-react";
 import { Button } from "../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import type { Language } from "@fasolya/ui/i18n";
-import { Empty, Failure, Logo } from "../../ui.tsx";
+import { Empty, Loading, Logo, PageFailure } from "../../ui.tsx";
 import { dayTime, money, word } from "../../format.ts";
 import type { T } from "../../customer-shell.tsx";
 import type { HistoryState } from "./history.logic.ts";
@@ -14,8 +14,8 @@ import styles from "./history.module.css";
 export type ViewProps = { t: T; rtl: boolean; lang: Language; s: HistoryState };
 
 export function PlaceList({ t, lang, s, large }: Omit<ViewProps, "rtl"> & { large: boolean }) {
-  if (s.error && !s.places.length) return <Failure text={t(s.error)} onRetry={s.retry} t={t} />;
-  if (s.loading) return <p className={styles.note}>{t("loading")}</p>;
+  if (s.error && !s.places.length) return <PageFailure text={t(s.error)} onRetry={s.retry} t={t} />;
+  if (s.loading) return <Loading t={t} />;
   if (!s.places.length) return <Empty icon={Clock} title={t("none.title")} line={t("none.line")} />;
   return (
     <div className={ui.stack}>
