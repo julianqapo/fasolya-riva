@@ -46,7 +46,11 @@ if an allow-listed function is missing.
 5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time, woken by
    the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE); app orders as above. About every 30 seconds it tells
    the cloud how many changes still wait (count_unsent_sync_rows, report_local_server), so the owner's card shows them and
-   warns when the PC falls silent or its changes stop arriving.
+   warns when the PC falls silent or its changes stop arriving. With it, the oldest change is checked
+   (check_stale_sync_queue): waiting 30 minutes writes the developer's SYNC_STUCK_ROWS warning, 1 hour a critical one, once
+   each. A separate log worker (`logs.ts`) sends this PC's error rows to the cloud, oldest first, 200 at a time
+   (next_system_errors, push_system_errors, mark_system_errors_synced: SYSTEM ERROR LOG SYNC RULE), so the developer sees
+   them without logging into the PC; its own loop, so a stuck sync never holds back the rows that say why.
 6. **Switched off** (SERVER_REPLACED from any cloud call): the PC marks itself replaced and takes no more writes (ONE ACTIVE
    SERVER RULE).
 
@@ -141,8 +145,9 @@ row waits while the rows before it go, and a switched-off PC takes no more write
    Until then those answer CLOUD_ONLY. (Online orders: built 2026-11-30, above.)
    - Product photos are not copied at pairing yet (LOCAL START RULE step 4).
 2. Printing.
-3. The rest of sync: the SYNC BARRIER (back to cloud), the stale-queue alert and the daily comparison (SYNC HEALTH RULE,
-   pending-issues.md), the error log's own path to the cloud, and the UNSENT CHANGES screen of a switched-off PC.
+3. The rest of sync: the SYNC BARRIER (back to cloud), the daily comparison (SYNC HEALTH RULE, pending-issues.md), and the
+   UNSENT CHANGES screen of a switched-off PC. (Built 2026-12-01: the stale-queue alert and the error log's own path to the
+   cloud, below.)
 4. Cloud mode, where the server passes everything on to the cloud (a PC paired with a cloud-mode business waits for the
    owner's switch until then).
 5. HTTPS for `<slug>.local.fasolya.com`.

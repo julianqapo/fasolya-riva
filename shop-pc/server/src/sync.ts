@@ -11,7 +11,9 @@
 //     the rows before it go at once on their own, the rows after it wait behind it. No internet: the oldest row waits the same way.
 //   - SERVER_REPLACED: a newer PC was approved, or the business went back to cloud: this PC switches itself off for good.
 //   - About every 30 seconds it tells the cloud how many changes still wait here (report_local_server), so the owner's Shop PC
-//     card shows them, and warns when this PC stops reaching the cloud or its changes stop arriving.
+//     card shows them, and warns when this PC stops reaching the cloud or its changes stop arriving. At the same time it
+//     checks the oldest change (check_stale_sync_queue, SYNC HEALTH RULE): waiting 30 minutes writes the developer's
+//     SYNC_STUCK_ROWS warning, 1 hour a critical one, once each; the log worker (logs.ts) sends them to the cloud.
 import pg from "pg";
 import type { Database } from "./db.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
@@ -67,6 +69,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   async function report() {
     if (Date.now() - reportedAt < (opts.reportMs ?? REPORT_MS)) return;
     reportedAt = Date.now();
+    await asPc("SELECT public.check_stale_sync_queue($1) AS r", [opts.idBusiness]);
     const unsent = await asPc<number>("SELECT public.count_unsent_sync_rows($1) AS r", [opts.idBusiness]);
     await opts.cloud.rpc("report_local_server", { p_copied: null, p_to_copy: null, p_unsent: unsent });
   }

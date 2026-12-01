@@ -12,6 +12,7 @@ import { migrate } from "./migrate.ts";
 import { openDatabase, type Database } from "./db.ts";
 import { downloadBusiness, downloadLog, type Progress } from "./download.ts";
 import { startSync } from "./sync.ts";
+import { startLogPush } from "./logs.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
 
 const DEV_URL = process.env.FASOLYA_DEV_DB_URL, DEV_ADMIN = process.env.FASOLYA_DEV_ADMIN_URL;
@@ -33,6 +34,7 @@ async function sourceRows(table: string, offset: number) {
 let syncedTables: string[] = [];
 const sent: { queue_id: number; table_name: string }[][] = [];
 const reports: { p_unsent: number | null }[] = [];
+const pushedErrors: { id: number; error_code: string }[] = [];
 const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[] };
 const fakeCloud: Cloud = {
   businessId: () => 1,
@@ -48,6 +50,11 @@ const fakeCloud: Cloud = {
         return { tables: ["business", "business_sync", ...syncedTables], log_max_id: 500, total_rows: total } as T;
       }
       return { rows: await sourceRows(String(body.p_table), Number(body.p_offset)) } as T;
+    }
+    if (name === "push_system_errors") {
+      const rows = body.p_rows as { id: number; error_code: string }[];
+      pushedErrors.push(...rows);
+      return { accepted: rows.map((r) => r.id) } as T;
     }
     if (name === "report_local_server") { reports.push(body as { p_unsent: number | null }); return { ok: true } as T; }
     if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position } as T;
@@ -151,4 +158,18 @@ test("the sync worker sends the PC's changes in order; a refused row waits, the 
   assert.equal((await shop.query("SELECT is_replaced AS r FROM public.business_sync WHERE id_business = 1")).rows[0].r, true);
   await assert.rejects(open(), (e: { detail?: string }) => (e.detail ?? "").includes("SERVER_REPLACED"), "no write after it was switched off");
   await sync.stop();
+});
+
+test("the log worker sends this PC's error rows to the cloud, oldest first, and marks them sent once the cloud has them", { skip }, async () => {
+  cloudState.replaced = false;   // the test before switched this PC off; the cloud takes its error rows again
+  await shop.query("SET app.origin = 'local'");
+  await shop.query("SELECT public.log_system_error(1, 'sync', 'SYNC_STUCK_ROWS', 'a change stuck for 31 minutes', '{}', 'warning', 'sync_queue', 7)");
+  await shop.query("SELECT public.log_system_error(1, 'api', 'UNKNOWN', 'a staff call failed', '{}', 'critical')");
+  const unsent = async () => Number((await shop.query("SELECT count(*) AS n FROM public.system_error_log WHERE id_business = 1 AND origin = 'local' AND NOT is_synced")).rows[0].n);
+  assert.ok((await unsent()) >= 2);
+  const logs = startLogPush({ db, cloud: fakeCloud, idBusiness: 1, log: () => undefined, sleepMs: 100 });
+  for (let i = 0; i < 100 && (await unsent()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
+  await logs.stop();
+  assert.equal(await unsent(), 0, "every row marked sent");
+  assert.deepEqual(pushedErrors.slice(-2).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN"], "in the order they were written");
 });

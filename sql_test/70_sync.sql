@@ -167,11 +167,56 @@ UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1;
 SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r,
                  unnest(ARRAY['public.next_sync_batch(bigint,integer)', 'public.finish_sync_rows(bigint,bigint[])',
                               'public.fail_sync_row(bigint,bigint,text)', 'public.mark_server_replaced(bigint)',
-                              'public.count_unsent_sync_rows(bigint)']) f
+                              'public.count_unsent_sync_rows(bigint)', 'public.check_stale_sync_queue(bigint)',
+                              'public.next_system_errors(bigint,integer)', 'public.mark_system_errors_synced(bigint,bigint[])']) f
                  WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'no login may run the sync worker''s functions');
 -- the changes waiting, for the owner's card (0165): this business's unfinished rows, never another's
 SELECT test.eq(public.count_unsent_sync_rows(1), (SELECT count(*)::integer FROM public.sync_queue WHERE id_business = 1 AND status <> 'completed'),
   'count_unsent_sync_rows: every row of the business not yet completed');
 SELECT test.eq(public.count_unsent_sync_rows(-1), 0, 'and nothing of a business that is not here');
 DELETE FROM public.sync_queue WHERE id BETWEEN 9200001 AND 9200004;
+
+-- STALE QUEUE ALERT (0166, SYNC HEALTH RULE): the oldest unsent change waiting 30 minutes writes one warning, at 1 hour
+-- one critical row, never more; a fresh change or one sent again after a cloud restore raises nothing
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
+INSERT INTO public.sync_queue (id, id_business, table_name, record_id, payload, created_at, updated_at) VALUES
+  (9300001, 1, 'place', 1, '{"id": 1}', now() - interval '10 minutes', now() - interval '10 minutes');
+SELECT test.eq(public.check_stale_sync_queue(1), NULL::jsonb, 'a change waiting 10 minutes is not stuck');
+UPDATE public.sync_queue SET created_at = now() - interval '40 minutes', updated_at = now() - interval '1 minute', attempts = 3,
+       last_error = 'SYNC_ROW_FAILED: refused' WHERE id = 9300001;
+SELECT test.eq(public.check_stale_sync_queue(1) ->> 'logged', 'true', 'refused for 40 minutes: a warning is written');
+SELECT test.eq(public.check_stale_sync_queue(1) ->> 'logged', 'false', 'only once');
+SELECT test.eq((SELECT jsonb_build_object('severity', severity, 'source', error_source, 'record', record_id, 'attempts', error_details -> 'attempts',
+                  'last_error', error_details ->> 'last_error')
+                  FROM public.system_error_log WHERE error_code = 'SYNC_STUCK_ROWS' AND record_id = 9300001),
+  jsonb_build_object('severity', 'warning', 'source', 'sync', 'record', 9300001, 'attempts', 3, 'last_error', 'SYNC_ROW_FAILED: refused'),
+  'the row says which change, how many tries and the cloud''s last error');
+UPDATE public.sync_queue SET created_at = now() - interval '70 minutes' WHERE id = 9300001;
+SELECT test.eq(public.check_stale_sync_queue(1) ->> 'severity', 'critical', 'an hour: critical');
+SELECT test.eq(public.check_stale_sync_queue(1) ->> 'logged', 'false', 'critical once too');
+SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE error_code = 'SYNC_STUCK_ROWS' AND record_id = 9300001), 2::bigint,
+  'two rows for a change stuck an hour, not one every 30 seconds');
+-- sent again after a cloud restore (attempts 0, requeue_after_cloud_restore): counted from that moment
+UPDATE public.sync_queue SET attempts = 0, last_error = NULL, created_at = now() - interval '3 days', updated_at = now() - interval '2 minutes'
+ WHERE id = 9300001;
+SELECT test.eq(public.check_stale_sync_queue(1), NULL::jsonb, 'a change sent again after a restore raises no false alarm');
+SELECT test.eq(public.check_stale_sync_queue(2), NULL::jsonb, 'another business''s queue is its own');
+DELETE FROM public.sync_queue WHERE id = 9300001;
+
+-- THE LOG WORKER (0166, SYSTEM ERROR LOG SYNC RULE): this PC's unsent error rows of the business, oldest first; marked once
+-- the cloud has them
+SELECT test.eq((SELECT bool_and((x ->> 'counter')::bigint > 0) AND count(*) = (SELECT count(*) FROM public.system_error_log
+                  WHERE id_business = 1 AND origin = 'local' AND NOT is_synced LIMIT 200)
+                  FROM jsonb_array_elements(public.next_system_errors(1, 200)) x), true, 'every unsent row of the business');
+SELECT test.eq((SELECT jsonb_agg((x ->> 'counter')::bigint) = (SELECT jsonb_agg(c ORDER BY c) FROM (SELECT (y ->> 'counter')::bigint c
+                  FROM jsonb_array_elements(public.next_system_errors(1, 200)) y) z)
+                  FROM jsonb_array_elements(public.next_system_errors(1, 200)) x), true, 'in counter order');
+SELECT test.eq(jsonb_array_length(public.next_system_errors(1, 1)), 1, 'no more than asked');
+SELECT test.expect_error($$SELECT public.next_system_errors(1, 201)$$, 'INVALID_VALUE');
+SELECT test.expect_error($$SELECT public.next_system_errors(1, 0)$$, 'INVALID_VALUE');
+SELECT test.eq(public.mark_system_errors_synced(1, ARRAY(SELECT (x ->> 'id')::bigint FROM jsonb_array_elements(public.next_system_errors(1, 200)) x)) > 0,
+  true, 'the rows the cloud accepted are marked sent');
+SELECT test.eq(public.next_system_errors(1, 200), '[]'::jsonb, 'and are not sent again');
+SELECT test.eq(public.mark_system_errors_synced(2, ARRAY(SELECT id FROM public.system_error_log WHERE id_business = 1)), 0,
+  'another business''s ids mark nothing');
 \endif

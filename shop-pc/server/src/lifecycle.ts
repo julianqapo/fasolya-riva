@@ -11,6 +11,7 @@ import type { Cloud } from "./cloud.ts";
 import { PairingError, type Pairing } from "./pairing.ts";
 import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./download.ts";
 import { startSync, type Sync } from "./sync.ts";
+import { startLogPush, type LogPush } from "./logs.ts";
 import { CloudError } from "./cloud.ts";
 
 export type SetupStatus = { stage: string; slug: string | null; asked_by: string | null; asked_at: string | null;
@@ -21,13 +22,16 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
+  let logs: LogPush | null = null;
   let timer: NodeJS.Timeout | null = null, round = 0;
 
   function startWork() {
     const id = p.identity();
     if (!id || sync || p.stage() !== "ready") return;
     sync = startSync({ db: opts.db, dbUrl: opts.dbUrl, cloud: opts.syncCloud, idBusiness: id.id_business,
-      onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; } });
+      onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; } });
+    // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
+    logs = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     void copyLog(id.id_business);
     opts.onReady();
   }
@@ -92,6 +96,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (stage === "preparing") void prepare();
     if (stage === "ready") startWork();
     if (stage === "replaced" && sync) { await sync.stop(); sync = null; }
+    if (stage === "replaced" && logs) { await logs.stop(); logs = null; }
     if (mine !== round || stopped) return;
     const next = stage === "waiting" ? 5_000 : stage === "approved" || stage === "preparing" ? 15_000 : stage === "ready" ? 30 * 60_000 : 60_000;
     timer = setTimeout(() => void tick(), next);
@@ -113,7 +118,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     startOver() { p.startOver(); problem = null; },
     ready: () => p.stage() === "ready",
     wake: () => sync?.wake(),
-    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); },
+    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); await logs?.stop(); },
   };
 }
 

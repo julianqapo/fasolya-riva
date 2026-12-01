@@ -3501,6 +3501,8 @@ ERROR LAYERS RULE (closed decision):
 - The cloud inserts them, inside a cloud function that only the business's active local server may call (RPC ONLY RULE, ONE ACTIVE SERVER RULE), with ON CONFLICT (origin, id_business, id) DO NOTHING, so a repeated push is harmless. After the cloud confirms, the local worker sets is_synced = true. This table has no enqueue trigger, so that UPDATE queues nothing.
 - Rows with origin = 'cloud' are never pushed anywhere (the cloud never writes back).
 - Gaps are checked per (id_business, origin) using counter.
+- Built (0166): the shop PC's log worker (shop-pc/server/src/logs.ts) with next_system_errors and mark_system_errors_synced,
+  its own loop beside the sync worker. Rows of no business (id_business 0) stay on the PC: the cloud takes only the business's own.
 
 -----------------------------------------------------------------------------
         Logging Helper Function & Trigger Pattern
@@ -3843,6 +3845,12 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
 
   SYNC HEALTH RULE (closed decision):
     - Stale queue alert: if the oldest 'pending' row of a business is older than 30 minutes (counted from its created_at; for a row set back to 'pending' after a cloud restore, from that moment, its updated_at: SYNC POSITION RULE, so rows being sent again do not raise a false alarm), write a system_error_log row (error_source='sync', error_code='SYNC_STUCK_ROWS', severity='warning') with the stuck row's sync_queue id, table_name, record_id, attempts and last_error, so the cause is visible on the cloud without logging into the business's server. If it is older than 1 hour, severity='critical' and the owner is notified.
+      Built (0166): check_stale_sync_queue, called by the shop PC's sync worker about every 30 seconds, writes each severity
+      once per stuck change (so a change stuck a day writes two rows, not one every 30 seconds) and counts a change sent
+      again after a cloud restore (attempts 0) from that moment, a refused one from its creation. The log worker sends the
+      rows to the cloud (SYSTEM ERROR LOG SYNC RULE). The owner is notified on the Shop PC card (0164: STUCK after 30
+      minutes, OUT_OF_TOUCH when the PC itself is silent), not by push: a push for a sync problem would reach the owner at
+      night for something only the shop's internet or the developer can fix.
     - The owner sees it too (0164): the shop PC reports its changes waiting about every 30 seconds (report_local_server),
       and the owner's Shop PC card shows them with a red line when the PC has been silent for 30 minutes (OUT_OF_TOUCH)
       or its changes have waited 30 minutes with none arriving (STUCK), on the database's clock (get_local_server_status).

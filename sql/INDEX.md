@@ -445,6 +445,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [requeue_after_cloud_restore](rpc/requeue_after_cloud_restore.sql) — (local) after a cloud restore, sends again the sent rows the cloud lost; refuses when they were already deleted here (SYNC POSITION RULE)
 - [next_sync_batch](rpc/next_sync_batch.sql) — (local) the sync worker's next rows, oldest first, never skipping a row that waits for its retry (SYNC BATCH RULE)
 - [count_unsent_sync_rows](rpc/count_unsent_sync_rows.sql) — (local) how many of the business's changes have not reached the cloud yet, for the sync worker's report
+- [check_stale_sync_queue](rpc/check_stale_sync_queue.sql) — (local) the stale queue alert: the oldest change waiting 30 minutes writes SYNC_STUCK_ROWS once, 1 hour once more as critical
+- [next_system_errors](rpc/next_system_errors.sql) — (local) the shop PC's error rows not yet on the cloud, oldest first, for the log worker
+- [mark_system_errors_synced](rpc/mark_system_errors_synced.sql) — (local) marks the error rows the cloud accepted as sent
 - [finish_sync_rows](rpc/finish_sync_rows.sql) — (local) the rows the cloud saved are done
 - [fail_sync_row](rpc/fail_sync_row.sql) — (local) a refused row waits 10 s, 30 s, 1 min, 2 min, then every 5 minutes; the rest of its batch waits as it was (RETRY RULE)
 - [mark_server_replaced](rpc/mark_server_replaced.sql) — (local) the cloud said SERVER_REPLACED: this PC takes no more writes (ONE ACTIVE SERVER RULE)
@@ -738,4 +741,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0163_shop_pc_report_fields](migrations/0163_shop_pc_report_fields.sql) — both: business_sync keeps when the cloud last received the shop PC's changes and what the PC last reported (its copy's progress, its changes waiting)
 - [0164_shop_pc_report](migrations/0164_shop_pc_report.sql) — cloud: report_local_server; the owner's Shop PC status shows the copy's progress, the changes waiting and OUT_OF_TOUCH / STUCK; apply_sync_batch records last_synced_at
 - [0165_count_unsent_sync_rows](migrations/0165_count_unsent_sync_rows.sql) — local: count_unsent_sync_rows, the shop PC's changes not yet on the cloud, for its report
+- [0166_stale_sync_alert_and_log_push](migrations/0166_stale_sync_alert_and_log_push.sql) — local: check_stale_sync_queue (the stale queue alert, SYNC_STUCK_ROWS), next_system_errors and mark_system_errors_synced (the shop PC's error log goes to the cloud)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)
