@@ -65,7 +65,8 @@ export function UnreachableScreen() {
 export function EmergencyNotice({ business }: { business: string }) {
   const t = useT();
   const status = useShopPcStatus();
-  const on = plain();
+  // a plain page of a PC that has an emergency door (never the plain development address, which has none)
+  const on = plain() && !!status?.emergency;
   const back = status?.emergency?.state === "back" || status?.emergency?.state === "closed";
   const apple = typeof navigator !== "undefined" && (/iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
   return (
