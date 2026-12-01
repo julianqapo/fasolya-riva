@@ -257,5 +257,6 @@
   "unsent.print": "ܛܒܘܥ ܪܫܝܡܬܐ",
   "unsent.none": "ܡܕܡ ܠܐ ܐܬܐܒܕ: ܟܠ ܫܘܚܠܦܐ ܡܛܐ ܠܥܢܢܐ.",
   "unsent.table": "ܦܬܘܪܐ {n}",
-  "unsent.opened": "ܐܬܦܬܚ {time}"
+  "unsent.opened": "ܐܬܦܬܚ {time}",
+  "field.source": "ܡܒܘܥܐ"
 }

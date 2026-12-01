@@ -257,5 +257,6 @@
   "unsent.print": "Print list",
   "unsent.none": "Nothing was lost: every change reached the cloud.",
   "unsent.table": "Table {n}",
-  "unsent.opened": "opened {time}"
+  "unsent.opened": "opened {time}",
+  "field.source": "Source"
 }

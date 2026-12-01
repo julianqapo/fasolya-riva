@@ -257,5 +257,6 @@
   "unsent.print": "طباعة القائمة",
   "unsent.none": "لم يضع شيء: وصل كل تغيير إلى السحابة.",
   "unsent.table": "طاولة {n}",
-  "unsent.opened": "فُتحت {time}"
+  "unsent.opened": "فُتحت {time}",
+  "field.source": "المصدر"
 }

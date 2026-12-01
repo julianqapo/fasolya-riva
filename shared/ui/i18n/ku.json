@@ -257,5 +257,6 @@
   "unsent.print": "چاپکردنی لیست",
   "unsent.none": "هیچ ون نەبوو: هەموو گۆڕانکارییەک گەیشتە هەور.",
   "unsent.table": "مێزی {n}",
-  "unsent.opened": "کرایەوە {time}"
+  "unsent.opened": "کرایەوە {time}",
+  "field.source": "سەرچاوە"
 }

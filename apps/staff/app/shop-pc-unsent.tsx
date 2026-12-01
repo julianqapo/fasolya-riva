@@ -103,7 +103,9 @@ export function UnsentScreen() {
                     {c.entries.map((e) => (
                       <p key={e.id} className={styles.entry}>
                         <span className={styles.meta}>{when(e.at, language)} · {e.who.id === null ? t("system") : e.who.name || t("owner")}</span>
-                        <span><b>{sentence(t, e.action, e.table)}</b>{detail(t, language, e) && <> · {isolate(detail(t, language, e))}</>}</span>
+                        {/* a card of one action already says it in its title: only what changed under it */}
+                        <span>{c.bill && <b>{sentence(t, e.action, e.table)}</b>}{c.bill && detail(t, language, e) && " · "}
+                          {isolate(detail(t, language, e))}</span>
                       </p>
                     ))}
                   </section>
