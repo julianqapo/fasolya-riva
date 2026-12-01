@@ -19,6 +19,7 @@ import { createCloud } from "./cloud.ts";
 import { createOrders, keepOrdersLive } from "./orders.ts";
 import { createPairing } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
+import { findPrinters, type FoundPrinter } from "./printers.ts";
 
 const config = readConfig();
 if (config.adminDbUrl) {
@@ -47,6 +48,7 @@ let stopOrders: (() => void) | null = null;
 const pairing = config.slug ? null : createPairing({ dataDir: config.dataDir, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey });
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
+    printWidth: config.printWidth,
     onReady: () => { if (!stopOrders && orders) stopOrders = keepOrdersLive(cloud, orders, live.deliver); } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 } else if (cloud && orders) {
@@ -60,7 +62,13 @@ const identity = (): Identity => {
   return { slug: s.paired ? s.slug : null, type: s.type, ready: pairing.stage() === "ready" || (pairing.stage() === "replaced" && s.local_ready) };
 };
 
-const server = createServer(createHandler({ db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined }));
+// the printers this PC reaches, for the Printers page: looked for again when asked a minute after the last look
+let found: { at: number; list: Promise<FoundPrinter[]> } | null = null;
+const printers = { found: () => {
+  if (!found || Date.now() - found.at > 60_000) found = { at: Date.now(), list: findPrinters(config.extraPrinters).catch(() => []) };
+  return found.list;
+} };
+const server = createServer(createHandler({ db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers }));
 server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
 server.listen(config.port, () => console.log(`shop PC server on port ${config.port}`));
 const stop = () => {

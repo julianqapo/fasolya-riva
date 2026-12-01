@@ -29,6 +29,10 @@ export type Config = {
   cloudUrl: string;
   cloudKey: string;
   cloudTokenFile: string;
+  /** Printers the network scan cannot see (another network or port): "10.0.5.20,10.0.5.21:9101" (printers.ts). */
+  extraPrinters: string[];
+  /** The tickets' width in dots: 576 for 80 mm paper (the default), 384 for 58 mm. */
+  printWidth: number;
 };
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -58,6 +62,8 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     appDir: env.FASOLYA_APP_DIR?.trim() || join(repoRoot, "apps/staff/out"),
     dataDir,
     keyFile: env.FASOLYA_KEY_FILE?.trim() || join(dataDir, "local-key"),
+    extraPrinters: (env.FASOLYA_PRINTERS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
+    printWidth: env.FASOLYA_PRINT_WIDTH?.trim() === "384" ? 384 : 576,
     migrationsDir: env.FASOLYA_MIGRATIONS_DIR?.trim() || join(repoRoot, "sql/migrations"),
     cloudUrl: env.FASOLYA_CLOUD_URL?.trim() ?? "",
     cloudKey: env.FASOLYA_CLOUD_KEY?.trim() ?? "",

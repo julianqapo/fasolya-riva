@@ -8,6 +8,10 @@
     "dev-setup": "bash scripts/dev-setup.sh"
   },
   "dependencies": {
+    "@expo-google-fonts/noto-sans": "^0.4.2",
+    "@expo-google-fonts/noto-sans-arabic": "^0.4.3",
+    "@expo-google-fonts/noto-sans-syriac": "^0.4.2",
+    "@napi-rs/canvas": "^1.2.1",
     "@supabase/supabase-js": "^2.119.2",
     "pg": "^8.16.0",
     "ws": "^8.23.1"

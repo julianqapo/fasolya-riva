@@ -12,6 +12,7 @@ import { PairingError, type Pairing } from "./pairing.ts";
 import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./download.ts";
 import { startSync, type MoveState, type Sync } from "./sync.ts";
 import { startLogPush, type LogPush } from "./logs.ts";
+import { startPrinting, type Printing } from "./print.ts";
 import { emptyDatabase } from "./fresh.ts";
 import { migrate } from "./migrate.ts";
 import { CloudError } from "./cloud.ts";
@@ -23,22 +24,27 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
   start_again: { unsent: number | null } | null };
 
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
-  onReady: () => void; log?: (m: string) => void }) {
+  onReady: () => void; log?: (m: string) => void; printWidth?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
-  let logs: LogPush | null = null;
+  let logs: LogPush | null = null, printing: Printing | null = null;
   let timer: NodeJS.Timeout | null = null, round = 0;
 
   function startWork() {
     const id = p.identity();
     if (!id || sync || p.stage() !== "ready") return;
     sync = startSync({ db: opts.db, dbUrl: opts.dbUrl, cloud: opts.syncCloud, idBusiness: id.id_business,
-      onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; },
+      onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; void printing?.stop(); printing = null; },
       // moved back to the cloud: the worker stops (nothing is sent any more); its last state stays for the staff screens
-      onMoved: () => say("the business works on the cloud now; this PC takes no more orders") });
+      onMoved: () => { say("the business works on the cloud now; this PC takes no more orders"); void printing?.stop(); printing = null; } });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
     logs = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
+    // the kitchen and bar tickets, from this PC's own database (print.ts, PRINT TICKET RULE)
+    const asPc = <T>(sql: string, params: unknown[]) => opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
+    printing = startPrinting({ width: opts.printWidth, source: {
+      jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [id.id_business]),
+      mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [id.id_business, ids]) } });
     void copyLog(id.id_business);
     opts.onReady();
   }
@@ -116,6 +122,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (stage === "ready") startWork();
     if (stage === "replaced" && sync) { await sync.stop(); sync = null; }
     if (stage === "replaced" && logs) { await logs.stop(); logs = null; }
+    if (stage === "replaced" && printing) { await printing.stop(); printing = null; }
     if (mine !== round || stopped) return;
     const next = stage === "waiting" ? 5_000 : stage === "approved" || stage === "preparing" ? 15_000 : stage === "ready" ? 30 * 60_000 : 60_000;
     timer = setTimeout(() => void tick(), next);
@@ -146,7 +153,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
         (await q("SELECT public.count_unsent_sync_rows($1) AS n", [id.id_business])).rows[0].n)) : 0;
       if (n > 0 && !confirm) throw new PairingError(409, "UNSENT_CHANGES");
       await p.startAgain(username, password, async () => {
-        await sync?.stop(); sync = null; await logs?.stop(); logs = null;
+        await sync?.stop(); sync = null; await logs?.stop(); logs = null; await printing?.stop(); printing = null;
         await emptyDatabase(opts.adminUrl);
         await migrate(opts.adminUrl, opts.migrationsDir);
         say("emptied for a fresh start; waiting for the owner's approval");
@@ -156,8 +163,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       await tick();
     },
     ready: () => p.stage() === "ready",
-    wake: () => sync?.wake(),
-    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); await logs?.stop(); },
+    wake: () => { sync?.wake(); printing?.wake(); },
+    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); await logs?.stop(); await printing?.stop(); },
   };
 }
 

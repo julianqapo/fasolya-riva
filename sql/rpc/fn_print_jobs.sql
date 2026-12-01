@@ -1,0 +1,49 @@
+-- fn_print_jobs(p_id_business bigint) RETURNS jsonb
+--
+-- RUNS ON:   both
+-- PURPOSE:   PRINT TICKET RULE: what the print worker prints next: every bill with parent lines not printed yet
+--            (is_printed = false, parent_order_id IS NULL), oldest first, 20 bills at a time, each line with its dish's
+--            names, full quantity (SPLIT-PRINTING RULE), note, customer number, where a gift is served, who sent it, the
+--            printers its menu section prints on (menu_printer) and whether it was cancelled before it printed (then it
+--            prints nothing and is only marked). The worker prints one ticket per bill and per printer, then marks the
+--            lines (mark_lines_printed).
+-- INPUTS:    the business (from the caller: the shop PC's own, or the server login's on the cloud)
+-- OUTPUT:    [{"id_reservation", "place", "order_type", "lines": [{"id", "product", "quantity", "note", "customer_number",
+--            "gift_place", "waiter", "printers": [names], "cancelled", "created_at"}]}]
+-- TABLES:    reservation_order, reservation, place, product, staff, menu_printer (read)
+-- LOCKS:     none: a read; marking is compare-and-set (mark_lines_printed: … AND NOT is_printed)
+-- CHECKS:    none (internal)
+-- CALLED BY: list_print_jobs (the shop PC's own role), list_print_jobs_cloud (cloud mode with a shop PC)
+-- ACCESS:    internal, never granted. SET search_path = ''.
+-- ERRORS:    none
+
+CREATE FUNCTION public.fn_print_jobs(p_id_business bigint)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+  WITH bills AS (
+    SELECT o.id_reservation, pg_catalog.min(o.created_at) AS first_at
+      FROM public.reservation_order o
+     WHERE o.id_business = p_id_business AND NOT o.is_printed AND o.parent_order_id IS NULL
+     GROUP BY o.id_reservation ORDER BY 2 LIMIT 20
+  )
+  SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_reservation', r.id, 'place', pl.number, 'order_type', r.order_type,
+    'lines', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', o.id, 'product', p.name, 'quantity', o.quantity, 'note', o.note,
+                'customer_number', o.customer_number, 'waiter', st.username, 'cancelled', o.is_deleted, 'created_at', o.created_at,
+                'gift_place', (SELECT gp.number FROM public.reservation gr JOIN public.place gp ON gp.id_business = gr.id_business AND gp.id = gr.id_place
+                                WHERE gr.id_business = o.id_business AND gr.id = o.id_reservation_gift_receiver),
+                'printers', COALESCE((SELECT pg_catalog.jsonb_agg(mp.printer_name ORDER BY mp.printer_name) FROM public.menu_printer mp
+                                       WHERE mp.id_business = o.id_business AND mp.id_menu = o.id_menu), '[]'::jsonb)) ORDER BY o.id)
+                FROM public.reservation_order o
+                JOIN public.product p ON p.id_business = o.id_business AND p.id = o.id_product
+                LEFT JOIN public.staff st ON st.id_business = o.id_business AND st.id = o.id_staff
+               WHERE o.id_business = p_id_business AND o.id_reservation = r.id AND NOT o.is_printed AND o.parent_order_id IS NULL))
+    ORDER BY b.first_at, r.id), '[]'::jsonb)
+    FROM bills b
+    JOIN public.reservation r ON r.id_business = p_id_business AND r.id = b.id_reservation
+    LEFT JOIN public.place pl ON pl.id_business = r.id_business AND pl.id = r.id_place
+$$;
+ALTER FUNCTION public.fn_print_jobs(bigint) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.fn_print_jobs(bigint) FROM PUBLIC;

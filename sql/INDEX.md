@@ -479,6 +479,10 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch; the finish approves waiting orders already on a bill (0078); the finish first moves the cloud id counters past the business's ids (0142)
 - [fn_move_cloud_counters](rpc/fn_move_cloud_counters.sql) — (cloud) moves every synced table's shared id counter past one business's highest id, each table locked for a moment, before the cloud writes for it again (SYNC BARRIER step 4a, GO BACK TO CLOUD)
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
+- [fn_print_jobs](rpc/fn_print_jobs.sql) — (internal) what the print worker prints next: bills with unprinted lines, each line with its printers
+- [list_print_jobs](rpc/list_print_jobs.sql) — the shop PC's own role reads what to print next (hybrid)
+- [list_print_jobs_cloud](rpc/list_print_jobs_cloud.sql) — (cloud) a cloud-mode business's shop PC reads what to print next
+- [list_print_problems](rpc/list_print_problems.sql) — staff screens: "Printer problem: table 5's order didn't print"
 - [list_app_order_lines](rpc/list_app_order_lines.sql) — local only, the shop PC program's own: the app orders already on one of its bills, for the APPROVAL CHECK (open bills) and the reject check (by pending id)
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
 - [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days and keeps the highest deleted id (SYNC POSITION RULE)
@@ -766,4 +770,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0174_owner_pos_reset_cloud](migrations/0174_owner_pos_reset_cloud.sql) — cloud: request_owner_pos_password, confirm_owner_pos_password; get_sync_position and get_local_server_status answer the waiting password
 - [0175_owner_pos_reset_shop_pc](migrations/0175_owner_pos_reset_shop_pc.sql) — local: apply_owner_pos_password
 - [0176_list_unsent_changes](migrations/0176_list_unsent_changes.sql) — local: list_unsent_changes (UNSENT CHANGES screen)
+- [0177_print_jobs](migrations/0177_print_jobs.sql) — both: fn_print_jobs, list_print_jobs, list_print_problems (printing)
+- [0178_print_jobs_cloud](migrations/0178_print_jobs_cloud.sql) — cloud: list_print_jobs_cloud (printing in cloud mode)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

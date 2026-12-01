@@ -259,5 +259,8 @@
   "unsent.table": "مێزی {n}",
   "unsent.opened": "کرایەوە {time}",
   "field.source": "سەرچاوە",
-  "unsent.start_again": "دەستپێکردنەوەی ئەم کۆمپیوتەرە"
+  "unsent.start_again": "دەستپێکردنەوەی ئەم کۆمپیوتەرە",
+  "print_problem.line": "کێشەی چاپکەر: داواکاری {where} چاپ نەکرا. کاغەز و کارەبای چاپکەر بپشکنە.",
+  "print_problem.table": "مێزی {n}",
+  "print_problem.more": "(و {n} ی تر)"
 }

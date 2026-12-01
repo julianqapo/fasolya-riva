@@ -1,0 +1,71 @@
+// shop-pc/server/src/print.ts — the print worker (CLAUDE.md section 2, Printing; sql/RULES.md PRINT TICKET RULE): ONE ticket
+// per bill and per printer, printed first and marked second.
+//   - It reads what waits (list_print_jobs on a hybrid PC's own database, list_print_jobs_cloud in cloud mode), draws each
+//     bill's lines for each of their printers as one ticket (ticket.ts) and sends it (printers.ts).
+//   - A line is marked printed (one mark_lines_printed call per bill) only once every printer of its menu section took its
+//     ticket; a printer that took it is remembered, so a retry after another printer failed never prints it there twice.
+//   - A failed printer (paper out, off) leaves its lines unmarked: they print on the next round, and every staff screen says
+//     "Printer problem" after a minute (list_print_problems). A line cancelled before it printed is only marked.
+//   - The only duplicate possible: a crash between "printer took it" and "marked" prints that ticket once more after the
+//     restart, which is better than a lost ticket.
+//   - It runs every 5 seconds and at once when the database says an order line changed (live.ts wake-up).
+import { drawTicket, escpos, type Ticket, type TicketLine } from "./ticket.ts";
+import { send as sendToPrinter } from "./printers.ts";
+
+type JobLine = TicketLine & { printers: string[] };
+type Job = Omit<Ticket, "lines"> & { id_reservation: number; lines: JobLine[] };
+export type PrintSource = { jobs(): Promise<Job[]>; mark(ids: number[]): Promise<unknown> };
+
+export function startPrinting(opts: { source: PrintSource; width?: number; zone?: string; sleepMs?: number; log?: (m: string) => void;
+  send?: (printer: string, bytes: Buffer) => Promise<void> }) {
+  const say = opts.log ?? ((m: string) => console.log(`print: ${m}`));
+  const send = opts.send ?? sendToPrinter;
+  const tookIt = new Map<number, Set<string>>();   // line → the printers that already took its ticket (this run)
+  let stopped = false, wakeUp: (() => void) | null = null;
+  const sleep = (ms: number) => new Promise<void>((resolve) => {
+    const t = setTimeout(() => { wakeUp = null; resolve(); }, ms);
+    wakeUp = () => { clearTimeout(t); wakeUp = null; resolve(); };
+  });
+
+  /** One round: every waiting bill, every printer; returns how many tickets failed. */
+  async function round(): Promise<number> {
+    let failed = 0;
+    for (const job of await opts.source.jobs()) {
+      const printers = [...new Set(job.lines.filter((l) => !l.cancelled).flatMap((l) => l.printers))];
+      for (const printer of printers) {
+        const lines = job.lines.filter((l) => !l.cancelled && l.printers.includes(printer) && !tookIt.get(l.id)?.has(printer));
+        if (!lines.length) continue;
+        try {
+          await send(printer, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines }, { width: opts.width, zone: opts.zone })));
+          for (const l of lines) tookIt.set(l.id, (tookIt.get(l.id) ?? new Set()).add(printer));
+        } catch (e) {
+          failed++;
+          say(`${printer} did not take the ticket of bill ${job.id_reservation}: ${(e as Error).message}`);
+        }
+      }
+      // marked once every printer of its section took it; a cancelled line only marked; a line with no printer stays
+      const done = job.lines.filter((l) => l.cancelled || (l.printers.length > 0 && l.printers.every((p) => tookIt.get(l.id)?.has(p))))
+        .map((l) => l.id);
+      if (done.length) {
+        await opts.source.mark(done);
+        for (const id of done) tookIt.delete(id);
+      }
+    }
+    return failed;
+  }
+
+  const done = (async () => {
+    while (!stopped) {
+      try { await round(); } catch (e) { say(`waiting: ${(e as Error).message}`); }
+      if (!stopped) await sleep(opts.sleepMs ?? 5_000);
+    }
+  })();
+
+  return {
+    /** An order line changed (the database's wake-up): print now instead of at the next round. */
+    wake() { wakeUp?.(); },
+    async stop() { stopped = true; wakeUp?.(); await done; },
+  };
+}
+
+export type Printing = ReturnType<typeof startPrinting>;

@@ -16,6 +16,7 @@ export function mockPrinters({ delayMs = 0, shopComputer = true }: { delayMs?: n
   return {
     page: (q) => wait(() => printerPage(printers(), q, sections)),
     found: () => wait(() => (shopComputer ? found.map((f) => ({ ...f })) : null)),
+    problems: () => wait(() => ({ total: 0, bills: [] })),
     addSection: (printer, idMenu) => wait(() => {
       if (!sections.some((s) => s.id === idMenu)) throw new DbError("NOT_FOUND");
       if (!printer.trim()) throw new DbError("INVALID_VALUE");

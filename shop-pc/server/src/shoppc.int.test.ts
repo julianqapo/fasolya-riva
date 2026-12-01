@@ -14,6 +14,8 @@ import { openDatabase, type Database } from "./db.ts";
 import { downloadBusiness, downloadLog, type Progress } from "./download.ts";
 import { startSync } from "./sync.ts";
 import { startLogPush } from "./logs.ts";
+import { startPrinting } from "./print.ts";
+import { createServer as createTcp } from "node:net";
 import { CloudError, type Cloud } from "./cloud.ts";
 
 const DEV_URL = process.env.FASOLYA_DEV_DB_URL, DEV_ADMIN = process.env.FASOLYA_DEV_ADMIN_URL;
@@ -221,6 +223,35 @@ test("the daily comparison: once the queue is empty, each synced table against t
   await new Promise((r) => setTimeout(r, 500));
   await again.stop();
   assert.deepEqual(checksumAsked, [], "not compared twice in one day, even after a restart");
+});
+
+test("printing: a waiter's send prints one ticket on a pretend network printer, then the lines are marked printed", { skip }, async () => {
+  cloudState.replaced = false;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false WHERE id_business = 1");
+  // a pretend ESC/POS printer on this computer: it keeps every ticket it is sent
+  const tickets: Buffer[] = [];
+  const printer = createTcp((sock) => { const parts: Buffer[] = []; sock.on("data", (d) => parts.push(d)); sock.on("end", () => { tickets.push(Buffer.concat(parts)); sock.end(); }); });
+  await new Promise<void>((r) => printer.listen(0, "127.0.0.1", r));
+  const name = `127.0.0.1:${(printer.address() as { port: number }).port}`;
+  const product = (await shop.query("SELECT id, id_menu FROM public.product WHERE id_business = 1 AND is_active AND NOT is_deleted ORDER BY id LIMIT 1")).rows[0];
+  await shop.query("SET app.origin = 'local'");
+  await shop.query("INSERT INTO public.menu_printer (id_business, id_menu, printer_name) VALUES (1, $1, $2)", [product.id_menu, name]);
+  await shop.query("UPDATE public.reservation_order SET is_printed = true WHERE id_business = 1 AND NOT is_printed");   // only this test's lines
+  const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
+  const bill = await db.asLogin("authenticated", claims, async (q) => (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r.id_reservation);
+  await db.asLogin("authenticated", claims, async (q) => q("SELECT public.send_order(gen_random_uuid(), $1, $2::jsonb)",
+    [bill, JSON.stringify([{ id_product: product.id, quantity: 1, note: "بدون بصل" }])]));
+  const asPc = <T>(sql: string, params: unknown[]) => db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
+  const p = startPrinting({ sleepMs: 50, log: () => undefined, source: {
+    jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [1]), mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [1, ids]) } });
+  const unprinted = async () => Number((await shop.query("SELECT count(*) AS n FROM public.reservation_order WHERE id_business = 1 AND id_reservation = $1 AND NOT is_printed AND parent_order_id IS NULL", [bill])).rows[0].n);
+  for (let i = 0; i < 100 && (await unprinted()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
+  await p.stop();
+  await new Promise<void>((r) => printer.close(() => r()));
+  assert.equal(await unprinted(), 0, "the lines are marked printed");
+  assert.equal(tickets.length, 1, "one ticket for the bill");
+  assert.deepEqual([...tickets[0].subarray(0, 6)], [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00], "an ESC/POS picture ticket");
+  await shop.query("DELETE FROM public.menu_printer WHERE id_business = 1 AND printer_name = $1", [name]);
 });
 
 test("the owner's new password set on the cloud: on the owner's row here, once, then the cloud forgets it", { skip }, async () => {

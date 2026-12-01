@@ -5210,6 +5210,11 @@ The print worker (the local server, CLAUDE.md section 2, Printing) prints ONE ti
   kitchen needs.
   Example: Send with chicken and beef (kitchen) and a cola (bar): the kitchen printer prints one ticket with
   two lines, the bar printer one ticket with one line, and the three lines are marked printed in two calls.
+  BUILT (0177-0178, 2026-12-01): the worker reads fn_print_jobs (list_print_jobs on a hybrid PC, list_print_jobs_cloud in
+  cloud mode), 20 bills a round; a section that prints on two printers marks its line only once both took the ticket, and
+  a printer that took it is not sent it again; a line cancelled before it printed is only marked. Staff screens say
+  "Printer problem" for a line still not printed a minute after it was sent whose section has a printer
+  (list_print_problems).
 #############################################################################
 
 

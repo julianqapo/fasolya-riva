@@ -29,7 +29,10 @@ beside it. Phone: the list and its legend, then the printer with Back, sliding i
 INVALID_VALUE, NOT_FOUND, NO_PERMISSION and the shared ones; anything else UNKNOWN.
 
 ## Known limits
-Only the shop computer (the local server, build order steps 5–6) can find printers. On the cloud address the page shows
+Only the shop computer can find printers: network printers on its own networks (port 9100), the ones named in its
+FASOLYA_PRINTERS setting, and USB printers on a Linux PC (shop-pc/server/src/printers.ts); a printer's name is its address
+("192.168.1.50"), so give each one a fixed address on the router. USB on Windows and macOS comes later (owner,
+2026-12-01). On the cloud address the page shows
 the printers already set, without Connected or Not found, and says to open it on the shop computer; a new printer can be
 set only there (`found` answers null on the cloud: shortcut comment in `shared/services/supabase/printers.ts`). The
 printers it finds that print nothing yet come after the table's pages (a shop has a few printers; shortcut comment).

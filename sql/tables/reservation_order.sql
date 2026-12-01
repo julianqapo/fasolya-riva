@@ -158,7 +158,8 @@
 -- FUNCTIONS:     rpc/send_order.sql (and fn_place_order_line), rpc/cancel_order_line.sql,
 --                rpc/approve_online_order.sql, rpc/return_items.sql, rpc/correct_batch.sql,
 --                rpc/mark_lines_printed.sql, rpc/set_line_done.sql, rpc/close_bill.sql, rpc/read_costs.sql (reads price_buy),
---                rpc/list_app_order_lines.sql (the shop PC: which app orders are on its bills, 0158)
+--                rpc/list_app_order_lines.sql (the shop PC: which app orders are on its bills, 0158),
+--                rpc/fn_print_jobs.sql (what to print next, 0177), rpc/list_print_problems.sql (reads)
 -- RULES:
 --   Columns: logins do not read price_buy from the table (COST READ RULE, 0104); the owner and view_reports read it
 --     through read_costs('line', ids). A column added later is added to the table's SELECT list for logins in the

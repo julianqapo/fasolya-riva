@@ -503,6 +503,10 @@ owner row, and her sign-up fails.
 - **Printing:** print first, then set `is_printed = true` only after the printer accepts the
   ticket. Why: marking it first loses the ticket when the print fails (paper out, printer
   off), so the dish is billed but never cooked.
+  - Built (2026-12-01, shop-pc/server/src/print.ts, ticket.ts, printers.ts). Tickets print as a picture (owner, 2026-12-01),
+    so Arabic, Kurdish and Syriac dish names print joined and right to left on any ESC/POS printer; the ticket's words are
+    Arabic, the app's default, and each dish shows its Arabic name, else the first it has. Network printers on every
+    system and USB printers on a Linux PC now; USB on Windows and macOS later (owner, 2026-12-01).
   - One ticket per bill and per printer: the worker prints all the unprinted lines of a bill
     that go to that printer together, then marks them all printed in one call (sql/RULES.md:
     PRINT TICKET RULE). It works because a waiter's "Send" and an approved app order save all

@@ -259,5 +259,8 @@
   "unsent.table": "Table {n}",
   "unsent.opened": "opened {time}",
   "field.source": "Source",
-  "unsent.start_again": "Start this PC again"
+  "unsent.start_again": "Start this PC again",
+  "print_problem.line": "Printer problem: {where}'s order didn't print. Check the printer's paper and power.",
+  "print_problem.table": "table {n}",
+  "print_problem.more": "(and {n} more)"
 }

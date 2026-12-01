@@ -69,6 +69,12 @@ if an allow-listed function is missing.
    SERVER RULE). It still takes staff logins and serves the app (`main.ts`: identity), only so staff read the UNSENT CHANGES
    screen: what people did here that never reached the cloud (list_unsent_changes), one card per bill, with Print list.
    Every save is refused by the database (SERVER_REPLACED).
+**Printing** (print.ts, PRINT TICKET RULE): every 5 seconds, and at once when an order line changes, the worker reads
+   what waits (list_print_jobs), draws one ticket per bill and per printer as a picture (ticket.ts: Arabic words, each dish's
+   Arabic name, notes, customer numbers, gifts; 80 mm, or 58 mm with FASOLYA_PRINT_WIDTH=384) and sends it as ESC/POS
+   raster bytes (printers.ts: a network printer's address, port 9100 unless named, or a Linux USB device), then marks the
+   lines. The Printers page asks this PC which printers it reaches (/printers/v1/found, a staff login only): its own
+   networks scanned on port 9100, the ones in FASOLYA_PRINTERS, and /dev/usb/lp0-9 on Linux.
 7. **Started again** (TRYING HYBRID AGAIN, a PC switched off or whose business moved back to the cloud): the setup page's
    "Start again on this PC" takes the owner's own username and password (checked by the cloud; OWNER_ONLY otherwise),
    warns first when changes never reached the cloud (UNSENT_CHANGES until "Start anyway"), then drops and rebuilds this
@@ -168,7 +174,7 @@ new password from the cloud reaches the owner's row once and nobody else's. Thes
 
    Until then those answer CLOUD_ONLY. (Online orders: built 2026-11-30, above.)
    - Product photos are not copied at pairing yet (LOCAL START RULE step 4).
-2. Printing.
+2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows and macOS later.)
 3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the daily comparison, the move
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)
 4. Cloud mode, where the server passes everything on to the cloud (a PC paired with a cloud-mode business waits for the

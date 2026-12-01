@@ -5,7 +5,8 @@
 // and Log out (from the session, session.tsx), as designed in parked/apple-design/. Pages use it instead of AppShell, so
 // no page forgets Log out. A hybrid business on its cloud address is view only (CLAUDE.md section 2): every shared button
 // and switch is disabled (shared/ui/view-only.ts) and a line under the top bar says where changes are made. On a shop PC
-// moving back to the cloud, a line under the top bar shows how far the move is (shop-pc-move.tsx).
+// moving back to the cloud, a line under the top bar shows how far the move is (shop-pc-move.tsx); a ticket a printer
+// never took shows "Printer problem" there too (print-problem.tsx).
 import { Eye } from "lucide-react";
 import { AppShell, type AppShellProps } from "@fasolya/ui/components/AppShell";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -15,6 +16,7 @@ import { useNavCounts } from "./nav-counts.logic.ts";
 import { useStaffPush } from "./staff-push.ts";
 import { onShopPc } from "./local-address.ts";
 import { MoveNotice } from "./shop-pc-move.tsx";
+import { PrintProblem } from "./print-problem.tsx";
 import styles from "./staff-shell.module.css";
 
 export function StaffShell(props: Omit<AppShellProps, "businessName" | "account">) {
@@ -38,6 +40,8 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
         )}
         {/* on a shop PC moving back to the cloud: how far, and the time left (shop-pc-move.tsx) */}
         <MoveNotice />
+        {/* a ticket a printer never took (print-problem.tsx) */}
+        <PrintProblem />
         {props.children}
       </AppShell>
     </ViewOnlyProvider>

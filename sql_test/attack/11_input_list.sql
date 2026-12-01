@@ -82,6 +82,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('get_my_bill', 'p_id_business:row', NULL),
   ('get_my_profile', '', NULL),
   ('get_sync_position', '', NULL),
+  ('list_print_jobs_cloud', '', NULL),   -- printing in cloud mode (0178)
+  ('list_print_problems', '', NULL),   -- "Printer problem" on staff screens (0177)
   ('gift_wish', 'p_id_business:row p_id_wish:row', NULL),
   ('go_back_to_cloud', '', NULL),
   ('join_reservation', 'p_id_business:row p_id_reservation:row p_join_token:text', NULL),

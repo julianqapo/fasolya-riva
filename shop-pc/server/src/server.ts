@@ -22,6 +22,7 @@ import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS } from "./allowlist.ts";
 import { CLOUD_TABLES, OrderError, type Orders } from "./orders.ts";
 import { CloudError } from "./cloud.ts";
 import { PairingError } from "./pairing.ts";
+import type { FoundPrinter } from "./printers.ts";
 import type { Lifecycle } from "./lifecycle.ts";
 import { serveApp } from "./static.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
@@ -33,7 +34,9 @@ import { claimsFor, readInput } from "../../../cloud/functions/staff-login/login
  *  answers (pairing), missing on a PC set up by hand while developing. */
 export type Identity = { slug: string | null; type: string | null; ready: boolean };
 export type Deps = { db: Database; catalog: Catalog; key: string; identity: () => Identity; appDir: string; orders?: Orders;
-  setup?: Pick<Lifecycle, "status" | "ask" | "startOver" | "startAgain">; now?: () => number };
+  setup?: Pick<Lifecycle, "status" | "ask" | "startOver" | "startAgain">; now?: () => number;
+  /** the printers this PC reaches (printers.ts), for the Printers page */
+  printers?: { found(): Promise<FoundPrinter[]> } };
 
 const MAX_BODY = 1024 * 1024;   // a request body over 1 MB is refused unread: no screen sends anything near it
 const ALLOWED = new Set(ALLOWED_FUNCTIONS);
@@ -208,6 +211,12 @@ export function createHandler(deps: Deps) {
         return;
       }
       if (path.startsWith("/setup/v1/")) { await setupCall(req, res, path); return; }
+      // the printers this PC reaches (Printers page): a staff login only, since it tells the shop's network addresses
+      if (path === "/printers/v1/found" && req.method === "GET") {
+        if (!login(req)) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
+        json(res, 200, deps.printers ? await deps.printers.found() : []);
+        return;
+      }
       if (path.startsWith("/rest/v1/")) {
         const claims = login(req);
         // a missing, changed or expired login: the app signs this device out and shows the login (STAFF TOKEN RULE)

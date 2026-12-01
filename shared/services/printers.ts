@@ -39,4 +39,9 @@ export interface PrintersDb {
   addSection(printer: string, idMenu: number): Promise<void>;
   /** The printer stops printing this section. Errors: NO_PERMISSION, NOT_FOUND (already stopped on another device). */
   removeSection(section: PrinterSection): Promise<void>;
+  /** "Printer problem": the bills with a line not printed a minute after it was sent, whose section has a printer
+   *  (list_print_problems), at most 5, oldest first. Errors: LOGIN_AGAIN, STAFF_INACTIVE. */
+  problems(): Promise<PrintProblems>;
 }
+
+export type PrintProblems = { total: number; bills: { idReservation: number; place: number | null; orderType: string; since: Date }[] };

@@ -39,7 +39,9 @@ export function supabaseServices(url: string, publishableKey: string, pushKey?: 
     suppliers: supabaseSuppliers(dataClient, loginGone), inventory: supabaseInventory(dataClient, loginGone),
     expenses: supabaseExpenses(dataClient, loginGone), staff: supabaseStaff(dataClient, loginGone),
     settings: supabaseSettings(dataClient, loginGone), reports: supabaseReports(dataClient, loginGone),
-    logs: supabaseLogs(dataClient, loginGone), printers: supabasePrinters(dataClient, loginGone),
+    logs: supabaseLogs(dataClient, loginGone),
+    // on a shop PC's address the PC itself says which printers it reaches (its "publishable key" is the word "shop-pc")
+    printers: supabasePrinters(dataClient, loginGone, publishableKey === "shop-pc" ? { base: url, token: () => staffToken.get()?.token ?? null } : undefined),
     bookings: supabaseBookings(dataClient, loginGone), corrections: supabaseCorrections(dataClient, loginGone),
     shopPc: supabaseShopPc(dataClient, url, loginGone) } };
 }
