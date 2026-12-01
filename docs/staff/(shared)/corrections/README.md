@@ -43,3 +43,5 @@ the bill (cancel_transaction) and saving it again. A payment's currency is kept 
 
 **2026-12-01:** the + button's word is `more_one` ("One more"), never `more`: a page key named like a shell word replaces
 it, and the phone's More tab read "One more" on this page. Guard: `shared/ui/shell-words.test.ts`.
+A closed bill with no table reads "Takeaway" in its "where" column, even when it was ordered at a table (`isTakeaway`; owner,
+2026-12-01: "takeaway everywhere"); a delivery keeps "Delivery".

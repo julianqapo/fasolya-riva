@@ -31,8 +31,9 @@ export type P = { t: T; language: Language; s: CorrectionsState; touch: boolean 
 // times in the business's own time zone (zone.ts), wherever the device is
 const when = (d: Date, language: Language) => formatDateTime(d, language, businessZone(),
   { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+// no table = takeaway, as on every page (isTakeaway in shared/services/bills.ts); a delivery keeps its own word
 const where = (t: T, language: Language, b: { orderType: string; placeNumber?: number | null }) =>
-  (b.placeNumber ? t("table_n", { n: formatNumber(b.placeNumber, language) }) : t(`type.${b.orderType}`));
+  (b.placeNumber ? t("table_n", { n: formatNumber(b.placeNumber, language) }) : t(`type.${b.orderType === "on_site" ? "takeaway" : b.orderType}`));
 const METHODS = [{ id: "cash" as const, icon: Banknote }, { id: "card" as const, icon: CreditCard }, { id: "transfer" as const, icon: Landmark }];
 
 /** Today / 7 days / 30 days, as Apple's segmented switch. */

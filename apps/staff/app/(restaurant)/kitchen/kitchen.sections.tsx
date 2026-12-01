@@ -32,8 +32,7 @@ function TicketCard({ t, language, s, x, touch }: P & { x: Ticket }) {
     // a ticket as in parked/apple-design/: its name and minutes on top (tinted when late), each dish a row with a round tick
     <article className={`${styles.ticket} ${late ? styles.late : ""}`}>
       <header className={styles.ticketHead}>
-        <span className={styles.title}>{x.takeaway ? t("takeaway", { n: String(x.idBill) }) : x.placeNumber != null ? t("table", { n: formatNumber(x.placeNumber, language) })
-          : t("table_unnumbered", { n: String(x.idBill) })}   {/* a table bill with no table number (a seat joined by link): never "Table 0"; a bill number is an id, so no thousands comma */}</span>
+        <span className={styles.title}>{x.takeaway || x.placeNumber === null ? t("takeaway", { n: String(x.idBill) }) : t("table", { n: formatNumber(x.placeNumber, language) })}   {/* no table = takeaway (isTakeaway); a bill number is an id, so no thousands comma */}</span>
         <span className={styles.wait}>{elapsed(wait, t, language)}</span>
       </header>
       <ul className={styles.lines}>

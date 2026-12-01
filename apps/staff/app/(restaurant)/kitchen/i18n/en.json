@@ -33,6 +33,5 @@
   "legend.count": "{tickets} tickets · {dishes} dishes to cook",
   "legend.late": "Waiting {n} min or more",
   "hours": "{h} h {m}",
-  "days": "{d} d {h} h",
-  "table_unnumbered": "Table · #{n}"
+  "days": "{d} d {h} h"
 }

@@ -45,6 +45,11 @@ export type BillDetail = {
 };
 
 /** An item the kitchen still has to cook. */
+/** A bill with no table is shown as takeaway on every page (Floor, Kitchen, Bill, Corrections), whatever its order type:
+ *  a table bill without a table (a seat joined by a shared link) reads "Takeaway 1161", never "Table 0" (owner,
+ *  2026-12-01: "takeaway everywhere"). Before, the Floor showed it as takeaway and the Kitchen as a table bill. */
+export const isTakeaway = (b: { placeNumber: number | null }) => b.placeNumber === null;
+
 export type KitchenLine = { id: number; idBill: number; placeNumber: number | null; orderType: OrderType; name: LocalText;
   quantity: number; note: string | null; createdAt: Date };
 

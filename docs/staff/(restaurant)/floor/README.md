@@ -39,5 +39,5 @@ NOT_FOUND (refreshes the floor), NUMBER_REQUIRED (checked before sending), NO_PE
 STAFF_INACTIVE, TIMEOUT, OFFLINE; anything else UNKNOWN.
 
 **2026-12-01:** how long a bill is open reads "38 min", "1 h 10", and past a day "2 d 6 h" (shared `elapsed()`), never
-"98 h 54". Note for the owner: a table bill with no table number shows on the Floor as a takeaway tile, while the Kitchen
-calls it a table bill; which it should be is the owner's call.
+"98 h 54". A bill with no table is a takeaway tile here and takeaway on every other page (`isTakeaway`; owner,
+2026-12-01: "takeaway everywhere").

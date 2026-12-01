@@ -33,6 +33,5 @@
   "legend.count": "{tickets} پسوولە · {dishes} خواردن بۆ لێنان",
   "legend.late": "{n} خولەک یان زیاتر چاوەڕێیە",
   "hours": "{h} ک {m}",
-  "days": "{d} ڕ {h} ک",
-  "table_unnumbered": "مێز · #{n}"
+  "days": "{d} ڕ {h} ک"
 }

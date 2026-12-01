@@ -2,6 +2,7 @@
 // grouped by bill (one ticket per table or takeaway order, oldest first), live; which tickets are shown (all, tables,
 // takeaway); marking one dish or a whole ticket ready (set_line_done). Data only through useServices(). No JSX.
 "use client";
+import { isTakeaway } from "@fasolya/services/bills";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
@@ -42,7 +43,7 @@ export function useKitchen(t: T) {
   const all = useMemo((): Ticket[] => {
     const by = new Map<number, Ticket>();
     for (const l of lines ?? []) {
-      const tk = by.get(l.idBill) ?? { idBill: l.idBill, placeNumber: l.placeNumber, takeaway: l.orderType !== "on_site", since: l.createdAt, lines: [] };
+      const tk = by.get(l.idBill) ?? { idBill: l.idBill, placeNumber: l.placeNumber, takeaway: isTakeaway(l), since: l.createdAt, lines: [] };
       tk.lines.push(l);
       if (l.createdAt < tk.since) tk.since = l.createdAt;
       by.set(l.idBill, tk);
