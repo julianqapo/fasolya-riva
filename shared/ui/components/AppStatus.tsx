@@ -1,7 +1,8 @@
 "use client";
 // shared/ui/components/AppStatus.tsx — the two things an app says about itself, for both apps, as designed in
 // parked/apple-design/studio.html (owner, 2026-11-27):
-// - the offline screen: when this device loses the internet, a card over the page says so; the page stays under it, so
+// - the offline strap (customer app): a thin line at the top of the page while there is no internet, gone when it returns;
+// - the offline screen (staff app): when this device loses the internet, a card over the page says so; the page stays under it, so
 //   nothing typed is lost, and the card leaves by itself when the internet returns (CLAUDE.md section 6 and 9: never the
 //   browser's own error page, and no reload needed);
 // - "New version ready" (a slim line under the top bar of signed-in pages): the app compares its own version with the address's /version.json when it opens, every 30
@@ -35,6 +36,19 @@ function useOnline() {
     try { await fetch("/", { method: "HEAD", cache: "no-store" }); setOnline(true); } catch { setOnline(false); }
   }, []);
   return { online, check };
+}
+
+/** The offline strap (owner, 2026-12-01: "no screen, a line that says there is no internet"): one thin line at the top
+ *  of the page while the device has no internet; it slides in, the page moves down under it (nothing is covered), and it
+ *  slides away by itself when the internet returns. Used by the customer app; the staff app keeps the offline card. */
+export function OfflineStrap() {
+  const t = useT();
+  const { online } = useOnline();
+  return (
+    <Reveal show={!online}>
+      <div className={styles.strap} role="status"><Icon icon={WifiOff} size={15} />{t("offline.strap")}</div>
+    </Reveal>
+  );
 }
 
 /** The offline card, over the whole screen while there is no connection. */

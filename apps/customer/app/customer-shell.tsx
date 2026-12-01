@@ -23,6 +23,7 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import type { PageHelp } from "@fasolya/ui/help";
 import type { LayoutClass } from "@fasolya/ui/layout-class";
 import { duration, easing } from "@fasolya/ui/motion";
+import { OfflineStrap } from "@fasolya/ui/components/AppStatus";
 import { useSession } from "./session.tsx";
 import { Avatar } from "./avatar.tsx";
 import styles from "./customer-shell.module.css";
@@ -100,6 +101,7 @@ function Shell(p: ShellProps) {
     const back = det ? { label: p.title, onBack: p.phoneDetail!.onBack } : p.back;
     return (
       <div className={`${styles.pshell} ${det ? styles.pdet : ""}`} data-layout="phone">
+        <OfflineStrap />   {/* no internet: one line on top, the page moves down under it */}
         <header className={styles.ptop}>
           <div className={styles.nb}>
             {back ? <button type="button" className={styles.bk} onClick={back.onBack} data-help="back"><Icon icon={BackIcon} size={22} />{back.label}</button> : <span />}
@@ -128,6 +130,7 @@ function Shell(p: ShellProps) {
   if (p.layout === "desktop") return <MacShell p={p} on={on} help={help} enter={enter} contentKey={key} />;
   return (
     <div className={styles.cshell} data-layout={p.layout}>
+      <OfflineStrap />
       <header className={styles.ctop}>
         <Link href="/" className={styles.cbrand} data-help="brand"><i><AppLogo /></i><b>Fasolya</b></Link>
         <nav className={styles.ctabs} aria-label={p.t("tabs")}>
@@ -185,6 +188,7 @@ function MacShell({ p, on, help, enter, contentKey }: { p: ShellProps; on: strin
         </Link>}
       </m.aside>
       <div className={styles.mmain}>
+        <OfflineStrap />   {/* across the content, beside the sidebar */}
         <header className={styles.mbar}>
           <button type="button" className={styles.mtool} data-help="sidebar" aria-expanded={!rail} onClick={() => storeSide(rail ? "open" : "closed")}
             aria-label={p.t(rail ? "expand_sidebar" : "collapse_sidebar")} title={p.t(rail ? "expand_sidebar" : "collapse_sidebar")}><Icon icon={Toggle} size={18} /></button>

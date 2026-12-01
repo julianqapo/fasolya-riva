@@ -59,6 +59,10 @@ and any business that sells products and manages inventory. The type is stored p
    (`git commit --no-verify`); if the check itself is wrong, fix the check, with the owner's OK.
    Why: the rules in this file are text; an agent that skims or forgets them could otherwise
    commit an edited migration or a reference to a rule that does not exist.
+   The hook checks the repo as the commit will hold it (`--staged`: what is committed plus what is staged), never
+   another session's unfinished files on disk; run by hand without it, it checks the whole folder (owner, 2026-12-01).
+   Why: several sessions work in this folder at once, and each commits only its own files; one session's half-written
+   migration blocked every other session's commit.
 8. **Cover every case — strict, no exceptions.** The owner never has to spell out the obvious
    consequences of a feature. For every feature, function, rule or change, before calling it
    done:
@@ -1217,8 +1221,11 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
     local server. Why: customers order from anywhere (delivery), not only inside the business network.
   - Customers mostly use phones, so the phone layout is the most important one for customer
     pages — but tablet and desktop layouts are still required.
-  - When the network drops, the PWA still opens and shows a clear "no connection" screen
-    instead of the browser's error page, and recovers by itself when the connection returns.
+  - When the network drops, the PWA still opens (its service worker keeps a copy of the app) and shows one thin line at
+    the top of the page, "No internet connection", never the browser's error page and never a whole screen; the page
+    moves down under it, and it slides away by itself when the connection returns (shared `OfflineStrap`; owner,
+    2026-12-01). Why a line: a customer reading a menu or following an order keeps seeing it while the internet is gone.
+    (Replaced: a "no connection" screen.)
 
 - **The staff app (`apps/staff/`) is also a Progressive Web App (PWA)**, installed on staff
   tablets, phones and computers like a normal app, with its own icon, opening full screen.

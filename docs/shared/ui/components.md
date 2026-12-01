@@ -42,7 +42,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   customer's own ("Know when your order is ready") under an `audience: "customer"` install state. The customer app draws
   the same states as a row of its Account list (`apps/customer/app/customer-push.ts`). Why: in the customer app it sits
   among Account's rows, as designed, not in a staff user card.
-- `AppStatus` — `OfflineScreen`: a card over the whole screen while the device has no network (the page stays under
+- `AppStatus` — `OfflineStrap` (the customer app): one thin line at the top of the page while the device has no
+  internet; the page moves down under it and it slides away when the internet returns (owner, 2026-12-01: a line, not a
+  screen). `OfflineScreen` (the staff app): a card over the whole screen while the device has no network (the page stays under
   it, so nothing typed is lost; it leaves by itself; Try again counts any answer from the address as back online); `NewVersionNotice`: a slim line under
   the top bar when `/version.json` names another version than the running build's (`NEXT_PUBLIC_APP_VERSION`), checked
   when the app opens, every 30 minutes and when it comes back to the front; it never refreshes by itself.

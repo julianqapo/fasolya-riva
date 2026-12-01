@@ -128,6 +128,7 @@
   "install.not_now": "Not now",
   "install.local": "At your business, install from {address} to take orders. Installed from here, it can only view.",
   "offline.title": "No connection to Fasolya",
+  "offline.strap": "No internet connection. It comes back by itself.",
   "offline.back": "It comes back by itself when the internet returns.",
   "offline.kept": "What you typed stays on this screen.",
   "offline.check": "Check the Wi‑Fi or the cable of this device.",

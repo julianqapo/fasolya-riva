@@ -2,8 +2,14 @@
 """Consistency check for the whole repo (CLAUDE.md sections 0 and 11).
 
 Run automatically before every commit by .githooks/pre-commit, or by hand:
-    python3 scripts/check-consistency.py
+    python3 scripts/check-consistency.py            the whole folder, as it is on disk
+    python3 scripts/check-consistency.py --staged   only what this commit will hold (the hook uses this)
 Exit code 0 = all good, 1 = problems found (each one printed with what to fix).
+
+--staged (owner, 2026-12-01): the repo as the commit will hold it: the files already committed plus what is staged,
+read from git's staging area, never another session's unfinished files on disk. Why: several sessions work in this
+folder at once; one session's half-written migration, not yet listed in sql/INDEX.md, blocked every other session's
+commit of its own finished files.
 
 It catches mechanical drift only: edited migrations, references to rules that do not exist,
 sql/ files missing their header lines, tables in the wrong place (sql/INDEX.md, WHERE EACH TABLE
@@ -19,16 +25,37 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RULES = ROOT / "sql" / "RULES.md"   # the shared database rules (moved from the design notes, 2026-11-22)
-INDEX = ROOT / "sql" / "INDEX.md"   # holds WHERE EACH TABLE EXISTS, the one table list
 problems = []
+STAGED = "--staged" in sys.argv
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True).stdout
+
+
+def listed():
+    """The repo's files (paths from its root): as the commit will hold them with --staged, else as they are on disk."""
+    if STAGED:
+        return git("ls-files", "--cached").splitlines()
+    return [f for f in git("ls-files", "--cached", "--others", "--exclude-standard").splitlines() if (ROOT / f).exists()]
+
+
+def read(rel):
+    """A file's text: its staged copy with --staged (what the commit will hold), else the file on disk."""
+    if STAGED:
+        return subprocess.run(["git", "show", f":{rel}"], cwd=ROOT, capture_output=True).stdout.decode("utf-8")
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def in_folder(folder, pattern=r".*\.sql"):
+    """The files directly in a folder (no subfolders), by name, sorted."""
+    pre = folder.rstrip("/") + "/"
+    return sorted(f for f in listed() if f.startswith(pre) and "/" not in f[len(pre):] and re.fullmatch(pattern, f[len(pre):]))
 
 
 def tracked_text_files():
-    """Every text file git knows about (tracked or new), so new docs are checked too."""
-    out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"],
-                         cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
-    return [ROOT / f for f in out if f.endswith((".md", ".txt", ".sql")) and (ROOT / f).exists()]
+    """Every text file git knows about (tracked or new; with --staged, as the commit will hold it)."""
+    return [f for f in listed() if f.endswith((".md", ".txt", ".sql"))]
 
 
 # One-time exceptions approved by the owner: the exact content (sha256) an old migration may have.
@@ -45,16 +72,15 @@ def check_migrations_untouched():
     """A migration that already exists in the last commit may never be changed or deleted.
     Why: a database that already ran it never runs it again, so an edit makes databases differ."""
     changed = set()
-    for args in (["git", "diff", "--cached", "--name-status", "HEAD"],
-                 ["git", "diff", "--name-status", "HEAD"]):
+    runs = [["git", "diff", "--cached", "--name-status", "HEAD"]] + ([] if STAGED else [["git", "diff", "--name-status", "HEAD"]])
+    for args in runs:
         out = subprocess.run(args, cwd=ROOT, capture_output=True, text=True).stdout
         for line in out.splitlines():
             parts = line.split("\t")
             status, path = parts[0], parts[1]
             if path.startswith("sql/migrations/") and not status.startswith("A"):
                 approved = APPROVED_MIGRATION_EDITS.get(path)
-                if approved and (ROOT / path).exists() and \
-                        hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == approved:
+                if approved and hashlib.sha256(read(path).encode("utf-8")).hexdigest() == approved:
                     continue
                 changed.add(path)
     for path in sorted(changed):
@@ -68,13 +94,13 @@ RULE_NAME = re.compile(r"\b([A-Z][A-Z\-]+(?: [A-Z][A-Z\-]+)* RULE)\b")
 def check_rule_references(files):
     """Every 'SOMETHING RULE' used anywhere must be defined somewhere (followed by '(', ':'
     or '—', optionally after more capital words, e.g. 'PRIMARY KEY RULE FOR SYNC (')."""
-    texts = {f: f.read_text(encoding="utf-8") for f in files}
+    texts = {f: read(f) for f in files}
     everything = "\n".join(texts.values())
     for f, text in texts.items():
         for name in sorted(set(RULE_NAME.findall(text))):
             defined = re.search(re.escape(name) + r"(?: [A-Z][A-Z ]*)?\s*(?:\(|:|—)", everything)
             if not defined:
-                problems.append(f"{f.relative_to(ROOT)}: refers to '{name}', which is defined "
+                problems.append(f"{f}: refers to '{name}', which is defined "
                                 f"nowhere. Point to the real rule, or define it.")
 
 
@@ -96,7 +122,7 @@ GROUPS = {"both, synced": "1", "both, not synced": "2", "cloud only": "3", "loca
 
 def table_groups():
     """Read the ONE list (sql/INDEX.md, WHERE EACH TABLE EXISTS): table name -> group number."""
-    text = INDEX.read_text(encoding="utf-8")
+    text = read("sql/INDEX.md")
     start = text.index("WHERE EACH TABLE EXISTS — the ONE list")
     end = text.index("FUNCTIONS AND TRIGGERS follow", start)
     found, group = {}, None
@@ -133,7 +159,7 @@ def index_heading_groups(index):
 def tables_without_business():
     """Read the ONE list of tables that have no id_business: the 'NO ID_BUSINESS:' line of the
     BUSINESS ISOLATION RULE, point 1, in sql/RULES.md."""
-    m = re.search(r"^\s*NO ID_BUSINESS:(.*)$", RULES.read_text(encoding="utf-8"), re.M)
+    m = re.search(r"^\s*NO ID_BUSINESS:(.*)$", read("sql/RULES.md"), re.M)
     if not m:
         problems.append("sql/RULES.md: the 'NO ID_BUSINESS:' line is missing (BUSINESS ISOLATION "
                         "RULE, point 1), so table files cannot be checked for id_business.")
@@ -144,7 +170,7 @@ def tables_without_business():
 def check_sql_files():
     """Headers, the WHERE EACH TABLE EXISTS group, id_business, sql/INDEX.md and migration
     RUNS ON lines."""
-    index = INDEX.read_text(encoding="utf-8")
+    index = read("sql/INDEX.md")
     groups = table_groups()
     headings = index_heading_groups(index)
     no_business = tables_without_business()
@@ -155,11 +181,11 @@ def check_sql_files():
         "triggers": ["RUNS ON", "PURPOSE", "LOCKS", "ERRORS"],
     }
     for folder in ("tables", "rpc", "triggers", "migrations"):
-        for f in sorted((ROOT / "sql" / folder).glob("*.sql")):
+        for rel in in_folder(f"sql/{folder}"):
+            f = Path(rel)
             if f.name.startswith("_"):
                 continue  # templates
-            rel = f.relative_to(ROOT)
-            text = f.read_text(encoding="utf-8")
+            text = read(rel)
             if f.name not in index:
                 problems.append(f"{rel}: not listed in sql/INDEX.md. Add one line for it.")
             if folder == "migrations":
@@ -200,19 +226,20 @@ def check_safe_constraints():
     """SAFE CONSTRAINT RULE (CLAUDE.md section 4): a migration may not add a CHECK or foreign key to an
     existing table without NOT VALID, nor SET NOT NULL. Why: on a shop that already saved a row breaking
     it, the update fails and the server would not start. CREATE TABLE is fine: a new table has no rows."""
-    for f in sorted((ROOT / "sql" / "migrations").glob("[0-9][0-9][0-9][0-9]_*.sql")):
+    for rel in in_folder("sql/migrations", r"[0-9]{4}_.*\.sql"):
+        f = Path(rel)
         if int(f.name[:4]) < SAFE_FROM:
             continue
-        code = re.sub(r"--[^\n]*", "", f.read_text(encoding="utf-8"))   # comments may mention anything
+        code = re.sub(r"--[^\n]*", "", read(rel))   # comments may mention anything
         for stmt in code.split(";"):
             s = " ".join(stmt.split()).upper()
             if not s.startswith("ALTER TABLE") and " ALTER TABLE " not in f" {s}":
                 continue
             if re.search(r"\bADD (CONSTRAINT \S+ )?(CHECK|FOREIGN KEY)\b", s) and "NOT VALID" not in s:
-                problems.append(f"{f.relative_to(ROOT)}: adds a CHECK or foreign key to an existing table without "
+                problems.append(f"{rel}: adds a CHECK or foreign key to an existing table without "
                                 f"NOT VALID. Repair the rows that break it, then add it NOT VALID (SAFE CONSTRAINT RULE).")
             if "SET NOT NULL" in s:
-                problems.append(f"{f.relative_to(ROOT)}: SET NOT NULL can fail on old rows. Use "
+                problems.append(f"{rel}: SET NOT NULL can fail on old rows. Use "
                                 f"CHECK (col IS NOT NULL) NOT VALID after repairing them (SAFE CONSTRAINT RULE).")
 
 
@@ -221,13 +248,14 @@ def check_migration_has_attack_test():
     sql_test/attack/. Why: every database change is a new way in; without this a new table or function can ship
     with no test that tries to get around it, and every test would still pass."""
     paths = set()
-    for args in (["git", "diff", "--cached", "--name-only", "HEAD"], ["git", "diff", "--name-only", "HEAD"],
-                 ["git", "ls-files", "--others", "--exclude-standard"]):
+    runs = [["git", "diff", "--cached", "--name-only", "HEAD"]] if STAGED else \
+        [["git", "diff", "--cached", "--name-only", "HEAD"], ["git", "diff", "--name-only", "HEAD"], ["git", "ls-files", "--others", "--exclude-standard"]]
+    for args in runs:
         paths |= set(subprocess.run(args, cwd=ROOT, capture_output=True, text=True).stdout.splitlines())
     in_last_commit = set(subprocess.run(["git", "ls-tree", "--name-only", "HEAD", "sql/migrations/"], cwd=ROOT,
                                         capture_output=True, text=True).stdout.splitlines())
     new_migrations = sorted(x for x in paths
-                            if x.startswith("sql/migrations/") and x not in in_last_commit and (ROOT / x).exists())
+                            if x.startswith("sql/migrations/") and x not in in_last_commit and x in set(listed()))
     if new_migrations and not any(x.startswith("sql_test/attack/") for x in paths):
         problems.append(f"{', '.join(new_migrations)}: a new migration with no new or changed attack test in "
                         f"sql_test/attack/. Add the tests that try to get around this change (ATTACK TEST RULE).")

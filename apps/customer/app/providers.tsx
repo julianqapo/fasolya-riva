@@ -19,7 +19,10 @@ import { AccountTheme, SessionProvider, useSaveChoices } from "./session.tsx";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [services] = useState(createServices);   // once per app start
-  useEffect(() => { if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => undefined); }, []);
+  // while developing it keeps no copies (?dev=1), so each change shows at once
+  useEffect(() => {
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register(process.env.NODE_ENV === "production" ? "/sw.js" : "/sw.js?dev=1").catch(() => undefined);
+  }, []);
   return (
     <LazyMotion features={domMax} strict>
       <ReduceMotionProvider>
