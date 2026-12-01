@@ -7,6 +7,7 @@
 //   cards, each with its own answer buttons, like the phone's own notifications, and shrink back into it on a tap outside
 //   (CLAUDE.md section 8, The bell: no header, no Close, no footer).
 // Like the staff app's shell, it reads its own data (the bell's alerts); pages only place it.
+import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, ScanLine, Wallet, MessageCircle, Gift } from "lucide-react";
@@ -78,7 +79,7 @@ function Scan({ t }: { t: T }) {
           <div className={styles.frame} />
         </div>
         <p className={styles.camLine}>{t("scan.line")}</p>
-        {problem && <p className={styles.problem} role="alert">{t(problem)}</p>}
+        <Reveal show={!!problem}><p className={styles.problem} role="alert">{problem ? t(problem) : ""}</p></Reveal>   {/* slides in, never pops (NOTHING POPS IN) */}
       </Modal>
     </>
   );

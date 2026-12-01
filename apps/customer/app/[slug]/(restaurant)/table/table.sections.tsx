@@ -3,6 +3,7 @@
 // orders waiting for the place, the bill with Ask for the bill and Leave table as rows, the gift card and the wishes
 // here, the people here with each one's state and answer buttons, the chat, and the windows (leave, make a wish, gift a
 // wish). Props in, callbacks out; no data access.
+import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useEffect, useRef } from "react";
 import { Armchair, Ban, Check, ChevronRight, Clock, Gift, LogOut, QrCode as QrIcon, Receipt, UserPlus, X } from "lucide-react";
 import { Button } from "../../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
@@ -270,7 +271,7 @@ export function TableWindows({ t, lang, s }: P) {
   const p = s.o.place;
   const gift = s.win && typeof s.win === "object" ? s.win.gift : null;
   const d = gift ? s.o.dishes.find((x) => x.id === gift.idProduct) : null;
-  const err = s.winError && <p className={ui.err} role="alert">{t(s.winError)}</p>;
+  const err = <Reveal show={!!s.winError}><p className={ui.err} role="alert">{s.winError ? t(s.winError) : ""}</p></Reveal>;   // slides in, never pops
   return (
     <>
       <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={X} tone="danger" context={tableName(t, s.seat?.place)} closeLabel={t("close")}

@@ -3,6 +3,7 @@
 // (large screens), how you order and where it goes, the sections (chips on the phone, a list on the side on large
 // screens), each dish (name, the line under it, price, photo with +), the order card, the phone's floating bar.
 // Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their help: menuHelp (menu-help.ts).
+import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Button } from "./ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import type { Language } from "@fasolya/ui/i18n";
@@ -135,7 +136,7 @@ export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () =
       <div className={`${ui.tot} ${withKind && o.kinds.length > 1 ? styles.noTop : ""}`}>
         <div className={ui.big}><span>{t("total")}</span><span className={ui.amt}>{money(o.total, p.currency, lang)}</span></div>
         <div>{whereLine({ t, lang, o })}. {t(`pay.${o.kind}`)}</div>
-        {o.error && <p className={ui.err} role="alert">{t(o.error)}</p>}
+        <Reveal show={!!o.error}><p className={ui.err} role="alert">{o.error ? t(o.error) : ""}</p></Reveal>
       </div>
       <div className={ui.acts}>
         <Button touch variant="primary" data-help="place-order" disabled={!o.canOrder} loading={o.sending} onClick={onPlace}>{t("place_order")}</Button>

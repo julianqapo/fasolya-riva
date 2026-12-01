@@ -52,6 +52,14 @@ opened a tool for staff.
   slid sideways, 2026-11-27.)
 - A place's logo colour is one of four theme tones picked by its id (no colour is saved per place).
 
+**Layout guards (owner, 2026-12-01: "find any UX issue and fix it"):** a scrolling list keeps its cards at their own
+height and scrolls (`ui.module.css` `.list > *`; Account's profile card shrank to a thin strip on a 375×667 phone); a
+list of cards takes the shared side room (`ui.cards`; Account's cards lost their edge beside a scrollbar); a window's
+stacked parts sit 12px apart (`ui.form`; three address fields touched); groups inside a detail are split by a hairline
+(History's visits ran together); every error that appears after a button press slides in (`Reveal`); the address
+window's city list opens only once the customer types; a dish without a photo shows the plain grey letter tile in the
+wish window too. Guard: `apps/customer/app/layout-guard.test.ts`.
+
 **Keyboard focus (2026-12-01, `customer.css`):** everything that can be pressed shows one 2px orange ring when reached by
 the keyboard, never on a tap, the same ring the shared buttons draw. A row inside a rounded card or a scrolling list draws
 it 2px inside itself (`ui.module.css`, `menu.module.css`), since the card clips what is outside its edge. Why: the app's

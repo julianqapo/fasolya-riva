@@ -3,6 +3,7 @@
 // people and chat on or off) and Your data (delete my account, log out) in the second (side by side where the page is
 // wide, one under the other elsewhere), and the window each row opens (the shared Modal). Props in, callbacks
 // out; no data access.
+import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useRef } from "react";
 import { ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera, LogOut } from "lucide-react";
 import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
@@ -37,7 +38,7 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
     // a list of settings: on a phone too short for every row (360×600) the rows scroll inside, the page never does.
     // Phone: the profile row, then each group's title over its rows. Larger: each group a card with its title inside,
     // placed by account.module.css for the room there is.
-    <div className={`${styles.page} ${ui.list}`}>
+    <div className={`${styles.page} ${ui.list} ${ui.cards}`}>
       <div className={`${ui.inset} ${styles.profile}`}>
         <button type="button" className={`${ui.row} ${styles.me}`} data-help="profile" onClick={() => s.open("profile")}>
           <Avatar profile={me} url={photoUrl} size="big" />
@@ -85,13 +86,14 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
   const file = useRef<HTMLInputElement>(null);
   const me = s.me;
   if (!me) return null;
-  const err = s.error && <p className={ui.err} role="alert">{t(s.error)}</p>;
+  const err = <Reveal show={!!s.error}><p className={ui.err} role="alert">{s.error ? t(s.error) : ""}</p></Reveal>;   // slides in, never pops
   const close = t("close");
   return (
     <>
       <Modal open={s.win === "profile"} onClose={s.close} title={t("your_profile")} icon={UserRound} context={t("title")} closeLabel={close}
         footer={<>{me.photoChoice !== "none" && <Button touch data-help="remove-photo" loading={s.busy} onClick={() => void s.setPhoto("none")}>{t("remove_photo")}</Button>}
           <Button touch variant="primary" data-help="choose-photo" onClick={() => file.current?.click()}>{t("choose_photo")}</Button></>}>
+        <div className={ui.form}>
         <div className={styles.photo}>
           <Avatar profile={me} url={photoUrl} size="huge" />
           <span className={ui.sub}>{t("photo_line")}</span>
@@ -104,15 +106,18 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
           </button>
         </div>
         {err}
+        </div>
       </Modal>
 
       <Modal open={s.win === "name"} onClose={s.close} title={t("name_title")} icon={UserRound} context={t("your_profile")} closeLabel={close}
         back={{ label: t("your_profile"), onBack: () => s.open("profile") }}
         footer={<Button touch variant="primary" data-help="save-profile" loading={s.busy} onClick={() => void s.saveProfile()}>{t("save")}</Button>}>
-        <Input label={t("name")} value={s.name} maxLength={80} onChange={(e) => s.setName(e.target.value)} />
-        <Input label={t("nickname")} value={s.nickname} maxLength={30} onChange={(e) => s.setNickname(e.target.value)} />
-        <p className={ui.sub}>{t("nickname.hint")}</p>
-        {err}
+        <div className={ui.form}>
+          <Input label={t("name")} value={s.name} maxLength={80} onChange={(e) => s.setName(e.target.value)} />
+          <Input label={t("nickname")} value={s.nickname} maxLength={30} onChange={(e) => s.setNickname(e.target.value)} />
+          <p className={`${ui.sub} ${ui.flush}`}>{t("nickname.hint")}</p>
+          {err}
+        </div>
       </Modal>
 
       <Modal open={s.win === "language"} onClose={s.close} title={t("language")} icon={Globe} context={t("title")} closeLabel={close}>
@@ -135,6 +140,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
 
       <Modal open={s.win === "phones"} onClose={s.close} title={t("phones")} icon={Phone} context={t("title")} closeLabel={close}
         footer={<Button touch variant="primary" data-help="add-phone" loading={s.busy} onClick={() => void s.addPhone()}>{t("add_phone")}</Button>}>
+        <div className={ui.form}>
         {s.contacts.length > 0 && <div className={ui.inset}>
           {s.contacts.map((c) => (
             <div key={c.id} className={ui.row}><span className={ui.grow} dir="ltr">{c.phone}</span>
@@ -143,10 +149,12 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         </div>}
         <Input label={t("new_phone")} inputMode="tel" dir="ltr" value={s.phone} onChange={(e) => s.setPhone(e.target.value)} />
         {err}
+        </div>
       </Modal>
 
       <Modal open={s.win === "addresses"} onClose={s.close} title={t("addresses")} icon={MapPin} context={t("title")} closeLabel={close} wide
         footer={<Button touch variant="primary" data-help="add-address" loading={s.busy} onClick={() => void s.addAddress()}>{t("add_address")}</Button>}>
+        <div className={ui.form}>
         {s.addresses.length > 0 && <div className={ui.inset}>
           {s.addresses.map((a) => (
             <div key={a.id} className={ui.row}><span className={ui.grow}>{[a.street, a.unit, word(a.city, lang)].filter(Boolean).join(", ")}</span>
@@ -154,16 +162,21 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
           ))}
         </div>}
         <Input label={t("city")} value={s.city ? word(s.city.name, lang) : s.cityText} onChange={(e) => { s.setCity(null); s.setCityText(e.target.value); }} />
-        {!s.city && s.cities.length > 0 && <div className={`${ui.inset} ${styles.cities}`}>
-          {s.cities.map((c) => (
-            <button key={c.id} type="button" className={ui.row} data-help="pick-city" onClick={() => s.setCity(c)}>
-              <span className={ui.grow}>{word(c.name, lang)}</span><span className={ui.sub}>{word(c.province, lang)}</span>
-            </button>
-          ))}
-        </div>}
+        {/* the cities that match, only once the customer types (an open list before typing looked like a stuck dropdown),
+            opening and closing smoothly (NOTHING POPS IN) */}
+        <Reveal show={!s.city && s.cityText.trim() !== "" && s.cities.length > 0}>
+          <div className={`${ui.inset} ${styles.cities}`}>
+            {s.cities.map((c) => (
+              <button key={c.id} type="button" className={ui.row} data-help="pick-city" onClick={() => s.setCity(c)}>
+                <span className={ui.grow}>{word(c.name, lang)}</span><span className={ui.sub}>{word(c.province, lang)}</span>
+              </button>
+            ))}
+          </div>
+        </Reveal>
         <Input label={t("street")} value={s.street} maxLength={200} onChange={(e) => s.setStreet(e.target.value)} />
         <Input label={t("unit")} value={s.unit} maxLength={60} onChange={(e) => s.setUnit(e.target.value)} />
         {err}
+        </div>
       </Modal>
 
       <Modal open={s.win === "debts"} onClose={s.close} title={t("debts")} icon={Wallet} context={t("title")} closeLabel={close}>

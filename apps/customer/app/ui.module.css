@@ -22,6 +22,10 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
    is a column: customer-shell.module.css) */
 .list { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .stack { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+/* what sits inside a scrolling list keeps its own height: the list scrolls, its cards never shrink. A card that clips
+   (overflow: hidden, for its round corners) may otherwise shrink to nothing in a column (owner, 2026-12-01: Account's
+   profile card was a thin strip on a 375×667 phone, gone on 360×600) */
+.list > * { flex-shrink: 0; }
 /* cards that lift on hover keep their shadow inside the list's edge: a list clips what spills out, and the lifted shadow
    (--elev-2) reaches about 16px to the sides and 24px down. The room reaches into the page's margin, so nothing moves; the
    top keeps 4px, since the room above would cover the chips over the list and take their taps. (Owner, 2026-11-30: the
@@ -74,6 +78,10 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 /* a short grey line under a section (one fact, a link to another page, "Loading…" at a list's end): one style on every page */
 .note { padding: 14px 2px; margin: 0; font-size: 13px; color: var(--text-secondary); }
 .note a { color: var(--accent-primary-text); text-decoration: none; font-weight: 600; }
+/* a window's stacked parts (its list, its fields, its message) 12px apart: the shared window body puts none between
+   them, so three fields touched (STRICT SCREEN RULES 19) */
+.form { display: flex; flex-direction: column; gap: var(--space-item); }
+.flush { margin: 0; }   /* a paragraph in a .form takes the gap, not its own margins */
 .emptyAct { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .loading { font-size: 14px; color: var(--text-secondary); opacity: 0; animation: fadeIn var(--dur-base) var(--ease-out) 300ms forwards; }
 @keyframes fadeIn { to { opacity: 1; } }
@@ -86,6 +94,9 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 [data-layout="phone"] .head b { display: none; }
 [data-layout="phone"] .head { padding: 4px 16px 10px; }
 .lines { flex: 1; min-height: 0; overflow: auto; }
+/* groups inside a detail (a visit, an order) are split by a hairline, so one group never runs into the next (STRICT
+   SCREEN RULES 4 and 20; History's visits read as loose lines of text before) */
+.lines > section + section { border-top: 0.5px solid var(--border-hairline); }
 .tot { border-top: 0.5px solid var(--border-hairline); padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-secondary); flex: none; }
 .big { display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; color: var(--text-primary); }
 .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; flex: none; }

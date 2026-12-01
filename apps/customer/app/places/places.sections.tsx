@@ -2,6 +2,7 @@
 // them: the search, the type chips with Near me, every place (its logo, name, kind · city · km, "Not taking orders
 // now", its pin star), and "Right now · Your orders" beside the list on large screens. Each view arranges them. Props
 // in, callbacks out; no data access.
+import { Reveal } from "@fasolya/ui/components/Reveal";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, MapPin, Search } from "lucide-react";
 import type { Language } from "@fasolya/ui/i18n";
@@ -58,7 +59,7 @@ export function PlaceList({ t, lang, s }: { t: T; lang: Language; s: PlacesState
           </Link>
         ))}
       </div>
-      {s.loading && <p className={ui.note}>{t("loading")}</p>}
+      <Reveal show={s.loading}><p className={ui.note}>{t("loading")}</p></Reveal>
       {/* the next 30 load when the end of the list comes into view */}
       {s.hasMore && <MoreWhenSeen onSeen={s.more} />}
       </div>
