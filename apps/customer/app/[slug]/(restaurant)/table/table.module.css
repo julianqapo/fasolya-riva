@@ -55,6 +55,7 @@
 .me { align-self: flex-end; background: var(--accent-primary); color: var(--on-accent-primary); border-end-end-radius: 6px; }
 .compose { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border-hairline); flex: none; }
 .compose input { flex: 1; min-width: 0; height: 38px; border-radius: 19px; border: 0; background: var(--bg-canvas); padding: 0 14px; font-size: 15px; color: var(--text-primary); outline: 0; }
+.compose input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }   /* the app's focus ring (customer.css) */
 [data-layout="phone"] .compose { padding-bottom: max(env(safe-area-inset-bottom), 12px); }
 .wishgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 46dvh; overflow: auto; padding: 2px; }
 .wishpick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; text-align: center; cursor: pointer; border-radius: 12px;

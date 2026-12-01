@@ -52,6 +52,16 @@ opened a tool for staff.
   slid sideways, 2026-11-27.)
 - A place's logo colour is one of four theme tones picked by its id (no colour is saved per place).
 
+**Keyboard focus (2026-12-01, `customer.css`):** everything that can be pressed shows one 2px orange ring when reached by
+the keyboard, never on a tap, the same ring the shared buttons draw. A row inside a rounded card or a scrolling list draws
+it 2px inside itself (`ui.module.css`, `menu.module.css`), since the card clips what is outside its edge. Why: the app's
+own cards, tabs and chips showed the browser's thin 1px ring while the shared buttons showed this one.
+
+**A table without a number (2026-12-01):** a seat or a person may have no table number (joined by a shared link). Then
+the label drops it: "You're at Meeting Point" on Places, "Your table" as the table page's title and in its windows,
+"Total so far" over the bill, and only the state on a person's or a chat's row. Never "Table " with a blank, which Places
+showed before. Guard: `apps/customer/app/table-label.test.ts` refuses a table label filled with an empty number.
+
 **One spacing scale (owner, 2026-12-01: "give enough space for components to breathe"; `customer.css`):** `--space-item`
 (12px) between cards and rows of one group; `--space-group` (24px, 16px on a phone) between groups: under a page's title,
 tools or band before its content, above every section title (`ui.area`), between side-by-side groups (the menu's sections

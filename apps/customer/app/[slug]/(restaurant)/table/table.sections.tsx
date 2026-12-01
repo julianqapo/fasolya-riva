@@ -33,11 +33,14 @@ export function Tabs({ t, s }: { t: T; s: TableState }) {
   );
 }
 
+/** "Table 5", or "Your table" when the seat has no table number (joined by a shared link): never "Table " with a blank. */
+const tableName = (t: T, place: string | null | undefined) => (place ? t("table_n", { n: place }) : t("your_table"));
+
 /** The page's head, as designed: "Table 5", "At Riva · since 20:40", Back to Places. */
 export function head({ t, lang, s }: P) {
   const name = s.o.place?.name ?? "";
   return {
-    title: s.seat?.place ? t("table_n", { n: s.seat.place }) : t("your_table"),
+    title: tableName(t, s.seat?.place),
     subtitle: s.seat && name ? t("at_since", { name, time: clock(s.seat.since, lang) }) : "",
     back: { label: t("to_places"), onBack: () => s.back() },
   };
@@ -85,7 +88,7 @@ export function Waiting({ t, lang, s }: P) {
 /** Large screens: the head of the card beside the list, as designed (the bill's total, or your gift). */
 export function SideHead({ t, lang, s, of }: P & { of: "bill" | "gifts" }) {
   return of === "bill"
-    ? <div className={ui.head}><div className={ui.sub}>{t("total_head", { n: s.seat?.place ?? "" })}</div><b className={ui.amt}>{money(s.bill?.total ?? 0, money0(s), lang)}</b></div>
+    ? <div className={ui.head}><div className={ui.sub}>{s.seat?.place ? t("total_head", { n: s.seat.place }) : t("total_head_nt")}</div><b className={ui.amt}>{money(s.bill?.total ?? 0, money0(s), lang)}</b></div>
     : <div className={ui.head}><div className={ui.sub}>{t("at_place", { name: s.o.place?.name ?? "" })}</div><b>{t("your_gift")}</b></div>;
 }
 
@@ -211,7 +214,7 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
             <div key={p.idJoin} className={`${ui.row} ${styles.person} ${st === "declined" ? styles.off : ""} ${large && c && s.chat?.id === c.id ? ui.sel : ""}`}>
               <span className={styles.av}>{p.nickname.slice(0, 1)}</span>
               <div className={ui.grow}>{p.nickname}
-                <div className={`${ui.sub} ${styles.state}`}>{t("table_n", { n: p.table ?? "" })} · <i className={`${styles.dot} ${DOT[st]}`} />{t(`state.${st}`)}</div></div>
+                <div className={`${ui.sub} ${styles.state}`}>{p.table ? <>{t("table_n", { n: p.table })} · </> : null}<i className={`${styles.dot} ${DOT[st]}`} />{t(`state.${st}`)}</div></div>
               <span className={styles.btns}>
                 {st === "none" && <Button data-help="ask-chat" onClick={() => void s.ask(p)}>{t("ask_chat")}</Button>}
                 {st === "chat" && c && <Button variant="primary" data-help="open-chat" onClick={() => s.openChat(c)}>{t("open")}</Button>}
@@ -247,7 +250,7 @@ export function ChatPane({ t, lang, s }: P) {
     <>
       <div className={styles.chatHead}>
         <span className={styles.av}>{c.nickname.slice(0, 1)}</span>
-        <div className={ui.grow}><b>{c.nickname}</b><span className={ui.sub}>{t("table_n", { n: c.table ?? "" })} · {t("deleted_when_leave")}</span></div>
+        <div className={ui.grow}><b>{c.nickname}</b><span className={ui.sub}>{c.table ? <>{t("table_n", { n: c.table })} · </> : null}{t("deleted_when_leave")}</span></div>
         <Button data-help="block" onClick={() => void s.block(c)}>{t("block")}</Button>
       </div>
       <div className={styles.msgs} ref={box}>
@@ -270,18 +273,18 @@ export function TableWindows({ t, lang, s }: P) {
   const err = s.winError && <p className={ui.err} role="alert">{t(s.winError)}</p>;
   return (
     <>
-      <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={X} tone="danger" context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")}
+      <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={X} tone="danger" context={tableName(t, s.seat?.place)} closeLabel={t("close")}
         footer={<><Button touch data-help="stay" onClick={s.closeWin}>{t("stay")}</Button>
           <Button touch variant="danger" data-help="leave" loading={s.busy} onClick={() => void s.leave()}>{t("leave_table")}</Button></>}>
         <ol className={ui.steps}><li>{t("leave.1")}</li><li>{t("leave.2")}</li><li>{t("leave.3")}</li></ol>
         {err}
       </Modal>
-      <Modal open={s.win === "invite"} onClose={s.closeWin} title={t("invite")} icon={QrIcon} context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")}
+      <Modal open={s.win === "invite"} onClose={s.closeWin} title={t("invite")} icon={QrIcon} context={tableName(t, s.seat?.place)} closeLabel={t("close")}
         footer={<Button touch variant="primary" data-help="copy-invite" onClick={() => void s.copyInvite()}>{t("copy_link")}</Button>}>
         <div className={styles.qr}>{s.inviteLink && <QrCode text={s.inviteLink} label={t("invite_qr")} size={220} />}</div>
         <ol className={ui.steps}><li>{t("invite.1")}</li><li>{t("invite.2")}</li></ol>
       </Modal>
-      <Modal open={s.win === "wish"} onClose={s.closeWin} title={t("make_wish")} icon={Gift} context={t("table_n", { n: s.seat?.place ?? "" })} closeLabel={t("close")} wide
+      <Modal open={s.win === "wish"} onClose={s.closeWin} title={t("make_wish")} icon={Gift} context={tableName(t, s.seat?.place)} closeLabel={t("close")} wide
         footer={<><Button touch data-help="stay" onClick={s.closeWin}>{t("cancel")}</Button>
           <Button touch variant="primary" data-help="wish-ok" disabled={s.wishPick === null} loading={s.busy} onClick={() => void s.makeWish()}>{t("wish_for_it")}</Button></>}>
         <p className={ui.sub}>{t("wish_line")}</p>
@@ -299,7 +302,7 @@ export function TableWindows({ t, lang, s }: P) {
         {err}
       </Modal>
       <Modal open={!!gift} onClose={s.closeWin} title={t("gift_q", { dish: word(d?.name, lang), name: gift?.nickname ?? "" })} icon={Gift}
-        context={s.seat?.place ? t("table_n", { n: s.seat.place }) : t("gift_context")} closeLabel={t("close")}
+        context={s.seat?.place ? tableName(t, s.seat.place) : t("gift_context")} closeLabel={t("close")}
         footer={<><Button touch data-help="stay" onClick={s.closeWin}>{t("not_now")}</Button>
           <Button touch variant="primary" data-help="gift-it" loading={s.busy} onClick={() => gift && void s.gift(gift)}>{t("gift_it")}</Button></>}>
         <ol className={ui.steps}>

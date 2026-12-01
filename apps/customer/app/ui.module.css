@@ -15,6 +15,9 @@ button.row:hover, a.row:hover { background: var(--bg-canvas); }
 button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the chosen row stays tinted (button.row's background: none hid .sel) */
 .sel { background: var(--accent-primary-tint); }
 .grow { flex: 1; min-width: 0; }
+/* a row inside a rounded card or a scrolling list draws its keyboard ring 2px inside itself: the card clips what is
+   outside its edge, and a ring drawn outside would be cut (STRICT SCREEN RULES 14; the ring itself: customer.css) */
+.inset :focus-visible, .lines :focus-visible, .row:focus-visible { outline-offset: -2px; }
 /* a list scrolls inside itself and gives up height first; a stack passes that down to the list inside it (the page body
    is a column: customer-shell.module.css) */
 .list { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }

@@ -145,5 +145,6 @@
   "order_empty": "طلبك فارغ",
   "loading": "جارٍ التحميل…",
   "load_failed": "لم يتم تحميل هذه الصفحة",
-  "try_again": "حاول مجدداً"
+  "try_again": "حاول مجدداً",
+  "seat.title_nt": "أنت في {name}"
 }

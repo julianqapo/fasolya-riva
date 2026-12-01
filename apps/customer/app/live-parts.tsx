@@ -44,7 +44,7 @@ export function SeatCard({ t, seat, rtl }: { t: T; seat: Seat; rtl: boolean }) {
   return (
     <Link href={`/${seat.slug}/table`} className={`${styles.live} ${styles.seat}`} data-help="seat">
       <Logo id={seat.idBusiness} name={seat.name} />
-      <div className={ui.grow}><b>{t("seat.title", { name: seat.name, table: seat.place ?? "" })}</b><div className={ui.sub}>{t("seat.line")}</div></div>
+      <div className={ui.grow}><b>{seat.place ? t("seat.title", { name: seat.name, table: seat.place }) : t("seat.title_nt", { name: seat.name })}</b><div className={ui.sub}>{t("seat.line")}</div></div>
       <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>
     </Link>
   );

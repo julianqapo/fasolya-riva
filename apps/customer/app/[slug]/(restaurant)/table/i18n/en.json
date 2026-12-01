@@ -158,5 +158,6 @@
   "waiting_approval": "waiting for approval",
   "not_accepted": "not accepted",
   "not_answered": "not answered in time",
-  "refused_line": "Ask the staff, or order again."
+  "refused_line": "Ask the staff, or order again.",
+  "total_head_nt": "Total so far"
 }

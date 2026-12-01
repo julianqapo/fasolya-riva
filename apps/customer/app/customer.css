@@ -14,3 +14,8 @@ html[data-theme="dark"] { --window-footer: var(--bg-surface); }
    card sat 10px under the chips on Places while other gaps ran from 2 to 26px, so parts read as crowded and unplanned. */
 :root { --space-item: 12px; --space-group: 24px; }
 [data-layout="phone"] { --space-group: 16px; }
+/* keyboard focus: one 2px orange ring on everything that can be pressed, the same as the shared buttons draw (owner,
+   2026-12-01). Shown only for keyboard focus, never on a tap. :where() keeps it at zero weight, so a part with its own
+   focus look (the search field's lifted box) keeps it. Before, the app's own cards, tabs and chips showed the browser's
+   thin 1px ring while the shared buttons showed this one. */
+:where(a, button, [role="radio"], [role="tab"], select, textarea, input):focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

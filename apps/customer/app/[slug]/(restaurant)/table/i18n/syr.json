@@ -158,5 +158,6 @@
   "waiting_approval": "ܡܣܟܐ ܠܩܘܒܠܐ",
   "not_accepted": "ܠܐ ܐܬܩܒܠ",
   "not_answered": "ܠܐ ܐܬܦܢܝ ܒܙܒܢܗ",
-  "refused_line": "ܫܐܠ ܠܡܫܡܫܢ̈ܐ، ܐܘ ܬܠܘܒ ܬܘܒ."
+  "refused_line": "ܫܐܠ ܠܡܫܡܫܢ̈ܐ، ܐܘ ܬܠܘܒ ܬܘܒ.",
+  "total_head_nt": "ܟܠܗ ܥܕܡܐ ܠܗܫܐ"
 }

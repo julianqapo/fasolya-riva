@@ -145,5 +145,6 @@
   "order_empty": "Your order is empty",
   "loading": "Loading…",
   "load_failed": "This page did not load",
-  "try_again": "Try again"
+  "try_again": "Try again",
+  "seat.title_nt": "You're at {name}"
 }
