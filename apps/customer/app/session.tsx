@@ -21,7 +21,7 @@ type Value = {
 const SessionContext = createContext<Value | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const { auth, account } = useCustomerServices();
+  const { auth, account, push } = useCustomerServices();
   const [session, setSession] = useState<CustomerSession | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -39,7 +39,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [account, path]);
   const setProfile = useCallback((p: Profile) => setSession((s) => (s ? { ...s, profile: p } : s)), []);
-  const value = useMemo<Value>(() => ({ session, photoUrl, ready, signOut: () => auth.signOut(), setProfile }), [session, photoUrl, ready, auth, setProfile]);
+  // signing out: the cloud forgets this device first, so the next person on this phone never gets the last one's notifications
+  const value = useMemo<Value>(() => ({ session, photoUrl, ready, signOut: async () => { await push.forget(); await auth.signOut(); }, setProfile }),
+    [session, photoUrl, ready, auth, push, setProfile]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

@@ -1,11 +1,11 @@
 // apps/customer/app/account/account.sections.tsx — Account's parts, as the Fresh layout draws them: the profile card
-// (picture, name, email), Choices (theme, language, install) in the first column, For orders (phones, addresses, debts to confirm, blocked
+// (picture, name, email), Choices (theme, language, notifications on this device, install) in the first column, For orders (phones, addresses, debts to confirm, blocked
 // people and chat on or off) and Your data (delete my account, log out) in the second (side by side where the page is
 // wide, one under the other elsewhere), and the window each row opens (the shared Modal). Props in, callbacks
 // out; no data access.
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useRef } from "react";
-import { ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera, LogOut } from "lucide-react";
+import { BellRing, ChevronRight, ChevronLeft, Download, Globe, MapPin, MessageCircle, Phone, Sun, Trash2, UserRound, Wallet, Camera, LogOut } from "lucide-react";
 import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -57,7 +57,17 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
                 options={[{ id: "light", label: t("light") }, { id: "dark", label: t("dark") }, { id: "auto", label: t("auto") }]} />
             </div>
             <button type="button" className={ui.row} data-help="language" onClick={() => s.open("language")}><RowBody icon={Globe} label={t("language")} value={LANGUAGES[lang].name} rtl={rtl} /></button>
-            <button type="button" className={ui.row} data-help="install" onClick={() => s.open("install")}><RowBody icon={Download} label={t("install")} rtl={rtl} /></button>
+            {/* notifications on this device: an order ready or cancelled, a debt to confirm (CLAUDE.md section 8); on an iPhone or
+                iPad in the browser the switch opens the install guide first (push works only in the app from the home screen) */}
+            <div className={ui.row}><Icon icon={BellRing} size={18} />
+              <div className={ui.grow}>{t("push.label")}<div className={ui.sub}>{t(s.push.state === "off" || s.push.state === "loading" ? "push.customer_line" : `push.hint.${s.push.state}`)}</div>
+                <Reveal show={!!s.push.problem}><div className={ui.err} role="alert">{s.push.problem ? t(`error.${s.push.problem}`) : ""}</div></Reveal></div>
+              <Switch data-help="push" on={s.push.state === "on"} label={t("push.label")} hideLabel touch
+                disabled={s.push.busy || s.push.state === "unsupported" || s.push.state === "blocked" || s.push.state === "loading"}
+                onChange={(on) => (s.push.state === "needs_install" ? s.install?.open(null) : s.push.onToggle(on))} />
+            </div>
+            {/* hidden once the app is installed (CLAUDE.md section 6, Install guide) */}
+            <Reveal show={!!s.install?.available}><button type="button" className={ui.row} data-help="install" onClick={(e) => s.install?.open(e.currentTarget.getBoundingClientRect())}><RowBody icon={Download} label={t("install")} rtl={rtl} /></button></Reveal>
           </div>
         </section>
         <section className={`${styles.group} ${styles.orders}`}>
@@ -128,14 +138,6 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
             </button>
           ))}
         </div>
-      </Modal>
-
-      <Modal open={s.win === "install"} onClose={s.close} title={t("install")} icon={Download} context={t("title")} closeLabel={close}>
-        <ol className={ui.steps}>
-          <li>{t("install.iphone")}</li>
-          <li>{t("install.android")}</li>
-          <li>{t("install.computer")}</li>
-        </ol>
       </Modal>
 
       <Modal open={s.win === "phones"} onClose={s.close} title={t("phones")} icon={Phone} context={t("title")} closeLabel={close}

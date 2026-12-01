@@ -3,6 +3,7 @@
 // keeps for these calls: a code is 6 digits, a nickname at most 30 characters, a name is required.
 import type { CustomerServices, CustomerSession, Dish, Place, Profile, Seat } from "../customer.ts";
 import { DbError } from "../errors.ts";
+import { mockPush } from "./push.ts";
 
 const PLACES: Place[] = [
   { id: 1, slug: "riva", name: "Riva", type: "restaurant", takesOrders: true, pinned: true, distanceKm: null, city: { en: "Erbil", ar: "أربيل", syr: "ܐܪܒܝܠ", ku: "هەولێر" } },
@@ -65,6 +66,7 @@ export function mockCustomerServices(): CustomerServices & { sentTo: string[]; s
       async photoUrl() { return null; },
       async deleteAccount() { session = null; tell(); },
     },
+    push: mockPush(),
     table: {
       async join(idBusiness) { state.seat = { idBusiness, slug: "riva", name: "Riva", type: "restaurant", place: "5", since: new Date(0).toISOString() }; },
       async bill() { return null; }, async askForBill() { if (!state.seat) throw new DbError("NOT_SEATED"); }, async leave() { state.seat = null; },

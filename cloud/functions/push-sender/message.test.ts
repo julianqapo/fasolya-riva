@@ -2,6 +2,7 @@
 // page, and the push service's answers are read right (a gone device is forgotten, a busy service is tried again).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { messageFor, outcome, sameKey, type Event } from "./message.ts";
 
 test("every event has its text in every language, with nothing left unfilled", () => {
@@ -25,6 +26,17 @@ test("each says what happened, with its numbers", () => {
     "Confirm or deny a debt of 1.50 CAD on bill #7.");
   assert.equal(messageFor("paid_time_ends", "owner", { business: "Riva", days: 1 }, "en").title, "Your paid time ends tomorrow");
   assert.equal(messageFor("debt_denied", "staff", { bill: 9 }, "ar").url, "/customers/");
+});
+
+// a customer's notification must open a page the customer app really has: "/account/debts/" did not exist, so tapping
+// "Confirm this debt" opened "page not found"
+test("every customer notification opens a real customer app page", () => {
+  const data = { business: "Riva", bill: 7, order_type: "takeaway" as const, reason: "x", amount: 150, currency: "CAD", decimals: 2 };
+  for (const e of ["order_done", "order_cancelled", "debt_question"] as const) {
+    const path = messageFor(e, "customer", data, "en").url.split("?")[0].replace(/\/$/, "");
+    assert.ok(existsSync(new URL(`../../../apps/customer/app${path}/page.tsx`, import.meta.url)), `${e} opens ${path}, which the customer app does not have`);
+  }
+  assert.equal(messageFor("debt_question", "customer", data, "en").url, "/account?window=debts");
 });
 
 test("the push service's answers: gone is forgotten, busy is tried again", () => {

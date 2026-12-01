@@ -1,0 +1,35 @@
+"use client";
+// apps/customer/app/customer-push.ts — "Notifications on this device" for the customer app (CLAUDE.md section 8): the
+// switch's state, turning it on or off, and keeping the device with whoever is signed in: while push is on, each sign-in
+// (and each language change) saves the device again for that customer, in their language. Signing out forgets it
+// (session.tsx). Data only through useCustomerServices(). No JSX.
+import { useCallback, useEffect, useState } from "react";
+import { useCustomerServices } from "@fasolya/services/customer-services";
+import { errorCode } from "@fasolya/services/errors";
+import type { PushSwitchProps } from "@fasolya/ui/components/PushSwitch";
+import { useLanguage } from "@fasolya/ui/language";
+import { useSession } from "./session.tsx";
+
+/** The codes the switch has its own words for (shared error.<code>); anything else is UNKNOWN. */
+const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "NO_PERMISSION"];   // the shared words the switch has (shared/ui/i18n)
+
+export function useCustomerPush(): PushSwitchProps {
+  const { push } = useCustomerServices();
+  const { session } = useSession();
+  const { language } = useLanguage();
+  const [state, setState] = useState<PushSwitchProps["state"]>("loading");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const look = useCallback(() => push.state().then(setState, () => setState("unsupported")), [push]);
+  useEffect(() => { void look(); }, [look]);
+  // the device follows whoever is signed in, in their language (a family phone changes hands)
+  const who = session?.profile?.id ?? null;
+  useEffect(() => { if (who && state === "on") void push.refresh(language).catch(() => undefined); }, [who, state, language, push]);
+  const onToggle = useCallback(async (on: boolean) => {
+    setBusy(true); setProblem(null);
+    try { await (on ? push.turnOn(language) : push.turnOff()); }
+    catch (e) { const c = errorCode(e); setProblem(KNOWN.includes(c) ? c : "UNKNOWN"); }
+    finally { await look(); setBusy(false); }
+  }, [push, language, look]);
+  return { state, busy, problem, onToggle: (on) => void onToggle(on) };
+}

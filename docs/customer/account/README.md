@@ -15,7 +15,15 @@ Why: two columns of rows stretched across a 1920 screen left 900px between a lab
 heights and looked unplanned; a third card under one column left a hole beside it.
 - **Profile:** photo (Lana's illustration by default for everyone, the customer's own photo, or none: initials;
   CUSTOMER PHOTO RULE, `set_my_photo`), name, nickname (others at a table see it).
-- **Choices:** theme (Light, Dark, Automatic, saved on the account), language, install the app.
+- **Choices:** theme (Light, Dark, Automatic, saved on the account), language, Notifications on this device, install the
+  app. Notifications (CLAUDE.md section 8; `customer-push.ts`, the shared push service, `save_push_subscription` for
+  'customer'): an order ready or cancelled and a debt to confirm reach this phone even with the screen off; its line says
+  what it does now (off, on, blocked in the browser, install first on iPhone and iPad, where the switch opens the install
+  guide, or not available). While on, each sign-in saves the device for whoever signed in, in their language; Log out
+  forgets it first. Why: a family phone must never show the last person's orders. Install the app opens the shared
+  install window (one tap where the browser can, this browser's steps elsewhere) and is hidden once the app is installed.
+  A "Confirm this debt" notification opens `/account?window=debts`: Account with the Debts window open (there is no
+  debts page).
 - **For orders:** phones, delivery addresses (city search), debts to confirm or deny (DEBT CONFIRMATION RULE), Chats
   (Open to chat on or off, `set_enable_chat`, CUSTOMER CHAT RULE point 0: off, nobody at a restaurant sees you or can
   ask you, and requests waiting for you are declined; then the people you blocked, with unblock). Why the switch: a

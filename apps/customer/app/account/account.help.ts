@@ -14,7 +14,7 @@ export const accountHelp: PageHelp = {
   notes: [],
   buttons: [
     b("profile", "your_profile"), b("choose-photo", "choose_photo"), b("remove-photo", "remove_photo"), b("edit-name", "name_title"),
-    b("save-profile", "save"), b("theme", "theme"), b("language", "language"), b("pick-language", "language"), b("install", "install"),
+    b("save-profile", "save"), b("theme", "theme"), b("language", "language"), b("pick-language", "language"), b("push", "push.label"), b("install", "install"),
     b("phones", "phones"), b("add-phone", "add_phone"), b("remove-phone", "remove"), b("addresses", "addresses"), b("pick-city", "city"),
     b("add-address", "add_address"), b("remove-address", "remove"), b("debts", "debts"), b("confirm-debt", "confirm", 1, true),
     b("deny-debt", "deny"), b("blocks", "chats"), b("chat-switch", "chat_on"), b("unblock", "unblock"), b("keep-account", "keep_account"),

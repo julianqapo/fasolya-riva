@@ -9,6 +9,7 @@ import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { newRequestKey } from "../request-key.ts";
+import { supabasePush } from "./push.ts";
 
 /** Runs one customer write through the cloud API, as the signed-in customer. */
 export type Api = <R = Record<string, unknown>>(fn: string, args?: Record<string, unknown>) => Promise<R>;
@@ -39,7 +40,8 @@ export function profileFrom(row: Record<string, unknown> | null): Profile | null
     photoChoice: photo, photoPath: (row.photo_path as string | null) ?? null, enableChat: row.enable_chat !== false };
 }
 
-export function supabaseCustomerServices(url: string, publishableKey: string): CustomerServices {
+/** `pushKey`: the VAPID public key the cloud's push sender signs with (public), or none: then push shows as unsupported. */
+export function supabaseCustomerServices(url: string, publishableKey: string, pushKey?: string): CustomerServices {
   const client = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
   const api = customerApi(client, `${url}/functions/v1`, publishableKey);
   const listeners = new Set<(s: CustomerSession | null) => void>();
@@ -238,7 +240,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string): C
     },
   };
 
-  return { auth, profile, places, place, orders, account, table };
+  return { auth, profile, places, place, orders, account, table, push: supabasePush(client, "customer", pushKey) };
 }
 
 const words = (v: unknown) => (v ?? null) as Line["product"];

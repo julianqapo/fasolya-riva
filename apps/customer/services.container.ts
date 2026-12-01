@@ -9,5 +9,5 @@ export function createServices(): CustomerServices {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error("No database set: copy apps/customer/.env.example to apps/customer/.env.local and fill in the development project");
-  return supabaseCustomerServices(url, key);
+  return supabaseCustomerServices(url, key, process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);   // the push key is public; none = no push
 }

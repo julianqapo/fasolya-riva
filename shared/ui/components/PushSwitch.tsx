@@ -31,7 +31,8 @@ export function PushSwitch({ state, busy, problem, onToggle }: PushSwitchProps) 
         <Switch className={styles.fill} on={state === "on"} label={t("push.label")} touch={touch} disabled={off || busy}
           onChange={(on) => (state === "needs_install" ? install?.open(null) : onToggle(on))} />
       </div>
-      <p className={styles.hint}>{t(`push.hint.${state === "loading" ? "off" : state}`)}</p>
+      {/* off: what turning it on brings; a customer hears about their own order, staff about new orders */}
+      <p className={styles.hint}>{t(state === "off" || state === "loading" ? (install?.audience === "customer" ? "push.customer_line" : "push.hint.off") : `push.hint.${state}`)}</p>
       <Reveal show={!!problem} gap={6}><p className={styles.problem} role="alert">{problem ? t(`error.${problem}`) : ""}</p></Reveal>
     </div>
   );

@@ -24,6 +24,7 @@ export type InstallValue = {
   kind: InstallCase;
   appName: string;                    // "Fasolya Restaurant"
   note?: string;                      // a line before the steps (staff, hybrid business on its cloud address)
+  audience: "staff" | "customer";     // whose words the install window and the push switch use (new orders, or your order)
   open: (from: DOMRect | null) => void;
   close: () => void;
   isOpen: boolean;
@@ -34,7 +35,7 @@ export type InstallValue = {
 };
 const InstallContext = createContext<InstallValue | null>(null);
 
-export function InstallProvider({ appName, note, children }: { appName: string; note?: string; children: ReactNode }) {
+export function InstallProvider({ appName, note, audience = "staff", children }: { appName: string; note?: string; audience?: "staff" | "customer"; children: ReactNode }) {
   const flags = useSyncExternalStore(store.subscribe, store.snapshot, store.server);
   const [standalone, setStandalone] = useState(true);   // assumed installed until the browser says otherwise: nothing flashes
   const [snooze, setSnooze] = useState(true);
@@ -59,9 +60,9 @@ export function InstallProvider({ appName, note, children }: { appName: string; 
     try { localStorage.setItem(BANNER_KEY, String(Date.now())); } catch { /* private browsing: hidden for this visit only */ }
     setSnooze(true);
   }, []);
-  const value = useMemo<InstallValue>(() => ({ available, kind, appName, note, isOpen, from,
+  const value = useMemo<InstallValue>(() => ({ available, kind, appName, note, audience, isOpen, from,
     open: (f) => { setFrom(f); setOpen(true); }, close: () => setOpen(false), install,
-    bannerShown: available && !snooze && !isOpen, notNow }), [available, kind, appName, note, isOpen, from, install, snooze, notNow]);
+    bannerShown: available && !snooze && !isOpen, notNow }), [available, kind, appName, note, audience, isOpen, from, install, snooze, notNow]);
   return createElement(InstallContext.Provider, { value }, children);
 }
 

@@ -2,7 +2,8 @@
 // they follow them to any device. Their picture (Fasolya's illustration, their own photo made small WebP first, or none:
 // CUSTOMER PHOTO RULE), name and nickname (update_my_profile), theme (light, dark, automatic) and language, the phones
 // and addresses a delivery uses (the city from the city list: CITY LIST RULE), the debts a place asks them to confirm
-// (DEBT CONFIRMATION RULE), chat on or off (CUSTOMER CHAT RULE point 0) and the people they blocked, deleting the account (CUSTOMER ACCOUNT DELETION RULE), Log out.
+// (DEBT CONFIRMATION RULE; a "confirm this debt" notification opens /account?window=debts), notifications on this device
+// (customer-push.ts), installing the app (the shared install window), chat on or off (CUSTOMER CHAT RULE point 0) and the people they blocked, deleting the account (CUSTOMER ACCOUNT DELETION RULE), Log out.
 // Each change is saved at once. Data only through useCustomerServices().
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,13 +16,15 @@ import { toWebp } from "@fasolya/ui/to-webp";
 import { useAppearance } from "@fasolya/ui/appearance";
 import { useLanguage } from "@fasolya/ui/language";
 import type { Language } from "@fasolya/ui/i18n";
+import { useInstall } from "@fasolya/ui/install-state";
 import { useSession } from "../session.tsx";
+import { useCustomerPush } from "../customer-push.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "PHOTO_NOT_UPLOADED", "UPLOAD_FAILED",
   "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "DEBT_ALREADY_ANSWERED", "ORDER_ACTIVE", "NAME_REQUIRED", "NICKNAME_LONG", "PHONE_REQUIRED", "ADDRESS_REQUIRED"];
 export const accountErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-export type Window = null | "profile" | "name" | "language" | "install" | "phones" | "addresses" | "debts" | "blocks" | "delete";
+export type Window = null | "profile" | "name" | "language" | "phones" | "addresses" | "debts" | "blocks" | "delete";
 
 export function useAccount(t: (k: string, v?: Record<string, string | number>) => string) {
   const { account, profile: profiles } = useCustomerServices();
@@ -47,6 +50,10 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   const sending = useRef(false);
   const appearance = useAppearance();
   const { language, setLanguage } = useLanguage();
+  const push = useCustomerPush();
+  const install = useInstall();
+  // a notification's link opens its window: "Confirm this debt" → /account?window=debts (push-sender/message.ts)
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("window") === "debts") setWin("debts"); }, []);
 
   const loadLists = useCallback(async () => {
     try {
@@ -74,7 +81,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   return {
     me, win, theme: appearance.choice, setTheme: (c: string) => appearance.choose(c), themes: appearance.list.themes, language,
     setLanguage: (l: Language) => { setLanguage(l); setWin(null); }, open: (w: Window) => { setError(null); setWin(w); }, close: () => setWin(null), busy, error,
-    contacts, addresses, debts, pendingDebts: debts.filter((d) => d.status === "pending"), blocks,
+    push, install, contacts, addresses, debts, pendingDebts: debts.filter((d) => d.status === "pending"), blocks,
     name, setName, nickname, setNickname, phone, setPhone, cityText, setCityText, cities, city, setCity, street, setStreet, unit, setUnit,
 
     saveProfile: () => run(async () => {

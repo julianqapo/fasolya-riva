@@ -56,7 +56,8 @@ export function messageFor(event: Event, audience: Audience, d: Data, l: Languag
       ? { title: business, body: (d.order_type === "delivery" ? W.ready_delivery : W.ready)[l], url: "/orders/" }
       : { title: W.ready_staff[l], body: fill(W.ready_staff_body[l], v), url: "/online-orders/" };
     case "order_cancelled": return { title: business, body: fill(W.cancelled[l], v), url: "/orders/" };
-    case "debt_question": return { title: business, body: fill(W.debt[l], v), url: "/account/debts/" };
+    // the customer app has no debts page: Account opens with its Debts window (account.logic.ts reads ?window=debts)
+    case "debt_question": return { title: business, body: fill(W.debt[l], v), url: "/account?window=debts" };
     case "debt_denied": return { title: W.denied[l], body: fill(W.denied_body[l], v), url: "/customers/" };
     case "paid_time_ends": return { title: d.days === 1 ? W.ends_one[l] : fill(W.ends[l], v), body: fill(W.ends_body[l], v), url: "/settings/" };
   }

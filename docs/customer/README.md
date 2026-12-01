@@ -101,3 +101,9 @@ who tapped a tab was thrown onto the login with no word of why. Their words are 
 (an order on its way and "You're at … · Table N", on Places, a place's page and Orders), with `now.logic.ts` (the seat and
 the orders on their way) and `alerts.logic.ts` (the bell). Why shared: the same card in three places must look and act
 the same; drawn three times, one would drift.
+
+**Push notifications (CLAUDE.md section 8):** `public/sw.js`, started by `providers.tsx`, shows the cloud push sender's
+notifications (an order ready or cancelled, a debt to confirm) and opens their page on a tap; `customer-push.ts` is the
+switch in Account; `session.tsx` makes the cloud forget the device on Log out. The install state (`InstallProvider`,
+audience customer) and its one install window sit in `providers.tsx`. shortcut: the worker keeps no offline copy yet
+(the "no connection" screen comes with that piece).

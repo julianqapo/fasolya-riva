@@ -140,6 +140,7 @@
   "help.install.step.2": "Tap Install, or follow the steps shown for this browser.",
   "push.label": "Notifications on this device",
   "push.hint.off": "New online orders ring here, even with the screen off.",
+  "push.customer_line": "Know when your order is ready, even with the screen off.",
   "push.hint.on": "On. Whoever signs in on this device gets their own.",
   "push.hint.blocked": "Blocked in this browser. Allow notifications for this site in its settings.",
   "push.hint.needs_install": "On iPhone and iPad, install the app first, then open it from its icon.",

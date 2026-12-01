@@ -56,7 +56,8 @@ list (sql/RULES.md: SLUG RULE: login, account, orders), so no business link can 
 - `page.tsx` (go.fasolya.com) — login and install; signed in: search, favourites, near me
 - `login/` — sign in
 - `orders/` — my orders: status, "ready", cancel; `orders/history/` — every place visited and what was had there (History tab)
-- `account/` — profile: name, phones, addresses, theme, delete account; `account/debts/` — confirm or deny a debt
+- `account/` — profile: name, phones, addresses, theme, notifications on this device, install, delete account; the debts to
+  confirm or deny in a window (`/account?window=debts`, where a debt notification opens)
 - `[slug]/(restaurant)/menu/` — the restaurant's page and menu, open before signing in
 - `[slug]/(restaurant)/cart/` — cart and checkout: at the table, takeaway or delivery
 - `[slug]/(restaurant)/my-bill/` — my bill at the table, after scanning its QR code

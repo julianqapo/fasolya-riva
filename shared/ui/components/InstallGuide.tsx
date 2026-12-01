@@ -63,7 +63,7 @@ export function InstallWindow() {
         {k === "ios-other" && <p className={styles.line}>{t("install.ios_other.old")}</p>}
         {(k === "prompt" || k.startsWith("ios")) && (
           <p className={`${styles.line} ${k.startsWith("ios") ? styles.hl : ""}`}><Icon icon={BellRing} size={17} />
-            {t(k === "prompt" ? "install.alerts" : "install.ios.after")}</p>
+            {t(k === "prompt" ? (s.audience === "customer" ? "push.customer_line" : "install.alerts") : "install.ios.after")}</p>
         )}
       </div>
     </Modal>

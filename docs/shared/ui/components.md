@@ -17,7 +17,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   the device, drawn before the first frame by `boot.ts` (`data-reduce-motion` on `<html>`), so base.css shortens every
   CSS animation and Framer Motion keeps only its fades. `useReduceMotion()` is true when the switch or the device's
   setting is on. Why: low-end tablets stay smooth, and people who get dizzy from movement can turn it off.
-- `install-state.tsx` — `InstallProvider` (the app's name, and an optional line before the steps) and `useInstall()`:
+- `install-state.tsx` — `InstallProvider` (the app's name, an optional line before the steps, and `audience`: "staff" or
+  "customer", whose words the install window and the push switch use: new orders, or your own order) and `useInstall()`:
   whether this device can still install the app (not opened as the installed app, `isStandalone`), which case this
   browser is (`install.ts`: the browser's own install event first, then its name; an iPad that says Mac is an iPad), the
   one install window both the menu row and the banner open, and the banner's "Not now" (30 days, `localStorage`). The
@@ -37,7 +38,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   the address (docs/staff/business-types/restaurant.md).
 - `PushSwitch` — "Notifications on this device" in the user card's window, drawn like Reduce animations, with one line
   saying what it does now (on; off; blocked in the browser; install first on iPhone and iPad, where tapping opens the
-  install guide; not available). The app's own hook gives its state (`apps/staff/app/staff-push.ts`).
+  install guide; not available). The app's own hook gives its state (`apps/staff/app/staff-push.ts`). Its "off" line is the
+  customer's own ("Know when your order is ready") under an `audience: "customer"` install state. The customer app draws
+  the same states as a row of its Account list (`apps/customer/app/customer-push.ts`). Why: in the customer app it sits
+  among Account's rows, as designed, not in a staff user card.
 - `AppStatus` — `OfflineScreen`: a card over the whole screen while the device has no network (the page stays under
   it, so nothing typed is lost; it leaves by itself; Try again counts any answer from the address as back online); `NewVersionNotice`: a slim line under
   the top bar when `/version.json` names another version than the running build's (`NEXT_PUBLIC_APP_VERSION`), checked

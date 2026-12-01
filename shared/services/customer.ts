@@ -3,6 +3,7 @@
 // write goes through the customer cloud API (cloud/functions/customer-api, WHO LOGS A FAILED ACTION). The page logic
 // knows only this file; apps/customer/services.container.ts picks the Supabase or pretend implementation.
 // Customers sign up and log in with their email and a 6-digit code, never a password (EMAIL CODE LOGIN RULE).
+import type { PushService } from "./push.ts";
 
 /** The customer's own account (get_my_profile): their name and email are readable only by them (CUSTOMER NAME READ RULE). */
 export type Profile = {
@@ -181,4 +182,6 @@ export interface TableService {
 }
 
 export type CustomerServices = { auth: CustomerAuth; profile: ProfileService; places: PlacesService; place: PlacePageService;
-  orders: OrdersService; account: AccountService; table: TableService };
+  orders: OrdersService; account: AccountService; table: TableService;
+  /** Notifications on this device for the signed-in customer (shared/services/push.ts; CLAUDE.md section 8). */
+  push: PushService };
