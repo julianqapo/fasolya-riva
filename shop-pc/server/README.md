@@ -75,6 +75,14 @@ if an allow-listed function is missing.
    raster bytes (printers.ts: a network printer's address, port 9100 unless named, or a Linux USB device), then marks the
    lines. The Printers page asks this PC which printers it reaches (/printers/v1/found, a staff login only): its own
    networks scanned on port 9100, the ones in FASOLYA_PRINTERS, and /dev/usb/lp0-9 on Linux.
+**Cloud mode with a shop PC** (proxy.ts; lifecycle.ts: cloudMode): approved for a business that works on the cloud, the PC
+   serves at once. The staff app on its address sends its database reads and calls, the owner's email login, photos and
+   the staff login to the PC, which passes them on to the cloud as they came (the cloud's publishable key in place of the
+   app's "shop-pc"; another business's staff login is a wrong login here). The cloud checks every login and right itself.
+   The PC checks the cloud's staff logins with the cloud's public keys (jwt.ts: createCloudVerifier) for its live updates
+   and pages; one cloud subscription per table (bills, order lines, app orders) feeds every tablet; the print worker reads
+   list_print_jobs_cloud and marks with mark_lines_printed_cloud. When the owner switches to the shop PC, this stops and the
+   copy starts.
 7. **Started again** (TRYING HYBRID AGAIN, a PC switched off or whose business moved back to the cloud): the setup page's
    "Start again on this PC" takes the owner's own username and password (checked by the cloud; OWNER_ONLY otherwise),
    warns first when changes never reached the cloud (UNSENT_CHANGES until "Start anyway"), then drops and rebuilds this
@@ -177,8 +185,7 @@ new password from the cloud reaches the owner's row once and nobody else's. Thes
 2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows and macOS later.)
 3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the daily comparison, the move
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)
-4. Cloud mode, where the server passes everything on to the cloud (a PC paired with a cloud-mode business waits for the
-   owner's switch until then).
+4. (Cloud mode with a shop PC is built, 2026-12-01: proxy.ts, below.)
 5. HTTPS for `<slug>.local.fasolya.com`.
 6. Emergency mode with the announced name (CLAUDE.md section 2, Local address and HTTPS).
 7. The installer.

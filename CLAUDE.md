@@ -495,6 +495,12 @@ owner row, and her sign-up fails.
 | Sync worker and SYNC BARRIER | yes | no |
 | Erase deleted customers' delivery data (sql/RULES.md: CUSTOMER ACCOUNT DELETION RULE) | yes | no (the cloud erases its own) |
 
+- **Cloud mode with a shop PC (built 2026-12-01, shop-pc/server/src/proxy.ts, lifecycle.ts):** a PC approved for a business
+  that works on the cloud serves at once: every database read and call, the owner's email login, photos and the staff login
+  (only for its own business) are passed on to the cloud as they came, with the cloud's publishable key; it checks the
+  cloud's own staff logins with the cloud's public keys for its live updates and pages; it prints from the cloud
+  (list_print_jobs_cloud); and one cloud subscription per table feeds every tablet. No internet: the tablets show "no
+  connection" (CLOUD_UNREACHABLE) and may continue at `<type>.fasolya.com` without printing.
 - **Which printers (owner's decision, 2026-11-25):** receipt printers that speak ESC/POS, connected
   either way: network printers (cable or Wi-Fi to the router, so the kitchen and the bar can be far
   from the PC) first, then USB printers plugged into the shop PC (e.g. the cashier's). No Bluetooth:

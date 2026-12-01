@@ -34,8 +34,11 @@ export function readChange(payload: string): Change | null {
   } catch { return null; }
 }
 
-export function createLive(opts: { key: string; now?: () => number }) {
+/** verify: also accepts the cloud's own staff logins (cloud mode with a shop PC: jwt.ts, createCloudVerifier). */
+export function createLive(opts: { key: string; now?: () => number; verify?: (token: string, now: number) => Claims | null }) {
   const now = opts.now ?? (() => Math.floor(Date.now() / 1000));
+  /** A login this PC signed, or (cloud mode) one the cloud signed. */
+  const check = (token: string) => verifyJwt(token, opts.key, now()) ?? opts.verify?.(token, now()) ?? null;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   const clients = new Set<Client>();
   let nextId = 1;
@@ -47,7 +50,7 @@ export function createLive(opts: { key: string; now?: () => number }) {
   function join(c: Client, joinRef: string | null, ref: string | null, topic: string, payload: Record<string, unknown>) {
     // a login sent with the join must be one this PC signed; none at all is allowed, for a few seconds (Channel)
     const given = typeof payload.access_token === "string";
-    const claims = given ? verifyJwt(payload.access_token as string, opts.key, now()) : null;
+    const claims = given ? check(payload.access_token as string) : null;
     if (given && !claims) { reply(c, joinRef, ref, topic, "error", { reason: "LOGIN_AGAIN" }); return; }
     if (!c.channels.has(topic) && c.channels.size >= MAX_CHANNELS) { reply(c, joinRef, ref, topic, "error", { reason: "TOO_MANY_CHANNELS" }); return; }
     const config = (payload.config ?? {}) as { postgres_changes?: unknown };
@@ -82,7 +85,7 @@ export function createLive(opts: { key: string; now?: () => number }) {
       // the first login opens the channel; a renewed one keeps it only for the same business and person; anything
       // else closes it
       const ch = c.channels.get(topic);
-      const claims = typeof payload.access_token === "string" ? verifyJwt(payload.access_token, opts.key, now()) : null;
+      const claims = typeof payload.access_token === "string" ? check(payload.access_token) : null;
       if (!ch) return;
       if (claims && (!ch.claims || (claims.id_business === ch.claims.id_business && claims.id_staff === ch.claims.id_staff))) ch.claims = claims;
       else { c.channels.delete(topic); send(c, [ch.joinRef, null, topic, "phx_close", {}]); }

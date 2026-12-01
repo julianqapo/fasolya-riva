@@ -15,6 +15,7 @@ import { readCatalog } from "./schema.ts";
 import { createHandler, type Identity } from "./server.ts";
 import { ALLOWED_FUNCTIONS } from "./allowlist.ts";
 import { createLive, listen } from "./live.ts";
+import { createCloudVerifier } from "./jwt.ts";
 import { createCloud } from "./cloud.ts";
 import { createOrders, keepOrdersLive } from "./orders.ts";
 import { createPairing } from "./pairing.ts";
@@ -35,7 +36,14 @@ const key = loadLocalKey(config.keyFile);
 // live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts); the same wake-up tells
 // the sync worker a change was queued
 let lifecycle: Lifecycle | null = null;
-const live = createLive({ key });
+// cloud mode: staff log in through the cloud, so the PC also checks the cloud's own logins (its public keys, every hour)
+const cloudVerifier = config.cloudUrl ? createCloudVerifier(config.cloudUrl) : null;
+if (cloudVerifier) {
+  const refresh = () => void cloudVerifier.refresh().catch(() => undefined);
+  refresh();
+  setInterval(refresh, 3_600_000).unref();
+}
+const live = createLive({ key, verify: cloudVerifier ? (t, n) => cloudVerifier.verify(t, n) : undefined });
 const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 
 // the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts)
@@ -48,7 +56,7 @@ let stopOrders: (() => void) | null = null;
 const pairing = config.slug ? null : createPairing({ dataDir: config.dataDir, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey });
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
-    printWidth: config.printWidth,
+    printWidth: config.printWidth, onCloudChange: (c) => live.deliver(c),
     onReady: () => { if (!stopOrders && orders) stopOrders = keepOrdersLive(cloud, orders, live.deliver); } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 } else if (cloud && orders) {
@@ -57,6 +65,8 @@ if (pairing && cloud && syncCloud) {
 const identity = (): Identity => {
   if (!pairing) return { slug: config.slug, type: config.type, ready: true };
   const s = pairing.state();
+  // cloud mode with a shop PC: ready as soon as it is approved; every request is passed on to the cloud (proxy.ts)
+  if (lifecycle?.mode() === "cloud") return { slug: s.slug, type: s.type, ready: true, mode: "cloud" };
   // a switched-off PC (replaced) still takes logins and serves the app, so staff can read what never reached the cloud
   // (the UNSENT CHANGES screen, list_unsent_changes); the database refuses every save there (SERVER_REPLACED)
   return { slug: s.paired ? s.slug : null, type: s.type, ready: pairing.stage() === "ready" || (pairing.stage() === "replaced" && s.local_ready) };
@@ -68,7 +78,8 @@ const printers = { found: () => {
   if (!found || Date.now() - found.at > 60_000) found = { at: Date.now(), list: findPrinters(config.extraPrinters).catch(() => []) };
   return found.list;
 } };
-const server = createServer(createHandler({ db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers }));
+const server = createServer(createHandler({ db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers,
+  cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t, n) => cloudVerifier.verify(t, n) } : undefined }));
 server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
 server.listen(config.port, () => console.log(`shop PC server on port ${config.port}`));
 const stop = () => {

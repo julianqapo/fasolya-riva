@@ -16,7 +16,9 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 - **Waiting for the owner:** who asked, for which business and when, and where the owner answers (Settings → Business →
   Shop PC). The page reads the PC again every 3 seconds (every second while it copies).
 - **Not approved:** the owner said no, or another PC asked after this one. **Ask again** starts over (the PC keeps its id).
-- **Approved:** the PC holds its cloud logins; next the owner taps **Switch to the shop PC**.
+- **Approved:** the PC holds its cloud logins. While the business works on the cloud, the PC already serves: tablets open
+  the app on its address and it passes every request on to the cloud, and it prints (cloud mode with a shop PC), so the
+  page offers **Open the app**; to work without internet too, the owner taps **Switch to the shop PC**.
 - **Copying the business:** the shared bar (ProgressBar): the percentage, "1,240 of 3,000 records" and the time left
   ("About 3 min left", from how fast the count rose since the page opened; "Working out the time left…" before), rising
   every second (the page

@@ -1,7 +1,7 @@
 // shop-pc/server/src/jwt.ts — signs and checks the staff logins of this PC (HS256 with the local key: key.ts). The claims
 // come from the signing function's own code (claimsFor in cloud/functions/staff-login/login.ts), so a login carries the
 // same claims on both servers (STAFF TOKEN RULE); only the key differs (the cloud signs ES256 with its imported key). The database still refuses a login issued before a password change (fn_staff_token_stale).
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, createPublicKey, timingSafeEqual, verify as cryptoVerify, type KeyObject } from "node:crypto";
 
 export type Claims = { sub: string; role: string; id_business: number; id_staff: number; iat: number; exp: number };
 
@@ -35,3 +35,41 @@ export function verifyJwt(token: string, key: string, nowSeconds: number): Claim
   if (!Number.isSafeInteger(id_business) || !Number.isSafeInteger(id_staff) || role !== "authenticated" || typeof sub !== "string") return null;
   return claims as Claims;
 }
+
+/** Cloud mode with a shop PC (CLAUDE.md section 2, Who talks to what): staff log in through the cloud's signing function,
+ *  so their logins are signed by the cloud (ES256, the project's key). The PC checks them with the cloud's public keys
+ *  (its JWKS: public, fetched from the cloud and kept), for the live updates and its own pages; the cloud checks them again
+ *  on every request the PC passes on. Same claims and limits as a login this PC signs. */
+export function createCloudVerifier(cloudUrl: string, fetchJwks: () => Promise<{ keys: Record<string, unknown>[] }> =
+  async () => (await fetch(`${cloudUrl.replace(/\/+$/, "")}/auth/v1/.well-known/jwks.json`, { signal: AbortSignal.timeout(10_000) })).json()) {
+  let keys = new Map<string, KeyObject>();
+  return {
+    /** Reads the cloud's public keys again (at start, every hour, and when a login names a key not known yet). */
+    async refresh() {
+      const jwks = await fetchJwks();
+      const next = new Map<string, KeyObject>();
+      for (const k of jwks.keys ?? []) {
+        if (k.kty === "EC" && k.crv === "P-256" && typeof k.kid === "string") next.set(k.kid, createPublicKey({ key: { kty: "EC", crv: "P-256", x: String(k.x), y: String(k.y) }, format: "jwk" }));
+      }
+      if (next.size) keys = next;
+    },
+    verify(token: string, nowSeconds: number): Claims | null {
+      const parts = token.split(".");
+      if (parts.length !== 3) return null;
+      let header: { alg?: unknown; kid?: unknown }, claims: Record<string, unknown>;
+      try {
+        header = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+        claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+      } catch { return null; }
+      const key = typeof header.kid === "string" ? keys.get(header.kid) : undefined;
+      if (header.alg !== "ES256" || !key) return null;
+      const ok = cryptoVerify("sha256", Buffer.from(`${parts[0]}.${parts[1]}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(parts[2], "base64url"));
+      if (!ok) return null;
+      const { iat, exp, id_business, id_staff, role, sub } = claims;
+      if (typeof iat !== "number" || typeof exp !== "number" || exp <= nowSeconds || iat > nowSeconds + 60 || exp - iat > HOURS * 3600) return null;
+      if (!Number.isSafeInteger(id_business) || !Number.isSafeInteger(id_staff) || role !== "authenticated" || typeof sub !== "string") return null;
+      return claims as Claims;
+    },
+  };
+}
+export type CloudVerifier = ReturnType<typeof createCloudVerifier>;

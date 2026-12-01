@@ -4,6 +4,8 @@
 //   → (the owner switches to the shop PC; or the business is already hybrid) → preparing: the copy (download.ts)
 //   → ready: logins and orders, the sync worker (sync.ts) and the old Log rows in the background
 //   → replaced: a newer PC was approved, or the business went back to cloud; it stops for good.
+// A business that works on the cloud (approved, no switch asked): the PC passes every request on to the cloud (proxy.ts),
+// prints from the cloud, and shares one cloud subscription of the bills with every tablet (cloud mode with a shop PC).
 // It asks the cloud every 5 seconds while it waits for the owner, every 15 while approved or preparing, and every
 // 30 minutes once ready (fresh logins each day: pairing.ts). The setup page shows status().
 import type { Database } from "./db.ts";
@@ -24,7 +26,9 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
   start_again: { unsent: number | null } | null };
 
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
-  onReady: () => void; log?: (m: string) => void; printWidth?: number }) {
+  onReady: () => void; log?: (m: string) => void; printWidth?: number;
+  /** cloud mode: a change the cloud reported, for the tablets' live updates (live.ts deliver) */
+  onCloudChange?: (c: { id_business: number; table: string | null; op: "INSERT" | "UPDATE" | "DELETE" }) => void }) {
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
@@ -96,6 +100,24 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     }
   }
 
+  /** Cloud mode with a shop PC: the business works on the cloud, this PC is approved, and no switch is asked. */
+  const cloudMode = () => p.stage() === "approved" && p.state().sync_type === "cloud" && !p.state().switch_requested_to;
+  let cloudWork: { stop(): Promise<void> } | null = null;
+  /** Prints from the cloud, and listens once to the cloud's bills for every tablet (never one subscription per tablet). */
+  function startCloudWork() {
+    const id = p.identity();
+    if (!id || cloudWork) return;
+    const work = startPrinting({ width: opts.printWidth, source: {
+      jobs: () => opts.cloud.rpc("list_print_jobs_cloud", {}),
+      mark: (ids) => opts.cloud.rpc("mark_lines_printed_cloud", { p_ids: ids }) } });
+    // the tables the staff app follows live (bills.ts, online-orders.ts); a reconnect makes every screen read again
+    const stops = ["reservation", "reservation_order", "reservation_order_pending"].map((table) => opts.cloud.watch(table,
+      (op) => { opts.onCloudChange?.({ id_business: id.id_business, table, op }); if (table === "reservation_order") work.wake(); },
+      () => opts.onCloudChange?.({ id_business: id.id_business, table: null, op: "UPDATE" })));
+    cloudWork = { async stop() { for (const s of stops) s(); await work.stop(); } };
+    say("cloud mode: printing from the cloud, passing the tablets' requests on");
+  }
+
   /** A PC that may start again: switched off, or its business moved back to the cloud (the sync worker says so). */
   const mayStartAgain = () => p.stage() === "replaced" || sync?.move()?.stage === "moved";
   let unsent: number | null = null, counting = false;
@@ -118,6 +140,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       problem = e instanceof PairingError ? e.code : "CLOUD_UNREACHABLE";
     }
     const stage = p.stage();
+    if (cloudMode()) startCloudWork();
+    else if (cloudWork) { await cloudWork.stop(); cloudWork = null; }
     if (stage === "preparing") void prepare();
     if (stage === "ready") startWork();
     if (stage === "replaced" && sync) { await sync.stop(); sync = null; }
@@ -164,7 +188,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     },
     ready: () => p.stage() === "ready",
     wake: () => { sync?.wake(); printing?.wake(); },
-    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); await logs?.stop(); await printing?.stop(); },
+    /** cloud: the PC passes every request on (proxy.ts); local: it answers from its own database */
+    mode: (): "local" | "cloud" => (cloudMode() ? "cloud" : "local"),
+    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); await logs?.stop(); await printing?.stop(); await cloudWork?.stop(); },
   };
 }
 

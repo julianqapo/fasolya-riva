@@ -19,7 +19,7 @@
   "gone.line": "The owner said no, or another PC asked after this one.",
   "approved.title": "Approved",
   "approved.line": "This PC is now the business's shop PC.",
-  "approved.next": "Next, the owner taps Switch to the shop PC in Settings.",
+  "approved.next": "To work without internet too, the owner taps Switch to the shop PC in Settings.",
   "copying.title": "Copying the business",
   "copying.line": "The cloud waits until the copy is done. Keep this PC on.",
   "copying.count": "{n} rows copied",
@@ -82,5 +82,6 @@
   "help.again_go.summary": "Empties this PC, then asks the owner to approve it again.",
   "help.again_go.step.1": "Then the owner switches to the shop PC, and the copy starts.",
   "help.unsent_list.summary": "Shows what never reached the cloud.",
-  "help.unsent_list.step.1": "Log in, then enter each item on the cloud."
+  "help.unsent_list.step.1": "Log in, then enter each item on the cloud.",
+  "approved.cloud": "Tablets work through this PC and it prints; it needs the internet."
 }

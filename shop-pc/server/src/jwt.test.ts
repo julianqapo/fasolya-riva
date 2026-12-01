@@ -33,3 +33,25 @@ test("refused: another key, a changed claim, alg none, expired, from the future,
   assert.equal(verifyJwt("not.a.token", KEY, NOW), null);
   assert.equal(verifyJwt("", KEY, NOW), null);
 });
+
+test("cloud mode: a staff login the cloud signed (ES256) is checked with the cloud's public key", async () => {
+  const { generateKeyPairSync, sign } = await import("node:crypto");
+  const { createCloudVerifier } = await import("./jwt.ts");
+  const pair = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const pub = pair.publicKey.export({ format: "jwk" }) as Record<string, unknown>;
+  const v = createCloudVerifier("http://cloud", async () => ({ keys: [{ ...pub, kid: "k1" }] }));
+  await v.refresh();
+  const now = 1_800_000_000;
+  const make = (claims: object, kid = "k1", key = pair.privateKey) => {
+    const b = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const head = b({ alg: "ES256", kid, typ: "JWT" }), body = b(claims);
+    return `${head}.${body}.${sign("sha256", Buffer.from(`${head}.${body}`), { key, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
+  };
+  const good = { sub: "s", role: "authenticated", id_business: 7, id_staff: 3, iat: now - 10, exp: now + 3600 };
+  assert.equal(v.verify(make(good), now)?.id_business, 7, "the cloud's own login");
+  assert.equal(v.verify(make({ ...good, exp: now - 1 }), now), null, "expired");
+  assert.equal(v.verify(make(good, "other"), now), null, "a key the cloud does not have");
+  const stranger = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  assert.equal(v.verify(make(good, "k1", stranger.privateKey), now), null, "signed by anyone else");
+  assert.equal(v.verify(make({ ...good, id_staff: undefined }), now), null, "not a staff login");
+});

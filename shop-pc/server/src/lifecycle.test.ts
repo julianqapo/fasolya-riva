@@ -8,18 +8,20 @@ import { PairingError, type Pairing } from "./pairing.ts";
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
 
-function setup(stage: string, unsent: number) {
+function setup(stage: string, unsent: number, syncType = "hybrid") {
   const calls: string[] = [];
   const pairing = {
-    stage: () => stage, state: () => ({ switch_requested_to: null, sync_type: "hybrid" }), identity: () => ({ slug: "riva", type: "restaurant", id_business: 1 }),
+    stage: () => stage, state: () => ({ switch_requested_to: null, sync_type: syncType }), identity: () => ({ slug: "riva", type: "restaurant", id_business: 1 }),
     renew: async () => false, markReady: () => undefined, markReplaced: () => undefined,
     startAgain: async (u: string) => { calls.push(u); },
   } as unknown as Pairing;
   const db = { asLogin: async (_r: string, _c: object, run: (q: (s: string, p: unknown[]) => Promise<{ rows: { n: number }[] }>) => unknown) =>
     run(async () => ({ rows: [{ n: unsent }] })) } as unknown as Database;
-  const cloud = { rpc: async () => ({}) } as unknown as Cloud;
+  const watched: string[] = [], rpcs: string[] = [];
+  const cloud = { rpc: async (name: string) => { rpcs.push(name); return name === "list_print_jobs_cloud" ? [] : {}; },
+    watch: (table: string) => { watched.push(table); return () => undefined; } } as unknown as Cloud;
   const life = startLifecycle({ db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined });
-  return { life, calls };
+  return { life, calls, watched, rpcs };
 }
 const code = async (p: Promise<unknown>) => { try { await p; return "ok"; } catch (e) { return e instanceof PairingError ? e.code : String(e); } };
 
@@ -45,4 +47,16 @@ test("switched off with nothing unsent: no question needed; the setup page is to
   assert.equal(await code(life.startAgain("owner", "Right#2026", false)), "ok");
   assert.deepEqual(calls, ["owner"]);
   await life.stop();
+});
+
+test("cloud mode with a shop PC: approved for a cloud business, it prints from the cloud and listens once for every tablet", async () => {
+  const { life, rpcs, watched } = setup("approved", 0, "cloud");
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(life.mode(), "cloud", "every request is passed on");
+  assert.ok(rpcs.includes("list_print_jobs_cloud"), "it prints from the cloud");
+  assert.deepEqual(watched.sort(), ["reservation", "reservation_order", "reservation_order_pending"], "one subscription per table, for the whole PC");
+  await life.stop();
+  const hybrid = setup("approved", 0, "hybrid");
+  assert.equal(hybrid.life.mode(), "local", "approved for a hybrid business: it copies, it does not pass on");
+  await hybrid.life.stop();
 });

@@ -1,0 +1,67 @@
+// shop-pc/server/src/proxy.test.ts — cloud mode with a shop PC (proxy.ts): a request is passed on to a pretend cloud as it
+// came, with the cloud's publishable key in place of the app's "shop-pc"; an anonymous call carries that key; the staff
+// login of another business is refused here; the cloud's answer comes back as it is; no internet says CLOUD_UNREACHABLE.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import { passOn, passedOn } from "./proxy.ts";
+
+let cloud: Server, pc: Server, cloudUrl = "", pcUrl = "";
+const seen: { method?: string; url?: string; apikey?: string; auth?: string; body: string }[] = [];
+
+before(async () => {
+  cloud = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => { body += c; });
+    req.on("end", () => {
+      seen.push({ method: req.method, url: req.url, apikey: String(req.headers.apikey), auth: String(req.headers.authorization), body });
+      res.writeHead(200, { "content-type": "application/json", "content-range": "0-0/1", "x-secret": "never passed" }).end('{"ok":true}');
+    });
+  });
+  await new Promise<void>((r) => cloud.listen(0, "127.0.0.1", r));
+  cloudUrl = `http://127.0.0.1:${(cloud.address() as { port: number }).port}`;
+  pc = createServer((req, res) => void passOn(req, res, { cloudUrl, cloudKey: "sb_publishable_x", slug: "riva" }));
+  await new Promise<void>((r) => pc.listen(0, "127.0.0.1", r));
+  pcUrl = `http://127.0.0.1:${(pc.address() as { port: number }).port}`;
+});
+after(() => { pc.closeAllConnections(); cloud.closeAllConnections(); pc.close(); cloud.close(); });
+
+test("only the cloud's own paths are passed on", () => {
+  assert.ok(passedOn("/rest/v1/rpc/send_order") && passedOn("/auth/v1/otp") && passedOn("/storage/v1/object/x") && passedOn("/functions/v1/staff-login"));
+  assert.ok(!passedOn("/setup/v1/status") && !passedOn("/printers/v1/found") && !passedOn("/floor/") && !passedOn("/realtime/v1/websocket"));
+});
+
+test("a call goes on as it came, with the cloud's key; the answer comes back", async () => {
+  const r = await fetch(`${pcUrl}/rest/v1/rpc/send_order?x=1`, { method: "POST", headers: { apikey: "shop-pc", authorization: "Bearer staff.jwt", "content-type": "application/json" },
+    body: '{"p_lines":[]}' });
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), '{"ok":true}');
+  assert.equal(r.headers.get("content-range"), "0-0/1");
+  assert.equal(r.headers.get("x-secret"), null, "only the known headers come back");
+  const s = seen.at(-1)!;
+  assert.deepEqual([s.method, s.url, s.apikey, s.auth, s.body], ["POST", "/rest/v1/rpc/send_order?x=1", "sb_publishable_x", "Bearer staff.jwt", '{"p_lines":[]}']);
+});
+
+test("an anonymous call carries the cloud's publishable key, never the app's word shop-pc", async () => {
+  await fetch(`${pcUrl}/auth/v1/otp`, { method: "POST", headers: { apikey: "shop-pc", authorization: "Bearer shop-pc" }, body: "{}" });
+  assert.equal(seen.at(-1)!.auth, "Bearer sb_publishable_x");
+});
+
+test("one business per PC: another link name's staff login is a wrong login, never sent", async () => {
+  const before = seen.length;
+  const r = await fetch(`${pcUrl}/functions/v1/staff-login`, { method: "POST", body: JSON.stringify({ slug: "adam", username: "x", password: "y" }) });
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).code, "WRONG_LOGIN");
+  assert.equal(seen.length, before, "the cloud never saw it");
+  await fetch(`${pcUrl}/functions/v1/staff-login`, { method: "POST", body: JSON.stringify({ slug: "Riva", username: "x", password: "y" }) });
+  assert.equal(seen.length, before + 1, "its own business goes on");
+});
+
+test("no internet: CLOUD_UNREACHABLE", async () => {
+  const off = createServer((req, res) => void passOn(req, res, { cloudUrl: "http://127.0.0.1:9", cloudKey: "k", slug: "riva" }));
+  await new Promise<void>((r) => off.listen(0, "127.0.0.1", r));
+  const r = await fetch(`http://127.0.0.1:${(off.address() as { port: number }).port}/rest/v1/place`);
+  off.closeAllConnections(); off.close();
+  assert.equal(r.status, 502);
+  assert.equal((await r.json()).code, "CLOUD_UNREACHABLE");
+});

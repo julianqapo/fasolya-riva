@@ -53,7 +53,7 @@ export function Stage({ t, language, s, touch }: P) {
       {st.stage === "unpaired" ? <AskForm t={t} s={s} touch={touch} />
         : st.stage === "waiting" ? <Waiting t={t} language={language} s={s} />
         : st.stage === "request_gone" ? <Gone t={t} s={s} touch={touch} />
-        : st.stage === "approved" ? <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line"), t("approved.next")]} />
+        : st.stage === "approved" ? <Approved t={t} touch={touch} />
         : st.stage === "preparing" ? <Copying t={t} language={language} s={s} />
         : st.stage === "ready" && st.startAgain ? <Moved t={t} language={language} s={s} touch={touch} />
         : st.stage === "ready" ? <Ready t={t} touch={touch} />
@@ -185,6 +185,18 @@ function StartAgain({ t, language, s, touch }: P) {
         </form>
       </Reveal>
     </div>
+  );
+}
+
+/** Approved, while the business works on the cloud: this PC prints and passes the tablets' requests on to the cloud (cloud
+ *  mode with a shop PC), so staff open the app here; switching to the shop PC makes it work without internet too. */
+function Approved({ t, touch }: { t: T; touch: boolean }) {
+  return (
+    <>
+      <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line"), t("approved.cloud"), t("approved.next")]} />
+      <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
+        {t("open_app")}</Button>
+    </>
   );
 }
 

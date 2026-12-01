@@ -23,6 +23,7 @@ import { CLOUD_TABLES, OrderError, type Orders } from "./orders.ts";
 import { CloudError } from "./cloud.ts";
 import { PairingError } from "./pairing.ts";
 import type { FoundPrinter } from "./printers.ts";
+import { passOn, passedOn } from "./proxy.ts";
 import type { Lifecycle } from "./lifecycle.ts";
 import { serveApp } from "./static.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
@@ -32,11 +33,15 @@ import { claimsFor, readInput } from "../../../cloud/functions/staff-login/login
 /** identity: the business this PC serves and whether it is ready for logins (lifecycle.ts): its link name and type are
  *  known from the owner's approval on, and logins are taken once the business was copied here. setup: the setup page's
  *  answers (pairing), missing on a PC set up by hand while developing. */
-export type Identity = { slug: string | null; type: string | null; ready: boolean };
+export type Identity = { slug: string | null; type: string | null; ready: boolean;
+  /** cloud: the business works on the cloud and this PC only prints and passes every request on (proxy.ts) */
+  mode?: "local" | "cloud" };
 export type Deps = { db: Database; catalog: Catalog; key: string; identity: () => Identity; appDir: string; orders?: Orders;
   setup?: Pick<Lifecycle, "status" | "ask" | "startOver" | "startAgain">; now?: () => number;
   /** the printers this PC reaches (printers.ts), for the Printers page */
-  printers?: { found(): Promise<FoundPrinter[]> } };
+  printers?: { found(): Promise<FoundPrinter[]> };
+  /** cloud mode: where requests are passed on, and the cloud's check of its own logins (jwt.ts) */
+  cloud?: { url: string; key: string; verify: (token: string, now: number) => Claims | null } };
 
 const MAX_BODY = 1024 * 1024;   // a request body over 1 MB is refused unread: no screen sends anything near it
 const ALLOWED = new Set(ALLOWED_FUNCTIONS);
@@ -92,7 +97,8 @@ export function createHandler(deps: Deps) {
 
   const login = (req: IncomingMessage): Claims | null => {
     const auth = req.headers.authorization ?? "";
-    return auth.startsWith("Bearer ") ? verifyJwt(auth.slice(7), deps.key, now()) : null;
+    if (!auth.startsWith("Bearer ")) return null;
+    return verifyJwt(auth.slice(7), deps.key, now()) ?? deps.cloud?.verify(auth.slice(7), now()) ?? null;
   };
 
   async function staffLogin(req: IncomingMessage, res: ServerResponse) {
@@ -205,6 +211,12 @@ export function createHandler(deps: Deps) {
     try {
       const url = new URL(req.url ?? "/", "http://shop-pc");
       const path = url.pathname;
+      // cloud mode: the database, logins and photos are the cloud's; this PC passes them on as they came (proxy.ts)
+      const me0 = deps.identity();
+      if (me0.mode === "cloud" && me0.ready && deps.cloud && passedOn(path)) {
+        await passOn(req, res, { cloudUrl: deps.cloud.url, cloudKey: deps.cloud.key, slug: me0.slug });
+        return;
+      }
       if (path === "/functions/v1/staff-login") {
         if (req.method !== "POST") { json(res, 405, { code: "INVALID_VALUE" }); return; }
         await staffLogin(req, res);
