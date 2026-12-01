@@ -262,5 +262,7 @@
   "unsent.start_again": "بدء هذا الحاسوب من جديد",
   "print_problem.line": "مشكلة في الطابعة: لم يُطبع طلب {where}. تحقق من ورق الطابعة وتشغيلها.",
   "print_problem.table": "الطاولة {n}",
-  "print_problem.more": "(و{n} غيره)"
+  "print_problem.more": "(و{n} غيره)",
+  "error.DNS_UNAVAILABLE": "العنوان الآمن لحاسوب المحل غير مُعدّ على السحابة بعد. تواصل مع الدعم.",
+  "error.DNS_FAILED": "تعذّر حفظ عنوان حاسوب المحل. سيحاول مرة أخرى تلقائياً."
 }

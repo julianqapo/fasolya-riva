@@ -262,5 +262,7 @@
   "unsent.start_again": "Start this PC again",
   "print_problem.line": "Printer problem: {where}'s order didn't print. Check the printer's paper and power.",
   "print_problem.table": "table {n}",
-  "print_problem.more": "(and {n} more)"
+  "print_problem.more": "(and {n} more)",
+  "error.DNS_UNAVAILABLE": "The shop PC's secure address is not set up on the cloud yet. Contact support.",
+  "error.DNS_FAILED": "The shop PC's address could not be saved. It tries again by itself."
 }

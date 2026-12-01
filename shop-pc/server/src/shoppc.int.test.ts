@@ -46,6 +46,7 @@ const fakeCloud: Cloud = {
   businessId: () => 1,
   read: async () => ({ status: 200, contentRange: null, body: "[]" }),
   watch: () => () => undefined,
+  fn: async () => { throw new Error("no cloud functions in this test"); },
   async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
     if (cloudState.replaced) throw new CloudError("SERVER_REPLACED", 400);
     if (name === "switch_step") {

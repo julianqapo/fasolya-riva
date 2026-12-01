@@ -1,0 +1,35 @@
+// cloud/functions/shop-pc-dns/index.ts — the shop PC's DNS records (CLAUDE.md section 2, Local address and HTTPS, steps 2
+// and 4): with its device token, the business's active shop PC points <slug>.local.fasolya.com to its address on the shop's
+// network, and adds and removes the one-time record Let's Encrypt asks for. The caller's own login is checked by the
+// database (server_dns_name, called with that login), which answers its business's link name; the records are written only
+// for that name (dns.ts). The Cloudflare token lives only here (secrets CLOUDFLARE_DNS_TOKEN, CLOUDFLARE_ZONE_ID); no PC,
+// app or browser ever holds it.
+import { apply, readAction } from "./dns.ts";
+
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const CF = { token: Deno.env.get("CLOUDFLARE_DNS_TOKEN") ?? "", zone: Deno.env.get("CLOUDFLARE_ZONE_ID") ?? "" };
+
+Deno.serve(async (req) => {
+  const reply = (status: number, body: object) =>
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  if (req.method !== "POST") return reply(405, { code: "INVALID_VALUE" });
+  if (!CF.token || !CF.zone) return reply(503, { code: "DNS_UNAVAILABLE" });   // the token was not set up: nothing is written
+  const action = readAction(await req.json().catch(() => null));
+  if (!action) return reply(400, { code: "INVALID_VALUE" });
+  // the caller's own login, checked by the database: only the business's active shop PC gets its name
+  const who = await fetch(`${URL_}/rest/v1/rpc/server_dns_name`, { method: "POST",
+    headers: { apikey: ANON, authorization: req.headers.get("authorization") ?? "", "content-type": "application/json" }, body: "{}" });
+  if (!who.ok) {
+    let code = "NO_PERMISSION";
+    try { code = (JSON.parse((await who.json() as { details?: string }).details ?? "{}") as { code?: string }).code ?? code; } catch { /* keep */ }
+    return reply(who.status === 401 ? 401 : 403, { code });
+  }
+  const { slug } = await who.json() as { slug: string };
+  try {
+    await apply(action, slug, CF);
+    return reply(200, { ok: true });
+  } catch {
+    return reply(502, { code: "DNS_FAILED" });
+  }
+});

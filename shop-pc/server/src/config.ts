@@ -33,6 +33,10 @@ export type Config = {
   extraPrinters: string[];
   /** The tickets' width in dots: 576 for 80 mm paper (the default), 384 for 58 mm. */
   printWidth: number;
+  /** The secure address's port (https.ts): 443 on a shop PC; 0 turns it off (developing: no certificate is asked for). */
+  httpsPort: number;
+  /** Let's Encrypt's test service instead of the real one (FASOLYA_ACME=staging), to try the certificate steps. */
+  acmeStaging: boolean;
 };
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -64,6 +68,8 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     keyFile: env.FASOLYA_KEY_FILE?.trim() || join(dataDir, "local-key"),
     extraPrinters: (env.FASOLYA_PRINTERS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
     printWidth: env.FASOLYA_PRINT_WIDTH?.trim() === "384" ? 384 : 576,
+    httpsPort: Number(env.FASOLYA_HTTPS_PORT ?? 443),
+    acmeStaging: env.FASOLYA_ACME?.trim() === "staging",
     migrationsDir: env.FASOLYA_MIGRATIONS_DIR?.trim() || join(repoRoot, "sql/migrations"),
     cloudUrl: env.FASOLYA_CLOUD_URL?.trim() ?? "",
     cloudKey: env.FASOLYA_CLOUD_KEY?.trim() ?? "",

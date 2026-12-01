@@ -83,6 +83,13 @@ if an allow-listed function is missing.
    and pages; one cloud subscription per table (bills, order lines, app orders) feeds every tablet; the print worker reads
    list_print_jobs_cloud and marks with mark_lines_printed_cloud. When the owner switches to the shop PC, this stops and the
    copy starts.
+**The secure address** (https.ts; CLAUDE.md section 2, Local address and HTTPS): once paired, the PC gets a real
+   certificate for `<slug>.local.fasolya.com` from Let's Encrypt (DNS proof: the cloud's `shop-pc-dns` function writes the
+   one-time record for it, only for its own name), keeps the key in `<data>/tls/` (owner-only), renews it 30 days before it
+   ends, points its name to its private address on the shop's network (on start and when it changes, looked at every 5
+   minutes), and serves the app and live updates over HTTPS on FASOLYA_HTTPS_PORT (443; 0 turns it off, as while
+   developing; FASOLYA_ACME=staging tries Let's Encrypt's test service). The plain http port stays for the setup page on
+   this PC.
 7. **Started again** (TRYING HYBRID AGAIN, a PC switched off or whose business moved back to the cloud): the setup page's
    "Start again on this PC" takes the owner's own username and password (checked by the cloud; OWNER_ONLY otherwise),
    warns first when changes never reached the cloud (UNSENT_CHANGES until "Start anyway"), then drops and rebuilds this
@@ -155,6 +162,10 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 | `FASOLYA_KEY_FILE` | the local key; default `<data>/local-key` (made on first start) |
 | `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY` | the Supabase project's address and publishable key (required to pair); empty: not connected, app orders answer CLOUD_NOT_PAIRED |
 | `FASOLYA_CLOUD_TOKEN_FILE` | this PC's device token; default `<data>/cloud-token`, written by pairing (the sync token beside it, `sync-token`) |
+| `FASOLYA_PRINTERS` | printers the network scan cannot see: `10.0.5.20,10.0.5.21:9101` (printers.ts) |
+| `FASOLYA_PRINT_WIDTH` | `384` for 58 mm paper; 80 mm (576 dots) otherwise |
+| `FASOLYA_HTTPS_PORT` | the secure address's port, 443 by default; `0` turns it off (developing) |
+| `FASOLYA_ACME` | `staging`: Let's Encrypt's test service (its certificates are not trusted by browsers) |
 
 ## Tests
 
@@ -186,6 +197,6 @@ new password from the cloud reaches the owner's row once and nobody else's. Thes
 3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the daily comparison, the move
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)
 4. (Cloud mode with a shop PC is built, 2026-12-01: proxy.ts, below.)
-5. HTTPS for `<slug>.local.fasolya.com`.
+5. (HTTPS for `<slug>.local.fasolya.com` is built, 2026-12-01: https.ts, below. Needs the Cloudflare secrets on the cloud.)
 6. Emergency mode with the announced name (CLAUDE.md section 2, Local address and HTTPS).
 7. The installer.

@@ -57,6 +57,7 @@ const fakeCloud: Cloud = {
     return items.map((x) => ({ id: x.id, status: rows.find((y) => y.id === x.id)?.status })) as T;
   },
   watch: () => () => undefined,
+  fn: async () => { throw new Error("no cloud functions in this test"); },
 };
 
 let db: Database, server: Server, base = "", admin: pg.Client, orders: Orders, owner = "", waiter = "", adam = "";

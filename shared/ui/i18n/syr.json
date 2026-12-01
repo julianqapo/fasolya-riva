@@ -262,5 +262,7 @@
   "unsent.start_again": "ܫܪܝ ܡܚܫܒܢܐ ܗܢܐ ܡܢ ܪܫ",
   "print_problem.line": "ܩܛܪܐ ܒܡܛܒܥܢܝܬܐ: ܦܘܩܕܢܐ ܕ{where} ܠܐ ܐܬܛܒܥ. ܒܨܝ ܟܪܛܝܣܐ ܘܚܝܠܐ ܕܡܛܒܥܢܝܬܐ.",
   "print_problem.table": "ܦܬܘܪܐ {n}",
-  "print_problem.more": "(ܘ{n} ܐܚܪ̈ܢܐ)"
+  "print_problem.more": "(ܘ{n} ܐܚܪ̈ܢܐ)",
+  "error.DNS_UNAVAILABLE": "ܢܝܫܢܐ ܫܠܝܡܐ ܕܡܚܫܒܢܐ ܕܚܢܘܬܐ ܠܐ ܡܛܝܒ ܥܠ ܥܢܢܐ ܥܕܡܐ ܠܗܫܐ. ܡܠܠ ܥܡ ܡܥܕܪܢܘܬܐ.",
+  "error.DNS_FAILED": "ܢܝܫܢܐ ܕܡܚܫܒܢܐ ܕܚܢܘܬܐ ܠܐ ܐܬܢܛܪ. ܢܣܐ ܬܘܒ ܒܢܦܫܗ."
 }

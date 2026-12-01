@@ -21,6 +21,7 @@ import { createOrders, keepOrdersLive } from "./orders.ts";
 import { createPairing } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { findPrinters, type FoundPrinter } from "./printers.ts";
+import { startHttps, type Https } from "./https.ts";
 
 const config = readConfig();
 if (config.adminDbUrl) {
@@ -78,10 +79,25 @@ const printers = { found: () => {
   if (!found || Date.now() - found.at > 60_000) found = { at: Date.now(), list: findPrinters(config.extraPrinters).catch(() => []) };
   return found.list;
 } };
-const server = createServer(createHandler({ db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers,
-  cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t, n) => cloudVerifier.verify(t, n) } : undefined }));
+const handler = createHandler({ db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers,
+  cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t, n) => cloudVerifier.verify(t, n) } : undefined });
+const server = createServer(handler);
 server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
 server.listen(config.port, () => console.log(`shop PC server on port ${config.port}`));
+
+// the secure address <slug>.local.fasolya.com (https.ts): once the PC is paired and knows its name; off with
+// FASOLYA_HTTPS_PORT=0 (developing). A PC switched off keeps it: staff still read what never reached the cloud there.
+let https: Https | null = null;
+if (pairing && cloud && config.httpsPort > 0) {
+  const startWhenNamed = () => {
+    const id = pairing.identity();
+    if (https || !id) return;
+    https = startHttps({ dataDir: config.dataDir, slug: id.slug, port: config.httpsPort, handler, upgrade: (req, socket, head) => live.upgrade(req, socket, head),
+      dns: (body) => cloud.fn("shop-pc-dns", body), staging: config.acmeStaging });
+  };
+  startWhenNamed();
+  setInterval(startWhenNamed, 60_000).unref();
+}
 const stop = () => {
   stopOrders?.();
   live.close();

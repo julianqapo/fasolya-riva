@@ -31,6 +31,8 @@ export type Cloud = {
   rpc<T = unknown>(name: string, body: Record<string, unknown>): Promise<T>;
   /** Hears every change of one table of this business; onConnected after each (re)connection, when changes may have
    *  been missed. Returns the way to stop. */
+  /** A cloud function (functions/v1/<name>) with this PC's device token, e.g. its DNS records (shop-pc-dns). */
+  fn<T>(name: string, body: Record<string, unknown>): Promise<T>;
   watch(table: string, onChange: (op: "INSERT" | "UPDATE" | "DELETE") => void, onConnected: () => void): () => void;
 };
 
@@ -93,6 +95,18 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
       const body = await r.text();
       if (!r.ok && r.status !== 406) throw failure(r.status, body);   // 406: .single() found no row, the tablet reads it
       return { status: r.status, contentRange: r.headers.get("content-range"), body };
+    },
+
+    async fn<T>(name: string, body: Record<string, unknown>) {
+      const r = await send(`/functions/v1/${encodeURIComponent(name)}`, { method: "POST",
+        headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const text = await r.text();
+      if (!r.ok) {
+        let code = "UNKNOWN";
+        try { code = (JSON.parse(text) as { code?: string }).code ?? code; } catch { /* a proxy's page */ }
+        throw new CloudError(r.status >= 500 && code === "UNKNOWN" ? "CLOUD_UNREACHABLE" : code, r.status >= 500 ? 502 : r.status);
+      }
+      return (text ? JSON.parse(text) : null) as T;
     },
 
     async rpc<T>(name: string, body: Record<string, unknown>) {

@@ -770,7 +770,7 @@ only on HTTPS. On a bare LAN address like `http://192.168.1.20` the staff app ca
 them. A self-made certificate would show "Not secure" on every tablet until someone installs it
 by hand; a real certificate is trusted everywhere, but only for a real name on a domain we own.
 
-**How it works:**
+**How it works** (built 2026-12-01: shop-pc/server/src/https.ts, cloud/functions/shop-pc-dns; steps 1-4):
 1. **Name:** each local server gets `<organization_slug>.local.fasolya.com` (e.g.
    `riva.local.fasolya.com`). Staff always use this address, even if the server's IP changes;
    only during a long internet outage do they use the emergency page (step 5).
