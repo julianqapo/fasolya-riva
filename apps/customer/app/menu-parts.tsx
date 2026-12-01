@@ -9,7 +9,8 @@ import type { Language } from "@fasolya/ui/i18n";
 import type { OrderType } from "@fasolya/services/customer";
 import type { OrderState } from "./order.logic.ts";
 import { money, word } from "./format.ts";
-import { Logo } from "./ui.tsx";
+import { Empty, Logo } from "./ui.tsx";
+import { ShoppingBag } from "lucide-react";
 import type { T } from "./customer-shell.tsx";
 import ui from "./ui.module.css";
 import styles from "./menu.module.css";
@@ -75,7 +76,8 @@ export function SectionRail({ t, lang, o }: P) {
 }
 
 /** Every section with its dishes (only the chosen one, when one is chosen). A tap on a dish adds one; the count shows on
- *  its photo. A place not taking orders shows its menu, and a tap says why. */
+ *  its photo. A dish with no photo shows its first letter on a plain grey tile, so it never looks like a photo that
+ *  failed to load. A place not taking orders shows its menu, and a tap says why. */
 export function MenuList({ t, lang, o }: P) {
   const p = o.place!;
   const shown = o.sections.filter((s) => !o.section || s.id === o.section);
@@ -96,7 +98,7 @@ export function MenuList({ t, lang, o }: P) {
                     {d.description && <span className={styles.desc}>{word(d.description, lang)}</span>}
                     <span className={styles.price}>{money(d.price, p.currency, lang)}</span>
                   </span>
-                  <span className={styles.ph}>
+                  <span className={`${styles.ph} ${photo ? "" : styles.noPhoto}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload */}
                     {photo ? <img src={photo} alt="" /> : word(d.name, lang).slice(0, 1)}
                     {n > 0 ? <span className={styles.inc}>{n}</span> : p.takesOrders && d.available ? <span className={styles.add}>+</span> : null}
@@ -125,7 +127,7 @@ export function OrderCard({ t, lang, o, onPlace }: P & { onPlace: () => void }) 
             <b className={styles.qn}>{l.quantity}</b>
             <button type="button" className={styles.qbtn} data-help="qty" aria-label={t("more")} onClick={() => o.add(l.dish.id)}>+</button>
           </div>
-        )) : <p className={styles.empty}>{t("tap_a_dish")}</p>}
+        )) : <Empty icon={ShoppingBag} title={t("order_empty")} line={t("tap_a_dish")} />}
       </div>
       <div className={ui.tot}>
         <div className={ui.big}><span>{t("total")}</span><span className={ui.amt}>{money(o.total, p.currency, lang)}</span></div>

@@ -38,9 +38,11 @@ export function SearchField({ value, onChange, onClear, placeholder, t }: { valu
   );
 }
 
-export function Empty({ icon, title, line }: { icon: LucideIcon; title: string; line: string }) {
+/** An empty state: its icon, what is (not) here, the next step, and that step's button when there is one. */
+export function Empty({ icon, title, line, action }: { icon: LucideIcon; title: string; line: string; action?: React.ReactNode }) {
   return (
-    <div className={ui.empty}><div className={ui.emptyBox}><span className={ui.emptyIc}><Icon icon={icon} size={26} /></span><b>{title}</b><span>{line}</span></div></div>
+    <div className={ui.empty}><div className={ui.emptyBox}><span className={ui.emptyIc}><Icon icon={icon} size={26} /></span><b>{title}</b><span>{line}</span>
+      {action && <div className={ui.emptyAct}>{action}</div>}</div></div>
   );
 }
 

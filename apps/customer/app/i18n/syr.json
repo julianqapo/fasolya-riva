@@ -129,5 +129,18 @@
   "expand_sidebar": "ܦܪܘܣ ܣܛܪܐ ܕܓܢܒܐ",
   "help.sidebar.title": "ܣܛܪܐ ܕܓܢܒܐ",
   "help.sidebar.summary": "ܡܚܘܐ ܐܘ ܡܛܫܐ ܫܡܗ̈ܐ ܒܣܛܪܐ ܕܓܢܒܐ، ܕܬܗܘܐ ܠܦܐܬܐ ܐܬܪܐ ܝܬܝܪܐ.",
-  "help.sidebar.step.1": "ܕܘܫ ܚܕܐ ܙܒܢܬܐ ܠܨܘܪ̈ܬܐ ܒܠܚܘܕ؛ ܕܘܫ ܬܘܒ ܠܫܡܗ̈ܐ."
+  "help.sidebar.step.1": "ܕܘܫ ܚܕܐ ܙܒܢܬܐ ܠܨܘܪ̈ܬܐ ܒܠܚܘܕ؛ ܕܘܫ ܬܘܒ ܠܫܡܗ̈ܐ.",
+  "sign_in": "ܥܘܠ",
+  "signed_out.sub": "ܠܐ ܥܠܬ",
+  "signed_out.orders": "ܥܘܠ ܠܡܚܙܐ ܦܘܩܕܢܝܟ",
+  "signed_out.history": "ܥܘܠ ܠܡܚܙܐ ܐܬܪܘܬܐ ܕܣܥܪܬ",
+  "signed_out.account": "ܥܘܠ ܠܡܚܙܐ ܚܘܫܒܢܟ",
+  "signed_out.line": "ܒܝܠܕܐ ܐܠܩܛܪܘܢܝܐ ܕܝܠܟ ܘܪܡܙܐ ܕ6 ܡܢܝܢܐ. ܕܠܐ ܡܠܬܐ ܕܥܒܪܐ.",
+  "help.signed_out.title": "ܥܘܠ ܩܕܡܝܬ",
+  "help.signed_out.purpose": "ܗܢܐ ܦܐܬܐ ܡܚܘܐ ܦܘܩܕܢܝܟ ܘܡܕܥܝܟ، ܡܛܠ ܗܢܐ ܣܢܝܩ ܠܚܘܫܒܢܟ.",
+  "help.signed_out.step.1": "ܕܘܫ ܥܘܠ ܘܟܬܘܒ ܒܝܠܕܟ ܐܠܩܛܪܘܢܝܐ.",
+  "help.signed_out.step.2": "ܟܬܘܒ ܪܡܙܐ ܕ6 ܡܢܝܢܐ ܕܡܫܕܪܝܢܢ. ܗܦܟܬ ܠܗܪܟܐ.",
+  "help.sign_in.summary": "ܦܬܚ ܦܐܬܐ ܕܡܥܠܬܐ، ܘܡܗܦܟ ܠܟ ܠܗܢܐ ܦܐܬܐ.",
+  "help.sign_in.step.1": "ܕܘܫ ܥܠܝܗ، ܘܟܬܘܒ ܒܝܠܕܟ ܘܪܡܙܐ.",
+  "order_empty": "ܦܘܩܕܢܟ ܣܦܝܩ"
 }

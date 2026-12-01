@@ -129,5 +129,18 @@
   "expand_sidebar": "Expand the sidebar",
   "help.sidebar.title": "Sidebar",
   "help.sidebar.summary": "Shows or hides the names in the sidebar, so the page gets more room.",
-  "help.sidebar.step.1": "Tap it once to keep only the icons; tap again to show the names."
+  "help.sidebar.step.1": "Tap it once to keep only the icons; tap again to show the names.",
+  "sign_in": "Sign in",
+  "signed_out.sub": "You are not signed in",
+  "signed_out.orders": "Sign in to see your orders",
+  "signed_out.history": "Sign in to see the places you visited",
+  "signed_out.account": "Sign in to see your account",
+  "signed_out.line": "Your email and a 6-digit code. No password.",
+  "help.signed_out.title": "Sign in first",
+  "help.signed_out.purpose": "This page shows your own orders and details, so it needs your account.",
+  "help.signed_out.step.1": "Tap Sign in and enter your email.",
+  "help.signed_out.step.2": "Type the 6-digit code we send you. You come back here.",
+  "help.sign_in.summary": "Opens the login, then brings you back to this page.",
+  "help.sign_in.step.1": "Tap it, then enter your email and the code.",
+  "order_empty": "Your order is empty"
 }

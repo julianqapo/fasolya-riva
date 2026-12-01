@@ -16,6 +16,11 @@ As drawn in the studio (Fresh):
 - **Phone:** while the customer sits at a table here, "You're at <place> · Table N" sits above the dishes and opens the
   table page. On a tablet and a large screen it is not shown here, as designed: the table is reached from Places.
 
+- **A dish with no photo** shows its first letter on a plain grey tile of the same size (2026-12-01). Why: the orange
+  tile read as a photo that failed to load; the same size keeps rows with and without photos in line.
+- **An empty order** shows a bag, "Your order is empty" and "Tap a dish to add it to your order." (the shared `Empty`).
+  Why: on a large screen the order column is a third of the screen, and one small grey line in it looked unfinished.
+
 | Button | What it does |
 |---|---|
 | How you order | At my table, Takeaway, Delivery (Apple's segmented switch, as designed). At my table is always offered at a restaurant; it sends only once you sit here (scanned its QR code), and until then says "Scan the QR code on your table first" (Why: the design shows it on every restaurant, and an order to a table nobody sits at would reach no one). |

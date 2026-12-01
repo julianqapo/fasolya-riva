@@ -1,17 +1,66 @@
 "use client";
-// apps/customer/app/gate.tsx — pages that need an account (Places, Orders, History, Account) wrap their content in
-// <SignedIn>: a device that is not signed in, or signed in without the name step done, goes to the login page, which
-// sends it back here after (?next=). A place's own page (go.fasolya.com/<slug>) never needs it: anyone may look at a
-// business; an account is needed only to order (CLAUDE.md section 1, Web addresses).
+// apps/customer/app/gate.tsx — pages that need an account wrap their content in <SignedIn>. While the device's sign-in
+// is still being read, Fasolya's logo shows centred, as an iPhone app's launch screen (never a blank white page: a
+// customer who just scanned a QR code on a slow network took a blank page for a broken app). Then:
+//   - Places (go.fasolya.com, the login's own address) sends a visitor to the login page, which sends them back (?next=);
+//   - Orders, History and Account (given `tab`) show their own page saying to sign in, with Sign in, so a visitor who
+//     taps a tab from a place's page sees where they are instead of being thrown onto the login.
+// A session without the name step done counts as signed out; the login page finishes that step.
+// A place's own page (go.fasolya.com/<slug>) never needs it: anyone may look at a business; an account is needed only to
+// order (CLAUDE.md section 1, Web addresses).
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { m } from "motion/react";
+import { Clock, ShoppingBag, UserRound } from "lucide-react";
+import { AppLogo } from "@fasolya/ui/components/AppLogo";
+import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
+import { useLanguage, useT } from "@fasolya/ui/language";
+import { LANGUAGES } from "@fasolya/ui/i18n";
+import { duration, easing } from "@fasolya/ui/motion";
 import { useSession } from "./session.tsx";
+import { CustomerShell } from "./customer-shell.tsx";
+import { Button, Empty } from "./ui.tsx";
+import { signedOutHelp } from "./frame-help.ts";
+import { withFrame } from "./frame.ts";
+import ui from "./ui.module.css";
 
-export function SignedIn({ children }: { children: ReactNode }) {
+type Tab = "orders" | "history" | "account";
+
+export function SignedIn({ children, tab }: { children: ReactNode; tab?: Tab }) {
   const { session, ready } = useSession();
   const router = useRouter();
   const path = usePathname();
   const ok = !!session?.profile;
-  useEffect(() => { if (ready && !ok) router.replace(`/login?next=${encodeURIComponent(path)}`); }, [ready, ok, router, path]);
-  return ok ? <>{children}</> : null;   // nothing flashes before the login page opens
+  useEffect(() => { if (ready && !ok && !tab) router.replace(`/login?next=${encodeURIComponent(path)}`); }, [ready, ok, tab, router, path]);
+  if (ok) return <>{children}</>;
+  if (ready && tab) return <SignedOutPage tab={tab} next={path} />;
+  return <Splash />;   // still reading the sign-in, or on its way to the login page
+}
+
+/** Fasolya's logo on the page colour; it fades in only after 150ms, so a quick check never flashes it. */
+function Splash() {
+  return (
+    <m.div className={ui.splash} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 0.15, duration: duration.base / 1000, ease: easing.out }} aria-busy>
+      <i><AppLogo /></i>
+    </m.div>
+  );
+}
+
+const WORDS = withFrame({ en: {}, ar: {}, syr: {}, ku: {} });
+const ICONS = { orders: ShoppingBag, history: Clock, account: UserRound };
+
+/** Orders, History or Account for a visitor who is not signed in: the tab's own title, why it is empty, and Sign in. */
+function SignedOutPage({ tab, next }: { tab: Tab; next: string }) {
+  const layout = useLayoutClass();
+  const { language } = useLanguage();
+  const t = useT(WORDS);
+  const router = useRouter();
+  return (
+    <CustomerShell t={t} rtl={LANGUAGES[language].dir === "rtl"} layout={layout} help={signedOutHelp} title={t(`tab.${tab}`)}
+      subtitle={t("signed_out.sub")}>
+      <Empty icon={ICONS[tab]} title={t(`signed_out.${tab}`)} line={t("signed_out.line")}
+        action={<Button touch variant="primary" data-help="sign-in" onClick={() => router.push(`/login?next=${encodeURIComponent(next)}`)}>{t("sign_in")}</Button>} />
+    </CustomerShell>
+  );
 }

@@ -1,7 +1,7 @@
 // apps/customer/app/frame-help.ts — the help of the buttons the customer frame draws on every page (customer-shell.tsx,
 // frame.tsx): the four tabs, Fasolya's name, Back, scan, the bell and its cards' buttons. Each page lists them with its own buttons, so its help explains every button
 // on the screen (CLAUDE.md section 7).
-import type { HelpEntry } from "@fasolya/ui/help";
+import type { HelpEntry, PageHelp } from "@fasolya/ui/help";
 
 export const frameHelp: HelpEntry[] = [
   { id: "tabs", title: "help.tabs.title", summary: "help.tabs.summary", steps: ["help.tabs.step.1"] },
@@ -12,3 +12,16 @@ export const frameHelp: HelpEntry[] = [
   { id: "bell", title: "help.bell.title", summary: "help.bell.summary", steps: ["help.bell.step.1"] },
   { id: "alert", title: "help.alert.title", summary: "help.alert.summary", steps: ["help.alert.step.1"] },
 ];
+
+/** Orders, History and Account for a visitor who is not signed in (gate.tsx): the frame's buttons it draws, and Sign in. */
+export const signedOutHelp: PageHelp = {
+  page: "signed-out",
+  title: "help.signed_out.title",
+  purpose: "help.signed_out.purpose",
+  steps: ["help.signed_out.step.1", "help.signed_out.step.2"],
+  notes: [],
+  buttons: [
+    { id: "sign-in", title: "sign_in", summary: "help.sign_in.summary", steps: ["help.sign_in.step.1"] },
+    ...frameHelp.filter((b) => ["tabs", "sidebar", "brand"].includes(b.id)),
+  ],
+};

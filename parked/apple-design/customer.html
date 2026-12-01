@@ -492,7 +492,7 @@ const PAGES={
    const chips=SECS.map((x,i)=>`<span class="chip ${i===U.sec?'on':''}" data-a="sec:${i}">${x}</span>`).join('');
    const hero=`<div class="hero">${logo(p)}<div class="grow"><b style="font:700 18px var(--f)">${p.n}</b><div class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</div></div><span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span></div>`;
    const lines=L.length?L.map(([q,nm,pr,i])=>`<div class="row"><div class="grow">${nm}<div class="sub amt">${f(pr)}</div></div><span class="qbtn" data-a="dec:${i}">−</span><b class="amt" style="min-width:18px;text-align:center">${q}</b><span class="qbtn" data-a="add:${i}">+</span></div>`).join('')
-     :'<div class="empty" style="height:auto;padding:40px 16px"><div class="sub">Tap a dish to add it to your order.</div></div>';
+     :empty('bag','Your order is empty','Tap a dish to add it to your order.');
    const kinds=['At my table','Takeaway','Delivery'];
    const where=['Table 5 · from the QR code on your table','Pick it up at Riva, about 20 min','To: Home · 60 Meter St, Erbil'][U.kind];
    return {back:'home',tools:'',top:v==='iphone'?'':hero+(p.open?'':`<div class="banner">${p.n} is not taking orders right now.</div>`)+`<div class="chips">${chips}</div>`,
@@ -541,7 +541,7 @@ const liveCard=(o,i,act,sel)=>{const p=place(o.slug);return `<div class="fr-live
 const orderBits=p=>{const L=cartLines(p.slug),n=cartQty(p.slug);
    const kinds=['At my table','Takeaway','Delivery'],where=['Table 5, from the QR code','Pick it up in about 20 min','To Home, 60 Meter St'][U.kind];
    const lines=L.length?L.map(([q,nm,pr,i])=>`<div class="row"><div class="grow">${nm}<div class="sub amt">${f(pr)}</div></div><span class="qbtn" data-a="dec:${i}">−</span><b class="amt" style="min-width:18px;text-align:center">${q}</b><span class="qbtn" data-a="add:${i}">+</span></div>`).join('')
-     :'<div class="empty" style="height:auto;padding:40px 16px"><div class="sub">Tap a dish to add it to your order.</div></div>';
+     :empty('bag','Your order is empty','Tap a dish to add it to your order.');
    const detail=`<div class="head"><div class="sub">${p.n} · ${kinds[U.kind]}</div><b>Your order</b></div><div class="lines">${lines}</div>
      <div class="tot"><div class="big"><span>Total</span><span class="amt">${f(cartSum(p.slug))}</span></div><div class="sub">${where}. You pay at ${['the table','pick up','the door'][U.kind]}.</div></div>
      <div class="acts"><button class="btn btn-p" data-a="order" ${n&&p.open?'':'disabled'}>Place order</button></div>`;

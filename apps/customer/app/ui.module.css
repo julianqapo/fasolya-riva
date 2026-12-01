@@ -63,8 +63,12 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 .empty { height: 100%; min-height: 220px; display: grid; place-items: center; text-align: center; padding: 24px; }
 .emptyBox { max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .emptyIc { width: 56px; height: 56px; border-radius: 16px; background: var(--accent-primary-tint); color: var(--accent-primary); display: grid; place-items: center; margin-bottom: 6px; }
-.emptyBox b { font-size: 18px; font-weight: 700; }
-.emptyBox span { font-size: 14px; color: var(--text-secondary); }
+.emptyBox > b { font-size: 18px; font-weight: 700; }
+.emptyBox > span { font-size: 14px; color: var(--text-secondary); }
+.emptyAct { margin-top: 10px; }
+/* while the sign-in is read (gate.tsx): Fasolya's logo centred on the page colour, as an iPhone app's launch screen */
+.splash { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg-surface); }
+.splash i { width: 72px; height: 72px; border-radius: 18px; overflow: hidden; display: block; box-shadow: var(--elev-1); }
 /* the detail card's parts (beside the page on large screens, full screen on the phone) */
 .head { padding: 16px 18px 12px; border-bottom: 0.5px solid var(--border-hairline); flex: none; }
 .head b { display: block; font-size: 20px; font-weight: 700; }

@@ -1,6 +1,6 @@
 "use client";
-// apps/customer/app/account/page.tsx — go.fasolya.com/account: the customer's own details and choices. Signed in only
-// (gate.tsx). Entry only: picks the view for the screen and wires the logic to it.
+// apps/customer/app/account/page.tsx — go.fasolya.com/account: the customer's own details and choices. Signed out, it
+// shows its own "Sign in to see …" page (gate.tsx). Entry only: picks the view for the screen and wires the logic to it.
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { useLanguage, useT } from "@fasolya/ui/language";
 import { LANGUAGES } from "@fasolya/ui/i18n";
@@ -18,7 +18,7 @@ import ku from "./i18n/ku.json";
 
 const WORDS = withFrame({ en, ar, syr, ku });
 
-export default function AccountPage() { return <SignedIn><Account /></SignedIn>; }
+export default function AccountPage() { return <SignedIn tab="account"><Account /></SignedIn>; }
 
 function Account() {
   const layout = useLayoutClass();

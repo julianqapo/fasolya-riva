@@ -52,6 +52,14 @@ opened a tool for staff.
   slid sideways, 2026-11-27.)
 - A place's logo colour is one of four theme tones picked by its id (no colour is saved per place).
 
+**Before sign-in is known, and signed out (`app/gate.tsx`, 2026-12-01):** while the device's sign-in is read, Fasolya's logo
+shows centred on the page colour, fading in after 150ms, as an iPhone app's launch screen. Why: the page was blank white
+until the check finished, and a customer who just scanned a QR code on a slow network took it for a broken app. Signed
+out, Places (go.fasolya.com, the login's own address) goes to the login page; Orders, History and Account show their own
+page with the tab's title, "Sign in to see …", and Sign in (back to the same page after). Why: a visitor on a place's page
+who tapped a tab was thrown onto the login with no word of why. Their words are in `app/i18n/`, their help `signedOutHelp`
+(`frame-help.ts`).
+
 **Pages:** [Login](login/README.md) · [Places](places/README.md)
 
 **Words:** each page's own `i18n/`, plus the app's own words (`app/i18n/`: the frame, the bell, scan, the menu and order parts; added by `withFrame`).

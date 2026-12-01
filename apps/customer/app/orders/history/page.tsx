@@ -1,7 +1,7 @@
 "use client";
 // apps/customer/app/orders/history/page.tsx — go.fasolya.com/orders/history (the History tab): every place the customer
 // visited and what they had. Under orders/, a name already reserved (SLUG RULE), so no business link can hide it.
-// Signed in only (gate.tsx). Entry only: picks the view for the screen and wires the logic to it.
+// Signed out, it shows its own "Sign in to see …" page (gate.tsx). Entry only: picks the view for the screen and wires the logic to it.
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { useLanguage, useT } from "@fasolya/ui/language";
 import { LANGUAGES } from "@fasolya/ui/i18n";
@@ -18,7 +18,7 @@ import ku from "./i18n/ku.json";
 
 const WORDS = withFrame({ en, ar, syr, ku });
 
-export default function HistoryPage() { return <SignedIn><History /></SignedIn>; }
+export default function HistoryPage() { return <SignedIn tab="history"><History /></SignedIn>; }
 
 function History() {
   const layout = useLayoutClass();
