@@ -3,7 +3,10 @@
 /* the page: the cards over the month-end table, edge to edge on the grey page colour */
 .body { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(10px, 1.6dvh, 14px); padding: 14px;
   background: var(--bg-canvas); }
-.phoneBody { padding: 8px 16px 10px; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+/* the phone: the month list keeps at least 180px under the cards; on a phone too short for both, the body scrolls inside
+   itself (the page never does). Before, the list got 0px on a 360×600 phone and vanished under the cards (STRICT SCREEN
+   RULES 22, owner 2026-12-01). */
+.phoneBody { padding: 8px 16px 10px; grid-template-rows: auto minmax(180px, 1fr); overflow-y: auto; overscroll-behavior: contain; }
 .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .phoneBody .cards { grid-template-columns: 1fr 1fr; gap: 10px; }
 .card { display: grid; gap: 6px; align-content: start; padding: 14px; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--elev-1); }

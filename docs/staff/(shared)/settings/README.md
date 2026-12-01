@@ -84,3 +84,6 @@ INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE
 page's own RATE_REQUIRED, CODE_REQUIRED, CONFIRM_REQUIRED; for Business and Notes LOCATION_TOO_FAR, BUSINESS_CLOSED,
 WEAK_PASSWORD, USERNAME_TAKEN, SERVER_NOT_PENDING, CLOUD_ONLY and the page's own CITY_REQUIRED, STREET_REQUIRED, NAME_REQUIRED, PASSWORD_REQUIRED,
 NOTE_REQUIRED, GPS_DENIED, GPS_FAILED; plus the shared ones; anything else UNKNOWN.
+
+**2026-12-01:** the rate line ("1 USD = 1.39 CAD") and a currency's symbol ("CA$") are isolated, so they keep their order
+inside Arabic, Syriac and Kurdish text. Why: unisolated they read "USD = 1.39 CAD 1" and "$CA".

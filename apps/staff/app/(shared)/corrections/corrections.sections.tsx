@@ -71,7 +71,7 @@ export function BillTable({ t, language, s }: Omit<P, "touch">) {
       {s.rows.map((b) => (
         <tr key={b.id} data-help="bill" aria-selected={s.current?.id === b.id} tabIndex={0} onClick={() => s.pick(b.id)}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(b.id); } }}>
-          <td className="numeric"><b className={styles.cellName}>#{formatNumber(b.id, language)}</b></td>
+          <td className="numeric"><b className={styles.cellName}>#{b.id}</b></td>
           <td className="numeric">{when(b.closedAt, language)}</td>
           <td>{where(t, language, b)}</td>
           <td className={`numeric ${styles.r}`}>{total(s, b, language)}</td>
@@ -99,7 +99,7 @@ export function BillList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"
             <ListRow key={b.id} index={i}>
               <button type="button" className={`${styles.insetRow} ${chosen && s.current?.id === b.id ? styles.sel : ""}`} data-help="bill"
                 aria-pressed={chosen ? s.current?.id === b.id : undefined} onClick={() => s.pick(b.id)}>
-                <span className={styles.rowText}><b className={styles.cellName}>#{formatNumber(b.id, language)}</b>
+                <span className={styles.rowText}><b className={styles.cellName}>#{b.id}</b>
                   <span className={styles.subCell}>{where(t, language, b)} · {when(b.closedAt, language)}</span></span>
                 <span className={`numeric ${styles.amount}`}>{total(s, b, language)}</span>
                 <span className={styles.chev}><Icon icon={Next} size={16} /></span>
@@ -212,7 +212,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
                     <span className={styles.stepper}>
                       <Button touch={touch} data-help="items-count" aria-label={t("less")} disabled={n <= 0} onClick={() => s.setBack(l.id, n - 1)}><Icon icon={Minus} /></Button>
                       <b className={`numeric ${styles.count}`}>{formatNumber(n, language)}</b>
-                      <Button touch={touch} data-help="items-count" aria-label={t("more")} disabled={n >= l.quantity} onClick={() => s.setBack(l.id, n + 1)}><Icon icon={Plus} /></Button>
+                      <Button touch={touch} data-help="items-count" aria-label={t("more_one")} disabled={n >= l.quantity} onClick={() => s.setBack(l.id, n + 1)}><Icon icon={Plus} /></Button>
                     </span>
                   </div>
                 );

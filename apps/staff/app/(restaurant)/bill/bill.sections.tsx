@@ -30,7 +30,7 @@ export function billTitle(t: T, language: Language, s: BillState) {
   const b = s.bill;
   if (!b) return t("title");
   if (b.place) return t("table", { n: `${formatNumber(b.place.number, language)}${b.place.label ? ` ${b.place.label}` : ""}` });
-  return t("takeaway_bill", { n: formatNumber(b.id, language) });
+  return t("takeaway_bill", { n: String(b.id) });
 }
 
 /** Back to the floor: a chevron before the title on a large screen and a tablet, as designed; on the phone, with its word. */

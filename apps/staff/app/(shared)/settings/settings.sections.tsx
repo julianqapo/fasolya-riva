@@ -31,10 +31,11 @@ import styles from "./settings.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SettingsState; touch: boolean };
 
-/** "1 USD = 1,310 IQD": the rate the way it is read, the stronger currency on the left. */
+/** "1 USD = 1,310 IQD": the rate the way it is read, the stronger currency on the left. Isolated, so in Arabic, Syriac and
+ *  Kurdish it keeps its order: unisolated, a right-to-left line showed it as "USD = 1.39 CAD 1" (owner, 2026-12-01). */
 function rateLine(t: T, language: Language, code: string, baseCode: string, rate: number) {
-  return rate >= 1 ? t("rate_line", { a: code, n: formatNumber(rate, language, rate % 1 ? 2 : 0), b: baseCode })
-    : t("rate_line", { a: baseCode, n: formatNumber(1 / rate, language, 2), b: code });
+  return isolate(rate >= 1 ? t("rate_line", { a: code, n: formatNumber(rate, language, rate % 1 ? 2 : 0), b: baseCode })
+    : t("rate_line", { a: baseCode, n: formatNumber(1 / rate, language, 2), b: code }));
 }
 const rateText = (t: T, language: Language, s: SettingsState, c: SettingsCurrency) =>
   (c.isBase ? t("base_short") : c.rate && s.base ? rateLine(t, language, c.code, s.base.code, c.rate) : t("no_rate_short"));
@@ -65,7 +66,7 @@ export function CurrencyTable({ t, language, s }: Omit<P, "touch">) {
         <tr key={c.id} className={c.isActive ? "" : styles.faded} data-help="currency" aria-selected={s.current?.id === c.id} tabIndex={0}
           onClick={() => s.pick(c.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(c.id); } }}>
           <td><b className={styles.cellName} dir="ltr">{c.code}</b></td>
-          <td>{c.symbol}</td>
+          <td>{isolate(c.symbol)}</td>
           <td className={`numeric ${styles.r}`}>{formatNumber(c.decimals, language)}</td>
           <td className={`numeric ${styles.r}`}>{rateText(t, language, s, c)}</td>
           <td className={styles.r}>{badge(t, c)}</td>
@@ -139,7 +140,7 @@ export function CurrencyDetail({ t, language, s, touch, back }: P & { back?: { r
         <b className={styles.headTitle} dir="ltr">{c.code} {c.symbol}</b>
       </div>
       <div className={styles.lines}>
-        <div className={styles.line}><span className={styles.key}>{t("col.symbol")}</span><b>{c.symbol}</b></div>
+        <div className={styles.line}><span className={styles.key}>{t("col.symbol")}</span><b>{isolate(c.symbol)}</b></div>   {/* isolated: "CA$" read as "$CA" in Arabic */}
         <div className={styles.line}><span className={styles.key}>{t("col.decimals")}</span><b className="numeric">{formatNumber(c.decimals, language)}</b></div>
         <div className={styles.line}><span className={styles.key}>{t("col.rate")}</span>
           <b className="numeric">{c.isBase ? t("all_totals", { code: c.code }) : c.rate && s.base ? rateLine(t, language, c.code, s.base.code, c.rate) : t("no_rate_short")}</b></div>

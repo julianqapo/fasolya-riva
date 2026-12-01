@@ -31,5 +31,8 @@
   "help.retry.summary": "ܛܥܢ ܩܘܝܡܐ ܬܘܒ ܒܬܪ ܩܛܪܐ.",
   "help.retry.step.1": "ܒܨܝ ܐܝܢܛܪܢܛ، ܘܕܘܫ ܠܗ.",
   "legend.count": "{tickets} ܦܬܩ̈ܐ · {dishes} ܡܐܟܘܠ̈ܬܐ ܠܡܒܫܠܘ",
-  "legend.late": "ܡܣܟܝܐ {n} ܩܛܝܢ̈ܬܐ ܐܘ ܝܬܝܪ"
+  "legend.late": "ܡܣܟܝܐ {n} ܩܛܝܢ̈ܬܐ ܐܘ ܝܬܝܪ",
+  "hours": "{h} ܫ {m}",
+  "days": "{d} ܝ {h} ܫ",
+  "table_unnumbered": "ܦܬܘܪܐ · #{n}"
 }

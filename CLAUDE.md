@@ -1166,7 +1166,7 @@ One line each; the full rule with its why is below in this section (and section 
     screen work is done, run `scripts/ui-sweep.js` in the browser on every page, every tab and every window the change
     can reach, signed in with real data, at every size of the design test checklist (section 3), in Arabic and English.
     It must report no page scroll, no sideways scroll, no squashed part, no parts on top of each other, no cut text, no
-    control off the screen and no crowded fields in a window. Then look at every screenshot against REJECTED BEFORE. Why:
+    control off the screen, no crowded fields in a window and no buttons touching. Then look at every screenshot against REJECTED BEFORE. Why:
     checking only that the page does not scroll let a squashed card, touching fields and a blank table number reach the
     owner, who found them one at a time. A screen not swept is not done.
 

@@ -31,5 +31,8 @@
   "help.retry.summary": "يحمّل القائمة مجدداً بعد مشكلة.",
   "help.retry.step.1": "تحقّق من الإنترنت ثم اضغطه.",
   "legend.count": "{tickets} تذاكر · {dishes} أطباق للطبخ",
-  "legend.late": "تنتظر {n} دقيقة أو أكثر"
+  "legend.late": "تنتظر {n} دقيقة أو أكثر",
+  "hours": "{h} س {m}",
+  "days": "{d} ي {h} س",
+  "table_unnumbered": "طاولة · #{n}"
 }

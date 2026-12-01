@@ -37,3 +37,7 @@ row, Takeaway and Add table in the bar under the thumb. The page never scrolls; 
 PLACE_NUMBER_TAKEN, PLACE_TAKEN (closing or removing a table with an open bill), PLACE_UNAVAILABLE, INVALID_VALUE,
 NOT_FOUND (refreshes the floor), NUMBER_REQUIRED (checked before sending), NO_PERMISSION, SUBSCRIPTION_EXPIRED,
 STAFF_INACTIVE, TIMEOUT, OFFLINE; anything else UNKNOWN.
+
+**2026-12-01:** how long a bill is open reads "38 min", "1 h 10", and past a day "2 d 6 h" (shared `elapsed()`), never
+"98 h 54". Note for the owner: a table bill with no table number shows on the Floor as a takeaway tile, while the Kitchen
+calls it a table bill; which it should be is the owner's call.

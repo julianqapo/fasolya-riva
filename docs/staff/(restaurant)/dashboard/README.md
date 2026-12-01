@@ -27,3 +27,5 @@ changes always across the width. The big number stays on one line.
 
 ## Known limit
 "Today" starts at midnight in the business's own time zone (`shared/services/zone.ts`), wherever the device is. Why: an owner abroad must see their restaurant's day, not the day where they are.
+
+**2026-12-01:** "Oldest" waits read in minutes, hours, then days (shared `elapsed()`), the same as the Kitchen and Floor.

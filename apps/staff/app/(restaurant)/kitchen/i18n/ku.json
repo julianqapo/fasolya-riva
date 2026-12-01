@@ -31,5 +31,8 @@
   "help.retry.summary": "دوای کێشەیەک لیستەکە دووبارە بار دەکات.",
   "help.retry.step.1": "ئینتەرنێت بپشکنە، پاشان دایبگرە.",
   "legend.count": "{tickets} پسوولە · {dishes} خواردن بۆ لێنان",
-  "legend.late": "{n} خولەک یان زیاتر چاوەڕێیە"
+  "legend.late": "{n} خولەک یان زیاتر چاوەڕێیە",
+  "hours": "{h} ک {m}",
+  "days": "{d} ڕ {h} ک",
+  "table_unnumbered": "مێز · #{n}"
 }

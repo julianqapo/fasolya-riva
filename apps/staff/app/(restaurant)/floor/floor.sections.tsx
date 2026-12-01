@@ -16,7 +16,7 @@ import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { elapsed, formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import { errorKey, tileKey, type FloorState, type Tile } from "./floor.logic.ts";
 import styles from "./floor.module.css";
@@ -34,9 +34,8 @@ const nameOf = (x: Tile, t: T, language: Language) => (x.kind === "table"
   ? t("table", { n: `${formatNumber(x.place.number, language)}${x.place.label ? ` ${x.place.label}` : ""}` })
   : t("takeaway_bill", { n: formatNumber(x.bill.id, language) }));
 
-/** How long a bill is open, as the playground writes it: "38 min", "1 h 10". */
-export const openFor = (min: number, t: T, language: Language) => (min < 60 ? t("minutes", { n: formatNumber(min, language) })
-  : t("hours", { h: formatNumber(Math.floor(min / 60), language), m: formatNumber(min % 60, language) }));
+/** How long a bill is open, as the playground writes it: "38 min", "1 h 10", and past a day "2 d 6 h" (shared elapsed). */
+export const openFor = (min: number, t: T, language: Language) => elapsed(min, t, language);
 
 /** The search in the top bar: a table by its number or label, a takeaway by its number. */
 export function SearchField({ t, s }: Pick<P, "t" | "s">) {

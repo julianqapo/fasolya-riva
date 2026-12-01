@@ -35,5 +35,8 @@
   "system": "سیستەم",
   "act.insert": "زیادی کرد",
   "act.update": "گۆڕی",
-  "act.delete": "لایبرد"
+  "act.delete": "لایبرد",
+  "minutes": "{n} خ",
+  "hours": "{h} ک {m}",
+  "days": "{d} ڕ {h} ک"
 }

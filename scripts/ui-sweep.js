@@ -8,6 +8,7 @@
 //   cut    text wider than the box that clips it (rule 14)
 //   off    buttons, links and titles outside the screen and not inside a part that scrolls (rule 15)
 //   crowd  stacked fields, lists or notes in an open window closer than 6px (rule 25)
+//   touch  two buttons or links side by side or stacked less than 4px apart (rule 19; Expenses' Kinds and + Expense touched)
 // Every list must be empty. Why a script: checking by eye that a page does not scroll let a squashed card, touching fields
 // and a blank label reach the owner, one at a time (owner, 2026-12-01).
 // Not a fault: a hidden test browser pauses animations, so a part still sliding in (8px down) may show as overlap or
@@ -19,7 +20,7 @@
     + ":" + (e.innerText || "").trim().slice(0, 18).replace(/\n/g, " ");
   const inScroller = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const c = getComputedStyle(p); if (/auto|scroll/.test(c.overflowY + c.overflowX)) return true; } return false; };
   const all = [...document.querySelectorAll("body *")].filter((e) => !e.closest("nextjs-portal") && !e.closest("svg"));
-  const out = { size: `${W}x${H}`, page: location.pathname + location.search, ps: d.scrollHeight - H, ss: d.scrollWidth - W, squash: [], overlap: [], cut: [], off: [], crowd: [] };
+  const out = { size: `${W}x${H}`, page: location.pathname + location.search, ps: d.scrollHeight - H, ss: d.scrollWidth - W, squash: [], overlap: [], cut: [], off: [], crowd: [], touch: [] };
   for (const e of all) {
     const c = getComputedStyle(e);
     if (c.display === "none" || c.visibility === "hidden") continue;
@@ -36,6 +37,16 @@
       if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 6 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 6) out.overlap.push(`${name(kids[i])} X ${name(kids[j])}`);
     }
   }
+  const openWin = document.querySelector("dialog[open], [role=dialog]");   // with a window open, only its own buttons count
+  const pressable = (openWin ? all.filter((e) => openWin.contains(e)) : all).filter((e) => e.matches("button,a,[role=radio]") && e.getBoundingClientRect().width > 0 && !e.closest("[role=radiogroup],[role=tablist],nav"));   // a tab bar's and a switch's parts sit together on purpose
+  for (let i = 0; i < pressable.length; i++) for (let j = i + 1; j < pressable.length; j++) {
+    const a = pressable[i].getBoundingClientRect(), b = pressable[j].getBoundingClientRect();
+    if (pressable[i].contains(pressable[j]) || pressable[j].contains(pressable[i])) continue;
+    const vOver = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top), hOver = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const hGap = Math.max(a.left, b.left) - Math.min(a.right, b.right), vGap = Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom);
+    const listRows = hOver > 8 && Math.abs(a.width - b.width) < 2;   // rows of one list sit together on purpose (rule 19)
+    if ((vOver > 8 && hGap >= 0 && hGap < 4) || (!listRows && hOver > 8 && vGap >= 0 && vGap < 4)) out.touch.push(`${name(pressable[i])} | ${name(pressable[j])}`);
+  }
   const win = document.querySelector("dialog[open], [role=dialog]");
   if (win) for (const p of win.querySelectorAll("*")) {
     const kids = [...p.children].filter((k) => { const r = k.getBoundingClientRect(); return getComputedStyle(k).position !== "absolute" && r.height > 20 && r.width > 40
@@ -45,6 +56,6 @@
       if (Math.abs(a.left - b.left) < 40 && gap >= 0 && gap < 6) out.crowd.push(`${name(kids[i - 1])} | ${name(kids[i])} gap ${Math.round(gap)}`);
     }
   }
-  for (const k of ["squash", "overlap", "cut", "off", "crowd"]) out[k] = [...new Set(out[k])].slice(0, 15);
+  for (const k of ["squash", "overlap", "cut", "off", "crowd", "touch"]) out[k] = [...new Set(out[k])].slice(0, 15);
   return JSON.stringify(out);
 })();

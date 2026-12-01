@@ -31,5 +31,8 @@
   "help.retry.summary": "Loads the list again after a problem.",
   "help.retry.step.1": "Check the internet, then tap it.",
   "legend.count": "{tickets} tickets · {dishes} dishes to cook",
-  "legend.late": "Waiting {n} min or more"
+  "legend.late": "Waiting {n} min or more",
+  "hours": "{h} h {m}",
+  "days": "{d} d {h} h",
+  "table_unnumbered": "Table · #{n}"
 }

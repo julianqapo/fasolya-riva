@@ -9,7 +9,7 @@ import type { LucideIcon } from "lucide-react";
 import { Boxes, ChefHat, History, LayoutGrid, ShoppingBag, TrendingUp } from "lucide-react";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
-import { formatMoney, formatNumber, formatDateTime, isolate, type Language } from "@fasolya/ui/i18n";
+import { elapsed, formatMoney, formatNumber, formatDateTime, isolate, type Language } from "@fasolya/ui/i18n";
 import { isLow } from "@fasolya/services/inventory";
 import type { DashboardState, Part } from "./dashboard.logic.ts";
 import styles from "./dashboard.module.css";
@@ -62,14 +62,14 @@ export function Cards({ t, language, s }: Omit<P, "touch">) {
         {(d) => {
           const oldest = d.reduce((o, l) => Math.min(o, l.createdAt.getTime()), Infinity);
           return <Big value={t("dishes", { n: n(d.reduce((x, l) => x + l.quantity, 0)) })}
-            lines={[[t("tickets"), n(new Set(d.map((l) => l.idBill)).size)], [t("oldest"), Number.isFinite(oldest) ? t("min", { n: n(minutes(oldest, s.now)) }) : "—"]]} />;
+            lines={[[t("tickets"), n(new Set(d.map((l) => l.idBill)).size)], [t("oldest"), Number.isFinite(oldest) ? elapsed(minutes(oldest, s.now), t, language) : "—"]]} />;
         }}
       </Card>
       <Card {...c} index={3} part={s.orders} icon={ShoppingBag} title={t("online")} href="/online-orders/">
         {(d) => {
           const oldest = d.orders.reduce((o, x) => Math.min(o, x.createdAt.getTime()), Infinity);
           return <Big value={t("waiting", { n: n(d.orders.length) })}
-            lines={[[t("oldest"), Number.isFinite(oldest) ? t("min", { n: n(minutes(oldest, s.now)) }) : "—"], [t("expire_after"), t("min", { n: n(30) })]]} />;
+            lines={[[t("oldest"), Number.isFinite(oldest) ? elapsed(minutes(oldest, s.now), t, language) : "—"], [t("expire_after"), t("min", { n: n(30) })]]} />;
         }}
       </Card>
       <Card {...c} index={4} part={s.stock} icon={Boxes} title={t("stock")} href="/inventory/">

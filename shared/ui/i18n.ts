@@ -89,3 +89,15 @@ export function formatDateTime(date: Date, language: Language, timeZone: string,
                                options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }): string {
   return new Intl.DateTimeFormat(LOCALE[language], { ...options, timeZone }).format(date);
 }
+
+/** How long something has waited, written the same on every page (STRICT SCREEN RULES 28): "38 min", "1 h 10", "2 d 6 h".
+ *  The page's own dictionary holds the three words ("minutes", "hours", "days"), so each language writes them its own
+ *  way. Why: the Kitchen wrote a two-day-old ticket as "3,229 min" and the Floor a four-day-old takeaway as "98 h 54",
+ *  which a cook or a waiter cannot read at a glance (owner, 2026-12-01). */
+export function elapsed(minutes: number, t: (key: string, vars?: Record<string, string | number>) => string, language: Language): string {
+  const n = (x: number) => formatNumber(x, language);
+  const m = Math.max(0, Math.floor(minutes));
+  if (m < 60) return t("minutes", { n: n(m) });
+  if (m < 24 * 60) return t("hours", { h: n(Math.floor(m / 60)), m: n(m % 60) });
+  return t("days", { d: n(Math.floor(m / (24 * 60))), h: n(Math.floor((m % (24 * 60)) / 60)) });
+}

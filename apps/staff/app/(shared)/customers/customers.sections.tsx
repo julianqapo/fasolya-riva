@@ -155,7 +155,7 @@ export function CustomerDetail({ t, language, s, touch, back }: P & { back?: { r
             <ListRow key={x.idBill} index={i}>
               <button type="button" className={`${styles.debt} ${d?.idBill === x.idBill ? styles.debtOn : ""}`} data-help="debt-pick"
                 aria-pressed={d?.idBill === x.idBill} onClick={() => s.chooseDebt(x.idBill)}>
-                <span className={styles.rowText}><span>{t("bill", { n: formatNumber(x.idBill, language) })}</span>
+                <span className={styles.rowText}><span>{t("bill", { n: String(x.idBill) })}</span>
                   <span className={styles.subCell}>{t("since", { date: day(x.since, language) })}</span></span>
                 <span className={`numeric ${styles.amount}`}>{money(x.owed, s.base, language)}</span>
               </button>
@@ -203,7 +203,7 @@ export function Windows({ t, language, s, touch }: P) {
       </Modal>
       <Modal open={!!dw} onClose={s.close} title={t(dw?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dw?.kind === "write_off" ? Trash2 : HandCoins}
         tone={dw?.kind === "write_off" ? "danger" : "accent"} closeLabel={t("close")} origin={s.origin} wide
-        context={dw && s.current ? `${s.current.name} · ${t("bill", { n: formatNumber(dw.debt.idBill, language) })}` : t("title")}
+        context={dw && s.current ? `${s.current.name} · ${t("bill", { n: String(dw.debt.idBill) })}` : t("title")}
         footer={dw?.kind === "write_off"
           ? <Button variant="danger" touch={touch} loading={s.busy} data-help="write-off-save" onClick={() => void s.saveDebt()}>
               <Icon icon={Trash2} />{t("write_off_save")}</Button>

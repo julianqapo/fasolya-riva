@@ -10,7 +10,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import { formatNumber, type Language } from "@fasolya/ui/i18n";
+import { elapsed, formatNumber, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import { LATE_MINUTES, type KitchenState, type Ticket } from "./kitchen.logic.ts";
 import styles from "./kitchen.module.css";
@@ -32,8 +32,9 @@ function TicketCard({ t, language, s, x, touch }: P & { x: Ticket }) {
     // a ticket as in parked/apple-design/: its name and minutes on top (tinted when late), each dish a row with a round tick
     <article className={`${styles.ticket} ${late ? styles.late : ""}`}>
       <header className={styles.ticketHead}>
-        <span className={styles.title}>{x.takeaway ? t("takeaway", { n: formatNumber(x.idBill, language) }) : t("table", { n: formatNumber(x.placeNumber ?? 0, language) })}</span>
-        <span className={styles.wait}>{t("minutes", { n: formatNumber(wait, language) })}</span>
+        <span className={styles.title}>{x.takeaway ? t("takeaway", { n: String(x.idBill) }) : x.placeNumber != null ? t("table", { n: formatNumber(x.placeNumber, language) })
+          : t("table_unnumbered", { n: String(x.idBill) })}   {/* a table bill with no table number (a seat joined by link): never "Table 0"; a bill number is an id, so no thousands comma */}</span>
+        <span className={styles.wait}>{elapsed(wait, t, language)}</span>
       </header>
       <ul className={styles.lines}>
         <AnimatePresence mode="popLayout" initial={false}>

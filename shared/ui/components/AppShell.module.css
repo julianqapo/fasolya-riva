@@ -107,7 +107,10 @@
 .largeTitle { margin: 0; font-size: clamp(26px, 4dvh, 32px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
   color: var(--text-primary); overflow-wrap: anywhere; }
 .phoneHead .subtitle { font-size: 13px; }
-.phoneTools { padding-top: 8px; min-width: 0; }
+/* the page's tools under the phone's large title (a switch, then its buttons) wrap as a row with 8px between them, lined up
+   on their middles (STRICT SCREEN RULES 19, 21). Before, they ran together as plain inline boxes: Expenses' Kinds and
+   + Expense touched, 6px out of line, 2px under the switch (owner, 2026-12-01). */
+.phoneTools { padding-top: 8px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .phoneMain { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
 /* the page's main action floats above the tab bar, within the thumb's reach */
 .actionBar { flex: none; z-index: 10; display: flex; gap: 10px; margin: 0 10px 8px; padding: 8px; border-radius: 16px;

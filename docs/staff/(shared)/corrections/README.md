@@ -40,3 +40,6 @@ AMOUNT_REQUIRED, ITEMS_REQUIRED, plus the shared ones; anything else UNKNOWN.
 ## Known limits
 Only payments are fixed here; a debt on the wrong customer, a refund or a tip saved wrong are fixed by cancelling it on
 the bill (cancel_transaction) and saving it again. A payment's currency is kept as it was.
+
+**2026-12-01:** the + button's word is `more_one` ("One more"), never `more`: a page key named like a shell word replaces
+it, and the phone's More tab read "One more" on this page. Guard: `shared/ui/shell-words.test.ts`.

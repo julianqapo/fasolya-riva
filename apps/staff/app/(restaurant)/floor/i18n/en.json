@@ -113,5 +113,6 @@
   "help.moveto.summary": "The bill moves to this table.",
   "help.moveto.step.1": "Tap the table the guests sit at now.",
   "error.move.PLACE_TAKEN": "Someone just opened a bill at this table. Pick another free table.",
-  "error.move.PLACE_UNAVAILABLE": "This table was just closed. Pick another free table."
+  "error.move.PLACE_UNAVAILABLE": "This table was just closed. Pick another free table.",
+  "days": "{d} d {h} h"
 }

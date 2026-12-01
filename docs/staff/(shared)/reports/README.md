@@ -29,3 +29,6 @@ Each period starts at midnight in the business's own time zone (`shared/services
 bills (shortcut comment in the code); that moves to a database report function when a period holds more bills.
 How many customers owe is counted from the customer list, which a login with view_reports alone may not read: it then
 shows 0 (shortcut comment in the code) until a count function gives it.
+
+**2026-12-01:** on the phone the month list keeps at least 180px under the cards; on a phone too short for both, the body
+scrolls inside itself. Why: on a 360×600 phone the list got 0px and vanished under the cards (STRICT SCREEN RULES 22).

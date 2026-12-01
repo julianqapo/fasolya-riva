@@ -52,7 +52,7 @@ computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
       in with real data, at every size above, in Arabic and English; it reports nothing. How: open the page in the test
       browser, paste the file's text into the console (or the browser tool's JavaScript), read its answer. It finds a
       page that scrolls, sideways scroll, a squashed part (content taller than a box that clips), parts on top of each
-      other, cut text, a control off the screen, and fields in a window closer than 6px. Open each window and run it
+      other, cut text, a control off the screen, fields in a window closer than 6px, and buttons touching (less than 4px apart). Open each window and run it
       again. Why: checking only that the page fits let a squashed card and touching fields reach the owner.
       Two things it reports that are not faults: a hidden test browser pauses animations, so a part still mid slide-in
       (8px down) can show as overlapping or squashed; check it again with the browser shown before fixing anything.

@@ -28,3 +28,7 @@ Large screen: many ticket columns across the width; tablet: two or three; phone:
 ## Answers
 BILL_CLOSED (the bill closed: the ticket leaves), NOT_FOUND (cancelled elsewhere: the list refreshes), NO_PERMISSION,
 SUBSCRIPTION_EXPIRED, STAFF_INACTIVE, TIMEOUT, OFFLINE; anything else UNKNOWN.
+
+**2026-12-01 (owner's UX sweep):** a ticket's wait reads "12 min", "2 h 5", then "2 d 6 h" (shared `elapsed()` in
+`shared/ui/i18n.ts`), never "3,229 min". A table bill with no table number (a seat joined by link) is titled
+"Table · #<bill>", never "Table 0" (STRICT SCREEN RULES 27). Bill numbers are ids, written without a thousands comma.
