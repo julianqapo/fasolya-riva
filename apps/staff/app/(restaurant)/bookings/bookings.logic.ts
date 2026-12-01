@@ -13,6 +13,7 @@ import type { Booking, BookingDay, BookingPage, BookingSort } from "@fasolya/ser
 import type { Sort } from "@fasolya/ui/components/Table";
 import { parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { newRequestKey } from "@fasolya/services/request-key";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -53,7 +54,7 @@ export function useBookings(t: T) {
     amount: "", method: "cash" as PaymentMethod, status: "cancelled" as "cancelled" | "no_show" });
   // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= crypto.randomUUID());
+  const keyNow = () => (key.current ??= newRequestKey());
 
   const ask = useCallback((offset: number) => withTimeout(db.bookings.page({ day, sort: sort.by as BookingSort, descending: sort.descending, offset })),
     [db, day, sort]);

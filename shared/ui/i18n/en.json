@@ -264,5 +264,14 @@
   "print_problem.table": "table {n}",
   "print_problem.more": "(and {n} more)",
   "error.DNS_UNAVAILABLE": "The shop PC's secure address is not set up on the cloud yet. Contact support.",
-  "error.DNS_FAILED": "The shop PC's address could not be saved. It tries again by itself."
+  "error.DNS_FAILED": "The shop PC's address could not be saved. It tries again by itself.",
+  "emergency.unreachable.title": "The shop PC cannot be reached",
+  "emergency.unreachable.line": "Its address cannot be found: the internet may be down.",
+  "emergency.keep_working": "Internet is down: keep working here",
+  "emergency.or_address": "If that does not open:",
+  "emergency.check_pc": "Check that the shop PC is on and on this Wi-Fi.",
+  "emergency.mode": "Emergency mode: the internet is down. Log in again here; this page is not protected.",
+  "emergency.back": "Internet is back. Finish what you're doing, then go back to the app.",
+  "emergency.back_apple": "Close this page and open Fasolya from the home screen.",
+  "error.EMERGENCY_CLOSED": "The internet works again: go back to the app at its normal address."
 }

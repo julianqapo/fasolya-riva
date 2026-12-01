@@ -12,6 +12,7 @@ import type { CashMove, ExpenseRow, ExpensePage, ExpenseSort, ExpenseType, Expen
 import type { Sort } from "@fasolya/ui/components/Table";
 import { parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { newRequestKey } from "@fasolya/services/request-key";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -47,7 +48,7 @@ export function useExpenses(t: T) {
   const [newType, setNewType] = useState("");
   // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= crypto.randomUUID());
+  const keyNow = () => (key.current ??= newRequestKey());
 
   // the kinds, currencies and the drawer
   const loadData = useCallback(async (quiet = false) => {

@@ -12,8 +12,8 @@ export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026
     copy: null, move: null, posResetAt: null, unsent: null, lastSyncedAt: null, pcSeenAt: null, syncProblem: null };
   // switchedOff: a PC switched off with that many changes never sent (TRYING HYBRID AGAIN)
   let pc: SetupStatus = switchedOff === null
-    ? { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null, move: null, startAgain: null }
-    : { stage: "replaced", slug: "riva", askedBy: null, askedAt: null, progress: null, problem: null, move: null, startAgain: { unsent: switchedOff } };
+    ? { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null, move: null, startAgain: null, emergency: null }
+    : { stage: "replaced", slug: "riva", askedBy: null, askedAt: null, progress: null, problem: null, move: null, startAgain: { unsent: switchedOff }, emergency: null };
   const PC_ID = "cccccccc-0000-4000-8000-000000000001";
   const wait = <T,>(value: () => T) => new Promise<T>((resolve, reject) =>
     setTimeout(() => { try { resolve(value()); } catch (e) { reject(e); } }, delayMs));
@@ -63,12 +63,12 @@ export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026
       if (typed !== password) throw new DbError("WRONG_LOGIN");
       if (username.trim().toLowerCase() !== "owner") throw new DbError("OWNER_ONLY");
       if ((pc.startAgain.unsent ?? 0) > 0 && !confirm) throw new DbError("UNSENT_CHANGES");
-      pc = { stage: "waiting", slug: pc.slug, askedBy: "owner", askedAt: new Date(), progress: null, problem: null, move: null, startAgain: null };
+      pc = { stage: "waiting", slug: pc.slug, askedBy: "owner", askedAt: new Date(), progress: null, problem: null, move: null, startAgain: null, emergency: null };
       return { ...pc };
     }),
     startOver: () => wait(() => {
       if (pc.stage !== "request_gone") throw new DbError("ALREADY_PAIRED");
-      pc = { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null, move: null, startAgain: null };
+      pc = { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null, move: null, startAgain: null, emergency: null };
       return { ...pc };
     }),
   };

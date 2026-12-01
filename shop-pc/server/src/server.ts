@@ -24,6 +24,7 @@ import { CloudError } from "./cloud.ts";
 import { PairingError } from "./pairing.ts";
 import type { FoundPrinter } from "./printers.ts";
 import { passOn, passedOn } from "./proxy.ts";
+import type { EmergencyStatus } from "./emergency.ts";
 import type { Lifecycle } from "./lifecycle.ts";
 import { serveApp } from "./static.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
@@ -41,7 +42,12 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   /** the printers this PC reaches (printers.ts), for the Printers page */
   printers?: { found(): Promise<FoundPrinter[]> };
   /** cloud mode: where requests are passed on, and the cloud's check of its own logins (jwt.ts) */
-  cloud?: { url: string; key: string; verify: (token: string, now: number) => Claims | null } };
+  cloud?: { url: string; key: string; verify: (token: string, now: number) => Claims | null };
+  /** emergency mode (emergency.ts): set on the plain door's handler only. Its logins carry door "emergency" and work only
+   *  through it while it is open; the normal address refuses them, and the door refuses the normal address's logins. */
+  door?: { open: () => boolean };
+  /** the emergency door's state and names, for the setup page and the staff app (null: not a hybrid PC at work) */
+  emergency?: () => EmergencyStatus | null };
 
 const MAX_BODY = 1024 * 1024;   // a request body over 1 MB is refused unread: no screen sends anything near it
 const ALLOWED = new Set(ALLOWED_FUNCTIONS);
@@ -98,7 +104,12 @@ export function createHandler(deps: Deps) {
   const login = (req: IncomingMessage): Claims | null => {
     const auth = req.headers.authorization ?? "";
     if (!auth.startsWith("Bearer ")) return null;
-    return verifyJwt(auth.slice(7), deps.key, now()) ?? deps.cloud?.verify(auth.slice(7), now()) ?? null;
+    const claims = verifyJwt(auth.slice(7), deps.key, now()) ?? deps.cloud?.verify(auth.slice(7), now()) ?? null;
+    if (!claims) return null;
+    // a login of the emergency door only there, and only while it is open; the door takes no other login
+    const emergency = (claims as Claims & { door?: unknown }).door === "emergency";
+    if (deps.door ? !emergency || !deps.door.open() : emergency) return null;
+    return claims;
   };
 
   async function staffLogin(req: IncomingMessage, res: ServerResponse) {
@@ -115,7 +126,7 @@ export function createHandler(deps: Deps) {
       (await query("SELECT public.check_staff_password($1, $2, $3, $4::inet) AS r", [input.slug, input.username, input.password, address])).rows[0].r) as
       { ok: boolean; id_business?: number; id_staff?: number; is_admin?: boolean; code?: string; retry_after?: string };
     if (!answer.ok) { json(res, 401, { code: answer.code ?? "WRONG_LOGIN", retry_after: answer.retry_after ?? null }); return; }
-    const claims = claimsFor(Number(answer.id_business), Number(answer.id_staff), now(), randomUUID());
+    const claims = { ...claimsFor(Number(answer.id_business), Number(answer.id_staff), now(), randomUUID()), ...(deps.door ? { door: "emergency" } : {}) };
     json(res, 200, { token: await signJwt(claims, deps.key), expires_at: claims.exp, is_admin: !!answer.is_admin });
   }
 
@@ -182,7 +193,7 @@ export function createHandler(deps: Deps) {
    *  the owner said no. No login: asking carries the person's own username and password, which the cloud checks. */
   async function setupCall(req: IncomingMessage, res: ServerResponse, path: string) {
     if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
-    if (path === "/setup/v1/status" && req.method === "GET") { json(res, 200, deps.setup.status()); return; }
+    if (path === "/setup/v1/status" && req.method === "GET") { json(res, 200, { ...deps.setup.status(), emergency: deps.emergency?.() ?? null }); return; }
     if (path === "/setup/v1/ask" && req.method === "POST") {
       const input = readInput(await readBody(req));
       if (!input) { json(res, 400, appError("INVALID_VALUE", "link name, username and password")); return; }

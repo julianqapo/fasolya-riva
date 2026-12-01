@@ -56,6 +56,9 @@
 .warn { display: grid; gap: 8px; justify-items: center; padding: 12px 14px; border-radius: 12px; background: var(--accent-highlight-tint); }
 .warn .line { color: var(--accent-highlight-text); text-align: center; }
 
+/* emergency mode: the QR code of this PC's own address, centred */
+.qr { display: grid; justify-items: center; }
+
 /* short screens: the line under Fasolya steps aside first (with an error shown, the form needs the height up to 860px) */
 @media (max-height: 860px) { .brandLine { display: none; } }
 @media (max-height: 560px) { .brand { grid-auto-flow: column; align-items: center; justify-content: center; gap: 10px; }

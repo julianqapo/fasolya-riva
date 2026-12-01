@@ -829,10 +829,14 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
      stolen login ends with the outage; a stolen password does not, so that staff member changes it.
    - **What the code must do for it:** everything the staff app needs works on a plain page. The request key
      (sql/RULES.md: REQUEST KEY RULE) is made with `crypto.getRandomValues`, never `crypto.randomUUID`, which
-     browsers allow only on padlock pages (ten logic files use it today; changed when emergency mode is built).
+     browsers allow only on padlock pages (shared/services/request-key.ts: newRequestKey; a test refuses any
+     crypto.randomUUID in the apps).
      Copy link, push and the offline worker already switch themselves off there. The container (section 5) picks
      `LocalServerAdapter` for a `.local` name or a LAN address, which only the shop PC serves.
-   - **Built with the local server (Build order, step 5); test first** on real devices with the internet off: an
+   - **Built (2026-12-01):** shop-pc/server/src/emergency.ts (the name check every minute, the announced name with
+     multicast DNS, the plain door on port 80, its own logins, 5 minutes "back"), apps/staff/app/shop-pc-emergency.tsx
+     (the "cannot be reached" screen with the saved link, the emergency page's line), the shop PC's setup page (its
+     address and QR code). Not yet tried on real devices: **test first** on real devices with the internet off: an
      older Android tablet opening the `.local` name, how the page opens over the installed app and closes back on
      Android and iPad, whether Chrome shows a "not secure" page before a plain address, and a staff phone with
      mobile data on still reaching the shop PC.

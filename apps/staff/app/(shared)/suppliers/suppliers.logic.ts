@@ -15,6 +15,7 @@ import type { Sort } from "@fasolya/ui/components/Table";
 import { pickText } from "@fasolya/services/text";
 import { amountText, parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { newRequestKey } from "@fasolya/services/request-key";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -65,7 +66,7 @@ export function useSuppliers(t: T, language: string) {
   const [discount, setDiscountForm] = useState<{ type: "amount" | "percent"; value: string }>({ type: "percent", value: "" });
   // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= crypto.randomUUID());
+  const keyNow = () => (key.current ??= newRequestKey());
 
   useEffect(() => { void withTimeout(db.suppliers.currencies()).then(setData, () => undefined); }, [db]);
   const ask = useCallback((offset: number) => withTimeout(db.suppliers.page({ search: "", sort: sort.by as SupplierSort,

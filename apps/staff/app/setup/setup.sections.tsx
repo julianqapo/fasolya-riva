@@ -6,6 +6,7 @@ import { m } from "motion/react";
 import { CircleCheck, CloudUpload, Eye, EyeOff, Hourglass, Server, ServerOff, TriangleAlert, Download, ShieldCheck } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { ProgressBar } from "@fasolya/ui/components/ProgressBar";
+import { QrCode } from "@fasolya/ui/components/QrCode";
 import { Button } from "@fasolya/ui/components/Button";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -56,7 +57,7 @@ export function Stage({ t, language, s, touch }: P) {
         : st.stage === "approved" ? <Approved t={t} touch={touch} />
         : st.stage === "preparing" ? <Copying t={t} language={language} s={s} />
         : st.stage === "ready" && st.startAgain ? <Moved t={t} language={language} s={s} touch={touch} />
-        : st.stage === "ready" ? <Ready t={t} touch={touch} />
+        : st.stage === "ready" ? <Ready t={t} s={s} touch={touch} />
         : st.stage === "replaced" ? <Replaced t={t} language={language} s={s} touch={touch} />
         : <Lines icon={ServerOff} tone="danger" title={t("closed.title")} lines={[t("closed.line")]} />}
       {/* what went wrong while it works on its own (no internet, a copy that must be tried again) */}
@@ -201,12 +202,21 @@ function Approved({ t, touch }: { t: T; touch: boolean }) {
 }
 
 /** Ready: staff log in on this PC. */
-function Ready({ t, touch }: { t: T; touch: boolean }) {
+function Ready({ t, s, touch }: { t: T; s: SetupState; touch: boolean }) {
+  const e = s.status?.emergency;
   return (
     <>
       <Lines icon={CircleCheck} tone="ok" title={t("ready.title")} lines={[t("ready.line")]} />
       <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
         {t("open_app")}</Button>
+      {/* emergency mode: this PC's own address on the Wi-Fi and a QR code that opens it, the way in when the links fail */}
+      <Reveal show={!!e?.address}>
+        {e?.address && <div className={styles.again}>
+          <p className={styles.hint}>{t(e.state === "closed" ? "emergency_pc.normal" : "emergency_pc.open")}</p>
+          <p className={styles.count}><b>http://{e.name}</b> · http://{e.address}</p>
+          <div className={styles.qr}><QrCode text={`http://${e.address}/`} label={t("emergency_pc.qr")} size={160} /></div>
+        </div>}
+      </Reveal>
     </>
   );
 }

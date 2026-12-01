@@ -264,5 +264,14 @@
   "print_problem.table": "ܦܬܘܪܐ {n}",
   "print_problem.more": "(ܘ{n} ܐܚܪ̈ܢܐ)",
   "error.DNS_UNAVAILABLE": "ܢܝܫܢܐ ܫܠܝܡܐ ܕܡܚܫܒܢܐ ܕܚܢܘܬܐ ܠܐ ܡܛܝܒ ܥܠ ܥܢܢܐ ܥܕܡܐ ܠܗܫܐ. ܡܠܠ ܥܡ ܡܥܕܪܢܘܬܐ.",
-  "error.DNS_FAILED": "ܢܝܫܢܐ ܕܡܚܫܒܢܐ ܕܚܢܘܬܐ ܠܐ ܐܬܢܛܪ. ܢܣܐ ܬܘܒ ܒܢܦܫܗ."
+  "error.DNS_FAILED": "ܢܝܫܢܐ ܕܡܚܫܒܢܐ ܕܚܢܘܬܐ ܠܐ ܐܬܢܛܪ. ܢܣܐ ܬܘܒ ܒܢܦܫܗ.",
+  "emergency.unreachable.title": "ܠܐ ܡܬܡܛܐ ܠܡܚܫܒܢܐ ܕܚܢܘܬܐ",
+  "emergency.unreachable.line": "ܢܝܫܢܗ ܠܐ ܡܫܬܟܚ: ܡܨܐ ܕܐܢܛܪܢܝܬ ܦܣܝܩܐ.",
+  "emergency.keep_working": "ܐܢܛܪܢܝܬ ܦܣܝܩܐ: ܦܠܘܚ ܗܪܟܐ",
+  "emergency.or_address": "ܐܢ ܠܐ ܡܬܦܬܚ:",
+  "emergency.check_pc": "ܒܨܝ ܕܡܚܫܒܢܐ ܕܚܢܘܬܐ ܦܠܚ ܘܥܠ ܘܝ ܦܝ ܗܢܐ.",
+  "emergency.mode": "ܐܘܪܚܐ ܕܐܢܢܩܐ: ܐܢܛܪܢܝܬ ܦܣܝܩܐ. ܥܘܠ ܗܪܟܐ ܬܘܒ؛ ܦܐܬܐ ܗܕܐ ܠܐ ܢܛܝܪܬܐ.",
+  "emergency.back": "ܐܢܛܪܢܝܬ ܗܦܟܬ. ܫܠܡ ܡܕܡ ܕܥܒܕ ܐܢܬ، ܘܒܬܪܟܢ ܗܦܘܟ ܠܬܚܒܝܫܐ.",
+  "emergency.back_apple": "ܣܟܘܪ ܦܐܬܐ ܗܕܐ ܘܦܬܚ ܦܐܣܘܠܝܐ ܡܢ ܡܚܙܝܬܐ ܪܫܝܬܐ.",
+  "error.EMERGENCY_CLOSED": "ܐܢܛܪܢܝܬ ܦܠܚܐ ܬܘܒ: ܗܦܘܟ ܠܬܚܒܝܫܐ ܥܠ ܢܝܫܢܗ ܝܕܝܥܐ."
 }

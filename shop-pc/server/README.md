@@ -90,6 +90,13 @@ if an allow-listed function is missing.
    minutes), and serves the app and live updates over HTTPS on FASOLYA_HTTPS_PORT (443; 0 turns it off, as while
    developing; FASOLYA_ACME=staging tries Let's Encrypt's test service). The plain http port stays for the setup page on
    this PC.
+**Emergency mode** (emergency.ts; hybrid PCs at work only; CLAUDE.md section 2, Local address and HTTPS, step 5): the PC
+   announces `<slug>-fasolya.local` on the Wi-Fi (multicast DNS; the next free `-2`, `-3` when taken) and asks the router
+   for its own normal name every minute. While that name cannot be found (or points elsewhere), its plain door on
+   FASOLYA_EMERGENCY_PORT (80; 0 turns emergency mode off, as while developing) serves the staff app at the announced name
+   and at its address; logins made there carry `door: "emergency"` and work only there, and only while it is open
+   (server.ts). Once the name works again the door stays open 5 minutes ("Internet is back"), then shuts and sends pages
+   to the https address. The setup page shows the address and a QR code; tablets keep the link while the PC answers.
 7. **Started again** (TRYING HYBRID AGAIN, a PC switched off or whose business moved back to the cloud): the setup page's
    "Start again on this PC" takes the owner's own username and password (checked by the cloud; OWNER_ONLY otherwise),
    warns first when changes never reached the cloud (UNSENT_CHANGES until "Start anyway"), then drops and rebuilds this
@@ -166,6 +173,7 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 | `FASOLYA_PRINT_WIDTH` | `384` for 58 mm paper; 80 mm (576 dots) otherwise |
 | `FASOLYA_HTTPS_PORT` | the secure address's port, 443 by default; `0` turns it off (developing) |
 | `FASOLYA_ACME` | `staging`: Let's Encrypt's test service (its certificates are not trusted by browsers) |
+| `FASOLYA_EMERGENCY_PORT` | emergency mode's plain door, 80 by default; `0` turns emergency mode off (developing) |
 
 ## Tests
 
@@ -198,5 +206,5 @@ new password from the cloud reaches the owner's row once and nobody else's. Thes
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)
 4. (Cloud mode with a shop PC is built, 2026-12-01: proxy.ts, below.)
 5. (HTTPS for `<slug>.local.fasolya.com` is built, 2026-12-01: https.ts, below. Needs the Cloudflare secrets on the cloud.)
-6. Emergency mode with the announced name (CLAUDE.md section 2, Local address and HTTPS).
+6. (Emergency mode is built, 2026-12-01: emergency.ts, below. Not yet tried on real tablets and routers.)
 7. The installer.

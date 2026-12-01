@@ -37,6 +37,8 @@ export type Config = {
   httpsPort: number;
   /** Let's Encrypt's test service instead of the real one (FASOLYA_ACME=staging), to try the certificate steps. */
   acmeStaging: boolean;
+  /** Emergency mode's plain door (emergency.ts): port 80 on a shop PC; 0 turns emergency mode off (developing). */
+  emergencyPort: number;
 };
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -70,6 +72,7 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     printWidth: env.FASOLYA_PRINT_WIDTH?.trim() === "384" ? 384 : 576,
     httpsPort: Number(env.FASOLYA_HTTPS_PORT ?? 443),
     acmeStaging: env.FASOLYA_ACME?.trim() === "staging",
+    emergencyPort: Number(env.FASOLYA_EMERGENCY_PORT ?? 80),
     migrationsDir: env.FASOLYA_MIGRATIONS_DIR?.trim() || join(repoRoot, "sql/migrations"),
     cloudUrl: env.FASOLYA_CLOUD_URL?.trim() ?? "",
     cloudKey: env.FASOLYA_CLOUD_KEY?.trim() ?? "",

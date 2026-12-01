@@ -214,3 +214,23 @@ test("live: the database's wake-up names the business, table and change, never t
     for (const p of got) assert.deepEqual(Object.keys(JSON.parse(p)).sort(), ["id_business", "op", "table"], p);
   } finally { await c.end(); }
 });
+
+test("emergency mode: a login through the plain door works only there and only while it is open; the door takes no other", { skip }, async () => {
+  let open = true;
+  const catalog = await readCatalog(db.catalog, [...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS]);
+  const door = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent",
+    door: { open: () => open } }));
+  await new Promise<void>((r) => door.listen(0, "127.0.0.1", r));
+  const doorBase = `http://127.0.0.1:${(door.address() as { port: number }).port}`;
+  const doorLogin = await (await fetch(`${doorBase}/functions/v1/staff-login`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ slug: "riva", username: "waiter", password: "Waiter#2026" }) })).json();
+  const claims = JSON.parse(Buffer.from(String(doorLogin.token).split(".")[1], "base64url").toString());
+  assert.equal(claims.door, "emergency", "the door's own login");
+  const read = (b: string, t: string) => fetch(`${b}/rest/v1/place?select=id&limit=1`, { headers: { authorization: `Bearer ${t}` } });
+  assert.equal((await read(doorBase, doorLogin.token)).status, 200, "it works through the door");
+  assert.equal((await read(base, doorLogin.token)).status, 401, "never on the normal address");
+  assert.equal((await read(doorBase, await token())).status, 401, "the door takes no normal login");
+  open = false;
+  assert.equal((await read(doorBase, doorLogin.token)).status, 401, "the door shut: its logins end");
+  door.close();
+});

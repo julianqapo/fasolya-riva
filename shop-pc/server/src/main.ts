@@ -21,7 +21,8 @@ import { createOrders, keepOrdersLive } from "./orders.ts";
 import { createPairing } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { findPrinters, type FoundPrinter } from "./printers.ts";
-import { startHttps, type Https } from "./https.ts";
+import { startHttps, lanAddress, type Https } from "./https.ts";
+import { startEmergency, type Emergency } from "./emergency.ts";
 
 const config = readConfig();
 if (config.adminDbUrl) {
@@ -79,11 +80,29 @@ const printers = { found: () => {
   if (!found || Date.now() - found.at > 60_000) found = { at: Date.now(), list: findPrinters(config.extraPrinters).catch(() => []) };
   return found.list;
 } };
-const handler = createHandler({ db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers,
-  cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t, n) => cloudVerifier.verify(t, n) } : undefined });
+let emergency: Emergency | null = null;
+const handlerDeps = { db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers,
+  cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n) } : undefined,
+  emergency: () => emergency?.status() ?? null };
+const handler = createHandler(handlerDeps);
 const server = createServer(handler);
 server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
 server.listen(config.port, () => console.log(`shop PC server on port ${config.port}`));
+
+// emergency mode (emergency.ts): only a hybrid PC at work announces itself and keeps the plain door; the door's handler
+// takes only its own logins, and only while it is open. Off with FASOLYA_EMERGENCY_PORT=0 (developing).
+if (pairing && config.emergencyPort > 0) {
+  const doorHandler = createHandler({ ...handlerDeps, door: { open: () => emergency?.open() ?? false } });
+  const startWhenWorking = () => {
+    const id = pairing.identity(), s = pairing.state();
+    const working = !!id && s.local_ready && !s.replaced && s.sync_type === "hybrid" && lifecycle?.mode() === "local";
+    if (working && !emergency) emergency = startEmergency({ slug: id.slug, port: config.emergencyPort, address: () => lanAddress(),
+      handler: doorHandler, upgrade: (req, socket, head) => live.upgrade(req, socket, head) });
+    if (!working && emergency) { void emergency.stop(); emergency = null; }
+  };
+  startWhenWorking();
+  setInterval(startWhenWorking, 60_000).unref();
+}
 
 // the secure address <slug>.local.fasolya.com (https.ts): once the PC is paired and knows its name; off with
 // FASOLYA_HTTPS_PORT=0 (developing). A PC switched off keeps it: staff still read what never reached the cloud there.

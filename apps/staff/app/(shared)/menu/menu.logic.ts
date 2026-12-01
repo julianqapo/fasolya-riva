@@ -13,6 +13,7 @@ import { pickText, type LocalText } from "@fasolya/services/text";
 import { amountText, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { usePhotos } from "./menu.photos.ts";
+import { newRequestKey } from "@fasolya/services/request-key";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -157,7 +158,7 @@ export function useMenu(t: T, language: Language) {
       const input = { idMenu: f.idMenu, name: f.name, unit: f.unit, isPrepared: f.isPrepared };
       let id: number;
       if (editing === "new") {
-        productKey.current ??= crypto.randomUUID();
+        productKey.current ??= newRequestKey();
         id = await withTimeout(db.menu.addProduct(productKey.current, input));
         if (!f.isActive) await withTimeout(db.menu.updateProduct(id, { ...input, isActive: false }));
       } else {
@@ -221,7 +222,7 @@ export function useMenu(t: T, language: Language) {
     try {
       let id = f.id;
       if (id === null) {
-        sectionKey.current ??= crypto.randomUUID();
+        sectionKey.current ??= newRequestKey();
         id = await withTimeout(db.menu.addSection(sectionKey.current, f.name));
       } else {
         await withTimeout(db.menu.renameSection(id, f.name));

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./errors": "./errors.ts",
+    "./request-key": "./request-key.ts",
     "./zone": "./zone.ts",
     "./push": "./push.ts",
     "./db": "./db.ts",

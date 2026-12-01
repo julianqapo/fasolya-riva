@@ -10,6 +10,7 @@ import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
 import type { Address, Contact, Dish, OrderType, PlaceInfo, Seat } from "@fasolya/services/customer";
 import { useSession } from "./session.tsx";
+import { newRequestKey } from "@fasolya/services/request-key";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "BUSINESS_CLOSED", "NOT_SEATED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INVALID_VALUE",
   "TOO_MANY_ITEMS", "QUANTITY_DECIMALS", "NO_PERMISSION", "CUSTOMER_INACTIVE", "NO_DELIVERY_DETAILS"];
@@ -33,7 +34,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const [section, setSection] = useState(0);   // 0 = All
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const key = useRef<string>(crypto.randomUUID());
+  const key = useRef<string>(newRequestKey());
   const busy = useRef(false);
   const signedIn = !!session?.profile;
 
@@ -83,7 +84,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       await svc.checkout(key.current, place.id, lines.map((l) => ({ idProduct: l.dish.id, quantity: l.quantity })), kind,
         kind === "delivery" ? contact!.id : null, kind === "delivery" ? address!.id : null);
       save({});
-      key.current = crypto.randomUUID();   // the next order is a new one
+      key.current = newRequestKey();   // the next order is a new one
       return true;
     } catch (e) { setError(orderErrorKey(e instanceof DbError ? e.code : errorCode(e))); return false; }   // the basket stays
     finally { busy.current = false; setSending(false); }

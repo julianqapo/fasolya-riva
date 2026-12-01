@@ -17,6 +17,7 @@ import { pickText } from "@fasolya/services/text";
 import { amountText, parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
+import { newRequestKey } from "@fasolya/services/request-key";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -69,7 +70,7 @@ export function useBill(t: T, language: string) {
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "" });
   // REQUEST KEY RULE: one key per action, kept in memory; "Try again" reuses it, a new action gets a new one
   const keys = useRef(new Map<string, string>());
-  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = crypto.randomUUID(); keys.current.set(what, k); } return k; };
+  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
 
   // the bill's id is in the address (/bill/?id=12); read in the browser, since the staff app is plain files
   useEffect(() => {

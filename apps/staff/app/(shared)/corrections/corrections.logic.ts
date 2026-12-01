@@ -12,6 +12,7 @@ import type { ClosedPage, ClosedPeriod, ClosedSort } from "@fasolya/services/cor
 import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { newRequestKey } from "@fasolya/services/request-key";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -48,7 +49,7 @@ export function useCorrections(t: T) {
   const [form, setForm] = useState({ amount: "", method: "cash" as PaymentMethod, note: "", back: {} as Record<number, number>, toStock: true });
   // REQUEST KEY RULE: one key per open window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= crypto.randomUUID());
+  const keyNow = () => (key.current ??= newRequestKey());
 
   // a bill number typed finds that bill (a pause first, so each digit is not a request)
   useEffect(() => {

@@ -6,7 +6,8 @@
 // device that is not signed in (auth-gate.tsx); installing the app (staff-install.tsx) and the offline screen
 // (shared/ui/components/AppStatus.tsx), on every screen, the login included; on a shop PC, the move back to the cloud
 // (shop-pc-move.tsx: orders paused, then "this business works on the cloud now"); on a switched-off shop PC, after a login,
-// the changes that never reached the cloud (shop-pc-unsent.tsx).
+// the changes that never reached the cloud (shop-pc-unsent.tsx); a shop PC that stopped answering, with the emergency
+// page's link (shop-pc-emergency.tsx).
 import { useEffect, useState, type ReactNode } from "react";
 import { LazyMotion, domMax } from "motion/react";
 import { AppearanceProvider } from "@fasolya/ui/appearance";
@@ -22,6 +23,7 @@ import { StaffInstall } from "./staff-install.tsx";
 import { OfflineScreen } from "@fasolya/ui/components/AppStatus";
 import { MoveScreen } from "./shop-pc-move.tsx";
 import { UnsentScreen } from "./shop-pc-unsent.tsx";
+import { UnreachableScreen } from "./shop-pc-emergency.tsx";
 
 import { APP_TYPE as BUSINESS_TYPE } from "../business-types/current.ts";
 
@@ -37,7 +39,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ReduceMotionProvider>
         <AppearanceProvider list={themes[BUSINESS_TYPE]}>
           <LanguageProvider businessType={BUSINESS_TYPE}><ToastProvider><ServicesProvider services={services}><SessionProvider><StaffInstall><AuthGate>{children}</AuthGate></StaffInstall><UnsentScreen /></SessionProvider>
-            <OfflineScreen /><MoveScreen /></ServicesProvider></ToastProvider></LanguageProvider>
+            <OfflineScreen /><MoveScreen /><UnreachableScreen /></ServicesProvider></ToastProvider></LanguageProvider>
         </AppearanceProvider>
       </ReduceMotionProvider>
     </LazyMotion>

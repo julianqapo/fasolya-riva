@@ -9,6 +9,7 @@ import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, FloorData, OpenBill, Place, PlaceBooking } from "@fasolya/services/bills";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { newRequestKey } from "@fasolya/services/request-key";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -43,7 +44,7 @@ export function useFloor(t: T) {
   const [move, setMove] = useState<{ bill: OpenBill; from: DOMRect | null } | null>(null);   // the Move window
   // REQUEST KEY RULE: one key per tap, kept in memory; "Try again" reuses it
   const keys = useRef(new Map<string, string>());
-  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = crypto.randomUUID(); keys.current.set(what, k); } return k; };
+  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) { setLoadError(null); setData(null); }

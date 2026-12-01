@@ -13,6 +13,7 @@ import type { Customer, CustomerDebt, CustomerFilter, CustomerPage, CustomerSort
 import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
+import { newRequestKey } from "@fasolya/services/request-key";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -51,7 +52,7 @@ export function useCustomers(t: T) {
   const [pay, setPay] = useState<{ idCurrency: number; method: PaymentMethod; amount: string; note: string }>({ idCurrency: 0, method: "cash", amount: "", note: "" });
   // REQUEST KEY RULE: one key per window, kept in memory; "Try again" reuses it
   const key = useRef<string | null>(null);
-  const keyNow = () => (key.current ??= crypto.randomUUID());
+  const keyNow = () => (key.current ??= newRequestKey());
 
   const base = currencies.find((c) => c.isBase) ?? null;
   useEffect(() => { void withTimeout(db.customers.currencies()).then(setCurrencies, () => undefined); }, [db]);

@@ -27,7 +27,9 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   minutes on a business with thousands of bills, and the owner could not tell a slow copy from a stuck one. The cloud
   takes no orders meanwhile (SWITCH FROM CLOUD TO HYBRID). A business already in hybrid (a replaced PC) is copied at once.
   The old change history comes afterwards in the background and is not in the percentage.
-- **Ready:** **Open the app** goes to the login on this PC.
+- **Ready:** **Open the app** goes to the login on this PC. A hybrid PC also shows its emergency address on the Wi-Fi
+  (`http://riva-fasolya.local` and its numeric address) with a QR code that opens it: the way in when the internet is
+  down and a tablet never saved the link (emergency mode).
 - **Switched off** (a newer PC was approved, or the business went back to the cloud): the PC takes no more orders, and
   **Open the app** leads to the login: after it, the screen "Changes not sent to the cloud" lists what never reached the
   cloud, to enter on the cloud address (UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx).

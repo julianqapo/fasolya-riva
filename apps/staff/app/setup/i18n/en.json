@@ -83,5 +83,8 @@
   "help.again_go.step.1": "Then the owner switches to the shop PC, and the copy starts.",
   "help.unsent_list.summary": "Shows what never reached the cloud.",
   "help.unsent_list.step.1": "Log in, then enter each item on the cloud.",
-  "approved.cloud": "Tablets work through this PC and it prints; it needs the internet."
+  "approved.cloud": "Tablets work through this PC and it prints; it needs the internet.",
+  "emergency_pc.normal": "If the internet goes down, staff open this PC here:",
+  "emergency_pc.open": "The internet is down: staff work on this PC here now:",
+  "emergency_pc.qr": "Scan to open this PC on the Wi-Fi"
 }

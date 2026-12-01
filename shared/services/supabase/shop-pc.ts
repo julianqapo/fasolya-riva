@@ -8,10 +8,10 @@ import { caller } from "./rpc.ts";
 
 type SetupAnswer = { stage: SetupStatus["stage"]; slug: string | null; asked_by: string | null; asked_at: string | null;
   progress: { tablesDone: number; tables: number; rows: number; total?: number | null } | null; problem: string | null;
-  move?: SetupStatus["move"]; start_again?: { unsent: number | null } | null };
+  move?: SetupStatus["move"]; start_again?: { unsent: number | null } | null; emergency?: SetupStatus["emergency"] };
 const setup = (a: SetupAnswer): SetupStatus => ({ stage: a.stage, slug: a.slug, askedBy: a.asked_by, askedAt: a.asked_at ? new Date(a.asked_at) : null,
   progress: a.progress ? { tablesDone: a.progress.tablesDone, tables: a.progress.tables, rows: a.progress.rows, total: a.progress.total ?? null } : null, problem: a.problem,
-  move: a.move ?? null, startAgain: a.start_again ?? null });
+  move: a.move ?? null, startAgain: a.start_again ?? null, emergency: a.emergency ?? null });
 
 export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone: (code: string) => void): ShopPcDb {
   const { call } = caller(client, onLoginGone);

@@ -1,0 +1,110 @@
+// shop-pc/server/src/emergency.ts — emergency mode (CLAUDE.md section 2, Local address and HTTPS, step 5; owner,
+// 2026-11-29; hybrid only): tablets find <slug>.local.fasolya.com through the internet's public record, so during a long
+// outage they cannot find the shop PC although it is on the same Wi-Fi. Then staff keep working on a plain http page of
+// the shop PC.
+//   - The announced name: the PC answers <slug>-fasolya.local on the Wi-Fi (mDNS, the way printers are found) with its
+//     current address. If another device already answers that name, it takes the next free one (<slug>-fasolya-2.local)
+//     and says so. Only the business's active PC announces (the caller starts it only then).
+//   - The door opens only when needed: every minute the PC asks the router for its own name, as a tablet does. While the
+//     answer is missing or not this PC's address, the door is open: the staff app on plain http at the announced name and
+//     at the PC's address; otherwise those addresses send staff to the normal https one. Why: a plain page is the one
+//     unprotected way in, so it stays shut on normal days.
+//   - When the name works again: "back" for 5 minutes (the page says "Internet is back"), then shut; never at once, so a
+//     waiter with dishes tapped but not sent loses nothing.
+//   - Emergency logins work only through this door and only while it is open (server.ts: the door's own logins).
+import { createServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
+import type { Duplex } from "node:stream";
+import { promises as dns } from "node:dns";
+import multicastDns from "multicast-dns";
+
+export type EmergencyState = "closed" | "open" | "back";
+export type EmergencyStatus = { name: string; address: string | null; state: EmergencyState };
+const GRACE_MS = 5 * 60_000;
+
+/** The door's state after one look at the name: open while the name does not answer this PC's address; back for 5
+ *  minutes once it does again; closed after that. */
+export function nextState(state: EmergencyState, nameWorks: boolean, backSince: number | null, now: number): { state: EmergencyState; backSince: number | null } {
+  if (!nameWorks) return { state: "open", backSince: null };
+  if (state === "open") return { state: "back", backSince: now };
+  if (state === "back" && backSince !== null && now - backSince < GRACE_MS) return { state: "back", backSince };
+  return { state: "closed", backSince: null };
+}
+
+/** Whether the shop's router turns the normal name into this PC's address. */
+export async function nameWorks(host: string, address: string | null, resolve: (h: string) => Promise<string[]> = (h) => dns.resolve4(h)): Promise<boolean> {
+  if (!address) return false;
+  try { return (await resolve(host)).includes(address); } catch { return false; }
+}
+
+export function startEmergency(opts: { slug: string; port: number; address: () => string | null; log?: (m: string) => void;
+  handler: (req: IncomingMessage, res: ServerResponse) => void; upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
+  works?: (host: string, address: string | null) => Promise<boolean>; now?: () => number; mdns?: boolean; everyMs?: number }) {
+  const say = opts.log ?? ((m: string) => console.log(`emergency: ${m}`));
+  const now = opts.now ?? Date.now;
+  const host = `${opts.slug}.local.fasolya.com`;
+  let name = `${opts.slug}-fasolya.local`, state: EmergencyState = "closed", backSince: number | null = null;
+  let server: Server | null = null, md: ReturnType<typeof multicastDns> | null = null;
+
+  // the announced name: answer A queries for it; first make sure nobody else answers it already
+  async function announce() {
+    md = multicastDns();
+    for (let n = 1; n < 10; n++) {
+      const candidate = n === 1 ? `${opts.slug}-fasolya.local` : `${opts.slug}-fasolya-${n}.local`;
+      const taken = await new Promise<boolean>((resolve) => {
+        const onAnswer = (r: { answers: { name: string; type: string }[] }) => {
+          if (r.answers.some((a) => a.type === "A" && a.name.toLowerCase() === candidate)) { md!.removeListener("response", onAnswer); resolve(true); }
+        };
+        md!.on("response", onAnswer);
+        md!.query({ questions: [{ name: candidate, type: "A" }] });
+        setTimeout(() => { md!.removeListener("response", onAnswer); resolve(false); }, 1500);
+      });
+      if (!taken) { name = candidate; break; }
+    }
+    md.on("query", (q: { questions: { name: string; type: string }[] }) => {
+      const ip = opts.address();
+      if (!ip || !q.questions.some((x) => x.name.toLowerCase() === name && (x.type === "A" || x.type === "ANY"))) return;
+      md!.respond({ answers: [{ name, type: "A", ttl: 120, data: ip }] });
+    });
+    say(`announced as ${name}`);
+  }
+
+  // the door: open (the app), back (still the app, for 5 minutes), closed (a page sends staff to the normal address)
+  const door = (req: IncomingMessage, res: ServerResponse) => {
+    if (state !== "closed") { opts.handler(req, res); return; }
+    const path = new URL(req.url ?? "/", "http://pc").pathname;
+    if (req.method === "GET" && !/^\/(rest|auth|storage|functions|setup|printers|realtime)\//.test(path)) {
+      res.writeHead(302, { Location: `https://${host}/`, "Cache-Control": "no-store" }).end();
+      return;
+    }
+    res.writeHead(403, { "content-type": "application/json", "Cache-Control": "no-store" })
+      .end(JSON.stringify({ code: "EMERGENCY_CLOSED", message: "the internet works: use the normal address" }));
+  };
+
+  async function look() {
+    const ok = await (opts.works ?? nameWorks)(host, opts.address());
+    const next = nextState(state, ok, backSince, now());
+    if (next.state !== state) say(next.state === "open" ? `${host} cannot be found: the door is open at http://${name}` :
+      next.state === "back" ? "the name works again: the door shuts in 5 minutes" : "the door is shut");
+    state = next.state; backSince = next.backSince;
+  }
+
+  const timer = setInterval(() => void look().catch(() => undefined), opts.everyMs ?? 60_000);
+  timer.unref();
+  void look().catch(() => undefined);
+  if (opts.mdns !== false) void announce().catch((e) => say(`the name cannot be announced: ${(e as Error).message}`));
+  if (opts.port > 0) {
+    server = createServer(door);
+    server.on("upgrade", (req, socket, head) => { if (state === "closed") socket.destroy(); else opts.upgrade(req, socket, head); });
+    server.on("error", (e) => say(`the door cannot open on port ${opts.port}: ${e.message}`));
+    server.listen(opts.port);
+  }
+  return {
+    status: (): EmergencyStatus => ({ name, address: opts.address(), state }),
+    /** Whether a login through this door is still good: the door is open, or it is the 5 minutes after. */
+    open: () => state !== "closed",
+    /** Looks at the name now (tests). */
+    look,
+    async stop() { clearInterval(timer); md?.destroy(); await new Promise<void>((r) => (server ? server.close(() => r()) : r())); },
+  };
+}
+export type Emergency = ReturnType<typeof startEmergency>;

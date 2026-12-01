@@ -26,8 +26,12 @@ import { APP_TYPE } from "../business-types/current.ts";
 import { onShopPc } from "./local-address.ts";
 import styles from "./shop-pc-move.module.css";
 
-let shared: SetupStatus | null = null;
+let shared: SetupStatus | null = null, fails = 0;
 const listeners = new Set<(s: SetupStatus | null) => void>();
+const failListeners = new Set<(n: number) => void>();
+/** Emergency mode: the PC's announced name and address, kept while it answers, for the day its normal name cannot be
+ *  found (shop-pc-emergency.tsx). Why kept: then the PC cannot be asked any more. */
+export const EMERGENCY_LINK = "fasolya:emergency-link";
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 /** The PC's own status (/setup/v1/status), one poll for every part that shows it (the move here, the list of changes never
@@ -39,7 +43,12 @@ export function useShopPcStatus(): SetupStatus | null {
     if (!onShopPc()) return;
     listeners.add(setStatus);
     const ask = async () => {
-      try { shared = await shopPc.setupStatus(); listeners.forEach((l) => l(shared)); } catch { /* offline: the offline screen says so */ }
+      try {
+        shared = await shopPc.setupStatus(); listeners.forEach((l) => l(shared));
+        fails = 0;
+        if (shared.emergency && window.location.protocol === "https:") localStorage.setItem(EMERGENCY_LINK, JSON.stringify({ name: shared.emergency.name, address: shared.emergency.address }));
+      } catch { fails++; }   // the PC cannot be reached: shop-pc-emergency.tsx says so
+      failListeners.forEach((l) => l(fails));
       if (listeners.size) timer = setTimeout(ask, shared?.move && shared.move.stage !== "refused" ? 3_000 : 15_000);
     };
     if (!timer) void ask();
@@ -48,6 +57,14 @@ export function useShopPcStatus(): SetupStatus | null {
   return status;
 }
 const useMove = () => useShopPcStatus()?.move ?? null;
+
+/** How many asks in a row the PC did not answer (0 while it answers); follows the same poll. */
+export function useShopPcFails(): number {
+  const [n, setN] = useState(fails);
+  useEffect(() => { failListeners.add(setN); return () => { failListeners.delete(setN); }; }, []);
+  useShopPcStatus();
+  return n;
+}
 
 const fade = { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: duration.base / 1000, ease: easing.out } },
   exit: { opacity: 0, transition: { duration: duration.fast / 1000, ease: easing.in } } };

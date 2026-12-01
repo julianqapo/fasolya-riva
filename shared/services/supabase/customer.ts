@@ -8,6 +8,7 @@ import type { AccountService, Chat, Currency, CustomerAuth, CustomerServices, Cu
 import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
+import { newRequestKey } from "../request-key.ts";
 
 /** Runs one customer write through the cloud API, as the signed-in customer. */
 export type Api = <R = Record<string, unknown>>(fn: string, args?: Record<string, unknown>) => Promise<R>;
@@ -180,7 +181,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string): C
         if (!file) throw new DbError("INVALID_VALUE");
         const me = (await client.auth.getSession()).data.session?.user.id;
         if (!me) throw new DbError("LOGIN_AGAIN");
-        path = `${me}/${crypto.randomUUID()}.webp`;
+        path = `${me}/${newRequestKey()}.webp`;
         const up = await withTimeout(client.storage.from("customer-photos").upload(path, file, { contentType: "image/webp", upsert: false }), 30_000);
         if (up.error) throw new DbError("UPLOAD_FAILED", up.error.message);
       }

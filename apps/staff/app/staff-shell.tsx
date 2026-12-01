@@ -17,6 +17,7 @@ import { useStaffPush } from "./staff-push.ts";
 import { onShopPc } from "./local-address.ts";
 import { MoveNotice } from "./shop-pc-move.tsx";
 import { PrintProblem } from "./print-problem.tsx";
+import { EmergencyNotice } from "./shop-pc-emergency.tsx";
 import styles from "./staff-shell.module.css";
 
 export function StaffShell(props: Omit<AppShellProps, "businessName" | "account">) {
@@ -39,6 +40,8 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
             {props.t("view_only").replace("{address}", `${session.business.slug}.local.fasolya.com`)}</p>
         )}
         {/* on a shop PC moving back to the cloud: how far, and the time left (shop-pc-move.tsx) */}
+        {/* the shop PC's emergency page (plain http during an outage): whose PC, and when to go back (shop-pc-emergency.tsx) */}
+        <EmergencyNotice business={session?.business.name ?? ""} />
         <MoveNotice />
         {/* a ticket a printer never took (print-problem.tsx) */}
         <PrintProblem />
