@@ -31,3 +31,15 @@ test("no fresh email login, no approval; a rejected PC may ask again", async () 
   assert.equal((await stale.startOver()).stage, "unpaired");
   assert.equal(await code(stale.switchToShopPc()), "REAUTH_NEEDED");
 });
+
+test("moving back to the cloud: only a business on its shop PC, with a fresh email login", async () => {
+  assert.equal(await code(mockShopPc({ delayMs: 0 }).moveToCloud()), "INVALID_VALUE", "a business on the cloud has nothing to move");
+  assert.equal(await code(mockShopPc({ delayMs: 0, hybrid: true, fresh: false }).moveToCloud()), "REAUTH_NEEDED");
+  const pc = mockShopPc({ delayMs: 0, hybrid: true });
+  await pc.moveToCloud();
+  const card = await pc.status();
+  assert.equal(card.switchRequestedTo, "cloud");
+  assert.deepEqual(card.move, { sent: 0, toSend: 40 }, "the card follows the move");
+  assert.equal((await pc.setupStatus()).move?.stage, "moving", "and so does the shop PC's own screen");
+  assert.equal(await code(pc.moveToCloud()), "INVALID_VALUE", "asked once");
+});

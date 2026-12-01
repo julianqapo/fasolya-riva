@@ -1,0 +1,12 @@
+/* shared/ui/components/ProgressBar.module.css — the shared progress bar (ProgressBar.tsx): a hairline track, a bar that grows
+   from the reading start (transform only), and under it the percentage, what is counted and the time left, wrapping on a
+   narrow screen, never cut. Tokens only, logical sides only. */
+.progress { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bar { height: 8px; border-radius: 999px; background: var(--bg-canvas); border: 1px solid var(--border-hairline); overflow: hidden; }
+.fill { display: block; height: 100%; background: var(--accent-primary); transform-origin: 0 50%; transform: scaleX(0); }
+:global([dir="rtl"]) .fill { transform-origin: 100% 50%; }
+.count { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; color: var(--text-secondary);
+  font-variant-numeric: tabular-nums; }
+/* the percentage, the one number a person waiting looks at */
+.percent { font-size: 17px; font-weight: 600; color: var(--text-primary); }
+.left { color: var(--text-primary); }

@@ -1,14 +1,16 @@
 // shared/services/mock/shop-pc.ts — a pretend shop PC and its owner's card, so the Shop PC card and the setup page are
 // tested with no cloud (CLAUDE.md section 5). It answers like the real ones: a wrong password asks nothing (WRONG_LOGIN);
 // the PC waits until the owner approves exactly it (SERVER_NOT_PENDING otherwise); approving and switching need the
-// owner's fresh email login (REAUTH_NEEDED); switching needs the owner's POS login and an approved PC (INVALID_VALUE).
+// owner's fresh email login (REAUTH_NEEDED); switching needs the owner's POS login and an approved PC (INVALID_VALUE);
+// moving back to the cloud needs a business on the shop PC (INVALID_VALUE).
 import { DbError } from "../errors.ts";
 import type { SetupStatus, ShopPcDb, ShopPcStatus } from "../shop-pc.ts";
 
-export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026" }: { delayMs?: number; fresh?: boolean; password?: string } = {}): ShopPcDb {
-  const card: ShopPcStatus = { syncType: "cloud", switchRequestedTo: null, hasServer: false, approvedAt: null, ownerPosLogin: true, pending: null,
-    copy: null, unsent: null, lastSyncedAt: null, pcSeenAt: null, syncProblem: null };
-  let pc: SetupStatus = { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null };
+export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026", hybrid = false }:
+  { delayMs?: number; fresh?: boolean; password?: string; hybrid?: boolean } = {}): ShopPcDb {
+  const card: ShopPcStatus = { syncType: hybrid ? "hybrid" : "cloud", switchRequestedTo: null, hasServer: hybrid, approvedAt: hybrid ? new Date() : null, ownerPosLogin: true, pending: null,
+    copy: null, move: null, unsent: null, lastSyncedAt: null, pcSeenAt: null, syncProblem: null };
+  let pc: SetupStatus = { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null, move: null };
   const PC_ID = "cccccccc-0000-4000-8000-000000000001";
   const wait = <T,>(value: () => T) => new Promise<T>((resolve, reject) =>
     setTimeout(() => { try { resolve(value()); } catch (e) { reject(e); } }, delayMs));
@@ -33,6 +35,13 @@ export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026
       card.copy = { rows: 0, toCopy: 3000 };
       pc = { ...pc, stage: "preparing", progress: { tablesDone: 0, tables: 38, rows: 0, total: 3000 } };
     }),
+    moveToCloud: () => wait(() => {
+      reauth();
+      if (card.syncType !== "hybrid" || card.switchRequestedTo) throw new DbError("INVALID_VALUE");
+      card.switchRequestedTo = "cloud";
+      card.move = { sent: 0, toSend: 40 };
+      pc = { ...pc, move: { stage: "moving", sent: 0, total: 40 } };
+    }),
     setupStatus: () => wait(() => ({ ...pc })),
     ask: (slug, username, typed) => wait(() => {
       if (pc.stage !== "unpaired") throw new DbError("ALREADY_PAIRED");
@@ -43,7 +52,7 @@ export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026
     }),
     startOver: () => wait(() => {
       if (pc.stage !== "request_gone") throw new DbError("ALREADY_PAIRED");
-      pc = { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null };
+      pc = { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null, move: null };
       return { ...pc };
     }),
   };

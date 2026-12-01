@@ -5,6 +5,7 @@
 import { m } from "motion/react";
 import { CircleCheck, Eye, EyeOff, Hourglass, Server, ServerOff, TriangleAlert, Download, ShieldCheck } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
+import { ProgressBar } from "@fasolya/ui/components/ProgressBar";
 import { Button } from "@fasolya/ui/components/Button";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -116,22 +117,17 @@ function Gone({ t, s, touch }: Omit<P, "language">) {
   );
 }
 
-/** Copying the business: the percentage, a bar that fills (transform only) and "1,240 of 3,000 records", rising every
- *  second as the page asks again. A cloud that does not say the total shows the tables done of all instead. */
+/** Copying the business: the shared bar with its percentage, "1,240 of 3,000 records" and the time left, rising every
+ *  second as the page asks again (ProgressBar). A cloud that does not say the total counts the tables done of all instead. */
 function Copying({ t, language, s }: Omit<P, "touch">) {
   const p = s.status!.progress;
-  const share = !p ? 0 : p.total ? Math.min(1, p.rows / p.total) : p.tables ? Math.min(1, p.tablesDone / p.tables) : 0;
   return (
     <>
       <Lines icon={Download} tone="wait" title={t("copying.title")} lines={[t("copying.line")]} />
-      <div className={styles.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
-        <m.span className={styles.barFill} initial={false} animate={{ scaleX: share }} transition={{ duration: 0.4 }} />
-      </div>
-      <p className={styles.count}>
-        {p ? <><b className={styles.percent}>{formatNumber(Math.floor(share * 100), language)}%</b>
-          {p.total !== null ? t("copying.of", { done: formatNumber(p.rows, language), total: formatNumber(p.total, language) })
-            : t("copying.count", { n: formatNumber(p.rows, language) })}</> : t("copying.start")}
-      </p>
+      {p ? <ProgressBar label={t("copying.title")} done={p.total !== null ? p.rows : p.tablesDone} total={p.total ?? p.tables}
+          detail={p.total !== null ? t("copying.of", { done: formatNumber(p.rows, language), total: formatNumber(p.total, language) })
+            : t("copying.count", { n: formatNumber(p.rows, language) })} />
+        : <p className={styles.count}>{t("copying.start")}</p>}
     </>
   );
 }

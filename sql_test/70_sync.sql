@@ -307,4 +307,106 @@ SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.fn_sync_co
 DELETE FROM public.sync_queue WHERE id = 9400001;
 DELETE FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH';
 UPDATE public.business_sync SET last_compared_day = NULL, is_log_download_done = true WHERE id_business IN (1, 2);
+
+-- THE MOVE BACK TO THE CLOUD (0172, SYNC BARRIER), the shop PC's side: lock only when the queue is nearly empty, the Log
+-- here and no photo waiting; compare under the lock; repair once; refuse or finish; a stall unlocks after 5 minutes
+CREATE TEMP TABLE bar_before AS SELECT (SELECT sync_type FROM public.business WHERE id = 1) AS t, (SELECT COALESCE(max(id), 0) FROM public.sync_queue) AS q;
+UPDATE public.business_sync SET consecutive_failed_lockdowns = 0, last_lockdown_failure_at = NULL, is_log_download_done = true WHERE id_business = 1;
+INSERT INTO public.product_img (id, id_business, id_product, local_path, cloud_path, is_uploaded)
+  SELECT i, 1, p, 'products/x/1.webp', '1/products/' || p || '/' || i || '.webp', false
+    FROM (SELECT nextval(pg_get_serial_sequence('public.product_img', 'id')) i, p FROM (SELECT min(id) p FROM public.product WHERE id_business = 1) x) y;
+SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'reason', 'PHOTOS', 'a photo still waiting to upload: wait, it could never go later');
+CREATE TEMP TABLE bar_photos AS SELECT id FROM public.product_img WHERE id_business = 1 AND local_path IS NOT NULL AND NOT is_uploaded;
+UPDATE public.product_img SET is_uploaded = true WHERE id IN (SELECT id FROM bar_photos);
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
+UPDATE public.business_sync SET consecutive_failed_lockdowns = 0, last_lockdown_failure_at = NULL WHERE id_business = 1;
+INSERT INTO public.sync_queue (id, id_business, table_name, record_id, payload)
+  SELECT 9500000 + g, 1, 'place', 1, '{"id": 1}' FROM generate_series(1, 101) g;
+SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'reason', 'DRAINING', 'more than 100 changes waiting: the restaurant keeps working');
+DELETE FROM public.sync_queue WHERE id = 9500101;
+UPDATE public.business_sync SET is_log_download_done = false WHERE id_business = 1;
+SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'reason', 'LOG', 'the old Log rows still arriving: wait');
+UPDATE public.business_sync SET is_log_download_done = true, consecutive_failed_lockdowns = 2, last_lockdown_failure_at = now() - interval '10 minutes'
+ WHERE id_business = 1;
+SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'reason', 'COOLDOWN', 'two timeouts in a row: not again within the hour');
+UPDATE public.business_sync SET last_lockdown_failure_at = now() - interval '61 minutes' WHERE id_business = 1;
+SELECT test.eq(public.sync_barrier_lock(1, now()), '{"state": "locked", "pending": 100}'::jsonb, '100 waiting: locked');
+SELECT test.eq((SELECT is_lockdown_mode::text || ' ' || switch_requested_to || ' ' || lockdown_pending_at_start FROM public.business_sync WHERE id_business = 1),
+  'true cloud 100', 'the lock and how much it had to send');
+SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'state', 'locked', 'asked again: still locked, nothing new');
+SELECT test.login(1, 1000);
+SET ROLE authenticated;
+SELECT test.expect_error($$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'SYNC_LOCKDOWN');
+RESET ROLE;
+-- step 3: each change sent is progress; comparing before the end is refused
+SELECT test.expect_error($$SELECT public.sync_barrier_compare(1, '{}')$$, 'SYNC_NOT_LOCKED');
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE id BETWEEN 9500001 AND 9500040;
+SELECT test.eq(public.sync_barrier_progress(1, false) - 'tables', '{"state": "draining", "pending": 60, "total": 100}'::jsonb, '40 sent, 60 left of 100');
+SELECT test.eq((SELECT lockdown_last_progress_count FROM public.business_sync WHERE id_business = 1), 60, 'progress noted');
+-- step 5: no progress for 5 minutes: unlocked, counted, logged; the request stays
+UPDATE public.business_sync SET lockdown_last_progress_at = now() - interval '6 minutes' WHERE id_business = 1;
+SELECT test.eq(public.sync_barrier_progress(1, true) ->> 'state', 'draining', 'busy comparing is progress too, never a stall');
+UPDATE public.business_sync SET lockdown_last_progress_at = now() - interval '6 minutes' WHERE id_business = 1;
+SELECT test.eq(public.sync_barrier_progress(1, false) ->> 'state', 'timeout', '5 minutes without progress: unlocked');
+SELECT test.eq((SELECT is_lockdown_mode::text || ' ' || consecutive_failed_lockdowns || ' ' || switch_requested_to FROM public.business_sync WHERE id_business = 1),
+  'false 3 cloud', 'unlocked, one more failure counted (2 before), the request still there');
+SELECT test.eq((SELECT severity::text FROM public.system_error_log WHERE error_code = 'SYNC_BARRIER_TIMEOUT' AND id_business = 1), 'warning',
+  'SYNC_BARRIER_TIMEOUT for the developer');
+SELECT test.eq(public.sync_barrier_progress(1, false), '{"state": "unlocked"}'::jsonb, 'unlocked: nothing to follow');
+-- locked again, everything sent: drained, with the tables to compare (the Log included)
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE id BETWEEN 9500001 AND 9500100;
+SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'reason', 'COOLDOWN', 'a third timeout: the hour''s pause again');
+UPDATE public.business_sync SET consecutive_failed_lockdowns = 0 WHERE id_business = 1;
+SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'state', 'locked', 'locked again');
+SELECT test.eq((SELECT v ->> 'state' || ' ' || (v -> 'tables' ? 'log') FROM (SELECT public.sync_barrier_progress(1, false) v) x), 'drained true',
+  'nothing left: drained, the Log compared too');
+-- step 4: compare; a table that differs is queued again once, whole
+CREATE TEMP TABLE bar_cloud AS SELECT jsonb_object_agg(k, public.fn_sync_checksum(k, 1, ARRAY(SELECT jsonb_array_elements_text(c)))) AS v
+  FROM jsonb_each(public.fn_sync_compare_columns(true)) e(k, c);
+SELECT test.eq(public.sync_barrier_compare(1, (SELECT v FROM bar_cloud)), '{"mismatches": []}'::jsonb, 'the same on both sides');
+SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"place": "0:x"}' FROM bar_cloud)), '{"mismatches": ["place"]}'::jsonb, 'place differs');
+SELECT test.expect_error($$SELECT public.sync_barrier_compare(1, '{"place": "0:x"}')$$, 'INVALID_VALUE');
+SELECT test.eq(public.sync_barrier_requeue(1, 'place'), (SELECT count(*)::integer FROM public.place WHERE id_business = 1), 'every place row of Riva queued again');
+SELECT test.eq((SELECT count(*) FROM public.sync_queue WHERE status = 'pending' AND table_name = 'place' AND id_business = 1 AND op = 'upsert'
+                  AND payload ? 'number'), (SELECT count(*) FROM public.place WHERE id_business = 1), 'as whole rows, to be overwritten on the cloud');
+SELECT test.expect_error($$SELECT public.sync_barrier_requeue(1, 'sync_queue')$$, 'INVALID_VALUE');
+SELECT test.expect_error($$SELECT public.sync_barrier_requeue(1, 'staff; drop table x')$$, 'INVALID_VALUE');
+SELECT test.expect_error($$SELECT public.sync_barrier_compare(1, '{}')$$, 'SYNC_NOT_LOCKED');
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE table_name = 'place' AND status = 'pending';
+-- step 4c: still different after the repair: refused, unlocked, the developer told; not again until the owner asks again
+SELECT test.expect_error($$SELECT public.sync_barrier_end(1, false, '{}')$$, 'INVALID_VALUE');
+SELECT test.eq(public.sync_barrier_end(1, false, '{place}'), '{"state": "refused"}'::jsonb, 'refused');
+SELECT test.eq((SELECT is_lockdown_mode FROM public.business_sync WHERE id_business = 1), false, 'back to normal hybrid work');
+SELECT test.eq((SELECT severity::text || ' ' || (error_details ->> 'switch') || ' ' || (error_details -> 'tables' ->> 0) FROM public.system_error_log
+                  WHERE error_code = 'SYNC_CHECKSUM_MISMATCH' AND id_business = 1), 'critical true place', 'critical, for the switch, with the table');
+SELECT test.eq(public.sync_barrier_lock(1, now() - interval '1 hour') ->> 'state', 'refused', 'the same request: not again');
+SELECT test.expect_error($$SELECT public.sync_barrier_end(1, true, NULL)$$, 'SYNC_NOT_LOCKED');
+-- the owner asks again after someone looked: locked; the copies match: moved for good
+SELECT test.eq(public.sync_barrier_lock(1, now() + interval '1 second') ->> 'state', 'locked', 'a new request starts again');
+SELECT test.eq(public.sync_barrier_end(1, true, NULL), '{"state": "moved"}'::jsonb, 'moved');
+SELECT test.eq((SELECT sync_type::text FROM public.business WHERE id = 1) || ' ' || (SELECT is_lockdown_mode::text || ' ' || coalesce(switch_requested_to, 'none')
+                  || ' ' || consecutive_failed_lockdowns FROM public.business_sync WHERE id_business = 1), 'cloud true none 0',
+  'this PC is the cloud''s now: locked for good, the request done, the failures cleared');
+SELECT test.eq(public.sync_barrier_end(1, true, NULL), '{"state": "moved"}'::jsonb, 'after a crash between the two steps, the same again');
+SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'state', 'moved', 'and never locks again');
+SELECT test.login(1, 1000);
+SET ROLE authenticated;
+SELECT test.expect_error($$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'SYNC_LOCKDOWN');
+RESET ROLE;
+SELECT test.eq((SELECT is_lockdown_mode FROM public.business_sync WHERE id_business = 2), false, 'another business on this PC is untouched');
+SELECT test.expect_error($$SELECT public.sync_barrier_lock(-1, now())$$, 'NOT_FOUND');
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r,
+                 unnest(ARRAY['public.sync_barrier_lock(bigint,timestamptz)', 'public.sync_barrier_progress(bigint,boolean)',
+                              'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text)',
+                              'public.sync_barrier_end(bigint,boolean,text[])']) f
+                 WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'no login may run the move to the cloud');
+-- put Riva back as she was (the lock first: every write to her rows is refused while it is on)
+UPDATE public.business SET sync_type = (SELECT t FROM bar_before) WHERE id = 1;
+UPDATE public.business_sync SET is_lockdown_mode = false, lockdown_started_at = NULL, lockdown_pending_at_start = NULL, lockdown_last_progress_at = NULL,
+       lockdown_last_progress_count = NULL, switch_requested_to = NULL, consecutive_failed_lockdowns = 0, last_lockdown_failure_at = NULL,
+       last_lockdown_failure_pending = NULL WHERE id_business = 1;
+UPDATE public.product_img SET is_uploaded = false WHERE id IN (SELECT id FROM bar_photos);
+DELETE FROM public.product_img WHERE local_path = 'products/x/1.webp';
+DELETE FROM public.sync_queue WHERE id > (SELECT q FROM bar_before);
+DELETE FROM public.system_error_log WHERE error_code IN ('SYNC_BARRIER_TIMEOUT', 'SYNC_CHECKSUM_MISMATCH');
 \endif

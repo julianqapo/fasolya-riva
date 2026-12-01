@@ -4,7 +4,8 @@
 // from the business type's list, the user's language, "Reduce animations", the toasts, the services
 // (services.container.ts), who is signed in (session.tsx), and the guard that shows nothing but the login page to a
 // device that is not signed in (auth-gate.tsx); installing the app (staff-install.tsx) and the offline screen
-// (shared/ui/components/AppStatus.tsx), on every screen, the login included.
+// (shared/ui/components/AppStatus.tsx), on every screen, the login included; on a shop PC, the move back to the cloud
+// (shop-pc-move.tsx: orders paused, then "this business works on the cloud now").
 import { useEffect, useState, type ReactNode } from "react";
 import { LazyMotion, domMax } from "motion/react";
 import { AppearanceProvider } from "@fasolya/ui/appearance";
@@ -18,6 +19,7 @@ import { SessionProvider } from "./session.tsx";
 import { AuthGate } from "./auth-gate.tsx";
 import { StaffInstall } from "./staff-install.tsx";
 import { OfflineScreen } from "@fasolya/ui/components/AppStatus";
+import { MoveScreen } from "./shop-pc-move.tsx";
 
 import { APP_TYPE as BUSINESS_TYPE } from "../business-types/current.ts";
 
@@ -33,7 +35,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ReduceMotionProvider>
         <AppearanceProvider list={themes[BUSINESS_TYPE]}>
           <LanguageProvider businessType={BUSINESS_TYPE}><ToastProvider><ServicesProvider services={services}><SessionProvider><StaffInstall><AuthGate>{children}</AuthGate></StaffInstall></SessionProvider>
-            <OfflineScreen /></ServicesProvider></ToastProvider></LanguageProvider>
+            <OfflineScreen /><MoveScreen /></ServicesProvider></ToastProvider></LanguageProvider>
         </AppearanceProvider>
       </ReduceMotionProvider>
     </LazyMotion>

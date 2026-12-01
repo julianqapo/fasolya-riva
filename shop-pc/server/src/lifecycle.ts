@@ -10,12 +10,12 @@ import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
 import { PairingError, type Pairing } from "./pairing.ts";
 import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./download.ts";
-import { startSync, type Sync } from "./sync.ts";
+import { startSync, type MoveState, type Sync } from "./sync.ts";
 import { startLogPush, type LogPush } from "./logs.ts";
 import { CloudError } from "./cloud.ts";
 
 export type SetupStatus = { stage: string; slug: string | null; asked_by: string | null; asked_at: string | null;
-  progress: Progress | null; problem: string | null };
+  progress: Progress | null; problem: string | null; move: MoveState };
 
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
   onReady: () => void; log?: (m: string) => void }) {
@@ -29,7 +29,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     const id = p.identity();
     if (!id || sync || p.stage() !== "ready") return;
     sync = startSync({ db: opts.db, dbUrl: opts.dbUrl, cloud: opts.syncCloud, idBusiness: id.id_business,
-      onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; } });
+      onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; },
+      // moved back to the cloud: the worker stops (nothing is sent any more); its last state stays for the staff screens
+      onMoved: () => say("the business works on the cloud now; this PC takes no more orders") });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
     logs = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     void copyLog(id.id_business);
@@ -107,7 +109,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     status: (): SetupStatus => {
       const s = p.state();
       return { stage: p.stage(), slug: s.slug, asked_by: s.asked_by, asked_at: s.asked_at, progress: p.stage() === "preparing" ? progress : null,
-        problem };
+        problem, move: sync?.move() ?? null };
     },
     /** A staff member asks from the setup page; the answer is fetched at once. */
     async ask(slug: string, username: string, password: string) {

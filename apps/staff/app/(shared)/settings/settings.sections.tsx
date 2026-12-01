@@ -16,6 +16,7 @@ import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { PasswordRules } from "@fasolya/ui/components/PasswordRules";
+import { ProgressBar } from "@fasolya/ui/components/ProgressBar";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Modal } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
@@ -286,8 +287,10 @@ export function BusinessPart({ t, language, s, touch }: P) {
 const when = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** The Shop PC (SERVER APPROVAL RULE): the business's PC and since when, the PC waiting for the owner (who asked and when)
- *  with Reject and Approve, and the mode with "Switch to the shop PC" once a PC is approved. Approving and rejecting stay
- *  open on a hybrid business's cloud address (a dead PC is replaced from there); every change is in a window or at once. */
+ *  with Reject and Approve, and the mode with "Switch to the shop PC" once a PC is approved, or "Move back to the cloud" on
+ *  a business working on its PC (SYNC BARRIER). A copy or a move under way shows its bar, percentage and time left.
+ *  Approving, rejecting and moving back stay open on a hybrid business's cloud address (they exist only there); every
+ *  change is in a window or at once. */
 function ShopPcCard({ t, language, s, touch }: P) {
   const pc = s.pc;
   if (!pc) {
@@ -298,32 +301,42 @@ function ShopPcCard({ t, language, s, touch }: P) {
       </section>
     );
   }
-  const mode = pc.switchRequestedTo === "hybrid" ? t("shoppc.mode_switching") : t(pc.syncType === "hybrid" ? "shoppc.mode_hybrid" : "shoppc.mode_cloud");
+  const mode = pc.switchRequestedTo === "hybrid" ? t("shoppc.mode_switching") : pc.switchRequestedTo === "cloud" ? t("shoppc.mode_moving")
+    : t(pc.syncType === "hybrid" ? "shoppc.mode_hybrid" : "shoppc.mode_cloud");
   const lines: [string, string][] = [[t("shoppc.server"), pc.hasServer && pc.approvedAt ? t("shoppc.since", { date: when(pc.approvedAt, language) }) : t("shoppc.none")],
     [t("shoppc.mode"), mode]];
   if (pc.pending) lines.splice(1, 0, [t("shoppc.waiting"), pc.pending.requestedBy
     ? t("shoppc.asked", { name: pc.pending.requestedBy, date: when(pc.pending.requestedAt, language) }) : t("shoppc.asked_owner", { date: when(pc.pending.requestedAt, language) })]);
-  // what the shop PC reports (report_local_server): its first copy as it goes, then its changes waiting and the last arrival
-  if (pc.copy) {
-    const share = pc.copy.toCopy ? Math.floor((pc.copy.rows / pc.copy.toCopy) * 100) : 0;
-    lines.push([t("shoppc.copying"), t("shoppc.copy_of", { percent: formatNumber(share, language), done: formatNumber(pc.copy.rows, language),
-      total: formatNumber(pc.copy.toCopy, language) })]);
+  // what the shop PC reports (report_local_server): its first copy as it goes (a bar), then its changes waiting and the
+  // last arrival; during the move back to the cloud, the changes sent (a bar)
+  if (pc.copy || pc.move) {
+    // the bar under the lines says it
   } else if (pc.syncType === "hybrid" && pc.hasServer && pc.switchRequestedTo === null) {
     lines.push([t("shoppc.unsent"), pc.unsent === null ? t("shoppc.not_yet") : formatNumber(pc.unsent, language)],
       [t("shoppc.last_received"), pc.lastSyncedAt ? when(pc.lastSyncedAt, language) : t("shoppc.not_yet")]);
   }
   const problem = pc.syncProblem === "OUT_OF_TOUCH"
     ? (pc.pcSeenAt ? t("shoppc.problem.OUT_OF_TOUCH", { time: when(pc.pcSeenAt, language) }) : t("shoppc.problem.NEVER"))
-    : pc.syncProblem === "STUCK" ? t("shoppc.problem.STUCK", { n: formatNumber(pc.unsent ?? 0, language) }) : "";
+    : pc.syncProblem === "STUCK" ? t("shoppc.problem.STUCK", { n: formatNumber(pc.unsent ?? 0, language) })
+    : pc.syncProblem === "SWITCH_REFUSED" ? t("shoppc.problem.SWITCH_REFUSED") : "";
   const canSwitch = pc.hasServer && !pc.pending && pc.syncType === "cloud" && pc.switchRequestedTo === null;
+  // back to the cloud from the shop PC (SYNC BARRIER step 1); asked again after a refusal, once someone looked
+  const canMove = pc.hasServer && pc.syncType === "hybrid" && (pc.switchRequestedTo === null || pc.syncProblem === "SWITCH_REFUSED");
+  const bar = pc.copy ? <ProgressBar label={t("shoppc.copying")} done={pc.copy.rows} total={pc.copy.toCopy}
+      detail={t("shoppc.copy_of", { done: formatNumber(pc.copy.rows, language), total: formatNumber(pc.copy.toCopy, language) })} />
+    : pc.move ? <ProgressBar label={t("shoppc.moving")} done={pc.move.sent} total={pc.move.toSend}
+      detail={t("shoppc.move_of", { done: formatNumber(pc.move.sent, language), total: formatNumber(pc.move.toSend, language) })} /> : null;
   return (
     <Card icon={Server} title={t("shoppc.title")} lines={lines}
-      extra={<Reveal show={!!problem} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{problem}</p></Reveal>}>
+      extra={<><Reveal show={!!bar} gap={8}>{bar}</Reveal>
+        <Reveal show={!!problem} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{problem}</p></Reveal></>}>
       {pc.pending && <Button touch={touch} viewOnlyOk loading={s.busy} data-help="pc-reject" onClick={() => void s.rejectPc()}>{t("shoppc.reject")}</Button>}
       {pc.pending && <Button variant="primary" touch={touch} viewOnlyOk data-help="pc-approve"
         onClick={(e) => s.openBiz("approve_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.approve")}</Button>}
       {canSwitch && <Button variant="primary" touch={touch} data-help="pc-switch"
         onClick={(e) => s.openBiz("switch_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.switch")}</Button>}
+      {canMove && <Button touch={touch} viewOnlyOk data-help="pc-move"
+        onClick={(e) => s.openBiz("move_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.move")}</Button>}
     </Card>
   );
 }
@@ -419,6 +432,19 @@ export function BusinessWindows({ t, language, s, touch }: P) {
         <div className={styles.form}>
           <p className={styles.hint}>{s.pc?.pending?.requestedBy ? t("shoppc.approve_what", { name: s.pc.pending.requestedBy }) : t("shoppc.approve_mine")}</p>
           {s.pc?.hasServer && <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.approve_old")}</p>}
+          <p className={styles.hint}>{t("close.reauth")}</p>
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+
+      <Modal open={w?.kind === "move_pc"} onClose={s.close} title={t("shoppc.move")} icon={Server} tone="danger" context={t("shoppc.title")}
+        closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pc-move-confirm"
+          onClick={() => void s.movePc()}>{t("shoppc.move")}</Button>}>
+        <div className={styles.form}>
+          <p className={styles.hint}>{t("shoppc.move_what")}</p>
+          <p className={styles.hint}>{t("shoppc.move_pause")}</p>
+          <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.move_after")}</p>
           <p className={styles.hint}>{t("close.reauth")}</p>
           <Problem t={t} code={s.problem} />
         </div>

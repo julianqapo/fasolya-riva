@@ -55,6 +55,13 @@ if an allow-listed function is missing.
    table with the cloud's copy (start_sync_comparison, get_sync_checksum one table a call, finish_sync_comparison: SYNC
    HEALTH RULE); a table that differs writes the developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws
    the result away and it tries again in an hour.
+   **Moving back to the cloud** (SYNC BARRIER): when the cloud says the owner asked (get_sync_position, within 30 seconds),
+   the worker sends what waits while the restaurant works, locks the business once at most 100 changes wait
+   (sync_barrier_lock; the staff app shows "Orders pause…"), sends the rest, compares every table with the cloud
+   (sync_barrier_compare, get_sync_checksum), sends a table that differs again once (sync_barrier_requeue), and only then
+   lets the cloud take over (switch_step 'finish_to_cloud') and locks this PC for good (sync_barrier_end); still different,
+   it unlocks and refuses (SYNC_CHECKSUM_MISMATCH); no progress for 5 minutes unlocks too (sync_barrier_progress). Its
+   progress goes to the owner's card (report_local_server) and to the staff screens here (the setup status's `move`).
 6. **Switched off** (SERVER_REPLACED from any cloud call): the PC marks itself replaced and takes no more writes (ONE ACTIVE
    SERVER RULE).
 
@@ -135,7 +142,8 @@ same second, the internet dropping between the two steps, the APPROVAL CHECK, th
 brand-new PC database (`fasolya_shop_test`) and copies Riva into it from `fasolya_dev` playing the cloud: every row and
 nothing of Adam, the id counters, the waiter's own login offline; then the sync worker sends a new bill in order, a refused
 row waits while the rows before it go, and a switched-off PC takes no more writes; the log worker sends the error rows; the
-daily comparison flags only the tables that really differ, once a day. These run when `FASOLYA_DEV_DB_URL` and
+daily comparison flags only the tables that really differ, once a day; the move back to the cloud is refused while the
+copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own. These run when `FASOLYA_DEV_DB_URL` and
 `FASOLYA_DEV_ADMIN_URL` (the database owner's login) are set, and are skipped otherwise. `pairing.test.ts` and
 `cloud.test.ts` use a pretend cloud on this computer and always run.
 
@@ -150,8 +158,9 @@ daily comparison flags only the tables that really differ, once a day. These run
    Until then those answer CLOUD_ONLY. (Online orders: built 2026-11-30, above.)
    - Product photos are not copied at pairing yet (LOCAL START RULE step 4).
 2. Printing.
-3. The rest of sync: the SYNC BARRIER (back to cloud) and the UNSENT CHANGES screen of a switched-off PC. (Built
-   2026-12-01: the stale-queue alert, the error log's own path to the cloud and the daily comparison, above.)
+3. The rest of sync: the UNSENT CHANGES screen of a switched-off PC, and TRYING HYBRID AGAIN (a PC that moved back to the
+   cloud empties its database before it copies the business again). (Built 2026-12-01: the stale-queue alert, the error
+   log's own path to the cloud, the daily comparison and the move back to the cloud, above.)
 4. Cloud mode, where the server passes everything on to the cloud (a PC paired with a cloud-mode business waits for the
    owner's switch until then).
 5. HTTPS for `<slug>.local.fasolya.com`.

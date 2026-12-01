@@ -154,5 +154,18 @@
   "password.sign": "رمز مثل # أو !",
   "password.met": "تم",
   "password.missing": "ناقص",
-  "password.too_long": "طويلة جداً: استعمل أحرفاً أقل (الحرف العربي يُحسب مرتين)."
+  "password.too_long": "طويلة جداً: استعمل أحرفاً أقل (الحرف العربي يُحسب مرتين).",
+  "progress.working_out": "جارٍ حساب الوقت المتبقي…",
+  "progress.less_than_minute": "أقل من دقيقة متبقية",
+  "progress.minutes": "حوالي {n} دقيقة متبقية",
+  "progress.hours": "حوالي {n} ساعة متبقية",
+  "progress.finishing": "جارٍ الإنهاء…",
+  "move.locked.title": "جارٍ الانتقال إلى السحابة",
+  "move.locked.line": "تتوقف الطلبات حتى تصل آخر التغييرات إلى السحابة.",
+  "move.keep_on": "أبقِ هذا الحاسوب يعمل ومتصلاً.",
+  "move.moved.title": "يعمل هذا المحل على السحابة الآن",
+  "move.moved.line": "لم يعد هذا الحاسوب يأخذ طلبات.",
+  "move.moved.open": "افتح {address}",
+  "move.moving.title": "الانتقال إلى السحابة: إرسال آخر التغييرات",
+  "move.of": "أُرسل {done} من {total} تغيير"
 }

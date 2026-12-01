@@ -2,7 +2,8 @@
 // section 2, Installation and pairing; sql/RULES.md SERVER APPROVAL RULE, SWITCH FROM CLOUD TO HYBRID):
 //   - on the cloud, the owner's Shop PC card in Settings: which PC waits and who asked, how far its copy is, whether its
 //     changes still arrive (get_local_server_status, from what the PC reports: report_local_server), approve or
-//     reject it (approve_local_server, reject_local_server), and switch the business to the shop PC (request_mode_switch);
+//     reject it (approve_local_server, reject_local_server), switch the business to the shop PC, and back to the cloud
+//     (request_mode_switch; SYNC BARRIER), with how far the move is;
 //   - on the shop PC itself, its setup page: where pairing stands, a staff member asking for it, asking again
 //     (the PC's own /setup/v1/ calls: shop-pc/server/src/lifecycle.ts).
 // The pages know only this interface; services.container.ts picks the real one or the pretend one.
@@ -18,13 +19,15 @@ export type ShopPcStatus = {
   pending: { id: string; requestedBy: string | null; requestedAt: Date } | null;
   /** what the active shop PC last told the cloud (report_local_server): its first copy while under way, else null */
   copy: { rows: number; toCopy: number } | null;
+  /** the move back to the cloud while under way: changes sent of those to send (SYNC BARRIER), else null */
+  move: { sent: number; toSend: number } | null;
   /** its changes still waiting to reach the cloud (null before it first said), when the cloud last received some, and
    *  when the PC last reached the cloud */
   unsent: number | null;
   lastSyncedAt: Date | null;
   pcSeenAt: Date | null;
   /** worked out on the database's clock: the PC silent for 30 minutes, or its changes not arriving for 30 minutes */
-  syncProblem: "OUT_OF_TOUCH" | "STUCK" | null;
+  syncProblem: "OUT_OF_TOUCH" | "STUCK" | "SWITCH_REFUSED" | null;
 };
 
 /** Where this PC stands: unpaired (nobody asked), waiting (for the owner), request_gone (the owner said no, or another PC
@@ -39,6 +42,9 @@ export type SetupStatus = {
   /** the copy: rows copied of total (null from a cloud that does not say: then tables done of tables shows instead) */
   progress: { tablesDone: number; tables: number; rows: number; total: number | null } | null;
   problem: string | null;    // the last thing that went wrong while it works on its own (CLOUD_UNREACHABLE, LOCAL_NOT_EMPTY, …)
+  /** the move back to the cloud on this PC (SYNC BARRIER): still working while it sends ("moving"), locked for the last
+   *  changes ("locked"), done ("moved": staff work on the cloud address now), or stopped ("refused"); null: none */
+  move: { stage: "moving" | "locked" | "moved" | "refused"; sent: number; total: number } | null;
 };
 
 export interface ShopPcDb {
@@ -52,6 +58,9 @@ export interface ShopPcDb {
   /** Switches the business to the shop PC: the PC freezes the cloud and copies the business. Errors: REAUTH_NEEDED,
    *  INVALID_VALUE (the owner's POS login is not set, or no PC is approved), NO_PERMISSION. */
   switchToShopPc(): Promise<void>;
+  /** Moves the business back to the cloud (SYNC BARRIER): the shop PC sends what waits, the two copies are compared, then
+   *  the cloud takes over. Errors: REAUTH_NEEDED, INVALID_VALUE (already on the cloud), NO_PERMISSION. */
+  moveToCloud(): Promise<void>;
   /** The setup page, on the shop PC. */
   setupStatus(): Promise<SetupStatus>;
   /** A staff member asks for this PC. Errors: WRONG_LOGIN, LOGIN_BLOCKED, STAFF_INACTIVE, BUSINESS_CLOSED,

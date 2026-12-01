@@ -25,7 +25,7 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
   | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" } | { kind: "note" }
-  | { kind: "approve_pc" } | { kind: "switch_pc" };
+  | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" };
 /** The three parts of Settings, a switch in the top bar (as designed in parked/apple-design/studio.html). */
 export type Part = "currencies" | "business" | "notes";
 
@@ -105,7 +105,7 @@ export function useSettings(t: T) {
   }, [db]);
   // the card follows the shop PC by itself (no reload): every 3 seconds while it switches or copies, every 30 while the
   // business works on it (its changes waiting, a warning when it falls silent); a failed refresh keeps what is shown
-  const pcEvery = !pc ? 0 : pc.switchRequestedTo === "hybrid" || pc.copy ? 3_000 : pc.syncType === "hybrid" && pc.hasServer ? 30_000 : 0;
+  const pcEvery = !pc ? 0 : pc.switchRequestedTo || pc.copy ? 3_000 : pc.syncType === "hybrid" && pc.hasServer ? 30_000 : 0;
   useEffect(() => {
     if (!pcEvery) return;
     const h = setInterval(() => { void withTimeout(db.shopPc.status()).then(setPc, () => undefined); }, pcEvery);
@@ -123,7 +123,7 @@ export function useSettings(t: T) {
     const id = setTimeout(() => { void withTimeout(db.settings.cities(loc.search)).then(setCities, () => setCities([])); }, 250);
     return () => clearTimeout(id);
   }, [db, win?.kind, loc.search, loc.city]);
-  const openBiz = useCallback((kind: "location" | "pos" | "note" | "approve_pc" | "switch_pc", from: DOMRect | null) => {
+  const openBiz = useCallback((kind: "location" | "pos" | "note" | "approve_pc" | "switch_pc" | "move_pc", from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin({ kind });
     const l = biz?.location;
     if (kind === "location") { setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
@@ -191,6 +191,11 @@ export function useSettings(t: T) {
     await runBiz(() => db.shopPc.switchToShopPc(), t("toast.pc_switch"));
     void loadPc();
   }, [runBiz, db, t, loadPc]);
+  // back to the cloud (SYNC BARRIER): the shop PC sends what waits, the copies are compared, then the cloud takes over
+  const movePc = useCallback(async () => {
+    await runBiz(() => db.shopPc.moveToCloud(), t("toast.pc_move"));
+    void loadPc();
+  }, [runBiz, db, t, loadPc]);
   const run = useCallback(async (work: () => Promise<unknown>, message: string) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work()); toast(message); setWin(null); await load(true); }
@@ -238,7 +243,7 @@ export function useSettings(t: T) {
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos,
     noteText, setNoteText: (v: string) => { setNoteText(v); setProblem(null); }, saveNote, removeNote, removing,
-    pc, pcError, approvePc, rejectPc, switchPc,
+    pc, pcError, approvePc, rejectPc, switchPc, movePc,
   };
 }
 export type SettingsState = ReturnType<typeof useSettings>;

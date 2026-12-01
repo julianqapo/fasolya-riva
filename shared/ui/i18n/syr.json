@@ -154,5 +154,18 @@
   "password.sign": "ܪܘܫܡܐ ܐܝܟ # ܐܘ !",
   "password.met": "ܓܡܝܪ",
   "password.missing": "ܚܣܝܪ",
-  "password.too_long": "ܐܪܝܟܐ ܛܒ: ܦܚܘܬ ܐܬܘ̈ܬܐ (ܐܬܘ̈ܬܐ ܥܪ̈ܒܝܐ ܡܬܡܢܝܢ ܬܪܬܝܢ ܙܒ̈ܢܝܢ)."
+  "password.too_long": "ܐܪܝܟܐ ܛܒ: ܦܚܘܬ ܐܬܘ̈ܬܐ (ܐܬܘ̈ܬܐ ܥܪ̈ܒܝܐ ܡܬܡܢܝܢ ܬܪܬܝܢ ܙܒ̈ܢܝܢ).",
+  "progress.working_out": "ܡܬܚܫܒ ܙܒܢܐ ܕܦܐܫ…",
+  "progress.less_than_minute": "ܦܐܫ ܒܨܝܪ ܡܢ ܩܛܝܢܬܐ",
+  "progress.minutes": "ܦܐܫܢ ܐܝܟ {n} ܩܛܝܢ̈ܬܐ",
+  "progress.hours": "ܦܐܫܢ ܐܝܟ {n} ܫܥ̈ܐ",
+  "progress.finishing": "ܡܫܬܠܡ…",
+  "move.locked.title": "ܫܢܐ ܠܥܢܢܐ",
+  "move.locked.line": "ܦܘܩܕ̈ܢܐ ܟܠܝܢ ܥܕܡܐ ܕܫܘܚܠܦ̈ܐ ܐܚܪ̈ܝܐ ܡܛܝܢ ܠܥܢܢܐ.",
+  "move.keep_on": "ܫܒܘܩ ܡܚܫܒܢܐ ܗܢܐ ܦܠܚ ܘܡܚܝܕ.",
+  "move.moved.title": "ܚܢܘܬܐ ܗܕܐ ܦܠܚܐ ܥܠ ܥܢܢܐ ܗܫܐ",
+  "move.moved.line": "ܡܚܫܒܢܐ ܗܢܐ ܠܐ ܢܣܒ ܦܘܩܕ̈ܢܐ ܬܘܒ.",
+  "move.moved.open": "ܦܬܚ {address}",
+  "move.moving.title": "ܫܢܐ ܠܥܢܢܐ: ܫܕܪ ܫܘܚܠܦ̈ܐ ܐܚܪ̈ܝܐ",
+  "move.of": "{done} ܡܢ {total} ܫܘܚܠܦ̈ܐ ܐܫܬܕܪܘ"
 }

@@ -81,7 +81,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 - [Motion tokens and base styles](shared/ui/motion.md) — every duration and easing, the font, page colors and the 0.25s theme change
 - [Languages and direction](shared/ui/i18n.md) — the four languages, right to left, the translate function with type words, money and dates, the key check
 - [Test checklist](shared/ui/test-checklist.md) — what every screen must pass: automatic checks, themes, layouts, languages, motion, accessibility, failures; and its last run
-- [Components and providers](shared/ui/components.md) — the shell (Blanc side menu, Apple top bar, phone tab bar, Install app), the install guide and banner, the offline screen and New version ready, Tile strip (segmented switch), the user card's look window, Modal (light opening, modals on top), Notifications (the bell's cards), Table (sorts by its headings, 50 rows at a time, loaded of total), Help button, Button, Icon, Monogram badge, Panel (scrolls inside, collapses), Input, Password rules (the ticking password checklist), StatusPill, AnimatedNumber, ListRow, Toast, Skeleton, Tilt; appearance, language, reduce-animations and screen-size providers
+- [Components and providers](shared/ui/components.md) — the shell (Blanc side menu, Apple top bar, phone tab bar, Install app), the install guide and banner, the offline screen and New version ready, Tile strip (segmented switch), the user card's look window, Modal (light opening, modals on top), Notifications (the bell's cards), Table (sorts by its headings, 50 rows at a time, loaded of total), Help button, Button, Icon, Monogram badge, Panel (scrolls inside, collapses), Input, Password rules (the ticking password checklist), Progress bar (percentage and time left), StatusPill, AnimatedNumber, ListRow, Toast, Skeleton, Tilt; appearance, language, reduce-animations and screen-size providers
 
 ## Services (`shared/services/`)
 
@@ -103,7 +103,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Customer services](shared/services/customer.md) — the customer app's sign-in, account and places; reads direct, writes through the customer cloud API
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
 - [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase and pretend versions
-- [Shop PC](shared/services/shop-pc.md) — the owner's Shop PC card (approve, reject, switch) and the shop PC's setup page; Supabase and pretend versions
+- [Shop PC](shared/services/shop-pc.md) — the owner's Shop PC card (approve, reject, switch, move back to the cloud) and the shop PC's setup page; Supabase and pretend versions
 - [Push](shared/services/push.md) — notifications on this device: on, off, following whoever signs in; Supabase and pretend versions
 
 ## Cloud functions (`cloud/functions/`)
@@ -113,7 +113,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 
 ## Shop PC (`shop-pc/`)
 
-- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and allow-listed function calls against the local database as the staff member's login, the POS login signed with the local key, live updates from LISTEN/NOTIFY, app orders in hybrid (read and answered on the cloud with the PC's device token, the bill here), pairing, the first copy of the business, the sync worker, migrations at start
+- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and allow-listed function calls against the local database as the staff member's login, the POS login signed with the local key, live updates from LISTEN/NOTIFY, app orders in hybrid (read and answered on the cloud with the PC's device token, the bill here), pairing, the first copy of the business, the sync worker, the daily comparison, the move back to the cloud, migrations at start
 
 ## Database
 

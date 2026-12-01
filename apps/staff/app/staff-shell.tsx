@@ -4,7 +4,8 @@
 // the menu: who is signed in (their username, or "Owner"), their role and the business, opening the look, the language
 // and Log out (from the session, session.tsx), as designed in parked/apple-design/. Pages use it instead of AppShell, so
 // no page forgets Log out. A hybrid business on its cloud address is view only (CLAUDE.md section 2): every shared button
-// and switch is disabled (shared/ui/view-only.ts) and a line under the top bar says where changes are made.
+// and switch is disabled (shared/ui/view-only.ts) and a line under the top bar says where changes are made. On a shop PC
+// moving back to the cloud, a line under the top bar shows how far the move is (shop-pc-move.tsx).
 import { Eye } from "lucide-react";
 import { AppShell, type AppShellProps } from "@fasolya/ui/components/AppShell";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -13,6 +14,7 @@ import { useSession } from "./session.tsx";
 import { useNavCounts } from "./nav-counts.logic.ts";
 import { useStaffPush } from "./staff-push.ts";
 import { onShopPc } from "./local-address.ts";
+import { MoveNotice } from "./shop-pc-move.tsx";
 import styles from "./staff-shell.module.css";
 
 export function StaffShell(props: Omit<AppShellProps, "businessName" | "account">) {
@@ -34,6 +36,8 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
           <p className={styles.viewOnly} role="note"><Icon icon={Eye} size={15} />
             {props.t("view_only").replace("{address}", `${session.business.slug}.local.fasolya.com`)}</p>
         )}
+        {/* on a shop PC moving back to the cloud: how far, and the time left (shop-pc-move.tsx) */}
+        <MoveNotice />
         {props.children}
       </AppShell>
     </ViewOnlyProvider>

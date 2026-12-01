@@ -185,7 +185,7 @@
   "shoppc.mode_hybrid": "ܡܚܫܒܢܐ ܕܚܢܘܬܐ",
   "shoppc.mode_switching": "ܫܢܐ ܠܡܚܫܒܢܐ ܕܚܢܘܬܐ…",
   "shoppc.copying": "ܡܦܩ ܨܘܪܬܐ",
-  "shoppc.copy_of": "{percent}% · {done} ܡܢ {total} ܣܪ̈ܛܐ",
+  "shoppc.copy_of": "{done} ܡܢ {total} ܣܪ̈ܛܐ",
   "shoppc.unsent": "ܡܣܟܐ ܠܡܫܕܪܘ",
   "shoppc.last_received": "ܫܘܚܠܦܐ ܐܚܪܝܐ ܕܡܛܐ",
   "shoppc.not_yet": "ܠܐ ܥܕܟܝܠ",
@@ -214,5 +214,18 @@
   "help.pc_switch.summary": "ܡܫܢܐ ܦܘܠܚܢܐ ܕܥܒܕܐ ܡܢ ܥܢܢܐ ܠܡܚܫܒܢܐ ܕܐܬܩܒܠ.",
   "help.pc_switch.step.1": "ܛܝܒ ܡܥܠܬܐ ܒܫܡܐ ܘܡܠܬܐ ܕܥܘܒܪܐ ܩܕܡܝܐ.",
   "help.pc_switch.step.2": "ܥܢܢܐ ܡܣܟܐ ܥܕ ܕܡܚܫܒܢܐ ܡܦܩ ܨܘܪܬܐ.",
-  "help.pc_switch.warning": "ܥܢܢܐ ܠܐ ܡܩܒܠ ܦܘܩܕܢ̈ܐ ܥܕ ܕܫܠܡܐ ܨܘܪܬܐ."
+  "help.pc_switch.warning": "ܥܢܢܐ ܠܐ ܡܩܒܠ ܦܘܩܕܢ̈ܐ ܥܕ ܕܫܠܡܐ ܨܘܪܬܐ.",
+  "shoppc.mode_moving": "ܗܦܟ ܠܥܢܢܐ…",
+  "shoppc.moving": "ܫܕܪ ܠܥܢܢܐ",
+  "shoppc.move_of": "{done} ܡܢ {total} ܫܘܚܠܦ̈ܐ ܐܫܬܕܪܘ",
+  "shoppc.move": "ܗܦܘܟ ܠܥܢܢܐ",
+  "shoppc.move_what": "ܡܚܫܒܢܐ ܕܚܢܘܬܐ ܫܕܪ ܟܠ ܫܘܚܠܦܐ ܕܡܣܟܐ، ܘܒܬܪܟܢ ܬܪܬܝܢ ܨܘܪ̈ܬܐ ܡܬܒܨܝܢ.",
+  "shoppc.move_pause": "ܦܘܩܕ̈ܢܐ ܟܠܝܢ ܩܛܝܢ̈ܬܐ ܩܠܝܠ̈ܬܐ ܒܚܪܬܐ. ܥܒܕ ܠܗ ܠܒܪ ܡܢ ܫܥ̈ܐ ܕܦܘܠܚܢܐ.",
+  "shoppc.move_after": "ܒܬܪܟܢ ܦܠܚ̈ܐ ܦܠܚܝܢ ܥܠ ܢܝܫܢܐ ܕܥܢܢܐ؛ ܡܚܫܒܢܐ ܕܚܢܘܬܐ ܠܐ ܢܣܒ ܦܘܩܕ̈ܢܐ ܬܘܒ.",
+  "shoppc.problem.SWITCH_REFUSED": "ܗܦܟܬܐ ܟܠܬ: ܒܡܚܫܒܢܐ ܕܚܢܘܬܐ ܘܒܥܢܢܐ ܐܝܬ ܝܕ̈ܥܬܐ ܫܚܠܦ̈ܬܐ. ܡܠܠ ܥܡ ܡܥܕܪܢܘܬܐ ܩܕܡ ܕܬܢܣܐ ܬܘܒ.",
+  "toast.pc_move": "ܗܦܟ: ܡܚܫܒܢܐ ܕܚܢܘܬܐ ܫܕܪ ܫܘܚܠܦ̈ܐ ܐܚܪ̈ܝܐ",
+  "help.pc_move.summary": "ܡܫܢܐ ܦܘܠܚܢܐ ܕܚܢܘܬܐ ܡܢ ܡܚܫܒܢܐ ܕܚܢܘܬܐ ܠܥܢܢܐ.",
+  "help.pc_move.step.1": "ܡܚܫܒܢܐ ܕܚܢܘܬܐ ܫܕܪ ܡܕܡ ܕܡܣܟܐ، ܘܒܬܪܟܢ ܬܪܬܝܢ ܨܘܪ̈ܬܐ ܡܬܦܚܡܢ.",
+  "help.pc_move.step.2": "ܡܐ ܕܫܘܝܢ، ܥܢܢܐ ܢܣܒ ܦܘܠܚܢܐ ܒܢܦܫܗ.",
+  "help.pc_move.warning": "ܦܘܩܕ̈ܢܐ ܟܠܝܢ ܩܛܝܢ̈ܬܐ ܩܠܝܠ̈ܬܐ ܒܚܪܬܐ؛ ܡܚܫܒܢܐ ܕܚܢܘܬܐ ܠܐ ܢܣܒ ܦܘܩܕ̈ܢܐ ܬܘܒ ܠܥܠܡ."
 }

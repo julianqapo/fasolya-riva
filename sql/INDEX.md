@@ -450,6 +450,11 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [start_sync_comparison](rpc/start_sync_comparison.sql) — (local) the daily comparison: due today?, nothing in flight?, which tables and columns
 - [finish_sync_comparison](rpc/finish_sync_comparison.sql) — (local) the daily comparison: this PC's checksums against the cloud's; SYNC_CHECKSUM_MISMATCH per table that differs, the day marked done
 - [fn_sync_compare_columns](rpc/fn_sync_compare_columns.sql) — (local, internal) the tables and columns the daily comparison covers
+- [sync_barrier_lock](rpc/sync_barrier_lock.sql) — (local) the move back to the cloud, steps 1-2: lock once at most 100 changes wait, no photo waits and the Log is here
+- [sync_barrier_progress](rpc/sync_barrier_progress.sql) — (local) the move back to the cloud, steps 3 and 5: changes left, progress, the 5-minute timeout
+- [sync_barrier_compare](rpc/sync_barrier_compare.sql) — (local) the move back to the cloud, step 4a: the tables that differ from the cloud
+- [sync_barrier_requeue](rpc/sync_barrier_requeue.sql) — (local) the move back to the cloud, step 4b: a table that differs is sent again once, whole
+- [sync_barrier_end](rpc/sync_barrier_end.sql) — (local) the move back to the cloud ends: moved for good, or refused with SYNC_CHECKSUM_MISMATCH
 - [next_system_errors](rpc/next_system_errors.sql) — (local) the shop PC's error rows not yet on the cloud, oldest first, for the log worker
 - [mark_system_errors_synced](rpc/mark_system_errors_synced.sql) — (local) marks the error rows the cloud accepted as sent
 - [finish_sync_rows](rpc/finish_sync_rows.sql) — (local) the rows the cloud saved are done
@@ -751,4 +756,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0168_get_sync_checksum](migrations/0168_get_sync_checksum.sql) — cloud: get_sync_checksum (the cloud's side of the daily comparison)
 - [0169_daily_sync_comparison](migrations/0169_daily_sync_comparison.sql) — local: fn_sync_compare_columns, start_sync_comparison, finish_sync_comparison (the shop PC's side of the daily comparison, SYNC_CHECKSUM_MISMATCH)
 - [0170_checksum_trims_numbers](migrations/0170_checksum_trims_numbers.sql) — both: fn_jsonb_trim_scale, fn_sync_checksum writes every number without trailing zeros (no false mismatch)
+- [0171_move_to_cloud_cloud_side](migrations/0171_move_to_cloud_cloud_side.sql) — cloud: get_sync_position answers the switch request; get_local_server_status follows the move back to the cloud (move, SWITCH_REFUSED)
+- [0172_move_to_cloud_shop_pc_side](migrations/0172_move_to_cloud_shop_pc_side.sql) — local: sync_barrier_lock, _progress, _compare, _requeue, _end (SYNC BARRIER)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

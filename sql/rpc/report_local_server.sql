@@ -4,7 +4,8 @@
 -- PURPOSE:   The business's active shop PC tells the cloud how it is doing, so the owner's Shop PC card shows it too
 --            (get_local_server_status): during its first copy of the business, the rows written of the rows to copy
 --            (LOCAL START RULE; every few seconds, and once more when done); afterwards, how many of its changes still
---            wait to be sent (its sync worker, about every 30 seconds while it reaches the cloud). The time of the last
+--            wait to be sent (its sync worker, about every 30 seconds while it reaches the cloud); during the move back to the
+--            cloud, the changes sent of those to send, in the copy fields (SYNC BARRIER, 0171). The time of the last
 --            report is how the card knows the shop PC is still in touch.
 -- INPUTS:    the rows copied and the rows to copy (both, or neither); the changes waiting (or none). At least one of the two.
 -- OUTPUT:    {"ok": true}

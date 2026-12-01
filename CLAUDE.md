@@ -385,10 +385,11 @@ owner row, and her sign-up fails.
   read-only: every button that changes data is disabled, and its help says changes are made on the
   business's local network. Why: the cloud copy of a hybrid business rejects writes (SYNC LOCK
   GUARD), and the data shown is a few seconds behind the local server.
-  Three exceptions stay enabled, because they exist only on the cloud: the "Pay" button
+  Four exceptions stay enabled, because they exist only on the cloud: the "Pay" button
   (SUBSCRIPTION RULE), the owner's business location setting (sql/RULES.md: BUSINESS DIRECTORY
-  RULE), which search uses, and approving or rejecting a new shop PC (Settings → Shop PC, SERVER APPROVAL RULE). Why the
-  last: a hybrid business whose shop PC died is moved to its new PC from there.
+  RULE), which search uses, approving or rejecting a new shop PC (Settings → Shop PC, SERVER APPROVAL RULE), and "Move
+  back to the cloud" (Settings → Shop PC, SYNC BARRIER). Why the last two: a hybrid business whose shop PC died is moved
+  to its new PC from there, and the move back needs the owner's email login, which only the cloud has.
 - **Which adapter (section 5):** the staff app's container picks it from the address it was opened
   from — `<organization_slug>.local.fasolya.com` (and the emergency page's addresses) → `LocalServerAdapter`, which
   is the Supabase adapter pointed at the shop PC, since the shop PC answers a Supabase project's paths

@@ -2901,7 +2901,10 @@ ERROR LAYERS RULE (closed decision):
   answered, DATABASE IS THE GATE RULE),
   ADMIN_LOCKED (is_admin set or changed, or the owner's row suspended or removed, OWNER ROW
   RULE), SYNC_NOT_HYBRID (apply_sync_batch or set_pending_order_status for a business that is not hybrid), SYNC_RESTORE_TOO_OLD
-  (requeue_after_cloud_restore: the cloud is back before rows the cleanup already deleted, SYNC POSITION RULE), SYNC_RESENT
+  (requeue_after_cloud_restore: the cloud is back before rows the cleanup already deleted, SYNC POSITION RULE), SYNC_NOT_LOCKED
+  (sync_barrier_compare, sync_barrier_requeue, sync_barrier_end: a move-to-cloud step while the business is not locked for
+  it, SYNC BARRIER), SYNC_BARRIER_TIMEOUT (system_error_log: the move to the cloud made no progress for 5 minutes and was
+  unlocked, SYNC BARRIER step 5), SYNC_RESENT
   (system_error_log: rows sent again after a cloud restore, SYNC POSITION RULE), SYNC_ROW_FAILED
   (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE), PUSH_REFUSED (system_error_log: the push service refused a notification for good, PUSH RULE point 5),
   SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
@@ -4010,6 +4013,20 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
      b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local server now rejects every write for good, and apps that read sync_type = 'cloud' reconnect to the cloud.
    If the worker stops between a and b, it repeats b on its next run: the cloud already says 'cloud', so it only has to finish the local side.
 5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.
+BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings → Shop PC, request_mode_switch('cloud'),
+  the owner's fresh email login; enabled on the view-only cloud address, it exists only there). The shop PC's sync worker
+  learns of the request from get_sync_position (before every batch, so within 30 seconds) and runs the steps one a round:
+  sync_barrier_lock (steps 1-2; not again after a refusal until the owner asks again, a later switch_requested_at),
+  sync_barrier_progress (steps 3 and 5), sync_barrier_compare and sync_barrier_requeue (step 4a-b, one table a cloud call,
+  get_sync_checksum), switch_step('finish_to_cloud') then sync_barrier_end (step 4, then a-b; again after a crash between
+  them), or sync_barrier_end refusing (step 4c: SYNC_CHECKSUM_MISMATCH with "switch": true, which the owner's card shows as
+  SWITCH_REFUSED once the log worker sent it to the cloud).
+  Both sides show how far it is, with a bar, the percentage and the time left (owner, 2026-12-01): the owner's card from
+  what the PC reports (report_local_server: changes sent of those to send, in the copy fields while the request is in
+  place), and the staff on the PC from its own status: a line under the top bar while the restaurant still works, a screen
+  over the app while it is locked ("Orders pause…"), then one that sends staff to the cloud address.
+  Not built: after the move the PC stays the business's active server but takes nothing (printing in cloud mode is not
+  built, shop-pc/server/README.md); switching to hybrid again needs TRYING HYBRID AGAIN (an empty database first), not built.
 
 SWITCH FROM CLOUD TO HYBRID (the other direction):
 1. Request. The owner requests the switch (cloud business_sync.switch_requested_to = 'hybrid') and installs the local server. The owner's POS username must already be set (LOCAL LOGIN RULE).

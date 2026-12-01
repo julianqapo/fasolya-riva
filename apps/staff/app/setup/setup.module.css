@@ -47,14 +47,9 @@
 .submit { justify-self: center; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
 
-/* the copy's progress: a hairline track and a bar that grows from the reading start (transform only) */
-.bar { height: 8px; border-radius: 999px; background: var(--bg-canvas); border: 1px solid var(--border-hairline); overflow: hidden; }
-.barFill { display: block; height: 100%; background: var(--accent-primary); transform-origin: 0 50%; transform: scaleX(0); }
-:global([dir="rtl"]) .barFill { transform-origin: 100% 50%; }
+/* "Starting…" before the copy's first count (the bar itself is the shared ProgressBar) */
 .count { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 8px; font-size: 13px;
   color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-/* the percentage, the one number a person waiting looks at */
-.percent { font-size: 17px; font-weight: 600; color: var(--text-primary); }
 
 /* short screens: the line under Fasolya steps aside first (with an error shown, the form needs the height up to 860px) */
 @media (max-height: 860px) { .brandLine { display: none; } }

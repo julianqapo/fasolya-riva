@@ -185,7 +185,7 @@
   "shoppc.mode_hybrid": "The shop PC",
   "shoppc.mode_switching": "Switching to the shop PC…",
   "shoppc.copying": "Copying",
-  "shoppc.copy_of": "{percent}% · {done} of {total} records",
+  "shoppc.copy_of": "{done} of {total} records",
   "shoppc.unsent": "Waiting to send",
   "shoppc.last_received": "Last change received",
   "shoppc.not_yet": "Not yet",
@@ -214,5 +214,18 @@
   "help.pc_switch.summary": "Moves the business's work from the cloud to the approved shop PC.",
   "help.pc_switch.step.1": "Set your username and password login first.",
   "help.pc_switch.step.2": "The cloud waits while the PC copies the business.",
-  "help.pc_switch.warning": "The cloud takes no orders until the copy is done."
+  "help.pc_switch.warning": "The cloud takes no orders until the copy is done.",
+  "shoppc.mode_moving": "Moving back to the cloud…",
+  "shoppc.moving": "Sending to the cloud",
+  "shoppc.move_of": "{done} of {total} changes sent",
+  "shoppc.move": "Move back to the cloud",
+  "shoppc.move_what": "The shop PC sends every change still waiting, then both copies are checked.",
+  "shoppc.move_pause": "Orders pause for a few minutes at the end. Do it outside opening hours.",
+  "shoppc.move_after": "Then staff work on the cloud address; the shop PC takes no more orders.",
+  "shoppc.problem.SWITCH_REFUSED": "The move stopped: the shop PC and the cloud hold different data. Contact support before trying again.",
+  "toast.pc_move": "Moving: the shop PC is sending its last changes",
+  "help.pc_move.summary": "Moves the business's work from the shop PC back to the cloud.",
+  "help.pc_move.step.1": "The shop PC sends what waits, then both copies are compared.",
+  "help.pc_move.step.2": "When they match, the cloud takes over by itself.",
+  "help.pc_move.warning": "Orders pause for a few minutes at the end; the shop PC stops taking orders for good."
 }

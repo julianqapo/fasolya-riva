@@ -17,7 +17,9 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   Shop PC). The page reads the PC again every 3 seconds (every second while it copies).
 - **Not approved:** the owner said no, or another PC asked after this one. **Ask again** starts over (the PC keeps its id).
 - **Approved:** the PC holds its cloud logins; next the owner taps **Switch to the shop PC**.
-- **Copying the business:** the percentage, a bar that fills and "1,240 of 3,000 records", rising every second (the page
+- **Copying the business:** the shared bar (ProgressBar): the percentage, "1,240 of 3,000 records" and the time left
+  ("About 3 min left", from how fast the count rose since the page opened; "Working out the time left…" before), rising
+  every second (the page
   reads the PC every second while it copies): the cloud says first how many records the copy brings (download_rows'
   total_rows, 0162), and the PC counts each page it writes. Why: a bar that moved only between tables sat still for
   minutes on a business with thousands of bills, and the owner could not tell a slow copy from a stuck one. The cloud

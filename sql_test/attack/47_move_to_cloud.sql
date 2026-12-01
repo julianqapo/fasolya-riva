@@ -1,0 +1,65 @@
+-- sql_test/attack/47_move_to_cloud.sql — the cloud's side of the move back to the cloud (0171, SYNC BARRIER): the shop PC
+-- learns of the owner's request from get_sync_position; the owner's card follows the move ("move": changes sent of those to
+-- send, as the PC reports them) and says SWITCH_REFUSED once the PC's refusal reached the cloud's log; OUT_OF_TOUCH keeps
+-- working during the move. The shop PC's own steps (0172, local only) are checked here to be absent; what they do is
+-- checked by sql_test/70_sync.sql, the last step on the cloud (switch_step 'finish_to_cloud') by 10_modes_and_consistency.sql and
+-- 29_switch_counters.sql.
+BEGIN;
+\ir _setup.sql
+SELECT * FROM no_plan();
+SELECT atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901') AS pc, atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901') AS sync \gset
+CREATE FUNCTION pg_temp.card() RETURNS jsonb LANGUAGE sql AS $$ SELECT atk.val(atk.owner(901), 'SELECT public.get_local_server_status()') $$;
+-- 901 works on its shop PC (SWITCH FROM CLOUD TO HYBRID done)
+UPDATE public.business SET sync_type = 'cloud' WHERE id = 901;
+UPDATE public.business_sync SET switch_requested_to = 'hybrid', switch_requested_at = now() - interval '1 day' WHERE id_business = 901;
+SELECT atk.allowed(:'pc', $$SELECT public.switch_step('freeze_for_hybrid')$$, 'M01 setup: frozen for the shop PC');
+SELECT atk.allowed(:'pc', $$SELECT public.switch_step('hybrid_started')$$, 'M01 setup: the shop PC took over');
+UPDATE public.business_sync SET server_approved_at = now() - interval '1 day' WHERE id_business = 901;
+
+-- M01 the PC reads the mode and the request with its position, before every batch
+SELECT is(atk.val(:'sync', 'SELECT public.get_sync_position()') - 'last_applied_queue_id',
+  jsonb_build_object('sync_type', 'hybrid', 'switch_requested_to', NULL, 'switch_requested_at', (SELECT switch_requested_at FROM public.business_sync WHERE id_business = 901)),
+  'M01 hybrid, nothing asked');
+UPDATE public.business_sync SET switch_requested_to = 'cloud', switch_requested_at = now() WHERE id_business = 901;   -- as request_mode_switch('cloud')
+SELECT is(atk.val(:'pc', 'SELECT public.get_sync_position()') ->> 'switch_requested_to', 'cloud', 'M01 the owner asked to move back: the PC sees it');
+SELECT is(atk.run(atk.owner(901), 'SELECT public.get_sync_position()'), 'NO_PERMISSION', 'M01 only the PC reads it');
+
+-- M02 the card follows the move: nothing until the PC reports, then the changes sent of those to send
+SELECT is(pg_temp.card() -> 'move', 'null'::jsonb, 'M02 not reported yet');
+SELECT atk.allowed(:'sync', 'SELECT public.report_local_server(30, 80, 50)', 'M02 the PC: 30 sent of 80, 50 left');
+SELECT is(pg_temp.card() -> 'move', '{"sent": 30, "to_send": 80}'::jsonb, 'M02 the card shows 30 of 80');
+SELECT is(pg_temp.card() -> 'copy', 'null'::jsonb, 'M02 never shown as a copy to the shop PC');
+SELECT is(pg_temp.card() ->> 'sync_problem', NULL, 'M02 no problem');
+-- a report from before this request is not this move's
+UPDATE public.business_sync SET copy_reported_at = now() - interval '1 hour' WHERE id_business = 901;
+SELECT is(pg_temp.card() -> 'move', 'null'::jsonb, 'M02 an older report is not this move''s');
+
+-- M03 the PC falls silent during the move: OUT_OF_TOUCH, as at any time
+UPDATE public.business_sync SET unsent_reported_at = now() - interval '31 minutes', copy_reported_at = now() - interval '31 minutes',
+       switch_requested_at = now() - interval '2 hours' WHERE id_business = 901;
+SELECT is(pg_temp.card() ->> 'sync_problem', 'OUT_OF_TOUCH', 'M03 a silent PC during the move is seen');
+
+-- M04 the PC refused the move (the copies differ): once its log row reaches the cloud, the card says so
+SELECT atk.allowed(:'pc', format($$SELECT public.push_system_errors(%L)$$, jsonb_build_array(jsonb_build_object('id', 1, 'counter', 1,
+  'table_name', NULL, 'record_id', NULL, 'id_staff', NULL, 'id_customer', NULL, 'error_source', 'sync', 'error_code', 'SYNC_CHECKSUM_MISMATCH',
+  'error_message', 'refused', 'error_details', '{"tables": ["place"], "switch": true}'::jsonb, 'severity', 'critical', 'created_at', now()))), 'M04 the PC''s row arrives');
+SELECT is(pg_temp.card() ->> 'sync_problem', 'SWITCH_REFUSED', 'M04 SWITCH_REFUSED');
+-- a daily comparison's mismatch is not a refused move
+UPDATE public.system_error_log SET error_details = '{"table_name": "place"}' WHERE id_business = 901 AND error_code = 'SYNC_CHECKSUM_MISMATCH';
+SELECT isnt(pg_temp.card() ->> 'sync_problem', 'SWITCH_REFUSED', 'M04 the nightly check''s row is not a refusal');
+-- the owner asks again after someone looked: an older refusal no longer counts
+UPDATE public.system_error_log SET error_details = '{"tables": ["place"], "switch": true}', created_at = now() - interval '3 hours'
+ WHERE id_business = 901 AND error_code = 'SYNC_CHECKSUM_MISMATCH';
+SELECT isnt(pg_temp.card() ->> 'sync_problem', 'SWITCH_REFUSED', 'M04 a refusal before this request does not count');
+SELECT is(pg_temp.card() ->> 'sync_problem', 'OUT_OF_TOUCH', 'M04 (still silent)');
+-- another business's refusal is not 901's
+SELECT is(atk.val(atk.owner(902), 'SELECT public.get_local_server_status()') ->> 'sync_problem', NULL, 'M04 902 sees nothing of 901');
+
+-- M05 the shop PC's own steps are not on the cloud: they take the business as an input
+SELECT is(to_regprocedure(f), NULL, 'M05 not on the cloud: ' || f)
+  FROM unnest(ARRAY['public.sync_barrier_lock(bigint,timestamptz)', 'public.sync_barrier_progress(bigint,boolean)',
+                    'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text)',
+                    'public.sync_barrier_end(bigint,boolean,text[])']) f;
+
+SELECT * FROM finish();
+ROLLBACK;

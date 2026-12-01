@@ -148,7 +148,9 @@
 --                                      sent. NULL until the first. Not used on the local copy.)
 --   -copy_rows, -copy_total           (bigint, nullable. Cloud copy: how far the shop PC's first copy of the business is,
 --   -copy_reported_at                  rows written of rows to copy, and when it last said so (report_local_server,
---                                      LOCAL START RULE). All three set together or all NULL. Not used on the local copy.)
+--                                      LOCAL START RULE); during the move back to the cloud (switch_requested_to 'cloud'),
+--                                      the changes sent of those to send (SYNC BARRIER, 0171). All three set together or
+--                                      all NULL. Not used on the local copy.)
 --   -unsent_count                     (integer, nullable. Cloud copy: how many of its changes the shop PC still had to
 --   -unsent_reported_at                send when it last said so, and when (report_local_server, from its sync worker
 --                                      about every 30 seconds while it reaches the cloud). Both set together or both NULL.
@@ -172,7 +174,8 @@
 --                apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
 --                (write the queue ids; apply_sync_batch also last_synced_at); report_local_server (the copy and
 --                unsent fields); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison
---                (reads last_compared_day), finish_sync_comparison (writes it). No staff
+--                (reads last_compared_day), finish_sync_comparison (writes it); sync_barrier_lock, sync_barrier_progress,
+--                sync_barrier_end (local: the lockdown fields, SYNC BARRIER). No staff
 --                function writes it.
 -- RULES:
 --   CHECK switch_requested_to in ('cloud', 'hybrid') or NULL. Why: any other word would leave

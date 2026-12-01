@@ -4,11 +4,15 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
 
 - On the cloud, the owner's **Shop PC** card in Settings: `status()` (`get_local_server_status`: the business's PC and since
   when, the PC waiting with who asked and when, the mode, whether the owner's POS login is set, and what the PC reported:
-  `copy` while its first copy runs, `unsent`, `lastSyncedAt`, `pcSeenAt` and `syncProblem` OUT_OF_TOUCH / STUCK), `approve(id)`
+  `copy` while its first copy runs, `move` (changes sent of those to send) while it moves back to the cloud, `unsent`,
+  `lastSyncedAt`, `pcSeenAt` and `syncProblem` OUT_OF_TOUCH / STUCK / SWITCH_REFUSED), `approve(id)`
   (`approve_local_server`, exactly the PC shown; REAUTH_NEEDED without a fresh email login, SERVER_NOT_PENDING when another PC
-  asked since), `reject()` (`reject_local_server`), `switchToShopPc()` (`request_mode_switch('hybrid')`). On the shop PC's
+  asked since), `reject()` (`reject_local_server`), `switchToShopPc()` (`request_mode_switch('hybrid')`), `moveToCloud()` (`request_mode_switch('cloud')`, SYNC BARRIER;
+  INVALID_VALUE when the business is not on its shop PC). On the shop PC's
   own address these answer CLOUD_ONLY: the owner pairs from the cloud address.
 - On the shop PC, its setup page: `setupStatus()`, `ask(slug, username, password)`, `startOver()`, answered by the PC program
-  at `/setup/v1/` (never a database). Its refusals carry their code like the database's, LOGIN_BLOCKED with its time.
+  at `/setup/v1/` (never a database). `setupStatus().move` is the move back to the cloud on this PC (moving, locked, moved,
+  refused, with changes sent of the total), which the staff app shows on every screen (apps/staff/app/shop-pc-move.tsx). Its refusals carry their code like the database's, LOGIN_BLOCKED with its time.
 - Implementations: the Supabase one (`supabase/shop-pc.ts`) and the pretend one (`mock/shop-pc.ts`: a PC that waits until
-  approved, a wrong password, the fresh-login and POS-login checks; tested in `mock/shop-pc.test.ts`).
+  approved, a wrong password, the fresh-login and POS-login checks, a move back to the cloud from a hybrid business
+  (`hybrid: true`); tested in `mock/shop-pc.test.ts`).

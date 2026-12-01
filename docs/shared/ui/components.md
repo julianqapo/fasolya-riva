@@ -105,6 +105,12 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   person must make themselves (the base currency at sign-up).
 - `Input` — the text field: its edge always visible, the border blends to the accent and a 2px ring grows on focus,
   the label floats up (it never disappears like a placeholder).
+- `ProgressBar` — a long job as it goes (owner, 2026-12-01): a bar filling from the reading start, the percentage in big
+  type, what is counted ("1,240 of 3,000 records") and the time left ("About 3 min left"), worked out on the device from
+  how fast the count rose since the screen first saw it (shared/ui/progress.ts, tested in progress.test.ts); "Working out
+  the time left…" until it moved for 3 seconds. Used by the shop PC's setup page (the first copy), the owner's Shop PC card
+  (that copy and the move back to the cloud) and the shop PC's own screens during the move (apps/staff/app/shop-pc-move.tsx).
+  Why the time left: a percentage alone does not say whether to wait by the PC or come back tomorrow.
 - `PasswordRules` — the checklist under every field where a staff or owner password is chosen (the Staff window, Settings'
   username and password login): 8 characters or more, a letter in any language, a number, a sign like # or !, each with an
   empty circle that turns into a green tick as the person types, and one red line that opens only when the password is too

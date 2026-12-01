@@ -34,17 +34,22 @@ async function sourceRows(table: string, offset: number) {
 }
 let syncedTables: string[] = [];
 const sent: { queue_id: number; table_name: string }[][] = [];
-const reports: { p_unsent: number | null }[] = [];
+const reports: { p_copied: number | null; p_to_copy: number | null; p_unsent: number | null }[] = [];
 const pushedErrors: { id: number; error_code: string }[] = [];
 const checksumAsked: string[] = [];
-const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[] };
+const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[],
+  syncType: "hybrid", switchTo: null as string | null, switchAt: null as string | null, checksumsFrom: "cloud" as "cloud" | "shop" };
 const fakeCloud: Cloud = {
   businessId: () => 1,
   read: async () => ({ status: 200, contentRange: null, body: "[]" }),
   watch: () => () => undefined,
   async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
     if (cloudState.replaced) throw new CloudError("SERVER_REPLACED", 400);
-    if (name === "switch_step") { cloudState.steps.push(String(body.p_step)); return { sync_type: "hybrid" } as T; }
+    if (name === "switch_step") {
+      cloudState.steps.push(String(body.p_step));
+      if (body.p_step === "finish_to_cloud") { cloudState.syncType = "cloud"; cloudState.switchTo = null; }
+      return { sync_type: cloudState.syncType } as T;
+    }
     if (name === "download_rows") {
       if (body.p_table === null) {
         let total = 0;
@@ -58,11 +63,14 @@ const fakeCloud: Cloud = {
       pushedErrors.push(...rows);
       return { accepted: rows.map((r) => r.id) } as T;
     }
-    if (name === "report_local_server") { reports.push(body as { p_unsent: number | null }); return { ok: true } as T; }
-    if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position } as T;
+    if (name === "report_local_server") { reports.push(body as (typeof reports)[number]); return { ok: true } as T; }
+    if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position, sync_type: cloudState.syncType,
+      switch_requested_to: cloudState.switchTo, switch_requested_at: cloudState.switchAt } as T;
     if (name === "get_sync_checksum") {
       checksumAsked.push(String(body.p_table));
-      return { checksum: (await source.query("SELECT public.fn_sync_checksum($1, 1, $2::text[]) AS c", [body.p_table, body.p_columns])).rows[0].c } as T;
+      // the pretend cloud's copy is the dev database, which never receives what this PC sends; "shop" plays a cloud that did
+      const from = cloudState.checksumsFrom === "shop" ? shop : source;
+      return { checksum: (await from.query("SELECT public.fn_sync_checksum($1, 1, $2::text[]) AS c", [body.p_table, body.p_columns])).rows[0].c } as T;
     }
     if (name === "apply_sync_batch") {
       const rows = body.p_rows as { queue_id: number; table_name: string }[];
@@ -207,4 +215,51 @@ test("the daily comparison: once the queue is empty, each synced table against t
   await new Promise((r) => setTimeout(r, 500));
   await again.stop();
   assert.deepEqual(checksumAsked, [], "not compared twice in one day, even after a restart");
+});
+
+test("moving back to the cloud: sent, locked, compared; refused while the copies differ, moved once they match", { skip }, async () => {
+  cloudState.replaced = false; cloudState.failOn = null;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, consecutive_failed_lockdowns = 0 WHERE id_business = 1");
+  await shop.query("DELETE FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'");
+  const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
+  const open = () => db.asLogin("authenticated", claims, async (q) => (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r);
+  await open();   // a change waiting when the owner asks
+  // the owner asks; the pretend cloud never saved this PC's bills, so the copies differ even after the repair: refused
+  Object.assign(cloudState, { switchTo: "cloud", switchAt: new Date().toISOString(), checksumsFrom: "cloud" });
+  reports.length = 0;
+  const said: string[] = [];
+  let moved = false;
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, onMoved: () => { moved = true; },
+    log: (m) => said.push(m), sleepMs: 100, reportMs: 0, compareMs: 3_600_000, barrierMs: 20 });
+  const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 400 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 50)); };
+  await until(() => sync.move()?.stage === "refused");
+  assert.equal(sync.move()?.stage, "refused", "refused: the copies still differ after one repair");
+  assert.ok(said.some((m) => m.includes("sent again once")), "repaired once first");
+  const row = (await shop.query("SELECT severity, error_details FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'")).rows[0];
+  assert.equal(row?.severity, "critical");
+  assert.equal(row?.error_details.switch, true, "a refused move, for the developer");
+  assert.equal((await shop.query("SELECT is_lockdown_mode AS l FROM public.business_sync WHERE id_business = 1")).rows[0].l, false, "back to normal work");
+  assert.ok(await open(), "the restaurant keeps taking orders");
+  assert.ok(reports.some((r) => r.p_to_copy !== null && r.p_copied !== null), "the owner's card was told how far the move was");
+  // someone looked, the owner asks again; this time the cloud holds what the PC holds: moved
+  Object.assign(cloudState, { switchAt: new Date(Date.now() + 1000).toISOString(), checksumsFrom: "shop" });
+  sync.wake();
+  await until(() => moved);
+  await sync.stop();
+  assert.equal(moved, true, "moved");
+  assert.equal(sync.move()?.stage, "moved");
+  assert.deepEqual(cloudState.steps.slice(-1), ["finish_to_cloud"], "the cloud took over first");
+  const local = (await shop.query("SELECT b.sync_type, s.is_lockdown_mode, s.switch_requested_to FROM public.business b JOIN public.business_sync s ON s.id_business = b.id WHERE b.id = 1")).rows[0];
+  assert.deepEqual(local, { sync_type: "cloud", is_lockdown_mode: true, switch_requested_to: null }, "this PC is locked for good");
+  assert.equal((await shop.query("SELECT count(*) AS n FROM public.sync_queue WHERE id_business = 1 AND status <> 'completed'")).rows[0].n, "0",
+    "nothing left behind");
+  await assert.rejects(open(), (e: { detail?: string }) => (e.detail ?? "").includes("SYNC_LOCKDOWN"), "no more orders here");
+  // a restart after the cloud took over but before this PC's own step: it finishes by itself
+  await shop.query("UPDATE public.business SET sync_type = 'hybrid' WHERE id = 1");
+  let movedAgain = false;
+  const again = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, onMoved: () => { movedAgain = true; },
+    log: () => undefined, sleepMs: 100, reportMs: 0, barrierMs: 20 });
+  await until(() => movedAgain);
+  await again.stop();
+  assert.equal((await shop.query("SELECT sync_type FROM public.business WHERE id = 1")).rows[0].sync_type, "cloud", "the PC's own step done after a restart");
 });

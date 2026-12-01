@@ -7,7 +7,10 @@
 --            local server, which sends again any completed row the cloud no longer has (after the cloud was restored to an
 --            earlier time).
 -- INPUTS:    none
--- OUTPUT:    {"last_applied_queue_id": n}, 0 when nothing was applied yet (a new server, or a fresh switch to hybrid)
+--            It also says whether the owner asked to move back to the cloud (SYNC BARRIER step 1, 0171): the worker reads it
+--            here, at most 30 seconds after the request, instead of waiting for its next token renewal (up to a day).
+-- OUTPUT:    {"last_applied_queue_id": n (0 when nothing was applied yet: a new server, or a fresh switch to hybrid),
+--            "sync_type", "switch_requested_to", "switch_requested_at"}
 -- TABLES:    business_sync (read)
 -- LOCKS:     the business lock (fn_server_login), so it never reads in the middle of a push of this business
 -- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED)
@@ -22,10 +25,12 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_biz bigint := public.fn_server_login(); v_last bigint;
+DECLARE v_biz bigint := public.fn_server_login(); s public.business_sync%ROWTYPE;
 BEGIN
-  SELECT last_applied_queue_id INTO v_last FROM public.business_sync WHERE id_business = v_biz;
-  RETURN pg_catalog.jsonb_build_object('last_applied_queue_id', COALESCE(v_last, 0));
+  SELECT * INTO s FROM public.business_sync WHERE id_business = v_biz;
+  RETURN pg_catalog.jsonb_build_object('last_applied_queue_id', COALESCE(s.last_applied_queue_id, 0),
+    'sync_type', (SELECT sync_type FROM public.business WHERE id = v_biz),
+    'switch_requested_to', s.switch_requested_to, 'switch_requested_at', s.switch_requested_at);
 END
 $$;
 ALTER FUNCTION public.get_sync_position() OWNER TO fasolya_api;

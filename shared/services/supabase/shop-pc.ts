@@ -7,9 +7,11 @@ import { DbError, withTimeout } from "../errors.ts";
 import { caller } from "./rpc.ts";
 
 type SetupAnswer = { stage: SetupStatus["stage"]; slug: string | null; asked_by: string | null; asked_at: string | null;
-  progress: { tablesDone: number; tables: number; rows: number; total?: number | null } | null; problem: string | null };
+  progress: { tablesDone: number; tables: number; rows: number; total?: number | null } | null; problem: string | null;
+  move?: SetupStatus["move"] };
 const setup = (a: SetupAnswer): SetupStatus => ({ stage: a.stage, slug: a.slug, askedBy: a.asked_by, askedAt: a.asked_at ? new Date(a.asked_at) : null,
-  progress: a.progress ? { tablesDone: a.progress.tablesDone, tables: a.progress.tables, rows: a.progress.rows, total: a.progress.total ?? null } : null, problem: a.problem });
+  progress: a.progress ? { tablesDone: a.progress.tablesDone, tables: a.progress.tables, rows: a.progress.rows, total: a.progress.total ?? null } : null, problem: a.problem,
+  move: a.move ?? null });
 
 export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone: (code: string) => void): ShopPcDb {
   const { call } = caller(client, onLoginGone);
@@ -37,12 +39,13 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     async status() {
       const s = await call<{ sync_type: "cloud" | "hybrid"; switch_requested_to: "cloud" | "hybrid" | null; has_server: boolean; approved_at: string | null;
         owner_pos_login: boolean; pending: { id: string; requested_by: string | null; requested_at: string } | null;
-        copy?: { rows: number; to_copy: number } | null; unsent?: number | null; last_synced_at?: string | null; pc_seen_at?: string | null;
-        sync_problem?: "OUT_OF_TOUCH" | "STUCK" | null }>("get_local_server_status", {});
+        copy?: { rows: number; to_copy: number } | null; move?: { sent: number; to_send: number } | null; unsent?: number | null; last_synced_at?: string | null; pc_seen_at?: string | null;
+        sync_problem?: ShopPcStatus["syncProblem"] }>("get_local_server_status", {});
       const out: ShopPcStatus = { syncType: s.sync_type, switchRequestedTo: s.switch_requested_to, hasServer: s.has_server,
         approvedAt: s.approved_at ? new Date(s.approved_at) : null, ownerPosLogin: s.owner_pos_login,
         pending: s.pending ? { id: s.pending.id, requestedBy: s.pending.requested_by, requestedAt: new Date(s.pending.requested_at) } : null,
-        copy: s.copy ? { rows: Number(s.copy.rows), toCopy: Number(s.copy.to_copy) } : null, unsent: s.unsent ?? null,
+        copy: s.copy ? { rows: Number(s.copy.rows), toCopy: Number(s.copy.to_copy) } : null,
+        move: s.move ? { sent: Number(s.move.sent), toSend: Number(s.move.to_send) } : null, unsent: s.unsent ?? null,
         lastSyncedAt: s.last_synced_at ? new Date(s.last_synced_at) : null, pcSeenAt: s.pc_seen_at ? new Date(s.pc_seen_at) : null,
         syncProblem: s.sync_problem ?? null };
       return out;
@@ -50,6 +53,7 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     async approve(id) { await call("approve_local_server", { p_id_local_server: id }); },
     async reject() { await call("reject_local_server", {}); },
     async switchToShopPc() { await call("request_mode_switch", { p_to: "hybrid" }); },
+    async moveToCloud() { await call("request_mode_switch", { p_to: "cloud" }); },
     setupStatus: () => pc("status"),
     ask: (slug, username, password) => pc("ask", { slug, username, password }),
     startOver: () => pc("start-over", {}),

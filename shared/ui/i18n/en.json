@@ -154,5 +154,18 @@
   "password.sign": "A sign like # or !",
   "password.met": "done",
   "password.missing": "missing",
-  "password.too_long": "Too long: use fewer characters (Arabic letters count double)."
+  "password.too_long": "Too long: use fewer characters (Arabic letters count double).",
+  "progress.working_out": "Working out the time left…",
+  "progress.less_than_minute": "Less than a minute left",
+  "progress.minutes": "About {n} min left",
+  "progress.hours": "About {n} hours left",
+  "progress.finishing": "Finishing…",
+  "move.locked.title": "Moving to the cloud",
+  "move.locked.line": "Orders pause until the last changes reach the cloud.",
+  "move.keep_on": "Keep this PC on and connected.",
+  "move.moved.title": "This business works on the cloud now",
+  "move.moved.line": "This PC takes no more orders.",
+  "move.moved.open": "Open {address}",
+  "move.moving.title": "Moving to the cloud: sending the last changes",
+  "move.of": "{done} of {total} changes sent"
 }

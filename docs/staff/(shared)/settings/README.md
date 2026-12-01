@@ -46,9 +46,18 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     POS login is set. Example: Ali sets up the new mini-PC at 09:10; Riva, at home, sees "Ali asked 09:10", approves, then
     switches; ten minutes later the restaurant works on the PC even with the internet down. On the shop PC's own address the
     card says to do this on the cloud address (CLOUD_ONLY).
-    The card follows the shop PC by itself, with no reload (every 3 seconds while it switches or copies, every 30 while the
-    business works on it), from what the PC reports (report_local_server, 0164): during the copy "Copying: 46% · 1,380 of
-    3,000 records", the same numbers as the PC's own setup page; afterwards "Waiting to send" (its changes not yet on the
+    On a business working on its shop PC, **Move back to the cloud** opens its window (red: the PC stops taking orders for
+    good): the PC sends every change still waiting, then both copies are checked; orders pause for a few minutes at the end;
+    then staff work on the cloud address (request_mode_switch('cloud'), the fresh email sign-in; SYNC BARRIER). It stays open
+    on the view-only cloud address: the owner can ask only there. Example: Riva stops using her shop PC at 23:00; her last
+    40 changes are sent, the copies match, and at 23:03 the cloud takes over with not one bill lost. If the copies still
+    differ after one repair, the move stops and the card says so in red (SWITCH_REFUSED: "contact support"); the button
+    comes back to ask again once someone looked.
+    The card follows the shop PC by itself, with no reload (every 3 seconds while it switches, copies or moves, every 30
+    while the business works on it), from what the PC reports (report_local_server, 0164): during the copy a bar with
+    "46%", "1,380 of 3,000 records" and the time left ("About 3 min left", worked out from how fast the count rises: the
+    shared ProgressBar), the same as the PC's own setup page; during the move back the same bar with "30 of 80 changes
+    sent" (owner, 2026-12-01: the progress and the time left on both sides); afterwards "Waiting to send" (its changes not yet on the
     cloud) and "Last change received". A red line opens when something is wrong, decided on the database's clock:
     OUT_OF_TOUCH (the PC has not reached the cloud for 30 minutes: "not backed up since 21:10, check its internet") or STUCK
     (changes wait and none has arrived for 30 minutes: "check the shop PC's screen"). Why: before, the owner saw only
