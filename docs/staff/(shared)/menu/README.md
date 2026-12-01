@@ -35,6 +35,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   photo is passed over for the grill everyone knows.
   Answers: MAX_IMAGES (another device added the third: the photos refresh), UPLOAD_FAILED, PHOTO_REQUIRED,
   IMAGE_UNREADABLE (a file the browser cannot open, or no WebP), IMAGE_TOO_BIG, NOT_FOUND (removed on another device).
+  On a hybrid business's shop PC (2026-12-01) the file is kept on the PC, which answers that it arrived; every tablet shows
+  it at once, even without internet, and customers see it once the PC has sent it to the cloud (IMAGE SYNC RULE).
+  **Photo lost:** a photo whose file is nowhere (it never reached the shop PC or the cloud: IMAGE_LOST) keeps its place
+  with a crossed-out picture and "Photo lost"; tapped, its window says to remove it and add it again. Why: hidden, it
+  would still hold one of the 3 places, and + Photo would say the product is full with only two photos in sight.
   Not yet: choosing another photo as the main one (remove the main one and add it again); the customer app shows them.
 - **The product form:** name (own language first, the other three folded; at least one filled, held by the database too:
   NAME FILLED RULE), **description** (optional, one short line under the dish's name in the customer app's menu, at most

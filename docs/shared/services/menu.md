@@ -17,7 +17,9 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
 - `photos(id)`, `addPhoto(id, webp)`, `removePhoto(id)` — a product's photos (product_img, read by its staff policy;
   links signed for an hour from the private 'products' bucket), adding one (add_product_image → upload → mark_product_image_uploaded,
   the row taken away again if the upload fails) and removing one (delete_product_image, then the file). The photo is
-  made small first by `toWebp` (`shared/ui/to-webp.ts`).
+  made small first by `toWebp` (`shared/ui/to-webp.ts`). A photo shows where its file is: the cloud once uploaded, and on a
+  hybrid shop PC also while it waits to go (local_path; the PC answers the upload and mark_product_image_uploaded itself,
+  shop-pc/server/src/photos.ts). One whose file is nowhere (never uploaded, no local_path) comes back `lost`, with no link.
 - `fullName()` — the four language keys the database needs (CHECK `name ?& en, ar, syr, ku`); an empty one is saved
   empty and shown as another filled language (`pickText`).
 - `supabase/menu.ts` — reads through the staff read policies (one business, from the login), writes only through the

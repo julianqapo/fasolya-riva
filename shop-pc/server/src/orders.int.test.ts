@@ -35,6 +35,9 @@ let nextId = Math.floor(Date.now() / 1000) * 1000;
 
 const fakeCloud: Cloud = {
   businessId: () => cloudState.business,
+  putPhoto: async () => { throw new Error("no photos in this test"); },
+  getPhoto: async () => null,
+  removePhotos: async () => undefined,
   async read(table, search) {
     if (cloudState.down) throw new CloudError("CLOUD_UNREACHABLE", 502);
     reads.push({ table, search: search.toString() });

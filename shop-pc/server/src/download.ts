@@ -11,7 +11,8 @@
 //   5. the old Log rows afterwards, in the background (they are the biggest table, and nothing is calculated from them).
 // The copy runs as the database's owner (the installer's login, like the migrations): only that login may turn the
 // triggers off for its own transaction (session_replication_role). A failure undoes the whole copy, and it is tried again.
-// shortcut: product photos are not copied yet (LOCAL START RULE step 4); the photo work of the README comes with them.
+// The product photos' files are not part of the copy: the photo worker fetches them afterwards (photos.ts, LOCAL START RULE
+// step 4), so a slow download never keeps the restaurant closed.
 import pg from "pg";
 import type { Cloud } from "./cloud.ts";
 

@@ -28,6 +28,7 @@ import type { EmergencyStatus } from "./emergency.ts";
 import type { Lifecycle } from "./lifecycle.ts";
 import { serveApp } from "./static.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
+import { isWebp, MAX_PHOTO, type PhotoLinks, type PhotoStore } from "./photos.ts";
 import { claimsFor, readInput } from "../../../cloud/functions/staff-login/login.ts";
 
 /** orders: the hybrid online orders (orders.ts); missing while this PC has no cloud connection set up. */
@@ -47,7 +48,9 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
    *  through it while it is open; the normal address refuses them, and the door refuses the normal address's logins. */
   door?: { open: () => boolean };
   /** the emergency door's state and names, for the setup page and the staff app (null: not a hybrid PC at work) */
-  emergency?: () => EmergencyStatus | null };
+  emergency?: () => EmergencyStatus | null;
+  /** a hybrid business's product photos, kept on this PC (photos.ts, IMAGE SYNC RULE) */
+  photos?: { store: PhotoStore; links: PhotoLinks } };
 
 const MAX_BODY = 1024 * 1024;   // a request body over 1 MB is refused unread: no screen sends anything near it
 const ALLOWED = new Set(ALLOWED_FUNCTIONS);
@@ -78,6 +81,25 @@ function readBody(req: IncomingMessage): Promise<unknown> {
     req.on("error", reject);
   });
 }
+
+/** A request body as it came, up to `limit` bytes (a photo: 1 MB, with room for the form around it). */
+function readRaw(req: IncomingMessage, limit: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > limit) { reject(new RequestError(413, "PGRST100", "the photo is larger than 1 MB")); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+/** Supabase Storage's error shape (the app's storage client reads `message`; any failure is UPLOAD_FAILED to the screen). */
+const storageError = (res: ServerResponse, status: number, error: string, message: string) =>
+  json(res, status, { statusCode: String(status), error, message });
 
 /** The tablet's address on the shop's network, as the connection itself shows it (never a header: LOGIN TRY LIMIT RULE
  *  point 6). An IPv4 address seen through IPv6 (::ffff:192.168.1.7) is written as plain IPv4. */
@@ -162,6 +184,18 @@ export function createHandler(deps: Deps) {
   }
 
   async function call(req: IncomingMessage, res: ServerResponse, name: string, claims: Claims) {
+    if (name === "mark_product_image_uploaded" && deps.photos) {
+      // a photo added in hybrid: its file is on this PC, the cloud gets it later (photos.ts, IMAGE SYNC RULE), so this PC
+      // answers it itself: the photo's file arrived here, for a login that may add photos (check_photo_upload)
+      const body = await readBody(req) as { p_id_product_img?: unknown };
+      const id = Number(body?.p_id_product_img);
+      if (!Number.isSafeInteger(id) || id <= 0) { json(res, 400, appError("INVALID_VALUE", "which photo")); return; }
+      const c = await deps.db.asLogin("authenticated", claims, async (q) =>
+        (await q("SELECT public.check_photo_upload($1) AS r", [id])).rows[0].r) as { id: number; cloud_path: string };
+      if (!deps.photos.store.has(c.cloud_path)) { json(res, 400, appError("NOT_FOUND", "the file was not uploaded")); return; }
+      json(res, 200, { id });
+      return;
+    }
     if (CLOUD_ONLY.has(name)) { json(res, 409, appError("CLOUD_ONLY", `${name} exists only on the cloud`)); return; }
     if (name === "approve_online_order_cloud") {
       // approving an app order in hybrid: this PC does the steps itself (orders.ts, RELAYED_FUNCTIONS)
@@ -187,6 +221,76 @@ export function createHandler(deps: Deps) {
     }
     if (c.shape === "void") { res.writeHead(204, { "Cache-Control": "no-store" }).end(); return; }
     json(res, 200, out ?? "null");
+  }
+
+  /** A hybrid business's photos, as Supabase Storage answers the staff app (photos.ts): a link that shows one, the links
+   *  for a product's photos, a new photo's file, and taking away the file of a photo already removed. */
+  async function storageCall(req: IncomingMessage, res: ServerResponse, path: string, search: URLSearchParams) {
+    const photos = deps.photos!;
+    const OBJ = "/storage/v1/object/";
+    // a link made below: no login (an <img> sends none), the signature and its end time are the permission
+    if ((req.method === "GET" || req.method === "HEAD") && path.startsWith(`${OBJ}sign/products/`)) {
+      const p = decodeURIComponent(path.slice(`${OBJ}sign/products/`.length));
+      if (!photos.links.check(p, search.get("token") ?? "")) { storageError(res, 400, "InvalidSignature", "the link ended: open the page again"); return; }
+      const bytes = photos.store.read(p);
+      if (!bytes) { storageError(res, 404, "not_found", "Object not found"); return; }
+      res.writeHead(200, { "Content-Type": "image/webp", "Content-Length": bytes.length, "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff" });
+      res.end(req.method === "HEAD" ? undefined : bytes);
+      return;
+    }
+    const claims = login(req);
+    if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
+    const mine = (p: unknown): p is string => typeof p === "string" && photos.store.businessOf(p) === Number(claims.id_business);
+    const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 100) : []);
+    // the links for a product's photos: only this business's, only files this PC has (others: "does not exist", as Storage
+    // answers, so the screen leaves them out until the PC has fetched them)
+    if (req.method === "POST" && path === `${OBJ}sign/products`) {
+      const b = await readBody(req) as { expiresIn?: unknown; paths?: unknown };
+      const seconds = Math.min(Math.max(Math.floor(Number(b?.expiresIn) || 3600), 60), 86_400);
+      json(res, 200, list(b?.paths).map((p) => mine(p) && photos.store.has(p)
+        ? { path: p, error: null, signedURL: `/object/sign/products/${p}?token=${photos.links.sign(p, seconds)}` }
+        : { path: p, error: "Either the bucket or the object does not exist", signedURL: null }));
+      return;
+    }
+    // a new photo's file: only where add_product_image put its row, by a login that may add photos, a real WebP of 1 MB at most
+    if ((req.method === "POST" || req.method === "PUT") && path.startsWith(`${OBJ}products/`)) {
+      const p = decodeURIComponent(path.slice(`${OBJ}products/`.length));
+      if (!mine(p)) { storageError(res, 403, "Unauthorized", "not this business's photo"); return; }
+      const id = Number(/(\d+)\.webp$/.exec(p)![1]);
+      const c = await deps.db.asLogin("authenticated", claims, async (q) =>
+        (await q("SELECT public.check_photo_upload($1) AS r", [id])).rows[0].r) as { cloud_path: string };
+      if (c.cloud_path !== p) { storageError(res, 403, "Unauthorized", "not where this photo goes"); return; }
+      if (req.method === "POST" && req.headers["x-upsert"] !== "true" && photos.store.has(p)) { storageError(res, 409, "Duplicate", "The resource already exists"); return; }
+      const raw = await readRaw(req, MAX_PHOTO + 64 * 1024);
+      const type = String(req.headers["content-type"] ?? "");
+      let bytes = raw;
+      if (type.startsWith("multipart/form-data")) {
+        // the browser's storage client sends a Blob as a form, its file under an empty name
+        const form = await new Response(new Uint8Array(raw), { headers: { "content-type": type } }).formData();
+        const file = [...form.values()].find((v): v is File => typeof v !== "string");
+        bytes = file ? Buffer.from(await file.arrayBuffer()) : Buffer.alloc(0);
+      }
+      if (!isWebp(bytes)) { storageError(res, 415, "invalid_mime_type", "a photo is a WebP of 1 MB at most"); return; }
+      photos.store.write(p, bytes);
+      json(res, 200, { Id: String(id), Key: `products/${p}` });
+      return;
+    }
+    // the file of a photo already removed (delete_product_image): only this business's, only once its row is gone
+    if (req.method === "DELETE" && path === `${OBJ}products`) {
+      const b = await readBody(req) as { prefixes?: unknown };
+      const removed: { name: string }[] = [];
+      for (const p of list(b?.prefixes).filter(mine)) {
+        const still = await deps.db.asLogin("authenticated", claims, async (q) =>
+          (await q("SELECT EXISTS (SELECT 1 FROM public.product_img WHERE cloud_path = $1) AS r", [p])).rows[0].r) as boolean;
+        if (still) continue;
+        photos.store.remove(p);
+        removed.push({ name: p });
+      }
+      json(res, 200, removed);
+      return;
+    }
+    json(res, 404, appError("CLOUD_ONLY", "not on the shop PC"));
   }
 
   /** The setup page's three calls (pairing): what stage the PC is in, a staff member asking for it, and asking again after
@@ -255,7 +359,8 @@ export function createHandler(deps: Deps) {
         await read(req, res, decodeURIComponent(rest), url.searchParams, claims);
         return;
       }
-      // the parts of a Supabase project this PC does not have: the owner's email login, photo storage, live updates
+      if (path.startsWith("/storage/v1/") && deps.photos) { await storageCall(req, res, path, url.searchParams); return; }
+      // the parts of a Supabase project this PC does not have: the owner's email login, live updates (photos: above)
       if (/^\/(auth|storage|realtime|functions)\/v1\//.test(path)) { json(res, 404, appError("CLOUD_ONLY", "not on the shop PC")); return; }
       if (req.method !== "GET" && req.method !== "HEAD") { json(res, 405, { code: "INVALID_VALUE" }); return; }
       // a page asked for before the PC is ready opens the setup page instead (the staff app's files are the same)

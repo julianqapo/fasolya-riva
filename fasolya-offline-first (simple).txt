@@ -108,12 +108,17 @@ MODE A — HYBRID (local server is source of truth)
        server does not start, because it cannot know which ids are taken.
     4. In the background, after the server has started: for every product_img
        row with is_uploaded = true, download the file from cloud_path to
-       products/{id_product}/{id}.webp and set local_path. A row with
-       is_uploaded = false has no copy anywhere (the file was only on the old
-       disk): set its local_path to NULL, so a placeholder is shown, and write a
+       products/{id_product}/{id}.webp (the shop PC's photo worker, a few at a
+       time; its local_path is left as it is: the PC finds the file by its
+       cloud_path). A row with is_uploaded = false and no file here for 10
+       minutes has no copy anywhere (the file was only on the old disk, or never
+       arrived): mark_product_image_lost sets its local_path to NULL and writes a
        warning to system_error_log (error_source 'sync', error_code
        'IMAGE_LOST', the product and image ids) for the developer. The owner sees "photo lost, add it again" on that product's screen (DEVELOPER ONLY rule) and re-adds the photo.
-       These local_path updates are local-only details and are not queued.
+       That update is queued like any write, so the cloud also knows the photo is lost.
+       (Replaced: local_path set on every downloaded row, and the lost update not
+       queued; a write that skips the queue needs its own way past the sync
+       trigger, and the cloud then kept a path to a file that exists nowhere.)
        Why: without the files, local screens show no pictures, above all when
        offline. Why in the background: images do not affect money, stock or
        ids, so a slow download must never keep the restaurant closed. Why

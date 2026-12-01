@@ -154,6 +154,8 @@
   "photo.other_hint": "Customers see it after the main photo.",
   "photo.added": "Photo of {name} saved.",
   "photo.removed": "Photo of {name} removed.",
+  "photo.lost": "Photo lost",
+  "photo.lost_hint": "This photo never arrived. Remove it, then add it again.",
   "error.MAX_IMAGES": "This product already has 3 photos. Remove one first.",
   "error.UPLOAD_FAILED": "The photo did not upload. Check the internet and try again.",
   "error.PHOTO_REQUIRED": "Choose a photo first.",

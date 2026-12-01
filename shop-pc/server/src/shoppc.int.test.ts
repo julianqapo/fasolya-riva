@@ -44,6 +44,9 @@ const cloudState = { failOn: null as number | null, replaced: false, position: 0
   posReset: null as { hash: string; requested_at: string } | null, confirmed: [] as string[] };
 const fakeCloud: Cloud = {
   businessId: () => 1,
+  putPhoto: async () => { throw new Error("no photos in this test"); },
+  getPhoto: async () => null,
+  removePhotos: async () => undefined,
   read: async () => ({ status: 200, contentRange: null, body: "[]" }),
   watch: () => () => undefined,
   fn: async () => { throw new Error("no cloud functions in this test"); },

@@ -15,6 +15,7 @@ import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./d
 import { startSync, type MoveState, type Sync } from "./sync.ts";
 import { startLogPush, type LogPush } from "./logs.ts";
 import { startPrinting, type Printing } from "./print.ts";
+import { startPhotoWorker, type PhotoStore, type PhotoWorker } from "./photos.ts";
 import { emptyDatabase } from "./fresh.ts";
 import { migrate } from "./migrate.ts";
 import { CloudError } from "./cloud.ts";
@@ -27,21 +28,25 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
 
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
   onReady: () => void; log?: (m: string) => void; printWidth?: number;
+  /** the PC's photo folder: a hybrid business's photos are kept here and sent to the cloud (photos.ts) */
+  photos?: PhotoStore;
   /** cloud mode: a change the cloud reported, for the tablets' live updates (live.ts deliver) */
   onCloudChange?: (c: { id_business: number; table: string | null; op: "INSERT" | "UPDATE" | "DELETE" }) => void }) {
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
-  let logs: LogPush | null = null, printing: Printing | null = null;
+  let logs: LogPush | null = null, printing: Printing | null = null, photoWork: PhotoWorker | null = null;
   let timer: NodeJS.Timeout | null = null, round = 0;
 
   function startWork() {
     const id = p.identity();
     if (!id || sync || p.stage() !== "ready") return;
     sync = startSync({ db: opts.db, dbUrl: opts.dbUrl, cloud: opts.syncCloud, idBusiness: id.id_business,
-      onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; void printing?.stop(); printing = null; },
+      onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; void printing?.stop(); printing = null;
+        void photoWork?.stop(); photoWork = null; },
       // moved back to the cloud: the worker stops (nothing is sent any more); its last state stays for the staff screens
-      onMoved: () => { say("the business works on the cloud now; this PC takes no more orders"); void printing?.stop(); printing = null; } });
+      onMoved: () => { say("the business works on the cloud now; this PC takes no more orders"); void printing?.stop(); printing = null;
+        void photoWork?.stop(); photoWork = null; } });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
     logs = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     // the kitchen and bar tickets, from this PC's own database (print.ts, PRINT TICKET RULE)
@@ -49,6 +54,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     printing = startPrinting({ width: opts.printWidth, source: {
       jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [id.id_business]),
       mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [id.id_business, ids]) } });
+    // the photos: sent to the cloud after their rows, fetched from it when this PC lacks them (photos.ts, IMAGE SYNC RULE)
+    if (opts.photos) photoWork = startPhotoWorker({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business, store: opts.photos });
     void copyLog(id.id_business);
     opts.onReady();
   }
@@ -147,6 +154,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (stage === "replaced" && sync) { await sync.stop(); sync = null; }
     if (stage === "replaced" && logs) { await logs.stop(); logs = null; }
     if (stage === "replaced" && printing) { await printing.stop(); printing = null; }
+    if (stage === "replaced" && photoWork) { await photoWork.stop(); photoWork = null; }
     if (mine !== round || stopped) return;
     const next = stage === "waiting" ? 5_000 : stage === "approved" || stage === "preparing" ? 15_000 : stage === "ready" ? 30 * 60_000 : 60_000;
     timer = setTimeout(() => void tick(), next);
@@ -178,7 +186,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       if (n > 0 && !confirm) throw new PairingError(409, "UNSENT_CHANGES");
       await p.startAgain(username, password, async () => {
         await sync?.stop(); sync = null; await logs?.stop(); logs = null; await printing?.stop(); printing = null;
+        await photoWork?.stop(); photoWork = null;
         await emptyDatabase(opts.adminUrl);
+        opts.photos?.clear();   // the new copy fetches its photos again
         await migrate(opts.adminUrl, opts.migrationsDir);
         say("emptied for a fresh start; waiting for the owner's approval");
       });
@@ -187,10 +197,10 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       await tick();
     },
     ready: () => p.stage() === "ready",
-    wake: () => { sync?.wake(); printing?.wake(); },
+    wake: () => { sync?.wake(); printing?.wake(); photoWork?.wake(); },
     /** cloud: the PC passes every request on (proxy.ts); local: it answers from its own database */
     mode: (): "local" | "cloud" => (cloudMode() ? "cloud" : "local"),
-    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); await logs?.stop(); await printing?.stop(); await cloudWork?.stop(); },
+    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); await logs?.stop(); await printing?.stop(); await photoWork?.stop(); await cloudWork?.stop(); },
   };
 }
 

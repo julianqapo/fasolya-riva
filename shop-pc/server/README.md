@@ -75,6 +75,12 @@ if an allow-listed function is missing.
    raster bytes (printers.ts: a network printer's address, port 9100 unless named, or a Linux USB device), then marks the
    lines. The Printers page asks this PC which printers it reaches (/printers/v1/found, a staff login only): its own
    networks scanned on port 9100, the ones in FASOLYA_PRINTERS, and /dev/usb/lp0-9 on Linux.
+**Photos** (photos.ts, IMAGE SYNC RULE; hybrid): the tablets send a new photo's file to the PC as they would to Supabase
+   Storage, and see the PC's own copy (links signed by the PC), so photos work without internet. The PC keeps a file only
+   for a login that may add photos, where the database put its row (check_photo_upload), and only a WebP of 1 MB at most,
+   in its data folder (`photos/`). Every 30 seconds the photo worker sends each new photo to the cloud once its row is
+   there, then marks it sent; fetches the photos it does not have (a new or emptied PC); marks a photo lost whose file never
+   came (10 minutes); removes files whose photo was removed, here and, once an hour, in the cloud.
 **Cloud mode with a shop PC** (proxy.ts; lifecycle.ts: cloudMode): approved for a business that works on the cloud, the PC
    serves at once. The staff app on its address sends its database reads and calls, the owner's email login, photos and
    the staff login to the PC, which passes them on to the cloud as they came (the cloud's publishable key in place of the
@@ -195,12 +201,10 @@ new password from the cloud reaches the owner's row once and nobody else's. Thes
 
 1. **The rest of the cloud's parts in hybrid.**
    - The functions in `CLOUD_ONLY_FUNCTIONS`.
-   - Product photos.
    - A customer's "wants bill" (pending-issues.md), and the screen for an app order cancelled after it went on a bill
      (pending-issues.md; the APPROVAL CHECK already finds it).
 
-   Until then those answer CLOUD_ONLY. (Online orders: built 2026-11-30, above.)
-   - Product photos are not copied at pairing yet (LOCAL START RULE step 4).
+   Until then those answer CLOUD_ONLY. (Online orders: built 2026-11-30; product photos: built 2026-12-01, above.)
 2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows and macOS later.)
 3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the daily comparison, the move
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)

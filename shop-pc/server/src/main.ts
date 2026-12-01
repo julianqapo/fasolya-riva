@@ -23,6 +23,7 @@ import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { findPrinters, type FoundPrinter } from "./printers.ts";
 import { startHttps, lanAddress, type Https } from "./https.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
+import { createPhotoLinks, createPhotoStore } from "./photos.ts";
 
 const config = readConfig();
 if (config.adminDbUrl) {
@@ -54,11 +55,15 @@ const syncCloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: con
 const orders = cloud ? createOrders({ db, cloud }) : undefined;
 let stopOrders: (() => void) | null = null;
 
+// a hybrid business's product photos, in the PC's own folder (photos.ts, IMAGE SYNC RULE)
+const photoStore = createPhotoStore(join(config.dataDir, "photos"));
+const photos = { store: photoStore, links: createPhotoLinks() };
+
 // pairing, the first copy and the sync worker, one after the other (lifecycle.ts); a PC set up by hand skips them
 const pairing = config.slug ? null : createPairing({ dataDir: config.dataDir, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey });
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
-    printWidth: config.printWidth, onCloudChange: (c) => live.deliver(c),
+    printWidth: config.printWidth, photos: photoStore, onCloudChange: (c) => live.deliver(c),
     onReady: () => { if (!stopOrders && orders) stopOrders = keepOrdersLive(cloud, orders, live.deliver); } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 } else if (cloud && orders) {
@@ -81,7 +86,7 @@ const printers = { found: () => {
   return found.list;
 } };
 let emergency: Emergency | null = null;
-const handlerDeps = { db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers,
+const handlerDeps = { db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n) } : undefined,
   emergency: () => emergency?.status() ?? null };
 const handler = createHandler(handlerDeps);

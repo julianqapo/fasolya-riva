@@ -30,7 +30,9 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_product_img_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_product_img_cap  BEFORE INSERT → triggers/fn_product_img_cap.sql (max 3 per product, MAX_IMAGES)
--- FUNCTIONS:     rpc/add_product_image.sql, rpc/mark_product_image_uploaded.sql, rpc/delete_product_image.sql
+-- FUNCTIONS:     rpc/add_product_image.sql, rpc/mark_product_image_uploaded.sql, rpc/delete_product_image.sql; on the shop PC
+--                rpc/list_product_images.sql, rpc/check_photo_upload.sql, rpc/mark_product_image_sent.sql,
+--                rpc/mark_product_image_lost.sql; on the cloud rpc/list_orphan_product_images.sql (IMAGE SYNC RULE)
 -- RULES:
 --   UNIQUE (id_business, id_product) WHERE is_main: at most one main photo per product.
 --   CHECK cloud_path starts with this row's own business folder. Why: a path in another

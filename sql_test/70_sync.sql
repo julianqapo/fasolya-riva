@@ -512,4 +512,73 @@ UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1;
 UPDATE public.staff SET is_active = true WHERE id_business = 1 AND id = 4;
 SELECT test.eq(has_function_privilege('anon', 'public.list_unsent_changes()', 'EXECUTE'), false, 'never for anon');
 UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1;
+
+-- PHOTOS ON THE SHOP PC (0180, IMAGE SYNC RULE): a photo added here is sent only after its row reached the cloud; only a
+-- login that may add photos may put its file here, and only while it waits; sent once, lost once, never during the move
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
+SELECT id AS ph_adam FROM public.staff WHERE id_business = 2 AND is_admin \gset
+SELECT test.login(1, 1);
+SET ROLE authenticated;
+CREATE TEMP TABLE ph AS SELECT (public.add_product_image(1001, false) ->> 'id')::bigint AS id;
+RESET ROLE;
+CREATE TEMP TABLE ph_row AS SELECT x FROM jsonb_array_elements(public.list_product_images(1)) x WHERE (x ->> 'id')::bigint = (SELECT id FROM ph);
+SELECT test.eq((SELECT x ->> 'local_path' FROM ph_row), 'products/1001/' || (SELECT id FROM ph) || '.webp', 'the PC''s list: where its file goes');
+SELECT test.eq((SELECT (x ->> 'queued')::boolean AND NOT (x ->> 'is_uploaded')::boolean FROM ph_row), true, 'its row has not reached the cloud yet: the file waits');
+SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(public.list_product_images(1)) x
+                 WHERE NOT EXISTS (SELECT 1 FROM public.product_img i WHERE i.id_business = 1 AND i.id = (x ->> 'id')::bigint)), 0::bigint,
+  'only Riva''s photos');
+-- may this login put the file here?
+SET ROLE authenticated;
+SELECT test.eq(public.check_photo_upload((SELECT id FROM ph)) ->> 'cloud_path', '1/products/1001/' || (SELECT id FROM ph) || '.webp',
+  'the owner may put its file here');
+RESET ROLE;
+SELECT test.login(1, 1000);   -- a waiter without manage_menu
+SET ROLE authenticated;
+SELECT test.expect_error(format('SELECT public.check_photo_upload(%s)', (SELECT id FROM ph)), 'NO_PERMISSION');
+RESET ROLE;
+SELECT test.login(2, :ph_adam);   -- another business's owner
+SET ROLE authenticated;
+SELECT test.expect_error(format('SELECT public.check_photo_upload(%s)', (SELECT id FROM ph)), 'NOT_FOUND');
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{"sub": "aaaaaaaa-0000-0000-0000-000000000001", "role": "authenticated"}', false);
+SET ROLE authenticated;
+SELECT test.expect_error(format('SELECT public.check_photo_upload(%s)', (SELECT id FROM ph)), 'NO_PERMISSION');   -- not a staff login
+RESET ROLE;
+SELECT test.eq(has_function_privilege('anon', 'public.check_photo_upload(bigint)', 'EXECUTE'), false, 'never for anon');
+-- sent: once its row reached the cloud, the worker sends the file, then marks it; that mark goes to the cloud too
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
+SELECT test.eq((SELECT (x ->> 'queued')::boolean FROM jsonb_array_elements(public.list_product_images(1)) x WHERE (x ->> 'id')::bigint = (SELECT id FROM ph)),
+  false, 'its row reached the cloud: the file may go');
+SELECT test.eq(public.mark_product_image_sent(2, (SELECT id FROM ph)), '{"marked": false}'::jsonb, 'another business''s PC marks nothing of Riva''s');
+SELECT test.eq(public.mark_product_image_sent(1, (SELECT id FROM ph)), '{"marked": true}'::jsonb, 'marked sent');
+SELECT test.eq((SELECT is_uploaded FROM public.product_img WHERE id_business = 1 AND id = (SELECT id FROM ph)), true, 'uploaded');
+SELECT test.eq((SELECT count(*) FROM public.sync_queue WHERE id_business = 1 AND table_name = 'product_img' AND record_id = (SELECT id FROM ph)
+                  AND status = 'pending' AND (payload ->> 'is_uploaded')::boolean), 1::bigint, 'and the cloud hears it, so customers see the photo');
+SELECT test.eq(public.mark_product_image_sent(1, (SELECT id FROM ph)), '{"marked": false}'::jsonb, 'a second mark (a retry) changes nothing');
+SELECT test.eq(public.mark_product_image_lost(1, (SELECT id FROM ph)), '{"marked": false}'::jsonb, 'a photo the cloud has is never lost');
+SELECT test.login(1, 1);
+SET ROLE authenticated;
+SELECT test.expect_error(format('SELECT public.check_photo_upload(%s)', (SELECT id FROM ph)), 'NOT_FOUND');   -- sent: its file is never replaced here
+-- lost: a photo whose file never arrived
+CREATE TEMP TABLE ph_lost AS SELECT (public.add_product_image(1001, false) ->> 'id')::bigint AS id;
+RESET ROLE;
+CREATE TEMP TABLE ph_errors AS SELECT count(*) AS n FROM public.system_error_log WHERE id_business = 1 AND error_code = 'IMAGE_LOST';
+SELECT test.eq(public.mark_product_image_lost(1, (SELECT id FROM ph_lost)), '{"marked": true}'::jsonb, 'marked lost');
+SELECT test.eq((SELECT local_path IS NULL AND NOT is_uploaded FROM public.product_img WHERE id_business = 1 AND id = (SELECT id FROM ph_lost)), true,
+  'no path any more: the worker stops, the move back to the cloud does not wait, the Menu page says lost');
+SELECT test.eq((SELECT count(*) - (SELECT n FROM ph_errors) FROM public.system_error_log WHERE id_business = 1 AND error_code = 'IMAGE_LOST'
+                  AND record_id = (SELECT id FROM ph_lost) AND (error_details ->> 'id_product')::bigint = 1001), 1::bigint, 'one IMAGE_LOST row for the developer');
+SELECT test.eq(public.mark_product_image_lost(1, (SELECT id FROM ph_lost)), '{"marked": false}'::jsonb, 'lost once');
+SELECT test.eq(public.mark_product_image_sent(1, (SELECT id FROM ph_lost)), '{"marked": false}'::jsonb, 'a lost photo is never marked sent');
+-- moving to the cloud (locked): nothing is marked
+UPDATE public.business_sync SET is_lockdown_mode = true WHERE id_business = 1;
+SELECT test.expect_error(format('SELECT public.mark_product_image_sent(1, %s)', (SELECT id FROM ph)), 'SYNC_LOCKDOWN');
+SELECT test.expect_error(format('SELECT public.mark_product_image_lost(1, %s)', (SELECT id FROM ph)), 'SYNC_LOCKDOWN');
+UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1;
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r,
+                  unnest(ARRAY['public.list_product_images(bigint)', 'public.mark_product_image_sent(bigint,bigint)',
+                               'public.mark_product_image_lost(bigint,bigint)']) f
+                 WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'the worker''s three functions are never a login''s');
+DELETE FROM public.product_img WHERE id_business = 1 AND id IN ((SELECT id FROM ph), (SELECT id FROM ph_lost));
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
 \endif

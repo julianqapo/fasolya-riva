@@ -139,7 +139,7 @@ export function mockMenu({ delayMs = 350 }: { delayMs?: number } = {}): MenuDb {
       find(idProduct);
       const list = photos.get(idProduct) ?? [];
       if (list.length >= 3) throw new DbError("MAX_IMAGES");
-      list.push({ id: ++photoId, url: `mock:${file.size}`, isMain: list.length === 0 });
+      list.push({ id: ++photoId, url: `mock:${file.size}`, isMain: list.length === 0, lost: false });
       photos.set(idProduct, list);
     }),
     removePhoto: (id) => wait(() => {

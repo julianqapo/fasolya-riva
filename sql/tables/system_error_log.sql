@@ -91,7 +91,8 @@
 --                SYNC_STUCK_ROWS row is written once), rpc/finish_sync_comparison.sql (local: SYNC_CHECKSUM_MISMATCH, through
 --                log_system_error), rpc/sync_barrier_progress.sql and rpc/sync_barrier_end.sql (local:
 --                SYNC_BARRIER_TIMEOUT, SYNC_CHECKSUM_MISMATCH with "switch": true), rpc/sync_barrier_lock.sql (local: reads
---                that row), rpc/get_local_server_status.sql (cloud: reads it for SWITCH_REFUSED)
+--                that row), rpc/get_local_server_status.sql (cloud: reads it for SWITCH_REFUSED),
+--                rpc/mark_product_image_lost.sql (local: IMAGE_LOST, through log_system_error)
 -- RULES:
 --   PRIMARY KEY (origin, id_business, id). Why: every local server numbers from 1, so without
 --     origin and the business two servers' rows would look like the same row on the cloud.

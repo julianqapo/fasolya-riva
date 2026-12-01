@@ -154,6 +154,8 @@
   "photo.other_hint": "ܙܒܘܢ̈ܐ ܚܙܝܢ ܠܗ ܒܬܪ ܨܘܪܬܐ ܪܝܫܝܬܐ.",
   "photo.added": "ܨܘܪܬܐ ܕ{name} ܐܬܢܛܪܬ.",
   "photo.removed": "ܨܘܪܬܐ ܕ{name} ܐܫܬܩܠܬ.",
+  "photo.lost": "ܨܘܪܬܐ ܐܒܝܕܬܐ",
+  "photo.lost_hint": "ܨܘܪܬܐ ܗܕܐ ܠܐ ܡܛܬ. ܫܩܘܠ ܠܗ̇ ܘܐܘܣܦ ܠܗ̇ ܙܒܢܐ ܐܚܪܢܐ.",
   "error.MAX_IMAGES": "ܠܡܢܬܐ ܗܢܐ ܐܝܬ 3 ܨܘܪ̈ܬܐ. ܫܩܘܠ ܚܕܐ ܩܕܡ.",
   "error.UPLOAD_FAILED": "ܨܘܪܬܐ ܠܐ ܐܣܬܠܩܬ. ܚܙܝ ܐܢܛܪܢܝܛ ܘܢܣܝ ܬܘܒ.",
   "error.PHOTO_REQUIRED": "ܓܒܝ ܨܘܪܬܐ ܩܕܡ.",

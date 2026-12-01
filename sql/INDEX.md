@@ -484,6 +484,11 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_print_jobs_cloud](rpc/list_print_jobs_cloud.sql) — (cloud) a cloud-mode business's shop PC reads what to print next
 - [list_print_problems](rpc/list_print_problems.sql) — staff screens: "Printer problem: table 5's order didn't print"
 - [server_dns_name](rpc/server_dns_name.sql) — (cloud) the shop PC learns the one name the DNS cloud function writes records for (its business's link name)
+- [list_product_images](rpc/list_product_images.sql) — (local) the shop PC's photo worker reads every photo row, and whether its row has reached the cloud yet (IMAGE SYNC RULE)
+- [check_photo_upload](rpc/check_photo_upload.sql) — (local) may this tablet's login put this photo's file on the shop PC (manage_menu, a photo made here and not yet sent)
+- [mark_product_image_sent](rpc/mark_product_image_sent.sql) — (local) the cloud took a photo's file: marked uploaded, which reaches the cloud through sync
+- [mark_product_image_lost](rpc/mark_product_image_lost.sql) — (local) a photo whose file is nowhere: local_path NULL and one IMAGE_LOST row (LOCAL START RULE step 4)
+- [list_orphan_product_images](rpc/list_orphan_product_images.sql) — (cloud) the shop PC learns which files in its business's photo folder no photo row points to any more, and removes them
 - [list_app_order_lines](rpc/list_app_order_lines.sql) — local only, the shop PC program's own: the app orders already on one of its bills, for the APPROVAL CHECK (open bills) and the reject check (by pending id)
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
 - [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days and keeps the highest deleted id (SYNC POSITION RULE)
@@ -774,4 +779,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0177_print_jobs](migrations/0177_print_jobs.sql) — both: fn_print_jobs, list_print_jobs, list_print_problems (printing)
 - [0178_print_jobs_cloud](migrations/0178_print_jobs_cloud.sql) — cloud: list_print_jobs_cloud (printing in cloud mode)
 - [0179_server_dns_name](migrations/0179_server_dns_name.sql) — cloud: server_dns_name (the shop PC's DNS name, for HTTPS)
+- [0180_photos_on_the_shop_pc](migrations/0180_photos_on_the_shop_pc.sql) — local: list_product_images, check_photo_upload, mark_product_image_sent, mark_product_image_lost (a hybrid business's photos)
+- [0181_orphan_product_images](migrations/0181_orphan_product_images.sql) — cloud: list_orphan_product_images (photo files left in the cloud after a delete on the shop PC)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

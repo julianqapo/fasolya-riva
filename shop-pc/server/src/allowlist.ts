@@ -20,15 +20,16 @@ export const ALLOWED_FUNCTIONS: readonly string[] = [
 
 /** Functions the staff app calls that exist only on the cloud (sql/INDEX.md: WHERE EACH TABLE EXISTS). Refused here with
  *  CLOUD_ONLY until the server passes them on to the cloud (Build order step 8, the cloud relay).
- *  shortcut: refused, not relayed; push sign-up, the business location, photo upload, sign-up and closing the business
+ *  shortcut: refused, not relayed; push sign-up, the business location, sign-up and closing the business
  *  then fail on the shop PC address until the relay is built. */
 export const CLOUD_ONLY_FUNCTIONS: readonly string[] = [
   "approve_local_server", "close_business", "get_local_server_status", "reject_local_server", "request_mode_switch", "request_owner_pos_password",
-  "mark_product_image_uploaded", "register_business",
+  "register_business",
   "remove_push_subscription", "save_push_subscription", "set_business_location",
 ];
 
-/** Functions of the cloud that this PC answers itself, doing their hybrid steps (orders.ts): approving or rejecting an
- *  app order (sql/RULES.md, Approval order). Why not passed on: in hybrid the bill is on this PC, and the cloud's
- *  approve_online_order_cloud refuses a hybrid business's staff (its copy is read-only, SYNC LOCK GUARD). */
-export const RELAYED_FUNCTIONS: readonly string[] = ["approve_online_order_cloud"];
+/** Functions of the cloud that this PC answers itself, doing their hybrid steps: approving or rejecting an app order
+ *  (orders.ts; sql/RULES.md, Approval order), and "the photo's file arrived" (photos.ts: the file is on this PC, the cloud
+ *  gets it later; IMAGE SYNC RULE). Why not passed on: in hybrid the bill and the photo are on this PC, and the cloud's copy
+ *  of a hybrid business is read-only (SYNC LOCK GUARD). */
+export const RELAYED_FUNCTIONS: readonly string[] = ["approve_online_order_cloud", "mark_product_image_uploaded"];

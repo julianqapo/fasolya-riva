@@ -38,8 +38,9 @@ export type MenuQuery = { idMenu: number | null; search: string; sort: MenuSort;
 export type MenuPage = { rows: (MenuProduct & { section: LocalText })[]; total: number; costsSeen: boolean };
 
 /** A product's photo (product_img): a link that shows it for a while, and whether it is the one the menu shows first.
- *  At most 3 per product (MAX_IMAGES). */
-export type MenuPhoto = { id: number; url: string; isMain: boolean };
+ *  At most 3 per product (MAX_IMAGES). lost: its file is nowhere (it never reached the shop PC or the cloud: IMAGE_LOST), so
+ *  it has no link and the Menu page says "Photo lost" with Remove, instead of hiding it while it holds one of the 3 places. */
+export type MenuPhoto = { id: number; url: string; isMain: boolean; lost: boolean };
 
 export interface MenuDb {
   /** The sections and products still in use (removed ones are left out), sections in the order they were made. The Bill

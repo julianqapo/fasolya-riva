@@ -97,15 +97,22 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     async setDescription(id, description) { await call("set_product_description", { p_id_product: id, p_description: description }); },
     // photos: the row through its functions, the file in the private 'products' bucket at the path the database built
     async photos(idProduct) {
-      const { data, error } = await withTimeout(Promise.resolve(client.from("product_img").select("id, cloud_path, is_main")
-        .eq("id_product", idProduct).eq("is_uploaded", true).order("is_main", { ascending: false }).order("id")));
+      // IMAGE SYNC RULE: a photo shows where its file is: in the cloud once uploaded; on a hybrid shop PC also while it waits
+      // to go (local_path; the PC links only the files it has). Neither (local_path NULL, never uploaded): lost.
+      const { data, error } = await withTimeout(Promise.resolve(client.from("product_img").select("id, cloud_path, is_main, is_uploaded, local_path")
+        .eq("id_product", idProduct).order("is_main", { ascending: false }).order("id")));
       if (error) throw fail(error);
       if (!data?.length) return [];
+      const lost = (r: { is_uploaded: boolean; local_path: string | null }) => !r.is_uploaded && !r.local_path;
+      const paths = data.filter((r) => !lost(r)).map((r) => r.cloud_path);
       // shortcut: plain signed links (the files are already at most 1280px, PHOTO PATH RULE); use Storage's resizing
       // (transform) once the project's plan has it and the menu shows many photos at once
-      const links = await withTimeout(client.storage.from("products").createSignedUrls(data.map((r) => r.cloud_path), 3600));
+      const links = paths.length ? await withTimeout(client.storage.from("products").createSignedUrls(paths, 3600)) : { data: [], error: null };
       if (links.error) throw fail(links.error);
-      return data.map((r, i) => ({ id: r.id, isMain: r.is_main, url: links.data[i]?.signedUrl ?? "" })).filter((p) => p.url);
+      const url = new Map(links.data.map((l) => [l.path, l.signedUrl ?? ""]));
+      // a file not there yet (on its way to the cloud, or still being fetched by a new shop PC) is left out until it is
+      return data.map((r) => ({ id: r.id, isMain: r.is_main, lost: lost(r), url: lost(r) ? "" : url.get(r.cloud_path) ?? "" }))
+        .filter((p) => p.lost || p.url);
     },
     async addPhoto(idProduct, file) {
       const { count, error } = await withTimeout(Promise.resolve(client.from("product_img").select("id", { count: "exact", head: true })

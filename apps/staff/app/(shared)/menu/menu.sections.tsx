@@ -5,7 +5,7 @@
 // the chosen product in the detail column (its photos, its name in each language, its money, On sale, Remove, Change
 // price, Edit); and the windows (the product, a section, removing, adding a photo, one photo). Props in, callbacks out; no data access.
 import { AnimatePresence, m } from "motion/react";
-import { ArrowLeft, ArrowRight, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, Search, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
+import { ArrowLeft, ArrowRight, ImageOff, ImagePlus, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Package, Pencil, Plus, Search, TriangleAlert, Trash2, UtensilsCrossed, FolderPlus, Languages } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -206,7 +206,9 @@ function PhotoStrip({ t, s }: Pick<P, "t" | "s">) {
               {ph.photos.map((p) => (
                 <button key={p.id} type="button" className={styles.ph} data-help="photo-open" aria-label={t("photo.open")}
                   onClick={(e) => ph.view(p, e.currentTarget.getBoundingClientRect())}>
-                  <img src={p.url} alt="" loading="lazy" />{p.isMain && <span className={styles.phMain}>{t("photo.main")}</span>}</button>
+                  {p.lost ? <span className={styles.phLost}><Icon icon={ImageOff} size={18} /><span>{t("photo.lost")}</span></span>
+                    : <img src={p.url} alt="" loading="lazy" />}
+                  {p.isMain && <span className={styles.phMain}>{t("photo.main")}</span>}</button>
               ))}
               <button type="button" className={`${styles.ph} ${styles.phAdd}`} data-help="photo-add" disabled={ph.full}
                 title={ph.full ? t("photo.full") : undefined} onClick={(e) => ph.openAdd(e.currentTarget.getBoundingClientRect())}>
@@ -250,8 +252,9 @@ export function PhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
       footer={<div className={styles.actions}><Button variant="danger" touch={touch} loading={ph.busy} data-help="photo-remove"
         onClick={() => void ph.remove()}><Icon icon={Trash2} />{t("photo.remove")}</Button></div>}>
       <div className={styles.form}>
-        <div className={styles.phBig}>{v && <img src={v.photo.url} alt="" />}</div>
-        <p className={styles.hint}>{t(v?.photo.isMain ? "photo.main_hint" : "photo.other_hint")}</p>
+        <div className={styles.phBig}>{v && (v.photo.lost
+          ? <span className={styles.phLost}><Icon icon={ImageOff} /><span>{t("photo.lost")}</span></span> : <img src={v.photo.url} alt="" />)}</div>
+        <p className={styles.hint}>{t(v?.photo.lost ? "photo.lost_hint" : v?.photo.isMain ? "photo.main_hint" : "photo.other_hint")}</p>
         <Reveal show={!!ph.problem} gap={14}>
           <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{ph.problem ? t(errorKey(ph.problem)) : ""}</p>
         </Reveal>

@@ -34,8 +34,16 @@ export type Cloud = {
   /** A cloud function (functions/v1/<name>) with this PC's device token, e.g. its DNS records (shop-pc-dns). */
   fn<T>(name: string, body: Record<string, unknown>): Promise<T>;
   watch(table: string, onChange: (op: "INSERT" | "UPDATE" | "DELETE") => void, onConnected: () => void): () => void;
+  /** A photo's file into the cloud's 'products' bucket at its path (replacing one sent before a crash), as this PC's own
+   *  login: the bucket lets the business's active server write only its own business's folder (0041). */
+  putPhoto(path: string, bytes: Buffer): Promise<void>;
+  /** A photo's file from the bucket; null when the cloud has none at that path. */
+  getPhoto(path: string): Promise<Buffer | null>;
+  /** Takes these files out of the bucket (its own business's folder only, by the same policy). */
+  removePhotos(paths: string[]): Promise<void>;
 };
 
+const PHOTO_MS = 60_000;   // a photo (up to 1 MB) over a slow shop connection; only the photo worker waits for it
 const TIMEOUT_MS = 8_000;   // under the staff app's 10 seconds, so the tablet hears why instead of a bare TIMEOUT
 
 /** The device token's business, read from its middle part. The PC trusts its own file; the cloud checks the signature. */
@@ -76,10 +84,10 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
   };
   const need = () => { const t = token(); if (!t) throw new CloudError("CLOUD_NOT_PAIRED", 502); return t; };
 
-  async function send(path: string, init: RequestInit): Promise<Response> {
+  async function send(path: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
     const t = need();
     try {
-      return await doFetch(base + path, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS),
+      return await doFetch(base + path, { ...init, signal: AbortSignal.timeout(timeoutMs),
         headers: { apikey: opts.key, authorization: `Bearer ${t}`, ...(init.headers as Record<string, string>) } });
     } catch (e) {
       throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message);
@@ -115,6 +123,26 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
       const text = await r.text();
       if (!r.ok) throw failure(r.status, text);
       return (text ? JSON.parse(text) : null) as T;
+    },
+
+    async putPhoto(path, bytes) {
+      const r = await send(`/storage/v1/object/products/${path}`, { method: "POST",
+        headers: { "content-type": "image/webp", "x-upsert": "true", "cache-control": "max-age=3600" }, body: new Uint8Array(bytes) }, PHOTO_MS);
+      if (!r.ok) throw failure(r.status, await r.text());
+    },
+
+    async getPhoto(path) {
+      const r = await send(`/storage/v1/object/authenticated/products/${path}`, { method: "GET" }, PHOTO_MS);
+      // the bucket answers a missing file with 400 or 404 (its "not found" error)
+      if (r.status === 404 || r.status === 400) { await r.body?.cancel(); return null; }
+      if (!r.ok) throw failure(r.status, await r.text());
+      return Buffer.from(await r.arrayBuffer());
+    },
+
+    async removePhotos(paths) {
+      const r = await send("/storage/v1/object/products", { method: "DELETE",
+        headers: { "content-type": "application/json" }, body: JSON.stringify({ prefixes: paths }) });
+      if (!r.ok) throw failure(r.status, await r.text());
     },
 
     watch(table, onChange, onConnected) {

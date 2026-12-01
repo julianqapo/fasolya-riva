@@ -154,6 +154,8 @@
   "photo.other_hint": "يراها الزبائن بعد الصورة الرئيسية.",
   "photo.added": "حُفظت صورة {name}.",
   "photo.removed": "حُذفت صورة {name}.",
+  "photo.lost": "الصورة مفقودة",
+  "photo.lost_hint": "لم تصل هذه الصورة. احذفها ثم أضفها مرة أخرى.",
   "error.MAX_IMAGES": "لهذا المنتج 3 صور. احذف واحدة أولاً.",
   "error.UPLOAD_FAILED": "لم تُرفع الصورة. تحقق من الإنترنت وحاول مجدداً.",
   "error.PHOTO_REQUIRED": "اختر صورة أولاً.",
