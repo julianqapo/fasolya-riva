@@ -4028,6 +4028,25 @@ BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings â†
   Not built: after the move the PC stays the business's active server but takes nothing (printing in cloud mode is not
   built, shop-pc/server/README.md); switching to hybrid again needs TRYING HYBRID AGAIN (an empty database first), not built.
 
+OWNER PASSWORD FROM THE CLOUD RULE (owner, 2026-12-01): the owner of a business working on its shop PC sets a new shop PC
+password from the cloud address, with the email code, e.g. after forgetting it.
+  Why: in hybrid the shop PC accepts only the username and password, and the cloud copy is read only (SYNC LOCK GUARD), so
+  an owner who forgot that password could get in nowhere. Example: Riva forgets it at home on a Friday night; she sets a
+  new one from her phone, and her shop PC takes it within 30 seconds.
+  1. On the cloud, request_owner_pos_password(p_password): the owner only, from their email login made in the last 10
+     minutes (OWNER REAUTH RULE: a POS login is refused, so a stolen shop PC login can never set a new password); only
+     their own password (it takes no staff; the username stays); a strong one (STAFF PASSWORD RULE). It is hashed there
+     (bcrypt) and kept in business_sync.pos_reset_hash with pos_reset_at; a newer request replaces an older one. The
+     table refuses anything but a bcrypt hash with its time (business_sync_pos_reset_check, DATABASE IS THE GATE).
+  2. The shop PC reads it with get_sync_position, before every batch, and applies it (apply_owner_pos_password, local):
+     the business's owner row only, found there, never an input; every device logged in as the owner must log in again
+     (STAFF TOKEN RULE); a Log row says it came from the cloud; both sync back as usual. Once per request
+     (business_sync.pos_reset_at on the local copy); a password the owner changed on the PC after asking wins. Locked
+     (moving to the cloud), switched off or closed: it waits on the cloud.
+  3. Then the PC tells the cloud (confirm_owner_pos_password), which removes that request only (a newer one stays).
+  The cloud never shows the hash to a login, and it needs the shop's internet once: a PC offline takes it when it is back.
+  Changing the username stays on the PC (Settings there): the username is only typed, never forgotten in the same way.
+
 SWITCH FROM CLOUD TO HYBRID (the other direction):
 1. Request. The owner requests the switch (cloud business_sync.switch_requested_to = 'hybrid') and installs the local server. The owner's POS username must already be set (LOCAL LOGIN RULE).
 2. Freeze the cloud. In one transaction: first take the business lock (pg_advisory_xact_lock(id_business), the lock every write takes first in fn_block_on_lockdown, LOCK BEFORE READ RULE), then set the cloud Business.sync_type = 'hybrid'. From the commit on, the SYNC LOCK GUARD blocks every cloud write for this business except sync pushes.

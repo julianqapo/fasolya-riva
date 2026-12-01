@@ -31,6 +31,8 @@ export const settingsHelp: PageHelp = {
     { id: "location-save", title: "save", summary: "help.location_save.summary", steps: ["help.location_save.step.1"] },
     { id: "pos-change", title: "pos.title", summary: "help.pos.summary", steps: ["help.pos.step.1"] },
     { id: "pos-save", title: "save", summary: "help.pos_save.summary", steps: ["help.pos_save.step.1"] },
+    { id: "pos-reset", title: "pos.reset_title", summary: "help.pos_reset.summary", steps: ["help.pos_reset.step.1"], warnings: ["help.pos_reset.warning"] },
+    { id: "pos-reset-save", title: "save", summary: "help.pos_reset_save.summary", steps: ["help.pos_reset_save.step.1"] },
     { id: "pc-approve", title: "shoppc.approve", summary: "help.pc_approve.summary", steps: ["help.pc_approve.step.1"], warnings: ["help.pc_approve.warning"] },
     { id: "pc-approve-confirm", title: "shoppc.approve", summary: "help.pc_approve.summary", steps: ["help.pc_approve.step.1"], warnings: ["help.pc_approve.warning"] },
     { id: "pc-reject", title: "shoppc.reject", summary: "help.pc_reject.summary", steps: ["help.pc_reject.step.1"] },

@@ -62,6 +62,9 @@ if an allow-listed function is missing.
    lets the cloud take over (switch_step 'finish_to_cloud') and locks this PC for good (sync_barrier_end); still different,
    it unlocks and refuses (SYNC_CHECKSUM_MISMATCH); no progress for 5 minutes unlocks too (sync_barrier_progress). Its
    progress goes to the owner's card (report_local_server) and to the staff screens here (the setup status's `move`).
+   **The owner's new password from the cloud** (OWNER PASSWORD FROM THE CLOUD RULE): get_sync_position also answers a new
+   shop PC password the owner set on the cloud; the worker puts it on the owner's row (apply_owner_pos_password: that row
+   only, once, every owner device logged out) and tells the cloud (confirm_owner_pos_password).
 6. **Switched off** (SERVER_REPLACED from any cloud call): the PC marks itself replaced and takes no more writes (ONE ACTIVE
    SERVER RULE).
 
@@ -143,7 +146,8 @@ brand-new PC database (`fasolya_shop_test`) and copies Riva into it from `fasoly
 nothing of Adam, the id counters, the waiter's own login offline; then the sync worker sends a new bill in order, a refused
 row waits while the rows before it go, and a switched-off PC takes no more writes; the log worker sends the error rows; the
 daily comparison flags only the tables that really differ, once a day; the move back to the cloud is refused while the
-copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own. These run when `FASOLYA_DEV_DB_URL` and
+copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own; the owner's
+new password from the cloud reaches the owner's row once and nobody else's. These run when `FASOLYA_DEV_DB_URL` and
 `FASOLYA_DEV_ADMIN_URL` (the database owner's login) are set, and are skipped otherwise. `pairing.test.ts` and
 `cloud.test.ts` use a pretend cloud on this computer and always run.
 

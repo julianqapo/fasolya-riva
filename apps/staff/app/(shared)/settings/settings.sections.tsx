@@ -264,6 +264,7 @@ export function BusinessPart({ t, language, s, touch }: P) {
   if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
     <Button touch={touch} data-help="retry" onClick={s.retryBiz}>{t("retry")}</Button></div>;
   if (!s.biz) return <div className={styles.cards}>{[0, 1].map((i) => <Skeleton key={i} height={150} radius={12} />)}</div>;
+  const viewOnly = useViewOnly();   // a hybrid business on its cloud address (shared/ui/view-only.ts)
   const l = s.biz.location;
   return (
     <div className={styles.partBody}>
@@ -273,8 +274,13 @@ export function BusinessPart({ t, language, s, touch }: P) {
           : [[t("location.none"), ""]]}>
           <Button touch={touch} viewOnlyOk data-help="location-change" onClick={(e) => s.openBiz("location", e.currentTarget.getBoundingClientRect())}>{t(l ? "change" : "set_it")}</Button>
         </Card>
-        <Card icon={KeyRound} title={t("pos.title")} lines={[[t("pos.username"), s.biz.posUsername ?? t("pos.none")], [t("pos.password"), t(s.biz.posUsername ? "set" : "not_set")]]}>
-          <Button touch={touch} data-help="pos-change" onClick={(e) => s.openBiz("pos", e.currentTarget.getBoundingClientRect())}>{t(s.biz.posUsername ? "change" : "set_it")}</Button>
+        <Card icon={KeyRound} title={t("pos.title")} lines={[[t("pos.username"), s.biz.posUsername ?? t("pos.none")],
+          [t("pos.password"), s.pc?.posResetAt ? t("pos.reset_waiting") : t(s.biz.posUsername ? "set" : "not_set")]]}>
+          {/* a business on its shop PC, here on the cloud address (view only): only a new password, which the PC takes
+              (OWNER PASSWORD FROM THE CLOUD RULE); everywhere else the whole login is changed here at once */}
+          {viewOnly && s.biz.posUsername
+            ? <Button touch={touch} viewOnlyOk data-help="pos-reset" onClick={(e) => s.openBiz("pos_reset", e.currentTarget.getBoundingClientRect())}>{t("pos.reset")}</Button>
+            : <Button touch={touch} data-help="pos-change" onClick={(e) => s.openBiz("pos", e.currentTarget.getBoundingClientRect())}>{t(s.biz.posUsername ? "change" : "set_it")}</Button>}
         </Card>
         <ShopPcCard t={t} language={language} s={s} touch={touch} />
       </div>
@@ -413,6 +419,20 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           </div>
           <PasswordRules checks={s.posChecks} />
           <p className={styles.hint}>{t("pos.hint")}</p>
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+
+      <Modal open={w?.kind === "pos_reset"} onClose={s.close} title={t("pos.reset_title")} icon={KeyRound} context={t("pos.title")} closeLabel={t("close")}
+        origin={s.origin}
+        footer={<Button variant="primary" touch={touch} viewOnlyOk loading={s.busy} data-help="pos-reset-save" onClick={() => void s.savePosReset()}>{t("save")}</Button>}>
+        <div className={styles.form}>
+          <p className={styles.hint}>{t("pos.reset_for", { name: s.biz?.posUsername ?? "" })}</p>
+          <Input label={t("pos.password")} touch={touch} dir="ltr" type="password" autoComplete="new-password" maxLength={72}
+            value={s.pos.password} onChange={(e) => s.setPos("password", e.target.value)} />
+          <PasswordRules checks={s.posChecks} />
+          <p className={styles.hint}>{t("pos.reset_when")}</p>
+          <p className={styles.hint}>{t("close.reauth")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

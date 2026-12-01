@@ -21,6 +21,8 @@ export type ShopPcStatus = {
   copy: { rows: number; toCopy: number } | null;
   /** the move back to the cloud while under way: changes sent of those to send (SYNC BARRIER), else null */
   move: { sent: number; toSend: number } | null;
+  /** the owner's new shop PC password set on the cloud, while the PC has not taken it yet (when it was asked), else null */
+  posResetAt: Date | null;
   /** its changes still waiting to reach the cloud (null before it first said), when the cloud last received some, and
    *  when the PC last reached the cloud */
   unsent: number | null;

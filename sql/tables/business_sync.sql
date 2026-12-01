@@ -23,6 +23,8 @@
 -- -unsent_count
 -- -unsent_reported_at
 -- -last_compared_day
+-- -pos_reset_hash
+-- -pos_reset_at
 -- -pending_local_server
 -- -pending_requested_by
 -- -pending_requested_at
@@ -165,6 +167,17 @@
 --                                      the first. Not used on the cloud copy.)
 --     Why (0167): the comparison runs once a day, after the business's midnight; kept in the database, a restart of the
 --     shop PC never compares twice in one day nor skips a day.
+--   -pos_reset_hash                   (text, nullable. Cloud copy: the owner's new shop PC password, already hashed (bcrypt),
+--                                      waiting for the shop PC (OWNER PASSWORD FROM THE CLOUD RULE, 0173); NULL when none
+--                                      waits. Never on the local copy. Never readable by a login: only the business's active
+--                                      shop PC receives it (get_sync_position), as it already holds every staff hash
+--                                      (PASSWORD HASH RULE).)
+--   -pos_reset_at                     (timestamptz, nullable. Cloud copy: when the owner asked (request_owner_pos_password);
+--                                      set with the hash. Local copy: the request this PC last applied
+--                                      (apply_owner_pos_password), so the same request is never applied twice.)
+--     Why (0173): in hybrid the shop PC accepts only the username and password, and the cloud copy is read only; an owner
+--     who forgot that password could not get in anywhere. Example: Riva forgets it at home on Friday night; she sets a new
+--     one on the cloud with her email code, and her shop PC takes it within 30 seconds.
 --   -created_at                       (timestamp)
 --   -updated_at                       (timestamp)
 -- TRIGGERS:      trg_business_sync_server_guard  BEFORE UPDATE OF id_local_server → triggers/fn_business_sync_server_guard.sql
@@ -175,7 +188,9 @@
 --                (write the queue ids; apply_sync_batch also last_synced_at); report_local_server (the copy and
 --                unsent fields); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison
 --                (reads last_compared_day), finish_sync_comparison (writes it); sync_barrier_lock, sync_barrier_progress,
---                sync_barrier_end (local: the lockdown fields, SYNC BARRIER). No staff
+--                sync_barrier_end (local: the lockdown fields, SYNC BARRIER); request_owner_pos_password and
+--                confirm_owner_pos_password (cloud: the pos_reset fields), get_sync_position and get_local_server_status
+--                (cloud: read them), apply_owner_pos_password (local: pos_reset_at). No staff
 --                function writes it.
 -- RULES:
 --   CHECK switch_requested_to in ('cloud', 'hybrid') or NULL. Why: any other word would leave
@@ -188,6 +203,8 @@
 --   CHECK the copy fields all set or all NULL, rows copied between 0 and the rows to copy; the unsent fields both set
 --   or both NULL, the count 0 or more (0163, NOT VALID: SAFE CONSTRAINT RULE; every older row has them NULL). Why: a
 --   card reading "4,000 of 3,000 records" or "-2 waiting" would tell the owner nothing true.
+--   CHECK a waiting shop PC password is a bcrypt hash with the time it was asked (0173, NOT VALID: SAFE CONSTRAINT RULE).
+--     Why: anything else saved there would become the owner's password on the shop PC and lock them out.
 --   Not synced: each server's copy means something different (SYNC BARRIER).
 --   RLS on, no policy: no login reads it directly. Why: the lockdown and the server id are the
 --     sync's own state; the apps learn "server offline / switching" from the local server.
@@ -223,6 +240,8 @@ CREATE TABLE public.business_sync (
   unsent_count                  integer     NULL,
   unsent_reported_at            timestamptz NULL,
   last_compared_day             date        NULL,
+  pos_reset_hash                text        NULL,
+  pos_reset_at                  timestamptz NULL,
   created_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT business_sync_pkey PRIMARY KEY (id_business),
@@ -243,6 +262,9 @@ CREATE TABLE public.business_sync (
     (pending_local_server IS NULL) = (pending_requested_by IS NULL)
     AND (pending_local_server IS NULL) = (pending_requested_at IS NULL)
     AND (pending_local_server IS NULL OR pending_local_server IS DISTINCT FROM id_local_server)),
+  -- OWNER PASSWORD FROM THE CLOUD RULE (0173): a waiting password is a bcrypt hash and says when it was asked
+  CONSTRAINT business_sync_pos_reset_check CHECK (
+    pos_reset_hash IS NULL OR (pos_reset_at IS NOT NULL AND pos_reset_hash ~ '^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$')),
   CONSTRAINT business_sync_pending_staff_fkey FOREIGN KEY (id_business, pending_requested_by)
     REFERENCES public.staff (id_business, id),
   -- the shop PC's reports (0163): whole, and never a count that cannot be

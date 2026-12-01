@@ -37,6 +37,10 @@ export function mockSettings({ delayMs = 300 }: { delayMs?: number } = {}): Sett
       if (posUsername === null && !password) throw new DbError("WEAK_PASSWORD");
       posUsername = username.trim().toLowerCase();
     }),
+    resetPosPassword: (password) => wait(() => {
+      if (posUsername === null) throw new DbError("INVALID_VALUE");
+      if (password.length < 8) throw new DbError("WEAK_PASSWORD");
+    }),
     addNote: (text) => wait(() => {
       const t = text.trim();
       if (t.length < 1 || t.length > 100) throw new DbError("INVALID_VALUE");

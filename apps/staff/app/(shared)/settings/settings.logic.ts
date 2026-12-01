@@ -25,7 +25,7 @@ export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}
 
 type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "remove"; currency: SettingsCurrency }
   | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" } | { kind: "note" }
-  | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" };
+  | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" } | { kind: "pos_reset" };
 /** The three parts of Settings, a switch in the top bar (as designed in parked/apple-design/studio.html). */
 export type Part = "currencies" | "business" | "notes";
 
@@ -123,12 +123,12 @@ export function useSettings(t: T) {
     const id = setTimeout(() => { void withTimeout(db.settings.cities(loc.search)).then(setCities, () => setCities([])); }, 250);
     return () => clearTimeout(id);
   }, [db, win?.kind, loc.search, loc.city]);
-  const openBiz = useCallback((kind: "location" | "pos" | "note" | "approve_pc" | "switch_pc" | "move_pc", from: DOMRect | null) => {
+  const openBiz = useCallback((kind: "location" | "pos" | "pos_reset" | "note" | "approve_pc" | "switch_pc" | "move_pc", from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin({ kind });
     const l = biz?.location;
     if (kind === "location") { setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
       latitude: null, longitude: null, locating: false }); setCities([]); }
-    if (kind === "pos") setPos({ username: biz?.posUsername ?? "", password: "" });
+    if (kind === "pos" || kind === "pos_reset") setPos({ username: biz?.posUsername ?? "", password: "" });
     if (kind === "note") setNoteText("");
   }, [biz]);
   const runBiz = useCallback(async (work: () => Promise<unknown>, message: string) => {
@@ -160,6 +160,14 @@ export function useSettings(t: T) {
     await runBiz(() => db.settings.setPosLogin(pos.username, pos.password || null), t("toast.pos"));
     setPos((p) => ({ ...p, password: "" }));
   }, [pos, biz, runBiz, db, t]);
+  // a hybrid business on its cloud address: only a new password, which the shop PC takes (OWNER PASSWORD FROM THE CLOUD RULE)
+  const savePosReset = useCallback(async () => {
+    if (!pos.password) return setProblem("PASSWORD_REQUIRED");
+    if (passwordProblem(pos.password)) return setProblem("WEAK_PASSWORD");
+    await runBiz(() => db.settings.resetPosPassword(pos.password), t("toast.pos_reset"));
+    setPos((p) => ({ ...p, password: "" }));
+    void loadPc();
+  }, [pos, runBiz, db, t, loadPc]);
   const saveNote = useCallback(async () => {
     if (!noteText.trim()) return setProblem("NOTE_REQUIRED");
     await runBiz(() => db.settings.addNote(noteText), t("toast.note_added", { note: noteText.trim() }));
@@ -241,7 +249,7 @@ export function useSettings(t: T) {
     saveCurrency, saveRate, closeBusiness,
     part, setPart, biz, bizError, retryBiz: () => void loadBiz(), openBiz,
     loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
-    pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos,
+    pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,
     noteText, setNoteText: (v: string) => { setNoteText(v); setProblem(null); }, saveNote, removeNote, removing,
     pc, pcError, approvePc, rejectPc, switchPc, movePc,
   };

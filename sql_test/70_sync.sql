@@ -409,4 +409,54 @@ UPDATE public.product_img SET is_uploaded = false WHERE id IN (SELECT id FROM ba
 DELETE FROM public.product_img WHERE local_path = 'products/x/1.webp';
 DELETE FROM public.sync_queue WHERE id > (SELECT q FROM bar_before);
 DELETE FROM public.system_error_log WHERE error_code IN ('SYNC_BARRIER_TIMEOUT', 'SYNC_CHECKSUM_MISMATCH');
+
+-- OWNER PASSWORD FROM THE CLOUD (0175, OWNER PASSWORD FROM THE CLOUD RULE), the shop PC's side: the owner's row only, once
+-- per request, every owner device logged out, a Log row; a password changed here after the request wins
+CREATE TEMP TABLE pr_user AS SELECT username, password_hash FROM public.staff WHERE id_business = 1 AND is_admin;
+-- the owner's username login, as a hybrid business always has it (LOCAL LOGIN RULE)
+UPDATE public.staff SET username = 'riva_owner', password_hash = extensions.crypt('Old#Pass2026', extensions.gen_salt('bf', 4))
+ WHERE id_business = 1 AND is_admin AND username IS NULL;
+CREATE TEMP TABLE pr AS SELECT id, password_hash AS old FROM public.staff WHERE id_business = 1 AND is_admin;
+CREATE TEMP TABLE pr_other AS SELECT id, password_hash FROM public.staff WHERE NOT (id_business = 1 AND is_admin) AND password_hash IS NOT NULL;
+UPDATE public.business_sync SET pos_reset_at = NULL WHERE id_business = 1;
+SELECT test.expect_error($$SELECT public.apply_owner_pos_password(1, 'New#Pass2026', now())$$, 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_owner_pos_password(1, %L, NULL)', extensions.crypt('New#Pass2026', extensions.gen_salt('bf', 4))), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_owner_pos_password(1, %L, now())', extensions.crypt('New#Pass2026', extensions.gen_salt('md5'))), 'INVALID_VALUE');
+SELECT test.eq((SELECT password_hash FROM public.staff WHERE id_business = 1 AND is_admin), (SELECT old FROM pr), 'refused: nothing changed');
+CREATE TEMP TABLE pr_req AS SELECT extensions.crypt('New#Pass2026', extensions.gen_salt('bf', 4)) AS h, now() - interval '2 hours' AS at;
+SELECT test.eq(public.apply_owner_pos_password(1, (SELECT h FROM pr_req), (SELECT at FROM pr_req)), '{"applied": true}'::jsonb, 'applied');
+SELECT test.eq((SELECT password_hash = extensions.crypt('New#Pass2026', password_hash) FROM public.staff WHERE id_business = 1 AND is_admin), true,
+  'the owner logs in with the new password');
+SELECT test.eq((SELECT login_valid_from > now() - interval '1 minute' FROM public.staff WHERE id_business = 1 AND is_admin), true,
+  'every device logged in as the owner must log in again');
+SELECT test.eq((SELECT count(*) FROM public.log WHERE id_business = 1 AND table_name = 'staff' AND record_id = (SELECT id FROM pr)
+                  AND details ->> 'from' = 'cloud' AND (details ->> 'password_changed')::boolean), 1::bigint, 'one Log row: changed from the cloud');
+SELECT test.eq((SELECT payload ->> 'password_hash' FROM public.sync_queue WHERE id_business = 1 AND table_name = 'staff' AND record_id = (SELECT id FROM pr)
+                  AND status = 'pending' ORDER BY id DESC LIMIT 1), (SELECT password_hash FROM public.staff WHERE id_business = 1 AND is_admin),
+  'and it syncs back to the cloud');
+SELECT test.eq((SELECT count(*) FROM pr_other o JOIN public.staff s USING (id) WHERE s.password_hash IS DISTINCT FROM o.password_hash), 0::bigint,
+  'nobody else''s password changed, in this business or another');
+SELECT test.eq(public.apply_owner_pos_password(1, (SELECT h FROM pr_req), (SELECT at FROM pr_req)), '{"applied": false, "reason": "already"}'::jsonb,
+  'the same request again (the confirmation was lost): nothing twice');
+SELECT test.eq(public.apply_owner_pos_password(1, (SELECT h FROM pr_req), (SELECT at - interval '1 hour' FROM pr_req)) ->> 'reason', 'already', 'an older request: dropped');
+SELECT test.eq((SELECT count(*) FROM public.log WHERE id_business = 1 AND table_name = 'staff' AND details ->> 'from' = 'cloud'), 1::bigint, 'still one Log row');
+-- the owner changed it here an hour ago, after asking on the cloud 90 minutes ago: the PC's newer password stays
+UPDATE public.staff SET login_valid_from = now() - interval '1 hour' WHERE id_business = 1 AND is_admin;
+CREATE TEMP TABLE pr_now AS SELECT password_hash FROM public.staff WHERE id_business = 1 AND is_admin;
+SELECT test.eq(public.apply_owner_pos_password(1, extensions.crypt('Other#Pass2026', extensions.gen_salt('bf', 4)), now() - interval '90 minutes'),
+  '{"applied": false, "reason": "newer_here"}'::jsonb, 'a password changed here after the request wins');
+SELECT test.eq((SELECT password_hash FROM public.staff WHERE id_business = 1 AND is_admin), (SELECT password_hash FROM pr_now), 'kept');
+-- moving to the cloud (locked): refused, it waits on the cloud
+UPDATE public.business_sync SET is_lockdown_mode = true WHERE id_business = 1;
+SELECT test.expect_error(format('SELECT public.apply_owner_pos_password(1, %L, now())', extensions.crypt('Other#Pass2026', extensions.gen_salt('bf', 4))), 'SYNC_LOCKDOWN');
+UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1;
+SELECT test.expect_error(format('SELECT public.apply_owner_pos_password(-1, %L, now())', extensions.crypt('x', extensions.gen_salt('bf', 4))), 'NOT_FOUND');
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r
+                 WHERE has_function_privilege(r, 'public.apply_owner_pos_password(bigint,text,timestamptz)', 'EXECUTE')), 0::bigint,
+  'no login may put a password on the owner''s row');
+-- put Riva back
+UPDATE public.staff SET username = (SELECT username FROM pr_user), password_hash = (SELECT password_hash FROM pr_user), login_valid_from = NULL
+ WHERE id_business = 1 AND is_admin;
+UPDATE public.business_sync SET pos_reset_at = NULL WHERE id_business = 1;
+DELETE FROM public.sync_queue WHERE id > (SELECT q FROM bar_before);
 \endif

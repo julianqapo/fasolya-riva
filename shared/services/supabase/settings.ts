@@ -62,6 +62,7 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
         p_directions: l.directions.trim() || null, p_latitude: l.latitude, p_longitude: l.longitude });
     },
     async setPosLogin(username, password) { await call("set_owner_pos_login", { p_username: username.trim().toLowerCase(), p_password: password }); },
+    async resetPosPassword(password) { await call("request_owner_pos_password", { p_password: password }); },
     async addNote(text) { await call("add_shortcut_order", { p_shortcut: text.trim() }); },
     async removeNote(id) { await call("remove_shortcut_order", { p_id_shortcut_order: id }); },
     async closeBusiness() { await call("close_business", {}); },

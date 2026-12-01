@@ -4,7 +4,8 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
 
 - On the cloud, the owner's **Shop PC** card in Settings: `status()` (`get_local_server_status`: the business's PC and since
   when, the PC waiting with who asked and when, the mode, whether the owner's POS login is set, and what the PC reported:
-  `copy` while its first copy runs, `move` (changes sent of those to send) while it moves back to the cloud, `unsent`,
+  `copy` while its first copy runs, `move` (changes sent of those to send) while it moves back to the cloud, `posResetAt`
+  (the owner's new shop PC password still waiting for the PC), `unsent`,
   `lastSyncedAt`, `pcSeenAt` and `syncProblem` OUT_OF_TOUCH / STUCK / SWITCH_REFUSED), `approve(id)`
   (`approve_local_server`, exactly the PC shown; REAUTH_NEEDED without a fresh email login, SERVER_NOT_PENDING when another PC
   asked since), `reject()` (`reject_local_server`), `switchToShopPc()` (`request_mode_switch('hybrid')`), `moveToCloud()` (`request_mode_switch('cloud')`, SYNC BARRIER;

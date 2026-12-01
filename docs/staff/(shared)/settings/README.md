@@ -35,6 +35,13 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     RULE); a first login needs a password. Under the password, the shared `PasswordRules` ticks each part of the STAFF
     PASSWORD RULE as it is typed. Why the name: "POS login" told an owner nothing; this says what it is and why.
     (Replaced 2026-11-30: "Your POS login".)
+    On the cloud address of a business working on its shop PC (view only), the button is **New password** instead: its
+    window takes only a new password (with the same checklist) and the fresh email sign-in; the shop PC takes it within a
+    minute while it has internet, and every device logged in as the owner there must log in again (request_owner_pos_password,
+    OWNER PASSWORD FROM THE CLOUD RULE). Until the PC has it, the card says "New one waiting for the shop PC". Why: the
+    shop PC takes only that password and the cloud copy is read only, so an owner who forgot it could get in nowhere.
+    Example: Riva forgets it at home on Friday night, sets a new one from her phone, and logs in at the shop the next
+    morning. The username is changed on the shop PC itself.
   - **Shop PC** (SERVER APPROVAL RULE; `db.shopPc`, `get_local_server_status`): the business's PC and since when, the PC
     waiting ("Ali asked 30 Nov, 09:10", or "You asked"), and what the business works on (the cloud, the shop PC, or
     switching). **Reject** answers at once (reject_local_server: it switches nothing off). **Approve** opens its window: whose

@@ -23,6 +23,9 @@
 //     over (switch_step 'finish_to_cloud') and locks this PC for good (sync_barrier_end). No progress for 5 minutes unlocks
 //     (sync_barrier_progress); still different after the repair refuses the move. Its progress (sent of to send) goes to
 //     the owner's card (report_local_server) and to the staff screens on this PC (move(), the setup status).
+//   - The owner's new shop PC password set on the cloud (OWNER PASSWORD FROM THE CLOUD RULE): read with the position, put on
+//     the owner's row here (apply_owner_pos_password), then the cloud is told (confirm_owner_pos_password). A failure
+//     leaves it waiting on the cloud for the next round; applying it twice changes nothing.
 import pg from "pg";
 import type { Database } from "./db.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
@@ -34,7 +37,8 @@ const REPORT_MS = 30_000;   // the card calls the PC out of touch after 30 minut
 const COMPARE_MS = 3_600_000;   // the daily comparison is tried at most once an hour (SYNC HEALTH RULE)
 const BARRIER_MS = 1_000;   // while the business is locked for the move, the worker looks every second
 type Comparison = { due: boolean; quiet?: boolean; queue_id?: number; tables?: Record<string, string[]> };
-type Position = { last_applied_queue_id: number; sync_type?: string; switch_requested_to?: string | null; switch_requested_at?: string | null };
+type Position = { last_applied_queue_id: number; sync_type?: string; switch_requested_to?: string | null; switch_requested_at?: string | null;
+  pos_reset?: { hash: string; requested_at: string } | null };
 type Barrier = { state: string; reason?: string; pending?: number; total?: number | null; tables?: Record<string, string[]> };
 /** The move back to the cloud as the staff screens on this PC show it: still working while the queue drains ("moving"),
  *  locked for the last changes and the comparison ("locked"), done ("moved"), or stopped because the copies differ. */
@@ -55,6 +59,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   /** One batch: true when rows were sent (go on at once), false when nothing was due or it failed (sleep). */
   async function once(): Promise<boolean> {
     position = await opts.cloud.rpc<Position>("get_sync_position", {});
+    if (position.pos_reset) await ownerPassword(position.pos_reset).catch((e) => say(`the owner's new password waits: ${(e as Error).message}`));
     await asPc("SELECT public.requeue_after_cloud_restore($1, $2) AS r", [opts.idBusiness, position.last_applied_queue_id ?? 0]);
     const rows = await asPc<QueueRow[]>("SELECT public.next_sync_batch($1, $2) AS r", [opts.idBusiness, BATCH]);
     if (!rows.length) return false;
@@ -90,6 +95,14 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     await asPc("SELECT public.check_stale_sync_queue($1) AS r", [opts.idBusiness]);
     const unsent = await asPc<number>("SELECT public.count_unsent_sync_rows($1) AS r", [opts.idBusiness]);
     await opts.cloud.rpc("report_local_server", { p_copied: null, p_to_copy: null, p_unsent: unsent });
+  }
+
+  /** The owner's new password from the cloud: on the owner's row here, then the cloud forgets it. */
+  async function ownerPassword(reset: { hash: string; requested_at: string }) {
+    const r = await asPc<{ applied: boolean; reason?: string }>("SELECT public.apply_owner_pos_password($1, $2, $3::timestamptz) AS r",
+      [opts.idBusiness, reset.hash, reset.requested_at]);
+    await opts.cloud.rpc("confirm_owner_pos_password", { p_requested_at: reset.requested_at });
+    say(r.applied ? "the owner's new password from the cloud is in use" : `the owner's password from the cloud was not used (${r.reason})`);
   }
 
   /** The move's progress to the owner's card: sent of to send, and what still waits (every 2 seconds at most). */

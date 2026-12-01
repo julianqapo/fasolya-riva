@@ -227,5 +227,16 @@
   "help.pc_move.summary": "Moves the business's work from the shop PC back to the cloud.",
   "help.pc_move.step.1": "The shop PC sends what waits, then both copies are compared.",
   "help.pc_move.step.2": "When they match, the cloud takes over by itself.",
-  "help.pc_move.warning": "Orders pause for a few minutes at the end; the shop PC stops taking orders for good."
+  "help.pc_move.warning": "Orders pause for a few minutes at the end; the shop PC stops taking orders for good.",
+  "pos.reset": "New password",
+  "pos.reset_title": "New shop PC password",
+  "pos.reset_for": "For your username {name}, on the shop PC.",
+  "pos.reset_when": "The shop PC takes it within a minute while it has internet. Log in there again with it.",
+  "pos.reset_waiting": "New one waiting for the shop PC",
+  "toast.pos_reset": "Saved: the shop PC takes it within a minute",
+  "help.pos_reset.summary": "Sets a new shop PC password from here, e.g. if you forgot it.",
+  "help.pos_reset.step.1": "Type it; the shop PC takes it within a minute while it has internet.",
+  "help.pos_reset.warning": "Every device logged in as you on the shop PC must log in again.",
+  "help.pos_reset_save.summary": "Sends the new password to the shop PC.",
+  "help.pos_reset_save.step.1": "It needs your email login from the last 10 minutes."
 }

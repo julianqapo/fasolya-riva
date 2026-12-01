@@ -1,8 +1,9 @@
 // shared/ui/view-only.test.ts — the view-only screen (a hybrid business on its cloud address, CLAUDE.md section 2) is held
 // by the shared parts: the shared Button and Switch read it and disable themselves, the staff shell turns it on for a hybrid
 // business and keeps the person's own look and Log out working; only the business location, approving or rejecting a
-// new shop PC and moving back to the cloud stay enabled (viewOnlyOk; CLAUDE.md section 2: a dead shop PC is replaced from
-// the cloud address, and the move back to the cloud is asked only there).
+// new shop PC, moving back to the cloud and the owner's new shop PC password stay enabled (viewOnlyOk; CLAUDE.md section 2:
+// a dead shop PC is replaced from the cloud address, the move back is asked only there, and a forgotten shop PC password
+// can be set only there).
 // A page's own plain <button> that writes must read it too: checked for the ones known to write.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -17,11 +18,11 @@ test("the shared Button and Switch disable themselves on a view-only screen", ()
   assert.match(src("apps/staff/app/staff-shell.tsx"), /syncType === "hybrid"/);
 });
 
-test("only the business location, the shop PC's approval and the move back to the cloud stay enabled on a view-only screen", () => {
+test("only the business location, the shop PC's approval, the move back to the cloud and the owner's new shop PC password stay enabled on a view-only screen", () => {
   const all = ["apps/staff/app/(shared)/settings/settings.sections.tsx"].map(src).join("\n");
   const ok = [...all.matchAll(/viewOnlyOk (?:loading=\{s\.busy\} )?data-help="([^"]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(ok, ["city-change", "locate", "location-change", "location-save", "pc-approve", "pc-approve-confirm", "pc-move",
-    "pc-move-confirm", "pc-reject"]);
+    "pc-move-confirm", "pc-reject", "pos-reset", "pos-reset-save"]);
 });
 
 test("a page's own plain buttons that write read the view-only screen", () => {

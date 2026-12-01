@@ -39,7 +39,7 @@ INSERT INTO gate (fn, g) VALUES
   ('add_currency','owner'), ('update_currency','owner'), ('delete_currency','owner'), ('set_exchange_rate','owner'), ('add_staff','owner'),
   ('update_staff','owner'), ('set_owner_pos_login','owner'), ('set_business_location','owner'),
   -- OWNER REAUTH RULE (0062): the owner's email login with the password just typed; the owner's POS login is refused
-  ('approve_local_server','owner_email'), ('request_mode_switch','owner_email'), ('go_back_to_cloud','owner_email'),
+  ('approve_local_server','owner_email'), ('request_mode_switch','owner_email'), ('request_owner_pos_password','owner_email'), ('go_back_to_cloud','owner_email'),
   ('close_business','owner_email'), ('request_email_change','owner_email'),
   ('confirm_email_change','email_proof'),   -- any login; only one proven for the request's new email gets past NOT_FOUND
   ('set_my_theme','any_staff'), ('read_costs','any_staff'), ('list_stock','any_staff'), ('list_menu_products','any_staff'), ('list_customers','take_payment'), ('list_suppliers','any_staff'), ('list_expenses','expenses'), ('list_logs','any_staff'), ('list_month_ends','view_reports'), ('list_currencies','any_staff'), ('list_printers','any_staff'), ('list_bookings','any_staff'), ('list_closed_bills','corrections'), ('list_app_orders','online_orders'),   -- or manage_customers or corrections (DEBT CUSTOMER READ RULE)
@@ -57,7 +57,7 @@ INSERT INTO gate (fn, g) VALUES
   ('register_business','signup'),
   ('apply_sync_batch','sync'),
   ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('list_deleted_customers','server'),
-  ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'), ('download_rows','server'), ('report_local_server','server'), ('get_sync_checksum','server'),
+  ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'), ('download_rows','server'), ('report_local_server','server'), ('get_sync_checksum','server'), ('confirm_owner_pos_password','server'),
   ('fn_rls_staff_business','rls'), ('fn_rls_staff_business_with','rls'), ('fn_rls_server_business','rls'),
   ('fn_rls_customer_since','rls'), ('fn_rls_customer_order_current','rls');
 -- functions that check their inputs before the login: called with valid inputs

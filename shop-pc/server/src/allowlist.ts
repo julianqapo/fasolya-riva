@@ -23,7 +23,8 @@ export const ALLOWED_FUNCTIONS: readonly string[] = [
  *  shortcut: refused, not relayed; push sign-up, the business location, photo upload, sign-up and closing the business
  *  then fail on the shop PC address until the relay is built. */
 export const CLOUD_ONLY_FUNCTIONS: readonly string[] = [
-  "approve_local_server", "close_business", "get_local_server_status", "reject_local_server", "request_mode_switch", "mark_product_image_uploaded", "register_business",
+  "approve_local_server", "close_business", "get_local_server_status", "reject_local_server", "request_mode_switch", "request_owner_pos_password",
+  "mark_product_image_uploaded", "register_business",
   "remove_push_subscription", "save_push_subscription", "set_business_location",
 ];
 

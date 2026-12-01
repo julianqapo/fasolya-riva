@@ -38,7 +38,8 @@ const reports: { p_copied: number | null; p_to_copy: number | null; p_unsent: nu
 const pushedErrors: { id: number; error_code: string }[] = [];
 const checksumAsked: string[] = [];
 const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[],
-  syncType: "hybrid", switchTo: null as string | null, switchAt: null as string | null, checksumsFrom: "cloud" as "cloud" | "shop" };
+  syncType: "hybrid", switchTo: null as string | null, switchAt: null as string | null, checksumsFrom: "cloud" as "cloud" | "shop",
+  posReset: null as { hash: string; requested_at: string } | null, confirmed: [] as string[] };
 const fakeCloud: Cloud = {
   businessId: () => 1,
   read: async () => ({ status: 200, contentRange: null, body: "[]" }),
@@ -65,7 +66,12 @@ const fakeCloud: Cloud = {
     }
     if (name === "report_local_server") { reports.push(body as (typeof reports)[number]); return { ok: true } as T; }
     if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position, sync_type: cloudState.syncType,
-      switch_requested_to: cloudState.switchTo, switch_requested_at: cloudState.switchAt } as T;
+      switch_requested_to: cloudState.switchTo, switch_requested_at: cloudState.switchAt, pos_reset: cloudState.posReset } as T;
+    if (name === "confirm_owner_pos_password") {
+      cloudState.confirmed.push(String(body.p_requested_at));
+      if (cloudState.posReset?.requested_at === body.p_requested_at) cloudState.posReset = null;
+      return { cleared: true } as T;
+    }
     if (name === "get_sync_checksum") {
       checksumAsked.push(String(body.p_table));
       // the pretend cloud's copy is the dev database, which never receives what this PC sends; "shop" plays a cloud that did
@@ -215,6 +221,28 @@ test("the daily comparison: once the queue is empty, each synced table against t
   await new Promise((r) => setTimeout(r, 500));
   await again.stop();
   assert.deepEqual(checksumAsked, [], "not compared twice in one day, even after a restart");
+});
+
+test("the owner's new password set on the cloud: on the owner's row here, once, then the cloud forgets it", { skip }, async () => {
+  cloudState.replaced = false;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, pos_reset_at = NULL WHERE id_business = 1");
+  await shop.query(`UPDATE public.staff SET username = coalesce(username, 'riva_owner'), password_hash = coalesce(password_hash, extensions.crypt('Old#Pass2026', extensions.gen_salt('bf', 4)))
+    WHERE id_business = 1 AND is_admin`);
+  const hash = (await shop.query("SELECT extensions.crypt('New#Pass2026', extensions.gen_salt('bf', 4)) AS h")).rows[0].h as string;
+  cloudState.posReset = { hash, requested_at: new Date().toISOString() };
+  const asked = cloudState.posReset.requested_at;
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined, sleepMs: 100, reportMs: 0,
+    compareMs: 3_600_000 });
+  for (let i = 0; i < 100 && cloudState.posReset; i++) await new Promise((r) => setTimeout(r, 50));
+  await sync.stop();
+  assert.equal(cloudState.posReset, null, "the cloud was told");
+  assert.deepEqual(cloudState.confirmed, [asked], "once");
+  const owner = (await shop.query("SELECT password_hash = extensions.crypt('New#Pass2026', password_hash) AS ok, id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0];
+  assert.equal(owner.ok, true, "the owner logs in on this PC with the new password");
+  assert.equal((await shop.query("SELECT count(*) AS n FROM public.staff WHERE id_business = 1 AND NOT is_admin AND password_hash = $1", [hash])).rows[0].n, "0",
+    "nobody else got it");
+  assert.equal((await shop.query("SELECT count(*) AS n FROM public.log WHERE id_business = 1 AND record_id = $1 AND details ->> 'from' = 'cloud'", [owner.id])).rows[0].n, "1",
+    "one Log row, which syncs back");
 });
 
 test("moving back to the cloud: sent, locked, compared; refused while the copies differ, moved once they match", { skip }, async () => {
