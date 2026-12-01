@@ -8,7 +8,7 @@ export const ALLOWED_FUNCTIONS: readonly string[] = [
   "cancel_transaction", "close_bill", "correct_batch", "correct_transaction", "create_booking", "create_expenditure_type",
   "create_invoice", "create_menu", "create_place", "create_product", "create_supplier", "delete_currency",
   "delete_product_image", "delete_unused_batch", "find_or_create_business_customer", "list_app_orders", "list_bookings",
-  "list_closed_bills", "list_currencies", "list_customers", "list_expenses", "list_logs", "list_menu_products",
+  "list_closed_bills", "list_currencies", "list_customers", "list_expenses", "list_logs", "list_menu_products", "list_unsent_changes",
   "list_month_ends", "list_printers", "list_stock", "list_suppliers", "mark_booking_arrived", "move_bill", "open_bill", "open_booking_bill", "read_costs",
   "receive_stock", "record_add_take_money", "record_debt_payment", "record_expenditure", "record_invoice_payment",
   "record_payment", "refund_bill", "remove_discount", "remove_menu_printer", "remove_shortcut_order", "return_items",

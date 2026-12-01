@@ -20,7 +20,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **The change picked** (the detail column; the first until one is tapped): when and who, "Changed a price #12", then
   field by field: a value saved, or was → now (crossed out → bold). Amounts in their currency, the currency by its code,
   the database's words in the person's language. Internal row numbers, whole old rows and photo file paths are left out.
-  Every table a function writes to the history has its own words here; a test (`logs.words.test.ts`) reads every
+  The words are shared (`shared/ui/log-words.ts`, keys table.*, action.*, field.*, value.* in shared/ui/i18n) with the
+  switched-off shop PC's list of changes never sent, so both say an action the same way.
+  Every table a function writes to the history has its own words; a test (`shared/ui/log-words.test.ts`) reads every
   `fn_log` call in `sql/` and fails when one is missing. Why: a new photo once showed as "Added product img #1".
 - The record-kind filter is gone: the studio's design has none, and the table sorts by What.
 

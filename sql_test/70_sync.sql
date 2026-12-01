@@ -459,4 +459,57 @@ UPDATE public.staff SET username = (SELECT username FROM pr_user), password_hash
  WHERE id_business = 1 AND is_admin;
 UPDATE public.business_sync SET pos_reset_at = NULL WHERE id_business = 1;
 DELETE FROM public.sync_queue WHERE id > (SELECT q FROM bar_before);
+
+-- UNSENT CHANGES (0176): on a switched-off PC, the actions that never reached the cloud, a bill's on one card; the LOG READ
+-- RULE decides whose; nothing already sent; only on a switched-off PC
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
+SELECT test.login(1, 1);   -- the owner
+SET ROLE authenticated;
+CREATE TEMP TABLE un_bill AS SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS id;
+RESET ROLE;
+INSERT INTO public.log (id_business, table_name, record_id, action, details, id_staff) VALUES (1, 'expenditure', 1, 'insert', '{"amount": 10000}', 4);   -- Sara's expense
+SELECT test.expect_error($$SELECT public.list_unsent_changes()$$, 'INVALID_VALUE');   -- still sending: no list
+UPDATE public.business_sync SET is_replaced = true WHERE id_business = 1;
+SET ROLE authenticated;
+CREATE TEMP TABLE un_owner AS SELECT public.list_unsent_changes() AS v;
+RESET ROLE;
+SELECT test.eq((SELECT (v ->> 'total')::int >= 2 FROM un_owner), true, 'the owner sees every unsent action');
+SELECT test.eq((SELECT count(*) FROM un_owner, jsonb_array_elements(v -> 'cards') c WHERE (c ->> 'id_reservation')::bigint = (SELECT id FROM un_bill)
+                  AND c ->> 'order_type' = 'takeaway' AND c ->> 'opened_at' IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM jsonb_array_elements(c -> 'entries') e WHERE e ->> 'table_name' = 'reservation')), 1::bigint,
+  'the new bill is one card, with its kind and opening time');
+SELECT test.eq((SELECT e -> 'currency' ->> 'code' IS NOT NULL AND e ->> 'username' = 'sara1' FROM un_owner, jsonb_array_elements(v -> 'cards') c,
+                  jsonb_array_elements(c -> 'entries') e WHERE e ->> 'table_name' = 'expenditure'), true,
+  'Sara''s expense: a card of its own, with who and the currency');
+SELECT test.eq((SELECT bool_and((e ->> 'created_at')::timestamptz >= (SELECT (v -> 'cards' -> 0 -> 'entries' -> 0 ->> 'created_at')::timestamptz FROM un_owner))
+                  FROM un_owner, jsonb_array_elements(v -> 'cards') c, jsonb_array_elements(c -> 'entries') e), true, 'oldest first');
+-- Sara (no view_reports) sees only her own
+SELECT test.login(1, 4);
+SET ROLE authenticated;
+SELECT test.eq((SELECT jsonb_agg(e ->> 'table_name') FROM jsonb_array_elements(public.list_unsent_changes() -> 'cards') c, jsonb_array_elements(c -> 'entries') e),
+  '["expenditure"]'::jsonb, 'a waiter sees only their own actions (LOG READ RULE)');
+RESET ROLE;
+-- what reached the cloud is not on the list
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE table_name = 'log' AND status <> 'completed'
+   AND record_id IN (SELECT id FROM public.log WHERE table_name = 'expenditure' AND id_staff = 4 AND id_business = 1);
+SET ROLE authenticated;
+SELECT test.eq(public.list_unsent_changes() ->> 'total', '0', 'sent before the switch-off: not on the list');
+RESET ROLE;
+-- refused: no staff login, a suspended person, another business on this PC sees none of Riva's
+SELECT set_config('request.jwt.claims', '{"sub": "aaaaaaaa-0000-0000-0000-000000000001", "role": "authenticated"}', false);
+SET ROLE authenticated;
+SELECT test.expect_error($$SELECT public.list_unsent_changes()$$, 'NO_PERMISSION');
+RESET ROLE;
+-- (a switched-off PC takes no write, so the suspension is set with the switch-off undone for a moment)
+UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1;
+UPDATE public.staff SET is_active = false WHERE id_business = 1 AND id = 4;
+UPDATE public.business_sync SET is_replaced = true WHERE id_business = 1;
+SELECT test.login(1, 4);
+SET ROLE authenticated;
+SELECT test.expect_error($$SELECT public.list_unsent_changes()$$, 'STAFF_INACTIVE');
+RESET ROLE;
+UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1;
+UPDATE public.staff SET is_active = true WHERE id_business = 1 AND id = 4;
+SELECT test.eq(has_function_privilege('anon', 'public.list_unsent_changes()', 'EXECUTE'), false, 'never for anon');
+UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1;
 \endif

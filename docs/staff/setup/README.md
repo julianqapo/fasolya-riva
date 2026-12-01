@@ -26,8 +26,10 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   takes no orders meanwhile (SWITCH FROM CLOUD TO HYBRID). A business already in hybrid (a replaced PC) is copied at once.
   The old change history comes afterwards in the background and is not in the percentage.
 - **Ready:** **Open the app** goes to the login on this PC.
-- **Switched off** (a newer PC was approved, or the business went back to the cloud) and **Business closed**: the PC takes
-  no more orders.
+- **Switched off** (a newer PC was approved, or the business went back to the cloud): the PC takes no more orders, and
+  **Open the app** leads to the login: after it, the screen "Changes not sent to the cloud" lists what never reached the
+  cloud, to enter on the cloud address (UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx).
+- **Business closed**: the PC takes no more orders.
 - What went wrong while the PC works on its own (no internet, a copy tried again) shows under the stage.
 
 ## Every failure (CLEAR ERRORS)

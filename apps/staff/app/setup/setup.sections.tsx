@@ -56,7 +56,7 @@ export function Stage({ t, language, s, touch }: P) {
         : st.stage === "approved" ? <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line"), t("approved.next")]} />
         : st.stage === "preparing" ? <Copying t={t} language={language} s={s} />
         : st.stage === "ready" ? <Ready t={t} touch={touch} />
-        : st.stage === "replaced" ? <Lines icon={ServerOff} tone="danger" title={t("replaced.title")} lines={[t("replaced.line"), t("replaced.next")]} />
+        : st.stage === "replaced" ? <Replaced t={t} touch={touch} />
         : <Lines icon={ServerOff} tone="danger" title={t("closed.title")} lines={[t("closed.line")]} />}
       {/* what went wrong while it works on its own (no internet, a copy that must be tried again) */}
       <Problem t={t} error={st.problem && st.stage !== "unpaired" ? setupErrorKey(st.problem) : null} />
@@ -128,6 +128,17 @@ function Copying({ t, language, s }: Omit<P, "touch">) {
           detail={p.total !== null ? t("copying.of", { done: formatNumber(p.rows, language), total: formatNumber(p.total, language) })
             : t("copying.count", { n: formatNumber(p.rows, language) })} />
         : <p className={styles.count}>{t("copying.start")}</p>}
+    </>
+  );
+}
+
+/** Switched off: no more orders; staff still log in to read what never reached the cloud (UNSENT CHANGES screen). */
+function Replaced({ t, touch }: { t: T; touch: boolean }) {
+  return (
+    <>
+      <Lines icon={ServerOff} tone="danger" title={t("replaced.title")} lines={[t("replaced.line"), t("replaced.next"), t("replaced.unsent")]} />
+      <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
+        {t("open_app")}</Button>
     </>
   );
 }

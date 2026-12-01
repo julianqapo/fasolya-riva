@@ -42,6 +42,11 @@ export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026
       card.move = { sent: 0, toSend: 40 };
       pc = { ...pc, move: { stage: "moving", sent: 0, total: 40 } };
     }),
+    unsentChanges: () => wait(() => {
+      if (pc.stage !== "replaced") throw new DbError("INVALID_VALUE");
+      return { total: 1, cards: [{ bill: null, entries: [{ id: 1, table: "expenditure", recordId: 1, action: "insert", details: { amount: 10000 },
+        who: { id: 2, name: "sara", isOwner: false }, at: new Date(), product: null, currency: { code: "IQD", decimals: 0 } }] }] };
+    }),
     setupStatus: () => wait(() => ({ ...pc })),
     ask: (slug, username, typed) => wait(() => {
       if (pc.stage !== "unpaired") throw new DbError("ALREADY_PAIRED");

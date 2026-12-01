@@ -49,6 +49,14 @@ export type SetupStatus = {
   move: { stage: "moving" | "locked" | "moved" | "refused"; sent: number; total: number } | null;
 };
 
+/** UNSENT CHANGES (a switched-off shop PC): one action never sent to the cloud, as the change history holds it, with its
+ *  dish's names (an order line) and the currency of its money. */
+export type UnsentEntry = { id: number; table: string; recordId: number | null; action: string; details: Record<string, unknown>;
+  who: { id: number | null; name: string | null; isOwner: boolean }; at: Date; product: Record<string, string> | null;
+  currency: { code: string; decimals: number } | null };
+/** One card: a bill's actions together (its table number, kind and opening time), or one other action alone. */
+export type UnsentCard = { bill: { id: number; place: number | null; orderType: string | null; openedAt: Date | null } | null; entries: UnsentEntry[] };
+
 export interface ShopPcDb {
   /** The owner's Shop PC card. Errors: NO_PERMISSION (owner only), CLOUD_ONLY (on the shop PC's own address). */
   status(): Promise<ShopPcStatus>;
@@ -63,6 +71,10 @@ export interface ShopPcDb {
   /** Moves the business back to the cloud (SYNC BARRIER): the shop PC sends what waits, the two copies are compared, then
    *  the cloud takes over. Errors: REAUTH_NEEDED, INVALID_VALUE (already on the cloud), NO_PERMISSION. */
   moveToCloud(): Promise<void>;
+  /** On a switched-off shop PC: what people did there that never reached the cloud, oldest first (the owner and staff with
+   *  view_reports see everyone's, others their own). Errors: INVALID_VALUE (this PC is not switched off), LOGIN_AGAIN,
+   *  STAFF_INACTIVE, NO_PERMISSION. */
+  unsentChanges(): Promise<{ total: number; cards: UnsentCard[] }>;
   /** The setup page, on the shop PC. */
   setupStatus(): Promise<SetupStatus>;
   /** A staff member asks for this PC. Errors: WRONG_LOGIN, LOGIN_BLOCKED, STAFF_INACTIVE, BUSINESS_CLOSED,

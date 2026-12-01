@@ -63,5 +63,6 @@
   "help.open.summary": "Opens the app's login on this PC.",
   "help.open.step.1": "Staff log in with their own account.",
   "help.retry.summary": "Asks this PC's program again.",
-  "help.retry.step.1": "Tap it once the program is running."
+  "help.retry.step.1": "Tap it once the program is running.",
+  "replaced.unsent": "Log in to see what never reached the cloud, and enter it there."
 }

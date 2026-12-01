@@ -26,27 +26,28 @@ import { APP_TYPE } from "../business-types/current.ts";
 import { onShopPc } from "./local-address.ts";
 import styles from "./shop-pc-move.module.css";
 
-type Move = SetupStatus["move"];
-let shared: Move = null;
-const listeners = new Set<(m: Move) => void>();
+let shared: SetupStatus | null = null;
+const listeners = new Set<(s: SetupStatus | null) => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-/** The one poll both parts share: started by the first one shown, stopped when none is left. */
-function useMove(): Move {
+/** The PC's own status (/setup/v1/status), one poll for every part that shows it (the move here, the list of changes never
+ *  sent in shop-pc-unsent.tsx): started by the first one shown, stopped when none is left. Null off a shop PC. */
+export function useShopPcStatus(): SetupStatus | null {
   const { shopPc } = useServices().db;
-  const [move, setMove] = useState<Move>(shared);
+  const [status, setStatus] = useState<SetupStatus | null>(shared);
   useEffect(() => {
     if (!onShopPc()) return;
-    listeners.add(setMove);
+    listeners.add(setStatus);
     const ask = async () => {
-      try { shared = (await shopPc.setupStatus()).move; listeners.forEach((l) => l(shared)); } catch { /* offline: the offline screen says so */ }
-      if (listeners.size) timer = setTimeout(ask, shared && shared.stage !== "refused" ? 3_000 : 15_000);
+      try { shared = await shopPc.setupStatus(); listeners.forEach((l) => l(shared)); } catch { /* offline: the offline screen says so */ }
+      if (listeners.size) timer = setTimeout(ask, shared?.move && shared.move.stage !== "refused" ? 3_000 : 15_000);
     };
     if (!timer) void ask();
-    return () => { listeners.delete(setMove); if (!listeners.size && timer) { clearTimeout(timer); timer = null; } };
+    return () => { listeners.delete(setStatus); if (!listeners.size && timer) { clearTimeout(timer); timer = null; } };
   }, [shopPc]);
-  return move;
+  return status;
 }
+const useMove = () => useShopPcStatus()?.move ?? null;
 
 const fade = { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: duration.base / 1000, ease: easing.out } },
   exit: { opacity: 0, transition: { duration: duration.fast / 1000, ease: easing.in } } };

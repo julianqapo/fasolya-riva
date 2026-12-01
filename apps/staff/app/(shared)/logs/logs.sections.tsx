@@ -14,36 +14,20 @@ import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { ChipSelect, loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
 import { fieldChange, type LogEntry, type LogPeriod } from "@fasolya/services/logs";
-import { MONEY_FIELDS, fieldWords, valueText } from "./logs.period.ts";
+import { HIDDEN_FIELD, MONEY_FIELDS, VALUES, fieldName, sentence as logSentence, valueText } from "@fasolya/ui/log-words";
 import type { LogsState } from "./logs.logic.ts";
 import styles from "./logs.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: LogsState; touch: boolean };
 
-/** The records and fields this page has words for; any other shows its own name as words. */
-const TABLES = ["reservation", "reservation_order", "reservation_transaction", "reservation_discount", "place", "menu", "product", "product_price",
-  "product_prep", "product_finish", "product_finish_movement", "supplier", "invoice", "invoice_transaction", "invoice_discount", "expenditure",
-  "expenditure_type", "add_take_money", "business_customer", "staff", "access_permission", "currency", "exchange_rate", "business", "booking",
-  "business_summary", "order_status", "customer_order_tracking", "product_img", "shortcut_order", "menu_printer", "business_sync",
-  "business_email_change"];
-const FIELDS = ["amount", "price", "total", "total_cost", "quantity", "note", "type", "method", "name", "username", "is_active", "is_deleted", "status",
-  "permission", "rate", "code", "balance", "id_currency", "id_product", "id_invoice", "reason"];
-/** Internal row numbers, whole rows and file paths are left out of a change's detail (the currency is shown by its code). */
-const HIDDEN_FIELD = (k: string) => k === "old_value" || k === "new_value" || k === "reversed_by" || k === "cloud_path" || k === "local_path"
-  || (k.startsWith("id_") && k !== "id_currency");
-/** Words the database saves (payment, damaged, cash…) shown in the person's language. */
-const VALUES = ["payment", "debt", "debt_payment", "write_off", "debt_write_off", "refund", "tip", "damaged", "consumed", "returned_to_supplier", "sold",
-  "purchase", "production", "cash", "card", "transfer", "percent", "on_site", "takeaway", "delivery", "available", "not_available"];
 // times in the business's own time zone (zone.ts), wherever the device is
 const when = (d: Date, language: Language) => formatDateTime(d, language, businessZone(),
   { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-const tableName = (t: T, table: string) => (TABLES.includes(table) ? t(`table.${table}`) : fieldWords(table));
 const who = (t: T, e: LogEntry) => (e.who.id === null ? t("system") : e.who.name || t("owner"));
 /** "Added a payment", "Changed a product price". */
-const sentence = (t: T, e: LogEntry) => t(`action.${e.action}`, { what: tableName(t, e.table) });
-const fieldName = (t: T, k: string) => (FIELDS.includes(k) ? t(`field.${k}`) : fieldWords(k));
+const sentence = (t: T, e: LogEntry) => logSentence(t, e.action, e.table);
 
 /** A change's fields a person reads: a whole old row (old_value: {…}) and internal row numbers are left out; the currency
  *  shows by its code. */

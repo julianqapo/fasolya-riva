@@ -55,7 +55,9 @@ if (pairing && cloud && syncCloud) {
 const identity = (): Identity => {
   if (!pairing) return { slug: config.slug, type: config.type, ready: true };
   const s = pairing.state();
-  return { slug: s.paired ? s.slug : null, type: s.type, ready: pairing.stage() === "ready" };
+  // a switched-off PC (replaced) still takes logins and serves the app, so staff can read what never reached the cloud
+  // (the UNSENT CHANGES screen, list_unsent_changes); the database refuses every save there (SERVER_REPLACED)
+  return { slug: s.paired ? s.slug : null, type: s.type, ready: pairing.stage() === "ready" || (pairing.stage() === "replaced" && s.local_ready) };
 };
 
 const server = createServer(createHandler({ db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined }));

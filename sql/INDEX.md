@@ -458,6 +458,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [request_owner_pos_password](rpc/request_owner_pos_password.sql) — (cloud) the owner of a hybrid business sets a new shop PC password from the cloud, with a fresh email login
 - [confirm_owner_pos_password](rpc/confirm_owner_pos_password.sql) — (cloud) the shop PC says it took the owner's new password; that request is removed
 - [apply_owner_pos_password](rpc/apply_owner_pos_password.sql) — (local) the shop PC puts the owner's new password on the owner's row, once, logging the owner's devices out
+- [list_unsent_changes](rpc/list_unsent_changes.sql) — (local) on a switched-off shop PC, what people did there that never reached the cloud, a bill's actions on one card (UNSENT CHANGES screen)
 - [next_system_errors](rpc/next_system_errors.sql) — (local) the shop PC's error rows not yet on the cloud, oldest first, for the log worker
 - [mark_system_errors_synced](rpc/mark_system_errors_synced.sql) — (local) marks the error rows the cloud accepted as sent
 - [finish_sync_rows](rpc/finish_sync_rows.sql) — (local) the rows the cloud saved are done
@@ -764,4 +765,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0173_owner_pos_reset_fields](migrations/0173_owner_pos_reset_fields.sql) — both: business_sync.pos_reset_hash, pos_reset_at
 - [0174_owner_pos_reset_cloud](migrations/0174_owner_pos_reset_cloud.sql) — cloud: request_owner_pos_password, confirm_owner_pos_password; get_sync_position and get_local_server_status answer the waiting password
 - [0175_owner_pos_reset_shop_pc](migrations/0175_owner_pos_reset_shop_pc.sql) — local: apply_owner_pos_password
+- [0176_list_unsent_changes](migrations/0176_list_unsent_changes.sql) — local: list_unsent_changes (UNSENT CHANGES screen)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

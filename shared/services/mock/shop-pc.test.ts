@@ -43,3 +43,7 @@ test("moving back to the cloud: only a business on its shop PC, with a fresh ema
   assert.equal((await pc.setupStatus()).move?.stage, "moving", "and so does the shop PC's own screen");
   assert.equal(await code(pc.moveToCloud()), "INVALID_VALUE", "asked once");
 });
+
+test("the list of changes never sent exists only on a switched-off PC", async () => {
+  assert.equal(await code(mockShopPc({ delayMs: 0 }).unsentChanges()), "INVALID_VALUE");
+});

@@ -41,7 +41,8 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_log_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_log_immutable  BEFORE UPDATE OR DELETE → triggers/fn_raise_immutable.sql
--- FUNCTIONS:     rpc/fn_log.sql (internal, the one writer used by every function); rpc/list_logs.sql (reads)
+-- FUNCTIONS:     rpc/fn_log.sql (internal, the one writer used by every function); rpc/list_logs.sql (reads);
+--                rpc/list_unsent_changes.sql (local: reads the rows still waiting to be sent, UNSENT CHANGES screen)
 -- RULES:
 --   PRIMARY KEY (id_business, id), one normal table, no partitions (PARTITIONING RULE, decided
 --     2026-11-22).

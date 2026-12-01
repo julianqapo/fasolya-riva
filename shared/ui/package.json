@@ -22,7 +22,8 @@
     "./view-only": "./view-only.ts",
     "./to-webp": "./to-webp.ts",
     "./install": "./install.ts",
-    "./install-state": "./install-state.tsx"
+    "./install-state": "./install-state.tsx",
+    "./log-words": "./log-words.ts"
   },
   "peerDependencies": {
     "react": "^19.3.0",

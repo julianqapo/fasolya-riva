@@ -66,7 +66,9 @@ if an allow-listed function is missing.
    shop PC password the owner set on the cloud; the worker puts it on the owner's row (apply_owner_pos_password: that row
    only, once, every owner device logged out) and tells the cloud (confirm_owner_pos_password).
 6. **Switched off** (SERVER_REPLACED from any cloud call): the PC marks itself replaced and takes no more writes (ONE ACTIVE
-   SERVER RULE).
+   SERVER RULE). It still takes staff logins and serves the app (`main.ts`: identity), only so staff read the UNSENT CHANGES
+   screen: what people did here that never reached the cloud (list_unsent_changes), one card per bill, with Print list.
+   Every save is refused by the database (SERVER_REPLACED).
 
 ## Safety, and why
 
@@ -162,9 +164,9 @@ new password from the cloud reaches the owner's row once and nobody else's. Thes
    Until then those answer CLOUD_ONLY. (Online orders: built 2026-11-30, above.)
    - Product photos are not copied at pairing yet (LOCAL START RULE step 4).
 2. Printing.
-3. The rest of sync: the UNSENT CHANGES screen of a switched-off PC, and TRYING HYBRID AGAIN (a PC that moved back to the
-   cloud empties its database before it copies the business again). (Built 2026-12-01: the stale-queue alert, the error
-   log's own path to the cloud, the daily comparison and the move back to the cloud, above.)
+3. The rest of sync: TRYING HYBRID AGAIN (a PC that moved back to the cloud empties its database before it copies the
+   business again). (Built 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the daily comparison,
+   the move back to the cloud and the UNSENT CHANGES screen, above.)
 4. Cloud mode, where the server passes everything on to the cloud (a PC paired with a cloud-mode business waits for the
    owner's switch until then).
 5. HTTPS for `<slug>.local.fasolya.com`.

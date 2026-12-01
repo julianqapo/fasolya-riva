@@ -2,7 +2,7 @@
 // business from the login), on the shop PC its own setup calls (/setup/v1/, answered by the PC program itself, never by a
 // database). Failures come back as DbError codes like every service (ERROR LAYERS RULE).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { SetupStatus, ShopPcDb, ShopPcStatus } from "../shop-pc.ts";
+import type { SetupStatus, ShopPcDb, ShopPcStatus, UnsentCard } from "../shop-pc.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { caller } from "./rpc.ts";
 
@@ -55,6 +55,17 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     async reject() { await call("reject_local_server", {}); },
     async switchToShopPc() { await call("request_mode_switch", { p_to: "hybrid" }); },
     async moveToCloud() { await call("request_mode_switch", { p_to: "cloud" }); },
+    async unsentChanges() {
+      type E = { id: number; table_name: string; record_id: number | null; action: string; details: Record<string, unknown>; id_staff: number | null;
+        username: string | null; is_owner: boolean; created_at: string; product: Record<string, string> | null; currency: { code: string; decimals: number } | null };
+      const r = await call<{ total: number; cards: { id_reservation: number | null; place: number | null; order_type: string | null; opened_at: string | null;
+        entries: E[] }[] }>("list_unsent_changes", {});
+      const cards: UnsentCard[] = r.cards.map((c) => ({
+        bill: c.id_reservation === null ? null : { id: Number(c.id_reservation), place: c.place, orderType: c.order_type, openedAt: c.opened_at ? new Date(c.opened_at) : null },
+        entries: c.entries.map((e) => ({ id: Number(e.id), table: e.table_name, recordId: e.record_id, action: e.action, details: e.details ?? {},
+          who: { id: e.id_staff, name: e.username, isOwner: e.is_owner }, at: new Date(e.created_at), product: e.product, currency: e.currency })) }));
+      return { total: Number(r.total), cards };
+    },
     setupStatus: () => pc("status"),
     ask: (slug, username, password) => pc("ask", { slug, username, password }),
     startOver: () => pc("start-over", {}),

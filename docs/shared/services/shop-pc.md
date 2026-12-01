@@ -13,7 +13,9 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   own address these answer CLOUD_ONLY: the owner pairs from the cloud address.
 - On the shop PC, its setup page: `setupStatus()`, `ask(slug, username, password)`, `startOver()`, answered by the PC program
   at `/setup/v1/` (never a database). `setupStatus().move` is the move back to the cloud on this PC (moving, locked, moved,
-  refused, with changes sent of the total), which the staff app shows on every screen (apps/staff/app/shop-pc-move.tsx). Its refusals carry their code like the database's, LOGIN_BLOCKED with its time.
+  refused, with changes sent of the total), which the staff app shows on every screen (apps/staff/app/shop-pc-move.tsx).
+  `unsentChanges()` (list_unsent_changes): on a switched-off PC, what never reached the cloud, a bill's actions on one card
+  (the UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx). Its refusals carry their code like the database's, LOGIN_BLOCKED with its time.
 - Implementations: the Supabase one (`supabase/shop-pc.ts`) and the pretend one (`mock/shop-pc.ts`: a PC that waits until
   approved, a wrong password, the fresh-login and POS-login checks, a move back to the cloud from a hybrid business
   (`hybrid: true`); tested in `mock/shop-pc.test.ts`).
