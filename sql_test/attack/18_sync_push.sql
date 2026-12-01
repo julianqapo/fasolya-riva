@@ -68,6 +68,9 @@ SELECT is((atk.val(atk.server(901, 'sync', 'bbbbbbbb-0000-4000-8000-000000000901
            ->> 'last_applied_queue_id')::bigint, 5::bigint, 'Q09 a retry of an older row is applied and never moves the position back');
 SELECT is((SELECT last_applied_queue_id FROM public.business_sync WHERE id_business = 902), NULL::bigint,
   'Q09 another business''s position is untouched');
+SELECT ok((SELECT last_synced_at > now() - interval '1 minute' FROM public.business_sync WHERE id_business = 901),
+  'Q09 the cloud records when it last received the shop PC''s rows (last_synced_at, 0164: the owner''s Shop PC card)');
+SELECT is((SELECT last_synced_at FROM public.business_sync WHERE id_business = 902), NULL::timestamptz, 'Q09 and only for that business');
 SELECT atk.refused(atk.server(901, 'sync', 'cccccccc-0000-4000-8000-000000000901'), 'SELECT public.get_sync_position()', 'SERVER_REPLACED',
   'Q09 a server that is not the active one cannot read the position');
 SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.get_sync_position()', 'NO_PERMISSION', 'Q09 a staff login cannot read the position');

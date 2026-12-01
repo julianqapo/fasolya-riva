@@ -53,7 +53,7 @@ SELECT is(atk.run(:'pc', $$SELECT public.download_rows('staff', NULL)$$), 'INVAL
 -- D08 the shop PC's own sync functions (0161) are not on the cloud: they take the business as an input
 SELECT is(to_regprocedure(f), NULL, 'D08 not on the cloud: ' || f)
   FROM unnest(ARRAY['public.next_sync_batch(bigint,integer)', 'public.finish_sync_rows(bigint,bigint[])', 'public.fail_sync_row(bigint,bigint,text)',
-                    'public.mark_server_replaced(bigint)']) f;
+                    'public.mark_server_replaced(bigint)', 'public.count_unsent_sync_rows(bigint)']) f;
 -- D07 it writes nothing
 SELECT atk.allowed(:'pc', $$SELECT public.download_rows('reservation', 0)$$, 'D07 a read');
 

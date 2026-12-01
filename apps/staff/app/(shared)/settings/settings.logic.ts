@@ -103,6 +103,14 @@ export function useSettings(t: T) {
     setPcError(null);
     try { setPc(await withTimeout(db.shopPc.status())); } catch (e) { setPc(null); setPcError(errorKey(errorCode(e))); }
   }, [db]);
+  // the card follows the shop PC by itself (no reload): every 3 seconds while it switches or copies, every 30 while the
+  // business works on it (its changes waiting, a warning when it falls silent); a failed refresh keeps what is shown
+  const pcEvery = !pc ? 0 : pc.switchRequestedTo === "hybrid" || pc.copy ? 3_000 : pc.syncType === "hybrid" && pc.hasServer ? 30_000 : 0;
+  useEffect(() => {
+    if (!pcEvery) return;
+    const h = setInterval(() => { void withTimeout(db.shopPc.status()).then(setPc, () => undefined); }, pcEvery);
+    return () => clearInterval(h);
+  }, [pcEvery, db]);
   const loadBiz = useCallback(async () => {
     setBizError(null);
     void loadPc();

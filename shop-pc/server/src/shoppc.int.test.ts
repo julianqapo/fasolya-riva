@@ -32,6 +32,7 @@ async function sourceRows(table: string, offset: number) {
 }
 let syncedTables: string[] = [];
 const sent: { queue_id: number; table_name: string }[][] = [];
+const reports: { p_unsent: number | null }[] = [];
 const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[] };
 const fakeCloud: Cloud = {
   businessId: () => 1,
@@ -48,6 +49,7 @@ const fakeCloud: Cloud = {
       }
       return { rows: await sourceRows(String(body.p_table), Number(body.p_offset)) } as T;
     }
+    if (name === "report_local_server") { reports.push(body as { p_unsent: number | null }); return { ok: true } as T; }
     if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position } as T;
     if (name === "apply_sync_batch") {
       const rows = body.p_rows as { queue_id: number; table_name: string }[];
@@ -119,12 +121,15 @@ test("the sync worker sends the PC's changes in order; a refused row waits, the 
   const queued = (await shop.query("SELECT id FROM public.sync_queue WHERE id_business = 1 ORDER BY id")).rows.map((r) => Number(r.id));
   assert.ok(queued.length >= 2, "a new bill queued its rows");
   let replaced = false;
-  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => { replaced = true; }, log: () => undefined, sleepMs: 200 });
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => { replaced = true; }, log: () => undefined, sleepMs: 200,
+    reportMs: 0 });
   const until = async (ok: () => Promise<boolean>) => { for (let i = 0; i < 100 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 50)); };
   const pending = async () => Number((await shop.query("SELECT count(*) AS n FROM public.sync_queue WHERE status <> 'completed'")).rows[0].n);
   await until(async () => (await pending()) === 0);
   assert.equal(await pending(), 0, "all sent");
   assert.deepEqual(sent.flat().map((r) => r.queue_id), queued, "in queue order, each once");
+  await until(async () => reports.at(-1)?.p_unsent === 0);
+  assert.equal(reports.at(-1)?.p_unsent, 0, "and it told the cloud nothing waits any more (the owner's Shop PC card)");
   // the cloud refuses the second row of the next bill: the first goes alone, the second waits for its retry
   sent.length = 0;
   const before = Number((await shop.query("SELECT max(id) AS m FROM public.sync_queue")).rows[0].m);

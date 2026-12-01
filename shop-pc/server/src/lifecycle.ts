@@ -44,6 +44,15 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     }
   }
 
+  /** LOCAL START RULE: how far the copy is, to the cloud too (report_local_server), so the owner's Shop PC card shows the
+   *  same percentage: every 2 seconds at most, and always the last one (a failure only waits for the next). */
+  let reportedAt = 0;
+  async function reportCopy(x: Progress, last = false) {
+    if (x.total === null || (!last && Date.now() - reportedAt < 2_000)) return;
+    reportedAt = Date.now();
+    await opts.cloud.rpc("report_local_server", { p_copied: x.rows, p_to_copy: x.total, p_unsent: null }).catch(() => undefined);
+  }
+
   async function prepare() {
     const id = p.identity();
     const s = p.state();
@@ -53,7 +62,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       const switching = s.switch_requested_to === "hybrid";
       say(`copying ${id.slug} from the cloud`);
       const done = await downloadBusiness({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness: id.id_business, idLocalServer: s.id_local_server,
-        freeze: switching && s.sync_type === "cloud", onProgress: (x) => { progress = x; } });
+        freeze: switching && s.sync_type === "cloud", onProgress: (x) => { progress = x; void reportCopy(x); } });
+      if (progress) await reportCopy({ ...progress, rows: done.rows, total: progress.total === null ? null : done.rows }, true);
       // only now does the cloud stop waiting; refused when the owner went back to cloud meanwhile (SERVER_REPLACED)
       if (switching) await opts.cloud.rpc("switch_step", { p_step: "hybrid_started" });
       p.markReady();

@@ -36,10 +36,15 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
   return {
     async status() {
       const s = await call<{ sync_type: "cloud" | "hybrid"; switch_requested_to: "cloud" | "hybrid" | null; has_server: boolean; approved_at: string | null;
-        owner_pos_login: boolean; pending: { id: string; requested_by: string | null; requested_at: string } | null }>("get_local_server_status", {});
+        owner_pos_login: boolean; pending: { id: string; requested_by: string | null; requested_at: string } | null;
+        copy?: { rows: number; to_copy: number } | null; unsent?: number | null; last_synced_at?: string | null; pc_seen_at?: string | null;
+        sync_problem?: "OUT_OF_TOUCH" | "STUCK" | null }>("get_local_server_status", {});
       const out: ShopPcStatus = { syncType: s.sync_type, switchRequestedTo: s.switch_requested_to, hasServer: s.has_server,
         approvedAt: s.approved_at ? new Date(s.approved_at) : null, ownerPosLogin: s.owner_pos_login,
-        pending: s.pending ? { id: s.pending.id, requestedBy: s.pending.requested_by, requestedAt: new Date(s.pending.requested_at) } : null };
+        pending: s.pending ? { id: s.pending.id, requestedBy: s.pending.requested_by, requestedAt: new Date(s.pending.requested_at) } : null,
+        copy: s.copy ? { rows: Number(s.copy.rows), toCopy: Number(s.copy.to_copy) } : null, unsent: s.unsent ?? null,
+        lastSyncedAt: s.last_synced_at ? new Date(s.last_synced_at) : null, pcSeenAt: s.pc_seen_at ? new Date(s.pc_seen_at) : null,
+        syncProblem: s.sync_problem ?? null };
       return out;
     },
     async approve(id) { await call("approve_local_server", { p_id_local_server: id }); },

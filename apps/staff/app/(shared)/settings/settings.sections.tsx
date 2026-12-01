@@ -245,11 +245,13 @@ export function AddNote({ t, s }: Pick<P, "t" | "s">) {
 const cityName = (c: City, language: Language) => (language === "en" ? c.name.en : c.name[language] || c.name.en);
 
 /** A small white card: its icon and title, its lines, and its button at the reading end. */
-function Card({ icon, title, lines, children }: { icon: typeof MapPin; title: string; lines: [string, string][]; children: React.ReactNode }) {
+function Card({ icon, title, lines, extra, children }: { icon: typeof MapPin; title: string; lines: [string, string][]; extra?: React.ReactNode;
+  children: React.ReactNode }) {
   return (
     <section className={styles.card}>
       <h2 className={styles.cardTitle}><Icon icon={icon} size={14} />{title}</h2>
       {lines.map(([k, v]) => <span key={k} className={styles.cardLine}><span>{k}</span><span>{v}</span></span>)}
+      {extra}
       <span className={styles.cardActs}>{children}</span>
     </section>
   );
@@ -301,9 +303,22 @@ function ShopPcCard({ t, language, s, touch }: P) {
     [t("shoppc.mode"), mode]];
   if (pc.pending) lines.splice(1, 0, [t("shoppc.waiting"), pc.pending.requestedBy
     ? t("shoppc.asked", { name: pc.pending.requestedBy, date: when(pc.pending.requestedAt, language) }) : t("shoppc.asked_owner", { date: when(pc.pending.requestedAt, language) })]);
+  // what the shop PC reports (report_local_server): its first copy as it goes, then its changes waiting and the last arrival
+  if (pc.copy) {
+    const share = pc.copy.toCopy ? Math.floor((pc.copy.rows / pc.copy.toCopy) * 100) : 0;
+    lines.push([t("shoppc.copying"), t("shoppc.copy_of", { percent: formatNumber(share, language), done: formatNumber(pc.copy.rows, language),
+      total: formatNumber(pc.copy.toCopy, language) })]);
+  } else if (pc.syncType === "hybrid" && pc.hasServer && pc.switchRequestedTo === null) {
+    lines.push([t("shoppc.unsent"), pc.unsent === null ? t("shoppc.not_yet") : formatNumber(pc.unsent, language)],
+      [t("shoppc.last_received"), pc.lastSyncedAt ? when(pc.lastSyncedAt, language) : t("shoppc.not_yet")]);
+  }
+  const problem = pc.syncProblem === "OUT_OF_TOUCH"
+    ? (pc.pcSeenAt ? t("shoppc.problem.OUT_OF_TOUCH", { time: when(pc.pcSeenAt, language) }) : t("shoppc.problem.NEVER"))
+    : pc.syncProblem === "STUCK" ? t("shoppc.problem.STUCK", { n: formatNumber(pc.unsent ?? 0, language) }) : "";
   const canSwitch = pc.hasServer && !pc.pending && pc.syncType === "cloud" && pc.switchRequestedTo === null;
   return (
-    <Card icon={Server} title={t("shoppc.title")} lines={lines}>
+    <Card icon={Server} title={t("shoppc.title")} lines={lines}
+      extra={<Reveal show={!!problem} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />{problem}</p></Reveal>}>
       {pc.pending && <Button touch={touch} viewOnlyOk loading={s.busy} data-help="pc-reject" onClick={() => void s.rejectPc()}>{t("shoppc.reject")}</Button>}
       {pc.pending && <Button variant="primary" touch={touch} viewOnlyOk data-help="pc-approve"
         onClick={(e) => s.openBiz("approve_pc", e.currentTarget.getBoundingClientRect())}>{t("shoppc.approve")}</Button>}

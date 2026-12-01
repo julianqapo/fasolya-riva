@@ -444,6 +444,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [get_sync_position](rpc/get_sync_position.sql) — (cloud) the active local server reads the highest queue row the cloud has applied (SYNC POSITION RULE)
 - [requeue_after_cloud_restore](rpc/requeue_after_cloud_restore.sql) — (local) after a cloud restore, sends again the sent rows the cloud lost; refuses when they were already deleted here (SYNC POSITION RULE)
 - [next_sync_batch](rpc/next_sync_batch.sql) — (local) the sync worker's next rows, oldest first, never skipping a row that waits for its retry (SYNC BATCH RULE)
+- [count_unsent_sync_rows](rpc/count_unsent_sync_rows.sql) — (local) how many of the business's changes have not reached the cloud yet, for the sync worker's report
 - [finish_sync_rows](rpc/finish_sync_rows.sql) — (local) the rows the cloud saved are done
 - [fail_sync_row](rpc/fail_sync_row.sql) — (local) a refused row waits 10 s, 30 s, 1 min, 2 min, then every 5 minutes; the rest of its batch waits as it was (RETRY RULE)
 - [mark_server_replaced](rpc/mark_server_replaced.sql) — (local) the cloud said SERVER_REPLACED: this PC takes no more writes (ONE ACTIVE SERVER RULE)
@@ -452,8 +453,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner approves the PC waiting to become the business's one active local server (SERVER APPROVAL RULE)
 - [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC; it waits for the owner (SERVER APPROVAL RULE)
 - [check_local_server](rpc/check_local_server.sql) — (cloud) the signing function's check that a shop PC asking for its cloud logins is the business's active server (TOKEN SIGNING RULE b)
-- [get_local_server_status](rpc/get_local_server_status.sql) — (cloud) the owner's Shop PC card: the business's PC, the one waiting with who asked and when, the mode
+- [get_local_server_status](rpc/get_local_server_status.sql) — (cloud) the owner's Shop PC card: the business's PC, the one waiting with who asked and when, the mode, the copy's progress, the changes waiting and OUT_OF_TOUCH / STUCK
 - [download_rows](rpc/download_rows.sql) — (cloud) the active shop PC copies its business page by page while the cloud is frozen, the staff's password hashes too, and learns first how many rows will come (LOCAL START RULE)
+- [report_local_server](rpc/report_local_server.sql) — (cloud) the active shop PC reports its copy's progress and its changes waiting, for the owner's Shop PC card
 - [reject_local_server](rpc/reject_local_server.sql) — (cloud) the owner says no to the waiting PC; nothing else changes (SERVER APPROVAL RULE)
 - [request_mode_switch](rpc/request_mode_switch.sql) — (cloud) the owner asks to switch to hybrid or to cloud
 - [go_back_to_cloud](rpc/go_back_to_cloud.sql) — (cloud) the owner cancels a switch to hybrid in progress; the cloud id counters move past its ids first (0142)
@@ -733,4 +735,7 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0160_download_rows](migrations/0160_download_rows.sql) — cloud: download_rows, the shop PC's first copy of its business
 - [0161_sync_worker_functions](migrations/0161_sync_worker_functions.sql) — local: next_sync_batch, finish_sync_rows, fail_sync_row, mark_server_replaced for the sync worker
 - [0162_download_rows_total](migrations/0162_download_rows_total.sql) — cloud: download_rows' list also says how many rows the copy brings (total_rows), for the setup page's percentage
+- [0163_shop_pc_report_fields](migrations/0163_shop_pc_report_fields.sql) — both: business_sync keeps when the cloud last received the shop PC's changes and what the PC last reported (its copy's progress, its changes waiting)
+- [0164_shop_pc_report](migrations/0164_shop_pc_report.sql) — cloud: report_local_server; the owner's Shop PC status shows the copy's progress, the changes waiting and OUT_OF_TOUCH / STUCK; apply_sync_batch records last_synced_at
+- [0165_count_unsent_sync_rows](migrations/0165_count_unsent_sync_rows.sql) — local: count_unsent_sync_rows, the shop PC's changes not yet on the cloud, for its report
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

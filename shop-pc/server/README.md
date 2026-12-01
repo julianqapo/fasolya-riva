@@ -41,9 +41,12 @@ if an allow-listed function is missing.
    id counter past the copied rows, records itself as the server, tells the cloud, and only then takes logins
    (`download.ts`, `download_rows`, LOCAL START RULE). The old change history follows in the background. The copy runs as the
    database's owner, the installer's login, the only one that may turn the triggers off; a failure undoes all of it and is
-   tried again.
+   tried again. Its progress ("46% · 1,380 of 3,000 records") shows on the setup page and, through report_local_server every
+   2 seconds, on the owner's Shop PC card on the cloud.
 5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time, woken by
-   the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE); app orders as above.
+   the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE); app orders as above. About every 30 seconds it tells
+   the cloud how many changes still wait (count_unsent_sync_rows, report_local_server), so the owner's card shows them and
+   warns when the PC falls silent or its changes stop arriving.
 6. **Switched off** (SERVER_REPLACED from any cloud call): the PC marks itself replaced and takes no more writes (ONE ACTIVE
    SERVER RULE).
 

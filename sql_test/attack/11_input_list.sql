@@ -160,6 +160,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('set_staff_permission', 'p_id_staff:row p_id_access_list:row p_is_active:choice', NULL),
   ('switch_step', 'p_step:server', NULL),
   ('download_rows', 'p_table:server p_offset:server', NULL),   -- the shop PC copies its business, table by table (0160)
+  ('report_local_server', 'p_copied:server p_to_copy:server p_unsent:server', NULL),   -- the shop PC's progress and queue (0164)
   ('unblock_customer', 'p_id_customer_block:row', NULL),
   ('update_booking', 'p_id_booking:row p_id_place:row p_booked_for:choice p_people_count:count p_booker_name:text p_booker_phone:text p_departure_at:choice p_note:text', NULL),
   ('update_business_customer', 'p_id_business_customer:row p_name:text p_phone_number:text p_note:text p_is_active:choice p_is_deleted:choice', NULL),

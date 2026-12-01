@@ -1,6 +1,7 @@
 // shared/services/shop-pc.ts — what the staff app needs to make a computer at the business its server (CLAUDE.md
 // section 2, Installation and pairing; sql/RULES.md SERVER APPROVAL RULE, SWITCH FROM CLOUD TO HYBRID):
-//   - on the cloud, the owner's Shop PC card in Settings: which PC waits and who asked (get_local_server_status), approve or
+//   - on the cloud, the owner's Shop PC card in Settings: which PC waits and who asked, how far its copy is, whether its
+//     changes still arrive (get_local_server_status, from what the PC reports: report_local_server), approve or
 //     reject it (approve_local_server, reject_local_server), and switch the business to the shop PC (request_mode_switch);
 //   - on the shop PC itself, its setup page: where pairing stands, a staff member asking for it, asking again
 //     (the PC's own /setup/v1/ calls: shop-pc/server/src/lifecycle.ts).
@@ -15,6 +16,15 @@ export type ShopPcStatus = {
   approvedAt: Date | null;
   ownerPosLogin: boolean;
   pending: { id: string; requestedBy: string | null; requestedAt: Date } | null;
+  /** what the active shop PC last told the cloud (report_local_server): its first copy while under way, else null */
+  copy: { rows: number; toCopy: number } | null;
+  /** its changes still waiting to reach the cloud (null before it first said), when the cloud last received some, and
+   *  when the PC last reached the cloud */
+  unsent: number | null;
+  lastSyncedAt: Date | null;
+  pcSeenAt: Date | null;
+  /** worked out on the database's clock: the PC silent for 30 minutes, or its changes not arriving for 30 minutes */
+  syncProblem: "OUT_OF_TOUCH" | "STUCK" | null;
 };
 
 /** Where this PC stands: unpaired (nobody asked), waiting (for the owner), request_gone (the owner said no, or another PC

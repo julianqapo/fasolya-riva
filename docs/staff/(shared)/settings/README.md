@@ -46,6 +46,14 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     POS login is set. Example: Ali sets up the new mini-PC at 09:10; Riva, at home, sees "Ali asked 09:10", approves, then
     switches; ten minutes later the restaurant works on the PC even with the internet down. On the shop PC's own address the
     card says to do this on the cloud address (CLOUD_ONLY).
+    The card follows the shop PC by itself, with no reload (every 3 seconds while it switches or copies, every 30 while the
+    business works on it), from what the PC reports (report_local_server, 0164): during the copy "Copying: 46% · 1,380 of
+    3,000 records", the same numbers as the PC's own setup page; afterwards "Waiting to send" (its changes not yet on the
+    cloud) and "Last change received". A red line opens when something is wrong, decided on the database's clock:
+    OUT_OF_TOUCH (the PC has not reached the cloud for 30 minutes: "not backed up since 21:10, check its internet") or STUCK
+    (changes wait and none has arrived for 30 minutes: "check the shop PC's screen"). Why: before, the owner saw only
+    "Switching…" and could not tell when it was done, nor that the shop's internet had been down since yesterday and the
+    cloud copy was a day old.
 - **Notes:** the saved order notes ("No onion") as chips, each with ✕ to remove it at once (remove_shortcut_order);
   **+ Note** opens its window (add_shortcut_order, 1–100 characters; a note already saved is kept once). Both need
   `manage_menu`. On the Bill, a dish's note window shows them as chips: a tap adds the note to the dish.

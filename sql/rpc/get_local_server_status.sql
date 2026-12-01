@@ -4,10 +4,22 @@
 -- PURPOSE:   The owner's Shop PC card in Settings (SERVER APPROVAL RULE): whether a shop PC is the business's server and
 --            since when, the PC waiting for the owner's answer (who asked and when, and its id, which approve_local_server
 --            takes so the owner approves exactly the PC shown), the mode, and whether the owner's POS login is set (needed
---            before switching to the shop PC, LOCAL LOGIN RULE).
+--            before switching to the shop PC, LOCAL LOGIN RULE). And what the shop PC last reported (report_local_server,
+--            0164): during its first copy, how far it is; afterwards, how many changes wait on it, when the cloud last
+--            received some (apply_sync_batch), when the PC last reached the cloud, and sync_problem when something is
+--            wrong, worked out on the database's clock so every device says the same:
+--              OUT_OF_TOUCH  the shop PC has not reached the cloud for 30 minutes (no internet, switched off): the cloud
+--                            copy is old and nothing since then is backed up;
+--              STUCK         it reaches the cloud, but changes wait and none has arrived for 30 minutes, counted from
+--                            the last arrival, the approval or the switch, whichever is latest (the cloud refuses a
+--                            row: RETRY RULE).
+--            Why 30 minutes: the PC reports about every 30 seconds, so a few minutes of silence is a passing blip, and
+--            half an hour is long enough that the owner should know.
 -- INPUTS:    none
 -- OUTPUT:    {"sync_type", "switch_requested_to", "has_server", "approved_at", "owner_pos_login",
---             "pending": null | {"id", "requested_by" (the staff member's username; null when the owner asked), "by_owner", "requested_at"}}
+--             "pending": null | {"id", "requested_by" (the staff member's username; null when the owner asked), "by_owner", "requested_at"},
+--             "copy": null | {"rows", "to_copy"} (only while the active PC's copy is under way),
+--             "unsent": null | n, "last_synced_at", "pc_seen_at" (the active PC's last report), "sync_problem": null | code}
 -- TABLES:    business, business_sync, staff (read)
 -- LOCKS:     the business lock (fn_staff_login), so it never reads in the middle of an approval
 -- CHECKS:    the owner only (NO_PERMISSION)
@@ -22,19 +34,38 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; s public.business_sync%ROWTYPE; v_type public.sync_type; w record;
+DECLARE l record; s public.business_sync%ROWTYPE; v_type public.sync_type; w record; v_seen timestamptz; v_unsent integer; v_problem text;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL, true);
   SELECT * INTO s FROM public.business_sync WHERE id_business = l.o_id_business;
   SELECT sync_type INTO v_type FROM public.business WHERE id = l.o_id_business;
   SELECT username, is_admin INTO w FROM public.staff WHERE id_business = l.o_id_business AND id = s.pending_requested_by;
+  -- only what the active PC reported since it was approved counts (an older PC's numbers mean nothing now); a PC with no
+  -- approval time (made active before 0047 kept it) counts from the beginning
+  IF s.id_local_server IS NOT NULL THEN
+    v_seen := NULLIF(GREATEST(COALESCE(s.copy_reported_at, '-infinity'), COALESCE(s.unsent_reported_at, '-infinity')), '-infinity');
+    IF v_seen < COALESCE(s.server_approved_at, '-infinity') THEN v_seen := NULL; END IF;
+    v_unsent := CASE WHEN s.unsent_reported_at >= COALESCE(s.server_approved_at, '-infinity') THEN s.unsent_count END;
+    IF v_type = 'hybrid' AND s.switch_requested_to IS NULL THEN
+      v_problem := CASE
+        WHEN COALESCE(v_seen, s.server_approved_at, '-infinity') < pg_catalog.now() - interval '30 minutes' THEN 'OUT_OF_TOUCH'
+        WHEN v_unsent > 0 AND GREATEST(COALESCE(s.last_synced_at, '-infinity'), COALESCE(s.server_approved_at, '-infinity'),
+                          COALESCE(s.switch_requested_at, '-infinity')) < pg_catalog.now() - interval '30 minutes' THEN 'STUCK'
+      END;
+    END IF;
+  END IF;
   RETURN pg_catalog.jsonb_build_object('sync_type', v_type, 'switch_requested_to', s.switch_requested_to,
     'has_server', s.id_local_server IS NOT NULL,
     'approved_at', CASE WHEN s.id_local_server IS NOT NULL THEN s.server_approved_at END,
     'owner_pos_login', EXISTS (SELECT 1 FROM public.staff WHERE id_business = l.o_id_business AND is_admin AND username IS NOT NULL),
     'pending', CASE WHEN s.pending_local_server IS NOT NULL THEN pg_catalog.jsonb_build_object('id', s.pending_local_server,
       'requested_by', CASE WHEN w.is_admin THEN NULL ELSE w.username END, 'by_owner', COALESCE(w.is_admin, false),
-      'requested_at', s.pending_requested_at) END);
+      'requested_at', s.pending_requested_at) END,
+    -- the copy under way: reported by this PC, not finished, and no later "waiting" report (which only comes once it is done)
+    'copy', CASE WHEN s.id_local_server IS NOT NULL AND s.copy_reported_at >= COALESCE(s.server_approved_at, '-infinity') AND s.copy_rows < s.copy_total
+                  AND (s.unsent_reported_at IS NULL OR s.unsent_reported_at < s.copy_reported_at)
+             THEN pg_catalog.jsonb_build_object('rows', s.copy_rows, 'to_copy', s.copy_total) END,
+    'unsent', v_unsent, 'last_synced_at', s.last_synced_at, 'pc_seen_at', v_seen, 'sync_problem', v_problem);
 END
 $$;
 ALTER FUNCTION public.get_local_server_status() OWNER TO fasolya_api;

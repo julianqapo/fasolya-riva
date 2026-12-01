@@ -166,7 +166,12 @@ UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1;
 -- no login may call them: only the shop PC program's own role
 SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r,
                  unnest(ARRAY['public.next_sync_batch(bigint,integer)', 'public.finish_sync_rows(bigint,bigint[])',
-                              'public.fail_sync_row(bigint,bigint,text)', 'public.mark_server_replaced(bigint)']) f
+                              'public.fail_sync_row(bigint,bigint,text)', 'public.mark_server_replaced(bigint)',
+                              'public.count_unsent_sync_rows(bigint)']) f
                  WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'no login may run the sync worker''s functions');
+-- the changes waiting, for the owner's card (0165): this business's unfinished rows, never another's
+SELECT test.eq(public.count_unsent_sync_rows(1), (SELECT count(*)::integer FROM public.sync_queue WHERE id_business = 1 AND status <> 'completed'),
+  'count_unsent_sync_rows: every row of the business not yet completed');
+SELECT test.eq(public.count_unsent_sync_rows(-1), 0, 'and nothing of a business that is not here');
 DELETE FROM public.sync_queue WHERE id BETWEEN 9200001 AND 9200004;
 \endif

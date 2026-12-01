@@ -16,6 +16,12 @@
 -- -switch_requested_at
 -- -last_applied_queue_id
 -- -last_cleaned_queue_id
+-- -last_synced_at
+-- -copy_rows
+-- -copy_total
+-- -copy_reported_at
+-- -unsent_count
+-- -unsent_reported_at
 -- -pending_local_server
 -- -pending_requested_by
 -- -pending_requested_at
@@ -137,6 +143,20 @@
 --                                      has deleted. NULL while nothing was deleted. Not used on the cloud copy.)
 --     Why: completed rows are kept 30 days. If the cloud lost rows that were already deleted here, they cannot be sent
 --     again; requeue_after_cloud_restore refuses (SYNC_RESTORE_TOO_OLD) instead of sending later rows over a gap.
+--   -last_synced_at                   (timestamp, nullable. Cloud copy: when apply_sync_batch last saved rows the shop PC
+--                                      sent. NULL until the first. Not used on the local copy.)
+--   -copy_rows, -copy_total           (bigint, nullable. Cloud copy: how far the shop PC's first copy of the business is,
+--   -copy_reported_at                  rows written of rows to copy, and when it last said so (report_local_server,
+--                                      LOCAL START RULE). All three set together or all NULL. Not used on the local copy.)
+--   -unsent_count                     (integer, nullable. Cloud copy: how many of its changes the shop PC still had to
+--   -unsent_reported_at                send when it last said so, and when (report_local_server, from its sync worker
+--                                      about every 30 seconds while it reaches the cloud). Both set together or both NULL.
+--                                      Not used on the local copy.)
+--     Why these six (0163): the owner's Shop PC card on the cloud showed only "Switching…" and then "The shop PC", so
+--     the owner could not see how far the copy was, nor whether the shop's changes still reached the cloud. Example: the
+--     shop's internet has been down since yesterday; the card now says in red that the shop PC has not reached the
+--     cloud since 21:10, so the owner knows the cloud copy is old and nothing since then is backed up
+--     (get_local_server_status: sync_problem).
 --   -created_at                       (timestamp)
 --   -updated_at                       (timestamp)
 -- TRIGGERS:      trg_business_sync_server_guard  BEFORE UPDATE OF id_local_server → triggers/fn_business_sync_server_guard.sql
@@ -144,7 +164,8 @@
 -- FUNCTIONS:     fn_block_on_lockdown (reads), the pairing, sync worker, SYNC BARRIER and switch
 --                functions (write); request_local_server, reject_local_server (the waiting PC);
 --                apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
---                (write the queue ids); get_sync_position, requeue_after_cloud_restore (read them). No staff
+--                (write the queue ids; apply_sync_batch also last_synced_at); report_local_server (the copy and
+--                unsent fields); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them). No staff
 --                function writes it.
 -- RULES:
 --   CHECK switch_requested_to in ('cloud', 'hybrid') or NULL. Why: any other word would leave
@@ -154,6 +175,9 @@
 --   VALID: SAFE CONSTRAINT RULE; every older row has them NULL). FOREIGN KEY (id_business, pending_requested_by) →
 --   staff (0094, NOT VALID). Why: a half-saved request ("waiting, asked by nobody") or approving the PC that is already
 --   active would leave the owner's screen showing a request that cannot be answered.
+--   CHECK the copy fields all set or all NULL, rows copied between 0 and the rows to copy; the unsent fields both set
+--   or both NULL, the count 0 or more (0163, NOT VALID: SAFE CONSTRAINT RULE; every older row has them NULL). Why: a
+--   card reading "4,000 of 3,000 records" or "-2 waiting" would tell the owner nothing true.
 --   Not synced: each server's copy means something different (SYNC BARRIER).
 --   RLS on, no policy: no login reads it directly. Why: the lockdown and the server id are the
 --     sync's own state; the apps learn "server offline / switching" from the local server.
@@ -182,6 +206,12 @@ CREATE TABLE public.business_sync (
   switch_requested_at           timestamptz NULL,
   last_applied_queue_id         bigint      NULL,
   last_cleaned_queue_id         bigint      NULL,
+  last_synced_at                timestamptz NULL,
+  copy_rows                     bigint      NULL,
+  copy_total                    bigint      NULL,
+  copy_reported_at              timestamptz NULL,
+  unsent_count                  integer     NULL,
+  unsent_reported_at            timestamptz NULL,
   created_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT business_sync_pkey PRIMARY KEY (id_business),
@@ -203,5 +233,10 @@ CREATE TABLE public.business_sync (
     AND (pending_local_server IS NULL) = (pending_requested_at IS NULL)
     AND (pending_local_server IS NULL OR pending_local_server IS DISTINCT FROM id_local_server)),
   CONSTRAINT business_sync_pending_staff_fkey FOREIGN KEY (id_business, pending_requested_by)
-    REFERENCES public.staff (id_business, id)
+    REFERENCES public.staff (id_business, id),
+  -- the shop PC's reports (0163): whole, and never a count that cannot be
+  CONSTRAINT business_sync_report_check CHECK (
+    (copy_rows IS NULL) = (copy_total IS NULL) AND (copy_rows IS NULL) = (copy_reported_at IS NULL)
+    AND (copy_rows IS NULL OR (copy_rows >= 0 AND copy_rows <= copy_total))
+    AND (unsent_count IS NULL) = (unsent_reported_at IS NULL) AND (unsent_count IS NULL OR unsent_count >= 0))
 );

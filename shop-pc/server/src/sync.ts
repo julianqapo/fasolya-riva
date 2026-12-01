@@ -10,6 +10,8 @@
 //   - A refused batch: the row the cloud names waits for its retry (10 s, 30 s, 1 min, 2 min, then every 5 minutes, forever),
 //     the rows before it go at once on their own, the rows after it wait behind it. No internet: the oldest row waits the same way.
 //   - SERVER_REPLACED: a newer PC was approved, or the business went back to cloud: this PC switches itself off for good.
+//   - About every 30 seconds it tells the cloud how many changes still wait here (report_local_server), so the owner's Shop PC
+//     card shows them, and warns when this PC stops reaching the cloud or its changes stop arriving.
 import pg from "pg";
 import type { Database } from "./db.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
@@ -17,13 +19,14 @@ import { CloudError, type Cloud } from "./cloud.ts";
 type QueueRow = { queue_id: number; table_name: string; op: string; payload: unknown };
 const BATCH = 200;
 const SLEEP_MS = 30_000;
+const REPORT_MS = 30_000;   // the card calls the PC out of touch after 30 minutes of silence, so every 30 seconds is plenty
 
 export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idBusiness: number; onReplaced: () => void;
-  log?: (message: string) => void; sleepMs?: number }) {
+  log?: (message: string) => void; sleepMs?: number; reportMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`sync: ${m}`));
   const asPc = <T>(sql: string, params: unknown[]) =>
     opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
-  let stopped = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null;
+  let stopped = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = 0;
   const sleep = (ms: number) => new Promise<void>((resolve) => {
     const t = setTimeout(() => { wakeUp = null; resolve(); }, ms);
     wakeUp = () => { clearTimeout(t); wakeUp = null; resolve(); };
@@ -59,6 +62,15 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     }
   }
 
+  /** The changes still waiting here, to the cloud, at most every 30 seconds. A failure (no internet) waits for the next
+   *  time; SERVER_REPLACED reaches the worker through its own next call. */
+  async function report() {
+    if (Date.now() - reportedAt < (opts.reportMs ?? REPORT_MS)) return;
+    reportedAt = Date.now();
+    const unsent = await asPc<number>("SELECT public.count_unsent_sync_rows($1) AS r", [opts.idBusiness]);
+    await opts.cloud.rpc("report_local_server", { p_copied: null, p_to_copy: null, p_unsent: unsent });
+  }
+
   const run = async () => {
     lockClient = new pg.Client({ connectionString: opts.dbUrl });
     await lockClient.connect();
@@ -72,6 +84,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       let busy = false;
       try {
         busy = await once();
+        await report().catch(() => undefined);
       } catch (e) {
         if (e instanceof CloudError && e.code === "SERVER_REPLACED") {
           await asPc("SELECT public.mark_server_replaced($1) AS r", [opts.idBusiness]).catch(() => undefined);

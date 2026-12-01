@@ -12,7 +12,7 @@
 --            so a restored cloud tells the local server which sent rows it lost.
 -- INPUTS:    [{queue_id, table_name, op ('upsert' | 'delete'), payload (the full row)}] in queue order
 -- OUTPUT:    {"applied": n, "dropped": [...], "last_applied_queue_id": the cloud's position after this batch}
--- TABLES:    every group-1 table (insert, update, delete), business_sync (read; last_applied_queue_id updated), business (read),
+-- TABLES:    every group-1 table (insert, update, delete), business_sync (read; last_applied_queue_id and last_synced_at updated), business (read),
 --            system_error_log (insert)
 -- LOCKS:     the business lock; the rows themselves by their upserts; the business_sync row by its update
 -- CHECKS:    a sync login (NO_PERMISSION); the active server (SERVER_REPLACED); hybrid
@@ -117,7 +117,8 @@ BEGIN
   -- SYNC POSITION RULE: saved with the rows, so a restore of the cloud moves it back together with them; never lowered here
   -- (a retry re-sends lower ids)
   SELECT pg_catalog.max((value ->> 'queue_id')::bigint) INTO v_top FROM pg_catalog.jsonb_array_elements(COALESCE(p_rows, '[]'));
-  UPDATE public.business_sync SET last_applied_queue_id = GREATEST(last_applied_queue_id, v_top), updated_at = pg_catalog.now()
+  UPDATE public.business_sync SET last_applied_queue_id = GREATEST(last_applied_queue_id, v_top), last_synced_at = pg_catalog.now(),
+         updated_at = pg_catalog.now()
    WHERE id_business = v_biz RETURNING last_applied_queue_id INTO v_top;
   IF pg_catalog.jsonb_array_length(v_dropped) > 0 THEN
     PERFORM public.log_system_error(v_biz, 'sync', 'SYNC_TABLE_REFUSED', 'sync push rows for tables that never sync were dropped',

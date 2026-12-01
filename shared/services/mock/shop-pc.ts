@@ -6,7 +6,8 @@ import { DbError } from "../errors.ts";
 import type { SetupStatus, ShopPcDb, ShopPcStatus } from "../shop-pc.ts";
 
 export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026" }: { delayMs?: number; fresh?: boolean; password?: string } = {}): ShopPcDb {
-  const card: ShopPcStatus = { syncType: "cloud", switchRequestedTo: null, hasServer: false, approvedAt: null, ownerPosLogin: true, pending: null };
+  const card: ShopPcStatus = { syncType: "cloud", switchRequestedTo: null, hasServer: false, approvedAt: null, ownerPosLogin: true, pending: null,
+    copy: null, unsent: null, lastSyncedAt: null, pcSeenAt: null, syncProblem: null };
   let pc: SetupStatus = { stage: "unpaired", slug: null, askedBy: null, askedAt: null, progress: null, problem: null };
   const PC_ID = "cccccccc-0000-4000-8000-000000000001";
   const wait = <T,>(value: () => T) => new Promise<T>((resolve, reject) =>
@@ -29,6 +30,7 @@ export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026
       reauth();
       if (!card.ownerPosLogin || !card.hasServer || card.syncType === "hybrid") throw new DbError("INVALID_VALUE");
       card.switchRequestedTo = "hybrid";
+      card.copy = { rows: 0, toCopy: 3000 };
       pc = { ...pc, stage: "preparing", progress: { tablesDone: 0, tables: 38, rows: 0, total: 3000 } };
     }),
     setupStatus: () => wait(() => ({ ...pc })),
