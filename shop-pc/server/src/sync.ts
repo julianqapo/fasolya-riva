@@ -14,6 +14,9 @@
 //     card shows them, and warns when this PC stops reaching the cloud or its changes stop arriving. At the same time it
 //     checks the oldest change (check_stale_sync_queue, SYNC HEALTH RULE): waiting 30 minutes writes the developer's
 //     SYNC_STUCK_ROWS warning, 1 hour a critical one, once each; the log worker (logs.ts) sends them to the cloud.
+//   - The daily comparison (SYNC HEALTH RULE): once a day, after the business's midnight, when nothing waits to be sent, it
+//     compares each synced table's checksum here with the cloud's (get_sync_checksum); a table that differs writes the
+//     developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws the result away; it tries again in an hour.
 import pg from "pg";
 import type { Database } from "./db.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
@@ -22,13 +25,15 @@ type QueueRow = { queue_id: number; table_name: string; op: string; payload: unk
 const BATCH = 200;
 const SLEEP_MS = 30_000;
 const REPORT_MS = 30_000;   // the card calls the PC out of touch after 30 minutes of silence, so every 30 seconds is plenty
+const COMPARE_MS = 3_600_000;   // the daily comparison is tried at most once an hour (SYNC HEALTH RULE)
+type Comparison = { due: boolean; quiet?: boolean; queue_id?: number; tables?: Record<string, string[]> };
 
 export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idBusiness: number; onReplaced: () => void;
-  log?: (message: string) => void; sleepMs?: number; reportMs?: number }) {
+  log?: (message: string) => void; sleepMs?: number; reportMs?: number; compareMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`sync: ${m}`));
   const asPc = <T>(sql: string, params: unknown[]) =>
     opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
-  let stopped = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = 0;
+  let stopped = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = 0, comparedAt = 0;
   const sleep = (ms: number) => new Promise<void>((resolve) => {
     const t = setTimeout(() => { wakeUp = null; resolve(); }, ms);
     wakeUp = () => { clearTimeout(t); wakeUp = null; resolve(); };
@@ -74,6 +79,21 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     await opts.cloud.rpc("report_local_server", { p_copied: null, p_to_copy: null, p_unsent: unsent });
   }
 
+  /** The daily comparison, tried at most once an hour: not due (done today, switched off), something waiting, or a
+   *  change saved meanwhile ('busy') all simply wait for the next hour. A failure (no internet) too. */
+  async function compare() {
+    if (Date.now() - comparedAt < (opts.compareMs ?? COMPARE_MS)) return;
+    comparedAt = Date.now();
+    const plan = await asPc<Comparison>("SELECT public.start_sync_comparison($1) AS r", [opts.idBusiness]);
+    if (!plan.due || !plan.quiet) return;
+    const cloud: Record<string, string> = {};
+    for (const [table, columns] of Object.entries(plan.tables ?? {}))
+      cloud[table] = (await opts.cloud.rpc<{ checksum: string }>("get_sync_checksum", { p_table: table, p_columns: columns })).checksum;
+    const out = await asPc<{ status: string; mismatches?: string[] }>("SELECT public.finish_sync_comparison($1, $2, $3::jsonb) AS r",
+      [opts.idBusiness, plan.queue_id, JSON.stringify(cloud)]);
+    if (out.status === "compared") say(out.mismatches?.length ? `differs from the cloud: ${out.mismatches.join(", ")}` : "the cloud copy matches");
+  }
+
   const run = async () => {
     lockClient = new pg.Client({ connectionString: opts.dbUrl });
     await lockClient.connect();
@@ -88,6 +108,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
       try {
         busy = await once();
         await report().catch(() => undefined);
+        if (!busy) await compare().catch((e) => say(`daily comparison waits: ${(e as Error).message}`));
       } catch (e) {
         if (e instanceof CloudError && e.code === "SERVER_REPLACED") {
           await asPc("SELECT public.mark_server_replaced($1) AS r", [opts.idBusiness]).catch(() => undefined);

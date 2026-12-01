@@ -88,7 +88,8 @@
 --                rpc/push_system_errors.sql (cloud: the active local server pushes its rows),
 --                rpc/next_system_errors.sql and rpc/mark_system_errors_synced.sql (local: the log worker reads the
 --                rows to push and marks them sent, 0166), rpc/check_stale_sync_queue.sql (local: reads it so each
---                SYNC_STUCK_ROWS row is written once)
+--                SYNC_STUCK_ROWS row is written once), rpc/finish_sync_comparison.sql (local: SYNC_CHECKSUM_MISMATCH, through
+--                log_system_error)
 -- RULES:
 --   PRIMARY KEY (origin, id_business, id). Why: every local server numbers from 1, so without
 --     origin and the business two servers' rows would look like the same row on the cloud.

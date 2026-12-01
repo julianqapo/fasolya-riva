@@ -98,6 +98,23 @@ SELECT test.eq((public.approve_online_order(2, :adam_owner_local, '[{"id_pending
   'the price the customer saw is still the price: approved');
 \endif
 
+-- THE CHECKSUM TRIMS NUMBERS (0170), both servers: the same number written 24.000 on one server and 24 on the other (a JSON
+-- value that crossed through a program) gives the same checksum; a different number does not
+SELECT test.eq(public.fn_jsonb_trim_scale('{"a": [1.50, {"b": 24.000, "c": "24.000"}], "d": 7, "e": null}')::text,
+  '{"a": [1.5, {"b": 24, "c": "24.000"}], "d": 7, "e": null}', 'numbers lose their trailing zeros, inside objects and arrays; text stays');
+SELECT test.eq(public.fn_jsonb_trim_scale(NULL), NULL::jsonb, 'nothing stays nothing');
+-- a scratch table shaped like a synced one (a JSON column, like log.details), dropped at once
+CREATE TABLE public.trim_test (id integer PRIMARY KEY, id_business bigint NOT NULL, details jsonb);
+INSERT INTO public.trim_test VALUES (1, 1, '{"quantity": {"old_value": 24.000}}'), (2, 2, '{"quantity": {"old_value": 24}}'),
+                                    (3, 3, '{"quantity": {"old_value": 24.5}}');
+SELECT test.eq(public.fn_sync_checksum('trim_test', 1, ARRAY['details']), public.fn_sync_checksum('trim_test', 2, ARRAY['details']),
+  'the same number with or without trailing zeros: the same checksum (no false alarm)');
+SELECT test.eq(public.fn_sync_checksum('trim_test', 1, ARRAY['details']) = public.fn_sync_checksum('trim_test', 3, ARRAY['details']), false,
+  'a different number: a different checksum');
+DROP TABLE public.trim_test;
+SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.fn_jsonb_trim_scale(jsonb)', 'EXECUTE')
+  OR has_function_privilege('authenticated', 'public.fn_jsonb_trim_scale(jsonb)', 'EXECUTE'), false, 'the trimming is internal');
+
 -- LIVE UPDATES WAKE-UP (0156), local: the NOTIFY names the business, the table and the change, never the row, because
 -- any session may LISTEN to any channel (the payload itself is checked by shop-pc/server/src/server.int.test.ts)
 SELECT current_setting('app.origin') = 'local' AS is_local \gset
@@ -219,4 +236,75 @@ SELECT test.eq(public.mark_system_errors_synced(1, ARRAY(SELECT (x ->> 'id')::bi
 SELECT test.eq(public.next_system_errors(1, 200), '[]'::jsonb, 'and are not sent again');
 SELECT test.eq(public.mark_system_errors_synced(2, ARRAY(SELECT id FROM public.system_error_log WHERE id_business = 1)), 0,
   'another business''s ids mark nothing');
+
+-- THE DAILY COMPARISON (0169, SYNC HEALTH RULE): once a day, only when nothing is in flight; each table that differs from
+-- the cloud writes one SYNC_CHECKSUM_MISMATCH row; a change saved meanwhile throws the result away
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
+UPDATE public.business_sync SET last_compared_day = NULL, is_log_download_done = false WHERE id_business IN (1, 2);
+CREATE TEMP TABLE cmp AS SELECT public.start_sync_comparison(1) AS v;
+-- the cloud's answer, as get_sync_checksum would give it for the same data
+CREATE FUNCTION pg_temp.cloud(p jsonb) RETURNS jsonb LANGUAGE sql AS $$
+  SELECT jsonb_object_agg(k, public.fn_sync_checksum(k, 1, ARRAY(SELECT jsonb_array_elements_text(c)))) FROM jsonb_each(p -> 'tables') e(k, c) $$;
+SELECT test.eq((SELECT v ->> 'due' || ' ' || (v ->> 'quiet') FROM cmp), 'true true', 'due the first time, and nothing waits');
+SELECT test.eq((SELECT (v ->> 'queue_id')::bigint FROM cmp), (SELECT COALESCE(max(id), 0) FROM public.sync_queue WHERE id_business = 1), 'the newest queue id noted');
+SELECT test.eq((SELECT v -> 'tables' ? 'place' AND v -> 'tables' ? 'product_img' AND NOT v -> 'tables' ? 'log' FROM cmp), true,
+  'every synced table, but not the Log while its old rows are still copied');
+SELECT test.eq((SELECT v -> 'tables' -> 'product_img' ? 'local_path' OR NOT v -> 'tables' -> 'product_img' ? 'id_product' FROM cmp), false,
+  'product_img without local_path, a path on this PC''s disk only');
+SELECT test.eq((SELECT count(*) FROM jsonb_object_keys((SELECT v -> 'tables' FROM cmp)) k
+                 WHERE NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_' || k || '_mirror_guard')), 0::bigint, 'only synced tables');
+-- the cloud's answer is missing a table: refused, nothing saved
+SELECT test.expect_error(format('SELECT public.finish_sync_comparison(1, %s, %L)', (SELECT v ->> 'queue_id' FROM cmp),
+  (SELECT pg_temp.cloud(v) - 'place' FROM cmp)), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.finish_sync_comparison(1, %s, %L)', (SELECT v ->> 'queue_id' FROM cmp),
+  (SELECT pg_temp.cloud(v) || '{"place": 5}' FROM cmp)), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.finish_sync_comparison(1, %s, NULL)', (SELECT v ->> 'queue_id' FROM cmp)), 'INVALID_VALUE');
+-- a change saved meanwhile (a new queue row, even one already sent): thrown away, nothing logged, still due
+INSERT INTO public.sync_queue (id, id_business, table_name, record_id, payload, status, completed_at)
+  VALUES (9400001, 1, 'place', 1, '{"id": 1}', 'completed', now());
+SELECT test.eq((SELECT public.finish_sync_comparison(1, (v ->> 'queue_id')::bigint, pg_temp.cloud(v) || '{"place": "0:x"}') FROM cmp),
+  '{"status": "busy"}'::jsonb, 'a change saved since the start: the result is thrown away');
+UPDATE cmp SET v = public.start_sync_comparison(1);
+INSERT INTO public.sync_queue (id, id_business, table_name, record_id, payload) VALUES (9400002, 1, 'place', 1, '{"id": 1}');
+SELECT test.eq((SELECT public.start_sync_comparison(1) ->> 'quiet'), 'false', 'a change waiting: not quiet');
+SELECT test.eq((SELECT public.finish_sync_comparison(1, 9400002, pg_temp.cloud(v) || '{"place": "0:x"}') FROM cmp),
+  '{"status": "busy"}'::jsonb, 'still waiting at the end: thrown away too');
+SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'), 0::bigint, 'no alert from a busy check');
+SELECT test.eq((SELECT last_compared_day FROM public.business_sync WHERE id_business = 1), NULL::date, 'and the day is not marked done');
+DELETE FROM public.sync_queue WHERE id = 9400002;
+-- the same on both sides: compared, nothing logged, done for today
+UPDATE cmp SET v = public.start_sync_comparison(1);
+SELECT test.eq((SELECT public.finish_sync_comparison(1, (v ->> 'queue_id')::bigint, pg_temp.cloud(v)) -> 'mismatches' FROM cmp), '[]'::jsonb,
+  'the same data: no difference');
+SELECT test.eq((SELECT last_compared_day FROM public.business_sync WHERE id_business = 1), public.fn_business_today(1), 'the day is marked done');
+SELECT test.eq(public.start_sync_comparison(1), '{"due": false}'::jsonb, 'not due again the same day');
+SELECT test.eq((SELECT last_compared_day FROM public.business_sync WHERE id_business = 2), NULL::date, 'another business''s day is its own');
+-- the cloud differs on one table: one critical row with the table and both values
+UPDATE public.business_sync SET last_compared_day = public.fn_business_today(1) - 1, is_log_download_done = true WHERE id_business = 1;
+UPDATE cmp SET v = public.start_sync_comparison(1);
+SELECT test.eq((SELECT v -> 'tables' ? 'log' FROM cmp), true, 'yesterday''s check: due again, the Log included once copied');
+SELECT test.eq((SELECT public.finish_sync_comparison(1, (v ->> 'queue_id')::bigint, pg_temp.cloud(v) || '{"place": "3:abc"}') -> 'mismatches' FROM cmp),
+  '["place"]'::jsonb, 'the table that differs');
+SELECT test.eq((SELECT jsonb_build_object('severity', severity, 'source', error_source, 'table', table_name, 'cloud', error_details ->> 'cloud',
+                  'local', error_details ->> 'local' = public.fn_sync_checksum('place', 1, ARRAY(SELECT jsonb_array_elements_text((SELECT v -> 'tables' -> 'place' FROM cmp)))))
+                  FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'),
+  jsonb_build_object('severity', 'critical', 'source', 'sync', 'table', 'place', 'cloud', '3:abc', 'local', true),
+  'one critical row: the table, the cloud''s value and this PC''s');
+SELECT test.eq((SELECT id_business FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'), 1::bigint, 'logged for its own business');
+-- switched off, or locked for the switch to cloud (the SYNC BARRIER compares then): never due
+UPDATE public.business_sync SET last_compared_day = NULL, is_replaced = true WHERE id_business = 1;
+SELECT test.eq(public.start_sync_comparison(1), '{"due": false}'::jsonb, 'a switched-off PC does not compare');
+UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = true WHERE id_business = 1;
+SELECT test.eq(public.start_sync_comparison(1), '{"due": false}'::jsonb, 'nor during the switch to cloud');
+UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1;
+SELECT test.eq(public.start_sync_comparison(-1), '{"due": false}'::jsonb, 'nothing for a business that is not here');
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r,
+                 unnest(ARRAY['public.start_sync_comparison(bigint)', 'public.finish_sync_comparison(bigint,bigint,jsonb)',
+                              'public.fn_sync_compare_columns(boolean)']) f
+                 WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'no login may run the daily comparison');
+SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.fn_sync_compare_columns(boolean)', 'EXECUTE'), false,
+  'the column list is internal');
+DELETE FROM public.sync_queue WHERE id = 9400001;
+DELETE FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH';
+UPDATE public.business_sync SET last_compared_day = NULL, is_log_download_done = true WHERE id_business IN (1, 2);
 \endif

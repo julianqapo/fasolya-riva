@@ -3,7 +3,8 @@
 // built from the migrations (fasolya_shop_test, dropped and built again each run) is the new PC. Runs only when
 // FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL are set (this computer's development databases only).
 // It checks the LOCAL START RULE (every row of Riva and nothing of Adam, the id counters past them, the waiters' logins
-// working without the cloud) and the sync worker (SYNC BATCH RULE, FAILING ROW, RETRY RULE, ONE ACTIVE SERVER RULE).
+// working without the cloud), the sync worker (SYNC BATCH RULE, FAILING ROW, RETRY RULE, ONE ACTIVE SERVER RULE), the log
+// worker and the daily comparison (SYNC HEALTH RULE).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -35,6 +36,7 @@ let syncedTables: string[] = [];
 const sent: { queue_id: number; table_name: string }[][] = [];
 const reports: { p_unsent: number | null }[] = [];
 const pushedErrors: { id: number; error_code: string }[] = [];
+const checksumAsked: string[] = [];
 const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[] };
 const fakeCloud: Cloud = {
   businessId: () => 1,
@@ -58,6 +60,10 @@ const fakeCloud: Cloud = {
     }
     if (name === "report_local_server") { reports.push(body as { p_unsent: number | null }); return { ok: true } as T; }
     if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position } as T;
+    if (name === "get_sync_checksum") {
+      checksumAsked.push(String(body.p_table));
+      return { checksum: (await source.query("SELECT public.fn_sync_checksum($1, 1, $2::text[]) AS c", [body.p_table, body.p_columns])).rows[0].c } as T;
+    }
     if (name === "apply_sync_batch") {
       const rows = body.p_rows as { queue_id: number; table_name: string }[];
       if (cloudState.failOn !== null && rows.some((r) => r.queue_id === cloudState.failOn)) {
@@ -172,4 +178,33 @@ test("the log worker sends this PC's error rows to the cloud, oldest first, and 
   await logs.stop();
   assert.equal(await unsent(), 0, "every row marked sent");
   assert.deepEqual(pushedErrors.slice(-2).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN"], "in the order they were written");
+});
+
+test("the daily comparison: once the queue is empty, each synced table against the cloud; a table that differs is logged once", { skip }, async () => {
+  cloudState.replaced = false; cloudState.failOn = null;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false, last_compared_day = NULL WHERE id_business = 1");
+  await shop.query("DELETE FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'");
+  const said: string[] = [];
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: (m) => said.push(m),
+    sleepMs: 100, reportMs: 0, compareMs: 0 });
+  const day = async () => (await shop.query("SELECT last_compared_day AS d FROM public.business_sync WHERE id_business = 1")).rows[0].d;
+  for (let i = 0; i < 200 && !(await day()); i++) await new Promise((r) => setTimeout(r, 50));
+  await sync.stop();
+  assert.ok(await day(), "compared, and the day marked done");
+  assert.equal((await shop.query("SELECT count(*) AS n FROM public.sync_queue WHERE status <> 'completed'")).rows[0].n, "0",
+    "only once nothing waited: the row refused before went first");
+  assert.ok(checksumAsked.includes("menu") && checksumAsked.includes("reservation") && !checksumAsked.includes("sync_queue"),
+    "the cloud was asked for each synced table, never for one that does not sync");
+  const bad = (await shop.query("SELECT table_name AS t, severity AS s FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'")).rows;
+  // the bills this PC opened above reached only the pretend cloud's memory, never its database: they differ; the menu does not
+  assert.ok(bad.some((r) => r.t === "reservation" && r.s === "critical"), "the bills differ: a critical row for the developer");
+  assert.ok(!bad.some((r) => r.t === "menu"), "the menu, untouched since the copy, matches");
+  assert.ok(said.some((m) => m.startsWith("differs from the cloud")), "and the PC says so in its own log");
+  // the same day again: nothing asked
+  checksumAsked.length = 0;
+  const again = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined,
+    sleepMs: 100, reportMs: 0, compareMs: 0 });
+  await new Promise((r) => setTimeout(r, 500));
+  await again.stop();
+  assert.deepEqual(checksumAsked, [], "not compared twice in one day, even after a restart");
 });

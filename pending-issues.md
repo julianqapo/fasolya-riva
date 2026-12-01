@@ -139,14 +139,3 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   (key "Supabase Integration", sender Fasolya `support@fasolya.com`, owner's choice). Checked: a code sent to a yahoo
   address was delivered.
 - **Still to do before launch:** the same Resend connection for the production project.
-
-## The shop PC's daily comparison with the cloud has no way in yet (settle with the daily check)
-
-- **What goes wrong:** found in the database audit (2026-11-27). The daily check (SYNC HEALTH RULE) needs the cloud's
-  checksum of each table, but no cloud function lets the shop PC's cloud login run `fn_sync_checksum` there. (The other way
-  in, the sync worker reading its own queue, was added with the worker, 0161.)
-- **Example:** Riva's shop PC sends its changes every day, but nothing ever compares the two copies, so a row the cloud lost
-  in a restore older than 30 days is never noticed.
-- **Proposed fix:** with the daily check in the shop PC program, one cloud function for the server's login
-  (fn_server_login, then fn_sync_checksum for its business), with its attack tests (Q12 guard).
-

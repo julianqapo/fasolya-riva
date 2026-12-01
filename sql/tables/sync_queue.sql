@@ -56,7 +56,8 @@
 --     Backoff: 10s, 30s, 1 min, 2 min, then every 5 min.
 -- TRIGGERS:      none (it is written by the enqueue trigger of the synced tables)
 -- FUNCTIONS:     triggers/fn_sync_enqueue.sql (writes), the sync worker (a server job, its own role:
---                next_sync_batch, finish_sync_rows, fail_sync_row, count_unsent_sync_rows, check_stale_sync_queue),
+--                next_sync_batch, finish_sync_rows, fail_sync_row, count_unsent_sync_rows, check_stale_sync_queue,
+--                start_sync_comparison and finish_sync_comparison: nothing in flight for the daily comparison),
 --                rpc/requeue_after_cloud_restore.sql, rpc/cleanup_sync_queue.sql
 -- RULES:
 --   No unique rule on (id_business, table_name, record_id): every change adds a new row

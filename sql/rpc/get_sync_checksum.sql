@@ -1,0 +1,46 @@
+-- get_sync_checksum(p_table text, p_columns text[]) RETURNS jsonb
+--
+-- RUNS ON:   cloud only
+-- PURPOSE:   SYNC HEALTH RULE, daily check: the cloud's checksum of one synced table of the business, over the columns the
+--            shop PC named (the columns both servers have: the PC sends its own list, so a column the cloud already has and
+--            the PC not yet, right after an update, is left out). The shop PC compares it with its own
+--            (finish_sync_comparison) and writes SYNC_CHECKSUM_MISMATCH to the developer's log when they differ.
+--            One table a call, so a big business never runs into the cloud's time limit for one call.
+-- INPUTS:    the table (one of the synced tables: those with the SYNC LOCK GUARD) and its columns
+-- OUTPUT:    {"checksum": "<row count>:<md5>"} (fn_sync_checksum)
+-- TABLES:    that table (read), business (read)
+-- LOCKS:     the business lock (fn_server_login): no push of this business lands in the middle of the count
+-- CHECKS:    the business's active local server (NO_PERMISSION, SERVER_REPLACED); the business is hybrid (SYNC_NOT_HYBRID:
+--            a cloud-mode business has no shop PC copy to compare); a synced table and at least one column, no empty
+--            name (INVALID_VALUE). The table name comes from the catalog list, never used before it is found there.
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/sync.ts), with its sync token, once a day per table
+-- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login, never from
+--            inputs (RPC ONLY RULE). Refuses every login that is not the business's active local server. Reads only.
+-- ERRORS:    NO_PERMISSION, SERVER_REPLACED, SYNC_NOT_HYBRID, INVALID_VALUE
+
+CREATE FUNCTION public.get_sync_checksum(p_table text, p_columns text[])
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE v_biz bigint := public.fn_server_login();
+BEGIN
+  IF (SELECT sync_type FROM public.business WHERE id = v_biz) <> 'hybrid' THEN
+    PERFORM public.fn_raise('SYNC_NOT_HYBRID', 'only a hybrid business has a shop PC copy to compare', 'business', v_biz);
+  END IF;
+  -- the synced tables are exactly those with the SYNC LOCK GUARD (as download_rows): no second list to keep
+  IF p_table IS NULL OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_class c
+        WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname = p_table
+          AND EXISTS (SELECT 1 FROM pg_catalog.pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'trg_' || c.relname || '_mirror_guard'))
+     OR COALESCE(pg_catalog.cardinality(p_columns), 0) = 0 OR pg_catalog.array_position(p_columns, NULL) IS NOT NULL
+     OR '' = ANY (p_columns) THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'a synced table and its columns', NULL, NULL);
+  END IF;
+  RETURN pg_catalog.jsonb_build_object('checksum', public.fn_sync_checksum(p_table, v_biz, p_columns));
+END
+$$;
+ALTER FUNCTION public.get_sync_checksum(text, text[]) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.get_sync_checksum(text, text[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_sync_checksum(text, text[]) TO authenticated;

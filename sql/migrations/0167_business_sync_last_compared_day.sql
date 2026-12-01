@@ -1,0 +1,11 @@
+-- 0167_business_sync_last_compared_day
+--
+-- RUNS ON: both
+-- WHAT:    business_sync gets last_compared_day: the business's own day of the shop PC's last daily comparison with the
+--          cloud (SYNC HEALTH RULE). The table exists on both servers and is one file, so the column is added on both;
+--          only the local copy uses it. No CHECK: any day, or none yet.
+-- WHY:     The comparison runs once a day after the business's midnight; kept in the database, a restart of the shop PC
+--          never compares twice in a day nor skips one. Example: Riva's PC restarts at 4 am for an update after it
+--          compared at 00:10; it does not compare again until the next night.
+-- MATCHES: sql/tables/business_sync.sql
+ALTER TABLE public.business_sync ADD COLUMN last_compared_day date NULL;

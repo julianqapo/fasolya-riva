@@ -446,6 +446,10 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [next_sync_batch](rpc/next_sync_batch.sql) — (local) the sync worker's next rows, oldest first, never skipping a row that waits for its retry (SYNC BATCH RULE)
 - [count_unsent_sync_rows](rpc/count_unsent_sync_rows.sql) — (local) how many of the business's changes have not reached the cloud yet, for the sync worker's report
 - [check_stale_sync_queue](rpc/check_stale_sync_queue.sql) — (local) the stale queue alert: the oldest change waiting 30 minutes writes SYNC_STUCK_ROWS once, 1 hour once more as critical
+- [get_sync_checksum](rpc/get_sync_checksum.sql) — (cloud) the daily comparison: the cloud's checksum of one synced table, for the business's active shop PC
+- [start_sync_comparison](rpc/start_sync_comparison.sql) — (local) the daily comparison: due today?, nothing in flight?, which tables and columns
+- [finish_sync_comparison](rpc/finish_sync_comparison.sql) — (local) the daily comparison: this PC's checksums against the cloud's; SYNC_CHECKSUM_MISMATCH per table that differs, the day marked done
+- [fn_sync_compare_columns](rpc/fn_sync_compare_columns.sql) — (local, internal) the tables and columns the daily comparison covers
 - [next_system_errors](rpc/next_system_errors.sql) — (local) the shop PC's error rows not yet on the cloud, oldest first, for the log worker
 - [mark_system_errors_synced](rpc/mark_system_errors_synced.sql) — (local) marks the error rows the cloud accepted as sent
 - [finish_sync_rows](rpc/finish_sync_rows.sql) — (local) the rows the cloud saved are done
@@ -453,6 +457,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [mark_server_replaced](rpc/mark_server_replaced.sql) — (local) the cloud said SERVER_REPLACED: this PC takes no more writes (ONE ACTIVE SERVER RULE)
 - [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows
 - [fn_sync_checksum](rpc/fn_sync_checksum.sql) — the same checksum text on both servers for a business's rows of a synced table
+- [fn_jsonb_trim_scale](rpc/fn_jsonb_trim_scale.sql) — (internal) a JSON value with every number written without trailing zeros, for the checksum
 - [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner approves the PC waiting to become the business's one active local server (SERVER APPROVAL RULE)
 - [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC; it waits for the owner (SERVER APPROVAL RULE)
 - [check_local_server](rpc/check_local_server.sql) — (cloud) the signing function's check that a shop PC asking for its cloud logins is the business's active server (TOKEN SIGNING RULE b)
@@ -742,4 +747,8 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0164_shop_pc_report](migrations/0164_shop_pc_report.sql) — cloud: report_local_server; the owner's Shop PC status shows the copy's progress, the changes waiting and OUT_OF_TOUCH / STUCK; apply_sync_batch records last_synced_at
 - [0165_count_unsent_sync_rows](migrations/0165_count_unsent_sync_rows.sql) — local: count_unsent_sync_rows, the shop PC's changes not yet on the cloud, for its report
 - [0166_stale_sync_alert_and_log_push](migrations/0166_stale_sync_alert_and_log_push.sql) — local: check_stale_sync_queue (the stale queue alert, SYNC_STUCK_ROWS), next_system_errors and mark_system_errors_synced (the shop PC's error log goes to the cloud)
+- [0167_business_sync_last_compared_day](migrations/0167_business_sync_last_compared_day.sql) — both: business_sync.last_compared_day (the day of the shop PC's last daily comparison)
+- [0168_get_sync_checksum](migrations/0168_get_sync_checksum.sql) — cloud: get_sync_checksum (the cloud's side of the daily comparison)
+- [0169_daily_sync_comparison](migrations/0169_daily_sync_comparison.sql) — local: fn_sync_compare_columns, start_sync_comparison, finish_sync_comparison (the shop PC's side of the daily comparison, SYNC_CHECKSUM_MISMATCH)
+- [0170_checksum_trims_numbers](migrations/0170_checksum_trims_numbers.sql) — both: fn_jsonb_trim_scale, fn_sync_checksum writes every number without trailing zeros (no false mismatch)
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)

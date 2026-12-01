@@ -22,6 +22,7 @@
 -- -copy_reported_at
 -- -unsent_count
 -- -unsent_reported_at
+-- -last_compared_day
 -- -pending_local_server
 -- -pending_requested_by
 -- -pending_requested_at
@@ -157,6 +158,11 @@
 --     shop's internet has been down since yesterday; the card now says in red that the shop PC has not reached the
 --     cloud since 21:10, so the owner knows the cloud copy is old and nothing since then is backed up
 --     (get_local_server_status: sync_problem).
+--   -last_compared_day                (date, nullable. Local copy: the business's own day (fn_business_today) of the last
+--                                      daily comparison with the cloud (SYNC HEALTH RULE, finish_sync_comparison). NULL until
+--                                      the first. Not used on the cloud copy.)
+--     Why (0167): the comparison runs once a day, after the business's midnight; kept in the database, a restart of the
+--     shop PC never compares twice in one day nor skips a day.
 --   -created_at                       (timestamp)
 --   -updated_at                       (timestamp)
 -- TRIGGERS:      trg_business_sync_server_guard  BEFORE UPDATE OF id_local_server → triggers/fn_business_sync_server_guard.sql
@@ -165,7 +171,8 @@
 --                functions (write); request_local_server, reject_local_server (the waiting PC);
 --                apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
 --                (write the queue ids; apply_sync_batch also last_synced_at); report_local_server (the copy and
---                unsent fields); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them). No staff
+--                unsent fields); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison
+--                (reads last_compared_day), finish_sync_comparison (writes it). No staff
 --                function writes it.
 -- RULES:
 --   CHECK switch_requested_to in ('cloud', 'hybrid') or NULL. Why: any other word would leave
@@ -212,6 +219,7 @@ CREATE TABLE public.business_sync (
   copy_reported_at              timestamptz NULL,
   unsent_count                  integer     NULL,
   unsent_reported_at            timestamptz NULL,
+  last_compared_day             date        NULL,
   created_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at                    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT business_sync_pkey PRIMARY KEY (id_business),

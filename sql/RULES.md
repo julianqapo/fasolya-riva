@@ -3861,10 +3861,20 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
           1. SET LOCAL timezone = 'UTC' (inside the function, so it never depends on the server's setting).
           2. Take this business's rows of p_table in primary key order.
           3. For each row, build to_jsonb(row) and keep only the keys in p_columns (the columns both servers have, minus product_img.local_path).
+             Every number in it is written without trailing zeros, inside JSON values too (24.000 → 24: fn_jsonb_trim_scale, 0170).
+             Why: a JSON value (log.details, a product's name) crosses between the servers through the programs, which write
+             24.000 as 24; the first real comparison on the development shop PC reported 6 equal Log rows as different.
           4. Join the rows as text and return md5 of the result, plus the row count.
         Why defined exactly: the two servers must turn the same data into the same text, or every day reports a mismatch although nothing differs. Without a fixed time zone the same moment is written differently on each side (TIME RULE); without a fixed row order the same rows give a different result; without the shared-column list a new cloud column makes every table differ. Any false mismatch would also make the switch to cloud (SYNC BARRIER step 4c) refuse forever.
       When it runs: only when nothing is in flight. (1) Note the newest sync_queue id and check that no row is 'pending' or 'in_progress'. (2) Compute the local and the cloud checksums. (3) Check again: still nothing pending and the newest queue id unchanged. If anything changed in between, throw the result away and try again in an hour; otherwise compare. The check runs after the business's local midnight (hourly job), or in the first hourly run after the server is back if it was off then (MISSED NIGHT RULE), so it normally succeeds on the first try.
       If it cannot run all day because the queue is never empty (e.g. internet down), that is not a mismatch; the stale queue alert above covers it.
+      Built (0167-0169): the shop PC's sync worker tries it at most once an hour, when it has just found nothing to send.
+      start_sync_comparison says whether it is due (business_sync.last_compared_day before the business's today, so a
+      restart never compares twice in a day nor skips one; never while the PC is switched off or locked for the switch to
+      cloud) and lists the tables and columns; the cloud answers one table a call (get_sync_checksum, the sync token, so a
+      big business never meets the cloud's time limit for one call); finish_sync_comparison computes this PC's checksums,
+      checks that nothing moved since the start, and writes one SYNC_CHECKSUM_MISMATCH row per table that differs, severity
+      'critical' (a difference means one copy lost or changed data), which the log worker sends to the cloud.
       Why: the cloud is normally a few seconds behind, and hours behind after an outage. Comparing then reports a mismatch every day although nothing is wrong; after a week nobody reads the alert, and a REAL mismatch, which this check exists for, is ignored too. Comparing only when both sides are still makes every alert a real one.
     - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's id keeps increasing and is never reused. The highest deleted id is kept in business_sync.last_cleaned_queue_id (SYNC POSITION RULE).
 
