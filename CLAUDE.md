@@ -1136,10 +1136,12 @@ One line each; the full rule with its why is below in this section (and section 
     shrinks it to a strip instead of scrolling. Example: Account's profile card was a thin strip on a 375×667 phone and
     gone on 360×600.
 23. **ONE WAY TO SAY "NOTHING", "LOADING" AND "FAILED" — strict (owner, 2026-12-01):** a page with nothing to show,
-    still loading, or unable to load shows the app's one shared part for each (customer app: `Empty`, `Loading`,
-    `PageFailure` in `apps/customer/app/ui.tsx`), returned straight into the page's body and centred in it, never inside
-    a list, which is only as tall as its rows. Example: Orders' empty state sat at the top while History's was centred,
-    and loading was a bare line in four different styles.
+    or unable to load, shows the app's one shared part for it (customer app: `Empty`, `PageFailure` in
+    `apps/customer/app/ui.tsx`), returned straight into the page's body and centred in it, never inside a list, which is
+    only as tall as its rows. While it loads, it shows placeholder shapes of what is coming, where it will appear, gently
+    pulsing (the shared `Skeleton`; customer app: `Loading`), never a blank page and never a bare "Loading…" line (owner,
+    2026-12-01: "placeholder shapes"). Example: Orders' empty state sat at the top while History's was centred, and
+    loading was a bare line in four different styles.
 24. **ONE SPACING SCALE — strict (owner, 2026-12-01):** two gaps only: one between the cards and rows of one group
     (12px), one between groups (24px; 16px on a phone): under the title, tools or band before the content, above every
     section title, between groups side by side. A page never invents its own number (customer app: `--space-item`,

@@ -1,3 +1,5 @@
 /* shared/ui/components/Skeleton.module.css — a loading placeholder: solid, gently pulsing in opacity only. */
-.skeleton { display: block; background: var(--bg-surface); animation: pulse 1.4s var(--ease-in-out) infinite; }
+/* the fill is the page's surface colour, unless the app sets --skeleton-fill: the customer app's page is itself the
+   surface colour, so its placeholders take the canvas grey (apps/customer/app/customer.css) and stay visible */
+.skeleton { display: block; background: var(--skeleton-fill, var(--bg-surface)); animation: pulse 1.4s var(--ease-in-out) infinite; }
 @keyframes pulse { 50% { opacity: 0.5; } }

@@ -17,7 +17,7 @@ import live from "../live.module.css";
 export type ViewProps = { t: T; rtl: boolean; lang: Language; s: OrdersState };
 export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolean }) {
   if (s.error && !s.items.length) return <PageFailure text={t(s.error)} onRetry={s.retry} t={t} />;
-  if (s.loading) return <Loading t={t} />;
+  if (s.loading) return <Loading t={t} shape="cards" count={3} />;
   // nothing at all: the empty state straight in the page's body, centred as on every page (inside the list it sat at the top)
   if (!s.items.length) return <Empty icon={ShoppingBag} title={t("none.title")} line={t("none.line")} />;
   // on its way first, as designed; a cancelled or refused order stays a day under its own heading, so its reason is seen

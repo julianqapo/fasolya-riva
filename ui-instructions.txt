@@ -293,7 +293,7 @@ Define all motion in one file (`motion.ts` plus CSS variables). Nothing may use 
 - **Toasts:** they slide in from the edge (top on large screens, bottom on phones), pause, and slide out. A progress line shows the time remaining.
 - **Theme switching:** colors change over 0.25s across the whole app (section 1, Theme switching). There is no white flash and no layout shift.
 - **Language switching:** text cross-fades over 200ms, and the layout mirrors smoothly between LTR and RTL without a full-screen flash.
-- **Skeletons and loading:** solid placeholders in `--bg-surface` with the same shape as the final content, gently pulsing in opacity (no gradient band, section 1), which cross-fade into the real content. Never show a blank screen.
+- **Skeletons and loading:** solid placeholders in `--bg-surface` with the same shape as the final content, gently pulsing in opacity (no gradient band, section 1), which cross-fade into the real content. Never show a blank screen, and never a bare "Loading…" line (owner, 2026-12-01). An app whose page is itself `--bg-surface` (the customer app) sets `--skeleton-fill` to `--bg-canvas`, so the shapes stay visible (shared `Skeleton`; CLAUDE.md section 6, STRICT SCREEN RULES 23).
 - **Help button (?):** on first visit to a page its background gently pulses in `--accent-primary-tint`, and stops once the user has opened it.
 
 **Performance and comfort rules:**

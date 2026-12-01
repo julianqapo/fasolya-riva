@@ -78,8 +78,8 @@ other gaps ran from 2 to 26px, so parts read as crowded and unplanned. A new pag
 
 **One app, one way to say "nothing here" (owner, 2026-12-01: "so the user knows it is the same app"):** every page shows
 its whole-body states with the same shared parts in `ui.tsx`, returned straight into the page's body and centred in it:
-`Empty` (nothing here, or a step in progress, with its button when there is one), `Loading` (one grey line in that same
-place, fading in after 300ms), and `PageFailure` (nothing could be read: what happened, and Try again). A failure over
+`Empty` (nothing here, or a step in progress, with its button when there is one), `Loading` (placeholder shapes of the
+rows or cards to come, gently pulsing, fading in after 300ms; owner, 2026-12-01: placeholder shapes), and `PageFailure` (nothing could be read: what happened, and Try again). A failure over
 rows already shown stays the short `Failure` line above them. Short grey lines under a section use one style (`ui.note`),
 and every section, the menu's included, has the same title (`ui.area`). Why: Orders' empty state sat inside its list,
 which is only as tall as its rows, so it showed at the top while History's was centred; loading was a bare line in four

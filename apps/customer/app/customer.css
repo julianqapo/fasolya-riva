@@ -19,3 +19,6 @@ html[data-theme="dark"] { --window-footer: var(--bg-surface); }
    focus look (the search field's lifted box) keeps it. Before, the app's own cards, tabs and chips showed the browser's
    thin 1px ring while the shared buttons showed this one. */
 :where(a, button, [role="radio"], [role="tab"], select, textarea, input):focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* loading placeholders (shared Skeleton): the page here is white, the same as the shared fill, so they take the canvas
+   grey to be seen (owner, 2026-12-01: placeholder shapes, not a "Loading…" line) */
+:root { --skeleton-fill: var(--bg-canvas); }

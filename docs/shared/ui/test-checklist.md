@@ -57,7 +57,8 @@ computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
       Two things it reports that are not faults: a hidden test browser pauses animations, so a part still mid slide-in
       (8px down) can show as overlapping or squashed; check it again with the browser shown before fixing anything.
 - [ ] Nothing squashed: every card in a part that scrolls has its full height on the shortest phone (STRICT SCREEN RULES 22).
-- [ ] Empty, loading and failed look and sit the same on every page: the shared part, centred in the body (rule 23).
+- [ ] Empty and failed look and sit the same on every page: the shared part, centred in the body; loading shows placeholder
+      shapes of the content to come, never a bare "Loading…" line (rule 23).
 - [ ] Gaps follow the one scale: 12px inside a group, 24px between groups (16px on a phone); no other number (rule 24).
 - [ ] Every window: its fields and parts 12px apart; a list of choices opens only when needed (rule 25).
 - [ ] Tab through the page with the keyboard: one 2px accent ring everywhere, never cut by a card (rule 26).

@@ -83,7 +83,11 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 .form { display: flex; flex-direction: column; gap: var(--space-item); }
 .flush { margin: 0; }   /* a paragraph in a .form takes the gap, not its own margins */
 .emptyAct { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.loading { font-size: 14px; color: var(--text-secondary); opacity: 0; animation: fadeIn var(--dur-base) var(--ease-out) 300ms forwards; }
+/* loading placeholders (ui.tsx Loading): the shape of the rows or cards to come, where they will appear */
+.skel { display: flex; flex-direction: column; gap: var(--space-item); opacity: 0; animation: fadeIn var(--dur-base) var(--ease-out) 300ms forwards; }
+.skelRow { display: flex; align-items: center; gap: 12px; padding: 6px 2px; }
+.skelCard { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; border: 1px solid var(--border-hairline); background: var(--bg-card); }
+.skelLines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 @keyframes fadeIn { to { opacity: 1; } }
 /* while the sign-in is read (gate.tsx): Fasolya's logo centred on the page colour, as an iPhone app's launch screen */
 .splash { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg-surface); }

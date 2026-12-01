@@ -6,6 +6,7 @@ import { Search, Star, X, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Icon } from "@fasolya/ui/components/Icon";
 import type { ComponentProps } from "react";
 import { Button as SharedButton } from "@fasolya/ui/components/Button";
+import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { initials } from "@fasolya/ui/components/MonogramBadge";
 import ui from "./ui.module.css";
@@ -62,11 +63,21 @@ export function Button({ touch, className, ...p }: ComponentProps<typeof SharedB
   return <SharedButton touch={finger && touch} className={[finger && !touch ? ui.tap : "", className ?? ""].join(" ").trim() || undefined} {...p} />;
 }
 
-/** While a page reads what it shows: one muted line in the same centred place as Empty, so loading, empty and failed
- *  all sit in one spot. It fades in after 300ms, so a quick read never flashes it (base.css's own reduced-motion rule
- *  shortens it). */
-export function Loading({ t }: { t: T }) {
-  return <div className={ui.empty} aria-busy><span className={ui.loading}>{t("loading")}</span></div>;
+/** While a page reads what it shows: placeholder shapes where its content will appear, gently pulsing (the shared
+ *  Skeleton; owner, 2026-12-01, ui-instructions.txt section 6: placeholder shapes, never a blank page or a bare
+ *  "Loading…" line). `rows` for a list of rows (places, visits, a menu), `cards` for a list of cards (orders). They fade
+ *  in after 300ms, so a quick read never flashes them; the words are still read out to a screen reader. */
+export function Loading({ t, shape = "rows", count = 4 }: { t: T; shape?: "rows" | "cards"; count?: number }) {
+  return (
+    <div className={ui.skel} aria-busy aria-label={t("loading")}>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className={shape === "cards" ? ui.skelCard : ui.skelRow}>
+          <Skeleton width={44} height={44} radius={12} />
+          <span className={ui.skelLines}><Skeleton width="58%" height={14} radius={6} /><Skeleton width="36%" height={11} radius={6} /></span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** A page that could not read anything: Empty's centred layout with what happened and Try again. A failure while the
