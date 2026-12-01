@@ -99,7 +99,7 @@ function Shell(p: ShellProps) {
     const BackIcon = p.rtl ? ChevronRight : ChevronLeft;
     const back = det ? { label: p.title, onBack: p.phoneDetail!.onBack } : p.back;
     return (
-      <div className={styles.pshell} data-layout="phone">
+      <div className={`${styles.pshell} ${det ? styles.pdet : ""}`} data-layout="phone">
         <header className={styles.ptop}>
           <div className={styles.nb}>
             {back ? <button type="button" className={styles.bk} onClick={back.onBack} data-help="back"><Icon icon={BackIcon} size={22} />{back.label}</button> : <span />}

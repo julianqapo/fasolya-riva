@@ -8,7 +8,10 @@ first, not a login page.
 As drawn in the studio (Fresh):
 - **Phone:** the place's name as the large title with its pin star, what it is under it, how you order (At my table,
   Takeaway, Delivery) and where it goes, the section chips, then the dishes; the floating bar shows the order, which opens
-  full screen with Place order.
+  full screen with how you order again above the total, and Place order (2026-12-01, as the studio draws it). Why: a
+  customer who reviews the order and wants Delivery instead switches there, instead of going Back, switching and opening
+  the order again. The open order takes the card colour edge to edge, so in dark mode it is one piece (its title sat on
+  black and its lines on grey).
 - **Tablet / desktop:** the place's band over the menu (logo, name, star, kind, how you order), the sections on the side,
   the dishes as cards, and the order as a card beside them. On an upright tablet, where the page beside the card is under
   620px, the sections become a row of pills over the dishes and how you order goes under the name. Why: the side list and
@@ -25,7 +28,7 @@ As drawn in the studio (Fresh):
 |---|---|
 | How you order | At my table, Takeaway, Delivery (Apple's segmented switch, as designed). At my table is always offered at a restaurant; it sends only once you sit here (scanned its QR code), and until then says "Scan the QR code on your table first" (Why: the design shows it on every restaurant, and an order to a table nobody sits at would reach no one). |
 | A section | Jumps to its dishes. |
-| A dish / − + | Adds one, or changes how many. |
+| A dish / − + | Adds one, or changes how many. − and + are 32px with a 48px touch under a finger (they were 26px with none: a thumb missed them). |
 | View order (phone) | Opens the order. |
 | Place order | Sends the order (`checkout` through the cloud API); it waits for the place to approve it (SHOWN PRICE RULE). |
 | Star | Pins or unpins the place. |

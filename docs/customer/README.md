@@ -29,7 +29,7 @@ opened a tool for staff.
   ask (Apple's own minimum is 44): a window's footer and a page's main action use the shared Button's large touch
   size, while a button inside a row or a card keeps its normal look in proportion to its row and takes its 48px touch
   invisibly (customer `ui.tsx`; STRICT SCREEN RULES 21, owner 2026-11-30: "Open" in a chat row was a 48px block), the phone's tabs as
-  tall as the tab bar, and scan, the bell, the `?`, Back, the chips, the switches, the pin star and the tablet's top bar
+  tall as the tab bar, and scan, the bell, the `?`, Back, the chips, the switches, the pin star, an order's − and + (2026-12-01) and the tablet's top bar
   keep their look but take a larger invisible touch area, spaced so no two areas cover each other. (2026-11-30: the Places
   search moved 3px from the chips, and a place's title starts 4px lower, so its pin star's touch clears scan's.) Why: a scan measured
   scan, the bell and the `?` at 32×30, Back at 22 tall and the switches at 27, too small for a finger.

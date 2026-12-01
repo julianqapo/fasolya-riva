@@ -21,6 +21,9 @@
 .body { display: flex; flex-direction: column; }
 .pshell .body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 12px; }
 .pshell .detailIn { padding: 0; background: var(--bg-card); display: flex; flex-direction: column; }
+/* the order (or another detail) open on the phone: the whole screen takes the card colour, so the sheet reads as one piece;
+   before, its title sat on black and its lines on grey in dark mode (light mode has white for both) */
+.pshell.pdet { background: var(--bg-card); }
 /* the floating tab bar: frosted, round, the chosen tab in orange */
 .tabs { flex: none; margin: 0 14px max(env(safe-area-inset-bottom), 14px); height: 62px; border-radius: 31px; padding: 0 6px;
   display: flex; justify-content: space-around; align-items: center;

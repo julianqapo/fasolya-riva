@@ -1,6 +1,6 @@
 // apps/customer/app/[slug]/[slug].view.phone.tsx — a place's page on a phone (Fresh): the place's name as the large
 // title with its pin star, what it is under it, how you order and where it goes, the section chips, then the menu; the
-// floating bar shows the order, which opens full screen with Place order. Props in, callbacks out.
+// floating bar shows the order, which opens full screen with how you order and Place order. Props in, callbacks out.
 import { CustomerShell } from "../customer-shell.tsx";
 import { Frame } from "../frame.tsx";
 import { SeatCard } from "../live-parts.tsx";
@@ -24,7 +24,7 @@ export function PlacePhone({ t, rtl, lang, s, seat }: ViewProps) {
         <KindSwitch t={t} o={o} /><span className={menu.where}>{whereLine({ t, lang, o })}</span>
         <div className={ui.hrow}><SectionChips t={t} lang={lang} o={o} /></div>
       </div> : undefined}
-      detail={ready ? <OrderCard t={t} lang={lang} o={o} onPlace={() => void s.placeOrder()} /> : undefined}
+      detail={ready ? <OrderCard t={t} lang={lang} o={o} withKind onPlace={() => void s.placeOrder()} /> : undefined}
       phoneDetail={s.orderOpen ? { title: t("your_order"), onBack: s.closeOrder } : null}
       phoneBar={ready ? <OrderBar t={t} lang={lang} o={o} onOpen={s.openOrder} /> : undefined}>
       {ready ? <>{seat && <SeatCard t={t} seat={seat} rtl={rtl} />}<MenuList t={t} lang={lang} o={o} /></> : status}

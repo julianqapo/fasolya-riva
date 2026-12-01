@@ -47,8 +47,14 @@
 .dish:active:not(:disabled) { transform: scale(0.97); }
 /* the order card (beside the menu on large screens, full screen on the phone) */
 .card { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.qbtn { width: 26px; height: 26px; border-radius: 8px; background: var(--bg-canvas); color: var(--accent-primary-text); display: grid; place-items: center;
-  font-size: 15px; font-weight: 700; cursor: pointer; flex: none; border: 0; padding: 0; }
+/* − and +: 32px, the size of the app's other round buttons (STRICT SCREEN RULES 21), and under a finger a 48px touch that
+   does not show; the count between them keeps the two touch areas apart (rule 19). They measured 26 with no touch area. */
+.qbtn { position: relative; width: 32px; height: 32px; border-radius: 9px; background: var(--bg-canvas); color: var(--accent-primary-text); display: grid; place-items: center;
+  font-size: 17px; font-weight: 700; cursor: pointer; flex: none; border: 0; padding: 0; }
+[data-layout="phone"] .qbtn::after, [data-layout="tablet"] .qbtn::after { content: ""; position: absolute; inset: -8px; }
+/* how you order, inside the phone's order sheet above the total */
+.sheetKind { padding: 12px 16px 0; border-top: 0.5px solid var(--border-hairline); flex: none; }
+.noTop.noTop { border-top: 0; }   /* the switch above already draws the line */
 .qn { min-width: 18px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* the phone's floating bar: how many, the total, View order */
 .pbar { flex: none; margin: 0 10px 8px; border-radius: 16px; background: var(--bg-card); display: flex; align-items: center; gap: 10px; padding: 10px 12px;

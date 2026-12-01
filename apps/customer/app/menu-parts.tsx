@@ -113,8 +113,10 @@ export function MenuList({ t, lang, o }: P) {
   );
 }
 
-/** The order: each dish with − and +, the total, where it goes and how it is paid, and Place order. */
-export function OrderCard({ t, lang, o, onPlace }: P & { onPlace: () => void }) {
+/** The order: each dish with − and +, the total, where it goes and how it is paid, and Place order. `withKind` (the phone's
+ *  order sheet) also shows how you order above the total, so the customer can switch to Delivery without going back; on
+ *  larger screens the switch already sits beside the menu, in view. */
+export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () => void; withKind?: boolean }) {
   const p = o.place!;
   return (
     <div className={styles.card}>
@@ -129,7 +131,8 @@ export function OrderCard({ t, lang, o, onPlace }: P & { onPlace: () => void }) 
           </div>
         )) : <Empty icon={ShoppingBag} title={t("order_empty")} line={t("tap_a_dish")} />}
       </div>
-      <div className={ui.tot}>
+      {withKind && o.kinds.length > 1 && <div className={styles.sheetKind}><KindSwitch t={t} o={o} /></div>}
+      <div className={`${ui.tot} ${withKind && o.kinds.length > 1 ? styles.noTop : ""}`}>
         <div className={ui.big}><span>{t("total")}</span><span className={ui.amt}>{money(o.total, p.currency, lang)}</span></div>
         <div>{whereLine({ t, lang, o })}. {t(`pay.${o.kind}`)}</div>
         {o.error && <p className={ui.err} role="alert">{t(o.error)}</p>}
