@@ -1,7 +1,7 @@
 {
   "name": "@fasolya/services",
   "private": true,
-  "description": "Every outside dependency of the apps as an interface, with its implementations and pretend versions (CLAUDE.md section 5).",
+  "description": "Every outside dependency of the apps as an interface, with its implementations (CLAUDE.md section 5).",
   "type": "module",
   "exports": {
     "./errors": "./errors.ts",
@@ -27,7 +27,6 @@
     "./text": "./text.ts",
     "./supabase/*": "./supabase/*.ts",
     "./services": "./services.tsx",
-    "./mock/*": "./mock/*.ts",
     "./customer": "./customer.ts",
     "./customer-services": "./customer-services.tsx",
     "./shop-pc": "./shop-pc.ts"

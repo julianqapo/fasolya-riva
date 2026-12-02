@@ -1,7 +1,7 @@
 # Services (`shared/services/`)
 
-What it is for: every outside dependency as an interface, so pages never know whether they talk to Supabase, the shop
-PC or pretend data (CLAUDE.md section 5).
+What it is for: every outside dependency as an interface, so pages never know whether they talk to Supabase or the shop
+PC (CLAUDE.md section 5).
 
 - `db.ts` — `Db`: one interface per area (`onlineOrders`, `menu`). An adapter fills it.
 - `services.tsx` — `ServicesProvider` and `useServices()`: each app's `services.container.ts` builds the services once;
@@ -28,8 +28,9 @@ PC or pretend data (CLAUDE.md section 5).
   login, the customer API's own code (`cloud/functions/customer-api/api.ts`) and the staff login's (`staff-login/login.ts`).
   Its one stand-in is the email code: a test cannot read a mailbox, so the code is kept for the test to type, and the
   login it gives passes through the database's own `custom_access_token_hook`. Run when `FASOLYA_DEV_CLOUD_URL` is set.
-- `mock/` — the pretend versions still left, being removed one area at a time (pending-issues.md: Remove the pretend
-  services). Settings, Staff, Logs, Printers, Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections, Reports, Online orders, the customer app, push, the shop PC card and the login have none any more.
+- No pretend versions (removed 2026-12-01): every service is tested on real rows as above. Why: moving Settings to real
+  rows found the pretend one wrong three times (a first POS login without a password, a rate on the base currency, the
+  owner's login ending when they set a new POS password).
 - The staff app's `services.container.ts` always uses Supabase, from the environment (`apps/staff/.env.local`, the
   development project only; `.env.example` lists the two values); without them it stops with a clear message. Nothing
   runs on pretend data (owner, 2026-11-27: "no more dummy data, use data from the database"; NO DUMMY DATA RULE).

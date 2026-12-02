@@ -127,8 +127,8 @@ and any business that sells products and manages inventory. The type is stored p
    Why: dummy data answers what its writer expected, not what the database answers, so a test passes while the real
    screen fails. Example: the pretend services fixed 1 USD at 1,310 IQD; after the owner sets a new rate, a test of a
    dollar payment still passes on 1,310 while the real bill shows another total.
-   (Replaced 2026-12-01: every service interface had a pretend version so unit tests ran with no database;
-   pending-issues.md, Remove the pretend services.)
+   (Replaced 2026-12-01: every service interface had a pretend version so unit tests ran with no database; every
+   service is now tested on real rows in `shared/services/supabase/<area>.int.test.ts`, and `shared/services/mock/` is gone.)
 
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
@@ -291,7 +291,7 @@ cloud/                       3. what runs on the internet
   email-templates/           the emails Supabase Auth sends (the 6-digit code), pasted into each project
 shared/                      4. code used by two or more of the above (or by two or more pages)
   ui/                        shared presentational components, layout, motion, the Theme type
-  services/                  service interfaces + implementations + mocks (section 5)
+  services/                  service interfaces + implementations (section 5)
 sql/                         5. database source of truth (section 4)
   tables/  rpc/  triggers/  migrations/
 sql_test/                    database tests: attacks that must fail, two businesses with the same ids
@@ -1087,7 +1087,7 @@ raises.
   dummy data, use data from the database"). A stand-in is allowed only for a device a test cannot reach (push service,
   printer, install event). Why: a screen or test on pretend data hides what the real database answers.
   (Replaced 2026-12-01: "every interface has a mock implementation so the unit tests run without a real backend";
-  `shared/services/mock/` is being removed, pending-issues.md.)
+  `shared/services/mock/` was removed the same day.)
 
 ## 6. UI: three layouts, smooth motion
 

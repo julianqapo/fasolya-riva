@@ -3,7 +3,7 @@
 What it is for: what the Inventory page needs from the database, as one interface (`InventoryDb`).
 
 - Reads: `list` (the Inventory table) asks list_stock for one page of 50, sorted, filtered, searched and counted by the
-  database (TABLE READ RULE); `pageOf` gives the same pages for the pretend service and its tests. `load` (the
+  database (TABLE READ RULE). `load` (the
   Dashboard's counts only) reads the products kept in stock with item_left and their menu section, and every batch that
   still holds some; from those `summary` works out each product's line (the bar, how many live batches, the soonest expiry, cost each and value
   in the base currency; `isLow` under a quarter: a display rule only). A product's batches (newest first, with their
@@ -13,6 +13,9 @@ What it is for: what the Inventory page needs from the database, as one interfac
   record_damage, record_write_off, record_consumption, record_return_to_supplier: the batch staff chose, how many, a
   note), `cancelMovement` (cancel_movement), `correct` (correct_batch: the right quantity and the paper's total),
   `removeBatch` (delete_unused_batch).
-- `supabase/inventory.ts` (tested with a fake client; each loss function and its inputs checked against `sql/rpc`),
-  `mock/inventory.ts` (INSUFFICIENT_STOCK, a return only from a bought batch, MOVEMENT_LINKED for a sale, BATCH_TOO_SMALL,
-  BATCH_HAS_MOVEMENTS, a request key counted once; tested).
+- `supabase/inventory.ts`, tested on real rows in `supabase/inventory.int.test.ts` on the development copy of the cloud
+  database (NO DUMMY DATA RULE): Riva's owner makes a batch in-house, records each kind of loss and cancels one, the waiter
+  sells some, and the owner corrects the batch; the database answers INSUFFICIENT_STOCK, a return only from a bought batch,
+  MOVEMENT_LINKED for a sale, BATCH_TOO_SMALL, BATCH_HAS_MOVEMENTS, and a request key counted once. Why the cloud copy: a
+  shop PC refuses every loss today (pending-issues.md: Stock losses cannot be recorded on a shop PC), shown by the file's
+  last test, marked todo. The bar's sums (`summary`, `isLow`) are in `inventory.test.ts`.

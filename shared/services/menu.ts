@@ -3,7 +3,7 @@
 // and the functions that change them (create_menu, update_menu, create_product, update_product, set_product_price,
 // set_product_prep_cost, and a product's photos: add_product_image, mark_product_image_uploaded, delete_product_image;
 // every one needs the manage_menu permission). The page knows only this interface;
-// services.container.ts picks the real one (Supabase) or the pretend one (mock).
+// services.container.ts gives it the Supabase one.
 import type { LocalText } from "./text.ts";
 
 /** What ONE unit of a product is (sql enum product_unit); every quantity of it is in this unit. */

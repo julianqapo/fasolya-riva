@@ -3,7 +3,7 @@
 // reservation_transaction), the kitchen's items still to cook, and the functions that change them (create_place,
 // update_place, open_bill, send_order, cancel_order_line, set_discount, remove_discount, record_payment,
 // cancel_transaction, close_bill, set_line_done). Money in each currency's smallest unit. The page knows only this
-// interface; services.container.ts picks the real one (Supabase) or the pretend one (mock).
+// interface; services.container.ts gives it the Supabase one.
 import type { LocalText } from "./text.ts";
 import type { OrderType } from "./online-orders.ts";
 

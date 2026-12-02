@@ -87,7 +87,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 ## Services (`shared/services/`)
 
 Add one line per service interface: `- [Name](shared/services/<service>.md) — what it does, which implementations exist`
-- [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
+- [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, tests on real rows
 - [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase version, tested on real rows
 - [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase version, tested on real rows
 - [Staff](shared/services/staff.md) — staff, permissions; Supabase version, tested on real rows
@@ -98,7 +98,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Corrections](shared/services/corrections.md) — closed bills and their corrections; Supabase version, tested on real rows
 - [Reports](shared/services/reports.md) — sales, totals, month-ends; Supabase version, tested on real rows
 - [Expenses](shared/services/expenses.md) — expenses, kinds, the drawer and cash moves; Supabase version, tested on real rows
-- [Inventory](shared/services/inventory.md) — stock, batches, losses, corrections; Supabase and pretend versions
+- [Inventory](shared/services/inventory.md) — stock, batches, losses, corrections; Supabase version, tested on real rows
 - [Suppliers](shared/services/suppliers.md) — suppliers, invoices, stock received, invoice money; Supabase version, tested on real rows
 - [Customers](shared/services/customers.md) — the business's customers and their debts per bill; Supabase version, tested on real rows
 - [Customer services](shared/services/customer.md) — the customer app's sign-in, account and places; reads direct, writes through the customer cloud API; tested on real rows

@@ -70,25 +70,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Example of what goes wrong if forgotten:** a record added at Namecheap is never seen, e.g. Resend's records there
   would never verify, and the code emails would still reach only the Resend account's own email.
 
-## Remove the pretend services (owner, 2026-12-01: NO DUMMY DATA RULE)
-
-- **Where it stands:** `shared/services/mock/` still holds a pretend version of the one service left (stock,
-  held until its shop PC fix: see below) with rows written in code, tested only against themselves. Done (2026-12-01): Settings, Staff, Logs, Printers,
-  Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections, Reports, Online orders, the customer app, push, the shop PC card and the login, each now tested on real rows in `shared/services/supabase/<area>.int.test.ts` (the cloud-only ones on `supabase/dev-cloud.int.ts`). Also dummy data, same fix: the `supabase/*.test.ts`
-  files that answer with a fake client and rows written in code, and `sql_test/60_nightly_jobs.sql`, which writes 55
-  month-ends straight into `monthly_business_summary_snapshot` with its triggers off instead of letting the nightly job
-  make them.
-- **Example of what goes wrong if left:** moving Settings found the pretend service wrong three times: it let a first
-  POS login without a password fail as WEAK_PASSWORD (the database says INVALID_VALUE), refused a rate on the base as
-  INVALID_VALUE (the database: NOT_FOUND), and never ended the owner's login when they set a new POS password (the
-  database does, STAFF TOKEN RULE).
-- **Fix, one service at a time:** write `shared/services/supabase/<area>.int.test.ts` with the shared
-  `supabase/dev-server.int.ts`: it makes its rows through the real functions as a real business would (menu, bill,
-  send, pay), checks the answers, and undoes what it added the way the owner would, so the next run starts the same.
-  Then delete that pretend service and its test, and its mentions in `docs/INDEX.md`, `docs/shared/services/*.md`, the
-  service files' comments and `shared/services/package.json`. Keep a stand-in only for a device (push service,
-  printer). Remove this entry with the last one.
-
 ## Deleting the base currency is refused with the wrong reason (found 2026-12-01)
 
 - **What goes wrong:** `delete_currency` checks "in use" before the base, and the base always has a rate once a second

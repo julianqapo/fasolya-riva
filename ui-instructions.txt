@@ -320,7 +320,9 @@ Goal: anyone can use the app with no training.
 - Pages and components are presentational. Data and actions come from custom hooks (for example `useOrders()`) that call `Db`.
 - Folders (DECIDED, see CLAUDE.md section 1): three separate apps, `apps/staff/`, `apps/customer/` and `apps/website/`. Each page's logic, views, styles, help and translations live inside that page's own folder in its app's `app/` folder, in separate files. Each app keeps its themes in its own `themes/` folder (CLAUDE.md section 6). Only shared components (layouts, the `Theme` type, motion) go in `shared/ui/`, used by every app. There is no `/features` folder. Views never import services, and logic files never contain JSX or styles.
 - Explain how to change the design (colors, layout, animation) without touching logic, and the reverse.
-- Provide a way to test UI in isolation with a mock `Db` and Storybook (or an equivalent).
+- Test the UI on real rows from the development database, made through the real functions (CLAUDE.md section 0, NO
+  DUMMY DATA RULE; replaced 2026-12-01: "with a mock `Db` and Storybook"). Why: a screen tried on pretend data hides what
+  the real database answers.
 
 ## 9. Accessibility and performance
 - Keyboard navigation and visible focus rings on all controls: one `2px` `--accent-primary` ring, shown for keyboard focus

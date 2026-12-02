@@ -14,7 +14,7 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
 });
 // the device's clock: its zone, or a Date's local day and hours
 const DEVICE = /resolvedOptions\(\)\.timeZone|\.(getFullYear|getMonth|getDate|getHours|getMinutes|setHours|setDate|setMonth)\(/;
-const ALLOWED = ["apps/staff/app/login/", "shared/services/zone.ts", "shared/services/mock/"];
+const ALLOWED = ["apps/staff/app/login/", "shared/services/zone.ts"];
 
 test("no staff screen or service counts a time on the device's clock", () => {
   const found = [...files(join(root, "apps/staff/app")), ...files(join(root, "shared/services"))]

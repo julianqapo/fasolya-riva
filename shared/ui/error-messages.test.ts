@@ -17,7 +17,7 @@ const words = (dir: string, lang: string): Record<string, string> => {
 const SHARED = Object.fromEntries(Object.keys(LANGUAGES).map((l) => [l, words("shared/ui", l)]));
 
 const serviceCodes = new Set<string>();
-for (const f of globSync("shared/services/**/*.ts").filter((f) => !f.endsWith(".test.ts") && !f.includes("/mock/")))
+for (const f of globSync("shared/services/**/*.ts").filter((f) => !f.endsWith(".test.ts")))
   for (const m of readFileSync(f, "utf8").matchAll(/new DbError\("([A-Z_]+)"/g)) serviceCodes.add(m[1]);
 for (const f of globSync("cloud/functions/**/*.ts").filter((f) => !f.endsWith(".test.ts")))
   for (const m of readFileSync(f, "utf8").matchAll(/code: "([A-Z_]+)"/g)) serviceCodes.add(m[1]);

@@ -1,6 +1,6 @@
 // shared/services/online-orders.ts — what the Online orders page needs from the database: the app orders waiting for
 // staff, and approving or rejecting one (sql/tables/reservation_order_pending.sql; sql/rpc/approve_online_order_cloud.sql).
-// The page knows only this interface; services.container.ts picks the real one (Supabase) or the pretend one (mock).
+// The page knows only this interface; services.container.ts gives it the Supabase one.
 
 /** How the bill reaches the customer (ORDER TYPE RULE): at the table, picked up, or delivered. */
 export type OrderType = "on_site" | "takeaway" | "delivery";

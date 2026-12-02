@@ -6,8 +6,8 @@ import { isShopPcAddress } from "./app/local-address.ts";
 
 // The Supabase project comes from the environment, set when the files are built (CLAUDE.md section 2, Keys per
 // environment): development and preview builds get the development project only (DEVELOPMENT DATABASE RULE).
-// The app always runs on a real database (owner, 2026-11-27: "no more dummy data, use data from the database"); the
-// pretend services in shared/services/mock/ are for the unit tests only.
+// The app and its tests always run on a real database (owner, 2026-11-27: "no more dummy data, use data from the
+// database"; NO DUMMY DATA RULE): there is no pretend service.
 // On a shop PC's own address (local-address.ts) the app talks to that PC: the shop PC answers the same paths as a Supabase
 // project (shop-pc/server/src/server.ts), so the same adapter is pointed at the PC's address; that is the
 // LocalServerAdapter of CLAUDE.md section 5. The push key too: the shop PC passes a tablet's sign-up on to the cloud for the
