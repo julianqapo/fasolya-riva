@@ -55,7 +55,8 @@ export async function obtainCertificate(name: string, opts: { dns: (body: Record
 
 export function startHttps(opts: { dataDir: string; slug: string; port: number; handler: (req: IncomingMessage, res: ServerResponse) => void;
   upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => void; dns: (body: Record<string, unknown>) => Promise<unknown>;
-  obtain?: (name: string) => Promise<Pem>; staging?: boolean; log?: (m: string) => void; now?: () => number; address?: () => string | null }) {
+  obtain?: (name: string) => Promise<Pem>; staging?: boolean; log?: (m: string) => void; now?: () => number; address?: () => string | null;
+  portRetryMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`https: ${m}`));
   const name = `${opts.slug}.local.fasolya.com`;
   const dir = join(opts.dataDir, "tls");
@@ -64,7 +65,8 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
   const read = (f: string) => { try { return readFileSync(file(f), "utf8"); } catch { return null; } };
   // written whole then renamed, owner-only: the key never sits half-written, and other users of the PC cannot read it
   const write = (f: string, text: string) => { writeFileSync(file(`${f}.new`), text, { mode: 0o600 }); renameSync(file(`${f}.new`), file(f)); };
-  let server: Server | null = null, stopped = false, lastAddress: string | null = null;
+  // server: set only once it really listens; busy: one attempt at a time (the hourly one and a port retry never overlap)
+  let server: Server | null = null, stopped = false, lastAddress: string | null = null, busy = false;
   const timers: NodeJS.Timeout[] = [];
 
   async function accountKey(): Promise<string> {
@@ -89,9 +91,18 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
     if (stopped) return;
     if (server) server.setSecureContext({ key: pem.key, cert: pem.cert });
     else {
-      server = createHttpsServer({ key: pem.key, cert: pem.cert }, opts.handler);
-      server.on("upgrade", opts.upgrade);
-      await new Promise<void>((resolve, reject) => { server!.once("error", reject); server!.listen(opts.port, () => resolve()); });
+      // kept only once it listens. Why: a server kept after a failed listen was never tried again. Example: at start
+      // another program held port 443 for ten minutes; the tablets found no shop PC all day, until someone restarted it
+      const s = createHttpsServer({ key: pem.key, cert: pem.cert }, opts.handler);
+      s.on("upgrade", opts.upgrade);
+      try { await new Promise<void>((resolve, reject) => { s.once("error", reject); s.listen(opts.port, () => resolve()); }); }
+      catch (e) {
+        s.close();
+        throw Object.assign(new Error(`port ${opts.port} is used by another program, or this PC may not use it (${(e as { code?: string }).code ?? (e as Error).message})`),
+          { port: true });
+      }
+      if (stopped) { s.close(); return; }
+      server = s;
       say(`serving https://${name}${opts.port === 443 ? "" : `:${opts.port}`}`);
     }
   }
@@ -105,16 +116,28 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
     say(`${name} → ${ip}`);
   }
 
-  const tryEnsure = () => void ensure().catch((e) => say(`certificate waits (tried again in an hour): ${(e as Error).message}`));
+  /** A port that cannot be opened is tried again every minute (another program usually lets it go soon); a certificate
+   *  that cannot be had yet, at the next hour. */
+  const tryEnsure = () => {
+    if (busy || stopped) return;
+    busy = true;
+    void ensure().catch((e) => {
+      if ((e as { port?: boolean }).port) {
+        say(`${(e as Error).message}; tried again in a minute`);
+        const t = setTimeout(tryEnsure, opts.portRetryMs ?? 60_000);
+        t.unref(); timers.push(t);
+      } else say(`certificate waits (tried again in an hour): ${(e as Error).message}`);
+    }).finally(() => { busy = false; });
+  };
   const tryPoint = () => void point().catch((e) => say(`address waits: ${(e as Error).message}`));
   tryPoint(); tryEnsure();
   timers.push(setInterval(tryPoint, 5 * 60_000), setInterval(tryEnsure, 60 * 60_000));
   for (const t of timers) t.unref();
   return {
     name,
-    /** Done once the first certificate is served (tests wait for it). */
+    /** Done once the first certificate is served and the port really listens (tests wait for it). */
     ready: () => server !== null,
-    async stop() { stopped = true; for (const t of timers) clearInterval(t); await new Promise<void>((r) => (server ? server.close(() => r()) : r())); },
+    async stop() { stopped = true; for (const t of timers) { clearInterval(t); clearTimeout(t); } await new Promise<void>((r) => (server ? server.close(() => r()) : r())); },
   };
 }
 export type Https = ReturnType<typeof startHttps>;

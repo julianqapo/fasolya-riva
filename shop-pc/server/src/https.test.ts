@@ -9,6 +9,7 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer as createTcp } from "node:net";
 import { daysLeft, lanAddress, startHttps, type Pem } from "./https.ts";
 
 function selfSigned(days: number): Pem {
@@ -56,6 +57,25 @@ test("renewed with fewer than 30 days left; kept with more", async () => {
   await until(() => again.ready());
   assert.equal(obtained, 1, "89 days left: kept, nothing asked");
   await again.stop();
+});
+
+test("a port another program holds at start: not ready, tried again, served once the port is free", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-https-"));
+  const port = 20443 + Math.floor(Math.random() * 1000);
+  const other = createTcp();
+  await new Promise<void>((r) => other.listen(port, r));
+  const said: string[] = [];
+  const h = startHttps({ dataDir: dir, slug: "riva", port, log: (m) => said.push(m), handler: (_q, r) => r.end("ok"), upgrade: () => undefined,
+    address: () => null, dns: async () => ({}), obtain: async () => selfSigned(90), portRetryMs: 100 });
+  await until(() => said.some((m) => m.includes("used by another program")));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(h.ready(), false, "not ready while the port is taken");
+  assert.ok(said.filter((m) => m.includes("used by another program")).length >= 2, "tried again, saying why");
+  await new Promise<void>((r) => other.close(() => r()));
+  await until(() => h.ready());
+  assert.equal(h.ready(), true, "the port is free: it listens by itself");
+  assert.equal(await get(port), "ok", "served over HTTPS");
+  await h.stop();
 });
 
 test("the address is a private one, or none", () => {

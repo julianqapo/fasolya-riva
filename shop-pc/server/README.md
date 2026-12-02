@@ -112,8 +112,9 @@ granted to staff logins.
    one-time record for it, only for its own name), keeps the key in `<data>/tls/` (owner-only), renews it 30 days before it
    ends, points its name to its private address on the shop's network (on start and when it changes, looked at every 5
    minutes), and serves the app and live updates over HTTPS on FASOLYA_HTTPS_PORT (443; 0 turns it off, as while
-   developing; FASOLYA_ACME=staging tries Let's Encrypt's test service). The plain http port stays for the setup page on
-   this PC.
+   developing; FASOLYA_ACME=staging tries Let's Encrypt's test service). A port another program holds (an old IIS, a VPN
+   tool) is tried again every minute until it is free, with the reason in the PC's log; before, one failed start left the
+   secure address off until a restart. The plain http port stays for the setup page on this PC.
 **Emergency mode** (emergency.ts; hybrid PCs at work only; CLAUDE.md section 2, Local address and HTTPS, step 5): the PC
    announces `<slug>-fasolya.local` on the Wi-Fi (multicast DNS; the next free `-2`, `-3` when taken) and asks the router
    for its own normal name every minute. While that name cannot be found (or points elsewhere), its plain door on
