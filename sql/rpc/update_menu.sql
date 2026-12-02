@@ -8,7 +8,7 @@
 -- TABLES:    menu (update), log
 -- LOCKS:     business lock and staff row; the section FOR UPDATE before its products are counted (a product put in it
 --            at the same second takes it FOR SHARE, trg_product_menu_guard, so one of the two waits)
--- CHECKS:    permission 'manage_menu'; section in this business (NOT_FOUND); a valid name (INVALID_VALUE), filled in at
+-- CHECKS:    permission 'manage_menu'; section in this business (NOT_FOUND); a name of exactly the four languages, each text of at most 120 characters (INVALID_VALUE, fn_name_valid, 0193), filled in at
 --            least one language (NAME_REQUIRED); removing it: no active product in it (SECTION_NOT_EMPTY). trg_menu_guard
 --            holds both in the table too.
 -- CALLED BY: menu page
@@ -26,8 +26,8 @@ DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('manage_menu');
 
-  IF p_name IS NULL OR NOT (p_name ?& ARRAY['en', 'ar', 'syr', 'ku']) THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'the name needs en, ar, syr and ku', NULL, NULL);
+  IF NOT public.fn_name_valid(p_name) THEN   -- the four languages, each text of at most 120 characters (0193)
+    PERFORM public.fn_raise('INVALID_VALUE', 'the name is en, ar, syr and ku, each at most 120 characters', NULL, NULL);
   END IF;
   SELECT pg_catalog.to_jsonb(m) INTO v_old FROM public.menu m WHERE m.id_business = l.o_id_business AND m.id = p_id_menu FOR UPDATE;
   IF v_old IS NULL THEN PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('menu %s not found', p_id_menu), 'menu', p_id_menu); END IF;

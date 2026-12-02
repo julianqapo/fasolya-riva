@@ -274,6 +274,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_booking_overlap_check](rpc/fn_booking_overlap_check.sql) — refuses a booking that overlaps another of the same place (BOOKING OVERLAP RULE)
 - [fn_bill_open_debt](rpc/fn_bill_open_debt.sql) — what a customer still owes on one bill
 - [fn_name_filled](rpc/fn_name_filled.sql) — whether a name in the four languages says something in at least one (NAME FILLED RULE)
+- [fn_name_valid](rpc/fn_name_valid.sql) — whether a section's or product's name is exactly en, ar, syr and ku, each a text of at most 120 characters (REQUEST VALIDATION RULE, 0193)
 - [fn_description_ok](rpc/fn_description_ok.sql) — the table rule behind product.description: empty, or {en, ar, syr, ku} texts of 1 to 120 characters
 - [fn_business_has_records](rpc/fn_business_has_records.sql) — true once a business holds anything beyond sign-up (unused since 0011, kept: additive only)
 - [log_system_error](rpc/log_system_error.sql) — writes one developer error-log row, numbered without gaps
@@ -798,3 +799,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0189_my_orders_keep_notes](migrations/0189_my_orders_keep_notes.sql) — cloud: list_my_orders keeps each accepted dish's note for the kitchen, so the customer still sees "no onions"
 - [0190_menu_photos_for_visitors](migrations/0190_menu_photos_for_visitors.sql) — cloud: a visitor who is not signed in sees the dish photos of a menu (fn_menu_photo, storage policy products_read_menu), nothing else in the bucket
 - [0191_debts_with_currency](migrations/0191_debts_with_currency.sql) — cloud: list_my_debts gives each debt's currency as code, symbol and decimal places, so the customer app shows "15,000 IQD" and "$12.50"
+- [0192_app_order_lists_checked](migrations/0192_app_order_lists_checked.sql) — cloud: approve_online_order_cloud refuses an unticked line that is not in the order; checkout_order checks each item's shape (REQUEST VALIDATION RULE)
+- [0193_lists_and_names_checked](migrations/0193_lists_and_names_checked.sql) — both: fn_name_valid for section and product names (four languages, 120 characters each); return_items checks each item's shape

@@ -48,7 +48,19 @@ BEGIN
   v_prev := public.fn_request_key_begin(p_id_business, p_request_key, 'checkout_order', pg_catalog.jsonb_build_object(
     'u', v_me, 'l', p_lines, 't', p_order_type, 'c', p_id_contact, 'a', p_id_customer_location));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
-  IF p_order_type IS NULL OR p_lines IS NULL OR pg_catalog.jsonb_typeof(p_lines) <> 'array' OR pg_catalog.jsonb_array_length(p_lines) = 0
+  -- REQUEST VALIDATION RULE (0192): each item an object with a whole-number product, a number quantity and a text note or
+  -- none, as send_order checks them; before 0192 a product id written as text failed with a raw error ("Something went
+  -- wrong") and a note sent as an object was saved as its JSON text. Alone first: the checks below need a list.
+  IF p_lines IS NULL OR pg_catalog.jsonb_typeof(p_lines) <> 'array' THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'choose at least one item, each more than 0', NULL, NULL);
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_lines) x
+              WHERE pg_catalog.jsonb_typeof(x) <> 'object' OR COALESCE(x ->> 'id_product', '') !~ '^[0-9]{1,18}$'
+                 OR pg_catalog.jsonb_typeof(x -> 'quantity') IS DISTINCT FROM 'number'
+                 OR COALESCE(pg_catalog.jsonb_typeof(x -> 'note'), 'null') NOT IN ('string', 'null')) THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'choose at least one item, each more than 0', NULL, NULL);
+  END IF;
+  IF p_order_type IS NULL OR pg_catalog.jsonb_array_length(p_lines) = 0
      OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_lines) x WHERE NOT COALESCE((x ->> 'quantity')::numeric > 0 AND (x ->> 'quantity')::numeric < 'Infinity', false)) THEN   -- NaN passes "<= 0"
     PERFORM public.fn_raise('INVALID_VALUE', 'choose at least one item, each more than 0', NULL, NULL);
   END IF;

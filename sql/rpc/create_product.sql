@@ -7,7 +7,7 @@
 -- TABLES:    menu (read), product (insert), log
 -- LOCKS:     business lock and staff row, request_key; the section FOR SHARE (a section removed at the same second waits,
 --            then refuses with SECTION_NOT_EMPTY)
--- CHECKS:    permission 'manage_menu'; an active menu section of this business (NOT_FOUND); a name in the four languages and a unit (INVALID_VALUE),
+-- CHECKS:    permission 'manage_menu'; an active menu section of this business (NOT_FOUND); a name of exactly the four languages, each text of at most 120 characters (INVALID_VALUE, fn_name_valid, 0193); a unit (INVALID_VALUE),
 --            the name filled in at least one (NAME_REQUIRED, 0123). trg_product_menu_guard holds both in the table too.
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -26,8 +26,8 @@ BEGIN
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'create_product', pg_catalog.jsonb_build_object('m', p_id_menu, 'n', p_name, 'u', p_unit, 'p', p_is_prepared));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
 
-  IF p_name IS NULL OR NOT (p_name ?& ARRAY['en', 'ar', 'syr', 'ku']) THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'the name needs en, ar, syr and ku', NULL, NULL);
+  IF NOT public.fn_name_valid(p_name) THEN   -- the four languages, each text of at most 120 characters (0193)
+    PERFORM public.fn_raise('INVALID_VALUE', 'the name is en, ar, syr and ku, each at most 120 characters', NULL, NULL);
   END IF;
   IF NOT public.fn_name_filled(p_name) THEN
     PERFORM public.fn_raise('NAME_REQUIRED', 'write the name in at least one language', NULL, NULL);

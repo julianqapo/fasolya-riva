@@ -360,6 +360,13 @@ WRITE-FLOW RULE:
       is in range.
     - What the screen showed, and what the request says about the row, count for nothing:
       only the row as it is in the database at that moment decides.
+    - A list in a request (the items of an order, the lines a waiter refuses, the items that come back, a name in four
+      languages) is checked item by item: its shape (an object, whole-number ids, number quantities, text notes) and that
+      every row it names is a row of what is being changed. One bad item refuses the whole request (INVALID_VALUE); an
+      item is never skipped. Guard: sql_test/attack/55_list_inputs.sql L09 lists every function a login can call that
+      takes a list, with where its items are checked (0192, 0193). Why: approve_online_order_cloud skipped a refused
+      line that was not in the order, so it approved the whole order. Example: the waiter refuses Sara's drink, the
+      request names a line of another order, and the drink is billed and sent to the bar.
     - Triggers and constraints stay as the backstop; they never replace these checks.
     Why: two tablets, a slow reply followed by "Try again", or a changed app can send a
     request that no longer fits the row. Example: cancel_order_line ran
@@ -425,7 +432,9 @@ WRITE-FLOW RULE:
     - a chat message (customer_chat_message.body): 1 to 1000 characters (already held, 0069);
     - a push subscription (customer_push_subscription, staff_push_subscription, save_push_subscription): endpoint at
       most 2000 characters, p256dh and auth_secret at most 200 each (a real one is a few hundred characters).
-    Names, nicknames, phones and addresses already have their limits in their column types (varchar).
+    Names, nicknames, phones and addresses already have their limits in their column types (varchar). A menu section's
+    or product's name (jsonb, one text per language) is exactly en, ar, syr and ku, each at most 120 characters
+    (fn_name_valid, 0193): the functions refuse more; the table rule comes in a later update (SAFE CONSTRAINT RULE).
     Why: without a limit one request can fill the database and the screens. Example: someone writes a note of a million
     characters on one app order; Riva's waiting-orders screen slows down, and once approved the kitchen printer prints
     metres of paper. (0083)

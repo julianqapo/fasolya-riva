@@ -9,7 +9,7 @@
 -- TABLES:    product (update), menu (read), log
 -- LOCKS:     business lock and staff row; the product FOR UPDATE, then its new section FOR SHARE
 -- CHECKS:    permission 'manage_menu'; product and section in this business, the section still in use unless it is the
---            product's own (NOT_FOUND, 0123); a valid name (INVALID_VALUE) filled in at least one language (NAME_REQUIRED); a removed
+--            product's own (NOT_FOUND, 0123); a name of exactly the four languages, each text of at most 120 characters (INVALID_VALUE, fn_name_valid, 0193) filled in at least one language (NAME_REQUIRED); a removed
 --            product is never brought back (INVALID_VALUE); PRODUCT_LOCKED (by trigger)
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -27,8 +27,8 @@ DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('manage_menu');
 
-  IF p_name IS NULL OR NOT (p_name ?& ARRAY['en', 'ar', 'syr', 'ku']) THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'the name needs en, ar, syr and ku', NULL, NULL);
+  IF NOT public.fn_name_valid(p_name) THEN   -- the four languages, each text of at most 120 characters (0193)
+    PERFORM public.fn_raise('INVALID_VALUE', 'the name is en, ar, syr and ku, each at most 120 characters', NULL, NULL);
   END IF;
   SELECT pg_catalog.to_jsonb(p) INTO v_old FROM public.product p WHERE p.id_business = l.o_id_business AND p.id = p_id_product FOR UPDATE;
   IF v_old IS NULL THEN PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('product %s not found', p_id_product), 'product', p_id_product); END IF;

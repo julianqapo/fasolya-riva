@@ -80,15 +80,15 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Proposed fix:** a migration that checks `is_base` first in `delete_currency`, raising BASE_CURRENCY_DELETE; the
   waiting test in `settings.int.test.ts` (marked todo) then passes. Or leave it: nobody can reach it from a screen.
 
-## Approving an app order ignores a rejected line that is not in it (found 2026-12-01)
+## The table rule for menu and product names comes in the next update (found 2026-12-01)
 
-- **What goes wrong:** `approve_online_order_cloud` never checks that each unticked line it is sent belongs to the order
-  (REQUEST VALIDATION RULE): an id from another order, or none at all, is ignored, and the whole order is approved.
-- **Example:** only a request the staff app never sends can reach it (the page sends the ids of the order shown). A
-  faulty or forged request that meant to reject line 21 of order A, but named a line of order B, approves all of order A
-  and puts the dish the kitchen is out of on the bill.
-- **Proposed fix:** a migration that raises INVALID_VALUE when a rejected id is not a waiting line of that order, saving
-  nothing; the waiting test in `supabase/online-orders.int.test.ts` (marked todo) then passes.
+- **What is missing:** since 0193 the four functions that write a section's or product's name refuse anything but en, ar,
+  syr and ku, each a text of at most 120 characters (`fn_name_valid`). The tables themselves still accept more (DATABASE
+  IS THE GATE RULE). It cannot come in the same update: menu and product are synced, and a shop PC still on the old
+  version could save a longer name that the cloud would then refuse, stopping that shop's sync (SAFE CONSTRAINT RULE).
+- **Example:** none from the apps (their name fields take 120 characters); only a row written past the functions.
+- **Proposed fix:** in the next release, a migration that adds `CHECK (public.fn_name_valid(name)) NOT VALID` to `menu`
+  and `product`, with an attack test that writes a bad name straight into each table.
 
 ## Before launch: the live apps run on the development database (owner, 2026-11-29)
 

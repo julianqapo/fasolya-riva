@@ -17,8 +17,8 @@
 -- LOCKS:     business lock and staff row, request_key; the bill FOR UPDATE (its total read under that lock); the products
 --            of the returned lines FOR UPDATE in id order, then each line's rows FOR UPDATE; the batches by the movement
 --            triggers (bill → product → batch); the bill's discount row by its UPDATE
--- CHECKS:    permission 'corrections'; a note (NOTE_REQUIRED); bill in this business (NOT_FOUND); each item an active parent line
---            of this bill (NOT_FOUND) with 0 < quantity <= what it holds (INVALID_VALUE)
+-- CHECKS:    permission 'corrections'; a note (NOTE_REQUIRED); bill in this business (NOT_FOUND); each item {id_reservation_order, quantity}
+--            with a whole number and a number (INVALID_VALUE, 0193), an active parent line of this bill (NOT_FOUND) with 0 < quantity <= what it holds (INVALID_VALUE)
 -- CALLED BY: bill history screen, shop returns
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -48,6 +48,13 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'bill not found', 'reservation', p_id_reservation); END IF;
   IF p_items IS NULL OR pg_catalog.jsonb_typeof(p_items) <> 'array' OR pg_catalog.jsonb_array_length(p_items) = 0 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'choose the items that come back', 'reservation', p_id_reservation);
+  END IF;
+  -- REQUEST VALIDATION RULE (0193): each item an object with a whole-number line and a number quantity; before 0193 a line
+  -- written as text failed with a raw error ("Something went wrong") instead of saying what is wrong
+  IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_items) e
+              WHERE pg_catalog.jsonb_typeof(e) <> 'object' OR COALESCE(e ->> 'id_reservation_order', '') !~ '^[0-9]{1,18}$'
+                 OR pg_catalog.jsonb_typeof(e -> 'quantity') IS DISTINCT FROM 'number') THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'choose the items that come back, each with how many', 'reservation', p_id_reservation);
   END IF;
   PERFORM 1 FROM public.product p
    WHERE p.id_business = l.o_id_business AND p.id IN (

@@ -137,7 +137,7 @@ test("a gift: a wish waits only once someone at another table gives it; it is bi
   assert.equal((await bills.bill(atFive)).lines.length, 0);
 });
 
-test("a line id that is not in the order is refused, never ignored", { skip, todo: "pending-issues.md: Approving an app order ignores a rejected line that is not in it" }, async () => {
+test("a line id that is not in the order is refused, never ignored", { skip }, async () => {
   const group = await order();
   const answer = await staff.approve(group, [{ id: 999999999, reason: "x" }]).then((r) => r, errorCode);
   if (typeof answer === "object" && answer.idReservation) opened.push(answer.idReservation);

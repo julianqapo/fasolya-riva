@@ -6,7 +6,7 @@
 -- OUTPUT:    {"id": the row}
 -- TABLES:    menu (insert), log
 -- LOCKS:     business lock and staff row, request_key; the changed row FOR UPDATE
--- CHECKS:    permission 'manage_menu'; a name in the four languages (INVALID_VALUE), filled in at least one (NAME_REQUIRED,
+-- CHECKS:    permission 'manage_menu'; a name of exactly the four languages, each text of at most 120 characters (INVALID_VALUE, fn_name_valid, 0193), filled in at least one (NAME_REQUIRED,
 --            NAME FILLED RULE, 0123; trg_menu_guard holds it in the table too)
 -- CALLED BY: menu page
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -25,8 +25,8 @@ BEGIN
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'create_menu', pg_catalog.jsonb_build_object('n', p_name));
   IF v_prev IS NOT NULL THEN RETURN v_prev; END IF;
 
-  IF p_name IS NULL OR NOT (p_name ?& ARRAY['en', 'ar', 'syr', 'ku']) THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'the name needs en, ar, syr and ku', NULL, NULL);
+  IF NOT public.fn_name_valid(p_name) THEN   -- the four languages, each text of at most 120 characters (0193)
+    PERFORM public.fn_raise('INVALID_VALUE', 'the name is en, ar, syr and ku, each at most 120 characters', NULL, NULL);
   END IF;
   IF NOT public.fn_name_filled(p_name) THEN
     PERFORM public.fn_raise('NAME_REQUIRED', 'write the name in at least one language', NULL, NULL);

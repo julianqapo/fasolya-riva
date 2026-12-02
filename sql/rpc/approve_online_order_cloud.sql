@@ -9,11 +9,12 @@
 -- TABLES:    reservation_order_pending (lock, update), and those of approve_online_order
 -- LOCKS:     business lock and staff row; the order's pending rows FOR UPDATE in id order
 -- CHECKS:    permission 'online_orders'; paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE); the order is this business's and every line still waiting (ORDER_NOT_PENDING); a gift wish
---            has a gifter (ORDER_NOT_PENDING); a reason for each rejected line (NOTE_REQUIRED)
+--            has a gifter (ORDER_NOT_PENDING); the unticked lines a list of {id, reason}, each a line of this order
+--            (INVALID_VALUE, 0192); a reason for each rejected line (NOTE_REQUIRED)
 -- CALLED BY: online orders page (cloud mode)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, SUBSCRIPTION_EXPIRED, ORDER_NOT_PENDING, NOTE_REQUIRED, and those of approve_online_order
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, SUBSCRIPTION_EXPIRED, ORDER_NOT_PENDING, INVALID_VALUE, NOTE_REQUIRED, and those of approve_online_order
 
 CREATE FUNCTION public.approve_online_order_cloud(p_order_group uuid, p_rejected jsonb DEFAULT '[]')
 RETURNS jsonb
@@ -30,6 +31,19 @@ BEGIN
   IF v_n = 0 OR EXISTS (SELECT 1 FROM public.reservation_order_pending WHERE id_business = l.o_id_business AND order_group = p_order_group
        AND (status <> 'pending' OR (is_gift_wish AND id_customer_gifter IS NULL))) THEN
     PERFORM public.fn_raise('ORDER_NOT_PENDING', 'this order was cancelled or handled already', 'reservation_order_pending', NULL);
+  END IF;
+  -- REQUEST VALIDATION RULE (0192): the unticked lines are a list of {id, reason}, each a line of THIS order. Before 0192 an
+  -- id from another order was ignored, so the line the waiter meant to refuse was approved and billed. Two checks: the
+  -- second needs a list.
+  IF p_rejected IS NOT NULL AND pg_catalog.jsonb_typeof(p_rejected) <> 'array' THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'the unticked items are a list', 'reservation_order_pending', NULL);
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(COALESCE(p_rejected, '[]')) x
+              WHERE pg_catalog.jsonb_typeof(x) <> 'object' OR COALESCE(x ->> 'id', '') !~ '^[0-9]{1,18}$'
+                 OR COALESCE(pg_catalog.jsonb_typeof(x -> 'reason'), 'null') NOT IN ('string', 'null')
+                 OR NOT EXISTS (SELECT 1 FROM public.reservation_order_pending p WHERE p.id_business = l.o_id_business
+                                   AND p.order_group = p_order_group AND p.id = (x ->> 'id')::bigint)) THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'an unticked item is not in this order', 'reservation_order_pending', NULL);
   END IF;
   SELECT pg_catalog.array_agg((x ->> 'id')::bigint) INTO v_rej FROM pg_catalog.jsonb_array_elements(COALESCE(p_rejected, '[]')) x;
   IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(COALESCE(p_rejected, '[]')) x WHERE pg_catalog.btrim(COALESCE(x ->> 'reason', '')) = '') THEN
