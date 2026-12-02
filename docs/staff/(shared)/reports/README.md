@@ -12,7 +12,7 @@ Every business type uses it. Reads only: nothing here changes data, so it has no
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Top bar:** Today, 7 days, This month (from the 1st) and This year (`reports.period.ts`, tested).
 - **Four cards**, each a small white card with its icon, title, one big number and its lines: **Sales** (after discounts;
-  bills, discounts; only bills that had something on them count: an empty bill opened by mistake is not a sale);
+  bills, discounts; only bills that had something on them count: an empty bill opened by mistake is not a sale; a bill counts when it was paid, not opened);
   **Cash on hand** (the base currency's drawer; of which tips; each other currency's drawer); **You owe suppliers** (how
   many suppliers); **Customers owe you** (how many customers).
 - **At each month's end:** the shared Table (Month, Cash, Owed to suppliers, Tips, Customers owe), newest first with its

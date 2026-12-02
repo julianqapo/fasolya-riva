@@ -1,7 +1,7 @@
 // shared/services/supabase/reports.int.test.ts — the Reports service on real rows (NO DUMMY DATA RULE): on the development
 // shop PC database Riva's waiter sells a dish with a discount, paid in cash, opens a bill by mistake and closes it empty, and
 // the owner puts another dish on a customer's tab; the report must count exactly what changed: one sale (never the empty
-// bill), its discount, the cash in the drawer and the customer's debt. The run removes its customer at the end.
+// bill), its discount, the cash in the drawer and the customer's debt; a bill counts when it was paid, not opened. The run removes its customer at the end.
 // Skipped without the development database.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -67,6 +67,19 @@ test("sales count each bill that had something on it, its discount, and the cash
   assert.deepEqual(r.sales, { bills: 1, total: price - 1000, discounts: 1000 });
   assert.equal(r.base.id, base);
   assert.equal((await baseTotals()).balance, cash + price - 1000, "the cash is in the drawer");
+});
+
+test("a bill counts in the period it was paid, not the one it was opened in", { skip }, async () => {
+  // table 4 sits down at 23:40 and pays at 00:20: the new day's sales hold it, the day before does not
+  const late = await open();
+  await bills.send(newRequestKey(), late, [{ idProduct: dish, quantity: 1 }]);
+  const paidBefore = await open();
+  await bills.send(newRequestKey(), paidBefore, [{ idProduct: dish, quantity: 1 }]);
+  await bills.close(newRequestKey(), paidBefore, { way: "payment", amount: price, idCurrency: base, method: "cash", change: 0 });
+  const midnight = new Date();
+  await bills.close(newRequestKey(), late, { way: "payment", amount: price, idCurrency: base, method: "cash", change: 0 });
+  assert.deepEqual((await owner.load(midnight)).sales, { bills: 1, total: price, discounts: 0 },
+    "the bill paid after midnight, opened before it; never the one paid before it");
 });
 
 test("a dish on a customer's tab adds to what customers owe, and to how many owe", { skip }, async () => {

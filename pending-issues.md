@@ -90,16 +90,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Proposed fix:** a migration that raises INVALID_VALUE when a rejected id is not a waiting line of that order, saving
   nothing; the waiting test in `supabase/online-orders.int.test.ts` (marked todo) then passes.
 
-## Reports count a bill by when it opened, not when it closed (found 2026-12-01)
-
-- **What goes wrong:** `supabase/reports.ts` sums the closed bills whose `created_at` is in the period, while the page
-  and its interface say "the bills closed since". A bill opened before midnight and closed after it is missing from the
-  new day's sales and counted in the day before, which had ended when it was paid.
-- **Example:** table 4 sits down at 23:40 and pays 60,000 IQD at 00:20; the owner's "Today" report the next morning
-  leaves out those 60,000, and the drawer holds 60,000 more than the day's sales say.
-- **Proposed fix:** filter on `discharged_at` instead of `created_at` (app code only, no migration); add a check to
-  `supabase/reports.int.test.ts`.
-
 ## Before launch: the live apps run on the development database (owner, 2026-11-29)
 
 - **Where it stands:** `restaurant.fasolya.com`, `go.fasolya.com` and `fasolya.com` are live on Vercel and built from
