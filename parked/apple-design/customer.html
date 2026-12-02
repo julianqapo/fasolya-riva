@@ -391,6 +391,7 @@
 .lg-brand b{font:800 30px var(--f);letter-spacing:-.02em}.lg-brand span{font:15px var(--f);color:var(--label2)}
 .lg-card{background:var(--bg);border-radius:18px;box-shadow:var(--e2),0 0 0 .5px var(--sep);padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px}
 .lg-head{display:flex;align-items:center;gap:8px}.lg-head .grow b{display:block;font:700 20px var(--f)}.lg-head .grow span{font:13px var(--f);color:var(--label2)}
+.note-btn{display:block;margin-top:4px;font:13px var(--f);color:var(--accent-text);cursor:pointer;overflow-wrap:anywhere}.note-btn.set{color:var(--label2);font-style:italic}
 .lg-field{display:grid;gap:5px;font:600 13px var(--f);color:var(--label2)}
 .lg-field input{height:44px;border-radius:12px;border:1px solid var(--sep);background:var(--bg);padding:0 12px;font:16px var(--f);color:var(--label);outline:0}
 .iphone .lg-field input,.ipad .lg-field input{height:48px}
@@ -480,6 +481,9 @@ let S,U={lstep:'email',look:'fresh',ttab:0,chat:43,msg:'',hsel:'riva',v:'iphone'
 const place=s=>S.places.find(p=>p.slug===s);
 const ini=n=>n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
 const cart=s=>S.cart[s]||(S.cart[s]={});
+// a dish's note for the kitchen in the order ("no onions"), one per dish, written in its window (owner, 2026-12-01)
+const notes=s=>(S.notes=S.notes||{})[s]||(S.notes[s]={});
+const noteLink=(slug,i)=>{const t=notes(slug)[i];return `<span class="note-btn ${t?'set':''}" data-a="note:${i}">${t?t.replace(/</g,'&lt;'):'Add note'}</span>`};
 const cartLines=s=>Object.entries(cart(s)).filter(([,q])=>q>0).map(([i,q])=>[q,...FOOD[i].slice(1,3),+i]);
 const cartSum=s=>cartLines(s).reduce((a,[q,,p])=>a+q*p,0),cartQty=s=>cartLines(s).reduce((a,[q])=>a+q,0);
 const seg=(list,on,key)=>`<div class="mseg">${list.map((x,i)=>`<span class="${i===on?'on':''}" data-a="${key}:${i}">${x}</span>`).join('')}</div>`;
@@ -514,7 +518,7 @@ const PAGES={
    const prods=FOOD.map(([e,nm,pr,s],i)=>U.sec&&s!==U.sec?'':`<div class="card prod" data-a="${p.open?'add:'+i:'toast:'+p.n+' is not taking orders right now'}"><div class="ph">${e}</div><div class="pn">${nm}</div><div class="pp amt">${f(pr)}</div>${c[i]?`<span class="inc">${c[i]}</span>`:p.open?'<span class="add">+</span>':''}</div>`).join('');
    const chips=SECS.map((x,i)=>`<span class="chip ${i===U.sec?'on':''}" data-a="sec:${i}">${x}</span>`).join('');
    const hero=`<div class="hero">${logo(p)}<div class="grow"><b style="font:700 18px var(--f)">${p.n}</b><div class="sub">${TNAME[p.t]} · ${p.city} · ${p.km} km</div></div><span class="pin ${p.pinned?'on':''}" data-a="pin:${p.slug}">${ic('star')}</span></div>`;
-   const lines=L.length?L.map(([q,nm,pr,i])=>`<div class="row"><div class="grow">${nm}<div class="sub amt">${f(pr)}</div></div><span class="qbtn" data-a="dec:${i}">−</span><b class="amt" style="min-width:18px;text-align:center">${q}</b><span class="qbtn" data-a="add:${i}">+</span></div>`).join('')
+   const lines=L.length?L.map(([q,nm,pr,i])=>`<div class="row"><div class="grow">${nm}<div class="sub amt">${f(pr)}</div>${noteLink(p.slug,i)}</div><span class="qbtn" data-a="dec:${i}">−</span><b class="amt" style="min-width:18px;text-align:center">${q}</b><span class="qbtn" data-a="add:${i}">+</span></div>`).join('')
      :empty('bag','Your order is empty','Tap a dish to add it to your order.');
    const kinds=['At my table','Takeaway','Delivery'];
    const where=['Table 5 · from the QR code on your table','Pick it up at Riva, about 20 min','To: Home · 60 Meter St, Erbil'][U.kind];
@@ -563,7 +567,7 @@ const liveCard=(o,i,act,sel)=>{const p=place(o.slug);return `<div class="fr-live
 // The order card beside the menu (large screens) or behind "View order" (phone); shared by Fresh and Pass.
 const orderBits=p=>{const L=cartLines(p.slug),n=cartQty(p.slug);
    const kinds=['At my table','Takeaway','Delivery'],where=['Table 5, from the QR code','Pick it up in about 20 min','To Home, 60 Meter St'][U.kind];
-   const lines=L.length?L.map(([q,nm,pr,i])=>`<div class="row"><div class="grow">${nm}<div class="sub amt">${f(pr)}</div></div><span class="qbtn" data-a="dec:${i}">−</span><b class="amt" style="min-width:18px;text-align:center">${q}</b><span class="qbtn" data-a="add:${i}">+</span></div>`).join('')
+   const lines=L.length?L.map(([q,nm,pr,i])=>`<div class="row"><div class="grow">${nm}<div class="sub amt">${f(pr)}</div>${noteLink(p.slug,i)}</div><span class="qbtn" data-a="dec:${i}">−</span><b class="amt" style="min-width:18px;text-align:center">${q}</b><span class="qbtn" data-a="add:${i}">+</span></div>`).join('')
      :empty('bag','Your order is empty','Tap a dish to add it to your order.');
    const detail=`<div class="head"><div class="sub">${p.n} · ${kinds[U.kind]}</div><b>Your order</b></div><div class="lines">${lines}</div>
      <div class="tot"><div class="big"><span>Total</span><span class="amt">${f(cartSum(p.slug))}</span></div><div class="sub">${where}. You pay at ${['the table','pick up','the door'][U.kind]}.</div></div>
@@ -842,6 +846,8 @@ function modal(){
   `<button class="btn btn-s" data-a="close">Not now</button><button class="btn btn-p" data-a="giftok:${x.id}">Gift it</button>`)}
  if(m.k==='leave')return win('x','Leave the table?',`Table ${S.seat.table}`,`<div class="steps"><div><i>1</i><span>Your chats here are deleted for both people.</span></div><div><i>2</i><span>Your open wish ends.</span></div><div><i>3</i><span>Your table's bill stays open for the others.</span></div></div>`,
   `<button class="btn btn-s" data-a="close">Stay</button><button class="btn btn-p" data-a="leaveok" style="background:var(--red);color:#fff">Leave table</button>`,1);
+ if(m.k==='note'){const slug=U.page==='table'?S.seat.slug:U.slug;return win('chat','Note for the kitchen','Your order',`<label class="lg-field">For ${FOOD[m.i][1]}<input data-focus="note" maxlength="200" value="${(m.d||'').replace(/"/g,'&quot;')}"></label>
+  <div class="sub" style="margin-top:12px">For example: no onions, well done. Leave it empty for no note.</div>`,'<button class="btn btn-p" data-a="noteok">Save</button>')}
  if(m.k==='photo')return win('user','Your photo','Account',`<div style="display:grid;place-items:center;gap:12px;padding:8px 0">${meAv('huge')}<div class="sub">Choose a photo, or none to show your initials.</div></div>`,
   `${S.me.photo?'<button class="btn btn-s" data-a="nophoto">Remove photo</button>':''}<button class="btn btn-p" data-a="pickphoto">Choose photo</button>`);
  if(m.k==='delacc')return win('trash','Delete my account','Account',`<div style="font:600 15px var(--f)">This cannot be undone.</div>
@@ -852,7 +858,7 @@ function modal(){
 // ---------- taps ----------
 let toastT;
 const toast=s=>{U.toast=s;clearTimeout(toastT);toastT=setTimeout(()=>{U.toast='';draw()},2400)};
-dev.addEventListener('input',e=>{if(e.target.dataset.focus==='q'){U.q=e.target.value;draw()}if(e.target.dataset.focus==='msg')U.msg=e.target.value});
+dev.addEventListener('input',e=>{if(e.target.dataset.focus==='q'){U.q=e.target.value;draw()}if(e.target.dataset.focus==='msg')U.msg=e.target.value;if(e.target.dataset.focus==='note')U.modal.d=e.target.value});
 dev.addEventListener('keydown',e=>{if(e.target.dataset.focus==='msg'&&e.key==='Enter')dev.querySelector('[data-a="send"]')?.click()});
 dev.addEventListener('click',e=>{
  const el=e.target.closest('[data-a]');if(!el)return;
@@ -864,11 +870,13 @@ dev.addEventListener('click',e=>{
   case 'pin':{e.stopPropagation();const p=place(x);p.pinned=!p.pinned;toast(p.pinned?`${p.n} pinned`:`${p.n} unpinned`);break}
   case 'type':U.type=n;break;case 'near':U.near=!U.near;break;case 'sec':U.sec=n;break;case 'kind':U.kind=n;break;
   case 'add':{const c=cart(U.slug);c[n]=(c[n]||0)+1;break}
-  case 'dec':{const c=cart(U.slug);c[n]--;if(!cartQty(U.slug))U.pd=false;break}
+  case 'dec':{const c=cart(U.slug);c[n]--;if(!c[n])delete notes(U.slug)[n];if(!cartQty(U.slug))U.pd=false;break}
+  case 'note':{const slug=U.page==='table'?S.seat.slug:U.slug;U.modal={k:'note',i:n,d:notes(slug)[n]||''};break}
+  case 'noteok':{const slug=U.page==='table'?S.seat.slug:U.slug,t=(U.modal.d||'').trim().slice(0,200);if(t)notes(slug)[U.modal.i]=t;else delete notes(slug)[U.modal.i];U.modal=null;break}
   case 'order':if(U.page==='table'){const p=place(S.seat.slug);S.orders.unshift({id:1042+S.orders.length,slug:p.slug,kind:'At my table',lines:cartLines(p.slug).map(([q,n,pr])=>[q,n,pr]),step:0,time:'Today '+now()});
-   S.cart[p.slug]={};U.pd=false;toast('Order sent: it joins your bill once '+p.n+' approves it');break}
+   S.cart[p.slug]={};notes(p.slug);S.notes[p.slug]={};U.pd=false;toast('Order sent: it joins your bill once '+p.n+' approves it');break}
   {const p=place(U.slug);S.orders.unshift({id:1042+S.orders.length,slug:p.slug,kind:['At my table','Takeaway','Delivery'][U.kind],lines:cartLines(p.slug).map(([q,n,pr])=>[q,n,pr]),step:0,time:'Today '+new Date().toTimeString().slice(0,5)});
-   S.cart[p.slug]={};U.page='orders';U.osel=0;U.pd=U.v==='iphone';toast(`Order sent to ${p.n}`);break}
+   S.cart[p.slug]={};notes(p.slug);S.notes[p.slug]={};U.page='orders';U.osel=0;U.pd=U.v==='iphone';toast(`Order sent to ${p.n}`);break}
   case 'live':U.page='orders';U.osel=n;U.pd=U.v==='iphone';break;
   case 'osel':U.osel=n;if(U.v==='iphone')U.pd=true;break;
   case 'wok':{const o=S.orders[n];o.step=1;S.bill.push(...o.lines.map(l=>[...l]));toast('Approved: it is on your bill and goes to the kitchen');break}

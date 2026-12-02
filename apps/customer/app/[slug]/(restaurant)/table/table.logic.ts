@@ -112,7 +112,10 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
       if (!inviteLink) return;
       try { await navigator.clipboard.writeText(inviteLink); toast(t("link_copied")); } catch { toast(t("copy_failed"), "danger"); }
     },
-    placeOrder: async () => { if (await o.send()) { setOrderOpen(false); toast(t("order_sent_table")); void load(); } },
+    placeOrder: async () => {
+      const sent = await o.send();   // "already": an earlier try went through (its reply was lost); it shows under your orders here
+      if (sent) { setOrderOpen(false); toast(t(sent === "already" ? "order_already_sent" : "order_sent_table", { name: o.place?.name ?? "" })); void load(); }
+    },
     askForBill: () => id !== null && run(() => table.askForBill(id), "bill_asked"),
     leave: () => id !== null && run(async () => { await table.leave(id); setWin(null); router.replace(`/${slug}`); }, "left", true),
     cancelOrder: (group: string) => id !== null && run(() => orders.cancel(id, group), "order_cancelled"),

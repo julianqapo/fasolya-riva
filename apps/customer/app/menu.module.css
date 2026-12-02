@@ -55,6 +55,12 @@
 /* how you order, inside the phone's order sheet above the total */
 .sheetKind { padding: 12px 16px 0; border-top: 0.5px solid var(--border-hairline); flex: none; }
 .noTop.noTop { border-top: 0; }   /* the switch above already draws the line */
+/* a dish's note for the kitchen under its price in the order: "Add note" in the accent, or the note itself in grey, both
+   tapped to open its window; a long note wraps, never cut (STRICT SCREEN RULES 14); a 48px touch under a finger */
+.noteBtn { position: relative; display: block; margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px;
+  color: var(--accent-primary-text); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.noteSet { color: var(--text-secondary); font-style: italic; }
+[data-layout="phone"] .noteBtn::after, [data-layout="tablet"] .noteBtn::after { content: ""; position: absolute; inset: -15px -4px; }
 .qn { min-width: 18px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* the phone's floating bar: how many, the total, View order */
 .pbar { flex: none; margin: 0 10px 8px; border-radius: 16px; background: var(--bg-card); display: flex; align-items: center; gap: 10px; padding: 10px 12px;

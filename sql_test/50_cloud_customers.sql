@@ -33,7 +33,14 @@ SET ROLE authenticated;
 SELECT public.register_customer('Sara Ali', 'Sara');
 SELECT test.expect_error($$SELECT public.join_reservation(1, $$ || :b5 || $$, gen_random_uuid())$$, 'NOT_FOUND');
 SELECT (public.join_reservation(1, :b5, :'tok') ->> 'id_join_table')::bigint AS sara_join \gset
-SELECT public.checkout_order(gen_random_uuid(), 1, '[{"id_product": 1001, "quantity": 2}]', 'on_site') ->> 'order_group' AS grp \gset
+-- a note for the kitchen on the dish ("no onions", typed in the app's note window): Sara sees it on her waiting order
+SELECT public.checkout_order('cccccccc-0000-4000-8000-000000000001', 1, '[{"id_product": 1001, "quantity": 2, "note": "no onions"}]', 'on_site') ->> 'order_group' AS grp \gset
+SELECT test.eq(public.list_my_orders() -> 'waiting' -> 0 ->> 'note', 'no onions', 'Sara sees her note on her waiting order');
+-- "Try again" after a lost reply sends the same order: the first answer comes back, nothing saved twice (REQUEST KEY RULE)
+SELECT test.eq(public.checkout_order('cccccccc-0000-4000-8000-000000000001', 1, '[{"id_product": 1001, "quantity": 2, "note": "no onions"}]', 'on_site') ->> 'order_group',
+  :'grp', 'the same order again gives the first answer');
+-- the order changed after the lost reply (another note): refused, so the app says it was already sent and sends nothing more
+SELECT test.expect_error($$SELECT public.checkout_order('cccccccc-0000-4000-8000-000000000001', 1, '[{"id_product": 1001, "quantity": 2, "note": "no salt"}]', 'on_site')$$, 'REQUEST_KEY_REUSED');
 SELECT test.eq((public.get_my_bill(1) ->> 'id_reservation')::bigint, :b5::bigint, 'Sara sees her own bill');
 SELECT test.eq((SELECT count(*) FROM public.reservation), 0::bigint, 'a customer reads no business table directly');
 SELECT test.eq((SELECT count(*) FROM public.reservation_order_pending), 2::bigint - 1, 'Sara reads her own waiting order');
@@ -51,6 +58,8 @@ SELECT test.login(1, :owner);
 SET ROLE authenticated;
 SELECT public.approve_online_order_cloud(:'grp');
 SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :b5 AND id_customer IS NOT NULL), 1::bigint, 'app line on the bill');
+SELECT test.eq((SELECT note FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :b5 AND id_customer IS NOT NULL), 'no onions',
+  'Sara''s note reaches the bill line, so the kitchen and the ticket show it');
 SELECT test.expect_error($$SELECT public.approve_online_order_cloud('$$ || :'grp' || $$')$$, 'ORDER_NOT_PENDING');
 RESET ROLE;
 -- SHOWN PRICE RULE (0073, 0074): Sara orders a burger at 15,000; the owner raises it to 16,000 before approving

@@ -20,7 +20,7 @@ opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
 **Your orders at this place** (top of Menu and Bill, owner 2026-11-29): each order sent to the table and not yet on the
 bill, with its time and state: "waiting for approval" (with Cancel this order), or "not accepted" (the staff's reason, if
 any) or "not answered in time", with "Ask the staff, or order again." A refused one shows only if it was sent since the
-customer sat down. Why: after Place order the customer stayed on Menu and the order showed only under Bill, and a refused
+customer sat down. A dish sent with a note shows it in grey under its name. Why: after Place order the customer stayed on Menu and the order showed only under Bill, and a refused
 one simply vanished, so they did not know what happened. An approved order leaves the list: it is on the bill.
 
 **The chat follows the newest message** (owner, 2026-11-29): opening a chat, a message arriving and a message sent all

@@ -29,10 +29,18 @@ As drawn in the studio (Fresh):
 | How you order | At my table, Takeaway, Delivery (Apple's segmented switch, as designed). At my table is always offered at a restaurant; it sends only once you sit here (scanned its QR code), and until then says "Scan the QR code on your table first" (Why: the design shows it on every restaurant, and an order to a table nobody sits at would reach no one). |
 | A section | Jumps to its dishes. |
 | A dish / − + | Adds one, or changes how many. − and + are 32px with a 48px touch under a finger (they were 26px with none: a thumb missed them). |
+| Add note (under a dish in the order) | Opens the note window for that dish: one line for the kitchen ("no onions"), at most 200 characters as on the staff Bill, and Save; saved empty, the dish has no note. Once written, the note itself shows there in grey, and a tap opens it again. One note covers all of that dish ("2 burgers, one without onions" is written in the note). The note is kept on the device with the basket, and leaves when its dish leaves the order. Why: a customer allergic to onions had no way to say so (the database, the staff's Online orders, the Kitchen and the ticket already showed notes). |
 | View order (phone) | Opens the order. |
-| Place order | Sends the order (`checkout` through the cloud API); it waits for the place to approve it (SHOWN PRICE RULE). |
+| Place order | Sends the order (`checkout` through the cloud API) with each dish's note; it waits for the place to approve it (SHOWN PRICE RULE). If an earlier try reached the place but its reply was lost, and the order then changed before this tap, the database refuses it (`REQUEST_KEY_REUSED`): the app says "Your order was already sent", empties the order and opens Orders, so nothing is ordered twice. Why: before, it said "Something went wrong" with the order still full, and the customer ordered again. |
 | Star | Pins or unpins the place. |
 | You're at … | Opens the table page. |
 
-Logic: `usePlacePage()` (`[slug].logic.ts`) with `useOrder()` (`app/order.logic.ts`), `useNow()` for the seat.
+**A shared link's preview (2026-12-01, `[slug]/layout.tsx`, `[slug].preview.ts`):** a link to a place, its table or its
+join link, sent on WhatsApp, Telegram or Instagram, shows the place's name, what it is and its city in Arabic (the app's
+default; a link reader never says whose phone the card shows on), and Fasolya's logo (a place has no logo of its own
+yet). The server reads the place as a visitor (`readPlace`), at most 3 seconds; a link to no place, a closed place or a
+slow read shows Fasolya's plain card. The browser tab shows the place's name too. Why: every card said only "Fasolya",
+so a shared link gave no reason to tap it. Tested on the development project's real place (`[slug].preview.test.ts`).
+
+Logic: `usePlacePage()` (`[slug].logic.ts`) with `useOrder()` (`app/order.logic.ts`, notes: `app/order.notes.ts`), `useNow()` for the seat.
 Reads `get_business`, `get_menu`, `get_my_seat`; writes `checkout`.

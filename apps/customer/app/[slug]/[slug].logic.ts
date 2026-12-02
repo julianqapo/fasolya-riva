@@ -43,7 +43,8 @@ export function usePlacePage(slug: string, t: (k: string, v?: Record<string, str
   const placeOrder = useCallback(async () => {
     if (!o.signedIn) { router.push(`/login?next=/${slug}`); return; }
     const name = o.place?.name ?? "";
-    if (await o.send()) { setOrderOpen(false); toast(t("order_sent", { name })); router.push("/orders"); }
+    const sent = await o.send();   // "already": an earlier try went through (its reply was lost); it is in Orders
+    if (sent) { setOrderOpen(false); toast(t(sent === "already" ? "order_already_sent" : "order_sent", { name })); router.push("/orders"); }
   }, [o, router, slug, toast, t]);
 
   return { o, pinned, pin, orderOpen, openOrder: () => setOrderOpen(true), closeOrder: () => setOrderOpen(false), placeOrder,

@@ -72,7 +72,7 @@ export function Waiting({ t, lang, s }: P) {
             </div>
             {!open && <p className={styles.why}>{w.rejectedReason ? `${w.rejectedReason}. ` : ""}{t("refused_line")}</p>}
             {w.lines.map((l, n) => (
-              <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{word(l.product, lang)}</span>
+              <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{word(l.product, lang)}{l.note && <span className={ui.lineNote} dir="auto">{l.note}</span>}</span>
                 <span className={ui.amt}>{money(l.quantity * l.price, money0(s), lang)}</span></div>
             ))}
             {open && <button type="button" className={`${styles.link} ${styles.red}`} data-help="cancel-waiting" onClick={() => void s.cancelOrder(w.group)}>

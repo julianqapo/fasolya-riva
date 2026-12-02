@@ -101,6 +101,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-01 (customer app, a dish's note for the kitchen): a place's page with the order open and its note window open,
+`scripts/ui-sweep.js` at all 13 sizes of section 3, English in light and Arabic in dark: nothing found (the 360×600 window
+measured mid-opening once; after it settles, Save ends at 588 of 600). A long Arabic note wraps under its dish in the order,
+and in English it runs right to left (`dir="auto"`). Not checked: the table page's Menu tab and the notes under waiting
+orders on Orders and the table page, which need a signed-in customer (the login code goes to email); they reuse the same
+order card and the same grey line.
+
 2026-11-30 (customer app, rules 14, 19, 20, 21): every page (Places, a place, the table's Menu, Bill, Gifts and Chat,
 Orders, History, Account) measured at 360×640, 390×844, 820×1180, 1180×820, 1280×800, 1440×900 and 1920×1080 (Arabic) for
 cut text, spills, gaps under 8px, rows of mixed heights, icons out of scale and touch areas that meet, and looked at on

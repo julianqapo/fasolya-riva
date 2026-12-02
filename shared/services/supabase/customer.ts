@@ -293,6 +293,16 @@ export function placeInfoFrom(slug: string, r: Record<string, unknown>): PlaceIn
     currency: currencyFrom(r.currency as Record<string, unknown> | null) };
 }
 
+/** One place, read on the customer app's server for a shared link's preview (go.fasolya.com/<slug> on WhatsApp): a
+ *  visitor's read (get_business allows anon, BUSINESS DIRECTORY RULE), no session kept, at most `ms` so the preview never
+ *  holds the page up. Why on the server: a link reader never runs the page's script, so only the server can name the place. */
+export async function readPlace(url: string, publishableKey: string, slug: string, ms = 3_000): Promise<PlaceInfo | null> {
+  const client = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await withTimeout(Promise.resolve(client.rpc("get_business", { p_organization_slug: slug })), ms);
+  if (error) throw toDbError(error);
+  return data ? placeInfoFrom(slug, data as Record<string, unknown>) : null;
+}
+
 export function dishFrom(d: Record<string, unknown>): Dish {
   return { id: Number(d.id), idSection: Number(d.id_menu), section: d.section as Dish["section"], name: d.name as Dish["name"],
     description: (d.description as Dish["description"]) ?? null, price: Number(d.price ?? 0), available: d.available !== false,

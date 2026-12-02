@@ -62,7 +62,7 @@ export function OrderDetail({ t, lang, s }: Omit<ViewProps, "rtl">) {
         </>}
         <div className={ui.sec}>{t("what_you_ordered")}</div>
         {i.lines.map((l, n) => (
-          <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{word(l.product, lang)}</span>
+          <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{word(l.product, lang)}{l.note && <span className={ui.lineNote} dir="auto">{l.note}</span>}</span>
             <span className={ui.amt}>{money(l.quantity * l.price, c, lang)}</span></div>
         ))}
       </div>

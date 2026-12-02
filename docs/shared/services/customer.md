@@ -10,7 +10,8 @@ implementation in `apps/customer/services.container.ts`; logic hooks get it with
 | `profile` | `update_my_profile` | Name, nickname, theme, light/dark: the theme follows the customer to any device. |
 | `places` | `search_businesses`, `add_favourite_business`, `remove_favourite_business` | 30 a page; pinned first. |
 | `profile` (photo) | `set_my_photo`, Storage bucket `customer-photos` | The default illustration, the customer's own photo, or none (CUSTOMER PHOTO RULE). |
-| `place` | `get_business`, `get_menu`, `get_my_seat`, `checkout` | A place's page and the table it sits at; checkout keeps the price shown (SHOWN PRICE RULE). |
+| `place` | `get_business`, `get_menu`, `get_my_seat`, `checkout` | A place's page and the table it sits at; checkout keeps the price shown (SHOWN PRICE RULE) and sends each dish's note for the kitchen. |
+| `readPlace` (not a service: a function) | `get_business` as a visitor | Read on the customer app's server for a shared link's preview (`[slug]/layout.tsx`); no session kept, gives up after 3 seconds. Why a function: it runs on the server, where no customer is signed in. |
 | `orders` | `list_my_orders`, `list_my_visits`, `cancel_pending_order` | Orders on their way, History's past bills. |
 | `account` | `add_contact`, `remove_contact`, `add_location`, `remove_location`, `list_my_debts`, `answer_debt`, `list_my_blocks`, `unblock_customer`, `set_enable_chat` (`setChat`), `delete_customer_account` | Account's rows and the bell's debts. |
 | `table` | `join_reservation`, `get_my_bill`, `ask_for_bill`, `leave_table`, `list_gift_wishes`, `create_gift_wish`, `gift_wish`, `list_people_here`, `list_my_chats`, `request_chat`, `answer_chat`, `send_chat_message`, `block_customer`, Realtime | The table page and the bell's chat cards; `watch()` follows chat changes live while seated. |

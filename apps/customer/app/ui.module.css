@@ -32,6 +32,9 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
    "You're at" card was cut on hover.) */
 .cards { padding: 4px 16px 24px; margin: -4px -16px -24px; }
 .sub { font-size: 12px; color: var(--text-secondary); }
+/* a dish's note for the kitchen under its name, the same grey italic line as in the order being built (menu.module.css
+   .noteSet); a long note wraps, never cut */
+.lineNote { display: block; margin-top: 2px; font-size: 13px; font-style: italic; color: var(--text-secondary); overflow-wrap: anywhere; }
 .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qty { min-width: 26px; height: 22px; border-radius: 6px; background: var(--bg-canvas); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
 .sec { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; padding: 14px 16px 6px; letter-spacing: 0.02em; }

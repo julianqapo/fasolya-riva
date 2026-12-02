@@ -11,8 +11,10 @@ import { bootScript } from "@fasolya/ui/boot";
 import themes from "../themes/index.ts";
 import { Providers } from "./providers.tsx";
 
-// the brand logo (coffee beans) on the browser tab and the home screen; files made by shared/ui/brand/make.py
+// the brand logo (coffee beans) on the browser tab and the home screen; files made by shared/ui/brand/make.py.
+// metadataBase: a shared link's preview picture must be a full address (go.fasolya.com, the app's one address: [slug].preview.ts)
 export const metadata: Metadata = {
+  metadataBase: new URL("https://go.fasolya.com"),
   title: "Fasolya", applicationName: "Fasolya", manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };

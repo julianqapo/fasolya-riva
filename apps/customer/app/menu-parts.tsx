@@ -1,17 +1,21 @@
 // apps/customer/app/menu-parts.tsx — a place's menu and the order being built, drawn the same on the place's page and
 // the table page's Menu tab, exactly as the Fresh layout draws them (parked/apple-design/customer.html): the place's band
 // (large screens), how you order and where it goes, the sections (chips on the phone, a list on the side on large
-// screens), each dish (name, the line under it, price, photo with +), the order card, the phone's floating bar.
+// screens), each dish (name, the line under it, price, photo with +), the order card with each dish's note for the kitchen
+// and its window, the phone's floating bar.
 // Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their help: menuHelp (menu-help.ts).
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Button } from "./ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
+import { Modal } from "@fasolya/ui/components/Modal";
+import { Input } from "@fasolya/ui/components/Input";
 import type { Language } from "@fasolya/ui/i18n";
 import type { OrderType } from "@fasolya/services/customer";
 import type { OrderState } from "./order.logic.ts";
 import { money, word } from "./format.ts";
 import { Empty, Logo } from "./ui.tsx";
-import { ShoppingBag } from "lucide-react";
+import { MessageSquareText, ShoppingBag } from "lucide-react";
+import { NOTE_MAX } from "./order.notes.ts";
 import type { T } from "./customer-shell.tsx";
 import ui from "./ui.module.css";
 import styles from "./menu.module.css";
@@ -114,7 +118,8 @@ export function MenuList({ t, lang, o }: P) {
   );
 }
 
-/** The order: each dish with − and +, the total, where it goes and how it is paid, and Place order. `withKind` (the phone's
+/** The order: each dish with − and +, and under it its note for the kitchen (or "Add note"), which opens the note window;
+ *  the total, where it goes and how it is paid, and Place order. `withKind` (the phone's
  *  order sheet) also shows how you order above the total, so the customer can switch to Delivery without going back; on
  *  larger screens the switch already sits beside the menu, in view. */
 export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () => void; withKind?: boolean }) {
@@ -125,7 +130,12 @@ export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () =
       <div className={ui.lines}>
         {o.lines.length ? o.lines.map((l) => (
           <div key={l.dish.id} className={ui.row}>
-            <div className={ui.grow}>{word(l.dish.name, lang)}<div className={`${ui.sub} ${ui.amt}`}>{money(l.dish.price, p.currency, lang)}</div></div>
+            <div className={ui.grow}>{word(l.dish.name, lang)}<div className={`${ui.sub} ${ui.amt}`}>{money(l.dish.price, p.currency, lang)}</div>
+              <button type="button" className={`${styles.noteBtn} ${o.notes[l.dish.id] ? styles.noteSet : ""}`} data-help="note" dir="auto"
+                aria-label={t("note.edit", { dish: word(l.dish.name, lang) })} onClick={() => o.openNote(l.dish.id)}>
+                {o.notes[l.dish.id] || t("note.add")}
+              </button>
+            </div>
             <button type="button" className={styles.qbtn} data-help="qty" aria-label={t("less")} onClick={() => o.remove(l.dish.id)}>−</button>
             <b className={styles.qn}>{l.quantity}</b>
             <button type="button" className={styles.qbtn} data-help="qty" aria-label={t("more")} onClick={() => o.add(l.dish.id)}>+</button>
@@ -141,7 +151,24 @@ export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () =
       <div className={ui.acts}>
         <Button touch variant="primary" data-help="place-order" disabled={!o.canOrder} loading={o.sending} onClick={onPlace}>{t("place_order")}</Button>
       </div>
+      <NoteWindow t={t} lang={lang} o={o} />
     </div>
+  );
+}
+
+/** A dish's note for the kitchen, in its own window (STRICT SCREEN RULES 16: a change is made in a window): one line of
+ *  text, at most NOTE_MAX characters, and Save; saved empty, the dish has no note. */
+function NoteWindow({ t, lang, o }: P) {
+  const d = o.noteFor;
+  return (
+    <Modal open={!!d} onClose={o.closeNote} title={t("note.title")} icon={MessageSquareText} context={t("your_order")} closeLabel={t("close")}
+      footer={<Button touch variant="primary" data-help="save-note" onClick={o.saveNote}>{t("note.save")}</Button>}>
+      <form className={ui.form} onSubmit={(e) => { e.preventDefault(); o.saveNote(); }}>
+        <Input label={t("note.for", { dish: d ? word(d.name, lang) : "" })} touch dir="auto" value={o.noteDraft} maxLength={NOTE_MAX} autoFocus
+          onChange={(e) => o.setNoteDraft(e.target.value)} />
+        <p className={`${ui.sub} ${ui.flush}`}>{t("note.hint")}</p>
+      </form>
+    </Modal>
   );
 }
 

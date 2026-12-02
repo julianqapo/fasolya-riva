@@ -11,6 +11,11 @@ Shown under "On its way": orders still waiting and approved takeaways and delive
 today": ones cancelled or refused in the last day, with the reason (Why: a customer whose order was refused must learn
 why; Places' "Right now" shows only the ones on their way, as designed). (`itemsOf`, tested in `orders.test.ts`). Finished ones are on History.
 
+A dish sent with a note for the kitchen shows the note in grey under its name while the order waits (`list_my_orders`'
+`note`). Why: the customer checks that "no onions" went with it. Once approved, the order's dishes are read from its
+bill, which `list_my_orders` gives without notes, so the note no longer shows there (the kitchen and the ticket still
+have it).
+
 | Button | What it does |
 |---|---|
 | An order | Shows its steps and dishes. |
