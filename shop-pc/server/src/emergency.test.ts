@@ -1,10 +1,11 @@
 // shop-pc/server/src/emergency.test.ts — emergency mode's door (emergency.ts): open while the normal name does not answer
 // this PC's address, "back" for 5 minutes once it does again, then shut; shut, its pages send staff to the normal https
-// address and its calls are refused; open, it is the staff app. A name port another program holds is logged and tried again, never a crash.
+// address and its calls are refused; open, it is the staff app. A name port another program holds is logged and tried again, never a crash. A door port busy at start opens at a later minute.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nameWorks, nextState, startEmergency } from "./emergency.ts";
 import { createSocket } from "node:dgram";
+import { createServer } from "node:http";
 
 test("open while the name fails; back for 5 minutes once it works again; then shut", () => {
   let s = nextState("closed", false, null, 0);
@@ -66,4 +67,27 @@ test("the name port held by another program: logged, the program keeps running, 
   for (let i = 0; i < 40 && !said.some((m) => m.startsWith("announced as")); i++) await new Promise((r) => setTimeout(r, 100));
   assert.ok(said.includes("announced as riva-fasolya.local"), said.join(" | "));
   await e.stop();
+});
+
+test("the door's port held by another program at start: logged, and the door opens at a later minute once it is free", async () => {
+  // another program holds the door's port while the PC starts
+  const other = createServer((_q, res) => res.end("another program"));
+  await new Promise<void>((r) => other.listen(0, () => r()));   // every address, as the door listens
+  const port = (other.address() as { port: number }).port;
+  const said: string[] = [];
+  const e = startEmergency({ slug: "riva", port, mdns: false, address: () => "192.168.1.20", log: (m) => said.push(m), everyMs: 60_000,
+    handler: (_q, res) => res.end("the staff app"), upgrade: () => undefined, works: async () => false });
+  try {
+  for (let i = 0; i < 40 && !said.some((m) => m.startsWith("the door cannot open")); i++) await new Promise((r) => setTimeout(r, 25));
+  assert.ok(said.some((m) => m.startsWith(`the door cannot open on port ${port} (tried again in a minute)`)), said.join(" | "));
+  // the other program lets go: the next minute's look opens the door (before, it stayed shut until a restart)
+  await new Promise<void>((r) => other.close(() => r()));
+  await e.look();
+  let text = "";
+  for (let i = 0; i < 40 && text !== "the staff app"; i++) {
+    text = await fetch(`http://127.0.0.1:${port}/floor/`).then((r) => r.text(), () => "");
+    if (text !== "the staff app") await new Promise((r) => setTimeout(r, 25));
+  }
+  assert.equal(text, "the staff app", "open, and the internet is down: the staff app");
+  } finally { other.close(); await e.stop(); }
 });

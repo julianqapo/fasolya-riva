@@ -120,7 +120,8 @@ granted to staff logins.
 **Emergency mode** (emergency.ts; hybrid PCs at work only; CLAUDE.md section 2, Local address and HTTPS, step 5): the PC
    announces `<slug>-fasolya.local` on the Wi-Fi (multicast DNS; the next free `-2`, `-3` when taken; if another program holds the name port, it logs it and tries again every minute, never stopping the program) and asks the router
    for its own normal name every minute. While that name cannot be found (or points elsewhere), its plain door on
-   FASOLYA_EMERGENCY_PORT (80; 0 turns emergency mode off, as while developing) serves the staff app at the announced name
+   FASOLYA_EMERGENCY_PORT (80; 0 turns emergency mode off, as while developing; a port another program holds is tried again
+   every minute) serves the staff app at the announced name
    and at its address; logins made there carry `door: "emergency"` and work only there, and only while it is open
    (jwt.ts: fitsDoor, for the web handler and the live updates alike: once the door shuts, an emergency login's live
    channel closes too). Once the name works again the door stays open 5 minutes ("Internet is back"), then shuts and sends pages

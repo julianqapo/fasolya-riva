@@ -16,6 +16,8 @@
 //     every minute; it never stops the program. Why: it announces from start, every day, so an unhandled error there
 //     stopped orders and printing on a normal day, for a feature only an outage needs. Staff still have the saved address
 //     and the QR code.
+//   - The door's port (80) busy at start is tried again every minute, as the https port is (https.ts). Why: tried once, a
+//     door that missed its port stayed shut for good, and only the next outage showed it: "Keep working here" led nowhere.
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { promises as dns } from "node:dns";
@@ -47,7 +49,8 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
   const now = opts.now ?? Date.now;
   const host = `${opts.slug}.local.fasolya.com`;
   let name = `${opts.slug}-fasolya.local`, state: EmergencyState = "closed", backSince: number | null = null;
-  let server: Server | null = null, md: ReturnType<typeof multicastDns> | null = null;
+  // server: set only once it really listens; opening: one attempt at a time
+  let server: Server | null = null, opening = false, md: ReturnType<typeof multicastDns> | null = null;
   let mdFailed = false, mdTold = false;   // the name port was refused; mdTold: said once, not every minute
 
   // the announced name: answer A queries for it; first make sure nobody else answers it already
@@ -90,7 +93,18 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
       .end(JSON.stringify({ code: "EMERGENCY_CLOSED", message: "the internet works: use the normal address" }));
   };
 
+  /** Opens the door's port; a port another program holds is logged and tried again at the next minute's look. */
+  function openDoor() {
+    if (server || opening || opts.port <= 0) return;
+    opening = true;
+    const s = createServer(door);
+    s.on("upgrade", (req, socket, head) => { if (state === "closed") socket.destroy(); else opts.upgrade(req, socket, head); });
+    s.once("error", (e) => { opening = false; s.close(); say(`the door cannot open on port ${opts.port} (tried again in a minute): ${e.message}`); });
+    s.listen(opts.port, () => { opening = false; if (stopped) { s.close(); return; } server = s; });
+  }
+
   async function look() {
+    openDoor();
     if (mdFailed && opts.mdns !== false) {   // try the name again: the other program may have let the port go
       mdFailed = false; md?.destroy(); md = null;
       void announce().catch((e) => say(`the name cannot be announced: ${(e as Error).message}`));
@@ -102,23 +116,18 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
     state = next.state; backSince = next.backSince;
   }
 
+  let stopped = false;
   const timer = setInterval(() => void look().catch(() => undefined), opts.everyMs ?? 60_000);
   timer.unref();
   void look().catch(() => undefined);
   if (opts.mdns !== false) void announce().catch((e) => say(`the name cannot be announced: ${(e as Error).message}`));
-  if (opts.port > 0) {
-    server = createServer(door);
-    server.on("upgrade", (req, socket, head) => { if (state === "closed") socket.destroy(); else opts.upgrade(req, socket, head); });
-    server.on("error", (e) => say(`the door cannot open on port ${opts.port}: ${e.message}`));
-    server.listen(opts.port);
-  }
   return {
     status: (): EmergencyStatus => ({ name, address: opts.address(), state }),
     /** Whether a login through this door is still good: the door is open, or it is the 5 minutes after. */
     open: () => state !== "closed",
     /** Looks at the name now (tests). */
     look,
-    async stop() { clearInterval(timer); md?.destroy(); await new Promise<void>((r) => (server ? server.close(() => r()) : r())); },
+    async stop() { stopped = true; clearInterval(timer); md?.destroy(); await new Promise<void>((r) => (server ? server.close(() => r()) : r())); },
   };
 }
 export type Emergency = ReturnType<typeof startEmergency>;
