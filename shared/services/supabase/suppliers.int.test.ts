@@ -1,0 +1,135 @@
+// shared/services/supabase/suppliers.int.test.ts — the Suppliers service on real rows (NO DUMMY DATA RULE): Riva's owner adds
+// a supplier on the development shop PC database, opens an invoice, receives stock on it from the supplier's paper, pays,
+// writes off the rounding, gives a discount and cancels, as a real delivery goes; the database's totals answer. Each run
+// makes its own supplier and stock product; at the end the owner undoes the money, takes the untouched batches off and
+// removes them. Skipped without the development database.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.int.ts";
+import { supabaseSuppliers } from "./suppliers.ts";
+import { supabaseInventory } from "./inventory.ts";
+import { supabaseMenu } from "./menu.ts";
+import { newRequestKey } from "../request-key.ts";
+import { errorCode } from "../errors.ts";
+import { invoiceLeft, type SuppliersDb } from "../suppliers.ts";
+import type { InventoryDb } from "../inventory.ts";
+import type { MenuDb } from "../menu.ts";
+
+const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
+const stamp = Date.now(), supplierName = `Olive House ${stamp}`;
+let dev: DevServer, owner: SuppliersDb, waiter: SuppliersDb, adam: SuppliersDb, stock: InventoryDb, menu: MenuDb;
+let base = 0, section = 0, oil = 0, supplier = 0, invoice = 0;
+
+/** What the owner does with a test supplier at the end: cancels the money still counted, takes the discount off, removes
+ *  the batches nothing was taken from, then removes the supplier. */
+async function clearSupplier(id: number) {
+  for (const inv of await owner.invoices(id)) {
+    const d = await owner.invoice(inv.id);
+    for (const m of d.money.filter((x) => !x.isReversal && !x.cancelled)) await owner.cancelMoney(m.id, "test day ends");
+    if (d.discount) await owner.removeDiscount(inv.id);
+    for (const b of d.batches) await stock.removeBatch(b.id);
+  }
+  const s = (await owner.load()).suppliers.find((x) => x.id === id)!;
+  await owner.updateSupplier(s, { name: s.name, email: s.email, isActive: s.isActive, removed: true });
+}
+async function clearSection(idMenu: number) {
+  const d = await menu.load();
+  for (const p of d.products.filter((x) => x.idMenu === idMenu)) await menu.removeProduct(p);
+  await menu.removeSection(d.sections.find((s) => s.id === idMenu)!);
+}
+
+before(async () => {
+  if (skip) return;
+  dev = await startDevServer();
+  const o = await dev.owner(1);
+  owner = supabaseSuppliers(o, () => {});
+  stock = supabaseInventory(o, () => {});
+  menu = supabaseMenu(o, () => {});
+  waiter = supabaseSuppliers(await dev.waiter("riva"), () => {});
+  adam = supabaseSuppliers(await dev.owner(2), () => {});
+  // a run that stopped halfway left its supplier and its section
+  for (const s of (await owner.load()).suppliers.filter((x) => /^Olive House \d+$/.test(x.name))) await clearSupplier(s.id);
+  for (const s of (await menu.load()).sections.filter((x) => /^Supply test \d+$/.test(x.name.en ?? ""))) await clearSection(s.id);
+  base = (await owner.currencies()).base.id;
+  section = await menu.addSection(newRequestKey(), { en: `Supply test ${stamp}` });
+  oil = await menu.addProduct(newRequestKey(), { idMenu: section, name: { en: `Olive oil ${stamp}` }, unit: "l", isPrepared: false });
+});
+after(async () => {
+  if (skip) return;
+  try {
+    if (supplier) await clearSupplier(supplier);
+    if (section) await clearSection(section);
+  } finally { await dev.close(); }
+});
+
+test("a supplier: a name 1 to 200 characters, added once per key, the owner's; Adam never sees it", { skip }, async () => {
+  assert.equal(await code(owner.addSupplier(newRequestKey(), "  ", null)), "INVALID_VALUE");
+  assert.equal(await code(waiter.addSupplier(newRequestKey(), supplierName, null)), "NO_PERMISSION");
+  const key = newRequestKey();
+  supplier = await owner.addSupplier(key, supplierName, "orders@olive.example");
+  assert.equal(await owner.addSupplier(key, supplierName, "orders@olive.example"), supplier, "a Try again saves nothing twice");
+  const s = (await owner.load()).suppliers.find((x) => x.id === supplier)!;
+  assert.deepEqual([s.email, s.isActive, s.due], ["orders@olive.example", true, 0]);
+  assert.equal((await adam.load()).suppliers.some((x) => x.id === supplier), false);
+});
+
+test("an invoice grows with each batch received from the paper; kitchen dishes and bad amounts are refused", { skip }, async () => {
+  assert.equal(await code(owner.addInvoice(newRequestKey(), 999999999, base)), "NOT_FOUND");
+  invoice = await owner.addInvoice(newRequestKey(), supplier, base);
+  const key = newRequestKey();
+  await owner.receive(key, invoice, oil, 10, 15000, "2027-06-30");
+  await owner.receive(key, invoice, oil, 10, 15000, "2027-06-30");   // a Try again
+  const dish = (await menu.load()).products.find((p) => p.isPrepared)!;
+  assert.equal(await code(owner.receive(newRequestKey(), invoice, dish.id, 1, 100, null)), "PRODUCT_IS_PREPARED");
+  assert.equal(await code(owner.receive(newRequestKey(), invoice, oil, 0, 100, null)), "NEGATIVE_VALUE");
+  assert.ok((await owner.stockProducts()).some((p) => p.id === oil));
+  const d = await owner.invoice(invoice);
+  assert.deepEqual([d.invoice.total, d.invoice.finalTotal, d.invoice.paid, d.invoice.isPaid], [15000, 15000, 0, false]);
+  assert.deepEqual(d.batches.map((b) => [b.idProduct, b.quantity, b.totalCost, b.expiry]), [[oil, 10, 15000, "2027-06-30"]]);
+  // the Inventory page shows the batch with its invoice number and supplier
+  const b = (await stock.product(oil)).batches[0];
+  assert.deepEqual([b.source, b.invoiceNumber, b.supplier, b.left, b.costBase], ["purchase", d.invoice.number, supplierName, 10, 1500]);
+  assert.equal((await owner.load()).suppliers.find((x) => x.id === supplier)!.due, 15000);
+});
+
+test("money: never above the invoice, never a refund above what was paid; a write-off settles it; a cancel counts once", { skip }, async () => {
+  assert.equal(await code(owner.pay(newRequestKey(), invoice, "payment", 15001, base, "transfer", null)), "OVERPAY");
+  assert.equal(await code(owner.pay(newRequestKey(), invoice, "payment", 1000, base, null, null)), "INVALID_VALUE", "money needs a method");
+  assert.equal(await code(owner.pay(newRequestKey(), invoice, "refund", 1, base, "transfer", null)), "REFUND_TOO_BIG");
+  const key = newRequestKey();
+  await owner.pay(key, invoice, "payment", 14800, base, "transfer", null);
+  await owner.pay(key, invoice, "payment", 14800, base, "transfer", null);
+  assert.equal(invoiceLeft((await owner.invoice(invoice)).invoice), 200);
+  await owner.pay(newRequestKey(), invoice, "write_off", 200, base, "cash", "rounding");
+  const d = await owner.invoice(invoice);
+  assert.equal(d.invoice.isPaid, true);
+  assert.deepEqual(d.money.map((m) => [m.type, m.method, m.amount]), [["payment", "transfer", 14800], ["write_off", null, 200]]);
+  assert.equal((await owner.load()).suppliers.find((x) => x.id === supplier)!.due, 0);
+  await owner.cancelMoney(d.money[0].id, "typed twice");
+  assert.equal(await code(owner.cancelMoney(d.money[0].id, "")), "ALREADY_CANCELLED");
+  const after = await owner.invoice(invoice);
+  assert.deepEqual([after.invoice.paid, after.invoice.isPaid], [200, false]);
+  assert.equal(await code(owner.cancelMoney(after.money.find((m) => m.isReversal)!.id, "")), "ALREADY_A_REVERSAL");
+});
+
+test("a discount: never leaving the invoice overpaid, a whole percent, taken off again", { skip }, async () => {
+  await owner.pay(newRequestKey(), invoice, "payment", 14800, base, "transfer", null);
+  assert.equal(await code(owner.setDiscount(invoice, { type: "percent", value: 10 })), "OVERPAY");
+  assert.notEqual(await code(owner.setDiscount(invoice, { type: "percent", value: 12.5 })), "OK");
+  assert.equal((await owner.invoice(invoice)).discount, null, "a refused discount saves nothing");
+  await owner.cancelMoney((await owner.invoice(invoice)).money.filter((m) => !m.cancelled && m.type === "payment").at(-1)!.id, "paid after the discount");
+  await owner.setDiscount(invoice, { type: "amount", value: 1000 });
+  const d = await owner.invoice(invoice);
+  assert.deepEqual([d.discount, d.invoice.finalTotal], [{ type: "amount", value: 1000 }, 14000]);
+  await owner.removeDiscount(invoice);
+  assert.equal((await owner.invoice(invoice)).invoice.finalTotal, 15000);
+});
+
+test("the table: searched, sorted and counted by the database; what is owed only for a login with a money permission", { skip }, async () => {
+  const mine = await owner.page({ search: String(stamp), sort: "name", descending: false, offset: 0 });
+  assert.deepEqual([mine.total, mine.rows[0]?.id, mine.rows[0]?.invoices, mine.rows[0]?.due], [1, supplier, 1, 14800]);
+  const all = await owner.page({ search: "", sort: "due", descending: true, offset: 0 });
+  assert.ok(all.rows.every((r, i, a) => i === 0 || a[i - 1].due >= r.due));
+  assert.equal(all.rows.length, Math.min(50, all.total));
+  assert.equal(await code(waiter.page({ search: "", sort: "due", descending: true, offset: 0 })), "NO_PERMISSION");
+});

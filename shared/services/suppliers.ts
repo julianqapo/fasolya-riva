@@ -3,7 +3,7 @@
 // received on an invoice (product_finish) and the money paid on it (invoice_transaction), and the functions that change
 // them (create_supplier, update_supplier, create_invoice, receive_stock, record_invoice_payment,
 // cancel_invoice_transaction, set_discount, remove_discount). Money in each currency's smallest unit. The page knows
-// only this interface; services.container.ts picks the real one (Supabase) or the pretend one (mock).
+// only this interface; services.container.ts gives it the Supabase one.
 import type { Currency, Discount, PaymentMethod } from "./bills.ts";
 import type { Unit } from "./menu.ts";
 import type { LocalText } from "./text.ts";
@@ -39,20 +39,6 @@ export type SupplierQuery = { search: string; sort: SupplierSort; descending: bo
 export type SupplierRow = Supplier & { invoices: number | null };
 /** One page: up to 50 suppliers, how many match, what is owed to all of them (null without a money permission). */
 export type SupplierPage = { rows: SupplierRow[]; total: number; due: number | null; moneySeen: boolean };
-
-/** The page list_suppliers answers, from every supplier (with its invoices count): for the pretend service and its tests. */
-export function supplierPage(all: SupplierRow[], q: SupplierQuery): SupplierPage {
-  const needle = q.search.trim().toLowerCase();
-  const shown = all.filter((s) => !needle || s.name.toLowerCase().includes(needle) || (s.email ?? "").toLowerCase().includes(needle));
-  const key = (s: SupplierRow): string | number | null => ({ name: s.name, email: s.email || null, invoices: s.invoices, due: s.due })[q.sort];
-  const sorted = [...shown].sort((a, b) => {
-    const ka = key(a), kb = key(b);
-    if (ka === null || kb === null) return ka === kb ? a.id - b.id : ka === null ? 1 : -1;
-    const c = typeof ka === "number" ? ka - (kb as number) : String(ka).localeCompare(String(kb));
-    return c !== 0 ? (q.descending ? -c : c) : a.id - b.id;
-  });
-  return { rows: sorted.slice(q.offset, q.offset + 50), total: shown.length, due: shown.reduce((n, s) => n + s.due, 0), moneySeen: true };
-}
 
 export interface SuppliersDb {
   /** The suppliers still in use (removed ones left out), those owed money first, and the currencies. */
