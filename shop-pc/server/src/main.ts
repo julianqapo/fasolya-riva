@@ -85,13 +85,13 @@ const key = loadLocalKey(config.keyFile);
 // live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts); the same wake-up tells
 // the sync worker a change was queued
 let lifecycle: Lifecycle | null = null;
-// cloud mode: staff log in through the cloud, so the PC also checks the cloud's own logins (its public keys, every hour)
+// cloud mode: staff log in through the cloud, so the PC also checks the cloud's own logins (its public keys: jwt.ts says when
+// they are read)
 // only this PC's own business's logins: the cloud signs every business's (jwt.ts)
 const cloudVerifier = config.cloudUrl ? createCloudVerifier(config.cloudUrl, () => pairing?.state().id_business ?? null) : null;
 if (cloudVerifier) {
-  const refresh = () => void cloudVerifier.refresh().catch(() => undefined);
-  refresh();
-  setInterval(refresh, 3_600_000).unref();
+  cloudVerifier.tick();
+  setInterval(() => cloudVerifier.tick(), 60_000).unref();
 }
 const live = createLive({ key, verify: cloudVerifier ? (t, n) => cloudVerifier.verify(t, n) : undefined });
 const listener = listen(config.dbUrl, live, () => lifecycle?.wake());

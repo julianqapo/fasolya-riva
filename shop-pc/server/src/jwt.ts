@@ -53,20 +53,31 @@ export function verifyJwt(token: string, key: string, nowSeconds: number): Claim
  *  on every request the PC passes on. Same claims and limits as a login this PC signs.
  *  business: the business this PC serves (null before pairing: no cloud login is taken). Why: the cloud signs the logins
  *  of every business's staff (BUSINESS ISOLATION RULE). Example: a waiter of Adam Grill on Riva's Wi-Fi sent his own
- *  login to Riva's PC, and it read him its version and wrote his failed calls into its error log. */
+ *  login to Riva's PC, and it read him its version and wrote his failed calls into its error log.
+ *  When the keys are read: at start; every minute while it has none (the PC started before the internet, e.g. after a
+ *  power cut); every hour after that; and when a login names a key it does not know (the cloud changed its keys), at
+ *  most once a minute. Why: with no keys every cloud login is refused, so for up to an hour the tablets' screens stopped
+ *  updating by themselves and the PC's own pages refused staff (owner, 2026-12-02). */
 export function createCloudVerifier(cloudUrl: string, business: () => number | null, fetchJwks: () => Promise<{ keys: Record<string, unknown>[] }> =
-  async () => (await fetch(`${cloudUrl.replace(/\/+$/, "")}/auth/v1/.well-known/jwks.json`, { signal: AbortSignal.timeout(10_000) })).json()) {
+  async () => (await fetch(`${cloudUrl.replace(/\/+$/, "")}/auth/v1/.well-known/jwks.json`, { signal: AbortSignal.timeout(10_000) })).json(),
+  clockMs: () => number = Date.now) {
   let keys = new Map<string, KeyObject>();
+  let lastTry = -Infinity, lastRead = -Infinity;
+  async function refresh() {
+    lastTry = clockMs();
+    const jwks = await fetchJwks();
+    const next = new Map<string, KeyObject>();
+    for (const k of jwks.keys ?? []) {
+      if (k.kty === "EC" && k.crv === "P-256" && typeof k.kid === "string") next.set(k.kid, createPublicKey({ key: { kty: "EC", crv: "P-256", x: String(k.x), y: String(k.y) }, format: "jwk" }));
+    }
+    if (next.size) { keys = next; lastRead = clockMs(); }
+  }
+  const tryNow = () => void refresh().catch(() => undefined);
   return {
-    /** Reads the cloud's public keys again (at start, every hour, and when a login names a key not known yet). */
-    async refresh() {
-      const jwks = await fetchJwks();
-      const next = new Map<string, KeyObject>();
-      for (const k of jwks.keys ?? []) {
-        if (k.kty === "EC" && k.crv === "P-256" && typeof k.kid === "string") next.set(k.kid, createPublicKey({ key: { kty: "EC", crv: "P-256", x: String(k.x), y: String(k.y) }, format: "jwk" }));
-      }
-      if (next.size) keys = next;
-    },
+    /** Reads the cloud's public keys again now. */
+    refresh,
+    /** Called every minute: reads them when it has none (once a minute) or when the last read is an hour old. */
+    tick() { if (keys.size ? clockMs() - lastRead >= 3_600_000 : clockMs() - lastTry >= 60_000) tryNow(); },
     verify(token: string, nowSeconds: number): Claims | null {
       const parts = token.split(".");
       if (parts.length !== 3) return null;
@@ -76,7 +87,10 @@ export function createCloudVerifier(cloudUrl: string, business: () => number | n
         claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
       } catch { return null; }
       const key = typeof header.kid === "string" ? keys.get(header.kid) : undefined;
-      if (header.alg !== "ES256" || !key) return null;
+      if (header.alg !== "ES256") return null;
+      // a key not known yet: the cloud may have changed its keys; read them again, at most once a minute (a forged login
+      // naming made-up keys must never flood the cloud). This login is refused; the app's next request finds the key.
+      if (!key) { if (clockMs() - lastTry >= 60_000) tryNow(); return null; }
       const ok = cryptoVerify("sha256", Buffer.from(`${parts[0]}.${parts[1]}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(parts[2], "base64url"));
       if (!ok) return null;
       const { iat, exp, id_business, id_staff, role, sub } = claims;

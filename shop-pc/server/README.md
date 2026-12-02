@@ -105,7 +105,7 @@ granted to staff logins.
    the staff login to the PC, which passes them on to the cloud as they came (the cloud's publishable key in place of the
    app's "shop-pc"; another business's staff login is a wrong login here). The cloud checks every login and right itself.
    The PC checks the cloud's staff logins with the cloud's public keys (jwt.ts: createCloudVerifier) for its live updates
-   and pages, and takes only its own business's: the cloud signs every business's staff logins, so a waiter of another
+   and pages (keys read at start, every minute while it has none, every hour, and on a login with a key it does not know), and takes only its own business's: the cloud signs every business's staff logins, so a waiter of another
    business on the shop's Wi-Fi is refused (a PC not paired yet takes none); one cloud subscription per table (bills, order lines, app orders) feeds every tablet; the print worker reads
    list_print_jobs_cloud and marks with mark_lines_printed_cloud. When the owner switches to the shop PC, this stops and the
    copy starts.

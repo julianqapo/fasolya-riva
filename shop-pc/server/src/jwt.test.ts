@@ -1,4 +1,4 @@
-// shop-pc/server/src/jwt.test.ts — only a login this PC signed, with HS256, inside its 12 hours, is accepted (jwt.ts).
+// shop-pc/server/src/jwt.test.ts — only a login this PC signed, with HS256, inside its 12 hours, is accepted (jwt.ts). In cloud mode, when the cloud's keys are read.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -58,4 +58,49 @@ test("cloud mode: a staff login the cloud signed (ES256) is checked with the clo
   assert.equal(v.verify(make({ ...good, id_business: 8 }), now), null, "another business's staff: the same cloud signed it, still refused");
   mine = null;
   assert.equal(v.verify(make(good), now), null, "a PC not paired yet takes no cloud login");
+});
+
+test("cloud mode: keys missing at start are read again within a minute; a new cloud key is read on its first login, at most once a minute", async () => {
+  const { generateKeyPairSync, sign } = await import("node:crypto");
+  const { createCloudVerifier } = await import("./jwt.ts");
+  const a = generateKeyPairSync("ec", { namedCurve: "P-256" }), b = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = (p: typeof a, kid: string) => ({ ...(p.publicKey.export({ format: "jwk" }) as object), kid });
+  let internet = false, served = [jwk(a, "k1")], reads = 0, clock = 0;
+  const v = createCloudVerifier("http://cloud", () => 7, async () => { reads++; if (!internet) throw new Error("no internet"); return { keys: served }; }, () => clock);
+  const now = 1_800_000_000;
+  const make = (kid: string, key: typeof a) => {
+    const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const head = enc({ alg: "ES256", kid, typ: "JWT" }), body = enc({ sub: "s", role: "authenticated", id_business: 7, id_staff: 3, iat: now - 10, exp: now + 3600 });
+    return `${head}.${body}.${sign("sha256", Buffer.from(`${head}.${body}`), { key: key.privateKey, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 10));
+  // the PC starts before the internet (a power cut): no keys, every cloud login refused
+  v.tick(); await settle();
+  assert.equal(v.verify(make("k1", a), now), null);
+  internet = true;
+  clock = 30_000; v.tick(); await settle();
+  assert.equal(reads, 1, "not before a minute: a dead line is not hammered");
+  clock = 60_000; v.tick(); await settle();
+  assert.equal(v.verify(make("k1", a), now)?.id_staff, 3, "a minute later the keys are there: before, an hour");
+  // with keys, the minute tick does not read them again until the hour
+  clock = 120_000; v.tick(); await settle();
+  assert.equal(reads, 2);
+  // the cloud changes its keys: the first login with the new key makes the PC read them, the next one passes
+  served = [jwk(b, "k2")];
+  clock = 200_000;
+  assert.equal(v.verify(make("k2", b), now), null, "the first one, refused while the keys are read");
+  await settle();
+  assert.equal(reads, 3);
+  assert.equal(v.verify(make("k2", b), now)?.id_staff, 3, "the next one passes");
+  // made-up keys never flood the cloud: at most one read a minute
+  for (let i = 0; i < 50; i++) v.verify(make(`fake${i}`, a), now);
+  await settle();
+  assert.equal(reads, 3, "within the minute of the last read: none");
+  clock = 260_000;
+  for (let i = 0; i < 50; i++) v.verify(make(`fake${i}`, a), now);
+  await settle();
+  assert.equal(reads, 4, "a minute later: one");
+  // the hour: read again
+  clock = 260_000 + 3_600_000; v.tick(); await settle();   // an hour after the last read
+  assert.equal(reads, 5);
 });
