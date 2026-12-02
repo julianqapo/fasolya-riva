@@ -50,8 +50,11 @@ export function verifyJwt(token: string, key: string, nowSeconds: number): Claim
 /** Cloud mode with a shop PC (CLAUDE.md section 2, Who talks to what): staff log in through the cloud's signing function,
  *  so their logins are signed by the cloud (ES256, the project's key). The PC checks them with the cloud's public keys
  *  (its JWKS: public, fetched from the cloud and kept), for the live updates and its own pages; the cloud checks them again
- *  on every request the PC passes on. Same claims and limits as a login this PC signs. */
-export function createCloudVerifier(cloudUrl: string, fetchJwks: () => Promise<{ keys: Record<string, unknown>[] }> =
+ *  on every request the PC passes on. Same claims and limits as a login this PC signs.
+ *  business: the business this PC serves (null before pairing: no cloud login is taken). Why: the cloud signs the logins
+ *  of every business's staff (BUSINESS ISOLATION RULE). Example: a waiter of Adam Grill on Riva's Wi-Fi sent his own
+ *  login to Riva's PC, and it read him its version and wrote his failed calls into its error log. */
+export function createCloudVerifier(cloudUrl: string, business: () => number | null, fetchJwks: () => Promise<{ keys: Record<string, unknown>[] }> =
   async () => (await fetch(`${cloudUrl.replace(/\/+$/, "")}/auth/v1/.well-known/jwks.json`, { signal: AbortSignal.timeout(10_000) })).json()) {
   let keys = new Map<string, KeyObject>();
   return {
@@ -79,6 +82,7 @@ export function createCloudVerifier(cloudUrl: string, fetchJwks: () => Promise<{
       const { iat, exp, id_business, id_staff, role, sub } = claims;
       if (typeof iat !== "number" || typeof exp !== "number" || exp <= nowSeconds || iat > nowSeconds + 60 || exp - iat > HOURS * 3600) return null;
       if (!Number.isSafeInteger(id_business) || !Number.isSafeInteger(id_staff) || role !== "authenticated" || typeof sub !== "string") return null;
+      if (id_business !== business()) return null;   // another business's login, signed by the same cloud
       return claims as Claims;
     },
   };

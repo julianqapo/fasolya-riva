@@ -86,7 +86,8 @@ const key = loadLocalKey(config.keyFile);
 // the sync worker a change was queued
 let lifecycle: Lifecycle | null = null;
 // cloud mode: staff log in through the cloud, so the PC also checks the cloud's own logins (its public keys, every hour)
-const cloudVerifier = config.cloudUrl ? createCloudVerifier(config.cloudUrl) : null;
+// only this PC's own business's logins: the cloud signs every business's (jwt.ts)
+const cloudVerifier = config.cloudUrl ? createCloudVerifier(config.cloudUrl, () => pairing?.state().id_business ?? null) : null;
 if (cloudVerifier) {
   const refresh = () => void cloudVerifier.refresh().catch(() => undefined);
   refresh();

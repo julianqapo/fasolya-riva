@@ -39,7 +39,8 @@ test("cloud mode: a staff login the cloud signed (ES256) is checked with the clo
   const { createCloudVerifier } = await import("./jwt.ts");
   const pair = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const pub = pair.publicKey.export({ format: "jwk" }) as Record<string, unknown>;
-  const v = createCloudVerifier("http://cloud", async () => ({ keys: [{ ...pub, kid: "k1" }] }));
+  let mine: number | null = 7;
+  const v = createCloudVerifier("http://cloud", () => mine, async () => ({ keys: [{ ...pub, kid: "k1" }] }));
   await v.refresh();
   const now = 1_800_000_000;
   const make = (claims: object, kid = "k1", key = pair.privateKey) => {
@@ -54,4 +55,7 @@ test("cloud mode: a staff login the cloud signed (ES256) is checked with the clo
   const stranger = generateKeyPairSync("ec", { namedCurve: "P-256" });
   assert.equal(v.verify(make(good, "k1", stranger.privateKey), now), null, "signed by anyone else");
   assert.equal(v.verify(make({ ...good, id_staff: undefined }), now), null, "not a staff login");
+  assert.equal(v.verify(make({ ...good, id_business: 8 }), now), null, "another business's staff: the same cloud signed it, still refused");
+  mine = null;
+  assert.equal(v.verify(make(good), now), null, "a PC not paired yet takes no cloud login");
 });
