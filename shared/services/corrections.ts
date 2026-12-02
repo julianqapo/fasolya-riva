@@ -13,14 +13,6 @@ export type ClosedSort = "bill" | "closed" | "where" | "total";
 export type ClosedQuery = { period: ClosedPeriod; number: number | null; sort: ClosedSort; descending: boolean; offset: number };
 export type ClosedPage = { rows: ClosedBill[]; total: number };
 
-/** The page list_closed_bills answers, from every closed bill of the period: for the pretend service and its tests. */
-export function closedPage(all: ClosedBill[], q: ClosedQuery): ClosedPage {
-  const shown = q.number === null ? all : all.filter((b) => b.id === q.number);
-  const key = (b: ClosedBill) => ({ bill: b.id, closed: b.closedAt.getTime(), where: b.placeNumber ?? 0, total: b.finalTotal })[q.sort];
-  const sorted = [...shown].sort((a, b) => { const c = key(a) - key(b) || a.id - b.id; return q.descending ? -c : c; });
-  return { rows: sorted.slice(q.offset, q.offset + 50), total: shown.length };
-}
-
 export interface CorrectionsDb {
   /** One page of closed bills, sorted and counted by the database (list_closed_bills, TABLE READ RULE). Errors: NO_PERMISSION. */
   page(q: ClosedQuery): Promise<ClosedPage>;
