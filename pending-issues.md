@@ -90,7 +90,7 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Example:** Riva's cook drops a bag of rice on Friday; the owner taps Damaged on the tablet at the restaurant and gets
   "Something went wrong"; the stock still counts the rice, so the evening's sales take it from a bag that is gone.
 - **Proposed fix:** add the four names to the allow-list, and make the guard also read the names in such tables (or write
-  the four calls out in `supabase/inventory.ts`); `supabase/inventory.int.test.ts` (waiting, not committed) then passes.
+  the four calls out in `supabase/inventory.ts`); the last test of `supabase/inventory.int.test.ts` (marked todo) then passes.
 
 ## Approving an app order ignores a rejected line that is not in it (found 2026-12-01)
 
