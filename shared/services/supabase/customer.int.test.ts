@@ -200,9 +200,12 @@ test("leaving the table ends the chat for both; a takeaway on its way stops her 
   assert.equal((await staff.listWaiting()).orders.some((w) => w.orderGroup === waiting), false);
 });
 
-test("a garbled QR code is refused as not found, never as \"something went wrong\"", { skip, todo: "pending-issues.md: A garbled QR code gives Something went wrong" }, async () => {
+test("a garbled QR code is refused as not found, never as \"something went wrong\"", { skip }, async () => {
   const t = await seat(78);
-  assert.equal(await code(sara.table.join(RIVA, t.id, "wrong")), "NOT_FOUND");
+  for (const garbled of ["wrong", t.token.slice(0, 13), `${t.token}x`]) {
+    assert.equal(await code(sara.table.join(RIVA, t.id, garbled)), "NOT_FOUND", garbled);
+  }
+  assert.equal(await code(sara.table.join(RIVA, Number.NaN, t.token)), "NOT_FOUND", "a bill number that is not a number");
 });
 
 test("a debt shows in the currency of the place that gave it", { skip }, async () => {

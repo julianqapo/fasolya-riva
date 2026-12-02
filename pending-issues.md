@@ -100,16 +100,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Proposed fix:** filter on `discharged_at` instead of `created_at` (app code only, no migration); add a check to
   `supabase/reports.int.test.ts`.
 
-## A garbled QR code gives "Something went wrong" (found 2026-12-01)
-
-- **What goes wrong:** a table's join code is a uuid; a link whose code is cut or mistyped is not one, so the database
-  refuses the call before `join_reservation` runs, with a raw error the app can only show as "Something went wrong"
-  (CLEAR ERRORS), instead of "This table is not open yet, or the code is wrong".
-- **Example:** Lana's camera reads a scratched QR code as `.../join/412/3f2a9`; she is told something went wrong and
-  tries again and again, instead of being told to ask the waiter.
-- **Proposed fix:** the customer service refuses a code that is not a uuid's shape with NOT_FOUND before calling (app
-  code only, no migration); the waiting test in `supabase/customer.int.test.ts` (marked todo) then passes.
-
 ## Before launch: the live apps run on the development database (owner, 2026-11-29)
 
 - **Where it stands:** `restaurant.fasolya.com`, `go.fasolya.com` and `fasolya.com` are live on Vercel and built from

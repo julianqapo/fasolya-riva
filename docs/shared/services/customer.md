@@ -23,5 +23,5 @@ code. Implementation: `supabase/customer.ts`, tested on real rows in `supabase/c
 copy of the cloud database (NO DUMMY DATA RULE): two customers sign up with an email code, find Riva, join her tables by
 their QR codes, chat, block, take a debt the owner put on their account, and delete their accounts. Why: the pretend one
 answered what its writer expected; the real rows showed that a debt came without its currency (fixed in 0191) and a
-garbled QR code answers "Something went wrong" (pending-issues.md). Not covered there: the own photo (file storage) and live chat
+garbled QR code answered "Something went wrong" (now `join` refuses a code that is not a uuid's shape as NOT_FOUND). Not covered there: the own photo (file storage) and live chat
 updates (Realtime), which the development copy does not answer.

@@ -6,6 +6,9 @@ import { createClient, type SupabaseClient, type Session } from "@supabase/supab
 import type { AccountService, Chat, Currency, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
   PlacesService, Profile, ProfileService, TableService, Visit } from "../customer.ts";
 import { DbError, withTimeout } from "../errors.ts";
+
+/** A table's join code as the database makes it (join_token, a uuid), in any letter case. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { toDbError } from "./errors.ts";
 import { sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { newRequestKey } from "../request-key.ts";
@@ -201,7 +204,12 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
   };
 
   const table: TableService = {
-    async join(idBusiness, idReservation, token) { await api("join_reservation", { p_id_business: idBusiness, p_id_reservation: idReservation, p_join_token: token }); },
+    async join(idBusiness, idReservation, token) {
+      // a QR code read in part, or a link mistyped, is a wrong code, not "something went wrong": the database would refuse
+      // a code that is not a uuid's shape before join_reservation could say NOT_FOUND (CLEAR ERRORS)
+      if (!Number.isSafeInteger(idReservation) || !UUID.test(token)) throw new DbError("NOT_FOUND");
+      await api("join_reservation", { p_id_business: idBusiness, p_id_reservation: idReservation, p_join_token: token });
+    },
     async bill(idBusiness) {
       const r = await call<Record<string, unknown> | null>("get_my_bill", { p_id_business: idBusiness });
       return r ? { idReservation: Number(r.id_reservation), joinToken: String(r.join_token), table: (r.place as string | null) ?? null, since: String(r.since),
