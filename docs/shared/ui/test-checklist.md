@@ -101,6 +101,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-02 (staff app, the error page): a production build (plain files), with a page made to crash for the check
+(removed after), opened without a login so it showed without a business; `scripts/ui-sweep.js` at all 13 sizes of section
+3, English and Arabic: nothing found, and the message with Try again was on screen at every size, the side menu (the
+phone's tab bar) still there. Not checked: signed in (the user card and the business's name), the crash of the whole app
+(`global-error.tsx`), which no page can cause on purpose; dark theme.
+
 2026-12-02 (customer app, the error page and "New version ready"): a production build (`next start`), signed out, with a
 page made to crash for the check (removed after) and a newer `/version.json` served; `scripts/ui-sweep.js` on the crashed
 page and on Orders with the notice, at all 13 sizes of section 3, English and Arabic: nothing found, and each state was on

@@ -192,14 +192,5 @@
   "help.order_pick_city.summary": "ܡܚܘܐ ܡܕܝܢ̈ܬܐ ܕܫܘܝܢ ܥܡ ܡܐ ܕܟܬܒܬ.",
   "help.order_pick_city.step.1": "ܟܬܘܒ ܐܬܘ̈ܬܐ ܩܠܝܠ̈ܐ، ܘܒܬܪܟܢ ܩܘܪ ܥܠ ܡܕܝܢܬܟ.",
   "error.DEBT_ALREADY_ANSWERED": "ܥܢܝܬ ܠܗܢܐ ܚܘܒܐ ܡܢ ܩܕܝܡ.",
-  "error.CHAT_UNAVAILABLE": "ܗܢܐ ܒܪܢܫܐ ܠܐ ܡܨܐ ܠܡܡܠܠܘ ܗܫܐ.",
-  "crashed.title": "ܐܝܬ ܦܘܕܐ",
-  "crashed.sub": "ܗܢܐ ܦܐܬܐ ܟܠܐ",
-  "crashed.line": "ܢܣܝ ܙܒܢܐ ܐܚܪܢܐ، ܐܘ ܦܬܚ ܦܐܬܐ ܐܚܪܢܐ.",
-  "help.crashed.title": "ܦܐܬܐ ܟܠܐ",
-  "help.crashed.purpose": "ܡܕܡ ܒܗܢܐ ܦܐܬܐ ܐܬܬܒܪ. ܫܪܟܐ ܕܡܦܠܚܢܘܬܐ ܦܠܚ.",
-  "help.crashed.step.1": "ܕܘܫ ܢܣܝ ܙܒܢܐ ܐܚܪܢܐ ܠܡܦܬܚ ܗܢܐ ܦܐܬܐ ܡܢ ܕܪܝܫ.",
-  "help.crashed.step.2": "ܐܢ ܟܠܐ ܬܘܒ، ܦܬܚ ܦܐܬܐ ܐܚܪܢܐ ܘܗܦܘܟ ܒܬܪܟܢ.",
-  "help.crashed_retry.summary": "ܦܬܚ ܗܢܐ ܦܐܬܐ ܡܢ ܕܪܝܫ.",
-  "help.crashed_retry.step.1": "ܕܘܫ ܚܕ ܙܒܢܐ. ܗܢܐ ܦܐܬܐ ܒܠܚܘܕ ܡܬܛܥܢ ܬܘܒ."
+  "error.CHAT_UNAVAILABLE": "ܗܢܐ ܒܪܢܫܐ ܠܐ ܡܨܐ ܠܡܡܠܠܘ ܗܫܐ."
 }

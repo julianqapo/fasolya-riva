@@ -1,0 +1,41 @@
+// apps/staff/app/error-pages.test.ts — guards for the staff app's error boundary (CLAUDE.md section 9; added 2026-12-02,
+// when the staff app was found without one): error.tsx draws "Something went wrong" with Try again in the staff shell,
+// global-error.tsx catches a crash of what every page sits in, both in the four languages with their help.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { helpKeys } from "@fasolya/ui/help";
+import { crashedHelp } from "./error-help.ts";
+
+const read = (f: string) => readFileSync(`apps/staff/app/${f}`, "utf8");
+
+test("a crashed page shows Something went wrong with Try again, inside the staff shell", () => {
+  const src = read("error.tsx");
+  assert.match(src, /^"use client";/, "error.tsx must be a client component (Next.js)");
+  assert.match(src, /<StaffShell\b/, "the side menu stays, so the waiter can open another page");
+  assert.match(src, /onClick=\{reset\}/, "Try again draws the page again");
+  assert.match(src, /console\.error/, "an unforeseen crash is logged for the developer");
+});
+
+test("a crash of the whole app has its own page, with its own <html> and the layout's colours", () => {
+  const src = read("global-error.tsx");
+  assert.match(src, /^"use client";/);
+  assert.match(src, /<html\b[\s\S]*<body\b/, "global-error replaces the root layout, so it brings <html> and <body>");
+  assert.match(src, /from "\.\/boot\.ts"/, "the same theme CSS and boot script as layout.tsx");
+  assert.match(src, /location\.reload\(\)/, "Try again reloads the app");
+  assert.match(read("layout.tsx"), /from "\.\/boot\.ts"/, "layout.tsx and global-error.tsx share boot.ts");
+});
+
+test("the error page's words and every help text exist in every language", () => {
+  for (const lang of ["en", "ar", "syr", "ku"]) {
+    const words = JSON.parse(readFileSync(`shared/ui/i18n/${lang}.json`, "utf8")) as Record<string, string>;
+    for (const key of ["crashed.title", "crashed.sub", "crashed.line", "try_again", ...helpKeys(crashedHelp)])
+      assert.ok(words[key], `shared/ui/i18n/${lang}.json has no "${key}"`);
+  }
+});
+
+test("the help explains every button the error page draws", () => {
+  const ids = new Set(crashedHelp.buttons.map((b) => b.id));
+  for (const m of read("error.tsx").matchAll(/data-help="([^"]+)"/g)) assert.ok(ids.has(m[1]), `"${m[1]}" is not in error-help.ts`);
+  for (const id of ["install-app", "sidebar-toggle", "sign-out"]) assert.ok(ids.has(id), `the shell's "${id}" is not in error-help.ts`);
+});

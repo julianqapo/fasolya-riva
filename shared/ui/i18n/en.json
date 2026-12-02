@@ -276,5 +276,14 @@
   "emergency.mode": "Emergency mode: the internet is down. Log in again here; this page is not protected.",
   "emergency.back": "Internet is back. Finish what you're doing, then go back to the app.",
   "emergency.back_apple": "Close this page and open Fasolya from the home screen.",
-  "error.EMERGENCY_CLOSED": "The internet works again: go back to the app at its normal address."
+  "error.EMERGENCY_CLOSED": "The internet works again: go back to the app at its normal address.",
+  "crashed.title": "Something went wrong",
+  "crashed.sub": "This page stopped",
+  "crashed.line": "Try again, or open another page.",
+  "help.crashed.title": "A page stopped",
+  "help.crashed.purpose": "Something on this page broke. The rest of the app still works.",
+  "help.crashed.step.1": "Tap Try again to open this page again.",
+  "help.crashed.step.2": "If it stops again, open another page and come back later.",
+  "help.crashed_retry.summary": "Opens this page again.",
+  "help.crashed_retry.step.1": "Tap it once. Only this page loads again."
 }

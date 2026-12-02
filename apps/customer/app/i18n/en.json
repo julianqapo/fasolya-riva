@@ -192,14 +192,5 @@
   "help.order_pick_city.summary": "Shows the cities that match what you type.",
   "help.order_pick_city.step.1": "Type a few letters, then tap your city.",
   "error.DEBT_ALREADY_ANSWERED": "You already answered this debt.",
-  "error.CHAT_UNAVAILABLE": "This person cannot chat now.",
-  "crashed.title": "Something went wrong",
-  "crashed.sub": "This page stopped",
-  "crashed.line": "Try again, or open another tab.",
-  "help.crashed.title": "A page stopped",
-  "help.crashed.purpose": "Something on this page broke. The rest of the app still works.",
-  "help.crashed.step.1": "Tap Try again to open this page again.",
-  "help.crashed.step.2": "If it stops again, open another tab and come back later.",
-  "help.crashed_retry.summary": "Opens this page again.",
-  "help.crashed_retry.step.1": "Tap it once. Only this page loads again."
+  "error.CHAT_UNAVAILABLE": "This person cannot chat now."
 }

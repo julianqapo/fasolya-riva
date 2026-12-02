@@ -12,6 +12,8 @@ Groups: `(shared)` for every business type, or `(restaurant)`, `(hotel)`, `(clin
 Add one line per page, under its group, when it is built:
 `- [Page name](staff/(<group>)/<page>/README.md) — what it is for`
 
+- [Error pages](staff/error-pages.md) — a crashed page shows "Something went wrong" in the shell with Try again; a crash of the whole app its own page
+
 Built:
 - [Login](staff/login/README.md) — Owner tab (email and 6-digit code, no password), Staff tab (link name, username, password), the guard that closes every other page, log out
 - [Set up this shop PC](staff/setup/README.md) — on a new shop PC: a staff member asks for it, the owner approves it, the business is copied; then the login

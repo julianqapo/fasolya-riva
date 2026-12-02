@@ -95,10 +95,11 @@ who tapped a tab was thrown onto the login with no word of why. Their words are 
 
 **A page that crashes (`app/error.tsx`, `app/global-error.tsx`, 2026-12-02; CLAUDE.md section 9):** a page that crashes is
 replaced by "Something went wrong" in the customer frame, its tabs still there, with "This page did not load", "Try
-again, or open another tab" and Try again, which draws the page again; the crash is logged in the console for the
+again, or open another page" and Try again, which draws the page again; the crash is logged in the console for the
 developer. If what every page sits in crashes (the providers, or the frame itself), `global-error.tsx` shows the same
 message on its own page, in the device's remembered language and theme, and Try again reloads the app. Its help
-`crashedHelp` (`frame-help.ts`), its words `crashed.*` (`app/i18n/`). Why: one broken page showed Next.js's own bare
+`crashedHelp` (`frame-help.ts`), its words `crashed.*` (`shared/ui/i18n/`, shared with the staff app's error pages:
+docs/staff/error-pages.md). Why: one broken page showed Next.js's own bare
 error page, in English, and the customer lost the tabs. Guard: `apps/customer/app/app-status.test.ts`.
 
 **New version ready (2026-12-02; CLAUDE.md section 2, Releases and updates):** each build writes `/version.json` with its

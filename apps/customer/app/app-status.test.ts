@@ -30,10 +30,11 @@ test("a crash of the whole app has its own page, with its own <html>", () => {
 
 test("the error pages' words and help exist in every language", () => {
   for (const lang of LANGS) {
-    const words = JSON.parse(read(`i18n/${lang}.json`)) as Record<string, string>;
+    // the error pages' own words are shared with the staff app (shared/ui/i18n/); "This page did not load" is the customer's
+    const words = { ...JSON.parse(readFileSync(`shared/ui/i18n/${lang}.json`, "utf8")), ...JSON.parse(read(`i18n/${lang}.json`)) } as Record<string, string>;
     for (const key of ["crashed.title", "crashed.sub", "crashed.line", "load_failed", "try_again", "help.crashed.title", "help.crashed.purpose",
       "help.crashed.step.1", "help.crashed.step.2", "help.crashed_retry.summary", "help.crashed_retry.step.1"])
-      assert.ok(words[key], `apps/customer/app/i18n/${lang}.json has no "${key}"`);
+      assert.ok(words[key], `no ${lang} text for "${key}"`);
   }
 });
 
