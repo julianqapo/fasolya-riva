@@ -15,6 +15,12 @@ says whether this device gets them and turns them on or off.
 - `forget()` — signing out makes the cloud forget this device (the browser keeps its permission). Why: a signed-out
   tablet must get nobody's notifications. A login the database refused signs out without it (the database would refuse
   the removal too); the device then gets nothing either, because its next saved person is the next one to sign in.
-- Implementations: `supabase/push.ts` (the browser and the cloud), `mock/push.ts` (tests, `mock/push.test.ts`).
+- Implementation: `supabase/push.ts` (the browser and the cloud). Tested on real rows in `supabase/push.int.test.ts`, on
+  the development copy of the cloud database (NO DUMMY DATA RULE): the owner and a customer save their devices, an app
+  order and the kitchen's "ready" queue their notifications, and the push sender's own steps (`push_batch`, the words of
+  `message.ts`, `push_done`) find each device in its language, once; a device the push service calls gone is forgotten.
+  Why: a notification is a change in the database, so the database can be asked; only the phone's push service is a
+  stand-in (made-up device addresses, nothing sent). The browser's own question and subscription are tried on a real
+  device; the two plain helpers are in `push.test.ts`.
 - Used by `apps/staff/app/staff-push.ts` (the switch's hook) and `session.tsx` (sign-out). The switch itself is
   `shared/ui/components/PushSwitch.tsx`, in the user card's window (AppShell `notifications`).

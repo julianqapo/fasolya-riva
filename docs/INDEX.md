@@ -105,7 +105,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
 - [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase version, tested on real rows
 - [Shop PC](shared/services/shop-pc.md) — the owner's Shop PC card (approve, reject, switch, move back to the cloud) and the shop PC's setup page; Supabase and pretend versions
-- [Push](shared/services/push.md) — notifications on this device: on, off, following whoever signs in; Supabase and pretend versions
+- [Push](shared/services/push.md) — notifications on this device: on, off, following whoever signs in; Supabase version, tested on real rows
 
 ## Cloud functions (`cloud/functions/`)
 

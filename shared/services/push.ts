@@ -1,6 +1,6 @@
 // shared/services/push.ts — push notifications on this device (CLAUDE.md section 8): whether they are on, turning them on
 // or off, and keeping the device with whoever is signed in. The pages know only this interface; services.container.ts
-// picks the real one (supabase/push.ts) or the pretend one (mock/push.ts). Sending happens on the cloud (PUSH RULE).
+// gives it the real one (supabase/push.ts). Sending happens on the cloud (PUSH RULE).
 
 /** What this device can do now:
  *  unsupported    the browser has no Web Push (or the app has no push key set up);

@@ -29,7 +29,7 @@ PC or pretend data (CLAUDE.md section 5).
   Its one stand-in is the email code: a test cannot read a mailbox, so the code is kept for the test to type, and the
   login it gives passes through the database's own `custom_access_token_hook`. Run when `FASOLYA_DEV_CLOUD_URL` is set.
 - `mock/` — the pretend versions still left, being removed one area at a time (pending-issues.md: Remove the pretend
-  services). Settings, Staff, Logs, Printers, Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections, Reports, Online orders and the customer app have none any more.
+  services). Settings, Staff, Logs, Printers, Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections, Reports, Online orders, the customer app and push have none any more.
 - The staff app's `services.container.ts` always uses Supabase, from the environment (`apps/staff/.env.local`, the
   development project only; `.env.example` lists the two values); without them it stops with a clear message. Nothing
   runs on pretend data (owner, 2026-11-27: "no more dummy data, use data from the database"; NO DUMMY DATA RULE).
