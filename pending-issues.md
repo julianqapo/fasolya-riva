@@ -8,20 +8,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
-## Hybrid: an app order cancelled after it went on a bill is not shown to staff yet
-
-- **What goes wrong:** the shop PC's APPROVAL CHECK (sql/RULES.md, reservation_order_pending) finds an app order that is
-  on a bill here while the cloud says the customer cancelled it, or it was rejected or expired. The rule says staff see
-  an alert and decide; the shop PC finds it and keeps it (`orders.disagreements()` in shop-pc/server/src/orders.ts), but
-  no screen shows it yet: only the shop PC's own log says it.
-- **Example:** at 20:01 the waiter approves Sara's pizza for delivery and the internet drops; at 20:25 Sara, still seeing
-  "waiting", cancels; at 20:30 the internet is back. The shop PC knows the pizza is cancelled, but the driver still takes it.
-- **Proposed fix:** design it in `parked/apple-design/studio.html` first: a card at the top of the Online orders page,
-  "Sara's order was cancelled after it was approved: it is on bill #412", with Open bill. The shop PC answers it to the
-  page as one more read (nothing changes in the database). Built with the page's three layouts, help and four languages.
-
----
-
 ## Customer app: hotels, clinics and shops have no pages yet (owner, 2026-12-01: later)
 
 - **What goes wrong:** the customer app shows only restaurants. A hotel, clinic or shop appears in Places, but its own
@@ -34,20 +20,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   a new business type" says. Restaurant first was the owner's decision (Build order); the staff side of each type comes
   first too.
 - **What it changes:** the customer app only, one type at a time; the database already holds every type.
-
----
-
-## A customer's "wants bill" in hybrid mode never reaches the shop
-
-- **What goes wrong:** a customer asks for the bill in the app (ask_for_bill). The phone talks only to the cloud, so for
-  a hybrid business the request is saved on the cloud copy of the bill only (SYNC LOCK GUARD exception, 0125). The shop's
-  tablets read the shop computer's own database, so the Floor never shows "Wants bill"; and the next sync of that bill
-  from the shop puts the field back to the shop's value (owner's decision: the shop's copy wins).
-- **Example:** Riva's restaurant runs on its shop computer. Sara at table 3 taps "Ask for the bill"; the waiter's
-  tablet still shows table 3 as an ordinary open table, and Sara waits.
-- **Proposed fix:** the local server (Build order, step 5), which already watches the cloud for online orders, also
-  watches reservation.bill_requested_at on the cloud and calls set_bill_request on the shop computer when it appears.
-  Nothing changes in the database; it is a job of the local server program.
 
 ---
 
@@ -119,6 +91,9 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   Bartella, Alqosh, Tel Keppe, Duhok, Erbil, Mosul, Baghdad, …); one migration fills city.name_syr for those rows.
   Al Qūsh (Alqosh) is not on the list yet, because GeoNames gives it no population: the same migration adds it.
 - **What it changes:** one migration on the city table (cloud), its line in sql/INDEX.md. No function changes.
+- **Draft to check (2026-12-01, not checked by a Syriac speaker; owner: wait for a checker):** Mosul ܡܘܨܠ, Baghdad ܒܓܕܕ,
+  Erbil ܐܪܒܝܠ, Duhok ܢܘܗܕܪܐ, Kirkuk ܟܪܟܘܟ, Basra ܒܨܪܐ, Tel Keppe (Tallkayf) ܬܠܟܐܦܐ, Bartella (Bartalah) ܒܪܛܠܐ,
+  Qaraqosh (Al-Hamdaniya) ܒܓܕܝܕܐ. Ankawa is not on the list either: it and Alqosh need their GeoNames ids checked first.
 
 ---
 
