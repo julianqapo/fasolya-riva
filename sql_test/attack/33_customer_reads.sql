@@ -38,6 +38,19 @@ SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_orders()') -> 'wai
 SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_orders()') -> 'businesses' -> 0 ->> 'id')::bigint, 901::bigint, 'N27 and the place it is at');
 SELECT is(jsonb_array_length(atk.val(atk.cust(atk.c(2)), 'SELECT public.list_my_orders()') -> 'waiting'), 0, 'N27 c2 never sees c1''s order');
 
+-- list_my_orders (0189): an accepted order keeps each dish's note for the kitchen. c5 orders the same dish twice, once
+-- "no onions" and once plain, as a takeaway; after 901 approves it, c5 still sees the note on the right line, nobody else does.
+SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order('eeeeeeee-0000-4000-8000-000000000189', 901,
+  '[{"id_product":5001,"quantity":2,"note":"no onions"},{"id_product":5001,"quantity":1}]', 'takeaway', 5000, NULL)$$, 'N27 setup: c5 orders a takeaway with a note');
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.approve_online_order_cloud(%L)',
+  (SELECT order_group FROM public.reservation_order_pending WHERE id_customer = atk.c(5) AND id_business = 901 ORDER BY id DESC LIMIT 1)), 'N27 setup: 901 accepts it');
+SELECT is((SELECT l ->> 'note' FROM jsonb_array_elements(atk.val(atk.cust(atk.c(5)), 'SELECT public.list_my_orders()') -> 'tracking' -> 0 -> 'lines') l
+            WHERE (l ->> 'quantity')::numeric = 2), 'no onions', 'N27 allowed: the accepted dish still shows "no onions"');
+SELECT is(jsonb_array_length(atk.val(atk.cust(atk.c(5)), 'SELECT public.list_my_orders()') -> 'tracking' -> 0 -> 'lines'), 2,
+  'N27 the plain dish stays its own line, never merged into the noted one');
+SELECT is(jsonb_array_length(atk.val(atk.cust(atk.c(2)), 'SELECT public.list_my_orders()') -> 'tracking'), 0, 'N27 c2 never sees c5''s accepted order');
+SELECT is(jsonb_array_length(atk.val(atk.cust(atk.c(3)), 'SELECT public.list_my_orders()') -> 'tracking'), 0, 'N27 nor does c3 at another business');
+
 -- list_my_visits: only closed bills I was on, newest first, 20 a page. c5 sits at a new, empty bill (5100) at a new table 9, and it closes.
 INSERT INTO public.place (id, id_business, number) VALUES (5100, 901, 9);
 INSERT INTO public.reservation (id, id_business, order_type, id_place) VALUES (5100, 901, 'on_site', 5100);

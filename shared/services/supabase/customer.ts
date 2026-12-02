@@ -266,7 +266,7 @@ export function myOrdersFrom(r: Record<string, unknown> | null): MyOrders {
     tracking: ((r?.tracking as Record<string, unknown>[]) ?? []).map((t) => ({ idBusiness: Number(t.id_business), id: Number(t.id),
       idReservation: Number(t.id_reservation), type: t.order_type as "takeaway", status: t.status as "preparing", createdAt: String(t.created_at),
       total: Number(t.final_total ?? 0), lines: ((t.lines as Record<string, unknown>[]) ?? []).map((l) => ({ product: words(l.product),
-        quantity: Number(l.quantity), price: Number(l.price ?? 0) })) })),
+        quantity: Number(l.quantity), price: Number(l.price ?? 0), note: (l.note as string | null) ?? null })) })),
     places: ((r?.businesses as Record<string, unknown>[]) ?? []).map(placeRefFrom),
   };
 }

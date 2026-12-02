@@ -11,10 +11,10 @@ Shown under "On its way": orders still waiting and approved takeaways and delive
 today": ones cancelled or refused in the last day, with the reason (Why: a customer whose order was refused must learn
 why; Places' "Right now" shows only the ones on their way, as designed). (`itemsOf`, tested in `orders.test.ts`). Finished ones are on History.
 
-A dish sent with a note for the kitchen shows the note in grey under its name while the order waits (`list_my_orders`'
-`note`). Why: the customer checks that "no onions" went with it. Once approved, the order's dishes are read from its
-bill, which `list_my_orders` gives without notes, so the note no longer shows there (the kitchen and the ticket still
-have it).
+A dish sent with a note for the kitchen shows the note in grey under its name, while the order waits and after the place
+accepts it (`list_my_orders`' `note`, on accepted orders since 0189). Why: the customer checks that "no onions" went with
+it. Example: Sara orders a burger "no onions"; before 0189, once the place accepted it, Orders showed only "1 Burger" and
+she could not tell whether the note was lost. The same dish with and without a note stays two lines.
 
 | Button | What it does |
 |---|---|
