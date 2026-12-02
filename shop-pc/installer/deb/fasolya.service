@@ -1,0 +1,24 @@
+# shop-pc/installer/deb/fasolya.service — the shop PC program on Linux (CLAUDE.md section 2: a service that starts with the
+# computer and restarts by itself). It runs the launcher (run.mjs), which runs the current version and swaps versions.
+# Its own user, with one extra right: the ports below 1024 (80 for emergency mode, 443 for the secure address).
+[Unit]
+Description=Fasolya shop PC
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+User=fasolya
+Group=fasolya
+SupplementaryGroups=lp
+Environment=FASOLYA_DATA_DIR=/var/lib/fasolya
+ExecStart=/usr/lib/fasolya/node/bin/node /usr/lib/fasolya/run.mjs
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=40
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -46,5 +46,5 @@ export function supabaseServices(url: string, publishableKey: string, pushKey?: 
     // the printers this PC reaches, and the app orders cancelled after they went on a bill here
     printers: supabasePrinters(dataClient, loginGone, shopPc),
     bookings: supabaseBookings(dataClient, loginGone), corrections: supabaseCorrections(dataClient, loginGone),
-    shopPc: supabaseShopPc(dataClient, url, loginGone) } };
+    shopPc: supabaseShopPc(dataClient, url, loginGone, shopPc) } };
 }

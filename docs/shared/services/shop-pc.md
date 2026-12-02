@@ -18,6 +18,11 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   refused, with changes sent of the total), which the staff app shows on every screen (apps/staff/app/shop-pc-move.tsx).
   `unsentChanges()` (list_unsent_changes): on a switched-off PC, what never reached the cloud, a bill's actions on one card
   (the UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx). Its refusals carry their code like the database's, LOGIN_BLOCKED with its time.
+- On the shop PC's own address, Settings' **This shop PC** card (built 2026-12-01): `pcVersion()` (`GET /setup/v1/updates`,
+  any staff login: this PC's version, the next one (`ready`, or `back` for a withdrawn version), when it installs and its
+  problem code; null on the cloud address and on a PC that was not installed, which has no updates) and `updateNow()`
+  (`POST /setup/v1/update-now`, the owner: OWNER_ONLY for anyone else, NO_UPDATE when none is ready; CLOUD_ONLY on the cloud
+  address). The updates themselves: shop-pc/installer/README.md.
 - Implementations: the Supabase one (`supabase/shop-pc.ts`) and the pretend one (`mock/shop-pc.ts`: a PC that waits until
   approved, a wrong password, the fresh-login and POS-login checks, a move back to the cloud from a hybrid business
   (`hybrid: true`); tested in `mock/shop-pc.test.ts`).

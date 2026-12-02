@@ -1,0 +1,14 @@
+#!/bin/sh
+# shop-pc/installer/deb/preinst — before installing: the minimum shop PC (CLAUDE.md section 2: 4 GB of memory, 64 GB on an
+# SSD). It only warns, never stops: a weak PC still works, it is slow at the busiest hour.
+set -e
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+  mem_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+  disk_kb=$(df -Pk / 2>/dev/null | awk 'NR==2 {print $2}' || echo 0)
+  root_dev=$(findmnt -no SOURCE / 2>/dev/null | sed 's|/dev/||;s|[0-9]*$||;s|p$||' || true)
+  hdd=$(cat "/sys/block/$root_dev/queue/rotational" 2>/dev/null || echo 0)
+  if [ "${mem_kb:-0}" -lt 3500000 ] || [ "${disk_kb:-0}" -lt 60000000 ] || [ "$hdd" = 1 ]; then
+    echo "Fasolya: this PC is too weak. A shop PC needs 4 GB of memory and 64 GB on an SSD; orders may be slow at the busiest hour."
+  fi
+fi
+exit 0

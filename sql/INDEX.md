@@ -793,4 +793,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)
 - [0186_no_password_logins](migrations/0186_no_password_logins.sql) — cloud: a password login gets no owner claims and is no fresh owner login (EMAIL CODE LOGIN RULE)
 - [0187_no_password_customers](migrations/0187_no_password_customers.sql) — both: fn_customer_uid refuses a password login (EMAIL CODE LOGIN RULE)
+- [0188_releases_bucket](migrations/0188_releases_bucket.sql) — cloud: the storage bucket 'releases' (public to read, written only by the release workflow): the shop PCs' signed updates
 - [0189_my_orders_keep_notes](migrations/0189_my_orders_keep_notes.sql) — cloud: list_my_orders keeps each accepted dish's note for the kitchen, so the customer still sees "no onions"

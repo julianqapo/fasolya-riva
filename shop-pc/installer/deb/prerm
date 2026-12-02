@@ -1,0 +1,8 @@
+#!/bin/sh
+# shop-pc/installer/deb/prerm — before removing: the service stops (it finishes the tickets it is printing: TimeoutStopSec).
+set -e
+if [ "$1" = remove ]; then
+  systemctl stop fasolya.service 2>/dev/null || true
+  systemctl disable fasolya.service >/dev/null 2>&1 || true
+fi
+exit 0

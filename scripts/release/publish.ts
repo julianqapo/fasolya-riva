@@ -1,0 +1,65 @@
+// scripts/release/publish.ts — publishes a shop PC release, or withdraws one (CLAUDE.md section 2, Releases and updates,
+// step 4 and Going back), run by the release workflow only:
+//   release <dist>      uploads each update package of <dist>/files.json (shop-pc/installer/build.ts) to the 'releases'
+//                       bucket, then adds the version to releases.json and signs it with RELEASE_SIGNING_KEY;
+//   withdraw <version>  marks that version withdrawn in releases.json and signs it again: every shop PC on it goes back to
+//                       the version before by itself (updates.ts).
+// Every version is kept: nothing is ever deleted from the bucket. The same version is never published twice (a shop PC that
+// has it would never take the new files). The list is uploaded after the packages, so it never names a file not there yet.
+// Needs: FASOLYA_CLOUD_URL (the Supabase project), SUPABASE_SERVICE_ROLE_KEY (the project's own key, a workflow secret, the
+// only thing that may write the bucket), RELEASE_SIGNING_KEY (the private half, a workflow secret, release-key.ts).
+import { createPrivateKey, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { compareVersions, type ReleaseList } from "../../shop-pc/server/src/releases.ts";
+
+type Files = { version: string; date: string; files: ReleaseList["releases"][number]["files"] };
+
+/** The list with this version added (refused if it is there already), newest first. */
+export function addRelease(list: ReleaseList, built: Files): ReleaseList {
+  if (list.releases.some((r) => r.version === built.version)) throw new Error(`${built.version} is published already: give the release a new version`);
+  return { releases: [...list.releases, { version: built.version, date: built.date, files: built.files }]
+    .sort((a, b) => compareVersions(b.version, a.version)) };
+}
+
+/** The list with this version withdrawn (refused when it was never published, or when nothing older is left to go back to). */
+export function withdraw(list: ReleaseList, version: string): ReleaseList {
+  if (!list.releases.some((r) => r.version === version)) throw new Error(`${version} was never published`);
+  const out = { releases: list.releases.map((r) => (r.version === version ? { ...r, withdrawn: true } : r)) };
+  if (!out.releases.some((r) => !r.withdrawn)) throw new Error("no version would be left for the shop PCs to run");
+  return out;
+}
+
+/** The list's exact bytes and their Ed25519 signature. */
+export function signList(list: ReleaseList, privatePem: string): { bytes: Buffer; signature: Buffer } {
+  const bytes = Buffer.from(JSON.stringify(list, null, 2) + "\n");
+  return { bytes, signature: sign(null, bytes, createPrivateKey(privatePem)) };
+}
+
+async function main() {
+  const [action, arg] = process.argv.slice(2);
+  const base = process.env.FASOLYA_CLOUD_URL?.replace(/\/+$/, ""), key = process.env.SUPABASE_SERVICE_ROLE_KEY, pem = process.env.RELEASE_SIGNING_KEY;
+  if (!base || !key || !pem || !arg || (action !== "release" && action !== "withdraw")) {
+    console.error("usage: node scripts/release/publish.ts <release <dist> | withdraw <version>>, with FASOLYA_CLOUD_URL, SUPABASE_SERVICE_ROLE_KEY and RELEASE_SIGNING_KEY");
+    process.exit(2);
+  }
+  const put = async (name: string, body: Buffer, type: string, replace: boolean) => {
+    const r = await fetch(`${base}/storage/v1/object/releases/${name}`, { method: "POST", body: new Uint8Array(body),
+      headers: { authorization: `Bearer ${key}`, apikey: key, "content-type": type, "x-upsert": String(replace), "cache-control": "max-age=60" } });
+    if (!r.ok) throw new Error(`upload ${name}: ${r.status} ${await r.text()}`);
+  };
+  const current = await fetch(`${base}/storage/v1/object/public/releases/releases.json`, { cache: "no-store" });
+  const list: ReleaseList = current.ok ? await current.json() as ReleaseList : { releases: [] };
+  let next: ReleaseList;
+  if (action === "release") {
+    const built = JSON.parse(readFileSync(join(arg, "files.json"), "utf8")) as Files;
+    next = addRelease(list, built);
+    for (const f of Object.values(built.files)) await put(f!.name, readFileSync(join(arg, f!.name)), "application/gzip", false);
+  } else next = withdraw(list, arg);
+  const { bytes, signature } = signList(next, pem);
+  await put("releases.json.sig", signature, "application/octet-stream", true);
+  await put("releases.json", bytes, "application/json", true);
+  console.log(`${action}: ${arg}; the list now has ${next.releases.length} versions`);
+}
+
+if (process.argv[1]?.endsWith("publish.ts")) main().catch((e) => { console.error((e as Error).message); process.exit(1); });

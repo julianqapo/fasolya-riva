@@ -503,7 +503,7 @@ owner row, and her sign-up fails.
   between environments.
 - **Not on Vercel:** `<organization_slug>.local.fasolya.com` points to each shop's own PC (Local
   address and HTTPS). The shop PC serves the staff app files from its own release, not from Vercel
-  (pending-issues.md: how updates reach each piece of the app).
+  (shop-pc/installer/README.md, How an update reaches a shop PC).
 
 ### Local server jobs
 
@@ -695,12 +695,17 @@ owner row, and her sign-up fails.
   line is updated to the real number.
   Why: a PC that runs out of memory at the busiest hour slows every order. Example: on a 2 GB PC on a
   Friday night, with 6 tablets, 3 printers and the sync running, orders take 10 seconds to send.
-- **Hybrid:** one installer bundles PostgreSQL and the Node service, both registered as OS services
-  with auto-restart. First run: create the database and roles, run all migrations, open `/setup`.
-  Every app update runs any new migrations before the server starts. If one fails, it is rolled
+- **Every shop PC, hybrid or cloud (owner, 2026-12-01):** one installer bundles PostgreSQL and the Node service, both
+  registered as OS services with auto-restart. First run: create the database and roles, run all migrations, open
+  `/setup`. Every app update runs any new migrations before the server starts. If one fails, it is rolled
   back, the server starts on the version it had, and the failure is reported (SCHEMA DEPLOYMENT
   RULE): a failed update never stops the business.
-- **Cloud with printers:** install only the Node service. First run opens `/setup`.
+  Why PostgreSQL also for a cloud business: the PC keeps its own database ready, so "Switch to the shop PC" never needs a
+  second install. Example: a cloud restaurant with a printer PC decides to work offline; without PostgreSQL there,
+  someone would have to reinstall the PC on that day. (Replaced: "Cloud with printers: install only the Node service".)
+  Built (2026-12-01, shop-pc/installer/README.md): Setup.exe for Windows and a .deb for Linux (x64 and arm64), with the
+  launcher that swaps versions and goes back from a version that will not start. Not yet tried on a real Windows PC or
+  Linux mini-PC; the macOS .pkg is later.
 - **Pairing:**
   1. Any staff member (or the owner) logs in on the setup page with their normal login. The PC
      only waits for approval: it is not the server yet, and the current one keeps working
@@ -728,7 +733,10 @@ owner row, and her sign-up fails.
      Deploying on Vercel, owner 2026-11-29);
   4. upload the shop PC package (the local server, the staff app's files and the migrations) to Supabase Storage under
      its version number, and add it to `releases.json` there: every version with its file name and checksum. Every
-     version is kept.
+     version is kept. The installers (Setup.exe, the .debs) go on the version's GitHub release instead. Why: Storage
+     refuses a file over 50 MB, and Setup.exe with PostgreSQL is larger.
+  Built (2026-12-01): `.github/workflows/release.yml`, `scripts/release/`, `shop-pc/installer/`
+  (shop-pc/installer/README.md). Step 3 waits for launch: until then every push to `main` goes live by itself.
   Why this order: new screens must never reach anyone before the database they call. Example: release 1.9 adds
   search; if Vercel published the customer app on the push while the cloud was still on 1.8, every customer who
   opened search would get an error until the migration ran.
@@ -755,7 +763,8 @@ owner row, and her sign-up fails.
     for the owner of Fasolya's approval (a GitHub environment with them as the required reviewer).
   - Only the workflow writes the release files in Storage; shop PCs only read them.
   - The installer and the server program are code-signed for Windows (a code-signing certificate) and macOS (an Apple
-    Developer account, with notarization), so the system never shows "unknown publisher" or blocks them.
+    Developer account, with notarization), so the system never shows "unknown publisher" or blocks them. (The workflow
+    signs Setup.exe once the owner's certificate is in its secrets; until then Windows shows "unknown publisher".)
   Why: the shop PC runs the package with full power over the shop's database and keys. Example: a Supabase key leaks
   and someone uploads a fake "1.9" that copies every shop's bills; without the signature, every shop would install it
   at 4 am. A checksum alone does not help: whoever changes the package changes the checksum too.
@@ -764,7 +773,8 @@ owner row, and her sign-up fails.
   never refreshes by itself. Why: a refresh in the middle of an order loses what the waiter typed.
 - **Upgrading PostgreSQL itself on the shop PC:**
   - A small update (e.g. 17.2 → 17.3, security fixes) comes inside a normal release: PostgreSQL's files are replaced
-    and it restarts at 4 am, in seconds.
+    and it restarts at 4 am, in seconds. (Not built yet: on Windows a release does not replace them, and on Linux apt does
+    it at its own time; pending-issues.md, The shop PC's own Node.js and PostgreSQL are not updated by a release.)
   - A big upgrade (e.g. 17 → 18) never comes inside a normal update. It is its own release, every few years: the shop
     PC first saves a full copy of the database on its own disk, then upgrades into a new data folder and leaves the old
     one untouched. If anything fails, it starts again on the old version and reports it, as a failed migration does
@@ -876,11 +886,12 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 5. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast; the staff app's
    `LocalServerAdapter`. (Started 2026-11-29: table reads, allow-listed function calls, the POS login with the local
    key, migrations at start, the adapter, live updates, app orders in hybrid, pairing, the first copy of the business and
-   the sync worker are built (steps 7 and 9's pairing with it; the installer is not); next: shop-pc/server/README.md.)
+   the sync worker are built (steps 7 and 9's pairing with it); the installer and the updates followed on 2026-12-01
+   (step 9); next: shop-pc/server/README.md.)
 6. Printer service with duplicate-print protection.
 7. Sync worker and SYNC BARRIER (hybrid).
 8. Cloud-mode Realtime relay.
-9. Installer and device pairing.
+9. Installer and device pairing. (Built 2026-12-01: shop-pc/installer/README.md.)
 (Owner's decision, 2026-11-26: the screens come before the shop PC. Why: the owner sees and tries
 real screens early, with nothing to install, and the shop PC part is then built against screens
 that already work. Replaced: the local server came second, before the staff app.)

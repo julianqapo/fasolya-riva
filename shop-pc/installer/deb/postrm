@@ -1,0 +1,10 @@
+#!/bin/sh
+# shop-pc/installer/deb/postrm — after removing. The business's data is never deleted here, not even on purge: the
+# database "fasolya" (in the system's PostgreSQL) and /var/lib/fasolya (its passwords, keys, photos) stay, because changes
+# that never reached the cloud would be lost. A person deletes them by hand once the cloud has everything.
+set -e
+if [ "$1" = purge ]; then
+  echo "Fasolya: the data stays in /var/lib/fasolya and the database 'fasolya'; delete them by hand once the cloud has everything."
+fi
+systemctl daemon-reload 2>/dev/null || true
+exit 0

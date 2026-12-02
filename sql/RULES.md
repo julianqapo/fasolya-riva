@@ -3813,6 +3813,9 @@ RULE 4 — THE CLOUD SCHEMA IS ALWAYS THE SAME AS OR NEWER THAN ANY LOCAL SERVER
       database (CLAUDE.md section 2, Releases and updates, Going back).
       Example: 1.9 renames send_order's p_note; a shop back on 1.8 still
       sends p_note, and every "Send" fails.
+      The release workflow refuses a release that breaks this
+      (scripts/release/inputs-kept.ts, against the last release's
+      sql_test/attack/11_input_list.sql; built 2026-12-01).
     - A migration that fails on a local server is rolled back (each
       runs in one transaction); the server starts on the version it
       already had and writes MIGRATION_FAILED to system_error_log
@@ -3820,6 +3823,10 @@ RULE 4 — THE CLOUD SCHEMA IS ALWAYS THE SAME AS OR NEWER THAN ANY LOCAL SERVER
       Why: a failed update must never stop the business. Example: the
       update fails on Friday evening; the restaurant keeps working on
       the old version, and we fix the update.
+      Built (2026-12-01): the new version stops at start, the launcher
+      (shop-pc/installer/run.mjs) starts the version before, and the
+      updater tries the failed version again 20 hours later
+      (shop-pc/installer/README.md).
 
 RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
 

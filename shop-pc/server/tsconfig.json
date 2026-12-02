@@ -1,5 +1,8 @@
 {
-  // Type check for the shop PC's server program (run directly by Node, which strips the types: no build step).
+  // Type check for the shop PC's server program (run directly by Node, which strips the types: no build step), its
+  // installer's own programs (first-run, build, the release key) and the release workflow's scripts.
   "extends": "../../tsconfig.json",
-  "include": ["src/**/*.ts", "../../cloud/functions/staff-login/login.ts"]
+  "compilerOptions": { "allowJs": true },
+  "include": ["src/**/*.ts", "../../cloud/functions/staff-login/login.ts", "../installer/**/*.ts", "../installer/run.mjs",
+    "../../scripts/release/**/*.ts"]
 }

@@ -21,6 +21,12 @@ export function photoBar(p: PhotoMoves): { done: number; total: number; kind: "f
   return { done: p.fetched + p.sent, total: p.toFetch + p.toSend, kind: fetching && sending ? "both" : sending ? "sent" : "fetched" };
 }
 
+/** This shop PC's version and its next one (shop-pc/server/src/updates.ts), as the PC itself says on its own address:
+ *  `available` a newer version (or, after a withdrawal, the one to go back to) and whether it is downloaded; `installAt`
+ *  when it installs by itself (the next 4 am in the business's time zone); `problem` the last thing that went wrong. */
+export type PcVersion = { version: string; available: { version: string; ready: boolean; back: boolean } | null; installAt: Date | null;
+  problem: string | null };
+
 /** The owner's view of the shop PC. `pending`: the PC waiting for the owner's answer, who asked (null when the owner did)
  *  and when; its id is what approve takes, so the owner approves exactly the PC shown. */
 export type ShopPcStatus = {
@@ -109,6 +115,11 @@ export interface ShopPcDb {
    *  saw that changes never reached the cloud. Errors: OWNER_ONLY, UNSENT_CHANGES (not confirmed), WRONG_LOGIN,
    *  LOGIN_BLOCKED, INVALID_VALUE (this PC still works), CLOUD_UNREACHABLE. */
   startAgain(username: string, password: string, confirm: boolean): Promise<SetupStatus>;
+  /** On the shop PC's own address: its version and the next one; null on the cloud (and on a PC set up by hand). */
+  pcVersion(): Promise<PcVersion | null>;
+  /** Update now (the owner, on the shop PC's address): the PC finishes its printing and starts the new version; tablets
+   *  show "server offline" for a few seconds. Errors: OWNER_ONLY, NO_UPDATE (none is ready), CLOUD_ONLY (on the cloud). */
+  updateNow(): Promise<void>;
   /** After the owner said no: ask again (maybe for another business). */
   startOver(): Promise<SetupStatus>;
 }

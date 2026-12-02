@@ -1,0 +1,105 @@
+# The shop PC's installer and updates (`shop-pc/installer/`)
+
+Built 2026-12-01 (CLAUDE.md section 2, Installation and pairing; Releases and updates). One file per system puts
+PostgreSQL and the shop PC program (`shop-pc/server/`) on the shop's computer as services that start with it; after that,
+new versions arrive by themselves, signed, and install at 4 am.
+
+**Not tried yet on a real Windows PC or a real Linux mini-PC.** The parts were tested on a Mac (below); the first install
+on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows and Linux first).
+
+## What each system gets
+
+| | Windows (`Fasolya-Setup-<version>.exe`) | Linux (`fasolya-shop-pc_<version>_<amd64\|arm64>.deb`) |
+|---|---|---|
+| Program files | `C:\Program Files\Fasolya`: Node.js, PostgreSQL 17, the launcher `run.mjs`, `release-key.pub`, `install.env`, WinSW (`FasolyaService.exe`) | `/usr/lib/fasolya`: Node.js, `run.mjs`, `release-key.pub`, `install.env` |
+| Data | `C:\ProgramData\Fasolya`: `versions\`, `config.env`, `pgdata\`, `logs\`; only SYSTEM and administrators may open it | `/var/lib/fasolya`: `versions/`, `config.env`, `logs/`; only the `fasolya` user may open it |
+| PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only | the system's PostgreSQL (a dependency; apt keeps it updated) |
+| The program | the Windows service `Fasolya` (WinSW), after PostgreSQL, restarted on failure; a firewall rule for its ports | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
+
+- **PostgreSQL is always installed, also for a business on the cloud (owner, 2026-12-01).** Why: the shop PC then keeps
+  its own database ready, so "Switch to the shop PC" never needs a second install. Example: a cloud restaurant with a
+  printer PC decides in March to work offline; with no PostgreSQL on that PC someone would have to reinstall it first,
+  on the day.
+- **Why the passwords are in `config.env`, not on the service's command line:** anyone on the PC can list a running
+  program's command line; only the program's own user (or administrators) can open its data folder.
+- **The installer checks the PC first** (4 GB of memory, 64 GB on an SSD) and warns "This PC is too weak"; the person may
+  still go on. Windows checks memory, the disk's size and whether it is an old hard disk.
+- Running Setup again repairs: the database, its passwords and the business's data stay. Uninstalling removes the program
+  and its services and asks before deleting the data (changes that never reached the cloud would be lost).
+
+## The files
+
+- `build.ts`: builds everything for one version: each platform's update package (`fasolya-shop-pc-<v>-<platform>.tar.gz`:
+  the program, its packages for that system, the staff app's files, the migrations, the first-run setup), `Setup.exe`
+  (makensis, `fasolya.nsi`), the two `.deb`s (dpkg-deb, `deb/`), and `files.json` (each file's size and SHA-256).
+  Node.js, PostgreSQL and WinSW are pinned to one version and checked against a known SHA-256 before use (`pins.json`;
+  Node.js against nodejs.org's own list). Why: a changed download must never reach every shop's PC.
+  `FASOLYA_CLOUD_URL=… FASOLYA_CLOUD_KEY=… node shop-pc/installer/build.ts <version> [outDir]`, after
+  `npm run build:staff`.
+- `first-run.ts`: the first setup, run by the installer as administrator: PostgreSQL (Windows: its own folder and
+  service), the database `fasolya` with every local migration, the program's login, `config.env`, the first version's
+  folder, and on Windows the services and firewall rule. It may run again and keeps what is there.
+- `run.mjs`: the launcher, the one thing the service starts; it never changes with an update (below).
+- `fasolya.nsi`, `deb/`: the Windows installer (Arabic and English) and the Linux package's scripts and service.
+- `release-key.ts`: makes the release key once (below).
+
+## How an update reaches a shop PC
+
+1. The release workflow (`.github/workflows/release.yml`) builds the version, uploads each update package to the
+   Storage bucket `releases` (migration 0188: anyone may read, only the workflow writes), and adds the version to
+   `releases.json` with each file's SHA-256, then signs the list (`releases.json.sig`, Ed25519; `scripts/release/publish.ts`).
+2. The program checks the list every hour (`shop-pc/server/src/updates.ts`; the first check a minute after it starts). It
+   refuses a list not signed with the key in `release-key.pub` (UPDATE_BAD_SIGNATURE) and a package whose SHA-256 is not
+   the listed one (UPDATE_BAD_PACKAGE). It never takes a version older than its own, unless its own is withdrawn
+   (`shop-pc/server/src/releases.ts: chooseVersion`).
+3. It downloads and unpacks the package beside the running version (`versions/<v>`), then waits for 4 am in the
+   business's time zone, or the owner's **Update now** (Settings → Business, on the shop PC's own address). The card
+   shows this PC's version, the next one and when it installs.
+4. To install, it writes `versions/next` and stops with exit code 75. The launcher starts the new version; the new
+   version runs its migrations at start. If it stops within 2 minutes (a failed migration, a crash), the launcher goes
+   back to the version before and writes it into `versions/bad.json`; the updater skips that version for 20 hours.
+   Once it has run 2 minutes, the launcher deletes every older version but the one before.
+   Why keep the one before: going back must never need a download.
+5. **Going back** (CLAUDE.md, Going back): the workflow's "withdraw" marks a version in `releases.json` and signs it
+   again; every PC on that version goes back to the newest one not withdrawn at once, without waiting for 4 am.
+   Why at once: a version withdrawn is one known to break something.
+
+Why the installers are not in the bucket: Supabase Storage refuses files over 50 MB on this plan, and Setup.exe with
+PostgreSQL is larger. They are attached to the version's GitHub release instead; the update packages (a few MB) stay in
+the bucket, where the shop PCs read them.
+
+Why the release must keep every function input of the version before (CLAUDE.md, Going back): a PC back on that version
+still sends them. The workflow refuses a release that removes or renames one, or adds one without a default
+(`scripts/release/inputs-kept.ts`, against the last release's `11_input_list.sql`).
+
+## The release key (once, by the owner of Fasolya)
+
+`node shop-pc/installer/release-key.ts` writes the public half to `shop-pc/installer/release-key.pub` (commit it) and
+prints the private half once, to paste into the GitHub secret `RELEASE_SIGNING_KEY` of the `release` environment. It is
+never written to a file. Why the owner: the private half can make every shop PC install anything; if it leaks, every shop
+PC must be installed again with a new public half (CLAUDE.md, Known risks). `build.ts` refuses to build without the
+public half.
+
+The workflow also needs, in GitHub: the environments `dev` (secret `FASOLYA_DEV_DB_URL`) and `release` (the owner as its
+required reviewer; secrets `RELEASE_SIGNING_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, later `FASOLYA_PROD_DB_URL` and the
+Windows code-signing certificate `WINDOWS_SIGNING_CERT_P12_BASE64` and `WINDOWS_SIGNING_CERT_PASSWORD`), and the
+variables `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
+
+## Known gaps (pending-issues.md, The shop PC's own Node.js and PostgreSQL)
+
+- On Windows, Node.js and PostgreSQL sit in Program Files, outside the version folder, so an update package does not
+  replace them: a security fix to either needs Setup run again. On Linux, apt updates PostgreSQL by itself (at the time
+  apt chooses, not at 4 am), and Node.js is the installer's.
+- Until the owner has a code-signing certificate, Windows shows "unknown publisher" for Setup.exe.
+- Stopping the Windows service (Setup run again, uninstall) stops the program at once; an update's own restart finishes
+  the tickets being printed first.
+
+## Tests
+
+`run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts),
+`first-run.int.test.ts` (the database, its login and config.env, run twice; needs `FASOLYA_TEST_ADMIN_URL`),
+`shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, 4 am, Update now, withdrawn, a bad
+version skipped), `scripts/release/publish.test.ts`, `inputs-kept.test.ts`.
+Tried by hand on a Mac (2026-12-02): an installed layout with the launcher running 0.9.0, a signed list with 0.9.1 served
+locally; the updater downloaded and unpacked 0.9.1, the Settings card showed it with its 4 am time, Update now started
+it, and since it was a Linux package it failed at once, so the launcher went back to 0.9.0 and set 0.9.1 aside.

@@ -58,6 +58,8 @@ export function mockShopPc({ delayMs = 200, fresh = true, password = "Right#2026
       card.pending = { id: PC_ID, requestedBy: pc.askedBy, requestedAt: pc.askedAt! };
       return { ...pc };
     }),
+    pcVersion: async () => null,
+    updateNow: async () => { throw new DbError("CLOUD_ONLY"); },
     startAgain: (username, typed, confirm) => wait(() => {
       if (!pc.startAgain) throw new DbError("INVALID_VALUE");
       if (typed !== password) throw new DbError("WRONG_LOGIN");

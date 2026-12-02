@@ -1,0 +1,150 @@
+# .github/workflows/release.yml — the one workflow that makes every release (CLAUDE.md section 2, Releases and updates),
+# always in this order:
+#   1. sql_test/ and the attack suite on a throwaway database, the check that going back one version stays safe (no input
+#      of the last release removed or renamed: scripts/release/inputs-kept.ts), then the new migrations on the development
+#      database and the attack suite there (DEVELOPMENT DATABASE RULE);
+#   2. the owner of Fasolya approves (the "release" environment, with them as its required reviewer); then the migrations
+#      on the production cloud database (the cloud first: SCHEMA DEPLOYMENT RULE);
+#   3. the apps on Vercel: until launch every push to main goes live on its own (Deploying on Vercel, owner 2026-11-29), so
+#      this workflow publishes nothing to Vercel yet; at launch the push stops and this step is added (pending-issues.md:
+#      Before launch);
+#   4. the shop PC: Setup.exe, the .debs and each platform's update package are built (shop-pc/installer/build.ts); the
+#      update packages go to the 'releases' bucket and the version into releases.json, signed with the release key
+#      (scripts/release/publish.ts); the installers are attached to a GitHub release. Every version is kept.
+# Withdrawing a version (Going back) is the same workflow with action "withdraw": the version is marked in releases.json,
+# signed again, and every shop PC on it goes back by itself.
+# Secrets (in the "release" environment): RELEASE_SIGNING_KEY (release-key.ts), SUPABASE_SERVICE_ROLE_KEY (the project's
+# own key: the only one that writes the bucket), FASOLYA_PROD_DB_URL (empty until launch: step 2 then skips). In the "dev"
+# environment: FASOLYA_DEV_DB_URL. Variables: FASOLYA_CLOUD_URL and FASOLYA_CLOUD_KEY (the public address and publishable
+# key the shop PCs and the staff app use), NEXT_PUBLIC_VAPID_PUBLIC_KEY.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "release a new version, or withdraw a published one"
+        type: choice
+        options: [release, withdraw]
+        default: release
+      version:
+        description: "the version: three numbers, e.g. 1.0.0"
+        required: true
+
+permissions:
+  contents: write   # the GitHub release with the installers
+
+jobs:
+  test:
+    if: inputs.action == 'release'
+    runs-on: ubuntu-24.04
+    environment: dev
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "54329"
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # the tags: the last release's input list (Going back)
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm }
+      - run: npm ci
+      # PostgreSQL 17 with pgTAP on the runner itself, on the port sql_test/ uses (a throwaway database on this machine)
+      - name: PostgreSQL 17 and pgTAP
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-17 postgresql-17-pgtap
+          sudo pg_dropcluster --stop 17 main || true
+          sudo pg_createcluster 17 test -p 54329 -- --auth=trust
+          sudo pg_ctlcluster 17 test start
+      # Going back one version stays safe (Going back): no function input of the last release removed or renamed, and a new
+      # one has a default; checked on each build, since a local-only function exists only on the local one
+      - name: Database tests (local and cloud builds, the attack suite), and the inputs kept since the last release
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          [ -n "$prev" ] && git show "$prev:sql_test/attack/11_input_list.sql" > "$RUNNER_TEMP/inputs-before.sql"
+          kept() { if [ -n "$prev" ]; then node scripts/release/inputs-kept.ts "$RUNNER_TEMP/inputs-before.sql" postgres://postgres@127.0.0.1:54329/fasolya_test; else echo "No release before this one: no inputs to compare."; fi; }
+          sql_test/run.sh local
+          kept
+          sql_test/run.sh cloud
+          kept
+          sql_test/attack/run.sh
+      - run: npm run check
+      - name: The new migrations on the development database, then the attack suite there
+        env:
+          FASOLYA_DEV_DB_URL: ${{ secrets.FASOLYA_DEV_DB_URL }}
+        run: |
+          node scripts/release/migrate-cloud.ts dev
+          printf 'FASOLYA_DEV_DB_URL=%s\n' "$FASOLYA_DEV_DB_URL" > .env
+          sql_test/attack/run.sh dev
+          rm .env
+
+  release:
+    needs: test
+    runs-on: ubuntu-24.04
+    environment: release   # waits for the owner of Fasolya's approval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update -q && sudo apt-get install -y -q nsis dpkg unzip
+      - name: The new migrations on the production cloud database (the cloud first)
+        env:
+          FASOLYA_PROD_DB_URL: ${{ secrets.FASOLYA_PROD_DB_URL }}
+        run: |
+          if [ -z "$FASOLYA_PROD_DB_URL" ]; then echo "No production database yet (before launch): skipped."; exit 0; fi
+          node scripts/release/migrate-cloud.ts production
+      - name: The staff app's files (inside every shop PC package)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.FASOLYA_CLOUD_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.FASOLYA_CLOUD_KEY }}
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+        run: npm run build:staff
+      - name: The shop PC's installers and update packages
+        env:
+          FASOLYA_CLOUD_URL: ${{ vars.FASOLYA_CLOUD_URL }}
+          FASOLYA_CLOUD_KEY: ${{ vars.FASOLYA_CLOUD_KEY }}
+        run: node shop-pc/installer/build.ts "${{ inputs.version }}" dist/shop-pc
+      - name: Publish the update packages and the signed list
+        env:
+          FASOLYA_CLOUD_URL: ${{ vars.FASOLYA_CLOUD_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: node scripts/release/publish.ts release dist/shop-pc
+      - name: Sign Setup.exe (once the owner's code-signing certificate is set)
+        env:
+          CERT: ${{ secrets.WINDOWS_SIGNING_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
+        run: |
+          if [ -z "$CERT" ]; then echo "No code-signing certificate yet: Setup.exe is not signed (Windows says 'unknown publisher')."; exit 0; fi
+          sudo apt-get install -y -q osslsigncode
+          echo "$CERT" | base64 -d > cert.p12
+          for f in dist/shop-pc/Fasolya-Setup-*.exe; do
+            osslsigncode sign -pkcs12 cert.p12 -pass "$CERT_PASSWORD" -n "Fasolya" -i https://fasolya.com -t http://timestamp.digicert.com -in "$f" -out "$f.signed"
+            mv "$f.signed" "$f"
+          done
+          rm cert.p12
+      - name: The installers, on a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ inputs.version }}" --title "Fasolya ${{ inputs.version }}" --notes "The shop PC's installers for ${{ inputs.version }}." \
+            dist/shop-pc/Fasolya-Setup-*.exe dist/shop-pc/fasolya-shop-pc_*.deb
+
+  withdraw:
+    if: inputs.action == 'withdraw'
+    runs-on: ubuntu-24.04
+    environment: release   # the owner of Fasolya decides to go back (Going back)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm }
+      - run: npm ci
+      - name: Withdraw the version in the signed list
+        env:
+          FASOLYA_CLOUD_URL: ${{ vars.FASOLYA_CLOUD_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: node scripts/release/publish.ts withdraw "${{ inputs.version }}"

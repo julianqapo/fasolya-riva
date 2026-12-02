@@ -1,0 +1,13 @@
+Package: fasolya-shop-pc
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Fasolya <support@fasolya.com>
+Installed-Size: @SIZE@
+Depends: postgresql (>= 15), adduser, util-linux
+Section: misc
+Priority: optional
+Homepage: https://fasolya.com
+Description: Fasolya shop PC
+ The business's own server on the shop's network: the tablets take orders through
+ it, it prints the kitchen and bar tickets, keeps working without internet and
+ sends every change to the cloud when the internet is back.

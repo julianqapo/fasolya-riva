@@ -39,6 +39,11 @@ export type Config = {
   acmeStaging: boolean;
   /** Emergency mode's plain door (emergency.ts): port 80 on a shop PC; 0 turns emergency mode off (developing). */
   emergencyPort: number;
+  /** Set by the launcher on an installed PC (shop-pc/installer/run.mjs): where Node, the launcher and the release key are,
+   *  this version's number, and where new versions are published (updates.ts). Empty while developing: no updates. */
+  installDir: string;
+  version: string;
+  releasesUrl: string;
 };
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -77,5 +82,10 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     cloudUrl: env.FASOLYA_CLOUD_URL?.trim() ?? "",
     cloudKey: env.FASOLYA_CLOUD_KEY?.trim() ?? "",
     cloudTokenFile: env.FASOLYA_CLOUD_TOKEN_FILE?.trim() || join(dataDir, "cloud-token"),
+    installDir: env.FASOLYA_INSTALL_DIR?.trim() ?? "",
+    version: env.FASOLYA_VERSION?.trim() ?? "",
+    // the 'releases' bucket of the cloud this PC belongs to (public to read; the release workflow writes it)
+    releasesUrl: env.FASOLYA_RELEASES_URL?.trim()
+      || (env.FASOLYA_CLOUD_URL?.trim() ? `${env.FASOLYA_CLOUD_URL.trim().replace(/\/+$/, "")}/storage/v1/object/public/releases` : ""),
   };
 }

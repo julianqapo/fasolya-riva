@@ -1,0 +1,155 @@
+﻿; shop-pc/installer/fasolya.nsi — Setup.exe for Windows (CLAUDE.md section 2, Installation and pairing), built by build.ts
+; with makensis: -DVERSION=1.0.0 -DSTAGE=<staging folder> -DOUT=<Setup.exe>. It:
+;   - checks the PC first (64-bit Windows; the minimum shop PC: 4 GB of memory, 64 GB on an SSD) and warns "This PC is too
+;     weak" before installing (the person may still go on);
+;   - puts Node.js, PostgreSQL, the launcher and WinSW in Program Files\Fasolya, and this version in
+;     ProgramData\Fasolya\versions\<version>; the data folder answers SYSTEM and administrators only (config.env holds the
+;     database passwords);
+;   - runs the first-run setup (first-run.ts: PostgreSQL as its own service, the database, the program as the service
+;     "Fasolya", the firewall rule), then opens the setup page, http://localhost:3400/setup/;
+;   - can be run again to repair: the data and the passwords are kept.
+; The uninstaller removes the program and its services; the business's data stays unless the person asks to delete it
+; (changes that never reached the cloud would be lost).
+Unicode true
+!include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "x64.nsh"
+!include "FileFunc.nsh"
+
+Name "Fasolya"
+OutFile "${OUT}"
+InstallDir "$PROGRAMFILES64\Fasolya"
+RequestExecutionLevel admin
+SetCompressor /SOLID lzma
+BrandingText "Fasolya ${VERSION}"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey /LANG=1033 "ProductName" "Fasolya shop PC"
+VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=1033 "CompanyName" "Fasolya"
+VIAddVersionKey /LANG=1033 "FileDescription" "Fasolya shop PC setup"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "Fasolya"
+
+; $APPDATA is ProgramData once SetShellVarContext all has run (.onInit, each section)
+!define DATA "$APPDATA\Fasolya"
+!define SETUP_PAGE "http://localhost:3400/setup/"
+!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Fasolya"
+
+!define MUI_ABORTWARNING
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION OpenSetupPage
+!define MUI_FINISHPAGE_RUN_TEXT "$(OpenSetup)"
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "Arabic"
+!insertmacro MUI_LANGUAGE "English"
+
+; the installer's own words, in Arabic (the app's default) and English
+LangString Need64 ${LANG_ENGLISH} "Fasolya needs 64-bit Windows 10 or 11."
+LangString Need64 ${LANG_ARABIC} "يحتاج فاصوليا إلى ويندوز 10 أو 11 بنظام 64 بت."
+LangString TooWeak ${LANG_ENGLISH} "This PC is too weak:$\r$\n$0$\r$\nA shop PC needs 4 GB of memory and 64 GB on an SSD. Orders may be slow at the busiest hour.$\r$\n$\r$\nInstall anyway?"
+LangString TooWeak ${LANG_ARABIC} "هذا الحاسوب ضعيف:$\r$\n$0$\r$\nيحتاج حاسوب المحل إلى ذاكرة 4 غيغابايت و64 غيغابايت على قرص SSD. قد تتأخر الطلبات في وقت الذروة.$\r$\n$\r$\nهل تريد التثبيت رغم ذلك؟"
+LangString LowMemory ${LANG_ENGLISH} "- less than 4 GB of memory"
+LangString LowMemory ${LANG_ARABIC} "- ذاكرة أقل من 4 غيغابايت"
+LangString SmallDisk ${LANG_ENGLISH} "- a disk smaller than 64 GB"
+LangString SmallDisk ${LANG_ARABIC} "- قرص أصغر من 64 غيغابايت"
+LangString OldDisk ${LANG_ENGLISH} "- an old hard disk, not an SSD"
+LangString OldDisk ${LANG_ARABIC} "- قرص صلب قديم وليس SSD"
+LangString SettingUp ${LANG_ENGLISH} "Setting up the database and the Fasolya service. This takes a minute..."
+LangString SettingUp ${LANG_ARABIC} "جارٍ إعداد قاعدة البيانات وخدمة فاصوليا. يستغرق ذلك دقيقة..."
+LangString SetupFailed ${LANG_ENGLISH} "Fasolya could not finish setting up this PC (code $0). Run Setup again; if it fails again, contact support@fasolya.com with the file:$\r$\n${DATA}\logs\first-run.log"
+LangString SetupFailed ${LANG_ARABIC} "لم يستطع فاصوليا إكمال إعداد هذا الحاسوب (الرمز $0). شغّل التثبيت مرة أخرى، وإن فشل تواصل مع support@fasolya.com وأرسل الملف:$\r$\n${DATA}\logs\first-run.log"
+LangString OpenSetup ${LANG_ENGLISH} "Open the setup page to connect this PC to your business"
+LangString OpenSetup ${LANG_ARABIC} "افتح صفحة الإعداد لربط هذا الحاسوب بعملك"
+LangString DeleteData ${LANG_ENGLISH} "Also delete this PC's data (its copy of the business, its passwords and photos)?$\r$\n$\r$\nChanges that never reached the cloud are lost for good."
+LangString DeleteData ${LANG_ARABIC} "هل تحذف أيضاً بيانات هذا الحاسوب (نسخته من العمل وكلمات المرور والصور)؟$\r$\n$\r$\nالتغييرات التي لم تصل إلى السحابة تضيع نهائياً."
+
+Function .onInit
+  SetShellVarContext all
+  ${IfNot} ${RunningX64}
+    MessageBox MB_ICONSTOP "$(Need64)"
+    Abort
+  ${EndIf}
+  SetRegView 64
+  ; the minimum shop PC: memory (GlobalMemoryStatusEx), the system disk's size, and whether it is an old hard disk
+  StrCpy $0 ""
+  System::Alloc 64
+  Pop $1
+  System::Call "*$1(i 64)"
+  System::Call "kernel32::GlobalMemoryStatusEx(p r1)"
+  System::Call "*$1(i, i, l .r2)"
+  System::Free $1
+  System::Int64Op $2 / 1048576
+  Pop $2
+  ${If} $2 < 3600
+    StrCpy $0 "$0$(LowMemory)$\r$\n"
+  ${EndIf}
+  ${DriveSpace} "$WINDIR" "/D=T /S=G" $3
+  ${If} $3 < 60
+    StrCpy $0 "$0$(SmallDisk)$\r$\n"
+  ${EndIf}
+  nsExec::ExecToStack 'powershell -NoProfile -NonInteractive -Command "(Get-PhysicalDisk -DeviceNumber (Get-Partition -DriveLetter $WINDIR.Substring(0,1)).DiskNumber).MediaType"'
+  Pop $4
+  Pop $5
+  ${If} $5 == "HDD$\r$\n"
+    StrCpy $0 "$0$(OldDisk)$\r$\n"
+  ${EndIf}
+  ${If} $0 != ""
+    MessageBox MB_ICONEXCLAMATION|MB_YESNO|MB_DEFBUTTON2 "$(TooWeak)" IDYES +2
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Section "Fasolya"
+  SetShellVarContext all
+  SetRegView 64
+  ; a repair or a newer Setup: the running program stops first (it finishes the tickets it is printing)
+  IfFileExists "$INSTDIR\FasolyaService.exe" 0 +2
+    nsExec::Exec '"$INSTDIR\FasolyaService.exe" stop'
+  SetOutPath "$INSTDIR"
+  File /r /x version "${STAGE}\*.*"
+  ; the data folder: SYSTEM and administrators only (its config.env holds the database passwords)
+  CreateDirectory "${DATA}\versions\${VERSION}"
+  CreateDirectory "${DATA}\logs"
+  nsExec::Exec 'icacls "${DATA}" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F /Q'
+  SetOutPath "${DATA}\versions\${VERSION}"
+  File /r "${STAGE}\version\*.*"
+  DetailPrint "$(SettingUp)"
+  nsExec::ExecToLog 'cmd /c ""$INSTDIR\node\node.exe" "${DATA}\versions\${VERSION}\shop-pc\installer\first-run.ts" windows "$INSTDIR" "${DATA}" ${VERSION} > "${DATA}\logs\first-run.log" 2>&1"'
+  Pop $0
+  ${If} $0 != 0
+    MessageBox MB_ICONSTOP "$(SetupFailed)"
+    Abort
+  ${EndIf}
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayName" "Fasolya shop PC"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" "Publisher" "Fasolya"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKLM "${UNINSTALL_KEY}" "URLInfoAbout" "https://fasolya.com"
+  WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoModify" 1
+  WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoRepair" 1
+  ; the setup page, one click from the desktop
+  WriteINIStr "$DESKTOP\Fasolya shop PC.url" "InternetShortcut" "URL" "${SETUP_PAGE}"
+SectionEnd
+
+Function OpenSetupPage
+  ExecShell "open" "${SETUP_PAGE}"
+FunctionEnd
+
+Section "Uninstall"
+  SetShellVarContext all
+  SetRegView 64
+  nsExec::Exec '"$INSTDIR\FasolyaService.exe" stop'
+  nsExec::Exec '"$INSTDIR\FasolyaService.exe" uninstall'
+  nsExec::Exec 'net stop FasolyaPostgreSQL'
+  nsExec::Exec '"$INSTDIR\pgsql\bin\pg_ctl.exe" unregister -N FasolyaPostgreSQL'
+  nsExec::Exec 'netsh advfirewall firewall delete rule name=Fasolya'
+  Delete "$DESKTOP\Fasolya shop PC.url"
+  DeleteRegKey HKLM "${UNINSTALL_KEY}"
+  RMDir /r "$INSTDIR"
+  MessageBox MB_ICONEXCLAMATION|MB_YESNO|MB_DEFBUTTON2 "$(DeleteData)" IDNO +2
+    RMDir /r "${DATA}"
+SectionEnd

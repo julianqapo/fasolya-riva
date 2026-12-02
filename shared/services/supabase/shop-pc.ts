@@ -2,7 +2,7 @@
 // business from the login), on the shop PC its own setup calls (/setup/v1/, answered by the PC program itself, never by a
 // database). Failures come back as DbError codes like every service (ERROR LAYERS RULE).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { PhotoMoves, SetupStatus, ShopPcDb, ShopPcStatus, UnsentCard } from "../shop-pc.ts";
+import type { PcVersion, PhotoMoves, SetupStatus, ShopPcDb, ShopPcStatus, UnsentCard } from "../shop-pc.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { caller } from "./rpc.ts";
 
@@ -16,8 +16,22 @@ const setup = (a: SetupAnswer): SetupStatus => ({ stage: a.stage, slug: a.slug, 
   progress: a.progress ? { tablesDone: a.progress.tablesDone, tables: a.progress.tables, rows: a.progress.rows, total: a.progress.total ?? null } : null, problem: a.problem,
   move: a.move ?? null, startAgain: a.start_again ?? null, emergency: a.emergency ?? null, photos: photoMoves(a.photos) });
 
-export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone: (code: string) => void): ShopPcDb {
+/** `shopPc`: the shop PC's address and the staff login's token when the app runs on the PC; none on the cloud. */
+export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone: (code: string) => void,
+  shopPc?: { base: string; token: () => string | null }): ShopPcDb {
   const { call } = caller(client, onLoginGone);
+  /** The PC's own version calls (/setup/v1/updates, /setup/v1/update-now), with the staff login. */
+  async function versionCall<T>(path: string, post: boolean): Promise<T> {
+    let r: Response;
+    try {
+      r = await withTimeout(fetch(`${shopPc!.base}/setup/v1/${path}`, { method: post ? "POST" : "GET",
+        headers: { authorization: `Bearer ${shopPc!.token() ?? ""}` } }));
+    } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+    if (r.status === 401) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }
+    const answer = await r.json().catch(() => null) as (T & { code?: string }) | null;
+    if (!r.ok) throw new DbError(answer?.code ?? "UNKNOWN");
+    return answer as T;
+  }
   /** One of the shop PC's own setup calls; its refusals carry {code} like the database's. */
   async function pc(path: string, body?: object, ms = 15_000): Promise<SetupStatus> {
     let r: Response;
@@ -53,6 +67,15 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
         lastSyncedAt: s.last_synced_at ? new Date(s.last_synced_at) : null, pcSeenAt: s.pc_seen_at ? new Date(s.pc_seen_at) : null,
         syncProblem: s.sync_problem ?? null };
       return out;
+    },
+    async pcVersion() {
+      if (!shopPc) return null;
+      const v = await versionCall<{ version: string; available: PcVersion["available"]; installAt: string | null; problem: string | null } | null>("updates", false);
+      return v ? { version: v.version, available: v.available, installAt: v.installAt ? new Date(v.installAt) : null, problem: v.problem } : null;
+    },
+    async updateNow() {
+      if (!shopPc) throw new DbError("CLOUD_ONLY");
+      await versionCall("update-now", true);
     },
     async approve(id) { await call("approve_local_server", { p_id_local_server: id }); },
     async reject() { await call("reject_local_server", {}); },

@@ -30,6 +30,7 @@ import { serveApp } from "./static.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
 import { isWebp, MAX_PHOTO, type PhotoLinks, type PhotoStore } from "./photos.ts";
 import type { PushRelay } from "./push.ts";
+import type { Updates } from "./updates.ts";
 import { claimsFor, readInput } from "../../../cloud/functions/staff-login/login.ts";
 
 /** orders: the hybrid online orders (orders.ts); missing while this PC has no cloud connection set up. */
@@ -53,7 +54,9 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   /** a hybrid business's product photos, kept on this PC (photos.ts, IMAGE SYNC RULE) */
   photos?: { store: PhotoStore; links: PhotoLinks };
   /** a hybrid tablet's push sign-up, passed on to the cloud for the staff member this PC checked (push.ts) */
-  push?: PushRelay };
+  push?: PushRelay;
+  /** this PC's version and its next one (updates.ts); missing while developing */
+  updates?: Pick<Updates, "status" | "updateNow"> };
 
 const MAX_BODY = 1024 * 1024;   // a request body over 1 MB is refused unread: no screen sends anything near it
 const ALLOWED = new Set(ALLOWED_FUNCTIONS);
@@ -306,6 +309,23 @@ export function createHandler(deps: Deps) {
   /** The setup page's three calls (pairing): what stage the PC is in, a staff member asking for it, and asking again after
    *  the owner said no. No login: asking carries the person's own username and password, which the cloud checks. */
   async function setupCall(req: IncomingMessage, res: ServerResponse, path: string) {
+    // this PC's version: any staff login reads it (Settings shows it); Update now is the owner's (CLAUDE.md section 2)
+    if (path === "/setup/v1/updates" || path === "/setup/v1/update-now") {
+      const claims = login(req);
+      if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
+      if (!deps.updates) { json(res, 200, null); return; }
+      if (path === "/setup/v1/updates" && req.method === "GET") { json(res, 200, deps.updates.status()); return; }
+      if (path === "/setup/v1/update-now" && req.method === "POST") {
+        const owner = await deps.db.asLogin("authenticated", claims, async (q) => (await q(
+          "SELECT s.is_admin AND public.fn_rls_staff_business() = s.id_business AS r FROM public.staff s WHERE s.id_business = $1 AND s.id = $2",
+          [claims.id_business, claims.id_staff])).rows[0]?.r === true);
+        if (!owner) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
+        const started = await deps.updates.updateNow();
+        if (!started) { json(res, 409, appError("NO_UPDATE", "no new version is ready")); return; }
+        json(res, 200, { updating: true });
+        return;
+      }
+    }
     if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
     if (path === "/setup/v1/status" && req.method === "GET") { json(res, 200, { ...deps.setup.status(), emergency: deps.emergency?.() ?? null }); return; }
     if (path === "/setup/v1/ask" && req.method === "POST") {

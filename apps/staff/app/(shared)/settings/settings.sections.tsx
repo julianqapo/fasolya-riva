@@ -301,6 +301,22 @@ const when = (d: Date, language: Language) => formatDateTime(d, language, busine
  *  change is in a window or at once. */
 function ShopPcCard({ t, language, s, touch }: P) {
   const pc = s.pc;
+  // on the shop PC's own address: this PC's version, the next one and when it installs, and Update now (the owner)
+  if (!pc && s.pcVer) {
+    const v = s.pcVer, a = v.available;
+    const next = !a ? t("shoppc.ver_latest")
+      : a.back ? t("shoppc.ver_back", { v: a.version })
+      : !a.ready ? t("shoppc.ver_downloading", { v: a.version })
+      : v.installAt ? t("shoppc.ver_ready", { v: a.version, time: when(v.installAt, language) }) : t("shoppc.ver_downloading", { v: a.version });
+    return (
+      <Card icon={Server} title={t("shoppc.this_pc")} lines={[[t("shoppc.version"), v.version], [t("shoppc.next"), next]]}
+        extra={<Reveal show={!!v.problem} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />
+          {v.problem ? t(errorKey(v.problem)) : ""}</p></Reveal>}>
+        {a?.ready && <Button touch={touch} data-help="pc-update" onClick={(e) => s.openBiz("update_pc", e.currentTarget.getBoundingClientRect())}>
+          {t("shoppc.update_now")}</Button>}
+      </Card>
+    );
+  }
   if (!pc) {
     return (
       <section className={styles.card}>
@@ -459,6 +475,17 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           <p className={styles.hint}>{s.pc?.pending?.requestedBy ? t("shoppc.approve_what", { name: s.pc.pending.requestedBy }) : t("shoppc.approve_mine")}</p>
           {s.pc?.hasServer && <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.approve_old")}</p>}
           <p className={styles.hint}>{t("close.reauth")}</p>
+          <Problem t={t} code={s.problem} />
+        </div>
+      </Modal>
+
+      <Modal open={w?.kind === "update_pc"} onClose={s.close} title={t("shoppc.update_now")} icon={Server} context={t("shoppc.this_pc")}
+        closeLabel={t("close")} origin={s.origin}
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="pc-update-confirm" onClick={() => void s.updatePc()}>
+          {t("shoppc.update_now")}</Button>}>
+        <div className={styles.form}>
+          <p className={styles.hint}>{t("shoppc.update_what", { v: s.pcVer?.available?.version ?? "" })}</p>
+          <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.update_pause")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

@@ -1,7 +1,8 @@
 # The shop PC's server program (`shop-pc/server/`)
 
 The program on the shop's computer (CLAUDE.md section 2, Local server jobs). It is Node.js beside PostgreSQL; the
-installer (`shop-pc/installer/`, not built yet) puts both into one file the owner runs once.
+installer (`shop-pc/installer/`, built 2026-12-01) puts both into one file the owner runs once, and new versions then
+arrive by themselves (Updates, below).
 
 ## What it does today (hybrid mode)
 
@@ -193,6 +194,17 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 | `FASOLYA_ACME` | `staging`: Let's Encrypt's test service (its certificates are not trusted by browsers) |
 | `FASOLYA_EMERGENCY_PORT` | emergency mode's plain door, 80 by default; `0` turns emergency mode off (developing) |
 
+## Updates (built 2026-12-01)
+
+On an installed PC (the launcher `shop-pc/installer/run.mjs` names its install folder and version), `updates.ts` checks
+the signed `releases.json` every hour, downloads and unpacks a new version beside the running one (`releases.ts`: the
+signature, the package's SHA-256, never an older version unless its own is withdrawn), and installs it at 4 am in the
+business's time zone or at the owner's Update now: it writes `versions/next` and stops with code 75, and the launcher
+starts that version, going back if it stops within 2 minutes. The staff app reads it at `GET /setup/v1/updates` (any staff
+login) and installs at `POST /setup/v1/update-now` (the owner only: OWNER_ONLY; NO_UPDATE when none is ready); Settings →
+Business shows it as "This shop PC". The whole flow: shop-pc/installer/README.md. `FASOLYA_PLATFORM` (e.g. linux-x64)
+lets a developer's computer, which no package is built for, try it.
+
 ## Tests
 
 `node --test shop-pc/server/src/*.test.ts` runs as part of `npm test`.
@@ -223,4 +235,5 @@ new password from the cloud reaches the owner's row once and nobody else's. Thes
 4. (Cloud mode with a shop PC is built, 2026-12-01: proxy.ts, below.)
 5. (HTTPS for `<slug>.local.fasolya.com` is built, 2026-12-01: https.ts, below. Needs the Cloudflare secrets on the cloud.)
 6. (Emergency mode is built, 2026-12-01: emergency.ts, below. Not yet tried on real tablets and routers.)
-7. The installer.
+7. (The installer and the updates are built, 2026-12-01: shop-pc/installer/README.md, and Updates above. Not yet tried
+   on a real Windows PC or Linux mini-PC.)

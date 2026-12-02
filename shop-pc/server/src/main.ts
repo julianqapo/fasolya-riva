@@ -26,11 +26,32 @@ import { findPrinters, type FoundPrinter } from "./printers.ts";
 import { startHttps, lanAddress, type Https } from "./https.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
 import { createPhotoLinks, createPhotoStore } from "./photos.ts";
+import { startUpdates, type Updates } from "./updates.ts";
+import { thisPlatform, type Platform } from "./releases.ts";
+import { readFileSync } from "node:fs";
+import pg from "pg";
 
 const config = readConfig();
 if (config.adminDbUrl) {
-  const applied = await migrate(config.adminDbUrl, config.migrationsDir);
-  if (applied.length) console.log(`migrations applied: ${applied.join(", ")}`);
+  try {
+    const applied = await migrate(config.adminDbUrl, config.migrationsDir);
+    if (applied.length) console.log(`migrations applied: ${applied.join(", ")}`);
+  } catch (e) {
+    // the failed migration was rolled back; the launcher goes back to the version before (run.mjs), and the developer
+    // hears it (SCHEMA DEPLOYMENT RULE: MIGRATION_FAILED, critical)
+    await reportMigrationFailed(config.adminDbUrl, config.version, e as Error).catch(() => undefined);
+    throw e;
+  }
+}
+
+/** MIGRATION_FAILED in the developer's error log, in a transaction of its own (the migration's own was undone). */
+async function reportMigrationFailed(adminUrl: string, version: string, e: Error) {
+  const c = new pg.Client({ connectionString: adminUrl });
+  await c.connect();
+  try {
+    await c.query(`SELECT public.log_system_error(COALESCE((SELECT id FROM public.business ORDER BY id LIMIT 1), 0), 'sync', 'MIGRATION_FAILED',
+      $1, $2::jsonb, 'critical')`, [e.message.slice(0, 500), JSON.stringify({ version })]);
+  } finally { await c.end(); }
 }
 const db = openDatabase(config.dbUrl);
 const catalog = await readCatalog(db.catalog, ALLOWED_FUNCTIONS);
@@ -97,7 +118,7 @@ const printers = { found: () => {
   return found.list;
 } };
 let emergency: Emergency | null = null;
-const handlerDeps = { db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push,
+const handlerDeps: Parameters<typeof createHandler>[0] = { db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n) } : undefined,
   emergency: () => emergency?.status() ?? null };
 const handler = createHandler(handlerDeps);
@@ -133,11 +154,46 @@ if (pairing && cloud && config.httpsPort > 0) {
   startWhenNamed();
   setInterval(startWhenNamed, 60_000).unref();
 }
-const stop = () => {
+// updates (updates.ts): only on an installed PC, which the launcher names (run.mjs); the release key comes from the install
+let updates: Updates | null = null;
+// FASOLYA_PLATFORM: to try the updates on a developer's computer, which no package is built for (the updater then fetches
+// that platform's package, unpacks it and asks the launcher for it, exactly as on a shop PC)
+const platform = (process.env.FASOLYA_PLATFORM?.trim() as Platform | undefined) || thisPlatform();
+if (config.installDir && config.version && config.releasesUrl && platform) {
+  updates = startUpdates({ dataDir: config.dataDir, version: config.version, platform, releasesUrl: config.releasesUrl,
+    publicKey: readFileSync(join(config.installDir, "release-key.pub"), "utf8"),
+    // a second's wait: Update now's answer reaches the owner's screen before stop() closes every connection (without it they
+    // saw "No internet connection" while the update was in fact starting)
+    zone: () => businessZone(config.adminDbUrl), restart: () => { setTimeout(() => void stop(SWAP), 1000); } });
+  handlerDeps.updates = updates;
+}
+
+/** The business's time zone, for the 4 am install (null before the business was copied here). */
+async function businessZone(adminUrl: string): Promise<string | null> {
+  if (!adminUrl) return null;
+  const c = new pg.Client({ connectionString: adminUrl });
+  await c.connect();
+  try { return (await c.query("SELECT timezone FROM public.business ORDER BY id LIMIT 1")).rows[0]?.timezone ?? null; }
+  finally { await c.end(); }
+}
+
+/** The launcher's "start the next version" code (shop-pc/installer/run.mjs). */
+const SWAP = 75;
+let stopping = false;
+/** Stops cleanly: the tickets printing now are finished first (lifecycle.stop waits for the printer), then every
+ *  connection; code SWAP tells the launcher to start the next version. At most 30 seconds. */
+async function stop(code = 0) {
+  if (stopping) return;
+  stopping = true;
+  setTimeout(() => process.exit(code), 30_000).unref();
+  updates?.stop();
   stopOrders?.();
   live.close();
-  void lifecycle?.stop();
-  server.close(() => void Promise.all([listener.close(), db.close()]).then(() => process.exit(0)));
-};
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
+  await lifecycle?.stop().catch(() => undefined);
+  server.close();
+  server.closeAllConnections();
+  await Promise.all([listener.close(), db.close()]).catch(() => undefined);
+  process.exit(code);
+}
+process.on("SIGINT", () => void stop());
+process.on("SIGTERM", () => void stop());
