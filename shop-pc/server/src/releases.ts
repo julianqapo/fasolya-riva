@@ -30,7 +30,10 @@ export type RuntimeKind = "node" | "postgres";
 export type Runtime = Partial<Record<RuntimeKind, RuntimeFile>>;
 export type Release = { version: string; date: string; withdrawn?: boolean; files: Partial<Record<Platform, ReleaseFile>>;
   /** per platform, the runtime this version runs on (older lists have none) */
-  runtime?: Partial<Record<Platform, Runtime>> };
+  runtime?: Partial<Record<Platform, Runtime>>;
+  /** per platform, the installer a shop downloads to set up a new PC (Setup.exe, the .deb), in the same bucket; the shop
+   *  PCs never read it (older lists have none) */
+  installers?: Partial<Record<Platform, ReleaseFile>> };
 export type ReleaseList = { releases: Release[] };
 
 const VERSION = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/;

@@ -733,8 +733,10 @@ owner row, and her sign-up fails.
      Deploying on Vercel, owner 2026-11-29);
   4. upload the shop PC package (the local server, the staff app's files and the migrations) to Supabase Storage under
      its version number, and add it to `releases.json` there: every version with its file name and checksum. Every
-     version is kept. The installers (Setup.exe, the .debs) go on the version's GitHub release instead. Why: Storage
-     refuses a file over 50 MB, and Setup.exe with PostgreSQL is larger.
+     version is kept. The installers (Setup.exe, the .debs) go into the same bucket, listed with their version, so a shop
+     downloads them from Supabase Storage (owner, 2026-12-01). Why: the repo is private, so a GitHub release could not be
+     downloaded by a shop; they are over 50 MB, so the project's Storage upload limit is raised on Supabase Pro.
+     (Replaced: the installers on the version's GitHub release.)
   Built (2026-12-01): `.github/workflows/release.yml`, `scripts/release/`, `shop-pc/installer/`
   (shop-pc/installer/README.md). Step 3 waits for launch: until then every push to `main` goes live by itself.
   Why this order: new screens must never reach anyone before the database they call. Example: release 1.9 adds

@@ -38,3 +38,13 @@ test("the runtime a version was built on goes into the signed list with it; olde
   assert.deepEqual(read.releases.find((r) => r.version === "1.1.0")?.runtime, { "linux-x64": { node } });
   assert.equal("runtime" in read.releases.find((r) => r.version === "1.0.0")!, false);
 });
+
+test("the installers a shop downloads are listed with their version; the shop PCs still accept the list", () => {
+  const k = generateKeyPairSync("ed25519");
+  const setup = { name: "Fasolya-Setup-1.0.0.exe", size: 70_000_000, sha256: "c".repeat(64) };
+  const list = addRelease({ releases: [] }, { version: "1.0.0", date: "2026-12-01", files: f, installers: { "win32-x64": setup } });
+  const { bytes, signature } = signList(list, k.privateKey.export({ type: "pkcs8", format: "pem" }).toString());
+  const read = readSignedList(bytes, signature, k.publicKey.export({ type: "spki", format: "pem" }).toString());
+  assert.deepEqual(read.releases[0].installers, { "win32-x64": setup });
+  assert.equal(chooseVersion(read, "0.9.0", "linux-x64")?.version, "1.0.0");
+});

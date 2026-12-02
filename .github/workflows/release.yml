@@ -8,9 +8,10 @@
 #   3. the apps on Vercel: until launch every push to main goes live on its own (Deploying on Vercel, owner 2026-11-29), so
 #      this workflow publishes nothing to Vercel yet; at launch the push stops and this step is added (pending-issues.md:
 #      Before launch);
-#   4. the shop PC: Setup.exe, the .debs and each platform's update package are built (shop-pc/installer/build.ts); the
-#      update packages go to the 'releases' bucket and the version into releases.json, signed with the release key
-#      (scripts/release/publish.ts); the installers are attached to a GitHub release. Every version is kept.
+#   4. the shop PC: Setup.exe, the .debs and each platform's update package are built (shop-pc/installer/build.ts) and
+#      Setup.exe code-signed; the installers, the update packages and the runtime pieces go to the 'releases' bucket and
+#      the version into releases.json, signed with the release key (scripts/release/publish.ts); the commit is tagged
+#      v<version>, which the next release compares its function inputs with. Every version is kept.
 # Withdrawing a version (Going back) is the same workflow with action "withdraw": the version is marked in releases.json,
 # signed again, and every shop PC on it goes back by itself.
 # Secrets (in the "release" environment): RELEASE_SIGNING_KEY (release-key.ts), SUPABASE_SERVICE_ROLE_KEY (the project's
@@ -32,7 +33,7 @@ on:
         required: true
 
 permissions:
-  contents: write   # the GitHub release with the installers
+  contents: write   # the tag v<version>
 
 jobs:
   test:
@@ -107,12 +108,6 @@ jobs:
           FASOLYA_CLOUD_URL: ${{ vars.FASOLYA_CLOUD_URL }}
           FASOLYA_CLOUD_KEY: ${{ vars.FASOLYA_CLOUD_KEY }}
         run: node shop-pc/installer/build.ts "${{ inputs.version }}" dist/shop-pc
-      - name: Publish the update packages and the signed list
-        env:
-          FASOLYA_CLOUD_URL: ${{ vars.FASOLYA_CLOUD_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: node scripts/release/publish.ts release dist/shop-pc
       - name: Sign Setup.exe (once the owner's code-signing certificate is set)
         env:
           CERT: ${{ secrets.WINDOWS_SIGNING_CERT_P12_BASE64 }}
@@ -126,12 +121,16 @@ jobs:
             mv "$f.signed" "$f"
           done
           rm cert.p12
-      - name: The installers, on a GitHub release
+      - name: Publish the installers, the update packages and the signed list
         env:
-          GH_TOKEN: ${{ github.token }}
+          FASOLYA_CLOUD_URL: ${{ vars.FASOLYA_CLOUD_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: node scripts/release/publish.ts release dist/shop-pc
+      - name: Tag the release (the next release compares its function inputs with this one's: Going back)
         run: |
-          gh release create "v${{ inputs.version }}" --title "Fasolya ${{ inputs.version }}" --notes "The shop PC's installers for ${{ inputs.version }}." \
-            dist/shop-pc/Fasolya-Setup-*.exe dist/shop-pc/fasolya-shop-pc_*.deb
+          git tag "v${{ inputs.version }}"
+          git push origin "v${{ inputs.version }}"
 
   withdraw:
     if: inputs.action == 'withdraw'

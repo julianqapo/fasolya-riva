@@ -1,8 +1,9 @@
 // scripts/release/publish.ts — publishes a shop PC release, or withdraws one (CLAUDE.md section 2, Releases and updates,
 // step 4 and Going back), run by the release workflow only:
 //   release <dist>      uploads each update package of <dist>/files.json (shop-pc/installer/build.ts) to the 'releases'
-//                       bucket, and each runtime piece (Node.js, PostgreSQL for Windows) the bucket does not hold yet, then
-//                       adds the version to releases.json and signs it with RELEASE_SIGNING_KEY;
+//                       bucket, each runtime piece (Node.js, PostgreSQL for Windows) the bucket does not hold yet, and the
+//                       installers (Setup.exe, the .debs: what a shop downloads to set up a new PC), then adds the version to
+//                       releases.json and signs it with RELEASE_SIGNING_KEY;
 //   withdraw <version>  marks that version withdrawn in releases.json and signs it again: every shop PC on it goes back to
 //                       the version before by itself (updates.ts).
 // Every version is kept: nothing is ever deleted from the bucket. The same version is never published twice (a shop PC that
@@ -15,12 +16,13 @@ import { join } from "node:path";
 import { compareVersions, sha256, type ReleaseList } from "../../shop-pc/server/src/releases.ts";
 
 type Release = ReleaseList["releases"][number];
-type Files = { version: string; date: string; files: Release["files"]; runtime?: Release["runtime"] };
+type Files = { version: string; date: string; files: Release["files"]; runtime?: Release["runtime"]; installers?: Release["installers"] };
 
 /** The list with this version added (refused if it is there already), newest first. */
 export function addRelease(list: ReleaseList, built: Files): ReleaseList {
   if (list.releases.some((r) => r.version === built.version)) throw new Error(`${built.version} is published already: give the release a new version`);
-  return { releases: [...list.releases, { version: built.version, date: built.date, files: built.files, ...(built.runtime ? { runtime: built.runtime } : {}) }]
+  return { releases: [...list.releases, { version: built.version, date: built.date, files: built.files, ...(built.runtime ? { runtime: built.runtime } : {}),
+    ...(built.installers ? { installers: built.installers } : {}) }]
     .sort((a, b) => compareVersions(b.version, a.version)) };
 }
 
@@ -55,7 +57,11 @@ async function main() {
   let next: ReleaseList;
   if (action === "release") {
     const built = JSON.parse(readFileSync(join(arg, "files.json"), "utf8")) as Files;
+    // the installers as they are now: Setup.exe was code-signed after the build, which changed its bytes
+    const installers = Object.entries(built.installers ?? {}).map(([p, f]) => [p, f!.name, readFileSync(join(arg, f!.name))] as const);
+    built.installers = Object.fromEntries(installers.map(([p, name, b]) => [p, { name, size: b.length, sha256: sha256(b) }]));
     next = addRelease(list, built);
+    for (const [, name, b] of installers) await put(name, b, name.endsWith(".deb") ? "application/vnd.debian.binary-package" : "application/octet-stream", false);
     for (const f of Object.values(built.files)) await put(f!.name, readFileSync(join(arg, f!.name)), "application/gzip", false);
     // a runtime piece is shared by every release built on it: uploaded once, and never replaced by different bytes (shop
     // PCs already trust the old ones through an older signed list)

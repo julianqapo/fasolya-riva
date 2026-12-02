@@ -47,8 +47,8 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 
 ## How an update reaches a shop PC
 
-1. The release workflow (`.github/workflows/release.yml`) builds the version, uploads each update package to the
-   Storage bucket `releases` (migration 0188: anyone may read, only the workflow writes), and adds the version to
+1. The release workflow (`.github/workflows/release.yml`) builds the version, uploads each update package (and the
+   installers, below) to the Storage bucket `releases` (migration 0188: anyone may read, only the workflow writes), and adds the version to
    `releases.json` with each file's SHA-256, then signs the list (`releases.json.sig`, Ed25519; `scripts/release/publish.ts`).
 2. The program checks the list every hour (`shop-pc/server/src/updates.ts`; the first check a minute after it starts). It
    refuses a list not signed with the key in `release-key.pub` (UPDATE_BAD_SIGNATURE) and a package whose SHA-256 is not
@@ -66,9 +66,18 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
    again; every PC on that version goes back to the newest one not withdrawn at once, without waiting for 4 am.
    Why at once: a version withdrawn is one known to break something.
 
-Why the installers are not in the bucket: Supabase Storage refuses files over 50 MB on this plan, and Setup.exe with
-PostgreSQL is larger. They are attached to the version's GitHub release instead; the update packages (a few MB) stay in
-the bucket, where the shop PCs read them.
+## Where a shop downloads the installer (owner, 2026-12-01)
+
+From the same bucket: `<project>/storage/v1/object/public/releases/Fasolya-Setup-<version>.exe` (Windows),
+`fasolya-shop-pc_<version>_amd64.deb` and `_arm64.deb` (Linux). Each version's entry in `releases.json` lists its installers
+(`installers`, with size and SHA-256), so the newest one not withdrawn can be found without guessing; the shop PCs ignore
+them. Setup.exe is code-signed before it is uploaded, and its SHA-256 is taken after signing (`publish.ts`).
+Why Supabase and not a GitHub release: the repo is private, so a shop could not download from GitHub. Example: Riva's
+restaurant opens the link and gets GitHub's "page not found".
+**The owner sets once:** the project on Supabase Pro, and in the dashboard, Storage → Settings, the upload size limit
+raised above the installers' size (about 75 MB now; 200 MB leaves room). Without it the upload of Setup.exe is refused and
+the release stops before the list names the version, so no shop PC sees a half-published release.
+(Replaced: the installers on the version's GitHub release, while Storage refused files over 50 MB.)
 
 Why the release must keep every function input of the version before (CLAUDE.md, Going back): a PC back on that version
 still sends them. The workflow refuses a release that removes or renames one, or adds one without a default
