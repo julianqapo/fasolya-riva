@@ -110,7 +110,9 @@ the front, and offers Refresh; it never refreshes by itself. The service worker 
 Why: an installed app kept the old screens after a release and nobody told the customer. In development nothing is
 compared. Guard: `apps/customer/app/app-status.test.ts`.
 
-**Pages:** [Login](login/README.md) · [Places](places/README.md)
+**Pages:** [Login](login/README.md) · [Places](places/README.md) · [A place]([slug]/README.md) ·
+[Join a table]([slug]/join/README.md) · [Your table]([slug]/(restaurant)/table/README.md) · [Orders](orders/README.md) ·
+[History](orders/history/README.md) · [Account](account/README.md)
 
 **Words:** each page's own `i18n/`, plus the app's own words (`app/i18n/`: the frame, the bell, scan, the menu and order parts; added by `withFrame`).
 

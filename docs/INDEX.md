@@ -53,17 +53,11 @@ Built exactly as the customer studio's Fresh layout (owner, 2026-11-27); the fra
 - [History](customer/orders/history/README.md) — the places you visited and what you had there
 - [Account](customer/account/README.md) — photo, name, nickname, theme, language, phones, addresses, debts, blocks, delete
 
-**Planned: the restaurant (owner's list, 2026-11-26).** The top-level pages use only names already on the reserved
-list (sql/RULES.md: SLUG RULE: login, account, orders), so no business link can hide them.
-- `page.tsx` (go.fasolya.com) — login and install; signed in: search, favourites, near me
-- `login/` — sign in
-- `orders/` — my orders: status, "ready", cancel; `orders/history/` — every place visited and what was had there (History tab)
-- `account/` — profile: name, phones, addresses, theme, notifications on this device, install, delete account; the debts to
-  confirm or deny in a window (`/account?window=debts`, where a debt notification opens)
-- `[slug]/(restaurant)/menu/` — the restaurant's page and menu, open before signing in
-- `[slug]/(restaurant)/cart/` — cart and checkout: at the table, takeaway or delivery
-- `[slug]/(restaurant)/my-bill/` — my bill at the table, after scanning its QR code
-- `[slug]/(restaurant)/people/` — people here: gift wishes and chat
+The top-level pages use only names already on the reserved list (sql/RULES.md: SLUG RULE: login, account, orders), so
+no business link can hide them. Built for restaurants (the list above); hotels, clinics and shops later (pending-issues.md).
+(Replaced: the planned list of 2026-11-26, with `[slug]/(restaurant)/menu/`, `cart/`, `my-bill/` and `people/`. As
+built, the menu and the order are on the place's own page, and the bill, gifts and chat are tabs of
+`[slug]/(restaurant)/table/`.)
 
 ## Website pages (`apps/website/`)
 

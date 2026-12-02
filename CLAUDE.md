@@ -270,13 +270,15 @@ apps/                        1. what people open in the browser
     services.container.ts    picks the service implementations for this app (section 5)
   customer/                  the customer app
     app/
-      page.tsx               go.fasolya.com: login and install; signed in, the home list and search
+      page.tsx               go.fasolya.com: Places (its parts in places/), the home list and search; signed out → login/
+      login/  orders/  orders/history/  account/   the other tabs and the login
       [slug]/                go.fasolya.com/<organization_slug>
-        page.tsx             reads the business type, sends the customer to that type's home page
-        (restaurant)/menu/   go.fasolya.com/riva/menu
-        (hotel)/rooms/       go.fasolya.com/<hotel>/rooms
-        (clinic)/appointments/
-        (retailer)/shop/
+        layout.tsx           on the server: the shared link's preview (the place's name and logo)
+        page.tsx             the place's own page: its menu and ordering, open before signing in; a type the app does
+                             not show yet says so (business-types/index.ts)
+        join/[id]/[token]/   the table's QR link: joins its bill, then opens the table
+        (restaurant)/        layout.tsx guard + table/ (go.fasolya.com/riva/table: Menu, Bill, Gifts, Chat)
+                             (hotel), (clinic), (retailer) groups come when each type is built (pending-issues.md)
     business-types/          restaurant.ts  hotel.ts  clinic.ts  retailer.ts
     themes/                  this app's themes (section 6, Themes)
     services.container.ts
@@ -890,7 +892,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 2. The shared design (`shared/ui/`): the `Theme` type and its build checks, the three themes, the
    shell, the shared components, the shared `Modal`, help, the four languages and RTL.
 3. Staff app in cloud mode, with `SupabaseAdapter` (including hybrid view-only mode).
-4. Customer app.
+4. Customer app. (Built for restaurants, checked against `parked/apple-design/customer.html` on 2026-12-02: every page
+   and every customer function; hotels, clinics and shops later: pending-issues.md.)
 5. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast; the staff app's
    `LocalServerAdapter`. (Started 2026-11-29: table reads, function calls, the POS login with the local
    key, migrations at start, the adapter, live updates, app orders in hybrid, pairing, the first copy of the business and
@@ -937,7 +940,7 @@ shows what the shared pages really need before the other types depend on them.
 - `docs/` mirrors `apps/` folder for folder, route groups included:
   `apps/staff/app/(hotel)/rooms/` → `docs/staff/(hotel)/rooms/README.md`,
   `apps/staff/app/(shared)/inventory/` → `docs/staff/(shared)/inventory/README.md`,
-  `apps/customer/app/[slug]/(restaurant)/menu/` → `docs/customer/[slug]/(restaurant)/menu/README.md`.
+  `apps/customer/app/[slug]/(restaurant)/table/` → `docs/customer/[slug]/(restaurant)/table/README.md`.
   Each type file is documented in `docs/<app>/business-types/<type>.md`.
   Shared components and services: `docs/shared/ui/<component>.md`, `docs/shared/services/<service>.md`.
 - Each page's README explains: what the page is for, which business types see it, who uses it,
@@ -1354,8 +1357,8 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
     images allowed are content the user uploads and needs: product photos in the menu; the customer's own photo (owner,
     2026-11-27: on Account, the phone's Account tab and the large screens' top bar; the customer can remove it, and their
     initials show instead); and Fasolya's own logo on the website, login and the app icon. Why the customer's photo: the
-    app is theirs, and their own face says at a glance whose account is open. The customer table and its storage have no
-    photo yet: they are added in `sql/` first, with a migration, when the customer app is built (SQL FIRST RULE).
+    app is theirs, and their own face says at a glance whose account is open. Built (0148): the customer table's
+    `photo_choice` and `photo_path`, the private `customer-photos` bucket, saved through `set_my_photo`.
     Icons: Lucide, `1.8px` stroke. Full spec: `ui-instructions.txt` sections 1–3.
   - Why: the owner tried eleven looks on all three devices and chose this one: it uses every pixel (Mono and
     Apple-like wasted no space where the others did), and it feels like the apps people already know.
