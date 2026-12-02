@@ -92,9 +92,9 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase and pretend versions
 - [Staff](shared/services/staff.md) — staff, permissions; Supabase version, tested on real rows
 - [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase version, tested on real rows
-- [Logs](shared/services/logs.md) — the change history, filtered and paged; Supabase and pretend versions
-- [Printers](shared/services/printers.md) — the printers, their sections and what the shop computer finds; Supabase and pretend versions
-- [Bookings](shared/services/bookings.md) — a day's bookings, places, and the booking functions; Supabase and pretend versions
+- [Logs](shared/services/logs.md) — the change history, filtered and paged; Supabase version, tested on real rows
+- [Printers](shared/services/printers.md) — the printers, their sections and what the shop computer finds; Supabase version, tested on real rows
+- [Bookings](shared/services/bookings.md) — a day's bookings, places, and the booking functions; Supabase version, tested on real rows
 - [Corrections](shared/services/corrections.md) — closed bills and their corrections; Supabase and pretend versions
 - [Reports](shared/services/reports.md) — sales, totals, month-ends; Supabase and pretend versions
 - [Expenses](shared/services/expenses.md) — expenses, kinds, the drawer and cash moves; Supabase and pretend versions

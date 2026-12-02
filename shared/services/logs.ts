@@ -21,19 +21,6 @@ export type LogSort = "when" | "who" | "what" | "which";
 export type LogPageQuery = { period: LogPeriod; who: number | null; sort: LogSort; descending: boolean; offset: number };
 export type LogPage = { rows: LogEntry[]; total: number };
 
-/** The page list_logs answers, from every row the login may read: for the pretend service and its tests. */
-export function logPage(all: LogEntry[], q: LogPageQuery, from: Date): LogPage {
-  const shown = all.filter((r) => r.at >= from && (q.who === null || r.who.id === q.who));
-  const key = (r: LogEntry): string | number | null => ({ when: r.at.getTime(), who: r.who.id === null ? null : r.who.name ?? "", what: r.table, which: r.recordId })[q.sort];
-  const sorted = [...shown].sort((a, b) => {
-    const ka = key(a), kb = key(b);
-    if (ka === null || kb === null) return ka === kb ? a.id - b.id : ka === null ? 1 : -1;
-    const c = typeof ka === "number" ? ka - (kb as number) : String(ka).localeCompare(String(kb));
-    return c !== 0 ? (q.descending ? -c : c) : q.descending ? b.id - a.id : a.id - b.id;
-  });
-  return { rows: sorted.slice(q.offset, q.offset + 50), total: shown.length };
-}
-
 export interface LogsDb {
   /** Newest first (the Dashboard's latest changes). */
   list(q: LogQuery): Promise<LogEntry[]>;

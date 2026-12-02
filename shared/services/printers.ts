@@ -16,19 +16,6 @@ export type PrinterQuery = { sort: PrinterSort; descending: boolean; offset: num
 /** One page: up to 50 printers, how many there are, and the sections no printer prints. */
 export type PrinterPage = { rows: Printer[]; total: number; unprinted: { id: number; name: LocalText }[] };
 
-/** The page list_printers answers, from every printer: for the pretend service and its tests. */
-export function printerPage(all: Printer[], q: PrinterQuery, sections: { id: number; name: LocalText }[]): PrinterPage {
-  const shown = all.filter((p) => p.sections.length > 0);
-  const sorted = [...shown].sort((a, b) => {
-    const c = q.sort === "sections" ? a.sections.length - b.sections.length : 0;
-    if (c !== 0) return q.descending ? -c : c;
-    const n = a.name.localeCompare(b.name);
-    return q.sort === "name" && q.descending ? -n : n;
-  });
-  return { rows: sorted.slice(q.offset, q.offset + 50), total: shown.length,
-    unprinted: sections.filter((s) => !shown.some((p) => p.sections.some((x) => x.idMenu === s.id))) };
-}
-
 export interface PrintersDb {
   /** One page of the Printers table, sorted and counted by the database (list_printers, TABLE READ RULE). Errors: INVALID_VALUE. */
   page(q: PrinterQuery): Promise<PrinterPage>;

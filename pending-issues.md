@@ -74,8 +74,8 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 - **Where it stands:** `shared/services/mock/` still holds a pretend version of most services (bills, stock, customers,
   suppliers, reports, …) with rows written in code, tested only against themselves, and
-  `apps/customer/app/login/login.test.ts` uses the pretend customer service. Done (2026-12-01): Settings and Staff, now tested
-  on real rows in `shared/services/supabase/settings.int.test.ts` and `staff.int.test.ts`. Also dummy data, same fix: the `supabase/*.test.ts`
+  `apps/customer/app/login/login.test.ts` uses the pretend customer service. Done (2026-12-01): Settings, Staff, Logs, Printers and
+  Bookings, each now tested on real rows in `shared/services/supabase/<area>.int.test.ts`. Also dummy data, same fix: the `supabase/*.test.ts`
   files that answer with a fake client and rows written in code, and `sql_test/60_nightly_jobs.sql`, which writes 55
   month-ends straight into `monthly_business_summary_snapshot` with its triggers off instead of letting the nightly job
   make them.

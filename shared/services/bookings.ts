@@ -18,20 +18,6 @@ export type BookingPage = { rows: Booking[]; total: number; toCome: number };
 /** What staff type for a booking (MINIMUM INPUT RULE: never a staff id, a status or a price). */
 export type BookingInput = { idPlace: number | null; at: Date; people: number; name: string; phone: string; note: string };
 
-/** The page list_bookings answers, from every booking of the day: for the pretend service and its tests. */
-export function bookingPage(all: Booking[], q: BookingQuery): BookingPage {
-  const key = (b: Booking): string | number | null =>
-    ({ when: b.at.getTime(), name: b.name || b.phone || null, people: b.people, place: b.placeNumber })[q.sort];
-  const sorted = [...all].sort((a, b) => {
-    const ka = key(a), kb = key(b);
-    if (ka === null || kb === null) return ka === kb ? a.at.getTime() - b.at.getTime() || a.id - b.id : ka === null ? 1 : -1;
-    const c = typeof ka === "number" ? ka - (kb as number) : String(ka).localeCompare(String(kb));
-    return c !== 0 ? (q.descending ? -c : c) : a.at.getTime() - b.at.getTime() || a.id - b.id;
-  });
-  return { rows: sorted.slice(q.offset, q.offset + 50), total: all.length,
-    toCome: all.filter((b) => b.status === "pending").reduce((n, b) => n + (b.people ?? 0), 0) };
-}
-
 export interface BookingsDb {
   /** One page of a day's bookings, sorted and counted by the database (list_bookings, TABLE READ RULE). */
   page(q: BookingQuery): Promise<BookingPage>;
