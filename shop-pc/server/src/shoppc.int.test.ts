@@ -35,6 +35,10 @@ async function sourceRows(table: string, offset: number) {
     [offset])).rows[0].r as unknown[];
 }
 let syncedTables: string[] = [];
+/** Riva's highest Log id, as the real cloud answers it (download_rows: log_max_id). Why read, never a fixed number: other
+ *  work adds Log rows to the dev database. Example: a fixed 500 stopped the Log copy at row 1000 of 1244, and this PC's
+ *  next Log row took id 501, which Riva already had. */
+const logMaxId = async () => Number((await source.query("SELECT COALESCE(max(id), 0) AS m FROM public.log WHERE id_business = 1")).rows[0].m);
 const sent: { queue_id: number; table_name: string }[][] = [];
 const reports: { p_copied: number | null; p_to_copy: number | null; p_unsent: number | null }[] = [];
 const pushedErrors: { id: number; error_code: string }[] = [];
@@ -61,7 +65,7 @@ const fakeCloud: Cloud = {
       if (body.p_table === null) {
         let total = 0;
         for (const t of ["business", "business_sync", ...syncedTables].filter((x) => x !== "log")) total += await count(source, t);
-        return { tables: ["business", "business_sync", ...syncedTables], log_max_id: 500, total_rows: total } as T;
+        return { tables: ["business", "business_sync", ...syncedTables], log_max_id: await logMaxId(), total_rows: total } as T;
       }
       return { rows: await sourceRows(String(body.p_table), Number(body.p_offset)) } as T;
     }
@@ -135,15 +139,15 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   assert.deepEqual(s, { id: PC, log: false }, "this PC is the server; the Log comes next");
   const bill = Number((await shop.query("SELECT max(id) AS m FROM public.reservation")).rows[0].m);
   assert.ok(Number((await shop.query("SELECT last_value FROM public.reservation_id_seq")).rows[0].last_value) > bill, "a new bill gets a new id");
-  assert.ok(Number((await shop.query("SELECT last_value FROM public.log_id_seq")).rows[0].last_value) > 500, "a new Log row never takes an old one's id");
+  assert.ok(Number((await shop.query("SELECT last_value FROM public.log_id_seq")).rows[0].last_value) >= await logMaxId(), "a new Log row never takes an old one's id");
   const login = await db.asLogin("fasolya_login", {}, async (q) =>
     (await q("SELECT public.check_staff_password('riva', 'waiter', 'Waiter#2026', '10.0.0.9') AS r")).rows[0].r);
   assert.equal(login.ok, true, "the waiter's own password works on the new PC, offline");
   await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: false }),
     /already holds a business/, "never over a business already here");
-  assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: 500 }) !== null, true, "then the old Log rows");
+  assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }) !== null, true, "then the old Log rows");
   assert.equal(await count(shop, "log"), await count(source, "log"));
-  assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: 500 }), null, "once only");
+  assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }), null, "once only");
 });
 
 test("the sync worker sends the PC's changes in order; a refused row waits, the rows before it go; switched off, it stops", { skip }, async () => {
