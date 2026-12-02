@@ -18,16 +18,6 @@ export type MonthSort = "month" | "cash" | "debt" | "tips" | "customer_debt";
 export type MonthQuery = { sort: MonthSort; descending: boolean; offset: number };
 export type MonthPage = { rows: MonthSnapshot[]; total: number };
 
-/** The page list_month_ends answers, from every snapshot: for the pretend service and its tests. */
-export function monthPage(all: MonthSnapshot[], q: MonthQuery): MonthPage {
-  const key = (m: MonthSnapshot) => ({ month: 0, cash: m.balance, debt: m.debt, tips: m.tips, customer_debt: m.customerDebt })[q.sort];
-  const sorted = [...all].sort((a, b) => {
-    const c = key(a) - key(b) || a.month.localeCompare(b.month);
-    return q.descending ? -c : c || a.currency.id - b.currency.id;
-  });
-  return { rows: sorted.slice(q.offset, q.offset + 50), total: all.length };
-}
-
 export interface ReportsDb {
   /** Sales of the bills closed since `from` (base currency), today's totals, and how many suppliers and customers are owed. */
   load(from: Date): Promise<ReportsData>;
