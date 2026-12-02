@@ -55,8 +55,10 @@ computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
       page that scrolls, sideways scroll, a squashed part (content taller than a box that clips), parts on top of each
       other, cut text, a control off the screen, fields in a window closer than 6px, and buttons touching (less than 4px apart). Open each window and run it
       again. Why: checking only that the page fits let a squashed card and touching fields reach the owner.
-      Two things it reports that are not faults: a hidden test browser pauses animations, so a part still mid slide-in
-      (8px down) can show as overlapping or squashed; check it again with the browser shown before fixing anything.
+      While anything is still sliding or fading in, it measures nothing and answers `moving` with "run it again" (owner,
+      2026-12-02). Why: a hidden test browser pauses animations, so a page caught mid slide-in sits 8px low and showed
+      faults that were not there ("8px over the tab bar", "the frame taller than the screen"). (Replaced: a note to
+      re-check such findings by hand.)
 - [ ] Nothing squashed: every card in a part that scrolls has its full height on the shortest phone (STRICT SCREEN RULES 22).
 - [ ] Empty and failed look and sit the same on every page: the shared part, centred in the body; loading shows placeholder
       shapes of the content to come, never a bare "Loading…" line (rule 23).

@@ -9,12 +9,31 @@
 //   off    buttons, links and titles outside the screen and not inside a part that scrolls (rule 15)
 //   crowd  stacked fields, lists or notes in an open window closer than 6px (rule 25)
 //   touch  two buttons or links side by side or stacked less than 4px apart (rule 19; Expenses' Kinds and + Expense touched)
-// Every list must be empty. Why a script: checking by eye that a page does not scroll let a squashed card, touching fields
+// Every list must be empty, and no `moving` answer. Why a script: checking by eye that a page does not scroll let a squashed card, touching fields
 // and a blank label reach the owner, one at a time (owner, 2026-12-01).
-// Not a fault: a hidden test browser pauses animations, so a part still sliding in (8px down) may show as overlap or
-// squash; run it again with the browser shown before fixing anything. Icons (svg) and the dev tools' own badge are skipped.
+// First it checks that nothing is still moving: a page slides up 8px as it fades in (customer-shell.tsx `enter`), and a
+// hidden test browser pauses that half way. Measured then, the page sits 8px low and shows faults that are not there
+// (2026-12-02: "8px over the tab bar" and "the frame taller than the screen" on every page). So while any part is moving
+// it answers only {moving: [...], note} and lists no faults: show the browser, wait, run it again.
+// Icons (svg) and the dev tools' own badge are skipped.
 (() => {
   const W = innerWidth, H = innerHeight, d = document.documentElement;
+  // moving = a finite animation not finished (endless ones, like a pulsing placeholder, never end and are left out), or
+  // a part the motion library is still placing: its own style holds a shift, a scale or an opacity it has not reached
+  const busy = (e) => {
+    const st = e.style, c = getComputedStyle(e);
+    if (!st.transform && !st.opacity) return false;
+    const m = new DOMMatrixReadOnly(c.transform === "none" ? undefined : c.transform);
+    return Math.abs(m.m41) > 0.5 || Math.abs(m.m42) > 0.5 || Math.abs(m.a - 1) > 0.01 || (st.opacity !== "" && +c.opacity > 0 && +c.opacity < 1)
+      || (st.opacity !== "" && +c.opacity === 0 && e.getBoundingClientRect().height > 40);
+  };
+  const tag = (e) => (e.dataset?.help || e.tagName.toLowerCase()) + (typeof e.className === "string" && e.className ? "." + e.className.split(" ")[0].replace(/^[^_]*__/, "").replace(/__.*/, "") : "");
+  const moving = [...new Set([
+    ...document.getAnimations().filter((a) => a.playState !== "finished" && a.effect?.getTiming().iterations !== Infinity).map((a) => a.effect?.target).filter(Boolean),
+    ...[...document.querySelectorAll("body *")].filter((e) => !e.closest("nextjs-portal") && !e.closest("svg") && busy(e)),
+  ].map(tag))];
+  if (moving.length) return JSON.stringify({ size: `${W}x${H}`, page: location.pathname + location.search, moving: moving.slice(0, 8),
+    note: "Still moving: nothing measured. Show the browser, wait a moment, run it again." });
   const name = (e) => (e.dataset?.help || e.getAttribute("role") || e.tagName.toLowerCase())
     + (typeof e.className === "string" && e.className ? "." + e.className.split(" ")[0].replace(/^[^_]*__/, "").replace(/__.*/, "") : "")
     + ":" + (e.innerText || "").trim().slice(0, 18).replace(/\n/g, " ");
