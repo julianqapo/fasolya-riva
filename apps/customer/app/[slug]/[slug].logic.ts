@@ -11,6 +11,8 @@ import { errorCode } from "@fasolya/services/errors";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useOrder } from "../order.logic.ts";
 import { typeOf } from "../../business-types/index.ts";
+import { useStored } from "@fasolya/ui/stored";
+import { OPENED_PLACE } from "../customer-shell.tsx";
 
 export function usePlacePage(slug: string, t: (k: string, v?: Record<string, string | number>) => string) {
   const o = useOrder(slug);
@@ -19,6 +21,9 @@ export function usePlacePage(slug: string, t: (k: string, v?: Record<string, str
   const toast = useToast();
   const [pinned, setPinned] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);   // the phone's full-screen order
+  // a place was opened: from now on the install banner may show (CLAUDE.md section 6, Install guide)
+  const [, setOpened] = useStored(OPENED_PLACE, "0");
+  useEffect(() => { if (o.place) setOpened("1"); }, [o.place]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!o.place || !o.signedIn) return;

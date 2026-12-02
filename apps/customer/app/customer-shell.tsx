@@ -24,6 +24,7 @@ import type { PageHelp } from "@fasolya/ui/help";
 import type { LayoutClass } from "@fasolya/ui/layout-class";
 import { duration, easing } from "@fasolya/ui/motion";
 import { OfflineStrap } from "@fasolya/ui/components/AppStatus";
+import { InstallBanner } from "@fasolya/ui/components/InstallGuide";
 import { useSession } from "./session.tsx";
 import { Avatar } from "./avatar.tsx";
 import styles from "./customer-shell.module.css";
@@ -83,6 +84,15 @@ export type ShellProps = {
  *  as designed ("Places", "Riva", "Table 5"). */
 export const PageTitle = createContext("");
 
+/** The install banner, under the top bar, once the customer has opened a place ([slug].logic.ts remembers it): never on
+ *  the first screen they land on (CLAUDE.md section 6, Install guide). "Not now" hides it for 30 days on this device. */
+function PlaceBanner() {
+  const [opened] = useStored(OPENED_PLACE, "0");
+  return <InstallBanner when={opened === "1"} />;
+}
+/** Remembered on this device after the customer first opens a place (the install banner waits for it). */
+export const OPENED_PLACE = "fasolya:opened-place";
+
 export function CustomerShell(p: ShellProps) {
   return <PageTitle.Provider value={p.title}><Shell {...p} /></PageTitle.Provider>;
 }
@@ -111,6 +121,7 @@ function Shell(p: ShellProps) {
           {!det && <p className={styles.psub}>{p.subtitle}</p>}
           {!det && p.phoneTools && <div className={styles.ptools}>{p.phoneTools}</div>}
         </header>
+        <PlaceBanner />
         <m.main key={key} className={`${styles.body} ${det ? styles.detailIn : ""}`} {...enter}>{det ? p.detail : p.children}</m.main>
         {!det && p.phoneBar}
         <nav className={styles.tabs} aria-label={p.t("tabs")}>
@@ -146,6 +157,7 @@ function Shell(p: ShellProps) {
           {help}
         </div>
       </header>
+      <PlaceBanner />
       <div className={styles.cmain}>
         <section className={styles.cpage}>
           <div className={`${styles.chead} ${p.noHeading ? styles.chNo : ""}`}>
@@ -196,6 +208,7 @@ function MacShell({ p, on, help, enter, contentKey }: { p: ShellProps; on: strin
           <span className={styles.mgap} />
           <div className={styles.mtools}>{p.tools}{p.buttons}{help}</div>
         </header>
+        <PlaceBanner />
         <div className={styles.mbody}>
           <section className={`${styles.cpage} ${styles.mpage}`}>
             {!p.noHeading && <div className={styles.mhead}><h1>{p.title}{p.titleAfter}</h1><p>{p.subtitle}</p></div>}

@@ -125,6 +125,7 @@
   "install.go.sub": "ܦܬܚ ܦܐܬܐ ܒܟܪܘܡ، ܐܝܕܓ ܐܘ ܣܦܪܝ",
   "install.banner.title": "ܐܣܩ ܦܐܨܘܠܝܐ ܥܠ ܡܐܢܐ ܗܢܐ",
   "install.banner.sub": "ܒܟܠܗ ܡܚܙܝܬܐ، ܥܡ ܡܘܕܥܢܘܬ̈ܐ",
+  "install.banner.sub_customer": "ܡܠܐ ܡܚܙܝܬܐ، ܘܝܕܥ ܐܡܬܝ ܛܠܒܟ ܡܛܝܒ",
   "install.not_now": "ܠܐ ܗܫܐ",
   "install.local": "ܒܥܒܕܟ، ܐܣܩ ܡܢ {address} ܠܛܠܒ̈ܐ. ܡܢ ܗܪܟܐ ܠܚܙܝܐ ܒܠܚܘܕ.",
   "offline.title": "ܠܝܬ ܚܘܝܕܐ ܥܡ ܦܐܨܘܠܝܐ",

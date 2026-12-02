@@ -22,6 +22,21 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ---
 
+## Customer app: hotels, clinics and shops have no pages yet (owner, 2026-12-01: later)
+
+- **What goes wrong:** the customer app shows only restaurants. A hotel, clinic or shop appears in Places, but its own
+  page (go.fasolya.com/<slug>) only says it is "not open in the app yet" (apps/customer/business-types/index.ts lists
+  restaurant only).
+- **Example:** Shifa Clinic is on Fasolya; a customer finds it in Places, taps it, and cannot book anything.
+- **Proposed fix:** for each type, design its customer pages in parked/apple-design/customer.html first (a hotel: rooms
+  and a stay; a clinic: appointments; a shop: products and a cart), then add its route group under
+  apps/customer/app/[slug]/, its business-types/<type>.ts and its line in business-types/index.ts, as CLAUDE.md "Adding
+  a new business type" says. Restaurant first was the owner's decision (Build order); the staff side of each type comes
+  first too.
+- **What it changes:** the customer app only, one type at a time; the database already holds every type.
+
+---
+
 ## A customer's "wants bill" in hybrid mode never reaches the shop
 
 - **What goes wrong:** a customer asks for the bill in the app (ask_for_bill). The phone talks only to the cloud, so for

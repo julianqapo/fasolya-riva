@@ -107,6 +107,11 @@ notifications (an order ready or cancelled, a debt to confirm) and opens their p
 switch in Account; `session.tsx` makes the cloud forget the device on Log out. The install state (`InstallProvider`,
 audience customer) and its one install window sit in `providers.tsx`.
 
+**Install banner (CLAUDE.md section 6, Install guide):** the shared `InstallBanner` under the top bar of every page, once
+the customer has opened a place on this device (`[slug].logic.ts` remembers it as `fasolya:opened-place`), never on the
+first screen they land on; "Not now" hides it for 30 days; gone once the app is installed. Why: a banner before the
+customer has seen anything is closed without reading.
+
 **No internet (CLAUDE.md section 6):** the worker keeps a copy of the app's own files, so it opens without internet, and
 every page shows the shared `OfflineStrap` at its top (`customer-shell.tsx`): one thin "No internet connection" line that
 slides away when the connection returns. Why a line, not a screen: the customer keeps reading the menu or their order.

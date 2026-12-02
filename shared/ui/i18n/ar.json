@@ -125,6 +125,7 @@
   "install.go.sub": "افتح هذه الصفحة في كروم أو إيدج أو سفاري",
   "install.banner.title": "ثبّت فاصوليا على هذا الجهاز",
   "install.banner.sub": "بملء الشاشة، مع تنبيهات الطلبات",
+  "install.banner.sub_customer": "ملء الشاشة، واعرف متى يجهز طلبك",
   "install.not_now": "ليس الآن",
   "install.local": "في مكان عملك، ثبّت من {address} لتأخذ الطلبات. من هنا يكون للعرض فقط.",
   "offline.title": "لا اتصال بفاصوليا",

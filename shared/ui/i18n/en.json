@@ -125,6 +125,7 @@
   "install.go.sub": "Open this page in Chrome, Edge or Safari",
   "install.banner.title": "Install Fasolya on this device",
   "install.banner.sub": "Full screen, with order alerts",
+  "install.banner.sub_customer": "Full screen, and know when your order is ready",
   "install.not_now": "Not now",
   "install.local": "At your business, install from {address} to take orders. Installed from here, it can only view.",
   "offline.title": "No connection to Fasolya",
