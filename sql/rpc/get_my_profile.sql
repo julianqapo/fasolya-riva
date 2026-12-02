@@ -1,11 +1,11 @@
 -- get_my_profile() RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   The caller's own customer account: name, email, nickname, theme and light/dark mode, for the customer app's
+-- PURPOSE:   The caller's own customer account: name, email, nickname and look (light, dark or system), for the customer app's
 --            profile and settings. Logins cannot read a customer's name or email from the table (CUSTOMER NAME READ RULE),
 --            so the customer reads their own through this function.
 -- INPUTS:    none
--- OUTPUT:    {id, name, email, nickname, theme_id, color_mode, photo_choice, photo_path, enable_chat}, or NULL when the
+-- OUTPUT:    {id, name, email, nickname, color_mode, photo_choice, photo_path, enable_chat}, or NULL when the
 --            account has no customer row yet (photo: 0148; enable_chat: 0153)
 -- TABLES:    customer (read)
 -- LOCKS:     none (a read)
@@ -26,7 +26,7 @@ DECLARE v_me uuid;
 BEGIN
   v_me := public.fn_customer_login();
   RETURN (SELECT pg_catalog.jsonb_build_object('id', c.id, 'name', c.name, 'email', c.email, 'nickname', c.nickname,
-            'theme_id', c.theme_id, 'color_mode', c.color_mode,
+            'color_mode', c.color_mode,
             'photo_choice', c.photo_choice, 'photo_path', c.photo_path,
             'enable_chat', c.enable_chat) FROM public.customer c WHERE c.id = v_me);
 END

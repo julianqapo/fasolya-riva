@@ -1,12 +1,14 @@
 -- set_my_theme(p_theme_id text, p_color_mode public.color_mode) RETURNS jsonb
 --
 -- RUNS ON:   both
--- PURPOSE:   The logged-in staff member chooses their own theme and light / dark / system mode; it follows them to any device.
--- INPUTS:    a theme id (NULL = default); the mode
+-- PURPOSE:   The logged-in staff member chooses their own look: light, dark or system ("Automatic"); it follows them to
+--            any device.
+-- INPUTS:    the mode; p_theme_id is kept only so an app of the
+--            version before still works (CLAUDE.md, Going back); it is not saved (0196)
 -- OUTPUT:    {"id": the row}
 -- TABLES:    staff (update), log
 -- LOCKS:     business lock and own staff row
--- CHECKS:    permission 'any active staff member'; a mode (INVALID_VALUE); a theme id of at most 60 characters
+-- CHECKS:    permission 'any active staff member'; a mode (INVALID_VALUE)
 -- CALLED BY: settings
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
@@ -22,12 +24,12 @@ DECLARE l record; v_prev jsonb; v_id bigint; v_old jsonb;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login(NULL);
 
-  IF p_color_mode IS NULL OR pg_catalog.char_length(COALESCE(p_theme_id, '')) > 60 THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'choose a mode; a theme id has at most 60 characters', 'staff', l.o_id_staff);
+  IF p_color_mode IS NULL THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'choose light, dark or system', 'staff', l.o_id_staff);
   END IF;
-  UPDATE public.staff SET theme_id = p_theme_id, color_mode = p_color_mode WHERE id_business = l.o_id_business AND id = l.o_id_staff;
+  UPDATE public.staff SET color_mode = p_color_mode WHERE id_business = l.o_id_business AND id = l.o_id_staff;
   v_id := l.o_id_staff;
-  PERFORM public.fn_log(l.o_id_business, 'staff', v_id, 'update', pg_catalog.jsonb_build_object('theme_id', p_theme_id, 'color_mode', p_color_mode), l.o_id_staff, NULL);
+  PERFORM public.fn_log(l.o_id_business, 'staff', v_id, 'update', pg_catalog.jsonb_build_object('color_mode', p_color_mode), l.o_id_staff, NULL);
   RETURN pg_catalog.jsonb_build_object('id', v_id);
 END
 $$;

@@ -6,8 +6,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 ## Providers (around every app)
 - `appearance.tsx` — `AppearanceProvider` (the business type's theme list) and `useAppearance()`: the theme shown,
   switching it, "Automatic" following the device live. The choice is remembered on the device (`stored.ts`) for the
-  next first frame; saving it on the account is the page's job through `onChoose` (`savedFields` in `theme.ts` says
-  what to save: theme_id and color_mode).
+  next first frame; saving it on the account is the page's job through `onChoose` (`savedMode` in `theme.ts` says
+  what to save: color_mode).
 - `language.tsx` — `LanguageProvider` (the business type) and `useT(pageWords)`: the page's words, then the shared ones.
   Switching sets `lang` and `dir` on `<html>`, with no reload.
 - `stored.ts` — a remembered value read without a hydration mismatch (the built page and the first frame use the
@@ -210,7 +210,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   sorted; statuses changed; the total counting; the message at the top (desktop) and above the action bar (phone);
   loading placeholders; moving between Design and Motion; "Reduce animations" on and off; desktop, tablet portrait
   and phone; Arabic and English; no console errors.
-- `npm run check`: types, and the tests of `theme.ts`, `boot.ts`, `layout-class.ts`, `monogram.ts`, `savedFields`.
+- `npm run check`: types, and the tests of `theme.ts`, `boot.ts`, `layout-class.ts`, `monogram.ts`, `savedMode` and `choiceFor`.
 - In the browser (the design page, below), 2026-11-26: desktop, tablet portrait and phone; Arabic right to left and
   English left to right; the three themes and Automatic; the modal's light opening from its button, a modal on top,
   Escape closing the top one first; the help modal and its sub-modals; the phone menu sheet; no console errors.

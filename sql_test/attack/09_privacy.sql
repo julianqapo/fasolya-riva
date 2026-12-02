@@ -127,7 +127,7 @@ SELECT is(atk.run(atk.staff(901, 5003), 'SELECT public.get_my_profile()'), 'NO_P
 SELECT is((SELECT string_agg(attname, ', ' ORDER BY attname) FROM pg_attribute
             WHERE attrelid = 'public.customer'::regclass AND attnum > 0 AND NOT attisdropped
               AND has_column_privilege('authenticated', 'public.customer', attname, 'SELECT')),
-  'color_mode, created_at, deleted_at, id, is_deleted, nickname, theme_id', 'N11 GUARD logins read only these customer columns');
+  'color_mode, created_at, deleted_at, id, is_deleted, nickname', 'N11 GUARD logins read only these customer columns');
 
 -- N12 (0055, DEBT CUSTOMER READ RULE): the customer list needs take_payment, manage_customers or corrections.
 -- Every business has customer 5000 'Ahmed'. 5002 has no permission; 5001 holds take_payment.

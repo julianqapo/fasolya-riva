@@ -12,7 +12,7 @@ export type Profile = {
   email: string;
   /** What other customers see at a restaurant (chat, wishes); none = not listed for chat (CUSTOMER CHAT RULE). */
   nickname: string | null;
-  themeId: string | null;
+  /** Their look (color_mode): light, dark, or "system" = Automatic, following the device. */
   colorMode: "light" | "dark" | "system";
   /** Their picture (CUSTOMER PHOTO RULE): Fasolya's illustration, their own photo (photoPath), or their initials. */
   photoChoice: "default" | "own" | "none";
@@ -43,7 +43,7 @@ export interface CustomerAuth {
 /** The customer's own account settings. */
 export interface ProfileService {
   /** Name, nickname, theme and light/dark (update_my_profile). Errors: INVALID_VALUE, NOT_FOUND, OFFLINE, TIMEOUT. */
-  update(p: { name: string; nickname: string | null; themeId: string | null; colorMode: Profile["colorMode"] }): Promise<void>;
+  update(p: { name: string; nickname: string | null; colorMode: Profile["colorMode"] }): Promise<void>;
 }
 
 /** One place in the directory (search_businesses): pinned first, then nearest ("near me") or by name. */

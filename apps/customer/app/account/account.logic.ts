@@ -80,7 +80,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       if (!name.trim()) throw new DbError("NAME_REQUIRED");
       if (nickname.trim().length > 30) throw new DbError("NICKNAME_LONG");
       const next = { ...me, name: name.trim(), nickname: nickname.trim() || null };
-      await profiles.update({ name: next.name, nickname: next.nickname, themeId: next.themeId, colorMode: next.colorMode });
+      await profiles.update({ name: next.name, nickname: next.nickname, colorMode: next.colorMode });
       setProfile(next); setWin("profile");   // back to the photo window it was opened from
     }, "saved"),
     pickPhoto: (file: File) => run(async () => {

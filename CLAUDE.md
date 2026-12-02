@@ -590,7 +590,9 @@ owner row, and her sign-up fails.
 ### Database rules
 
 1. Schema changes are additive only (add, never remove or rename). The same holds for function inputs
-   from one release to the next (Releases and updates, Going back).
+   from one release to the next (Releases and updates, Going back). Only the owner makes an exception, by name: the
+   theme_id columns of staff and customer were removed (owner, 2026-12-01; 0196, 0197), because color_mode alone holds
+   the three choices; the functions keep their p_theme_id input, accepted and not saved, so going back stays safe.
 2. Every schema change is applied to the **cloud first**, then each local server pulls and applies
    it (sql/RULES.md: SCHEMA DEPLOYMENT RULE). Why: a local server can then never push a column the
    cloud does not have.
@@ -1514,16 +1516,15 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
     Stone, Charcoal, MacBook Light, MacBook Space Gray and MacBook Amber; anyone who had chosen one gets "Automatic".)
   - **Each user chooses Light, Dark or "Automatic"** from the user card at the bottom of the side menu (More on the
     phone; on the login, its own row). Staff and owners:
-    saved on their `Staff` row; customers: on their `Customer` row (`theme_id`, `color_mode`).
-    A chosen theme saves its id with `color_mode` 'light' or 'dark' (its scheme); "Automatic" saves
-    `color_mode` 'system' and follows the device: the app's default light theme by day, its default
-    dark theme when the device is dark. Why on the account and not the device: staff share tablets;
+    saved on their `Staff` row; customers: on their `Customer` row, in one column, `color_mode`:
+    'light', 'dark', or 'system' for "Automatic", which follows the device: the app's default light theme by day, its
+    default dark theme when the device is dark. (Replaced 2026-12-01, owner: a `theme_id` column beside it, which said
+    the same thing twice and could disagree with it.) Why on the account and not the device: staff share tablets;
     when Sara logs in, the tablet switches to Sara's theme, and her choice follows her to any device.
   - Before login (and to draw the first frame without a flash) the device uses the theme it
     showed last, remembered in the browser; with nothing remembered, "Automatic".
-  - A `theme_id` that is not in the business's list (a removed theme, or a theme only another app or
-    type has) falls back to "Automatic". Why: removing a theme file must never leave someone with a
-    broken screen.
+  - A theme remembered on the device that is not in the business's list (a removed theme, or a theme only another app
+    or type has) falls back to "Automatic". Why: removing a theme file must never leave someone with a broken screen.
 - No hardcoded text in views: every string comes from the page's `i18n/` files. Each page has
   its own translations, and each language is its own file (`i18n/en.json`, `ar.json`, …).
   Every file has the same keys; a key missing in any language is a bug.

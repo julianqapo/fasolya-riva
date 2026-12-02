@@ -1,12 +1,12 @@
 "use client";
 // shared/ui/appearance.tsx — the user's theme choice while the app runs: which theme is shown, switching it, and
 // "Automatic" following the device live (CLAUDE.md section 6, Themes). The choice is remembered on this device for
-// the next first frame (boot.ts); saving it on the user's account (set_my_theme, update_my_profile) is the page's job,
+// the next first frame (boot.ts); saving it on the user's account (color_mode: set_my_theme, update_my_profile) is the page's job,
 // through onChoose, because views never touch services.
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useStored } from "./stored.ts";
 import { resolveTheme, type Theme, type ThemeList } from "./theme.ts";
-export { savedFields } from "./theme.ts";
+export { savedMode, choiceFor } from "./theme.ts";
 import { STORAGE } from "./boot.ts";
 
 import type { AppearanceChoice } from "./theme.ts";

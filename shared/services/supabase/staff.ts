@@ -23,7 +23,7 @@ export function supabaseStaff(client: SupabaseClient, onLoginGone: (code: string
       };
     },
     async add(username, password) {
-      return (await call<{ id: number }>("add_staff", { p_username: username, p_password: password, p_theme_id: null })).id;
+      return (await call<{ id: number }>("add_staff", { p_username: username, p_password: password })).id;
     },
     async update(s, n) {
       await call("update_staff", { p_id_staff: s.id, p_username: n.username, p_password: n.password, p_is_active: n.isActive, p_is_deleted: n.removed });

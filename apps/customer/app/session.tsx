@@ -1,12 +1,12 @@
 "use client";
 // apps/customer/app/session.tsx — who is signed in on this device, for every customer page: the email and, once made,
 // the customer's account (get_my_profile), kept current when they sign in or out. Pages read it with useSession().
-// Saving choices: the theme goes on the account too (update_my_profile: theme_id, color_mode), so it follows the person
+// Saving choices: the theme goes on the account too (update_my_profile: color_mode), so it follows the person
 // to any device (CLAUDE.md section 6, Themes); the language stays on the device (the account has no language field).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import type { CustomerSession, Profile } from "@fasolya/services/customer";
-import { savedFields, useAppearance, type AppearanceChoice } from "@fasolya/ui/appearance";
+import { choiceFor, savedMode, useAppearance, type AppearanceChoice } from "@fasolya/ui/appearance";
 import themes from "../themes/index.ts";
 
 type Value = {
@@ -60,11 +60,11 @@ export function useSaveChoices() {
   return useMemo(() => ({
     theme: (choice: AppearanceChoice) => {
       if (!me) return;
-      const f = savedFields(themes, choice);
-      if (f.theme_id === me.themeId && f.color_mode === me.colorMode) return;   // already saved (the account's own theme, applied)
-      const next: Profile = { ...me, themeId: f.theme_id, colorMode: f.color_mode };
+      const mode = savedMode(themes, choice);
+      if (mode === me.colorMode) return;   // already saved (the account's own look, applied)
+      const next: Profile = { ...me, colorMode: mode };
       setProfile(next);
-      void profile.update({ name: next.name, nickname: next.nickname, themeId: next.themeId, colorMode: next.colorMode }).catch(() => {});
+      void profile.update({ name: next.name, nickname: next.nickname, colorMode: next.colorMode }).catch(() => {});
     },
     language: () => {},
   }), [me, profile, setProfile]);
@@ -80,7 +80,7 @@ export function AccountTheme() {
     const p = session?.profile;
     if (!p || seen.current === p.id) return;
     seen.current = p.id;
-    const choice = p.colorMode === "system" || !p.themeId ? "automatic" : p.themeId;
+    const choice = choiceFor(themes, p.colorMode);
     if (choice !== appearance.choice) appearance.choose(choice);
   }, [session, appearance]);
   return null;

@@ -837,7 +837,7 @@ WRITE-FLOW RULE:
                                 locked FOR UPDATE; the history row is written by its trigger.
                                 price >= 0 (0 = a free item), otherwise refused with
                                 NEGATIVE_VALUE and nothing saved (product_price CHECK).
-    add_staff(username, password, theme_id) / update_staff(id_staff, username, password,
+    add_staff(username, password) / update_staff(id_staff, username, password,
               is_active, is_deleted)
                               → create or change a staff member of the login's business; the
                                 password is stored only as password_hash (bcrypt), and only a
@@ -2641,7 +2641,7 @@ Every other id_customer in this document is uuid too (join_table, reservation_or
 customer_contact, customer_location, debt_confirmation).
 
 CUSTOMER NAME READ RULE (closed decision, 2026-11-22): no login reads a customer's name or email from the customer
-table: logins get SELECT only on id, nickname, theme_id, color_mode, is_deleted, deleted_at and created_at (0054). Staff
+table: logins get SELECT only on id, nickname, color_mode, is_deleted, deleted_at and created_at (0054; theme_id removed, 0197). Staff
 see app customers by nickname only; in hybrid the business's active shop PC reads the same rows with its device token for
 the Online orders page (customer_server_read, 0157). The customer reads their own name and email through get_my_profile(). Functions
 still read them where the rules need them (a debt customer linked from a join keeps the account's name at the business,
@@ -2731,7 +2731,7 @@ their personal data erased everywhere; the money history stays correct.
   1. Cloud function delete_customer_account(), through the cloud API, for the caller only
      (auth.uid()), in ONE transaction. LOCKS: the caller's Customer row FOR UPDATE (the same lock
      request_chat and block_customer take).
-       - Customer row: name, email, nickname, theme_id set to NULL; is_deleted = true,
+       - Customer row: name, email, nickname set to NULL; is_deleted = true,
          deleted_at = now(). The row stays: bills and order lines point to its id.
        - customer_contact, customer_location and customer_favourite_business rows of the customer:
          hard-deleted.
@@ -3220,7 +3220,7 @@ ERROR LAYERS RULE (closed decision):
     -- this business is not visible to its staff; staff record that person by
     -- name / phone like any walk-in.
 
-    -- 3. No UPDATE policy: a customer changes their own row (nickname, theme_id,
+    -- 3. No UPDATE policy: a customer changes their own row (nickname,
     --    color_mode) through a cloud function, like every write (RPC ONLY RULE).
     --    (Replaced: an older version had a customer_self_update policy that let the
     --    customer's login update the row directly.)

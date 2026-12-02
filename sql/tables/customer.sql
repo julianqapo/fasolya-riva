@@ -3,7 +3,6 @@
 -- -email
 -- -name
 -- -nickname
--- -theme_id
 -- -color_mode
 -- -photo_choice
 -- -photo_path
@@ -46,11 +45,9 @@
 --     Why: customers who do not know each other must stay anonymous. The real name, email,
 --     phone and address are never shown to other customers; only the nickname and the
 --     table number.
---   -theme_id   (varchar(60), nullable. The color theme this customer chose (a file id in
---                apps/customer/themes/, CLAUDE.md section 6). NULL or an id the app does not
---                have = "Automatic".)
---   -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'. 'system' =
---                "Automatic", following the device; 'light' / 'dark' = the chosen theme's scheme.)
+--   -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'. The look this customer chose:
+--                'light', 'dark', or 'system' = "Automatic", following the device. The one column for it (owner,
+--                2026-12-01: theme_id removed in 0197, as on Staff).)
 --     Why on the account: the choice follows the customer to any phone (same rule as Staff).
 --   -enable_chat (boolean, NOT NULL, default true; 0153. Open to chat (CUSTOMER CHAT RULE point 0): off, the customer is
 --      left out of every people list, nobody can ask them to chat, they cannot ask anyone, and the requests waiting for
@@ -78,7 +75,7 @@
 --
 --   UNIQUE (email) WHERE is_deleted = false   -- email can be reused after account deletion
 --
---   Columns: logins read only id, nickname, theme_id, color_mode, is_deleted, deleted_at, created_at, never name or
+--   Columns: logins read only id, nickname, color_mode, is_deleted, deleted_at, created_at, never name or
 --     email (CUSTOMER NAME READ RULE, 0054); the customer reads their own through get_my_profile.
 --   RLS: see policies in RLS section. Staff can only see customers who joined a
 --   table or placed an order at their own business (join_table /
@@ -91,7 +88,6 @@ CREATE TABLE public.customer (
   email      varchar(320) NULL,
   name       varchar(200) NULL,
   nickname   varchar(30)  NULL,
-  theme_id   varchar(60)  NULL,
   color_mode public.color_mode NOT NULL DEFAULT 'system',
   photo_choice text       NOT NULL DEFAULT 'default',
   photo_path text         NULL,

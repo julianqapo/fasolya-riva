@@ -347,7 +347,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [update_staff](rpc/update_staff.sql) — the owner changes a staff member's username or password (NULL keeps it), suspends or reactivates them, or removes them for good
 - [set_owner_pos_login](rpc/set_owner_pos_login.sql) — the owner sets their own POS username and password, needed before switching to hybrid (LOCAL LOGIN RULE)
 - [set_staff_permission](rpc/set_staff_permission.sql) — gives (true) or takes away (false) one permission of a staff member, under the GRANT LIMIT RULE: the caller needs 'grant_permissions' and may give or take away only permissions they hold themselves (the owner holds all); never on the owner's row
-- [set_my_theme](rpc/set_my_theme.sql) — the logged-in staff member chooses their own theme and light / dark / system mode; it follows them to any device
+- [set_my_theme](rpc/set_my_theme.sql) — the logged-in staff member chooses their own look, light / dark / system (color_mode); it follows them to any device
 - [add_product_image](rpc/add_product_image.sql) — adds a photo row and builds its storage path itself (PHOTO PATH RULE): {id_business}/products/{id_product}/{id}.webp, and on the local server also local_path
 - [delete_product_image](rpc/delete_product_image.sql) — deletes a photo row (hard delete on the SOFT-DELETE RULE's list) and returns its paths, so the app or the local worker deletes exactly this business's file
 - [record_expenditure](rpc/record_expenditure.sql) — [K] records money the business spent that is not a supplier invoice (rent, a plumber)
@@ -379,7 +379,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [reverse_subscription_payment](rpc/reverse_subscription_payment.sql) — (cloud) a lost chargeback: marks its paid month reversed, so the paid time moves back; called only by the billing Edge Function (SUBSCRIPTION RULE point 8)
 - [custom_access_token_hook](rpc/custom_access_token_hook.sql) — (cloud) supabase's access token hook: before a login pass is issued, adds id_business and id_staff for the owner (business.email) only; staff log in through the server (0035)
 - [register_customer](rpc/register_customer.sql) — (cloud) creates the logged-in customer's account row (Customer.id = auth.uid()) after sign-up; a deleted account opens again empty (0082); calling it again changes nothing
-- [update_my_profile](rpc/update_my_profile.sql) — (cloud) the customer changes their own name, nickname, theme and light / dark mode
+- [update_my_profile](rpc/update_my_profile.sql) — (cloud) the customer changes their own name, nickname and look, light / dark / system (color_mode)
 - [add_contact](rpc/add_contact.sql) — (cloud) the customer saves a phone for delivery orders
 - [remove_contact](rpc/remove_contact.sql) — (cloud) the customer removes a saved phone (hard delete on the SOFT-DELETE RULE's list; orders keep their own copy)
 - [add_location](rpc/add_location.sql) — (cloud) the customer saves a delivery address for delivery orders: city from the city list, street, unit (CITY LIST RULE)
@@ -409,7 +409,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [add_favourite_business](rpc/add_favourite_business.sql) — (cloud) the customer pins a business (a second pin changes nothing)
 - [remove_favourite_business](rpc/remove_favourite_business.sql) — (cloud) the customer unpins a business (hard delete on the SOFT-DELETE RULE's list)
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos; a visitor who is not signed in may call it (0119)
-- [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and theme (CUSTOMER NAME READ RULE)
+- [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and look (color_mode) (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
 - [get_my_seat](rpc/get_my_seat.sql) — where the customer sits now, at any business: the place, the table and since when (0147)
 - [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE), with the currency's code, symbol and decimal places (0191); only the current account's (0082)
@@ -803,3 +803,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0193_lists_and_names_checked](migrations/0193_lists_and_names_checked.sql) — both: fn_name_valid for section and product names (four languages, 120 characters each); return_items checks each item's shape
 - [0194_base_currency_delete_reason](migrations/0194_base_currency_delete_reason.sql) — both: delete_currency answers BASE_CURRENCY_DELETE for the base, before "in use"
 - [0195_send_refusal_names_the_dish](migrations/0195_send_refusal_names_the_dish.sql) — both: send_order's refusal of a note over 500 characters names the dish (its product), not the bill
+- [0196_staff_theme_id_removed](migrations/0196_staff_theme_id_removed.sql) — both: staff.theme_id removed (owner); the look is color_mode only; add_staff and set_my_theme keep p_theme_id, not saved
+- [0197_customer_theme_id_removed](migrations/0197_customer_theme_id_removed.sql) — cloud: customer.theme_id removed (owner); get_my_profile answers color_mode only; update_my_profile keeps p_theme_id, not saved

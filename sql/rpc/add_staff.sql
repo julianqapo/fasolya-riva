@@ -4,7 +4,9 @@
 -- PURPOSE:   The owner adds a staff member with a POS login (slug + username + password). The password is stored only
 --            as a bcrypt hash; the server checks it at login (LOCAL LOGIN RULE: staff have no Supabase account).
 --            Never takes is_admin (OWNER ROW RULE).
--- INPUTS:    the username (lower-cased), the password (STAFF PASSWORD RULE), an optional theme
+-- INPUTS:    the username (lower-cased), the password (STAFF PASSWORD RULE); p_theme_id is kept only so an app of the
+--            version before still works (CLAUDE.md, Going back); it is not saved (0196)
+--            (a new member starts on "Automatic" and chooses their own look)
 -- OUTPUT:    {"id": the row}
 -- TABLES:    staff (insert), log
 -- LOCKS:     business lock and staff row; the UNIQUE username rule
@@ -33,8 +35,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.staff WHERE id_business = l.o_id_business AND pg_catalog.lower(username) = pg_catalog.lower(v_user)) THEN
     PERFORM public.fn_raise('USERNAME_TAKEN', 'this username is already used in this business', 'staff', NULL);
   END IF;
-  INSERT INTO public.staff (id_business, username, password_hash, theme_id)
-  VALUES (l.o_id_business, v_user, extensions.crypt(p_password, extensions.gen_salt('bf', 10)), p_theme_id) RETURNING id INTO v_id;
+  INSERT INTO public.staff (id_business, username, password_hash)
+  VALUES (l.o_id_business, v_user, extensions.crypt(p_password, extensions.gen_salt('bf', 10))) RETURNING id INTO v_id;
   PERFORM public.fn_log(l.o_id_business, 'staff', v_id, 'insert', pg_catalog.jsonb_build_object('username', v_user), l.o_id_staff, NULL);
   RETURN pg_catalog.jsonb_build_object('id', v_id);
 END

@@ -6,7 +6,6 @@
 -- -is_admin
 -- -is_active
 -- -is_deleted
--- -theme_id
 -- -color_mode
 -- -created_at
 -- -login_valid_from
@@ -43,12 +42,10 @@
 --     Type: boolean.
 --   -is_deleted  (true = removed from the business. Same: refused from the next action on.)
 --     Type: boolean.
---   -theme_id   (varchar(60), nullable. The color theme this staff member chose, e.g.
---                'light' (a file id in apps/staff/themes/, CLAUDE.md section 6). NULL or
---                an id the app does not have = "Automatic".)
---   -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'. 'system' =
---                "Automatic": the app's default light theme, or its default dark theme when the
---                device is dark; 'light' / 'dark' = the scheme of the chosen theme_id.)
+--   -color_mode (ENUM: 'system', 'light', 'dark', NOT NULL, default 'system'. The look this staff member chose:
+--                'light' = the app's light theme, 'dark' = its dark theme, 'system' = "Automatic", which follows
+--                the device. The one column for it (owner, 2026-12-01: theme_id removed in 0196, since there are only
+--                these three choices and two columns could disagree, e.g. theme_id 'dark' with color_mode 'light').)
 --     Why on the Staff row: staff share tablets; when someone logs in, the tablet switches to
 --     their theme, and the choice follows them to any device. It syncs like the rest of Staff.
 --   created_at     (timestamptz)
@@ -113,7 +110,6 @@ CREATE TABLE public.staff (
   is_admin      boolean     NOT NULL DEFAULT false,
   is_active     boolean     NOT NULL DEFAULT true,
   is_deleted    boolean     NOT NULL DEFAULT false,
-  theme_id      varchar(60) NULL,
   color_mode    public.color_mode NOT NULL DEFAULT 'system',
   created_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   login_valid_from timestamptz NULL,

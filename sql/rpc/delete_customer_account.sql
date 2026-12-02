@@ -61,7 +61,7 @@ BEGIN
   DELETE FROM public.customer_favourite_business WHERE id_customer = v_me;   -- BUSINESS DIRECTORY RULE (0119)
   DELETE FROM public.customer_block WHERE v_me IN (id_customer_blocker, id_customer_blocked);
   DELETE FROM public.customer_push_subscription WHERE id_customer = v_me;
-  UPDATE public.customer SET name = NULL, email = NULL, nickname = NULL, theme_id = NULL, photo_choice = 'none', photo_path = NULL,
+  UPDATE public.customer SET name = NULL, email = NULL, nickname = NULL, photo_choice = 'none', photo_path = NULL,
          is_deleted = true, deleted_at = pg_catalog.now()
    WHERE id = v_me;
   -- ONE LOGIN TWO APPS RULE (0080): the same login may own a business (business.email is kept in lowercase); keep it then

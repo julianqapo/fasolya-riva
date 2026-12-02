@@ -38,8 +38,8 @@ export type ThemeList = {
   defaultDark: Theme;
 };
 
-/** The saved choice on the Staff or Customer row: color_mode 'system' = "Automatic" (follow the device); 'light' or
- *  'dark' = the theme in theme_id (CLAUDE.md section 6; sql/tables/staff.sql, customer.sql). */
+/** The saved choice on the Staff or Customer row, its only column for the look (CLAUDE.md section 6; sql/tables/staff.sql,
+ *  customer.sql): 'system' = "Automatic" (follow the device), 'light' or 'dark' = the app's light or dark theme. */
 export type ColorMode = "system" | "light" | "dark";
 
 /** The theme to show. "Automatic", no saved theme, or a theme this app does not have (a removed theme, or one only
@@ -63,9 +63,13 @@ export function themesCss(list: ThemeList): string {
 /** The look's choice (the user card's window): "automatic" or a theme id. */
 export type AppearanceChoice = "automatic" | string;
 
-/** What the Staff / Customer row saves for a choice (sql/tables/staff.sql, customer.sql): a theme saves its id and its
- *  scheme; "Automatic" (or an id this app does not have) saves no theme and color_mode 'system'. */
-export function savedFields(list: ThemeList, choice: AppearanceChoice): { theme_id: string | null; color_mode: ColorMode } {
-  const theme = list.themes.find((t) => t.id === choice);
-  return theme ? { theme_id: theme.id, color_mode: theme.scheme } : { theme_id: null, color_mode: "system" };
+/** What the Staff / Customer row saves for a choice (color_mode, sql/tables/staff.sql, customer.sql): a theme saves its
+ *  scheme; "Automatic" (or an id this app does not have) saves 'system'. */
+export function savedMode(list: ThemeList, choice: AppearanceChoice): ColorMode {
+  return list.themes.find((t) => t.id === choice)?.scheme ?? "system";
+}
+
+/** The choice for a saved color_mode: 'light' and 'dark' are the app's default light and dark themes. */
+export function choiceFor(list: ThemeList, mode: ColorMode): AppearanceChoice {
+  return mode === "system" ? "automatic" : mode === "dark" ? list.defaultDark.id : list.defaultLight.id;
 }

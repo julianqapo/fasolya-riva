@@ -28,7 +28,7 @@ BEGIN
 
   IF pg_catalog.char_length(COALESCE(p_nickname, '')) > 30 THEN PERFORM public.fn_raise('INVALID_VALUE', 'a nickname has at most 30 characters', NULL, NULL); END IF;
   INSERT INTO public.customer (id, email, name, nickname) VALUES (v_me, auth.jwt() ->> 'email', p_name, NULLIF(pg_catalog.btrim(p_nickname), ''))
-  ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, name = EXCLUDED.name, nickname = EXCLUDED.nickname, theme_id = NULL, photo_choice = 'default', photo_path = NULL,
+  ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, name = EXCLUDED.name, nickname = EXCLUDED.nickname, photo_choice = 'default', photo_path = NULL,
      enable_chat = true, color_mode = 'system', is_deleted = false, deleted_at = NULL, created_at = pg_catalog.now()
    WHERE public.customer.is_deleted;
   RETURN pg_catalog.jsonb_build_object('id', v_me);

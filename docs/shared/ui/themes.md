@@ -19,9 +19,11 @@ removed without touching a page (CLAUDE.md section 6, Themes; ui-instructions.tx
   `themes/` folder when they are built.
 - **Add a theme:** copy a theme file, give it a new id (= its file name), change the colors, add one line to
   `index.ts`. **Remove one:** delete its file and its line. Anyone who had chosen it gets "Automatic".
-- **Which theme is shown** (`resolveTheme`): the user's saved `theme_id` and `color_mode` (Staff or Customer row).
-  `color_mode` 'system' = "Automatic": the default light theme, or the default dark one when the device is dark.
-  An id this app does not have also falls back to "Automatic". Why: a removed theme must never leave a broken screen.
+- **Which theme is shown** (`resolveTheme`): the choice remembered on the device; on signing in, the account's
+  `color_mode` (Staff or Customer row, its only column for the look) becomes that choice (`choiceFor`): 'light' and
+  'dark' = the app's default light and dark themes, 'system' = "Automatic", the default light theme or the default dark
+  one when the device is dark. A remembered id this app does not have also falls back to "Automatic". Why: a removed
+  theme must never leave a broken screen.
 
 ## The checks (run by `npm run check`, and before every commit)
 - Type check: a theme missing a token, or with a misspelled one, does not compile.

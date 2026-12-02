@@ -81,10 +81,10 @@ test("sign-up: a wrong code is refused; the right one signs in without an accoun
 });
 
 test("profile: name, nickname, theme and light or dark are saved; a nickname too long is refused and nothing changes", { skip }, async () => {
-  await lana.profile.update({ name: "Lana A.", nickname: "Lana", themeId: "dark", colorMode: "dark" });
+  await lana.profile.update({ name: "Lana A.", nickname: "Lana", colorMode: "dark" });
   const p = (await lana.auth.current())!.profile!;
-  assert.deepEqual([p.name, p.nickname, p.themeId, p.colorMode], ["Lana A.", "Lana", "dark", "dark"]);
-  assert.equal(await code(lana.profile.update({ name: "Lana", nickname: "x".repeat(31), themeId: null, colorMode: "light" })), "INVALID_VALUE");
+  assert.deepEqual([p.name, p.nickname, p.colorMode], ["Lana A.", "Lana", "dark"]);
+  assert.equal(await code(lana.profile.update({ name: "Lana", nickname: "x".repeat(31), colorMode: "light" })), "INVALID_VALUE");
   assert.equal((await lana.auth.current())!.profile!.colorMode, "dark");
   const none = await lana.account.setPhoto("none");
   assert.deepEqual([none.photoChoice, (await lana.auth.current())!.profile!.photoChoice], ["none", "none"], "initials instead of a picture");

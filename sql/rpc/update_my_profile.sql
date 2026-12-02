@@ -1,8 +1,9 @@
 -- update_my_profile(p_name text, p_nickname text, p_theme_id text, p_color_mode public.color_mode) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   The customer changes their own name, nickname, theme and light / dark mode.
--- INPUTS:    name, nickname, theme, mode
+-- PURPOSE:   The customer changes their own name, nickname and look (light, dark or system).
+-- INPUTS:    name, nickname, mode; p_theme_id is kept only so an app of the
+--            version before still works (CLAUDE.md, Going back); it is not saved (0197)
 -- OUTPUT:    {"id": the customer}
 -- TABLES:    customer (update)
 -- LOCKS:     the customer's own row (one UPDATE)
@@ -22,10 +23,10 @@ DECLARE v_me uuid; v_id bigint; v_prev jsonb;
 BEGIN
   v_me := public.fn_customer_login();
 
-  IF pg_catalog.char_length(COALESCE(p_nickname, '')) > 30 OR p_color_mode IS NULL OR pg_catalog.char_length(COALESCE(p_theme_id, '')) > 60 THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'check the nickname, theme and mode', NULL, NULL);
+  IF pg_catalog.char_length(COALESCE(p_nickname, '')) > 30 OR p_color_mode IS NULL THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'check the nickname and mode', NULL, NULL);
   END IF;
-  UPDATE public.customer SET name = p_name, nickname = NULLIF(pg_catalog.btrim(p_nickname), ''), theme_id = p_theme_id, color_mode = p_color_mode
+  UPDATE public.customer SET name = p_name, nickname = NULLIF(pg_catalog.btrim(p_nickname), ''), color_mode = p_color_mode
    WHERE id = v_me AND NOT is_deleted;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', 'no account', 'customer', NULL); END IF;
   RETURN pg_catalog.jsonb_build_object('id', v_me);

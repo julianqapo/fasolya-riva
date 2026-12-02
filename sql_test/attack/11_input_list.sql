@@ -33,7 +33,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('add_location', 'p_id_city:row p_street:text p_unit_number:text', NULL),
   ('add_product_image', 'p_id_product:row p_is_main:choice', NULL),
   ('add_shortcut_order', 'p_shortcut:text', NULL),
-  ('add_staff', 'p_username:text p_password:text p_theme_id:choice', NULL),
+  ('add_staff', 'p_username:text p_password:text p_theme_id:choice', NULL),   -- p_theme_id: not saved since 0196, kept for older apps
   ('answer_chat', 'p_id_business:row p_id_customer_chat:row p_accept:choice', NULL),
   ('apply_sync_batch', 'p_rows:server', NULL),
   ('answer_debt', 'p_id_business:row p_id_debt_confirmation:row p_confirm:choice', NULL),
@@ -159,7 +159,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('move_bill', 'p_id_reservation:row p_id_place:row', NULL),   -- 0125
   ('ask_for_bill', 'p_id_business:row', NULL),   -- the customer's "Wants bill" (0126)
   ('set_menu_printer', 'p_id_menu:row p_printer_name:text', NULL),
-  ('set_my_theme', 'p_theme_id:choice p_color_mode:choice', NULL),
+  ('set_my_theme', 'p_theme_id:choice p_color_mode:choice', NULL),   -- p_theme_id: not saved since 0196
   ('set_order_status', 'p_id_customer_order_tracking:row p_status:choice', NULL),
   ('set_owner_pos_login', 'p_username:text p_password:text', NULL),
   ('set_pending_order_status', 'p_items:server', NULL),
@@ -179,7 +179,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('update_currency', 'p_id_currency:row p_code:text p_symbol:text p_decimal_places:choice p_is_active:choice', NULL),
   ('update_expenditure_type', 'p_id_expenditure_type:row p_name:text p_is_deleted:choice', NULL),
   ('update_menu', 'p_id_menu:row p_name:text p_is_deleted:choice', NULL),
-  ('update_my_profile', 'p_name:text p_nickname:text p_theme_id:choice p_color_mode:choice', NULL),
+  ('update_my_profile', 'p_name:text p_nickname:text p_theme_id:choice p_color_mode:choice', NULL),   -- p_theme_id: not saved since 0197
   ('update_place', 'p_id_place:row p_number:choice p_characters:text p_status:choice p_is_deleted:choice', NULL),
   ('update_product', 'p_id_product:row p_id_menu:row p_name:text p_unit:choice p_is_prepared:choice p_is_active:choice p_is_deleted:choice', NULL),
   ('update_staff', 'p_id_staff:row p_username:text p_password:text p_is_active:choice p_is_deleted:choice', NULL),
