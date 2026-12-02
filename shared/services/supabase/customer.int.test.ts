@@ -76,7 +76,7 @@ test("sign-up: a wrong code is refused; the right one signs in without an accoun
   assert.equal(await code(c.auth.register("Mona", "x".repeat(31))), "INVALID_VALUE", "a nickname is at most 30 characters");
   const p = await c.auth.register("Mona Karim", "");
   people.push(c);
-  assert.deepEqual([p.name, p.nickname, p.colorMode, p.photoChoice, p.enableChat], ["Mona Karim", null, "system", "default", true]);
+  assert.deepEqual([p.name, p.nickname, p.colorMode, p.language, p.photoChoice, p.enableChat], ["Mona Karim", null, "system", null, "default", true]);
   assert.equal((await c.auth.current())?.profile?.name, "Mona Karim");
 });
 
@@ -86,6 +86,10 @@ test("profile: name, nickname, theme and light or dark are saved; a nickname too
   assert.deepEqual([p.name, p.nickname, p.colorMode], ["Lana A.", "Lana", "dark"]);
   assert.equal(await code(lana.profile.update({ name: "Lana", nickname: "x".repeat(31), colorMode: "light" })), "INVALID_VALUE");
   assert.equal((await lana.auth.current())!.profile!.colorMode, "dark");
+  // her language (customer.language, 0199): none chosen at first, then saved and back with her account
+  await lana.profile.setLanguage("ku");
+  assert.equal((await lana.auth.current())!.profile!.language, "ku");
+  assert.equal(await code(lana.profile.setLanguage("fr" as "ku")), "INVALID_VALUE");
   const none = await lana.account.setPhoto("none");
   assert.deepEqual([none.photoChoice, (await lana.auth.current())!.profile!.photoChoice], ["none", "none"], "initials instead of a picture");
   assert.equal(await code(lana.account.setPhoto("own")), "INVALID_VALUE", "their own photo needs the file");

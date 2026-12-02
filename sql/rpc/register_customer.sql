@@ -13,7 +13,8 @@
 -- CALLED BY: the customer app after sign-up
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted; the customer is auth.uid().
---            The reopened account starts with chat on again (enable_chat, 0153), as every new account does.
+--            The reopened account starts with chat on again (enable_chat, 0153), the look on Automatic and no language
+--            chosen (0199), as every new account does.
 -- ERRORS:    NO_PERMISSION, INVALID_VALUE
 
 CREATE FUNCTION public.register_customer(p_name text, p_nickname text DEFAULT NULL)
@@ -29,7 +30,7 @@ BEGIN
   IF pg_catalog.char_length(COALESCE(p_nickname, '')) > 30 THEN PERFORM public.fn_raise('INVALID_VALUE', 'a nickname has at most 30 characters', NULL, NULL); END IF;
   INSERT INTO public.customer (id, email, name, nickname) VALUES (v_me, auth.jwt() ->> 'email', p_name, NULLIF(pg_catalog.btrim(p_nickname), ''))
   ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, name = EXCLUDED.name, nickname = EXCLUDED.nickname, photo_choice = 'default', photo_path = NULL,
-     enable_chat = true, color_mode = 'system', is_deleted = false, deleted_at = NULL, created_at = pg_catalog.now()
+     enable_chat = true, color_mode = 'system', language = NULL, is_deleted = false, deleted_at = NULL, created_at = pg_catalog.now()
    WHERE public.customer.is_deleted;
   RETURN pg_catalog.jsonb_build_object('id', v_me);
 END

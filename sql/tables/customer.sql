@@ -4,6 +4,7 @@
 -- -name
 -- -nickname
 -- -color_mode
+-- -language
 -- -photo_choice
 -- -photo_path
 -- -enable_chat
@@ -49,6 +50,10 @@
 --                'light', 'dark', or 'system' = "Automatic", following the device. The one column for it (owner,
 --                2026-12-01: theme_id removed in 0197, as on Staff).)
 --     Why on the account: the choice follows the customer to any phone (same rule as Staff).
+--   -language   (varchar(3), nullable; 0199. The app language this customer chose: 'en', 'ar', 'syr' or 'ku'. NULL = never
+--                chosen: the device keeps its own. Saved when they pick a language, applied when they sign in.
+--                Why (owner, 2026-12-01): the choice follows the customer to any phone, like the look. Example: Lana
+--                reads Kurdish; she signs in on her new phone and the app opens in Kurdish.)
 --   -enable_chat (boolean, NOT NULL, default true; 0153. Open to chat (CUSTOMER CHAT RULE point 0): off, the customer is
 --      left out of every people list, nobody can ask them to chat, they cannot ask anyone, and the requests waiting for
 --      them are declined when they turn it off. Chats already accepted stay. Every account starts on, as before 0153.
@@ -65,6 +70,7 @@
 --      'customer-photos', which only they can read or write (its storage policies). set_my_photo checks the file is there.)
 -- TRIGGERS:      none
 -- FUNCTIONS:     rpc/register_customer.sql, rpc/update_my_profile.sql, rpc/set_my_photo.sql, rpc/set_enable_chat.sql,
+--                rpc/set_my_customer_language.sql,
 --                rpc/list_people_here.sql (reads enable_chat), rpc/delete_customer_account.sql,
 --                rpc/request_chat.sql and rpc/block_customer.sql (lock two rows, smaller id first)
 -- RULES:
@@ -92,6 +98,7 @@ CREATE TABLE public.customer (
   photo_choice text       NOT NULL DEFAULT 'default',
   photo_path text         NULL,
   enable_chat boolean     NOT NULL DEFAULT true,   -- 0153: open to chat (CUSTOMER CHAT RULE point 0)
+  language   varchar(3)   NULL,   -- 0199: the app language this customer chose; NULL = the device's
   is_deleted boolean      NOT NULL DEFAULT false,
   deleted_at timestamptz  NULL,
   created_at timestamptz  NOT NULL DEFAULT pg_catalog.now(),
@@ -104,7 +111,9 @@ CREATE TABLE public.customer (
   CONSTRAINT customer_photo_path_check CHECK ((photo_choice = 'own') = (photo_path IS NOT NULL)
     AND (photo_path IS NULL OR photo_path ~ ('^' || id::text || '/[0-9a-f-]{36}\.webp$'))),
   -- a deleted account keeps no photo (CUSTOMER ACCOUNT DELETION RULE)
-  CONSTRAINT customer_erased_photo_check CHECK (NOT is_deleted OR photo_path IS NULL)
+  CONSTRAINT customer_erased_photo_check CHECK (NOT is_deleted OR photo_path IS NULL),
+  -- 0199: one of the app's four languages, or none chosen
+  CONSTRAINT customer_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku'))
 );
 
 CREATE UNIQUE INDEX customer_email_key ON public.customer (email) WHERE NOT is_deleted AND email IS NOT NULL;

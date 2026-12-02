@@ -37,9 +37,10 @@ export function customerApi(client: SupabaseClient, functionsUrl: string, publis
 export function profileFrom(row: Record<string, unknown> | null): Profile | null {
   if (!row || !row.id) return null;
   const mode = row.color_mode === "light" || row.color_mode === "dark" ? row.color_mode : "system";
+  const language = ["en", "ar", "syr", "ku"].includes(row.language as string) ? row.language as Profile["language"] : null;
   const photo = row.photo_choice === "own" || row.photo_choice === "none" ? row.photo_choice : "default";
   return { id: String(row.id), name: String(row.name ?? ""), email: String(row.email ?? ""),
-    nickname: (row.nickname as string | null) ?? null, colorMode: mode,
+    nickname: (row.nickname as string | null) ?? null, colorMode: mode, language,
     photoChoice: photo, photoPath: (row.photo_path as string | null) ?? null, enableChat: row.enable_chat !== false };
 }
 
@@ -86,6 +87,9 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
   const profile: ProfileService = {
     async update(p) {
       await api("update_my_profile", { p_name: p.name, p_nickname: p.nickname, p_theme_id: null, p_color_mode: p.colorMode });   // p_theme_id: not saved since 0197, kept for older apps
+    },
+    async setLanguage(language) {
+      await api("set_my_customer_language", { p_language: language });
     },
   };
 

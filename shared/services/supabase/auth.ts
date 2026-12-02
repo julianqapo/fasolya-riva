@@ -34,10 +34,11 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     if (error) throw toDbError(error);
     const type = (data.business_type as unknown as { name: string } | null)?.name ?? "";
     // the login's own row, for the user card and their look (staff_read: a login reads its own business's staff)
-    const me = await dataClient.from("staff").select("username, color_mode").eq("id_business", idBusiness).eq("id", idStaff).maybeSingle();
+    const me = await dataClient.from("staff").select("username, color_mode, language").eq("id_business", idBusiness).eq("id", idStaff).maybeSingle();
     if (me.error) throw toDbError(me.error);
     const mode = me.data?.color_mode === "light" || me.data?.color_mode === "dark" ? me.data.color_mode : "system";
-    return { idBusiness, idStaff, isOwner, username: (me.data?.username as string | null | undefined) ?? null, colorMode: mode,
+    const language = ["en", "ar", "syr", "ku"].includes(me.data?.language) ? me.data!.language as StaffSession["language"] : null;
+    return { idBusiness, idStaff, isOwner, username: (me.data?.username as string | null | undefined) ?? null, colorMode: mode, language,
       business: { name: data.name, slug: data.organization_slug, type, syncType: data.sync_type === "hybrid" ? "hybrid" : "cloud",
         timeZone: data.timezone } };
   };
@@ -120,6 +121,11 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     async saveColorMode(mode) {
       // p_theme_id: not saved since 0196, kept for older apps
       const { error } = await withTimeout(Promise.resolve(dataClient.rpc("set_my_theme", { p_theme_id: null, p_color_mode: mode })));
+      if (error) throw toDbError(error);
+    },
+
+    async saveLanguage(language) {
+      const { error } = await withTimeout(Promise.resolve(dataClient.rpc("set_my_language", { p_language: language })));
       if (error) throw toDbError(error);
     },
 

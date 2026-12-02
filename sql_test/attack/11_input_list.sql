@@ -104,6 +104,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_my_chats', 'p_id_business:row', NULL),   -- 0149
   ('set_my_photo', 'p_choice:choice p_path:text', NULL),   -- 0148
   ('set_enable_chat', 'p_on:choice', NULL),   -- 0153
+  ('set_my_customer_language', 'p_language:choice', NULL),   -- 0199
   ('list_my_visits', 'p_offset:count', NULL),   -- 0147
   ('list_people_here', 'p_id_business:row', NULL),
   ('mark_booking_arrived', 'p_id_booking:row p_id_place:row', NULL),
@@ -159,6 +160,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('move_bill', 'p_id_reservation:row p_id_place:row', NULL),   -- 0125
   ('ask_for_bill', 'p_id_business:row', NULL),   -- the customer's "Wants bill" (0126)
   ('set_menu_printer', 'p_id_menu:row p_printer_name:text', NULL),
+  ('set_my_language', 'p_language:choice', NULL),   -- 0198
   ('set_my_theme', 'p_theme_id:choice p_color_mode:choice', NULL),   -- p_theme_id: not saved since 0196
   ('set_order_status', 'p_id_customer_order_tracking:row p_status:choice', NULL),
   ('set_owner_pos_login', 'p_username:text p_password:text', NULL),

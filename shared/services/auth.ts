@@ -14,6 +14,9 @@ export type StaffSession = {
   /** The look this person chose (staff.color_mode): light, dark, or "system" = Automatic, following the device. It is
    *  saved on their own row, so on a shared tablet each person gets their own look, and it follows them to any device. */
   colorMode: "light" | "dark" | "system";
+  /** The app language this person chose (staff.language, 0198), or null when never chosen: the device keeps its own. Saved
+   *  on their own row like the look, so on a shared tablet each person gets their own language. */
+  language: "en" | "ar" | "syr" | "ku" | null;
   /** `syncType`: 'hybrid' when the shop's computer is the source of truth: on the cloud address the app is then view only
    *  (CLAUDE.md section 2, Hybrid view-only mode). */
   business: { name: string; slug: string; type: string; syncType: "cloud" | "hybrid";
@@ -51,6 +54,9 @@ export interface AuthService {
    *  LOGIN_AGAIN, OFFLINE, TIMEOUT; on the cloud address of a business working on its shop PC the cloud copy refuses
    *  every change (Hybrid view-only mode), and the look stays on this device only. */
   saveColorMode(mode: StaffSession["colorMode"]): Promise<void>;
+  /** Saves the signed-in person's app language on their own staff row (set_my_language). Errors: INVALID_VALUE,
+   *  STAFF_INACTIVE, LOGIN_AGAIN, OFFLINE, TIMEOUT; refused like saveColorMode on a view-only address. */
+  saveLanguage(language: NonNullable<StaffSession["language"]>): Promise<void>;
   /** Called when the person signs in or out on this device, or their login is taken away. Returns the way to stop. */
   onChange(listener: (session: StaffSession | null) => void): () => void;
 }

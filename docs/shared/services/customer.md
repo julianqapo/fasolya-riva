@@ -7,7 +7,7 @@ implementation in `apps/customer/services.container.ts`; logic hooks get it with
 | Service | Calls | Notes |
 |---|---|---|
 | `auth` | Supabase Auth email code (`supabase/email-code.ts`, shared with the staff app's owner login), `get_my_profile`, `register_customer` | `current()` gives the email and the account (null until the name step). |
-| `profile` | `update_my_profile` | Name, nickname, theme, light/dark: the theme follows the customer to any device. |
+| `profile` | `update_my_profile`, `set_my_customer_language` (`setLanguage`) | Name, nickname, the look (light, dark or automatic) and the app language: both follow the customer to any device (0199). |
 | `places` | `search_businesses`, `add_favourite_business`, `remove_favourite_business` | 30 a page; pinned first. |
 | `profile` (photo) | `set_my_photo`, Storage bucket `customer-photos` | The default illustration, the customer's own photo, or none (CUSTOMER PHOTO RULE). |
 | `place` | `get_business`, `get_menu`, `get_my_seat`, `checkout` | A place's page and the table it sits at; checkout keeps the price shown (SHOWN PRICE RULE) and sends each dish's note for the kitchen. |

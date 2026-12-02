@@ -14,6 +14,8 @@ export type Profile = {
   nickname: string | null;
   /** Their look (color_mode): light, dark, or "system" = Automatic, following the device. */
   colorMode: "light" | "dark" | "system";
+  /** Their app language (customer.language, 0199), or null when never chosen: the device keeps its own. */
+  language: "en" | "ar" | "syr" | "ku" | null;
   /** Their picture (CUSTOMER PHOTO RULE): Fasolya's illustration, their own photo (photoPath), or their initials. */
   photoChoice: "default" | "own" | "none";
   photoPath: string | null;
@@ -44,6 +46,8 @@ export interface CustomerAuth {
 export interface ProfileService {
   /** Name, nickname, theme and light/dark (update_my_profile). Errors: INVALID_VALUE, NOT_FOUND, OFFLINE, TIMEOUT. */
   update(p: { name: string; nickname: string | null; colorMode: Profile["colorMode"] }): Promise<void>;
+  /** Their app language (set_my_customer_language). Errors: INVALID_VALUE, NOT_FOUND, OFFLINE, TIMEOUT. */
+  setLanguage(language: NonNullable<Profile["language"]>): Promise<void>;
 }
 
 /** One place in the directory (search_businesses): pinned first, then nearest ("near me") or by name. */

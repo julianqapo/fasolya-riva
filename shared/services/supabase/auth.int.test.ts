@@ -67,6 +67,12 @@ test("Riva's waiter logs in to Riva only; a customer's email has no business", {
   assert.equal((await app.auth.current())?.colorMode, "dark");
   await app.auth.saveColorMode(start);
   assert.equal((await app.auth.current())?.colorMode, start);
+  // and their language (staff.language, 0198): saved on their row, back with the login
+  await app.auth.saveLanguage("ku");
+  assert.equal((await app.auth.current())?.language, "ku");
+  await app.auth.saveLanguage("ar");
+  assert.equal((await app.auth.current())?.language, "ar");
+  assert.equal(await code(app.auth.saveLanguage("fr" as "ar")), "INVALID_VALUE", "only the app's four languages");
   await app.auth.signOut();
   const lana = supabaseCustomerServices(cloud.url, cloud.publishableKey);
   const theirs = `lana.auth.${stamp}@test.io`;

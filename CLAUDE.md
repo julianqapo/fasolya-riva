@@ -1519,7 +1519,9 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
     saved on their `Staff` row; customers: on their `Customer` row, in one column, `color_mode`:
     'light', 'dark', or 'system' for "Automatic", which follows the device: the app's default light theme by day, its
     default dark theme when the device is dark. (Replaced 2026-12-01, owner: a `theme_id` column beside it, which said
-    the same thing twice and could disagree with it.) Why on the account and not the device: staff share tablets;
+    the same thing twice and could disagree with it.) The language they choose is saved the same way, in `language`
+    on the same row ('en', 'ar', 'syr', 'ku'; empty = never chosen, the device keeps its own; owner, 2026-12-01, 0198,
+    0199), and applied when they sign in. Why on the account and not the device: staff share tablets;
     when Sara logs in, the tablet switches to Sara's theme, and her choice follows her to any device.
   - Before login (and to draw the first frame without a flash) the device uses the theme it
     showed last, remembered in the browser; with nothing remembered, "Automatic".

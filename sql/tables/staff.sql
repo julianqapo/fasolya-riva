@@ -7,6 +7,7 @@
 -- -is_active
 -- -is_deleted
 -- -color_mode
+-- -language
 -- -created_at
 -- -login_valid_from
 --
@@ -48,6 +49,10 @@
 --                these three choices and two columns could disagree, e.g. theme_id 'dark' with color_mode 'light').)
 --     Why on the Staff row: staff share tablets; when someone logs in, the tablet switches to
 --     their theme, and the choice follows them to any device. It syncs like the rest of Staff.
+--   -language   (varchar(3), nullable; 0198. The app language this staff member chose: 'en', 'ar', 'syr' or 'ku'. NULL = never
+--                chosen: the device keeps its own. Saved when they pick a language, applied when they sign in.
+--                Why (owner, 2026-12-01): staff share tablets, so the language follows the person like the look.
+--                Example: Ahmad leaves the bar tablet in Arabic; Hevi signs in and gets her Kurdish.)
 --   created_at     (timestamptz)
 --   -login_valid_from (timestamptz, nullable. Set by update_staff to now() when the password or username changes, or
 --                the member is suspended or removed. A POS token issued before it is refused (LOGIN_AGAIN) and
@@ -60,7 +65,7 @@
 --   trg_staff_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 --   trg_staff_admin_insert  BEFORE INSERT WHEN is_admin → triggers/fn_staff_admin_insert.sql
 --   trg_staff_admin_update  BEFORE UPDATE WHEN owner row → triggers/fn_staff_admin_update.sql
--- FUNCTIONS:     rpc/add_staff.sql, rpc/update_staff.sql (owner only), rpc/set_my_theme.sql,
+-- FUNCTIONS:     rpc/add_staff.sql, rpc/update_staff.sql (owner only), rpc/set_my_theme.sql, rpc/set_my_language.sql,
 --                rpc/set_owner_pos_login.sql; fn_business_create_owner_staff (the owner row);
 --                rpc/fn_staff_login.sql (reads it FOR SHARE on every staff action).
 -- RULES:
@@ -113,6 +118,7 @@ CREATE TABLE public.staff (
   color_mode    public.color_mode NOT NULL DEFAULT 'system',
   created_at    timestamptz NOT NULL DEFAULT pg_catalog.now(),
   login_valid_from timestamptz NULL,
+  language      varchar(3)  NULL,   -- 0198: the app language this person chose; NULL = the device's
   CONSTRAINT staff_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT staff_id_business_fkey FOREIGN KEY (id_business)
     REFERENCES public.business (id) ON DELETE RESTRICT,
@@ -120,7 +126,9 @@ CREATE TABLE public.staff (
   CONSTRAINT staff_login_pair_check CHECK ((username IS NULL) = (password_hash IS NULL)),
   CONSTRAINT staff_active_deleted_check CHECK (NOT (is_active AND is_deleted)),
   -- DATABASE IS THE GATE RULE (0068): usernames are saved in lowercase, so the unique index ignores capitals (LOOK-ALIKE NAME RULE)
-  CONSTRAINT staff_username_lower_check CHECK (username = pg_catalog.lower(username))
+  CONSTRAINT staff_username_lower_check CHECK (username = pg_catalog.lower(username)),
+  -- 0198: one of the app's four languages, or none chosen
+  CONSTRAINT staff_language_check CHECK (language IN ('en', 'ar', 'syr', 'ku'))
 );
 
 CREATE UNIQUE INDEX staff_username_key ON public.staff (id_business, username) WHERE username IS NOT NULL;

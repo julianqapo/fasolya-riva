@@ -2,11 +2,12 @@
 // apps/customer/app/session.tsx — who is signed in on this device, for every customer page: the email and, once made,
 // the customer's account (get_my_profile), kept current when they sign in or out. Pages read it with useSession().
 // Saving choices: the theme goes on the account too (update_my_profile: color_mode), so it follows the person
-// to any device (CLAUDE.md section 6, Themes); the language stays on the device (the account has no language field).
+// to any device (CLAUDE.md section 6, Themes), and the language too (set_my_customer_language, 0199).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import type { CustomerSession, Profile } from "@fasolya/services/customer";
 import { choiceFor, savedMode, useAppearance, type AppearanceChoice } from "@fasolya/ui/appearance";
+import { useLanguage } from "@fasolya/ui/language";
 import themes from "../themes/index.ts";
 
 type Value = {
@@ -51,8 +52,8 @@ export function useSession(): Value {
   return v;
 }
 
-/** What the theme and language pickers call: the theme is saved on the account when signed in (a failure keeps the
- *  device's choice and is retried with the next change: the device still shows what the person chose). */
+/** What the theme and language pickers call: each is saved on the account when signed in (color_mode, language; a
+ *  failure keeps the device's choice and is retried with the next change: the device still shows what the person chose). */
 export function useSaveChoices() {
   const { profile } = useCustomerServices();
   const { session, setProfile } = useSession();
@@ -66,22 +67,28 @@ export function useSaveChoices() {
       setProfile(next);
       void profile.update({ name: next.name, nickname: next.nickname, colorMode: next.colorMode }).catch(() => {});
     },
-    language: () => {},
+    language: (language: NonNullable<Profile["language"]>) => {
+      if (!me || language === me.language) return;   // already saved (the account's own language, applied)
+      setProfile({ ...me, language });
+      void profile.setLanguage(language).catch(() => {});
+    },
   }), [me, profile, setProfile]);
 }
 
-/** On signing in, the account's saved theme becomes the device's (Sara's theme follows her to any device). Placed
- *  inside the appearance provider (providers.tsx). */
+/** On signing in, the account's saved theme and language become the device's (Sara's choices follow her to any device);
+ *  a language never chosen leaves the device's. Placed inside the appearance and language providers (providers.tsx). */
 export function AccountTheme() {
   const { session } = useSession();
   const seen = useRef<string | null>(null);
   const appearance = useAppearance();
+  const lang = useLanguage();
   useEffect(() => {
     const p = session?.profile;
     if (!p || seen.current === p.id) return;
     seen.current = p.id;
     const choice = choiceFor(themes, p.colorMode);
     if (choice !== appearance.choice) appearance.choose(choice);
-  }, [session, appearance]);
+    if (p.language && p.language !== lang.language) lang.setLanguage(p.language);
+  }, [session, appearance, lang]);
   return null;
 }

@@ -323,6 +323,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_product_description](rpc/set_product_description.sql) — the owner writes a dish's short line for the customer app's menu, per language ('manage_menu')
 - [set_my_photo](rpc/set_my_photo.sql) — the customer's picture: Fasolya's illustration, their own photo, or none (0148)
 - [set_enable_chat](rpc/set_enable_chat.sql) — the customer turns chat on or off; off also declines the requests waiting for them (0153)
+- [set_my_customer_language](rpc/set_my_customer_language.sql) — (cloud) the customer chooses their app language (en, ar, syr, ku); it follows them to any phone (0199)
 - [set_product_price](rpc/set_product_price.sql) — sets a product's current price in the base currency (0 = free)
 - [set_product_prep_cost](rpc/set_product_prep_cost.sql) — sets the cost of one unit of a product made in the kitchen (base currency), used as the line cost
 - [create_menu](rpc/create_menu.sql) — [K] adds a menu section that prints its own tickets (kitchen, bar)
@@ -347,6 +348,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [update_staff](rpc/update_staff.sql) — the owner changes a staff member's username or password (NULL keeps it), suspends or reactivates them, or removes them for good
 - [set_owner_pos_login](rpc/set_owner_pos_login.sql) — the owner sets their own POS username and password, needed before switching to hybrid (LOCAL LOGIN RULE)
 - [set_staff_permission](rpc/set_staff_permission.sql) — gives (true) or takes away (false) one permission of a staff member, under the GRANT LIMIT RULE: the caller needs 'grant_permissions' and may give or take away only permissions they hold themselves (the owner holds all); never on the owner's row
+- [set_my_language](rpc/set_my_language.sql) — the logged-in staff member chooses their app language (en, ar, syr, ku); it follows them to any device (0198)
 - [set_my_theme](rpc/set_my_theme.sql) — the logged-in staff member chooses their own look, light / dark / system (color_mode); it follows them to any device
 - [add_product_image](rpc/add_product_image.sql) — adds a photo row and builds its storage path itself (PHOTO PATH RULE): {id_business}/products/{id_product}/{id}.webp, and on the local server also local_path
 - [delete_product_image](rpc/delete_product_image.sql) — deletes a photo row (hard delete on the SOFT-DELETE RULE's list) and returns its paths, so the app or the local worker deletes exactly this business's file
@@ -409,7 +411,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [add_favourite_business](rpc/add_favourite_business.sql) — (cloud) the customer pins a business (a second pin changes nothing)
 - [remove_favourite_business](rpc/remove_favourite_business.sql) — (cloud) the customer unpins a business (hard delete on the SOFT-DELETE RULE's list)
 - [get_menu](rpc/get_menu.sql) — (cloud) a business's menu for customers: active products with their section, name, unit, price and uploaded photos; a visitor who is not signed in may call it (0119)
-- [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and look (color_mode) (CUSTOMER NAME READ RULE)
+- [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname, look (color_mode) and language (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
 - [get_my_seat](rpc/get_my_seat.sql) — where the customer sits now, at any business: the place, the table and since when (0147)
 - [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE), with the currency's code, symbol and decimal places (0191); only the current account's (0082)
@@ -805,3 +807,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0195_send_refusal_names_the_dish](migrations/0195_send_refusal_names_the_dish.sql) — both: send_order's refusal of a note over 500 characters names the dish (its product), not the bill
 - [0196_staff_theme_id_removed](migrations/0196_staff_theme_id_removed.sql) — both: staff.theme_id removed (owner); the look is color_mode only; add_staff and set_my_theme keep p_theme_id, not saved
 - [0197_customer_theme_id_removed](migrations/0197_customer_theme_id_removed.sql) — cloud: customer.theme_id removed (owner); get_my_profile answers color_mode only; update_my_profile keeps p_theme_id, not saved
+- [0198_staff_language](migrations/0198_staff_language.sql) — both: staff.language (the app language a staff member chose, NULL = none) and set_my_language
+- [0199_customer_language](migrations/0199_customer_language.sql) — cloud: customer.language and set_my_customer_language; get_my_profile answers it, a reopened account starts with none
+- [0200_staff_language_readable](migrations/0200_staff_language_readable.sql) — both: logins may read staff.language (the column grant 0198 missed)

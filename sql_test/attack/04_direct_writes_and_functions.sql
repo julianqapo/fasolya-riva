@@ -91,7 +91,7 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --   customer functions (RPC ONLY RULE exception: they write only cloud-only tables, which keep their own record):
 --     add_contact, add_location, answer_chat, answer_debt, block_customer, cancel_pending_order, checkout_order, create_gift_wish,
 --     delete_customer_account, gift_wish, join_reservation, leave_table, ask_for_bill, register_customer, remove_contact,
---     remove_location, request_chat, send_chat_message, unblock_customer, update_my_profile, add_favourite_business,
+--     remove_location, request_chat, send_chat_message, unblock_customer, update_my_profile, set_my_customer_language, add_favourite_business,
 --     remove_favourite_business
 --   reads only: get_business, get_menu, search_businesses, get_my_bill, list_gift_wishes, list_my_blocks, list_my_debts, list_my_orders, list_people_here,
 --     list_deleted_customers, read_bill_joins, get_sync_position, read_costs, list_stock, list_menu_products, list_customers, list_suppliers, list_expenses, list_logs, list_month_ends, list_currencies, list_printers, list_bookings, list_closed_bills, list_app_orders, get_local_server_status, download_rows, get_sync_checksum,
@@ -114,7 +114,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'record_return_to_supplier', 'record_consumption', 'add_contact', 'add_location', 'answer_chat', 'answer_debt', 'block_customer',
                 'cancel_pending_order', 'checkout_order', 'create_gift_wish', 'delete_customer_account', 'gift_wish', 'join_reservation',
                 'leave_table', 'ask_for_bill', 'register_customer', 'remove_contact', 'remove_location', 'request_chat', 'send_chat_message',
-                'unblock_customer', 'update_my_profile', 'set_my_photo', 'set_enable_chat', 'add_favourite_business', 'remove_favourite_business', 'get_business', 'get_menu', 'get_my_bill', 'list_gift_wishes', 'list_my_blocks',
+                'unblock_customer', 'update_my_profile', 'set_my_photo', 'set_enable_chat', 'set_my_customer_language', 'add_favourite_business', 'remove_favourite_business', 'get_business', 'get_menu', 'get_my_bill', 'list_gift_wishes', 'list_my_blocks',
                 'list_my_debts', 'list_my_orders', 'get_my_seat', 'list_my_visits', 'list_my_chats', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'get_sync_position', 'read_costs', 'list_stock', 'list_menu_products', 'list_customers', 'list_suppliers', 'list_expenses', 'list_logs', 'list_month_ends', 'list_currencies', 'list_printers', 'list_bookings', 'list_closed_bills', 'list_app_orders', 'get_local_server_status', 'download_rows', 'get_sync_checksum', 'list_print_jobs_cloud', 'list_print_problems', 'server_dns_name', 'list_orphan_product_images', 'list_bill_requests', 'apply_sync_batch', 'switch_step',
                 'set_pending_order_status', 'mark_lines_printed_cloud', 'push_system_errors', 'report_local_server', 'confirm_owner_pos_password', 'request_owner_pos_password', 'save_push_subscription',
                 'remove_push_subscription', 'save_push_subscription_server', 'remove_push_subscription_server', 'mark_bill_requests_sent', 'mark_product_image_uploaded', 'register_business', 'set_business_location'])),
