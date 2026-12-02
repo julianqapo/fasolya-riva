@@ -1156,8 +1156,8 @@ WRITE-FLOW RULE:
                               inputs come only from the business's real pending rows.
                                 - Hybrid: the local server calls it itself, right after reading
                                   the order from the cloud ("Approval order", step 0). It is not
-                                  on the local server's RPC allow-list, so a tablet can never
-                                  send it values.
+                                  granted to staff logins on the local database, so a tablet can
+                                  never send it values.
                                 - Cloud: it is not granted to any login (the cloud migration that
                                   creates approve_online_order_cloud takes EXECUTE on it away
                                   from the login roles on the cloud). Staff call the cloud-only

@@ -513,7 +513,7 @@ owner row, and her sign-up fails.
 | Detect printers, route print jobs by section (the line's `id_menu` → `menu_printer`) | yes | yes |
 | Print, then mark printed (see Printing below) | yes | yes |
 | Broadcast live changes to staff devices (WebSocket or SSE) | from `LISTEN/NOTIFY` | from **one** Supabase Realtime subscription per business, not one per device |
-| Answer the staff app at a Supabase project's paths (shop-pc/server/README.md): table reads `GET /rest/v1/<table>` as the staff member's login, and function calls `POST /rest/v1/rpc/<fn>`, only for functions on the allow-list (`shop-pc/server/src/allowlist.ts`). Why: the staff app's one adapter then works unchanged on the shop PC | against local Postgres | forwards to Supabase |
+| Answer the staff app at a Supabase project's paths (shop-pc/server/README.md): table reads `GET /rest/v1/<table>` as the staff member's login, and function calls `POST /rest/v1/rpc/<fn>` as the same login, for every function the database grants to staff logins (owner, 2026-12-01: no hand-written list; the database's grants and checks decide, as on the cloud). Why: the staff app's one adapter then works unchanged on the shop PC, and a new function works there the day it is released. Example: a hand-written list missed the four stock-loss functions, so a dropped bag of rice could not be recorded at the restaurant | against local Postgres | forwards to Supabase |
 | JWT claims shim, so RLS works the same as on Supabase | yes | no |
 | Staff login (TOKEN SIGNING RULE in the design notes) | checks it and signs with its own local key | passes it on to the cloud's signing function; signs nothing |
 | Sync worker and SYNC BARRIER | yes | no |
@@ -884,7 +884,7 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 3. Staff app in cloud mode, with `SupabaseAdapter` (including hybrid view-only mode).
 4. Customer app.
 5. Local server: RPC, JWT shim, `LISTEN/NOTIFY` and WebSocket broadcast; the staff app's
-   `LocalServerAdapter`. (Started 2026-11-29: table reads, allow-listed function calls, the POS login with the local
+   `LocalServerAdapter`. (Started 2026-11-29: table reads, function calls, the POS login with the local
    key, migrations at start, the adapter, live updates, app orders in hybrid, pairing, the first copy of the business and
    the sync worker are built (steps 7 and 9's pairing with it); the installer and the updates followed on 2026-12-01
    (step 9); next: shop-pc/server/README.md.)
@@ -911,7 +911,9 @@ shows what the shared pages really need before the other types depend on them.
   step 5): someone on the same Wi-Fi could read a password then. Older Android tablets may not understand the
   announced `.local` name, and a Wi-Fi that keeps devices apart (often a guest Wi-Fi) blocks the shop PC entirely.
   Test on the tablets and routers customers commonly have.
-- The RPC endpoint must check every function name against the allow-list.
+- The shop PC calls any function granted to staff logins: a function granted by mistake is open to every tablet. The
+  guard tests (`shop-pc/server/src/server.int.test.ts`) check that what only the PC runs (`approve_online_order`, the
+  login and sync functions) is never granted.
 - The key that signs cloud logins can sign a login for any business. It lives only in the
   cloud's signing function (TOKEN SIGNING RULE in the design notes); if it ever leaks, it is
   replaced, and every staff device logs in again and every local server is approved again.

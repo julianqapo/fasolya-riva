@@ -1,7 +1,6 @@
 // shop-pc/server/src/rpc.ts — answers the staff app's function calls (POST /rest/v1/rpc/<name>, every write: RPC ONLY
-// RULE) the way Supabase does: the JSON body's keys are the function's input names. Only functions on the allow-list
-// (allowlist.ts) are called (CLAUDE.md, Known risks: "The RPC endpoint must check every function name against the
-// allow-list"); the database's own grants and checks still decide everything else.
+// RULE) the way Supabase does: the JSON body's keys are the function's input names. Only functions in the catalog are
+// called: those the database grants to staff logins (schema.ts); the database's own grants and checks decide the rest.
 import type { DbFunction } from "./schema.ts";
 import { RequestError } from "./rest.ts";
 

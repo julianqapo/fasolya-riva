@@ -10,7 +10,8 @@ import pg from "pg";
 import { openDatabase, type Database } from "./db.ts";
 import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
-import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS, RELAYED_FUNCTIONS } from "./allowlist.ts";
+import { readFileSync } from "node:fs";
+import { CLOUD_ONLY_FUNCTIONS, RELAYED_FUNCTIONS } from "./cloud-calls.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { signJwt } from "./jwt.ts";
 import { createLive, listen } from "./live.ts";
@@ -26,7 +27,7 @@ before(async () => {
   db = openDatabase(DB_URL!);
   admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
-  const catalog = await readCatalog(db.catalog, [...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS]);
+  const catalog = await readCatalog(db.catalog);
   server = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent" }));
   live = createLive({ key: KEY });
   listener = listen(DB_URL!, live);
@@ -50,12 +51,26 @@ const loginAs = async (username = "waiter", password = "Waiter#2026", slug = "ri
   post("/functions/v1/staff-login", { slug, username, password });
 const token = async () => (await (await loginAs()).json()).token as string;
 
-test("every allow-listed function exists here and a staff login may call it; every cloud-only or relayed one does not exist", { skip }, async () => {
-  const rows = (await admin.query(`SELECT n, EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname = n AND p.pronamespace = 'public'::regnamespace
-      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')) AS ok,
-      EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname = n AND p.pronamespace = 'public'::regnamespace) AS here
-    FROM unnest($1::text[]) n`, [[...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS, ...RELAYED_FUNCTIONS]])).rows;
-  for (const r of rows) assert.equal(ALLOWED_FUNCTIONS.includes(r.n) ? r.ok : !r.here, true, r.n);
+test("every function the staff app calls works here: a staff login may run it, or it is the cloud's or answered by the PC", { skip }, async () => {
+  // the staff app's adapters (shared/services/supabase, the files its services.ts uses), as cloud-calls.test.ts reads them
+  const dir = new URL("../../../shared/services/supabase/", import.meta.url);
+  const called = new Set<string>();
+  for (const f of [...readFileSync(new URL("services.ts", dir), "utf8").matchAll(/from "\.\/([a-z-]+)\.ts"/g)].map((m) => m[1]))
+    for (const m of readFileSync(new URL(`${f}.ts`, dir), "utf8").matchAll(/(?:\bcall|\.rpc)(?:<[^()]*?>)?\(\s*"([a-z_]+)"/g)) called.add(m[1]);
+  const elsewhere = [...CLOUD_ONLY_FUNCTIONS, ...RELAYED_FUNCTIONS];
+  const catalog = await readCatalog(db.catalog);
+  assert.deepEqual([...called].filter((f) => !elsewhere.includes(f) && !catalog.functions.has(f)).sort(), [],
+    "called by the staff app, but a staff login may not run it on the shop PC");
+  assert.deepEqual(elsewhere.filter((f) => catalog.functions.has(f)), [], "routed to the cloud, yet also here");
+});
+
+test("what only the PC runs is never open to a tablet: the database refuses it to a staff login", { skip }, async () => {
+  const catalog = await readCatalog(db.catalog);
+  const t = await token();
+  for (const f of ["approve_online_order", "check_staff_password", "apply_sync_batch", "run_daily_jobs", "log_system_error", "fn_place_order_line"]) {
+    assert.equal(catalog.functions.has(f), false, f);
+    assert.equal((await post(`/rest/v1/rpc/${f}`, {}, t)).status, 404, f);
+  }
 });
 
 test("the server's database login has no rights of its own", { skip }, async () => {
@@ -83,8 +98,10 @@ test("reads: only Riva's rows, with joined rows, a count and a single row", { sk
   const places = await (await get("/rest/v1/place?select=id,id_business,number", t)).json();
   assert.ok(places.length >= 1 && places.every((p: { id_business: number }) => p.id_business === 1), "Adam's table 5 (same id) is not seen");
   const products = await get("/rest/v1/product?select=id,menu:menu!product_menu_fkey(name)&order=id", t, { prefer: "count=exact" });
-  assert.match(products.headers.get("content-range") ?? "", /^0-1\/2$/);
-  assert.equal((await products.json())[0].menu.name.en, "Kitchen");
+  const n = Number((await admin.query("SELECT count(*) FROM public.product WHERE id_business = 1")).rows[0].count);
+  assert.equal(products.headers.get("content-range"), `0-${n - 1}/${n}`, "every one of Riva's products, counted");
+  const first = (await admin.query("SELECT m.name FROM public.product p JOIN public.menu m ON m.id_business = p.id_business AND m.id = p.id_menu WHERE p.id_business = 1 ORDER BY p.id LIMIT 1")).rows[0].name;
+  assert.deepEqual((await products.json())[0].menu.name, first, "the joined menu row, as the database holds it");
   const one = await get("/rest/v1/product?select=id&id=eq.1000", t, { accept: "application/vnd.pgrst.object+json" });
   assert.deepEqual(await one.json(), { id: 1000 });
   const none = await get("/rest/v1/product?select=id&id=eq.999999", t, { accept: "application/vnd.pgrst.object+json" });
@@ -152,7 +169,7 @@ test("a failed call is written to the developer's error log, without the passwor
   assert.equal(Number((await admin.query("SELECT count(*) FROM public.staff WHERE username = $1", [marker])).rows[0].count), 0, "nothing saved");
 });
 
-test("refused calls: off the allow-list, cloud only, another business's row, an extra input, not JSON", { skip }, async () => {
+test("refused calls: not open to staff logins, cloud only, another business's row, an extra input, not JSON", { skip }, async () => {
   const t = await token();
   const r1 = await post("/rest/v1/rpc/approve_online_order", {}, t);
   assert.equal(r1.status, 404);
@@ -217,7 +234,7 @@ test("live: the database's wake-up names the business, table and change, never t
 
 test("emergency mode: a login through the plain door works only there and only while it is open; the door takes no other", { skip }, async () => {
   let open = true;
-  const catalog = await readCatalog(db.catalog, [...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS]);
+  const catalog = await readCatalog(db.catalog);
   const door = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent",
     door: { open: () => open } }));
   await new Promise<void>((r) => door.listen(0, "127.0.0.1", r));

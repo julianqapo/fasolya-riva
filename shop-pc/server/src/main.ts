@@ -13,7 +13,6 @@ import { loadLocalKey } from "./key.ts";
 import { migrate } from "./migrate.ts";
 import { readCatalog } from "./schema.ts";
 import { createHandler, type Identity } from "./server.ts";
-import { ALLOWED_FUNCTIONS } from "./allowlist.ts";
 import { createLive, listen } from "./live.ts";
 import { createCloudVerifier } from "./jwt.ts";
 import { createCloud } from "./cloud.ts";
@@ -54,9 +53,7 @@ async function reportMigrationFailed(adminUrl: string, version: string, e: Error
   } finally { await c.end(); }
 }
 const db = openDatabase(config.dbUrl);
-const catalog = await readCatalog(db.catalog, ALLOWED_FUNCTIONS);
-const missing = ALLOWED_FUNCTIONS.filter((f) => !catalog.functions.has(f));
-if (missing.length) throw new Error(`the database lacks allow-listed functions: ${missing.join(", ")}`);
+const catalog = await readCatalog(db.catalog);
 const key = loadLocalKey(config.keyFile);
 
 // live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts); the same wake-up tells

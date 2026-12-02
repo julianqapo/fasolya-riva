@@ -14,7 +14,6 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { openDatabase } from "../../../shop-pc/server/src/db.ts";
 import { readCatalog } from "../../../shop-pc/server/src/schema.ts";
 import { createHandler } from "../../../shop-pc/server/src/server.ts";
-import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS } from "../../../shop-pc/server/src/allowlist.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { signJwt } from "../../../shop-pc/server/src/jwt.ts";
 import { createPhotoLinks, createPhotoStore } from "../../../shop-pc/server/src/photos.ts";
@@ -40,7 +39,7 @@ export async function startDevServer(): Promise<DevServer> {
   const db = openDatabase(DB_URL!);
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
-  const catalog = await readCatalog(db.catalog, [...ALLOWED_FUNCTIONS, ...CLOUD_ONLY_FUNCTIONS]);
+  const catalog = await readCatalog(db.catalog);
   // product photos of a hybrid business live on the shop PC: this run keeps them in a folder of its own
   const photoDir = mkdtempSync(join(tmpdir(), "fasolya-dev-photos-"));
   const server = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent",

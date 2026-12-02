@@ -2,8 +2,8 @@
 // a product kept in stock on the development copy of the cloud database, makes a batch of it in-house, records a loss and
 // cancels it, the waiter sells some on a takeaway, and the owner corrects the batch, as a real day goes; the database's
 // stock answers. Each run makes its own section and product, and at the end the owner writes off what is left and removes
-// them. Why the cloud copy: a shop PC refuses every loss today (pending-issues.md: Stock losses cannot be recorded on a shop
-// PC), which the last test shows on the development shop PC. Skipped without the development databases.
+// them. The last test records a loss on the development shop PC too, where every call reaches the database as the staff
+// login (shop-pc/server/README.md). Skipped without the development databases.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startDevCloud, cloudSkip as skip, type DevCloud } from "./dev-cloud.int.ts";
@@ -131,7 +131,7 @@ test("the table: sorted, filtered and counted by the database; costs only for a 
   assert.equal(await code(waiter.list(q(name, { sort: "cost" }))), "NO_PERMISSION");
 });
 
-test("on a shop PC the owner records a loss too", { skip: devSkip, todo: "pending-issues.md: Stock losses cannot be recorded on a shop PC" }, async () => {
+test("on a shop PC the owner records a loss too", { skip: devSkip }, async () => {
   const pc = await startDevServer();
   try {
     const o = supabaseInventory(await pc.owner(1), () => {});

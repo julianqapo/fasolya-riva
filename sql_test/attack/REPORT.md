@@ -153,7 +153,7 @@ currency with an exchange rate counts as "in use"; a raw cast error for impossib
   browser-sent X-Forwarded-For must not be trusted), LOGIN TRY LIMIT RULE point 6.
 - PostgREST max rows; statement_timeout (on dev: 8 s for `authenticated`, 3 s for `anon`, set by Supabase, not by a
   migration).
-- The local server's JWT shim and its RPC allow-list; the installer's roles and passwords.
+- The local server's JWT shim and its function calls (every function granted to staff logins); the installer's roles and passwords.
 - Backups and point-in-time restore; Web Push endpoints.
 - Owner email change (OWNER EMAIL CHANGE RULE): Supabase's email-code login sends a code (the email template shows
   the code), the code expires within 1 hour, wrong tries are rate-limited; the app calls it for the new email and sends

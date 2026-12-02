@@ -1,6 +1,6 @@
 // shop-pc/server/src/schema.ts — what the server knows about the local database, read once at start from pg_catalog
-// (readable by every login): each table's columns and foreign keys (for the staff app's reads: rest.ts) and the
-// functions on the allow-list (for its function calls: rpc.ts). Names a request uses are checked against this, so no
+// (readable by every login): each table's columns and foreign keys (for the staff app's reads: rest.ts) and every function
+// a staff login may run, by the database's own grants (for its function calls: rpc.ts). Names a request uses are checked against this, so no
 // name that is not a real table, column, key or function ever reaches SQL.
 import type { Query } from "./db.ts";
 
@@ -12,7 +12,8 @@ export type FnShape = "void" | "scalar" | "row" | "set";
 export type DbFunction = { name: string; args: FnArg[]; shape: FnShape };
 export type Catalog = { columns: Map<string, Set<string>>; foreignKeys: ForeignKey[]; functions: Map<string, DbFunction[]> };
 
-export async function readCatalog(query: Query, functionNames: readonly string[]): Promise<Catalog> {
+/** `functionNames`: only these functions; none = every function the staff login's role (authenticated) may run. */
+export async function readCatalog(query: Query, functionNames?: readonly string[]): Promise<Catalog> {
   const columns = new Map<string, Set<string>>();
   const cols = await query(`SELECT c.relname AS t, a.attname AS c FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
@@ -34,7 +35,9 @@ export async function readCatalog(query: Query, functionNames: readonly string[]
       COALESCE(p.proargnames, '{}') AS names, COALESCE(p.proargmodes::text[], '{}') AS modes,
       ARRAY(SELECT pg_catalog.format_type(x, NULL) FROM unnest(p.proargtypes) WITH ORDINALITY u(x, i) ORDER BY u.i) AS types
     FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_type t ON t.oid = p.prorettype
-   WHERE p.pronamespace = 'public'::regnamespace AND p.proname = ANY($1)`, [functionNames]);
+   WHERE p.pronamespace = 'public'::regnamespace
+     AND CASE WHEN $1::text[] IS NULL THEN pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE') ELSE p.proname = ANY($1) END`,
+    [functionNames ?? null]);
   const functions = new Map<string, DbFunction[]>();
   for (const f of fns.rows) {
     const names: string[] = f.names, modes: string[] = f.modes;

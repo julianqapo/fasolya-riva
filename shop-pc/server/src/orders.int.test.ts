@@ -14,7 +14,6 @@ import pg from "pg";
 import { openDatabase, type Database } from "./db.ts";
 import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
-import { ALLOWED_FUNCTIONS } from "./allowlist.ts";
 import { createOrders, keepOrdersLive, type Orders } from "./orders.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
@@ -73,7 +72,7 @@ before(async () => {
   db = openDatabase(DB_URL!);
   admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
-  const catalog = await readCatalog(db.catalog, ALLOWED_FUNCTIONS);
+  const catalog = await readCatalog(db.catalog);
   orders = createOrders({ db, cloud: fakeCloud });
   server = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent", orders }));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

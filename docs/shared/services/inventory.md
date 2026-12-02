@@ -16,6 +16,5 @@ What it is for: what the Inventory page needs from the database, as one interfac
 - `supabase/inventory.ts`, tested on real rows in `supabase/inventory.int.test.ts` on the development copy of the cloud
   database (NO DUMMY DATA RULE): Riva's owner makes a batch in-house, records each kind of loss and cancels one, the waiter
   sells some, and the owner corrects the batch; the database answers INSUFFICIENT_STOCK, a return only from a bought batch,
-  MOVEMENT_LINKED for a sale, BATCH_TOO_SMALL, BATCH_HAS_MOVEMENTS, and a request key counted once. Why the cloud copy: a
-  shop PC refuses every loss today (pending-issues.md: Stock losses cannot be recorded on a shop PC), shown by the file's
-  last test, marked todo. The bar's sums (`summary`, `isLow`) are in `inventory.test.ts`.
+  MOVEMENT_LINKED for a sale, BATCH_TOO_SMALL, BATCH_HAS_MOVEMENTS, and a request key counted once. Its last test records
+  a loss on the development shop PC too. The bar's sums (`summary`, `isLow`) are in `inventory.test.ts`.

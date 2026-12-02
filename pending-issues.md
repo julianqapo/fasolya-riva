@@ -80,18 +80,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Proposed fix:** a migration that checks `is_base` first in `delete_currency`, raising BASE_CURRENCY_DELETE; the
   waiting test in `settings.int.test.ts` (marked todo) then passes. Or leave it: nobody can reach it from a screen.
 
-## Stock losses cannot be recorded on a shop PC (found 2026-12-01)
-
-- **What goes wrong:** the shop PC's allow-list (`shop-pc/server/src/allowlist.ts`) lacks `record_damage`,
-  `record_write_off`, `record_consumption` and `record_return_to_supplier`, so every loss tapped on the Inventory page of
-  a hybrid shop, or a cloud shop working through its PC, is refused ("no function may be called here"). The guard test
-  (`allowlist.test.ts`) did not see them: the Inventory service picks the name from a table (`FN[kind]`), and the guard
-  reads only names written out in a call.
-- **Example:** Riva's cook drops a bag of rice on Friday; the owner taps Damaged on the tablet at the restaurant and gets
-  "Something went wrong"; the stock still counts the rice, so the evening's sales take it from a bag that is gone.
-- **Proposed fix:** add the four names to the allow-list, and make the guard also read the names in such tables (or write
-  the four calls out in `supabase/inventory.ts`); the last test of `supabase/inventory.int.test.ts` (marked todo) then passes.
-
 ## Approving an app order ignores a rejected line that is not in it (found 2026-12-01)
 
 - **What goes wrong:** `approve_online_order_cloud` never checks that each unticked line it is sent belongs to the order

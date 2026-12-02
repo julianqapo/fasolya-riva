@@ -4,7 +4,7 @@
 //   POST /functions/v1/staff-login   the POS login, checked by the database and signed with the local key (LOCAL LOGIN RULE)
 //   GET  /rest/v1/<table>            a table read (rest.ts), as the staff member's login, limited by RLS; the two tables
 //                                    that exist only on the cloud are read there (orders.ts)
-//   POST /rest/v1/rpc/<function>     a function call, allow-list only (rpc.ts, allowlist.ts); a failed one is written to
+//   POST /rest/v1/rpc/<function>     a function call a staff login may run (rpc.ts, cloud-calls.ts); a failed one is written to
 //                                    the developer's error log afterwards (errorlog.ts); approving an app order is done by
 //                                    this PC itself, step by step (orders.ts)
 //   GET/POST /setup/v1/…             pairing: the setup page's status, a staff member asking, asking again (lifecycle.ts)
@@ -18,7 +18,7 @@ import type { Catalog } from "./schema.ts";
 import { signJwt, verifyJwt, type Claims } from "./jwt.ts";
 import { buildRead, RequestError } from "./rest.ts";
 import { buildCall, pickFunction } from "./rpc.ts";
-import { ALLOWED_FUNCTIONS, CLOUD_ONLY_FUNCTIONS } from "./allowlist.ts";
+import { CLOUD_ONLY_FUNCTIONS } from "./cloud-calls.ts";
 import { CLOUD_TABLES, OrderError, type Orders } from "./orders.ts";
 import { CloudError } from "./cloud.ts";
 import { PairingError } from "./pairing.ts";
@@ -59,7 +59,6 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   updates?: Pick<Updates, "status" | "updateNow"> };
 
 const MAX_BODY = 1024 * 1024;   // a request body over 1 MB is refused unread: no screen sends anything near it
-const ALLOWED = new Set(ALLOWED_FUNCTIONS);
 const CLOUD_ONLY = new Set(CLOUD_ONLY_FUNCTIONS);
 
 function json(res: ServerResponse, status: number, body: unknown, extra: Record<string, string> = {}) {
@@ -218,7 +217,8 @@ export function createHandler(deps: Deps) {
       json(res, 200, await deps.orders.approve(claims, body as Record<string, unknown>));
       return;
     }
-    const candidates = ALLOWED.has(name) ? deps.catalog.functions.get(name) : undefined;
+    // every function a staff login may run, by the database's own grants (schema.ts); the database checks the rest
+    const candidates = deps.catalog.functions.get(name);
     if (!candidates?.length) { json(res, 404, { code: "PGRST202", message: `no function "${name.slice(0, 64)}" may be called here`, details: null, hint: null }); return; }
     const body = await readBody(req);
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "PGRST102", "the body must be a JSON object");

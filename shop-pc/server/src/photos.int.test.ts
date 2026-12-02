@@ -14,7 +14,6 @@ import { createClient } from "@supabase/supabase-js";
 import { openDatabase, type Database } from "./db.ts";
 import { readCatalog } from "./schema.ts";
 import { createHandler } from "./server.ts";
-import { ALLOWED_FUNCTIONS } from "./allowlist.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { signJwt } from "./jwt.ts";
 import { createPhotoLinks, createPhotoStore, startPhotoWorker, type PhotoStore } from "./photos.ts";
@@ -44,7 +43,7 @@ before(async () => {
   await admin.query("DELETE FROM public.product_img WHERE id_business IN (1, 2)");   // earlier runs' photos (at most 3 per product)
   dir = mkdtempSync(join(tmpdir(), "fasolya-photos-"));
   store = createPhotoStore(dir);
-  const catalog = await readCatalog(db.catalog, ALLOWED_FUNCTIONS);
+  const catalog = await readCatalog(db.catalog);
   server = createServer(createHandler({ db, catalog, key: KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true }), appDir: "/nonexistent",
     photos: { store, links: createPhotoLinks() } }));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

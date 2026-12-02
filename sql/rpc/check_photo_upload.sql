@@ -12,7 +12,7 @@
 -- TABLES:    product_img (read)
 -- LOCKS:     none: a read (the file is written after it; a row removed meanwhile leaves a file the photo worker removes)
 -- CHECKS:    permission 'manage_menu'; the photo in this business, made on this PC (local_path) and not yet sent (NOT_FOUND)
--- CALLED BY: the local server (shop-pc/server/src/photos.ts), with the tablet's login, never through the RPC allow-list
+-- CALLED BY: the local server (shop-pc/server/src/photos.ts), with the tablet's login (a tablet may also call it: it only reads)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and staff from the login,
 --            never from inputs (RPC ONLY RULE). Reads only.
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND
