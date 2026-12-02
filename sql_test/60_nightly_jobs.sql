@@ -59,6 +59,30 @@ SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE error_source 
 UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 2;
 \endif
 
+-- PRINTED BY 7 AM (0201): every hour, the lines still not printed on bills closed before 7:00 this morning (the business's
+-- own time) are marked printed; a bill closed since then and an open bill keep theirs (a takeaway paid at the counter is
+-- still cooked after it is paid). The bills were closed by the real close_bill (10_bill_flow); only their closing time is
+-- moved back, the way a day passing would.
+SELECT min(id) AS old_bill FROM public.reservation r WHERE id_business = 1 AND is_discharged
+   AND EXISTS (SELECT 1 FROM public.reservation_order o WHERE o.id_business = 1 AND o.id_reservation = r.id AND NOT o.is_printed) \gset
+SELECT test.eq(:old_bill IS NOT NULL, true, 'setup: a closed bill with lines never printed');
+SELECT test.eq((SELECT count(*) > 0 FROM public.reservation_order o JOIN public.reservation r ON r.id_business = o.id_business AND r.id = o.id_reservation
+   WHERE o.id_business = 1 AND r.id <> :old_bill AND r.is_discharged AND NOT o.is_printed), true, 'setup: another closed bill, closed just now');
+SELECT count(*) AS open_unprinted FROM public.reservation_order o JOIN public.reservation r ON r.id_business = o.id_business AND r.id = o.id_reservation
+ WHERE o.id_business = 1 AND NOT r.is_discharged AND NOT o.is_printed \gset
+SET session_replication_role = replica;
+UPDATE public.reservation SET discharged_at = discharged_at - interval '2 days' WHERE id_business = 1 AND id = :old_bill;
+SET session_replication_role = origin;
+CALL public.run_daily_jobs();
+SELECT test.eq((SELECT count(*) FROM public.reservation_order WHERE id_business = 1 AND id_reservation = :old_bill AND NOT is_printed), 0::bigint,
+  'a bill closed two days ago: every line marked printed');
+SELECT test.eq((SELECT count(*) > 0 FROM public.reservation_order o JOIN public.reservation r ON r.id_business = o.id_business AND r.id = o.id_reservation
+   WHERE o.id_business = 1 AND r.id <> :old_bill AND r.is_discharged AND NOT o.is_printed), true, 'a bill closed after 7:00 today keeps its lines to print');
+SELECT test.eq((SELECT count(*) FROM public.reservation_order o JOIN public.reservation r ON r.id_business = o.id_business AND r.id = o.id_reservation
+   WHERE o.id_business = 1 AND NOT r.is_discharged AND NOT o.is_printed), :open_unprinted::bigint, 'an open bill keeps its lines to print');
+SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE error_source = 'cron_job' AND error_details ->> 'step' = 'printed by 7 am'), 0::bigint,
+  'the step ran without a failure');
+
 -- list_month_ends: the Reports month-end table, sorted, counted and paged by the database (TABLE READ RULE, 0135). Its rows
 -- are made by the nightly job itself (NO DUMMY DATA RULE): Riva opened 55 months ago (her starting row, the one thing a test
 -- may write straight into its table), and the next night makes every finished month since then (MISSED NIGHT RULE).

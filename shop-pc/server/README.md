@@ -71,7 +71,8 @@ granted to staff logins.
    screen: what people did here that never reached the cloud (list_unsent_changes), one card per bill, with Print list.
    Every save is refused by the database (SERVER_REPLACED).
 **Printing** (print.ts, PRINT TICKET RULE): every 5 seconds, and at once when an order line changes, the worker reads
-   what waits (list_print_jobs), draws one ticket per bill and per printer as a picture (ticket.ts: Arabic words, each dish's
+   what waits (list_print_jobs: only dishes a printer prints, so a section with no printer never holds the others back;
+   a closed bill's dishes are marked printed after 7 am, PRINTED BY 7 AM, 0201), draws one ticket per bill and per printer as a picture (ticket.ts: Arabic words, each dish's
    Arabic name, notes, customer numbers, gifts; 80 mm, or 58 mm with FASOLYA_PRINT_WIDTH=384), as tall as its dishes need
    (drawn a band at a time, so a table's 80 dishes all print), and sends it as ESC/POS raster blocks of at most 256 rows,
    which every receipt printer takes (printers.ts: a network printer's address, port 9100 unless named, or a Linux USB device), then marks the

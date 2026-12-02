@@ -3247,7 +3247,7 @@ ERROR LAYERS RULE (closed decision):
     2. recounts that one row from its source rows again, inside the lock;
     3. writes, with its Log and system_error_log rows, only if the stored value still differs from this new count.
   Why: the grouped count can take seconds to minutes, and with the MISSED NIGHT RULE it can run during service. A sale or payment saved between the count and the fix would be overwritten with the older number and reported as a "correction". Example: the mini-PC comes on at 09:00; the count reads table 3's bill at 50,000; at 09:00:20 a 15,000 breakfast tray is added (bill 65,000, correct); at 09:00:40 the fix wrote 50,000 back, the customer paid 50,000 and 15,000 was lost. Under the lock, the fix recounts 65,000, finds no difference and changes nothing. Cost: only the rows the count found are recounted, normally none or a handful, and each fix holds the business for a few milliseconds.
-- Execution Frequency: Runs once a night per business, after its local midnight (Business.timezone, fn_business_today). The pg_cron job runs every hour; it runs a business whose daily_job_run.last_day is before yesterday (MISSED NIGHT RULE).
+- Execution Frequency: Runs once a night per business, after its local midnight (Business.timezone, fn_business_today). The pg_cron job runs every hour; it runs a business whose daily_job_run.last_day is before yesterday (MISSED NIGHT RULE). One step runs every hour for each business, whatever its last_day: closed bills' lines are marked printed after 7:00 (PRINT TICKET RULE, PRINTED BY 7 AM).
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
 - MISSED NIGHT RULE (closed decision): a night the server was off is made up as soon as it is back; no day and no month is ever skipped.
   - Each hourly run, per business: lock its daily_job_run row FOR UPDATE SKIP LOCKED (another run still busy with this business → skip it this hour), read last_day (LOCK BEFORE READ). If it is before yesterday: run the full check once (sections 1–4 below, FULL RECOUNT RULE), then set last_day = yesterday. One run covers any number of missed nights, because it recounts everything. A run that fails keeps last_day where it was, is logged (error_source 'cron_job'), and is tried again the next hour.
@@ -5268,6 +5268,15 @@ The print worker (the local server, CLAUDE.md section 2, Printing) prints ONE ti
   a printer that took it is not sent it again; a line cancelled before it printed is only marked. Staff screens say
   "Printer problem" for a line still not printed a minute after it was sent whose section has a printer
   (list_print_problems).
+  A SECTION WITH NO PRINTER (0201, owner 2026-12-02): fn_print_jobs lists only lines whose section prints on a printer.
+  Why: such a line is never printed, so it stayed "not printed" for good; the list is the 20 oldest bills with an unprinted
+  line, so once 20 bills held one, nothing new ever printed. Example: Riva's cold drinks have no printer; after 20 tables
+  with a Pepsi, table 21's grill never reached the kitchen, while every printer worked.
+  PRINTED BY 7 AM (owner, 2026-12-02; 0201): every hour, run_daily_jobs marks printed every line still not printed on a bill
+  that closed before 7:00 this morning in the business's own time (fn_mark_closed_bills_printed). Why: a closed bill's
+  ticket must never print later. Example: a café works three months on the cloud, then gives its kitchen a printer; it would
+  print three months of old orders first, and tonight's would wait behind them. Why not at closing: a takeaway paid at the
+  counter is cooked after it is paid; if the printer is out of paper then, its ticket must still print once refilled.
 #############################################################################
 
 

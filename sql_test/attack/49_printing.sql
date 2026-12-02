@@ -2,7 +2,8 @@
 -- (fn_print_jobs, through list_print_jobs on the shop PC or list_print_jobs_cloud in cloud mode), and the staff screens'
 -- "Printer problem" (list_print_problems). Only the business's active PC reads the jobs, only its own business's; every
 -- staff member of the business sees its print problems, nobody else; a section with no printer is never a problem; marked
--- printed, a line leaves both.
+-- printed, a line leaves both. A dish whose section has no printer is never on the list, so it never holds back the others
+-- (0201).
 BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
@@ -54,6 +55,37 @@ CREATE TEMP TABLE pfp AS SELECT atk.fp() AS v;
 SELECT atk.allowed(:'pc', 'SELECT public.list_print_jobs_cloud()', 'P06 a read');
 SELECT atk.allowed(atk.staff(901, 5003), 'SELECT public.list_print_problems()', 'P06 a read');
 SELECT is(atk.fp(), (SELECT v FROM pfp), 'P06 nothing changed');
+
+-- P07 (0201) a dish whose section has no printer never holds the others back. Before 0201 it stayed "not printed" for good,
+-- and the list (the 20 oldest bills with such a dish) was those 20 bills forever: table 21's grill never printed.
+SELECT (atk.val(atk.owner(901), $$SELECT public.create_menu(gen_random_uuid(), '{"en":"Cold drinks","ar":"-","syr":"-","ku":"-"}')$$) ->> 'id')::bigint AS drinks \gset
+SELECT (atk.val(atk.owner(901), format($$SELECT public.create_product(gen_random_uuid(), %s, '{"en":"Pepsi","ar":"-","syr":"-","ku":"-"}', 'piece', true)$$,
+  :drinks)) ->> 'id')::bigint AS pepsi \gset
+SELECT atk.allowed(atk.owner(901), format('SELECT public.set_product_price(%s, 1000)', :pepsi), 'P07 setup: the Pepsi has a price');
+SELECT atk.allowed(atk.owner(901), format('SELECT public.set_product_prep_cost(%s, 300)', :pepsi), 'P07 setup: and a cost');
+-- 20 takeaways, each a Dish (kitchen, which has a printer) and a Pepsi (no printer); the kitchen printed every Dish
+SELECT count(atk.val(atk.owner(901), format($$SELECT public.send_order(gen_random_uuid(), %s, '[{"id_product":5001,"quantity":1},{"id_product":%s,"quantity":1}]')$$,
+  atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation', :pepsi))) AS sent
+  FROM generate_series(1, 20) \gset
+SELECT is(:sent::bigint, 20::bigint, 'P07 setup: 20 takeaways sent');
+UPDATE public.reservation_order SET created_at = now() - interval '10 minutes' WHERE id_business = 901 AND NOT is_printed;   -- older than table 21
+SELECT array_agg(id) AS kitchen FROM public.reservation_order WHERE id_business = 901 AND NOT is_printed AND parent_order_id IS NULL AND id_menu = 5000 \gset
+SELECT atk.allowed(:'pc', format('SELECT public.mark_lines_printed_cloud(%L::bigint[])', :'kitchen'), 'P07 setup: the kitchen printed its dishes');
+-- the 21st order: a grill for the kitchen
+SELECT (atk.val(atk.owner(901), $$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$) ->> 'id_reservation')::bigint AS bill21 \gset
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.send_order(gen_random_uuid(), %s, '[{"id_product":5001,"quantity":1}]')$$, :bill21), 'P07 setup: the 21st order');
+SELECT ok(EXISTS (SELECT 1 FROM jsonb_array_elements(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()')) b WHERE (b ->> 'id_reservation')::bigint = :bill21),
+  'P07 the 21st order prints, though 20 older bills still hold a Pepsi no printer prints');
+SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()')) b, jsonb_array_elements(b -> 'lines') l
+            WHERE l -> 'printers' = '[]'::jsonb), 0::bigint, 'P07 a dish with no printer is never on the list');
+-- P08 (0201) a printer removed while a dish waits: that dish leaves the list, the others still print
+DELETE FROM public.menu_printer WHERE id_business = 901 AND id_menu = 5000;
+SELECT is(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()'), '[]'::jsonb, 'P08 no printer left: nothing to print, nothing stuck');
+INSERT INTO public.menu_printer (id_business, id_menu, printer_name) VALUES (901, 5000, 'Kitchen printer');
+-- P09 (0201) the 7 am step that marks closed bills' lines printed is never a login's
+SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_local_server']) r
+            WHERE has_function_privilege(r, 'public.fn_mark_closed_bills_printed(bigint)', 'EXECUTE')), 0::bigint,
+  'P09 fn_mark_closed_bills_printed: no login may call it');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -2,11 +2,16 @@
 --
 -- RUNS ON:   both
 -- PURPOSE:   PRINT TICKET RULE: what the print worker prints next: every bill with parent lines not printed yet
---            (is_printed = false, parent_order_id IS NULL), oldest first, 20 bills at a time, each line with its dish's
+--            (is_printed = false, parent_order_id IS NULL) whose menu section prints on a printer, oldest first, 20 bills
+--            at a time, each line with its dish's
 --            names, full quantity (SPLIT-PRINTING RULE), note, customer number, where a gift is served, who sent it, the
 --            printers its menu section prints on (menu_printer) and whether it was cancelled before it printed (then it
 --            prints nothing and is only marked). The worker prints one ticket per bill and per printer, then marks the
 --            lines (mark_lines_printed).
+--            A line whose section has no printer is never listed (0201). Why: it is never printed, so it stayed "not
+--            printed" for good, and once 20 bills held one the list was always those 20 and nothing new printed. Example:
+--            Riva's cold drinks have no printer; after 20 tables with a Pepsi, table 21's grill never reached the kitchen.
+--            Such lines are marked printed once their bill is closed, by the 7 am step (fn_mark_closed_bills_printed).
 -- INPUTS:    the business (from the caller: the shop PC's own, or the server login's on the cloud)
 -- OUTPUT:    [{"id_reservation", "place", "order_type", "lines": [{"id", "product", "quantity", "note", "customer_number",
 --            "gift_place", "waiter", "printers": [names], "cancelled", "created_at"}]}]
@@ -27,6 +32,7 @@ AS $$
     SELECT o.id_reservation, pg_catalog.min(o.created_at) AS first_at
       FROM public.reservation_order o
      WHERE o.id_business = p_id_business AND NOT o.is_printed AND o.parent_order_id IS NULL
+       AND EXISTS (SELECT 1 FROM public.menu_printer mp WHERE mp.id_business = o.id_business AND mp.id_menu = o.id_menu)
      GROUP BY o.id_reservation ORDER BY 2 LIMIT 20
   )
   SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id_reservation', r.id, 'place', pl.number, 'order_type', r.order_type,
@@ -39,7 +45,8 @@ AS $$
                 FROM public.reservation_order o
                 JOIN public.product p ON p.id_business = o.id_business AND p.id = o.id_product
                 LEFT JOIN public.staff st ON st.id_business = o.id_business AND st.id = o.id_staff
-               WHERE o.id_business = p_id_business AND o.id_reservation = r.id AND NOT o.is_printed AND o.parent_order_id IS NULL))
+               WHERE o.id_business = p_id_business AND o.id_reservation = r.id AND NOT o.is_printed AND o.parent_order_id IS NULL
+                 AND EXISTS (SELECT 1 FROM public.menu_printer mp WHERE mp.id_business = o.id_business AND mp.id_menu = o.id_menu)))
     ORDER BY b.first_at, r.id), '[]'::jsonb)
     FROM bills b
     JOIN public.reservation r ON r.id_business = p_id_business AND r.id = b.id_reservation

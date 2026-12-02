@@ -53,7 +53,8 @@ export function startPrinting(opts: { source: PrintSource; width?: number; zone?
       }
     }));
     for (const job of jobs) {
-      // marked once every printer of its section took it; a cancelled line only marked; a line with no printer stays
+      // marked once every printer of its section took it; a cancelled line only marked; a line with no printer never
+      // comes (fn_print_jobs lists only lines a printer prints, 0201), but if it did it would stay
       const done = job.lines.filter((l) => l.cancelled || (l.printers.length > 0 && l.printers.every((p) => tookIt.get(l.id)?.has(p))))
         .map((l) => l.id);
       if (done.length) {

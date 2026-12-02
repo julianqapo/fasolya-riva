@@ -5,7 +5,9 @@
 --            hybrid businesses; cloud: cloud-mode businesses), not closed, and whose last checked day is before
 --            yesterday (its own time zone): the full recount (FULL RECOUNT RULE, in RUN ORDER: batches, products,
 --            bills, invoices, supplier summaries, customer debts, drawers), each fix in its own transaction, then the
---            missing monthly snapshots, then last_day = yesterday. Then old request keys and old wrong-login rows
+--            missing monthly snapshots, then last_day = yesterday. Every hour, for each such business, the lines of bills
+--            closed before 7:00 this morning are marked printed (PRINTED BY 7 AM, fn_mark_closed_bills_printed, 0201).
+--            Then old request keys and old wrong-login rows
 --            (LOGIN TRY LIMIT RULE) are deleted. ONE FAILURE STAYS ONE (0127): a step that fails for one business
 --            (a fix, a find, the snapshot) is undone, logged as a critical 'cron_job' row for that business, and the
 --            job goes on with that business's other fixes and then the next business; a business with a failure keeps
@@ -17,8 +19,8 @@
 -- INPUTS:    none
 -- OUTPUT:    none
 -- TABLES:    daily_job_run (insert, lock, update), business_sync (read, local), system_error_log (through
---            log_system_error), and those of fn_reconcile_find / fn_reconcile_fix / make_monthly_snapshots /
---            cleanup_request_keys / cleanup_login_attempts
+--            log_system_error), and those of fn_mark_closed_bills_printed / fn_reconcile_find / fn_reconcile_fix /
+--            make_monthly_snapshots / cleanup_request_keys / cleanup_login_attempts
 -- LOCKS:     the business's daily_job_run row FOR UPDATE SKIP LOCKED (a second runner skips the business); each fix
 --            takes the business lock and its row lock in its own short transaction
 -- CHECKS:    none
@@ -57,6 +59,17 @@ BEGIN
     END;
     COMMIT;
     IF NOT v_ok THEN CONTINUE; END IF;
+    -- PRINTED BY 7 AM (0201): every hour, not once a night, so it is done soon after 7:00 in the business's own time; a
+    -- failure is logged and the recount still runs
+    BEGIN
+      v_step := 'printed by 7 am';
+      PERFORM public.fn_mark_closed_bills_printed(b.id);
+    EXCEPTION WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_d = PG_EXCEPTION_DETAIL;
+      PERFORM public.log_system_error(b.id, 'cron_job', COALESCE(CASE WHEN v_d LIKE '{%' THEN v_d::jsonb ->> 'code' END, SQLSTATE),
+        SQLERRM, pg_catalog.jsonb_build_object('step', v_step), 'critical');
+    END;
+    COMMIT;
     SELECT last_day INTO v_last FROM public.daily_job_run WHERE id_business = b.id FOR UPDATE SKIP LOCKED;
     IF v_last IS NULL OR v_last >= v_yesterday THEN
       COMMIT;

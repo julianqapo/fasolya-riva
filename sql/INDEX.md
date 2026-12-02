@@ -443,7 +443,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_check_password](rpc/fn_check_password.sql) — refuses a weak new password: 8+ characters, a letter in any language, a number, a special character (STAFF PASSWORD RULE)
 - [fn_staff_token_stale](rpc/fn_staff_token_stale.sql) — a POS token from before the last login change, or without a 12-hour lifetime, is refused (STAFF TOKEN RULE)
 - [fn_owner_reauth](rpc/fn_owner_reauth.sql) — (cloud) the owner's email login made in the last 10 minutes, with the password or an email code, for the actions that cannot be undone (OWNER REAUTH RULE)
-- [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business; one business's failure is logged and the job goes on (MISSED NIGHT RULE)
+- [run_daily_jobs](rpc/run_daily_jobs.sql) — the hourly procedure: full recount, snapshots, cleanup, per business, and closed bills printed by 7 am; one business's failure is logged and the job goes on (MISSED NIGHT RULE)
 - [apply_sync_batch](rpc/apply_sync_batch.sql) — (cloud) the one gate for a local server's pushes (SYNC PUSH CHECK, triggers skip while app.sync_push is on, queue order); refused while the business has no paid time (SUBSCRIPTION RULE)
 - [get_sync_position](rpc/get_sync_position.sql) — (cloud) the active local server reads the highest queue row the cloud has applied (SYNC POSITION RULE)
 - [requeue_after_cloud_restore](rpc/requeue_after_cloud_restore.sql) — (local) after a cloud restore, sends again the sent rows the cloud lost; refuses when they were already deleted here (SYNC POSITION RULE)
@@ -483,7 +483,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch; the finish approves waiting orders already on a bill (0078); the finish first moves the cloud id counters past the business's ids (0142)
 - [fn_move_cloud_counters](rpc/fn_move_cloud_counters.sql) — (cloud) moves every synced table's shared id counter past one business's highest id, each table locked for a moment, before the cloud writes for it again (SYNC BARRIER step 4a, GO BACK TO CLOUD)
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
-- [fn_print_jobs](rpc/fn_print_jobs.sql) — (internal) what the print worker prints next: bills with unprinted lines, each line with its printers
+- [fn_print_jobs](rpc/fn_print_jobs.sql) — (internal) what the print worker prints next: bills with unprinted lines a printer prints, each line with its printers
+- [fn_mark_closed_bills_printed](rpc/fn_mark_closed_bills_printed.sql) — (internal) every hour from run_daily_jobs: lines of bills closed before 7:00 today are marked printed (PRINTED BY 7 AM)
 - [list_print_jobs](rpc/list_print_jobs.sql) — the shop PC's own role reads what to print next (hybrid)
 - [list_print_jobs_cloud](rpc/list_print_jobs_cloud.sql) — (cloud) a cloud-mode business's shop PC reads what to print next
 - [list_print_problems](rpc/list_print_problems.sql) — staff screens: "Printer problem: table 5's order didn't print"
@@ -810,3 +811,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0198_staff_language](migrations/0198_staff_language.sql) — both: staff.language (the app language a staff member chose, NULL = none) and set_my_language
 - [0199_customer_language](migrations/0199_customer_language.sql) — cloud: customer.language and set_my_customer_language; get_my_profile answers it, a reopened account starts with none
 - [0200_staff_language_readable](migrations/0200_staff_language_readable.sql) — both: logins may read staff.language (the column grant 0198 missed)
+- [0201_print_skip_no_printer](migrations/0201_print_skip_no_printer.sql) — both: the print list skips lines no printer prints; closed bills' lines are marked printed after 7:00 (PRINT TICKET RULE)
