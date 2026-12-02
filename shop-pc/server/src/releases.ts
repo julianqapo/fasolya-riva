@@ -10,15 +10,27 @@
 //     withdrawn (then the newest not withdrawn below it: going back). Why: an old version with a known bug must not be
 //     pushed onto a shop.
 //   - unpacking a package: a .tar.gz (pax or ustar), only files and folders, never a path that leaves the target folder.
+//   - the runtime: the Node.js that runs the program (every system) and PostgreSQL's program files (Windows; Linux takes the
+//     system's own), each a file of its own in the list, named by its version and fetched only when a version needs one
+//     the PC does not have yet. Each version folder says in runtime.json which ones it runs on. Why apart from the
+//     version: they are 35-45 MB each, and the same for many releases; inside every package they would also pass the
+//     bucket's 50 MB limit. Why at all: a security fix to either reaches the shops with a normal release, installed at
+//     4 am, instead of waiting for someone to run Setup again (shop-pc/installer/README.md).
 import { createHash, createPublicKey, verify } from "node:crypto";
-import { mkdirSync, writeFileSync, chmodSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 /** The platforms a package is built for (Node's own names). */
 export type Platform = "win32-x64" | "linux-x64" | "linux-arm64";
 export type ReleaseFile = { name: string; size: number; sha256: string };
-export type Release = { version: string; date: string; withdrawn?: boolean; files: Partial<Record<Platform, ReleaseFile>> };
+/** A runtime piece: its own version ("24.23.0", "17.12-2") and its file. */
+export type RuntimeFile = ReleaseFile & { version: string };
+export type RuntimeKind = "node" | "postgres";
+export type Runtime = Partial<Record<RuntimeKind, RuntimeFile>>;
+export type Release = { version: string; date: string; withdrawn?: boolean; files: Partial<Record<Platform, ReleaseFile>>;
+  /** per platform, the runtime this version runs on (older lists have none) */
+  runtime?: Partial<Record<Platform, Runtime>> };
 export type ReleaseList = { releases: Release[] };
 
 const VERSION = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/;
@@ -40,7 +52,11 @@ export function readSignedList(bytes: Buffer, signature: Buffer, publicKeyPem: s
   if (!list || !Array.isArray(list.releases)) throw new Error("releases.json has no releases");
   for (const r of list.releases) {
     compareVersions(r.version, r.version);   // throws on a version that is not one
-    for (const f of Object.values(r.files ?? {})) {
+    const pieces = Object.values(r.runtime ?? {}).flatMap((rt) => Object.entries(rt ?? {}));
+    for (const [kind, f] of pieces) {
+      if (kind !== "node" && kind !== "postgres" || !RUNTIME_VERSION.test(f?.version ?? "")) throw new Error(`release ${r.version} has a runtime that is not one`);
+    }
+    for (const f of [...Object.values(r.files ?? {}), ...pieces.map(([, f]) => f)]) {
       if (!f || !/^[A-Za-z0-9._-]{1,120}$/.test(f.name) || !/^[0-9a-f]{64}$/.test(f.sha256) || !Number.isSafeInteger(f.size) || f.size <= 0) {
         throw new Error(`release ${r.version} has a file that is not one`);
       }
@@ -102,6 +118,23 @@ export function untarGz(gz: Buffer, target: string): number {
 export function thisPlatform(): Platform | null {
   const p = `${process.platform}-${process.arch}`;
   return p === "win32-x64" || p === "linux-x64" || p === "linux-arm64" ? p : null;
+}
+
+/** A runtime piece's version: digits, dots and a dash ("24.23.0", "17.12-2"); it names a folder, so nothing else. */
+export const RUNTIME_VERSION = /^\d{1,4}(\.\d{1,4}){1,2}(-\d{1,3})?$/;
+
+/** Where the runtime pieces live: on Windows beside the program files (Program Files, which only administrators and the
+ *  program, as SYSTEM, may change; PostgreSQL's service account must read them), on Linux in the data folder (the program
+ *  runs as its own user, which may not write /usr/lib/fasolya). One folder per piece: node-<v>, postgres-<v>. */
+export const runtimeRoot = (installDir: string, dataDir: string, system: string = process.platform) =>
+  system === "win32" ? join(installDir, "runtime") : join(dataDir, "runtime");
+
+/** The runtime a version folder runs on (its runtime.json, written by the build); none for a folder without one. */
+export function runtimeOf(versionFolder: string): Partial<Record<RuntimeKind, string>> {
+  try {
+    const r = JSON.parse(readFileSync(join(versionFolder, "runtime.json"), "utf8")) as Partial<Record<RuntimeKind, string>>;
+    return Object.fromEntries(Object.entries(r).filter(([k, v]) => (k === "node" || k === "postgres") && RUNTIME_VERSION.test(String(v))));
+  } catch { return {}; }
 }
 
 /** Where a version lives under the install folder. */

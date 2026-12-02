@@ -208,7 +208,9 @@ signature, the package's SHA-256, never an older version unless its own is withd
 business's time zone or at the owner's Update now: it writes `versions/next` and stops with code 75, and the launcher
 starts that version, going back if it stops within 2 minutes. The staff app reads it at `GET /setup/v1/updates` (any staff
 login) and installs at `POST /setup/v1/update-now` (the owner only: OWNER_ONLY; NO_UPDATE when none is ready); Settings →
-Business shows it as "This shop PC". The whole flow: shop-pc/installer/README.md. `FASOLYA_PLATFORM` (e.g. linux-x64)
+Business shows it as "This shop PC". Each version brings the Node.js it runs on and, on Windows, PostgreSQL's program
+files, which it moves the database to when it starts (`postgres-windows.ts`); on Linux it asks for PostgreSQL's fixes at
+4:30. The whole flow: shop-pc/installer/README.md (Node.js and PostgreSQL updates). `FASOLYA_PLATFORM` (e.g. linux-x64)
 lets a developer's computer, which no package is built for, try it.
 
 ## Tests

@@ -13,8 +13,9 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 |---|---|---|
 | Program files | `C:\Program Files\Fasolya`: Node.js, PostgreSQL 17, the launcher `run.mjs`, `release-key.pub`, `install.env`, WinSW (`FasolyaService.exe`) | `/usr/lib/fasolya`: Node.js, `run.mjs`, `release-key.pub`, `install.env` |
 | Data | `C:\ProgramData\Fasolya`: `versions\`, `config.env`, `pgdata\`, `logs\`; only SYSTEM and administrators may open it | `/var/lib/fasolya`: `versions/`, `config.env`, `logs/`; only the `fasolya` user may open it |
-| PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only | the system's PostgreSQL (a dependency; apt keeps it updated) |
-| The program | the Windows service `Fasolya` (WinSW), after PostgreSQL, restarted on failure; a firewall rule for its ports | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
+| PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only | the system's PostgreSQL (a dependency; its fixes at 4:30, below) |
+| The program | the Windows service `Fasolya` (WinSW), after PostgreSQL, restarted on failure; firewall rules for its ports (TCP 80, 443, 3400; UDP 5353) | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
+| Runtime pieces (below) | `C:\Program Files\Fasolya\runtime` | `/var/lib/fasolya/runtime` |
 
 - **PostgreSQL is always installed, also for a business on the cloud (owner, 2026-12-01).** Why: the shop PC then keeps
   its own database ready, so "Switch to the shop PC" never needs a second install. Example: a cloud restaurant with a
@@ -40,7 +41,8 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
   service), the database `fasolya` with every local migration, the program's login, `config.env`, the first version's
   folder, and on Windows the services and firewall rule. It may run again and keeps what is there.
 - `run.mjs`: the launcher, the one thing the service starts; it never changes with an update (below).
-- `fasolya.nsi`, `deb/`: the Windows installer (Arabic and English) and the Linux package's scripts and service.
+- `fasolya.nsi`, `deb/`: the Windows installer (Arabic and English) and the Linux package's scripts and services
+  (`fasolya.service`; `fasolya-postgres-fixes.path`, `.service` and `postgres-fixes.sh`; `51fasolya-postgres`).
 - `release-key.ts`: makes the release key once (below).
 
 ## How an update reaches a shop PC
@@ -85,21 +87,53 @@ required reviewer; secrets `RELEASE_SIGNING_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, l
 Windows code-signing certificate `WINDOWS_SIGNING_CERT_P12_BASE64` and `WINDOWS_SIGNING_CERT_PASSWORD`), and the
 variables `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
 
-## Known gaps (pending-issues.md, The shop PC's own Node.js and PostgreSQL)
+## Node.js and PostgreSQL updates (built 2026-12-01)
 
-- On Windows, Node.js and PostgreSQL sit in Program Files, outside the version folder, so an update package does not
-  replace them: a security fix to either needs Setup run again. On Linux, apt updates PostgreSQL by itself (at the time
-  apt chooses, not at 4 am), and Node.js is the installer's.
+CLAUDE.md section 2, Upgrading PostgreSQL itself. Why: a shop PC that never gets their security fixes stays open to a known
+hole; one that gets them at a random hour restarts the database in the middle of dinner. Example: PostgreSQL 17.13 fixes a
+security hole; release 1.4 is built on it, and every Windows shop moves to it at its next 4 am, in a few seconds.
+
+- **Runtime pieces.** `build.ts` also makes, per platform, a package of the pinned Node.js (`fasolya-node-<v>-<platform>`)
+  and, for Windows, of PostgreSQL's program files (`fasolya-postgres-<v>-win32-x64`, without pgAdmin, StackBuilder and the
+  developer files). Each version folder says in `runtime.json` which ones it runs on, and the signed `releases.json` lists
+  each piece with its SHA-256 (`runtime`). `publish.ts` uploads a piece once and refuses one that is already in the bucket
+  with other bytes. Every file is checked to be under 50 MB (Storage's limit); measured: Node.js 35–45 MB, PostgreSQL
+  about 40 MB. Why apart from the version's package: they change once in many releases, so a PC downloads each only once.
+- **Downloaded with the version.** The updater fetches the pieces a new version names and the PC does not have, checks
+  them like the package (UPDATE_BAD_PACKAGE when the list lacks one or the bytes differ), and the version is ready only
+  once they are there (`updates.ts`).
+- **Node.js:** the launcher starts each version with the Node.js it names, or its own when the PC does not have it
+  (`run.mjs: nodeFor`). The launcher itself stays on the installer's Node.js; it changes only with Setup or the `.deb`.
+  Why: the launcher is what goes back from a broken version, so it never changes with one.
+- **PostgreSQL on Windows** (`shop-pc/server/src/postgres-windows.ts`): a version that names another PostgreSQL than the
+  one running, when it starts (so at 4 am or Update now), stops PostgreSQL, points the service `FasolyaPostgreSQL` at the
+  new program files (the data folder stays), starts it and waits for it. If it does not start, the old files are put back
+  and the shop keeps working on them; that PostgreSQL is not tried again for 20 hours and Settings shows
+  UPDATE_POSTGRES_FAILED. A big version (17 → 18) is never switched here.
+- **PostgreSQL on Linux:** apt's automatic updates leave it alone (`/etc/apt/apt.conf.d/51fasolya-postgres`). Every night
+  at 4:30 in the business's time zone the program writes a request file; a root helper watching it
+  (`fasolya-postgres-fixes.path`) runs `postgres-fixes.sh`, which installs the fixes of the PostgreSQL packages on the PC and
+  reports back; a failure shows UPDATE_POSTGRES_FAILED for two days. Why 4:30: a version install at 4:00 is done by then.
+  No internet at 4:30: nothing is reported, the next night tries again. Removing the package gives PostgreSQL back to apt.
+- **Cleaning up:** a runtime piece is deleted once no kept version names it, never the PostgreSQL the Windows service runs
+  now, and never a folder fetched in the last 10 minutes (the updater may be writing it).
+
+## Known gaps
+
+- Not tried on a real Windows PC or Linux mini-PC: the PostgreSQL switch was tested with a stand-in for the Windows service
+  manager, the Linux helper only for its shell syntax.
 - Until the owner has a code-signing certificate, Windows shows "unknown publisher" for Setup.exe.
 - Stopping the Windows service (Setup run again, uninstall) stops the program at once; an update's own restart finishes
   the tickets being printed first.
 
 ## Tests
 
-`run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts),
+`run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, each version's Node.js,
+cleaning up runtime pieces),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; needs `FASOLYA_TEST_ADMIN_URL`),
 `shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, 4 am, Update now, withdrawn, a bad
-version skipped), `scripts/release/publish.test.ts`, `inputs-kept.test.ts`.
+version skipped, the Node.js a version names, PostgreSQL's fixes at 4:30), `postgres-windows.test.ts` (switched, put back,
+skipped for 20 hours, never a big version), `scripts/release/publish.test.ts`, `inputs-kept.test.ts`.
 Tried by hand on a Mac (2026-12-02): an installed layout with the launcher running 0.9.0, a signed list with 0.9.1 served
 locally; the updater downloaded and unpacked 0.9.1, the Settings card showed it with its 4 am time, Update now started
 it, and since it was a Linux package it failed at once, so the launcher went back to 0.9.0 and set 0.9.1 aside.

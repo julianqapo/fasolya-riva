@@ -1,0 +1,10 @@
+# shop-pc/installer/deb/fasolya-postgres-fixes.service — runs postgres-fixes.sh once, as root, when the program asks
+# (fasolya-postgres-fixes.path).
+[Unit]
+Description=Fasolya: install PostgreSQL's fixes
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/fasolya/postgres-fixes.sh
+TimeoutStartSec=30min

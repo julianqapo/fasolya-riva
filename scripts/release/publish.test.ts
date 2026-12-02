@@ -27,3 +27,14 @@ test("the signature is over the exact bytes uploaded, and the shop PC accepts it
   const { bytes, signature } = signList(list, k.privateKey.export({ type: "pkcs8", format: "pem" }).toString());
   assert.equal(readSignedList(bytes, signature, k.publicKey.export({ type: "spki", format: "pem" }).toString()).releases[0].version, "1.0.0");
 });
+
+test("the runtime a version was built on goes into the signed list with it; older versions keep having none", () => {
+  const k = generateKeyPairSync("ed25519");
+  const node = { version: "24.23.0", name: "fasolya-node-24.23.0-linux-x64.tar.gz", size: 1, sha256: "b".repeat(64) };
+  let list = addRelease({ releases: [] }, { version: "1.0.0", date: "2026-12-01", files: f });
+  list = addRelease(list, { version: "1.1.0", date: "2026-12-02", files: f, runtime: { "linux-x64": { node } } });
+  const { bytes, signature } = signList(list, k.privateKey.export({ type: "pkcs8", format: "pem" }).toString());
+  const read = readSignedList(bytes, signature, k.publicKey.export({ type: "spki", format: "pem" }).toString());
+  assert.deepEqual(read.releases.find((r) => r.version === "1.1.0")?.runtime, { "linux-x64": { node } });
+  assert.equal("runtime" in read.releases.find((r) => r.version === "1.0.0")!, false);
+});

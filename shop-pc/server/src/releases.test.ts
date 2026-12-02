@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, 
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { gzipSync } from "node:zlib";
-import { chooseVersion, compareVersions, readSignedList, sha256, untarGz, type ReleaseList } from "./releases.ts";
+import { chooseVersion, compareVersions, readSignedList, runtimeOf, sha256, untarGz, type ReleaseList } from "./releases.ts";
 
 const keys = generateKeyPairSync("ed25519");
 const pub = keys.publicKey.export({ type: "spki", format: "pem" }).toString();
@@ -81,5 +81,28 @@ test("a package unpacks only inside its folder, files and folders only", () => {
       assert.throws(() => untarGz(pkg, join(dir, "bad")), /outside|not a file/, `refused: ${name}`);
     }
     assert.equal(existsSync(join(dir, "evil.txt")), false, "nothing written outside");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the runtime pieces a list names are checked like its files: a known kind, a version, a plain file name", () => {
+  const signed = (runtime: unknown) => {
+    const b = Buffer.from(JSON.stringify({ releases: [{ ...list.releases[0], runtime }] }));
+    return () => readSignedList(b, sign(null, b, keys.privateKey), pub);
+  };
+  const node = { version: "24.23.0", ...file("fasolya-node-24.23.0-linux-x64.tar.gz") };
+  assert.equal(signed({ "linux-x64": { node }, "win32-x64": { postgres: { ...node, version: "17.12-2" } } })().releases[0].runtime?.["linux-x64"]?.node?.version, "24.23.0");
+  assert.throws(signed({ "linux-x64": { python: node } }), /runtime that is not one/, "an unknown kind");
+  assert.throws(signed({ "linux-x64": { node: { ...node, version: "../../x" } } }), /runtime that is not one/, "a version that is a path");
+  assert.throws(signed({ "linux-x64": { node: { ...node, name: "../node.tar.gz" } } }), /not one/, "a file name that is a path");
+});
+
+test("a version folder's runtime.json: only known kinds with real versions are read", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-rt-"));
+  try {
+    assert.deepEqual(runtimeOf(dir), {}, "an older version: none");
+    writeFileSync(join(dir, "runtime.json"), JSON.stringify({ node: "24.23.0", postgres: "17.12-2", python: "3.12.0" }));
+    assert.deepEqual(runtimeOf(dir), { node: "24.23.0", postgres: "17.12-2" });
+    writeFileSync(join(dir, "runtime.json"), JSON.stringify({ node: "../../bin" }));
+    assert.deepEqual(runtimeOf(dir), {});
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

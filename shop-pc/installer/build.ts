@@ -5,7 +5,12 @@
 //   - Setup.exe for Windows (makensis, fasolya.nsi): the version folder, Node.js, PostgreSQL 17, WinSW and the launcher;
 //   - a .deb for Linux, x64 and arm64 (dpkg-deb): the same, with the system's PostgreSQL as a dependency (apt keeps it
 //     updated) and a systemd service;
+//   - the runtime pieces, each its own file, fetched by a shop PC only when it does not have that one yet (releases.ts):
+//     fasolya-node-<node version>-<platform>.tar.gz (the Node.js that runs the program) and, for Windows,
+//     fasolya-postgres-<PostgreSQL version>-win32-x64.tar.gz (PostgreSQL's program files; Linux takes the system's);
+//     each version folder names its own in runtime.json;
 //   - files.json: each file's name, size and SHA-256, which the release workflow puts into releases.json and signs.
+// Every file a shop PC downloads stays under the bucket's 50 MB limit, or the build stops.
 // The outside files are pinned to one version and checked against a known SHA-256 before use (Node.js: nodejs.org's own
 // list; PostgreSQL and WinSW: the values below, taken from their first download).
 // Usage: FASOLYA_CLOUD_URL=… FASOLYA_CLOUD_KEY=… node shop-pc/installer/build.ts <version> [outDir]
@@ -13,8 +18,9 @@
 // release-key.ts), makensis and dpkg-deb.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const NODE = "24.23.0";
@@ -85,11 +91,55 @@ function versionFolder(platform: Platform, version: string, to: string) {
   sh("npm", ["install", "--omit=dev", "--no-package-lock", "--no-audit", "--no-fund", "--no-bin-links", `--os=${os}`, `--cpu=${cpu}`,
     ...(os === "linux" ? ["--libc=glibc"] : [])], to);
   writeFileSync(join(to, "version.txt"), version + "\n");
+  // the runtime this version runs on: the launcher starts it with that Node.js (run.mjs), and on Windows the program
+  // switches PostgreSQL to that one before its migrations (postgres-windows.ts)
+  writeFileSync(join(to, "runtime.json"), JSON.stringify(platform === "win32-x64" ? { node: NODE, postgres: POSTGRES } : { node: NODE }) + "\n");
 }
 
-/** fasolya-shop-pc-<version>-<platform>.tar.gz: the update package (pax: paths over 100 characters). */
-function updatePackage(folder: string, out: string) {
-  sh("tar", ["--format=pax", "-czf", out, "-C", folder, "."]);
+/** The bucket refuses a file over 50 MB (Supabase Storage), so the build stops before the release does. */
+const LIMIT = 50 * 1024 * 1024;
+
+/** A folder as a .tar.gz (pax: paths over 100 characters; gzip at its best, which keeps Node.js under the limit). */
+function tarGz(folder: string, out: string) {
+  sh("tar", ["--format=pax", "-cf", `${out}.tar`, "-C", folder, "."]);
+  writeFileSync(out, gzipSync(readFileSync(`${out}.tar`), { level: 9 }));
+  rmSync(`${out}.tar`);
+  if (statSync(out).size >= LIMIT) throw new Error(`${out} is over the bucket's 50 MB limit (${statSync(out).size} bytes)`);
+}
+
+/** PostgreSQL for Windows, the server only: no pgAdmin, StackBuilder (and its window libraries), documentation, debug
+ *  symbols, headers or build files (about 900 MB less, so it fits the bucket), with its version written inside, so the
+ *  program knows which one a folder holds (postgres-windows.ts). The same folder goes into Setup.exe and the runtime piece. */
+function postgresWindows(work: string): string {
+  const p = join(work, "pg-win");
+  if (existsSync(join(p, "server", "postgres-version.txt"))) return join(p, "server");
+  unpack(download(`https://get.enterprisedb.com/postgresql/postgresql-${POSTGRES}-windows-x64-binaries.zip`,
+    `postgresql-${POSTGRES}-windows-x64-binaries.zip`, null), p);
+  const skip = /[\\/]pgsql[\\/](pgAdmin 4|StackBuilder|doc|symbols|include|lib[\\/](pgxs|pkgconfig|[^\\/]+\.(lib|a))|bin[\\/](stackbuilder\.exe|ecpg\.exe|test_cloexec\.exe|wx[^\\/]*\.dll|[^\\/]+\.lib))([\\/]|$)/i;
+  cpSync(join(p, "pgsql"), join(p, "server"), { recursive: true, filter: (src) => !skip.test(src) });
+  writeFileSync(join(p, "server", "postgres-version.txt"), POSTGRES + "\n");
+  return join(p, "server");
+}
+
+/** The runtime pieces of one platform, each a .tar.gz of its own, recorded with their versions for the release list. */
+function runtimePieces(platform: Platform, work: string, outDir: string, about: (file: string) => { name: string; size: number; sha256: string }) {
+  const out: Record<string, { version: string; name: string; size: number; sha256: string }> = {};
+  const n = join(work, `node-${platform}`);
+  unpack(node(platform), n);
+  const nodeDir = join(work, `runtime-node-${platform}`);
+  rmSync(nodeDir, { recursive: true, force: true });
+  mkdirSync(nodeDir, { recursive: true });
+  if (platform === "win32-x64") cpSync(join(n, `node-v${NODE}-win-x64`, "node.exe"), join(nodeDir, "node.exe"));
+  else cpSync(join(n, `node-v${NODE}-${platform}`, "bin", "node"), join(nodeDir, "node"));
+  const nodeFile = join(outDir, `fasolya-node-${NODE}-${platform}.tar.gz`);
+  tarGz(nodeDir, nodeFile);
+  out.node = { version: NODE, ...about(nodeFile) };
+  if (platform === "win32-x64") {
+    const pgFile = join(outDir, `fasolya-postgres-${POSTGRES}-win32-x64.tar.gz`);
+    tarGz(postgresWindows(work), pgFile);
+    out.postgres = { version: POSTGRES, ...about(pgFile) };
+  }
+  return out;
 }
 
 /** The install folder's own files: the launcher, the release key, the cloud's address and publishable key. */
@@ -109,12 +159,7 @@ function windowsSetup(version: string, folder: string, work: string, out: string
   unpack(node("win32-x64"), n);
   mkdirSync(join(stage, "node"), { recursive: true });
   cpSync(join(n, `node-v${NODE}-win-x64`, "node.exe"), join(stage, "node", "node.exe"));
-  const p = join(work, "pg-win");
-  unpack(download(`https://get.enterprisedb.com/postgresql/postgresql-${POSTGRES}-windows-x64-binaries.zip`,
-    `postgresql-${POSTGRES}-windows-x64-binaries.zip`, null), p);
-  // the server only: no pgAdmin, StackBuilder, documentation or debug symbols (about 300 MB less)
-  cpSync(join(p, "pgsql"), join(stage, "pgsql"), { recursive: true,
-    filter: (src) => !/[\\/]pgsql[\\/](pgAdmin 4|StackBuilder|doc|symbols)([\\/]|$)/.test(src) });
+  cpSync(postgresWindows(work), join(stage, "pgsql"), { recursive: true });
   cpSync(download(`https://github.com/winsw/winsw/releases/download/v${WINSW}/WinSW-x64.exe`, `WinSW-${WINSW}-x64.exe`, null),
     join(stage, "FasolyaService.exe"));
   cpSync(folder, join(stage, "version"), { recursive: true });
@@ -138,7 +183,13 @@ function linuxDeb(platform: Platform, version: string, folder: string, work: str
   const deb = join(repo, "shop-pc/installer/deb");
   mkdirSync(join(root, "DEBIAN"), { recursive: true });
   mkdirSync(join(root, "lib", "systemd", "system"), { recursive: true });
-  cpSync(join(deb, "fasolya.service"), join(root, "lib", "systemd", "system", "fasolya.service"));
+  for (const unit of ["fasolya.service", "fasolya-postgres-fixes.service", "fasolya-postgres-fixes.path"]) cpSync(join(deb, unit), join(root, "lib", "systemd", "system", unit));
+  // PostgreSQL's fixes at 4:30 (postgres-fixes.sh), and apt's automatic updates kept away from it (51fasolya-postgres: a
+  // plain file, not a conffile, so removing the package gives PostgreSQL back to apt)
+  cpSync(join(deb, "postgres-fixes.sh"), join(lib, "postgres-fixes.sh"));
+  chmodSync(join(lib, "postgres-fixes.sh"), 0o755);
+  mkdirSync(join(root, "etc", "apt", "apt.conf.d"), { recursive: true });
+  cpSync(join(deb, "51fasolya-postgres"), join(root, "etc", "apt", "apt.conf.d", "51fasolya-postgres"));
   const size = Math.ceil(Number(execFileSync("du", ["-sk", lib]).toString().split(/\s/)[0]));
   writeFileSync(join(root, "DEBIAN", "control"), readFileSync(join(deb, "control"), "utf8")
     .replace("@VERSION@", version).replace("@ARCH@", arch).replace("@SIZE@", String(size)));
@@ -160,13 +211,16 @@ export function build(version: string, outDir: string, platforms: Platform[] = [
   const work = join(outDir, ".work");
   const files: Record<string, { name: string; size: number; sha256: string }> = {};
   const installers: Record<string, { name: string; size: number; sha256: string }> = {};
-  const record = (into: typeof files, key: string, file: string) => { into[key] = { name: relative(outDir, file), size: statSync(file).size, sha256: sha(file) }; };
+  const runtime: Record<string, Record<string, { version: string; name: string; size: number; sha256: string }>> = {};
+  const about = (file: string) => ({ name: relative(outDir, file), size: statSync(file).size, sha256: sha(file) });
+  const record = (into: typeof files, key: string, file: string) => { into[key] = about(file); };
   for (const platform of platforms) {
     const folder = join(work, `version-${platform}`);
     versionFolder(platform, version, folder);
     const pkg = join(outDir, `fasolya-shop-pc-${version}-${platform}.tar.gz`);
-    updatePackage(folder, pkg);
+    tarGz(folder, pkg);
     record(files, platform, pkg);
+    runtime[platform] = runtimePieces(platform, work, outDir, about);
     if (platform === "win32-x64") {
       const exe = join(outDir, `Fasolya-Setup-${version}.exe`);
       windowsSetup(version, folder, work, exe, cloudUrl, cloudKey);
@@ -177,7 +231,7 @@ export function build(version: string, outDir: string, platforms: Platform[] = [
       record(installers, platform, deb);
     }
   }
-  writeFileSync(join(outDir, "files.json"), JSON.stringify({ version, date: new Date().toISOString().slice(0, 10), files, installers }, null, 2));
+  writeFileSync(join(outDir, "files.json"), JSON.stringify({ version, date: new Date().toISOString().slice(0, 10), files, runtime, installers }, null, 2));
   rmSync(work, { recursive: true, force: true });
   console.log(`built ${version} in ${outDir}: ${readdirSync(outDir).join(", ")}`);
 }

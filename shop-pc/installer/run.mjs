@@ -7,16 +7,43 @@
 //     the launcher goes back to the one before, so a failed update never stops the business (SCHEMA DEPLOYMENT RULE);
 //   - once the new one has run 2 minutes, every older version but the one before is deleted (never before: a broken
 //     download that already deleted the old version would leave the shop with no server);
-//   - any other stop starts it again, after 1, 2, 4 … at most 30 seconds.
+//   - any other stop starts it again, after 1, 2, 4 … at most 30 seconds;
+//   - each version runs on the Node.js its runtime.json names (runtime/node-<v>, fetched by the updater), else on the
+//     launcher's own (the installer's). Why: a security fix to Node.js then reaches the program, which faces the shop's
+//     network, with a normal update; the launcher itself only starts programs and keeps the installer's Node.js.
+//     Once a new version works, runtime pieces no version folder names any more are deleted too.
 // Its settings come from config.env in the data folder (written once by the first-run setup, first-run.ts), so no password
 // is ever on the service's command line.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SWAP = 75;            // the program's "start the next version" exit code
 const TRIAL_MS = 2 * 60_000;       // a new version that runs this long works
+const FRESH_MS = 10 * 60_000;      // a folder younger than this may be the updater's download in progress: never deleted
+const RUNTIME_VERSION = /^\d{1,4}(\.\d{1,4}){1,2}(-\d{1,3})?$/;   // as releases.ts
+
+/** Where the runtime pieces live (as releases.ts: runtimeRoot): beside the program files on Windows, else the data folder. */
+export const runtimeRoot = (installDir, dataDir, system = process.platform) =>
+  system === "win32" ? join(installDir, "runtime") : join(dataDir, "runtime");
+
+/** The runtime pieces a version folder names in its runtime.json, as folder names ("node-24.23.0"). */
+function piecesOf(versionDir) {
+  try {
+    const r = JSON.parse(readFileSync(join(versionDir, "runtime.json"), "utf8"));
+    return Object.entries(r).filter(([k, v]) => (k === "node" || k === "postgres") && RUNTIME_VERSION.test(String(v))).map(([k, v]) => `${k}-${v}`);
+  } catch { return []; }
+}
+
+/** The Node.js a version runs on: the one its runtime.json names when this PC has it, else the launcher's own. */
+export function nodeFor(versionDir, runtimeDir, fallback = process.execPath, system = process.platform) {
+  const node = piecesOf(versionDir).find((p) => p.startsWith("node-"));
+  const exe = node ? join(runtimeDir, node, system === "win32" ? "node.exe" : "node") : null;
+  return exe && existsSync(exe) ? exe : fallback;
+}
+
+const fresh = (path, now) => { try { return now - statSync(path).mtimeMs < FRESH_MS; } catch { return false; } };
 
 /** KEY=VALUE lines (blank lines and # comments skipped), as first-run.ts writes them. */
 export function readEnvFile(text) {
@@ -28,8 +55,9 @@ export function readEnvFile(text) {
   return out;
 }
 
-/** The launcher's own state files in versions/: what to run, the one before, the one asked for next, the bad ones. */
-export function launcherState(versionsDir) {
+/** The launcher's own state files in versions/: what to run, the one before, the one asked for next, the bad ones.
+ *  @param {string} versionsDir @param {string | null} [runtimeDir] */
+export function launcherState(versionsDir, runtimeDir = null) {
   const read = (n) => { try { return readFileSync(join(versionsDir, n), "utf8").trim() || null; } catch { return null; } };
   const write = (n, v) => { if (v === null) rmSync(join(versionsDir, n), { force: true }); else writeFileSync(join(versionsDir, n), v); };
   return {
@@ -42,18 +70,30 @@ export function launcherState(versionsDir) {
       bad[v] = at;
       writeFileSync(join(versionsDir, "bad.json"), JSON.stringify(bad));
     },
-    /** Deletes every version folder but these two (and any half-unpacked one). */
-    keepOnly(a, b) {
+    /** Deletes every version folder but these two (and any the updater fetched in the last minutes), then every runtime
+     *  piece no remaining version folder names (a file in use, on Windows, simply stays until next time). */
+    keepOnly(a, b, now = Date.now()) {
       for (const d of readdirSync(versionsDir, { withFileTypes: true })) {
-        if (d.isDirectory() && d.name !== a && d.name !== b && /^\d+\.\d+\.\d+$/.test(d.name)) rmSync(join(versionsDir, d.name), { recursive: true, force: true });
+        const path = join(versionsDir, d.name);
+        if (d.isDirectory() && d.name !== a && d.name !== b && /^\d+\.\d+\.\d+$/.test(d.name) && !fresh(path, now)) rmSync(path, { recursive: true, force: true });
+      }
+      if (!runtimeDir || !existsSync(runtimeDir)) return;
+      const named = new Set(readdirSync(versionsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).flatMap((d) => piecesOf(join(versionsDir, d.name))));
+      // the PostgreSQL the Windows service runs now stays, named or not (a switch that failed keeps the older one running)
+      try { named.add(basename(JSON.parse(readFileSync(join(dirname(versionsDir), "postgres-current.json"), "utf8")).dir)); } catch { /* never switched */ }
+      for (const d of readdirSync(runtimeDir, { withFileTypes: true })) {
+        const path = join(runtimeDir, d.name);
+        if (d.isDirectory() && !named.has(d.name) && /^(node|postgres)-/.test(d.name) && !fresh(path, now)) {
+          try { rmSync(path, { recursive: true, force: true }); } catch { /* in use: next time */ }
+        }
       }
     },
   };
 }
 
 /** The launcher's loop. `start(version)` runs one version and resolves with its exit code (tests pass their own). */
-export async function launch({ versionsDir, start, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log, rounds = Infinity }) {
-  const s = launcherState(versionsDir);
+export async function launch({ versionsDir, runtimeDir = null, start, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log, rounds = Infinity }) {
+  const s = launcherState(versionsDir, runtimeDir);
   let trial = false, backoff = 1_000;
   for (let i = 0; i < rounds; i++) {
     const next = s.next;
@@ -94,13 +134,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (!dataDir) { console.error("FASOLYA_DATA_DIR is not set"); process.exit(2); }
   const env = { ...process.env, ...readEnvFile(readFileSync(join(dataDir, "config.env"), "utf8")), FASOLYA_DATA_DIR: dataDir, FASOLYA_INSTALL_DIR: root };
   const versionsDir = join(dataDir, "versions");
+  const runtimeDir = runtimeRoot(root, dataDir);
   let child = null;
   const stop = (sig) => { if (child) child.kill(sig); else process.exit(0); };
   process.on("SIGTERM", () => stop("SIGTERM"));
   process.on("SIGINT", () => stop("SIGINT"));
-  await launch({ versionsDir, start: (version) => new Promise((resolve) => {
+  await launch({ versionsDir, runtimeDir, start: (version) => new Promise((resolve) => {
     const dir = join(versionsDir, version);
-    child = spawn(process.execPath, [join(dir, "shop-pc", "server", "src", "main.ts")], {
+    const node = nodeFor(dir, runtimeDir);
+    if (node !== process.execPath) console.log(`${version} runs on ${node}`);
+    child = spawn(node, [join(dir, "shop-pc", "server", "src", "main.ts")], {
       cwd: dir, stdio: "inherit",
       env: { ...env, FASOLYA_VERSION: version, FASOLYA_APP_DIR: join(dir, "apps", "staff", "out"), FASOLYA_MIGRATIONS_DIR: join(dir, "sql", "migrations") },
     });

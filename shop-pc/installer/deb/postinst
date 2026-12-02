@@ -2,7 +2,8 @@
 # shop-pc/installer/deb/postinst — after installing (CLAUDE.md section 2, Installation and pairing): the program's own
 # system user (in the "lp" group, for USB printers), its data folder /var/lib/fasolya (readable by it alone: its passwords
 # and keys are there), this version's folder, the first-run setup (first-run.ts: the database, every migration, config.env)
-# and the systemd service, started now and with the computer. Then the setup page: http://localhost:3400/setup/
+# and the systemd service, started now and with the computer; and the root helper that installs PostgreSQL's fixes when the
+# program asks at 4:30 (fasolya-postgres-fixes.path). Then the setup page: http://localhost:3400/setup/
 set -e
 V=@VERSION@
 DATA=/var/lib/fasolya
@@ -21,6 +22,7 @@ if [ "$1" = configure ]; then
   chown -R fasolya:fasolya "$DATA"
   systemctl daemon-reload
   systemctl enable fasolya.service >/dev/null
+  systemctl enable --now fasolya-postgres-fixes.path >/dev/null
   systemctl restart fasolya.service
   echo "Fasolya is installed. On this computer, open http://localhost:3400/setup/ to connect it to your business."
 fi

@@ -1,0 +1,13 @@
+# shop-pc/installer/deb/fasolya-postgres-fixes.path — PostgreSQL's fixes at the shop's quiet hour (CLAUDE.md section 2,
+# Upgrading PostgreSQL itself). The program (user fasolya, which may not install anything) writes this request file at
+# 4:30 in the business's time zone (shop-pc/server/src/updates.ts); systemd, as root, then runs the fixed script below.
+# Why a request file: the program never gets root, and the file carries nothing the script reads, only "now".
+[Unit]
+Description=Fasolya: PostgreSQL's fixes, when the shop PC asks
+
+[Path]
+PathExists=/var/lib/fasolya/postgres-fixes-request
+Unit=fasolya-postgres-fixes.service
+
+[Install]
+WantedBy=multi-user.target

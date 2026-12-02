@@ -108,6 +108,9 @@ Section "Fasolya"
   ; a repair or a newer Setup: the running program stops first (it finishes the tickets it is printing)
   IfFileExists "$INSTDIR\FasolyaService.exe" 0 +2
     nsExec::Exec '"$INSTDIR\FasolyaService.exe" stop'
+  ; and PostgreSQL, whose program files may be about to be replaced (Windows refuses to replace a file in use); first-run
+  ; starts it again
+  nsExec::Exec 'net stop FasolyaPostgreSQL'
   SetOutPath "$INSTDIR"
   File /r /x version "${STAGE}\*.*"
   ; the data folder: SYSTEM and administrators only (its config.env holds the database passwords)

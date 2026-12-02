@@ -1,7 +1,8 @@
 // scripts/release/publish.ts — publishes a shop PC release, or withdraws one (CLAUDE.md section 2, Releases and updates,
 // step 4 and Going back), run by the release workflow only:
 //   release <dist>      uploads each update package of <dist>/files.json (shop-pc/installer/build.ts) to the 'releases'
-//                       bucket, then adds the version to releases.json and signs it with RELEASE_SIGNING_KEY;
+//                       bucket, and each runtime piece (Node.js, PostgreSQL for Windows) the bucket does not hold yet, then
+//                       adds the version to releases.json and signs it with RELEASE_SIGNING_KEY;
 //   withdraw <version>  marks that version withdrawn in releases.json and signs it again: every shop PC on it goes back to
 //                       the version before by itself (updates.ts).
 // Every version is kept: nothing is ever deleted from the bucket. The same version is never published twice (a shop PC that
@@ -11,14 +12,15 @@
 import { createPrivateKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { compareVersions, type ReleaseList } from "../../shop-pc/server/src/releases.ts";
+import { compareVersions, sha256, type ReleaseList } from "../../shop-pc/server/src/releases.ts";
 
-type Files = { version: string; date: string; files: ReleaseList["releases"][number]["files"] };
+type Release = ReleaseList["releases"][number];
+type Files = { version: string; date: string; files: Release["files"]; runtime?: Release["runtime"] };
 
 /** The list with this version added (refused if it is there already), newest first. */
 export function addRelease(list: ReleaseList, built: Files): ReleaseList {
   if (list.releases.some((r) => r.version === built.version)) throw new Error(`${built.version} is published already: give the release a new version`);
-  return { releases: [...list.releases, { version: built.version, date: built.date, files: built.files }]
+  return { releases: [...list.releases, { version: built.version, date: built.date, files: built.files, ...(built.runtime ? { runtime: built.runtime } : {}) }]
     .sort((a, b) => compareVersions(b.version, a.version)) };
 }
 
@@ -55,6 +57,17 @@ async function main() {
     const built = JSON.parse(readFileSync(join(arg, "files.json"), "utf8")) as Files;
     next = addRelease(list, built);
     for (const f of Object.values(built.files)) await put(f!.name, readFileSync(join(arg, f!.name)), "application/gzip", false);
+    // a runtime piece is shared by every release built on it: uploaded once, and never replaced by different bytes (shop
+    // PCs already trust the old ones through an older signed list)
+    const pieces = new Map(Object.values(built.runtime ?? {}).flatMap((rt) => Object.values(rt ?? {})).map((f) => [f!.name, f!]));
+    for (const f of pieces.values()) {
+      const there = await fetch(`${base}/storage/v1/object/public/releases/${f.name}`, { cache: "no-store" });
+      if (there.ok) {
+        if (sha256(Buffer.from(await there.arrayBuffer())) !== f.sha256) throw new Error(`${f.name} is in the bucket with other bytes: build that piece under a new name`);
+        continue;
+      }
+      await put(f.name, readFileSync(join(arg, f.name)), "application/gzip", false);
+    }
   } else next = withdraw(list, arg);
   const { bytes, signature } = signList(next, pem);
   await put("releases.json.sig", signature, "application/octet-stream", true);

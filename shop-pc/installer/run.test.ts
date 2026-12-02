@@ -1,16 +1,19 @@
 // shop-pc/installer/run.test.ts — the launcher (run.mjs): it starts the version asked for next, goes back to the one before
 // when a new one stops at once (and sets it aside), deletes older versions only once the new one works, and starts a
-// stopped program again.
+// stopped program again. Each version runs on the Node.js its runtime.json names, and a runtime piece goes once no kept
+// version names it; a folder fetched in the last minutes is never deleted (the updater may be writing it).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { launch, readEnvFile, SWAP } from "./run.mjs";
+import { launch, launcherState, nodeFor, readEnvFile, runtimeRoot, SWAP } from "./run.mjs";
+
+const anHourAgo = () => new Date(Date.now() - 60 * 60_000);
 
 function folder(versions: string[], current: string) {
   const dir = mkdtempSync(join(tmpdir(), "fasolya-run-"));
-  for (const v of versions) mkdirSync(join(dir, v));
+  for (const v of versions) { mkdirSync(join(dir, v)); utimesSync(join(dir, v), anHourAgo(), anHourAgo()); }
   writeFileSync(join(dir, "current"), current);
   return dir;
 }
@@ -60,4 +63,46 @@ test("a program that stops on a normal day starts again, waiting a little longer
     assert.deepEqual(waits, [1000, 2000, 4000, 8000]);
     assert.equal(readFileSync(join(dir, "current"), "utf8"), "1.0.0", "never goes back without an update to go back from");
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("each version runs on the Node.js it names, when this PC has it; else the launcher's own", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-run-"));
+  try {
+    const rt = join(dir, "runtime"), v = join(dir, "1.2.0");
+    mkdirSync(v); mkdirSync(join(rt, "node-24.30.0"), { recursive: true });
+    assert.equal(nodeFor(v, rt, "/own/node", "linux"), "/own/node", "no runtime.json: the launcher's own");
+    writeFileSync(join(v, "runtime.json"), JSON.stringify({ node: "24.30.0" }));
+    assert.equal(nodeFor(v, rt, "/own/node", "linux"), "/own/node", "named but not on this PC yet");
+    writeFileSync(join(rt, "node-24.30.0", "node"), "");
+    assert.equal(nodeFor(v, rt, "/own/node", "linux"), join(rt, "node-24.30.0", "node"));
+    writeFileSync(join(rt, "node-24.30.0", "node.exe"), "");
+    assert.equal(nodeFor(v, rt, "/own/node", "win32"), join(rt, "node-24.30.0", "node.exe"));
+    writeFileSync(join(v, "runtime.json"), JSON.stringify({ node: "../../bin/sh" }));
+    assert.equal(nodeFor(v, rt, "/own/node", "linux"), "/own/node", "a name that is not a version is ignored");
+    assert.equal(runtimeRoot("C:/Program Files/Fasolya", "C:/ProgramData/Fasolya", "win32"), join("C:/Program Files/Fasolya", "runtime"));
+    assert.equal(runtimeRoot("/usr/lib/fasolya", "/var/lib/fasolya", "linux"), join("/var/lib/fasolya", "runtime"));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("cleaning up: a runtime piece goes once no kept version names it; anything fetched in the last minutes stays", () => {
+  const root = mkdtempSync(join(tmpdir(), "fasolya-run-"));
+  try {
+    const versions = join(root, "versions"), rt = join(root, "runtime");
+    const make = (path: string, old = true) => { mkdirSync(path, { recursive: true }); if (old) utimesSync(path, anHourAgo(), anHourAgo()); };
+    for (const [v, node] of [["1.0.0", "24.20.0"], ["1.1.0", "24.23.0"], ["1.2.0", "24.30.0"]]) {
+      make(join(versions, v)); writeFileSync(join(versions, v, "runtime.json"), JSON.stringify({ node })); utimesSync(join(versions, v), anHourAgo(), anHourAgo());
+    }
+    make(join(versions, "1.3.0"), false);                                    // the updater's download, a minute ago
+    for (const n of ["node-24.20.0", "node-24.23.0", "node-24.30.0", "postgres-17.12-2"]) make(join(rt, n));
+    make(join(rt, "node-24.31.0"), false);                                   // fetched a minute ago for 1.3.0
+    make(join(rt, "postgres-17.11-1"));                                      // what the Windows service runs now
+    writeFileSync(join(root, "postgres-current.json"), JSON.stringify({ version: "17.11-1", dir: join(rt, "postgres-17.11-1") }));
+    launcherState(versions, rt).keepOnly("1.2.0", "1.1.0");
+    assert.ok(existsSync(join(rt, "postgres-17.11-1")), "the PostgreSQL running now stays, though no version names it");
+    assert.equal(existsSync(join(versions, "1.0.0")), false, "the oldest version goes");
+    assert.ok(existsSync(join(versions, "1.3.0")), "a fresh download stays");
+    assert.equal(existsSync(join(rt, "node-24.20.0")), false, "its Node.js goes with it");
+    assert.equal(existsSync(join(rt, "postgres-17.12-2")), false, "a PostgreSQL nobody names goes");
+    for (const n of ["node-24.23.0", "node-24.30.0", "node-24.31.0"]) assert.ok(existsSync(join(rt, n)), `${n} stays`);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

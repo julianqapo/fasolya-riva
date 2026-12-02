@@ -772,9 +772,13 @@ owner row, and her sign-up fails.
   address it was opened from, when it opens and every 30 minutes. A new one shows "New version ready" with Refresh; it
   never refreshes by itself. Why: a refresh in the middle of an order loses what the waiter typed.
 - **Upgrading PostgreSQL itself on the shop PC:**
-  - A small update (e.g. 17.2 → 17.3, security fixes) comes inside a normal release: PostgreSQL's files are replaced
-    and it restarts at 4 am, in seconds. (Not built yet: on Windows a release does not replace them, and on Linux apt does
-    it at its own time; pending-issues.md, The shop PC's own Node.js and PostgreSQL are not updated by a release.)
+  - A small update (e.g. 17.2 → 17.3, security fixes) comes with a normal release and PostgreSQL restarts at the
+    quiet hour, in seconds (built 2026-12-01, shop-pc/installer/README.md, Node.js and PostgreSQL updates). On Windows the
+    release carries PostgreSQL's program files and the version that names them moves the service to them when it starts at
+    4 am, going back to the old ones if they do not start. On Linux the system's PostgreSQL gets its fixes from apt, but
+    only when the shop PC asks, at 4:30 (apt's own automatic updates are kept away from it). Node.js the same way: each
+    release names the one it runs on and brings it. Why: a shop PC that never gets PostgreSQL's security fixes stays open
+    to a known hole; one that gets them at the hour apt picks restarts the database in the middle of dinner.
   - A big upgrade (e.g. 17 → 18) never comes inside a normal update. It is its own release, every few years: the shop
     PC first saves a full copy of the database on its own disk, then upgrades into a new data folder and leaves the old
     one untouched. If anything fails, it starts again on the old version and reports it, as a failed migration does

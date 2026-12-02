@@ -156,18 +156,3 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   (key "Supabase Integration", sender Fasolya `support@fasolya.com`, owner's choice). Checked: a code sent to a yahoo
   address was delivered.
 - **Still to do before launch:** the same Resend connection for the production project.
-
-## The shop PC's own Node.js and PostgreSQL are not updated by a release (found 2026-12-01)
-
-- **What goes wrong:** CLAUDE.md (Releases and updates, Upgrading PostgreSQL itself) says a small PostgreSQL update
-  comes inside a normal release. On Windows, Node.js and PostgreSQL sit in `Program Files\Fasolya`, outside the version
-  folder that an update replaces (shop-pc/installer/README.md), so a release never changes them; only running Setup again
-  does. On Linux, apt updates the system's PostgreSQL by itself, at the time apt chooses, not at 4 am; Node.js is the one
-  the `.deb` put there.
-- **Example:** PostgreSQL 17.13 fixes a security hole in March. Linux shops get it from apt (maybe at noon, a few
-  seconds offline); every Windows shop stays on 17.12 until someone runs the new Setup.exe on that PC.
-- **Proposed fix:** the update package for Windows carries Node.js and PostgreSQL's program files when their pinned
-  version changes; at 4 am the launcher stops the PostgreSQL service, swaps its program folder (the data folder stays),
-  starts it, and goes back to the old folder if it does not start. Node.js the same way, beside the launcher. On Linux,
-  hold the `postgresql` package from apt's automatic updates and let the 4 am install run `apt-get install` for the
-  pinned minor version. Or leave it: Setup run again by hand once a year is enough until the first security fix.

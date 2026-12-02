@@ -26,12 +26,39 @@ import { startHttps, lanAddress, type Https } from "./https.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
 import { createPhotoLinks, createPhotoStore } from "./photos.ts";
 import { startUpdates, type Updates } from "./updates.ts";
-import { thisPlatform, type Platform } from "./releases.ts";
-import { readFileSync } from "node:fs";
+import { runtimeOf, runtimeRoot, thisPlatform, type Platform } from "./releases.ts";
+import { postgresFailed, usePostgres } from "./postgres-windows.ts";
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import pg from "pg";
 
 const config = readConfig();
+const installed = !!(config.installDir && config.version);
+const runtimeDir = installed ? runtimeRoot(config.installDir, config.dataDir) : "";
+
+/** Waits until the database answers, at most `seconds`. Why: a database still starting (the computer just switched on,
+ *  PostgreSQL restarting for its fixes) is not a broken version, and the launcher goes back from a version that stops
+ *  within 2 minutes (run.mjs). */
+async function answers(url: string, seconds: number) {
+  for (let i = 0; ; i++) {
+    const c = new pg.Client({ connectionString: url });
+    try { await c.connect(); await c.end(); return; }
+    catch (e) { await c.end().catch(() => undefined); if (i >= seconds) throw e; await new Promise((r) => setTimeout(r, 1000)); }
+  }
+}
+
+// Windows: PostgreSQL's program files follow the version (postgres-windows.ts), before anything uses the database
+if (process.platform === "win32" && installed && config.adminDbUrl) {
+  await usePostgres({ want: runtimeOf(join(config.dataDir, "versions", config.version)).postgres, installDir: config.installDir,
+    dataDir: config.dataDir, runtimeDir, ready: () => answers(config.adminDbUrl, 90),
+    run: (cmd, args, verbatim) => {
+      const r = spawnSync(cmd, args, { encoding: "utf8", windowsVerbatimArguments: verbatim, stdio: ["ignore", "pipe", "pipe"], timeout: 120_000 });
+      if (r.status !== 0) throw new Error(`${cmd} ${args[0]}: ${(r.stderr || r.stdout || r.error?.message || "").trim()}`);
+      return r.stdout;
+    } });
+}
 if (config.adminDbUrl) {
+  await answers(config.adminDbUrl, 180).catch(() => undefined);
   try {
     const applied = await migrate(config.adminDbUrl, config.migrationsDir);
     if (applied.length) console.log(`migrations applied: ${applied.join(", ")}`);
@@ -158,11 +185,25 @@ let updates: Updates | null = null;
 const platform = (process.env.FASOLYA_PLATFORM?.trim() as Platform | undefined) || thisPlatform();
 if (config.installDir && config.version && config.releasesUrl && platform) {
   updates = startUpdates({ dataDir: config.dataDir, version: config.version, platform, releasesUrl: config.releasesUrl,
-    publicKey: readFileSync(join(config.installDir, "release-key.pub"), "utf8"),
+    publicKey: readFileSync(join(config.installDir, "release-key.pub"), "utf8"), runtimeDir,
+    postgresFixes: postgresFixes(),
     // a second's wait: Update now's answer reaches the owner's screen before stop() closes every connection (without it they
     // saw "No internet connection" while the update was in fact starting)
     zone: () => businessZone(config.adminDbUrl), restart: () => { setTimeout(() => void stop(SWAP), 1000); } });
   handlerDeps.updates = updates;
+}
+
+/** PostgreSQL's fixes. Linux: a request file the root helper watches (shop-pc/installer/deb: fasolya-postgres-fixes.path),
+ *  and the result it writes back. Windows: the release carries them (postgres-windows.ts); only a failed switch is told. */
+function postgresFixes() {
+  if (process.platform === "win32") {
+    return { last: () => { const f = postgresFailed(config.dataDir); return f ? { at: f.at, ok: false } : null; } };
+  }
+  if (process.platform !== "linux") return undefined;
+  return {
+    request: () => writeFileSync(join(config.dataDir, "postgres-fixes-request"), ""),
+    last: () => { try { return JSON.parse(readFileSync(join(config.dataDir, "postgres-fixes-result.json"), "utf8")) as { at: number; ok: boolean }; } catch { return null; } },
+  };
 }
 
 /** The business's time zone, for the 4 am install (null before the business was copied here). */

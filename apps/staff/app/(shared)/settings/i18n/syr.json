@@ -259,6 +259,7 @@
   "error.CLOUD_UNREACHABLE": "ܠܐ ܡܬܡܛܝܐ ܥܢܢܐ. ܡܚܫܒܢܐ ܕܚܢܘܬܐ ܒܥܐ ܚܘܕ̈ܬܐ ܬܘܒ ܡܐ ܕܗܦܟ ܐܢܛܪܢܝܬ.",
   "error.UPDATE_BAD_SIGNATURE": "ܪܫܝܡܬܐ ܕܚܘܕ̈ܬܐ ܠܐ ܚܬܝܡܐ ܡܢ ܦܣܘܠܝܐ، ܘܐܛܠܩܗ̇ ܡܚܫܒܢܐ. ܡܠܠ ܥܡ support@fasolya.com.",
   "error.UPDATE_BAD_PACKAGE": "ܚܘܕܬܐ ܕܐܬܚܬ ܚܒܝܠ ܗܘ، ܘܐܛܠܩܗ ܡܚܫܒܢܐ. ܡܚܬ ܠܗ ܬܘܒ ܓܘ ܫܥܬܐ.",
+  "error.UPDATE_POSTGRES_FAILED": "ܬܘܪܨܐ ܐܚܪܝܐ ܕܒܣܝܣ ܝܕ̈ܥܬܐ ܠܐ ܐܬܬܩܢ، ܘܡܚܫܒܢܐ ܕܚܢܘܬܐ ܦܫ ܥܠ ܩܕܡܝܐ. ܟܠ ܡܕܡ ܦܠܚ؛ ܬܘܒ ܡܢܣܐ ܡܢ ܢܦܫܗ.",
   "error.UPDATE_NOT_FOUND": "ܦܪܣܐ ܕܚܘܕܬܐ ܠܝܬܘܗܝ ܥܠ ܥܢܢܐ. ܡܠܠ ܥܡ support@fasolya.com.",
   "help.pc_update.summary": "ܡܩܝܡ ܡܦܩܬܐ ܚܕܬܐ ܕܡܚܫܒܢܐ ܕܚܢܘܬܐ ܗܫܐ ܒܕܘܟܬ ܫܥܐ 4.",
   "help.pc_update.step.1": "ܡܚܫܒܢܐ ܡܫܠܡ ܦܬܩ̈ܐ ܕܛܒܥ، ܘܒܬܪܟܢ ܫܪܐ ܡܦܩܬܐ ܚܕܬܐ.",

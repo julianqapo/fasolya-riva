@@ -8,11 +8,15 @@
 //     once when the owner taps Update now: the program finishes what it is printing, stops, and the launcher (run.mjs)
 //     starts the new version, which runs its new migrations first. A version that does not start is set aside for a day
 //     and the launcher goes back to the one before;
-//   - a version marked withdrawn in the signed list sends every PC on it back to the newest one before it, at once.
+//   - a version marked withdrawn in the signed list sends every PC on it back to the newest one before it, at once;
+//   - the runtime a version names in its runtime.json (Node.js; PostgreSQL's program files on Windows) is fetched with it
+//     when this PC does not have that one yet, checked the same way, and the version counts as ready only then;
+//   - on Linux, PostgreSQL is the system's own: every day at 4:30 the program asks the system's root helper to install
+//     PostgreSQL's waiting fixes (shop-pc/installer/deb: fasolya-postgres-fixes), so apt never restarts it at dinner time.
 // Why 4 am: a few seconds offline then harm nobody; the same seconds at 9 pm on a Friday stop the kitchen's tickets.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { chooseVersion, compareVersions, readSignedList, sha256, untarGz, type Platform, type Release } from "./releases.ts";
+import { chooseVersion, compareVersions, readSignedList, runtimeOf, sha256, untarGz, type Platform, type Release, type ReleaseFile } from "./releases.ts";
 
 export type UpdateStatus = {
   /** the version running now */
@@ -21,7 +25,8 @@ export type UpdateStatus = {
   available: { version: string; ready: boolean; back: boolean } | null;
   /** when it will be installed (the next 4 am here), null when nothing waits */
   installAt: string | null;
-  /** the last thing that went wrong, as a code (CLOUD_UNREACHABLE, UPDATE_BAD_SIGNATURE, UPDATE_BAD_PACKAGE, …) */
+  /** the last thing that went wrong, as a code (CLOUD_UNREACHABLE, UPDATE_BAD_SIGNATURE, UPDATE_BAD_PACKAGE,
+   *  UPDATE_POSTGRES_FAILED: Linux's 4 am PostgreSQL fixes failed, …) */
   problem: string | null;
 };
 
@@ -50,6 +55,10 @@ export function startUpdates(opts: {
   dataDir: string; version: string; platform: Platform;
   /** the 'releases' bucket's public address */
   releasesUrl: string;
+  /** where the runtime pieces live (releases.ts: runtimeRoot) */
+  runtimeDir: string;
+  /** Linux: asks the root helper for PostgreSQL's waiting fixes (called at 4 am each day), and its last answer */
+  postgresFixes?: { request?(): void; last(): { at: number; ok: boolean } | null };
   /** the release key's public half, from the install (never from a version folder) */
   publicKey: string;
   /** the business's time zone (null before pairing: the computer's own) */
@@ -64,6 +73,12 @@ export function startUpdates(opts: {
   const versions = join(opts.dataDir, "versions");
   const base = opts.releasesUrl.replace(/\/+$/, "");
   let target: Release | null = null, ready = false, problem: string | null = null, installAt: Date | null = null, busy = false, stopped = false;
+
+  /** Linux: the last 4 am PostgreSQL fixes failed (within two days, so one bad night does not stay forever). */
+  const postgresProblem = () => {
+    const last = opts.postgresFixes?.last();
+    return last && !last.ok && now().getTime() - last.at < 48 * HOUR ? "UPDATE_POSTGRES_FAILED" : null;
+  };
 
   const badFile = join(versions, "bad.json");
   const bad = (): Record<string, number> => { try { return JSON.parse(readFileSync(badFile, "utf8")) as Record<string, number>; } catch { return {}; } };
@@ -93,18 +108,17 @@ export function startUpdates(opts: {
       if (!choice) { installAt = null; problem = null; return; }
       const dir = join(versions, choice.version);
       if (!existsSync(join(dir, "shop-pc", "server", "src", "main.ts"))) {
-        const file = choice.files[opts.platform]!;
         say(`downloading ${choice.version}`);
-        const pkg = await get(file.name);
-        if (pkg.length !== file.size || sha256(pkg) !== file.sha256) throw Object.assign(new Error("the package is not the one the list names"), { code: "UPDATE_BAD_PACKAGE" });
-        // unpacked beside, then renamed: a crash halfway never leaves half a version under its name
-        const part = `${dir}.part`;
-        rmSync(part, { recursive: true, force: true });
-        mkdirSync(part, { recursive: true });
-        try { untarGz(pkg, part); }
-        catch (e) { rmSync(part, { recursive: true, force: true }); throw Object.assign(e as Error, { code: "UPDATE_BAD_PACKAGE" }); }
-        rmSync(dir, { recursive: true, force: true });
-        renameSync(part, dir);
+        await fetchInto(choice.files[opts.platform]!, dir);
+      }
+      // its runtime: each piece its runtime.json names, fetched once (later versions on the same one find it here)
+      for (const [kind, v] of Object.entries(runtimeOf(dir))) {
+        const piece = join(opts.runtimeDir, `${kind}-${v}`);
+        if (existsSync(piece)) continue;
+        const file = choice.runtime?.[opts.platform]?.[kind as "node" | "postgres"];
+        if (!file || file.version !== v) throw Object.assign(new Error(`the list has no ${kind} ${v} for ${choice.version}`), { code: "UPDATE_BAD_PACKAGE" });
+        say(`downloading ${kind} ${v}`);
+        await fetchInto(file, piece);
       }
       ready = true;
       problem = null;
@@ -116,6 +130,20 @@ export function startUpdates(opts: {
       problem = (e as { code?: string }).code ?? "UNKNOWN";
       say(`waiting: ${(e as Error).message}`);
     } finally { busy = false; }
+  }
+
+  /** One listed file, checked against the signed list, unpacked beside `dir` and then renamed to it: a crash halfway never
+   *  leaves half a version (or half a Node.js) under its name. */
+  async function fetchInto(file: ReleaseFile, dir: string) {
+    const gz = await get(file.name);
+    if (gz.length !== file.size || sha256(gz) !== file.sha256) throw Object.assign(new Error(`${file.name} is not the one the list names`), { code: "UPDATE_BAD_PACKAGE" });
+    const part = `${dir}.part`;
+    rmSync(part, { recursive: true, force: true });
+    mkdirSync(part, { recursive: true });
+    try { untarGz(gz, part); }
+    catch (e) { rmSync(part, { recursive: true, force: true }); throw Object.assign(e as Error, { code: "UPDATE_BAD_PACKAGE" }); }
+    rmSync(dir, { recursive: true, force: true });
+    renameSync(part, dir);
   }
 
   /** Hands the downloaded version to the launcher and stops this program (after its printing). */
@@ -130,19 +158,33 @@ export function startUpdates(opts: {
 
   const first = setTimeout(() => void check(), 60_000);
   const hourly = setInterval(() => void check(), opts.checkEveryMs ?? HOUR);
+  // Linux: PostgreSQL's waiting fixes, asked for at 4:30 in the business's time zone each day. Why 4:30 and not 4:00: a
+  // new version installs at 4:00 and must not find its database restarting while it runs its migrations
+  let fixesAt: Date | null = null;
+  const halfPastFour = async (from: Date) => new Date(nextFourAm(from, await opts.zone().catch(() => null)).getTime() + 30 * 60_000);
+  const fixes = async () => {
+    if (!opts.postgresFixes?.request || stopped) return;
+    if (!fixesAt) { fixesAt = await halfPastFour(new Date(now().getTime() - 30 * 60_000)); return; }
+    if (now() < fixesAt) return;
+    say("asking for PostgreSQL's waiting fixes");
+    try { opts.postgresFixes.request(); } catch (e) { say(`cannot ask for PostgreSQL's fixes: ${(e as Error).message}`); }
+    fixesAt = await halfPastFour(now());
+  };
   // every minute: is it time?
-  const clock = setInterval(() => { if (installAt && now() >= installAt) install(); }, 60_000);
+  const clock = setInterval(() => { if (installAt && now() >= installAt) install(); void fixes(); }, 60_000);
   for (const t of [first, hourly, clock]) t.unref();
 
   return {
     check,
-    status: (): UpdateStatus => ({ version: opts.version, problem, installAt: ready && installAt ? installAt.toISOString() : null,
+    status: (): UpdateStatus => ({ version: opts.version, problem: problem ?? postgresProblem(), installAt: ready && installAt ? installAt.toISOString() : null,
       available: target ? { version: target.version, ready, back: compareVersions(target.version, opts.version) < 0 } : null }),
     /** Update now (the owner): installs the ready version at once; refused when none is ready. */
     async updateNow(): Promise<boolean> {
       if (!ready) await check();
       return install();
     },
+    /** the minute clock's work, for the tests */
+    tick: () => { if (installAt && now() >= installAt) install(); return fixes(); },
     stop() { stopped = true; clearTimeout(first); clearInterval(hourly); clearInterval(clock); },
   };
 }

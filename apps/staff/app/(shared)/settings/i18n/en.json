@@ -259,6 +259,7 @@
   "error.CLOUD_UNREACHABLE": "The cloud can't be reached. The shop PC looks for updates again when the internet is back.",
   "error.UPDATE_BAD_SIGNATURE": "The update list is not signed by Fasolya, so the shop PC refused it. Contact support@fasolya.com.",
   "error.UPDATE_BAD_PACKAGE": "The downloaded update was damaged, so the shop PC refused it. It downloads it again within the hour.",
+  "error.UPDATE_POSTGRES_FAILED": "The database's last fix did not install, so the shop PC stayed on the one before. Everything works; it tries again by itself.",
   "error.UPDATE_NOT_FOUND": "The update's file is missing on the cloud. Contact support@fasolya.com.",
   "help.pc_update.summary": "Installs the shop PC's new version now instead of at 4 am.",
   "help.pc_update.step.1": "The PC finishes the tickets it is printing, then starts the new version.",

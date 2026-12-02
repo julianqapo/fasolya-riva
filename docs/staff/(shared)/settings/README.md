@@ -75,7 +75,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     `db.shopPc.pcVersion`, `updateNow`; the PC's `GET /setup/v1/updates` and `POST /setup/v1/update-now`, built 2026-12-01):
     this PC's version and what comes next: "Up to date", "Downloading version 1.3.0", "Version 1.3.0 is ready: it installs at
     3 Dec, 04:00", or "Going back to version 1.1.0" (a withdrawn version). A problem shows as a red line with its own words (the internet, a list
-    not signed by Fasolya, a package that is not the one listed, a version not found). With a version ready, **Update
+    not signed by Fasolya, a package that is not the one listed, a version not found, the database's last fix that did not
+    install: UPDATE_POSTGRES_FAILED, shop-pc/installer/README.md). With a version ready, **Update
     now** (the owner) opens its window: the new version starts now instead of at 4 am, and the tablets show "server
     offline" for a few seconds. Why: an owner who knows a fix is waiting should not have to wait for the night; why 4 am
     otherwise, CLAUDE.md section 2, When the shop PC installs. The window closes on "Updating: the shop PC is starting the
