@@ -23,21 +23,6 @@ export type ExpenseRow = Expense & { kind: string };
 /** One page: up to 50 expenses, how many there are, and what this month's expenses not cancelled come to (base currency). */
 export type ExpensePage = { rows: ExpenseRow[]; total: number; month: number };
 
-/** The page list_expenses answers, from every expense: for the pretend service and its tests. `monthFrom`: this month's start.
- *  shortcut: sorts by amount in each row's own currency (the database uses the base currency); fine for one-currency tests. */
-export function expensePage(all: ExpenseRow[], q: ExpenseQuery, monthFrom: Date): ExpensePage {
-  const key = (e: ExpenseRow): string | number | null =>
-    ({ date: e.createdAt.getTime(), kind: e.kind, recipient: e.recipient || null, method: e.method, amount: e.amount })[q.sort];
-  const sorted = [...all].sort((a, b) => {
-    const ka = key(a), kb = key(b);
-    if (ka === null || kb === null) return ka === kb ? a.id - b.id : ka === null ? 1 : -1;
-    const c = typeof ka === "number" ? ka - (kb as number) : String(ka).localeCompare(String(kb));
-    return c !== 0 ? (q.descending ? -c : c) : a.id - b.id;
-  });
-  return { rows: sorted.slice(q.offset, q.offset + 50), total: all.length,
-    month: all.filter((e) => !e.cancelled && e.createdAt >= monthFrom).reduce((n, e) => n + e.amount, 0) };
-}
-
 /** What the person records for an expense (MINIMUM INPUT RULE: never a rate or a staff member's own id). */
 export type ExpenseInput = { idType: number; amount: number; idCurrency: number; method: PaymentMethod; recipient: string; note: string | null };
 

@@ -1,0 +1,92 @@
+// shared/services/supabase/expenses.int.test.ts — the Expenses service on real rows (NO DUMMY DATA RULE): Riva's owner puts
+// cash in the drawer on the development shop PC database, pays an expense from it, pays one by transfer, hands out tips,
+// and cancels what they did, as the owner would at the end of the day; the drawer's real balance answers. Every check is
+// against the balance before the step, never a number assumed. Each run adds its own kind of expense and removes it.
+// Skipped without the development database.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.int.ts";
+import { supabaseExpenses } from "./expenses.ts";
+import { newRequestKey } from "../request-key.ts";
+import { errorCode } from "../errors.ts";
+import type { ExpensesDb, ExpenseInput } from "../expenses.ts";
+
+const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
+let dev: DevServer, owner: ExpensesDb, waiter: ExpensesDb, adam: ExpensesDb, base = 0, kind = 0;
+const kindName = `Gas ${Date.now()}`;
+const drawer = async () => (await owner.load()).drawer.find((d) => d.currency.id === base)!;
+
+before(async () => {
+  if (skip) return;
+  dev = await startDevServer();
+  owner = supabaseExpenses(await dev.owner(1), () => {});
+  waiter = supabaseExpenses(await dev.waiter("riva"), () => {});
+  adam = supabaseExpenses(await dev.owner(2), () => {});
+  base = (await owner.load()).base.id;
+  // a run that stopped halfway left its kind: the owner removes it
+  for (const t of (await owner.load()).types.filter((x) => /^gas \d+$/i.test(x.name))) await owner.updateType(t, t.name, true);
+});
+after(async () => { if (!skip) await dev.close(); });
+
+test("kinds of expense: a name 1–200 characters, never one another kind uses; removed, it leaves the list", { skip }, async () => {
+  assert.equal(await code(owner.addType(newRequestKey(), " ")), "INVALID_VALUE");
+  kind = await owner.addType(newRequestKey(), kindName);
+  assert.equal(await code(owner.addType(newRequestKey(), ` ${kindName} `)), "INVALID_VALUE", "a name another kind uses");
+  assert.ok((await owner.load()).types.some((t) => t.id === kind));
+  assert.equal((await adam.load()).types.some((t) => t.id === kind), false);
+});
+
+test("a cash expense comes out of the drawer, never below 0, once per key; by transfer the drawer does not move; a cancel puts it back", { skip }, async () => {
+  await owner.moveCash(newRequestKey(), 50000, base, false, "float for the test");
+  const start = (await drawer()).balance;
+  const e: ExpenseInput = { idType: kind, amount: 30000, idCurrency: base, method: "cash", recipient: "Gas seller", note: null };
+  const key = newRequestKey();
+  await owner.addExpense(key, e);
+  await owner.addExpense(key, e);   // a Try again
+  assert.equal((await drawer()).balance, start - 30000);
+  assert.equal(await code(owner.addExpense(newRequestKey(), { ...e, amount: start - 30000 + 1 })), "INSUFFICIENT_FUNDS");
+  assert.equal(await code(owner.addExpense(newRequestKey(), { ...e, recipient: " " })), "INVALID_VALUE");
+  await owner.addExpense(newRequestKey(), { ...e, amount: 20000, method: "transfer" });
+  assert.equal((await drawer()).balance, start - 30000, "a transfer leaves the drawer");
+  const mine = (await owner.page({ sort: "date", descending: true, offset: 0 })).rows.filter((r) => r.idType === kind);
+  assert.deepEqual(mine.map((r) => [r.amount, r.method]), [[20000, "transfer"], [30000, "cash"]]);
+  const cash = mine[1];
+  const month = (await owner.page({ sort: "date", descending: true, offset: 0 })).month;
+  await owner.cancelExpense(cash.id, "typed twice");
+  assert.equal(await code(owner.cancelExpense(cash.id, "")), "ALREADY_CANCELLED");
+  assert.equal((await drawer()).balance, start);
+  const after = await owner.page({ sort: "date", descending: true, offset: 0 });
+  assert.equal(after.rows.find((r) => r.id === cash.id)!.cancelled, true, "a cancelled expense stays, marked");
+  assert.equal(after.month, month - 30000, "and leaves this month's total");
+  await owner.cancelExpense(mine[0].id, "test day ends");
+});
+
+test("the drawer: money in and out, tips only handed out and never beyond them; a cancelled move is undone once", { skip }, async () => {
+  const { balance, tips } = await drawer();
+  assert.equal(await code(owner.moveCash(newRequestKey(), 0, base, false, null)), "INVALID_VALUE");
+  assert.equal(await code(owner.moveCash(newRequestKey(), 5000, base, true, null)), "INVALID_VALUE", "tips are only handed out");
+  assert.equal(await code(owner.moveCash(newRequestKey(), -(tips + 1), base, true, null)), "TIPS_EXCEEDED");
+  assert.equal(await code(owner.moveCash(newRequestKey(), -(balance + 1), base, false, null)), "INSUFFICIENT_FUNDS");
+  assert.equal(await code(waiter.moveCash(newRequestKey(), 1000, base, false, null)), "NO_PERMISSION");
+  await owner.moveCash(newRequestKey(), -10000, base, false, "to the bank");
+  assert.equal((await drawer()).balance, balance - 10000);
+  // the owner undoes the day's moves: the bank one and the float put in above; each cancel takes its amount back out
+  const now = (await drawer()).balance;
+  const undo = (await owner.load()).moves.filter((x) => !x.cancelled && ["to the bank", "float for the test"].includes(x.note ?? ""));
+  for (const m of undo) {
+    await owner.cancelCash(m.id, "test day ends");
+    assert.equal(await code(owner.cancelCash(m.id, "")), "ALREADY_CANCELLED");
+  }
+  assert.equal((await drawer()).balance, now - undo.reduce((n, m) => n + m.amount, 0));
+});
+
+test("the table: 50 a page, sorted and counted by the database; the kind is removed at the end", { skip }, async () => {
+  const first = await owner.page({ sort: "amount", descending: true, offset: 0 });
+  assert.ok(first.rows.length === Math.min(50, first.total));
+  assert.ok(first.rows.every((r, i, a) => i === 0 || a[i - 1].amount >= r.amount));
+  const next = await owner.page({ sort: "amount", descending: true, offset: 50 });
+  assert.equal(next.rows.length, Math.max(0, Math.min(50, first.total - 50)));
+  const t = (await owner.load()).types.find((x) => x.id === kind)!;
+  await owner.updateType(t, t.name, true);
+  assert.equal((await owner.load()).types.some((x) => x.id === kind), false);
+});
