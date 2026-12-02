@@ -802,3 +802,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0192_app_order_lists_checked](migrations/0192_app_order_lists_checked.sql) — cloud: approve_online_order_cloud refuses an unticked line that is not in the order; checkout_order checks each item's shape (REQUEST VALIDATION RULE)
 - [0193_lists_and_names_checked](migrations/0193_lists_and_names_checked.sql) — both: fn_name_valid for section and product names (four languages, 120 characters each); return_items checks each item's shape
 - [0194_base_currency_delete_reason](migrations/0194_base_currency_delete_reason.sql) — both: delete_currency answers BASE_CURRENCY_DELETE for the base, before "in use"
+- [0195_send_refusal_names_the_dish](migrations/0195_send_refusal_names_the_dish.sql) — both: send_order's refusal of a note over 500 characters names the dish (its product), not the bill

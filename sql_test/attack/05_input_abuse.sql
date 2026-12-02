@@ -186,5 +186,34 @@ SELECT atk.allowed(atk.staff(901, 5001), format($$SELECT public.send_order(gen_r
   :g10, repeat('x', 500)),
   'G10 allowed: a 500-character note');
 
+-- G10b (0195, SEND ORDER RULE): the refusal names the dish whose note is too long (its product), the first one in the
+-- order sent, never the bill, and saves nothing. Fails on the code before 0195, which named only the bill.
+CREATE FUNCTION pg_temp.refusal(p_claims jsonb, p_sql text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE v_detail text;
+BEGIN
+  PERFORM set_config('request.jwt.claims', p_claims::text, true);
+  BEGIN
+    SET LOCAL ROLE authenticated;
+    EXECUTE p_sql;
+    RESET ROLE;
+    RETURN NULL;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL;
+    RETURN v_detail::jsonb;
+  END;
+END $$;
+SELECT atk.refused(atk.staff(901, 5001), format($$SELECT public.send_order(gen_random_uuid(), %s, jsonb_build_array(
+    jsonb_build_object('id_product', 5000, 'quantity', 1, 'note', 'no ice'),
+    jsonb_build_object('id_product', 5001, 'quantity', 1, 'note', %L)))$$, :g10, repeat('x', 501)),
+  'INVALID_VALUE', 'G10b a send whose 2nd dish has a long note: refused, nothing saved');
+SELECT is(pg_temp.refusal(atk.staff(901, 5001), format($$SELECT public.send_order(gen_random_uuid(), %s, jsonb_build_array(
+    jsonb_build_object('id_product', 5000, 'quantity', 1, 'note', 'no ice'),
+    jsonb_build_object('id_product', 5001, 'quantity', 1, 'note', %L)))$$, :g10, repeat('x', 501))) - 'code',
+  '{"table": "product", "id": 5001}'::jsonb, 'G10b the refusal names the dish with the long note, not the bill');
+SELECT is(pg_temp.refusal(atk.staff(901, 5001), format($$SELECT public.send_order(gen_random_uuid(), %s, jsonb_build_array(
+    jsonb_build_object('id_product', 5001, 'quantity', 1, 'note', %L),
+    jsonb_build_object('id_product', 5000, 'quantity', 1, 'note', %L)))$$, :g10, repeat('x', 501), repeat('y', 600))) - 'code',
+  '{"table": "product", "id": 5001}'::jsonb, 'G10b two long notes: the first in the order sent is named');
+
 SELECT * FROM finish();
 ROLLBACK;

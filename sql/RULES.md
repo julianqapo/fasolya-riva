@@ -5222,7 +5222,9 @@ database: send_order(p_request_key, p_id_reservation, p_lines) puts every chosen
 transaction, each through the one sale logic (fn_place_order_line). It is the only function a login can call
 that sells (guard test C16, 03_privilege_escalation.sql).
   - All or nothing: one refused item (out of stock, removed from the menu, a bad quantity) refuses the whole
-    send and saves nothing. The waiter sees which item was refused, fixes it, and taps "Send" again.
+    send and saves nothing. The waiter sees which item was refused, fixes it, and taps "Send" again. Every refusal of
+    one item names it (its product, in the error's detail), a note over 500 characters too (0195); only an item with
+    no product at all (a badly formed request) names the bill.
     Why: the lines of one send appear together, so the printer never sees half an order (PRINT TICKET RULE).
     A partly saved order would print half a ticket and leave the waiter guessing which items went through.
   - Before "Send", the chosen items stay only on the tablet, saved in the browser for that bill, so a refresh

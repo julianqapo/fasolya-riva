@@ -15,7 +15,8 @@
 --            send are always locked in the same order (LOCK BEFORE READ RULE)
 -- CHECKS:    permission 'take_orders'; a list of 1 to 1,000 items (INVALID_VALUE, INPUT SIZE RULE, 0112), each an object with a whole-number id_product, a
 --            number quantity, a text note or none, a whole-number customer_number or none (INVALID_VALUE); each note
---            of at most 500 characters (INVALID_VALUE, INPUT SIZE RULE; the table holds it too, 0100); everything
+--            of at most 500 characters (INVALID_VALUE naming the first such dish, its product, as the other refusals do,
+--            0195; INPUT SIZE RULE; the table holds it too, 0100); everything
 --            fn_place_order_line checks, for every item. One refused item refuses the whole send: nothing is saved.
 -- CALLED BY: order screens: the "Send" button (the items chosen before it stay on the tablet until it is tapped)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -29,7 +30,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE l record; v_prev jsonb; it record; v_line bigint; v_ids bigint[];
+DECLARE l record; v_prev jsonb; it record; v_line bigint; v_ids bigint[]; v_bad record;
 BEGIN
   SELECT * INTO l FROM public.fn_staff_login('take_orders');
   v_prev := public.fn_request_key_begin(l.o_id_business, p_request_key, 'send_order',
@@ -54,9 +55,14 @@ BEGIN
                     OR COALESCE(x ->> 'customer_number', '0') !~ '^-?[0-9]{1,9}$') THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'send at least one item, each with a product and a quantity', 'reservation', p_id_reservation);
   END IF;
-  -- INPUT SIZE RULE (0099): a line's note goes on the kitchen ticket, so it has the same limit as an app order's note
-  IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_lines) x WHERE pg_catalog.char_length(x ->> 'note') > 500) THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'a note has at most 500 characters', 'reservation', p_id_reservation);
+  -- INPUT SIZE RULE (0099): a line's note goes on the kitchen ticket, so it has the same limit as an app order's note.
+  -- The refusal names the first such dish (its product), as the other refusals do, so the tablet can point to it (0195).
+  SELECT e.n, (e.x ->> 'id_product')::bigint AS id_product INTO v_bad
+    FROM pg_catalog.jsonb_array_elements(p_lines) WITH ORDINALITY AS e(x, n)
+   WHERE pg_catalog.char_length(e.x ->> 'note') > 500 ORDER BY e.n LIMIT 1;
+  IF FOUND THEN
+    PERFORM public.fn_raise('INVALID_VALUE', pg_catalog.format('a note has at most 500 characters (item %s, product %s)', v_bad.n, v_bad.id_product),
+      'product', v_bad.id_product);
   END IF;
   v_ids := pg_catalog.array_fill(NULL::bigint, ARRAY[pg_catalog.jsonb_array_length(p_lines)]);
   -- product-id order: the products of one send are locked in the same order every time (LOCK BEFORE READ RULE)
