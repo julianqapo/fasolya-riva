@@ -152,11 +152,18 @@
   "help.copy-invite.summary": "ܢܣܟ ܐܣܘܪܐ ܕܦܬܘܪܟ ܠܡܫܕܪܘ.",
   "help.copy-invite.step.1": "ܣܝܡ ܠܗ ܒܐܓܪܬܐ ܠܚܒܪܟ.",
   "gifts_at": "ܡܘܗܒ̈ܬܐ ܒ{name}",
-  "error.CHAT_OFF": "ܡܡܠܠܐ ܕܝܠܟ ܡܛܦܝܐ. ܦܬܘܚ ܠܗ ܒܚܘܫܒܢܐ، ܒܡܡܠܠ̈ܐ.",
+  "error.CHAT_OFF": "ܡܡܠܠܐ ܕܝܠܟ ܡܛܦܝܐ. ܦܬܘܚ «ܦܬܝܚܐ ܠܡܡܠܠܐ» ܒܪܝܫܐ ܕܗܢܐ ܦܢܝܬܐ.",
   "orders_at": "ܬܠܒ̈ܬܟ ܒ{name}",
   "waiting_approval": "ܡܣܟܐ ܠܩܘܒܠܐ",
   "not_accepted": "ܠܐ ܐܬܩܒܠ",
   "not_answered": "ܠܐ ܐܬܦܢܝ ܒܙܒܢܗ",
   "refused_line": "ܫܐܠ ܠܡܫܡܫܢ̈ܐ، ܐܘ ܬܠܘܒ ܬܘܒ.",
-  "total_head_nt": "ܟܠܗ ܥܕܡܐ ܠܗܫܐ"
+  "total_head_nt": "ܟܠܗ ܥܕܡܐ ܠܗܫܐ",
+  "chat_on": "ܦܬܝܚܐ ܠܡܡܠܠܐ",
+  "chat_on.hint_on": "ܐܝܠܝܢ ܕܗܪܟܐ ܚܙܝܢ ܠܟ ܘܡܨܝܢ ܠܡܫܐܠ ܡܡܠܠܐ.",
+  "chat_on.hint_off": "ܡܛܦܝܐ: ܠܐ ܐܢܫ ܚܙܐ ܠܟ ܐܘ ܫܐܠ ܠܟ.",
+  "chat_turned_on": "ܡܡܠܠܐ ܦܬܝܚܐ",
+  "chat_turned_off": "ܡܡܠܠܐ ܡܛܦܝܐ",
+  "help.chat-switch.summary": "ܦܬܚ ܐܘ ܡܛܦܐ ܡܡܠܠܐ ܠܟ، ܒܟܠ ܒܝܬ ܡܐܟܘܠܬܐ.",
+  "help.chat-switch.step.1": "ܡܛܦܝܐ: ܠܐ ܡܬܚܙܐ ܐܢܬ ܒܐܝܠܝܢ ܕܗܪܟܐ، ܘܫܘ̈ܐܠܐ ܕܡܣܟܝܢ ܠܟ ܐܣܬܠܝܘ."
 }

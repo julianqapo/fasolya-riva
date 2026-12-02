@@ -2544,7 +2544,7 @@ CUSTOMER CHAT RULE (closed decision, restaurant business type only):
   the app never shows chats to anyone else.)
 
   0. CHAT ON OR OFF (owner, 2026-11-28; 0153) — customer.enable_chat, on for every account, changed only by the customer
-     with set_enable_chat (Account → Chats). Off: they are left out of every people list (point 1), nobody can ask them
+     with set_enable_chat (Account → Chats, or the table page's Chat tab). Off: they are left out of every people list (point 1), nobody can ask them
      (request_chat answers CHAT_UNAVAILABLE, the same words as a block, so the asker cannot tell which), they cannot ask
      anyone (CHAT_OFF), and every request still waiting for their answer is declined at once, as if they had tapped
      Decline (so that person cannot ask again this visit, point 2). Chats already accepted stay: they can still talk or

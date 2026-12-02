@@ -27,6 +27,7 @@ export const tableHelp: PageHelp = {
     b("wish-ok", "wish_for_it"),
     b("cancel-wish", "cancel_wish"),
     b("gift-it", "gift_it", true),
+    b("chat-switch", "chat_on"),
     b("ask-chat", "ask_chat"),
     b("answer-chat", "help.answer-chat.title"),
     b("open-chat", "open"),

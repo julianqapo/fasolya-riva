@@ -13,7 +13,7 @@
 --            so a request and the switch at the same second never pass each other: either the request is saved first
 --            and declined here, or it reads "off" and is refused
 -- CHECKS:    a customer login with an account (fn_customer_login); on or off, never empty (INVALID_VALUE)
--- CALLED BY: the customer app, Account → Chats (through the cloud API)
+-- CALLED BY: the customer app, Account → Chats and the table page's Chat tab (through the cloud API)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = ''; the customer is auth.uid(), never
 --            an input (CUSTOMER FROM LOGIN RULE).
 -- ERRORS:    NO_PERMISSION, CUSTOMER_INACTIVE, INVALID_VALUE

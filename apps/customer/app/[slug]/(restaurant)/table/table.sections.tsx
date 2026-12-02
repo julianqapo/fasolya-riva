@@ -1,13 +1,14 @@
 // apps/customer/app/[slug]/(restaurant)/table/table.sections.tsx — the table page's parts, exactly as the Fresh layout
 // draws them (parked/apple-design/customer.html): the four tabs (Menu, Bill, Gifts, Chat with how many ask to chat), the
 // orders waiting for the place, the bill with Ask for the bill and Leave table as rows, the gift card and the wishes
-// here, the people here with each one's state and answer buttons, the chat, and the windows (leave, make a wish, gift a
+// here, "Open to chat" (the same row as Account's), the people here with each one's state and answer buttons, the chat, and the windows (leave, make a wish, gift a
 // wish). Props in, callbacks out; no data access.
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useEffect, useRef } from "react";
 import { Armchair, Ban, Check, ChevronRight, Clock, Gift, LogOut, QrCode as QrIcon, Receipt, UserPlus, X } from "lucide-react";
 import { Button } from "../../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Choice } from "@fasolya/ui/components/Choice";
+import { Switch } from "@fasolya/ui/components/Switch";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Modal } from "@fasolya/ui/components/Modal";
@@ -207,6 +208,13 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
   const DOT = { none: styles.dotG, chat: styles.dotG, sent: styles.dotO, in: styles.dotO, declined: styles.dotX };
   return (
     <>
+      {/* the same row as Account → Chats (one look for one thing), so a seated customer can go hidden without leaving */}
+      {s.chatOn !== null && <div className={ui.inset}>
+        <div className={ui.row}>
+          <div className={ui.grow}>{t("chat_on")}<div className={ui.sub}>{t(s.chatOn ? "chat_on.hint_on" : "chat_on.hint_off")}</div></div>
+          <Switch data-help="chat-switch" on={s.chatOn} label={t("chat_on")} hideLabel disabled={s.busy} touch onChange={(on) => void s.setChat(on)} />
+        </div>
+      </div>}
       <h2 className={ui.area}>{t("people_here")}</h2>
       <div className={`${ui.inset} ${ui.list} ${styles.cards}`}>
         {s.people.length ? s.people.map((p) => {

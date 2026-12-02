@@ -107,6 +107,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 phone's tab bar) still there. Not checked: signed in (the user card and the business's name), the crash of the whole app
 (`global-error.tsx`), which no page can cause on purpose; dark theme.
 
+2026-12-02 (customer app, "Open to chat" on the table's Chat tab): signed in, seated at Meeting Point on the development
+database, the Chat tab at all 13 sizes of section 3, Arabic and English, `scripts/ui-sweep.js`: nothing from the new row.
+Turned off, it stayed off after a reload (saved on the account), then on again. Two findings the sweep gives on every page,
+not from this change: on a phone the body's bottom padding sits 8px under the floating tab bar (no content under it: the
+last row ends 4px above the bar), and on a tablet or computer the frame's content is 6-8px taller than the screen (Orders and
+the Bill tab the same). Not checked: dark theme; the "Your chat is off" message on the tab (needs a second customer to ask).
+
 2026-12-02 (customer app, the error page and "New version ready"): a production build (`next start`), signed out, with a
 page made to crash for the check (removed after) and a newer `/version.json` served; `scripts/ui-sweep.js` on the crashed
 page and on Orders with the notice, at all 13 sizes of section 3, English and Arabic: nothing found, and each state was on

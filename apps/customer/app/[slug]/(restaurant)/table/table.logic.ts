@@ -4,8 +4,9 @@
 //   Bill (and the top of Menu): the orders waiting for the place or refused by it, the bill (get_my_bill), Ask for the bill (ask_for_bill), Leave table.
 //   Gifts: this month's gift (one received per restaurant a month: GIFT WISH RULE), the customer's own wish (make,
 //   cancel), the wishes of others here (gift one: it goes on this table's bill).
-//   Chat: the people here (list_people_here) and each one's state (list_my_chats), asking to chat, answering, the chat
-//   itself (messages live), Block.
+//   Chat: "Open to chat" (set_enable_chat, the same switch as Account's: off = nobody here sees or asks them), the people
+//   here (list_people_here) and each one's state (list_my_chats), asking to chat, answering, the chat itself (messages
+//   live), Block.
 // Changes at this place arrive live (chats) and every 20 seconds (bill, wishes). Data only through useCustomerServices().
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -15,6 +16,7 @@ import { DbError, errorCode } from "@fasolya/services/errors";
 import type { Chat, Message, MyBill, MyOrders, Person, Seat, Wish } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useOrder } from "../../../order.logic.ts";
+import { useSession } from "../../../session.tsx";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_SEATED", "BILL_CLOSED", "NICKNAME_REQUIRED", "PRODUCT_UNAVAILABLE", "WISH_EXISTS", "WISH_MONTH_USED",
   "PRICE_MISSING", "WISH_TAKEN", "WISH_ALREADY_GIFTED", "ORDER_NOT_PENDING", "CHAT_EXISTS", "CHAT_UNAVAILABLE", "CHAT_OFF", "NOT_FOUND", "INVALID_VALUE",
@@ -25,7 +27,9 @@ export type Tab = (typeof TABS)[number];
 export type Win = null | "leave" | "wish" | "invite" | { gift: Wish };
 
 export function useTable(slug: string, t: (k: string, v?: Record<string, string | number>) => string) {
-  const { place: placeSvc, table, orders } = useCustomerServices();
+  const { place: placeSvc, table, orders, account } = useCustomerServices();
+  const { session, setProfile } = useSession();
+  const me = session?.profile ?? null;
   const o = useOrder(slug, { atTable: true });
   const router = useRouter();
   const params = useSearchParams();
@@ -122,6 +126,11 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     makeWish: () => id !== null && wishPick !== null && run(async () => { await table.makeWish(id, wishPick); setWin(null); }, "wished", true),
     cancelWish: () => id !== null && myWish && run(() => orders.cancel(id, myWish.group), "wish_cancelled"),
     gift: (w: Wish) => id !== null && run(async () => { await table.gift(id, w.id); setWin(null); }, "gift_sent", true),
+    // the customer's own chat switch; null until their account is read (no switch is drawn then). Off also declines the
+    // requests waiting for them, so the reload after it (run) shows those rows as declined at once.
+    chatOn: me ? me.enableChat : null,
+    setChat: (on: boolean) => me && run(async () => { await account.setChat(on); setProfile({ ...me, enableChat: on }); },
+      on ? "chat_turned_on" : "chat_turned_off"),
     ask: (p: Person) => id !== null && run(() => table.askToChat(id, p.idJoin), "request_sent"),
     answer: (c: Chat, yes: boolean) => id !== null && run(async () => { await table.answerChat(id, c.id, yes); if (yes) setChatId(c.id); }, yes ? undefined : "declined"),
     block: (c: Chat) => id !== null && run(async () => { await table.block(id, null, c.id); setChatId(null); }, "blocked"),

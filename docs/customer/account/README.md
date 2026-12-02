@@ -27,7 +27,7 @@ heights and looked unplanned; a third card under one column left a hole beside i
 - **For orders:** phones, delivery addresses (city search; the form to add one is shared with the order's Phone and
   Address windows, `app/contact-parts.tsx` and `app/contact.logic.ts`, so both look and work the same; a delivery uses the
   ones the customer chooses for each order, never the first saved), debts to confirm or deny (DEBT CONFIRMATION RULE), Chats
-  (Open to chat on or off, `set_enable_chat`, CUSTOMER CHAT RULE point 0: off, nobody at a restaurant sees you or can
+  (Open to chat on or off, `set_enable_chat`, the same switch as the table page's Chat tab, CUSTOMER CHAT RULE point 0: off, nobody at a restaurant sees you or can
   ask you, and requests waiting for you are declined; then the people you blocked, with unblock). Why the switch: a
   customer who wants a quiet evening keeps their nickname for gift wishes and is still left alone. Rows as designed: icons as tall as the words, small grey values and arrows,
   Theme with the sun icon, Delete my account in red, Log out with no icon. The card at the top opens Your photo as

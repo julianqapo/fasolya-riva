@@ -15,7 +15,7 @@ opens one directly (the bell's cards use it), `&chat=<id>` opens a chat.
 | Menu | your orders at this place (below), sections on the side (a row of pills on an upright tablet), the dishes, the order card beside them | your orders at this place, section chips, dishes, the floating bar opens the order |
 | Bill | your orders at this place and the bill; beside them Ask for the bill and Leave table | the same, one column |
 | Gifts | the wishes here; beside them your gift card (used this month, gifted and waiting for staff, your wish, or Make a wish; a placeholder until your orders are loaded, so it never says "unused" by mistake) | your gift card, then the wishes |
-| Chat | the people here with each one's state; beside them the open chat | the people; a chat opens full screen with Back |
+| Chat | Open to chat, the people here with each one's state; beside them the open chat | Open to chat, the people; a chat opens full screen with Back |
 
 **Your orders at this place** (top of Menu and Bill, owner 2026-11-29): each order sent to the table and not yet on the
 bill, with its time and state: "waiting for approval" (with Cancel this order), or "not accepted" (the staff's reason, if
@@ -36,11 +36,12 @@ the customer did not see it.
 | Make a wish / Wish for it | One dish (`create_gift_wish`); one gift a month at each restaurant (GIFT WISH RULE). |
 | Cancel my wish | Takes the wish back before anyone gifts it. Once gifted, the card says "Cola can is gifted to you · Table 4 gave it; it comes once staff approve" and Cancel is gone (`list_my_orders`' `gifted`, `gifter_table`, 0152). Why: Cancel was still offered and then refused (WISH_ALREADY_GIFTED), and the wisher was never told who gave it. |
 | Gift it | Window first (the price goes on your own bill), then `gift_wish`. A bill with no table (from a booking) gets the window's lines without a table number. Why: they said "your bill, table .". |
-| Ask to chat / ✓ / × | `request_chat`, `answer_chat`; every chat starts with a request (CUSTOMER CHAT RULE). Asking needs your own nickname: without one it says "Set a nickname in Account first" (`NICKNAME_REQUIRED`, 0151). Why: the other person sees only people with a nickname, so the request would wait unseen. A customer who turned chat off (Account → Chats) is not in the list and gets "Your chat is off" if they ask (`CHAT_OFF`, 0153); asking someone whose chat is off gets the same words as a block (`CHAT_UNAVAILABLE`). |
+| Open to chat | The customer's own chat switch (`set_enable_chat`, CUSTOMER CHAT RULE point 0), the same row as Account → Chats (owner, 2026-12-02). Off: nobody here sees them or can ask them, and requests waiting for them are declined at once; chats already open stay. Shown once their account is read. Why here too: a seated customer who wants a quiet evening went to Account, away from the table, to find it. |
+| Ask to chat / ✓ / × | `request_chat`, `answer_chat`; every chat starts with a request (CUSTOMER CHAT RULE). Asking needs your own nickname: without one it says "Set a nickname in Account first" (`NICKNAME_REQUIRED`, 0151). Why: the other person sees only people with a nickname, so the request would wait unseen. A customer who turned chat off (Open to chat, here or in Account → Chats) is not in the list and gets "Your chat is off" if they ask (`CHAT_OFF`, 0153); asking someone whose chat is off gets the same words as a block (`CHAT_UNAVAILABLE`). |
 | Open / Send / Block | The chat, a message (`send_chat_message`), blocking (`block_customer`). |
 
 Reads every 20 seconds (bill, wishes, people, chats) and live through Realtime while seated (chat changes, messages).
-Every refusal has its own message (`tableErrorKey`). Logic: `useTable()` (`table.logic.ts`) → `place`, `table`, `orders`
+Every refusal has its own message (`tableErrorKey`). Logic: `useTable()` (`table.logic.ts`) → `place`, `table`, `orders`, `account` (the switch; the profile from `useSession()`)
 (`shared/services/customer.ts`).
 
 **Large screens and tablets (owner, 2026-11-29):** the wishes, the people here and your orders waiting are cards side

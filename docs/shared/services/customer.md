@@ -13,7 +13,7 @@ implementation in `apps/customer/services.container.ts`; logic hooks get it with
 | `place` | `get_business`, `get_menu`, `get_my_seat`, `checkout` | A place's page and the table it sits at; checkout keeps the price shown (SHOWN PRICE RULE) and sends each dish's note for the kitchen. |
 | `readPlace` (not a service: a function) | `get_business` as a visitor | Read on the customer app's server for a shared link's preview (`[slug]/layout.tsx`); no session kept, gives up after 3 seconds. Why a function: it runs on the server, where no customer is signed in. |
 | `orders` | `list_my_orders`, `list_my_visits`, `cancel_pending_order` | Orders on their way, History's past bills. |
-| `account` | `add_contact`, `remove_contact`, `add_location`, `remove_location`, `list_my_debts`, `answer_debt`, `list_my_blocks`, `unblock_customer`, `set_enable_chat` (`setChat`), `delete_customer_account` | Account's rows and the bell's debts. |
+| `account` | `add_contact`, `remove_contact`, `add_location`, `remove_location`, `list_my_debts`, `answer_debt`, `list_my_blocks`, `unblock_customer`, `set_enable_chat` (`setChat`), `delete_customer_account` | Account's rows and the bell's debts; `setChat` also from the table page's Chat tab. |
 | `table` | `join_reservation`, `get_my_bill`, `ask_for_bill`, `leave_table`, `list_gift_wishes`, `create_gift_wish`, `gift_wish`, `list_people_here`, `list_my_chats`, `request_chat`, `answer_chat`, `send_chat_message`, `block_customer`, Realtime | The table page and the bell's chat cards; `watch()` follows chat changes live while seated. |
 
 **Reads** go straight to the database as the customer's own login. **Writes** go through the customer cloud API
