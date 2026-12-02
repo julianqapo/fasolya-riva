@@ -109,6 +109,14 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 phone's tab bar) still there. Not checked: signed in (the user card and the business's name), the crash of the whole app
 (`global-error.tsx`), which no page can cause on purpose; dark theme.
 
+2026-12-02 (customer app, every page): signed in, seated at Meeting Point on the development database, the browser shown,
+`scripts/ui-sweep.js` (with its "still moving" check) on Places, a place's page, the table's Menu, Bill, Gifts and Chat,
+Orders, History and Account, at all 13 sizes of section 3, Arabic and English, each page measured once it had settled.
+Clean everywhere but two reports, both checked by hand and not faults: Places' "All places" list starts 10px higher than
+it shows (its room for a card's hover shadow; the title's words end 10px above the first card), and Account's Language,
+Notifications and Install app are rows of one list that sit together (the script counts the Notifications row's switch as
+a button of its own). Not checked: signed out (the login and the signed-out tabs), the join link, every window, dark theme.
+
 2026-12-02 (customer app, "Open to chat" on the table's Chat tab): signed in, seated at Meeting Point on the development
 database, the Chat tab at all 13 sizes of section 3, Arabic and English, `scripts/ui-sweep.js`: nothing from the new row.
 Turned off, it stayed off after a reload (saved on the account), then on again. The sweep also reported, on every page,
