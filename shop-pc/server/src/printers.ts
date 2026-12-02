@@ -7,7 +7,8 @@
 // shortcut: USB on Linux only; Windows and macOS USB printers need the system's printer queue (later, owner 2026-12-01).
 import { connect } from "node:net";
 import { networkInterfaces } from "node:os";
-import { existsSync, writeFile } from "node:fs";
+import { constants, existsSync } from "node:fs";
+import { open } from "node:fs/promises";
 
 export type FoundPrinter = { name: string; connection: "network" | "usb" };
 const PORT = 9100;
@@ -63,14 +64,33 @@ export async function findPrinters(extra: string[] = []): Promise<FoundPrinter[]
   return [...new Map(found.map((f) => [f.name, f])).values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+const SEND_MS = 10_000;
+
+/** Writes the bytes to a USB printer's device file within `ms`. Why not a plain write: a USB printer out of paper, off or
+ *  with its cover open makes a plain write wait forever, holding one of Node's few file workers. Opened without blocking,
+ *  the write takes what the printer accepts now; the rest is tried again every 50 ms until the time is up.
+ *  Example: the cashier's printer runs out of paper at 9 pm; its ticket fails after 10 seconds and prints on a later round. */
+export async function writeDevice(path: string, bytes: Buffer, ms = SEND_MS): Promise<void> {
+  const end = Date.now() + ms;
+  const f = await open(path, constants.O_WRONLY | constants.O_NONBLOCK);
+  try {
+    for (let at = 0; at < bytes.length;) {
+      try { at += (await f.write(bytes, at, bytes.length - at)).bytesWritten; continue; }
+      catch (e) { if ((e as { code?: string }).code !== "EAGAIN") throw e; }
+      if (Date.now() >= end) throw new Error("the printer did not take the ticket (paper out, off or its cover open)");
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  } finally { await f.close().catch(() => undefined); }
+}
+
 /** Sends the bytes; resolves once the printer took them all (the connection closed without an error), within 10 seconds. */
 export function send(name: string, bytes: Buffer): Promise<void> {
   const p = parseName(name);
   if (!p) return Promise.reject(new Error(`not a printer name: ${name}`));
-  if (p.kind === "usb") return new Promise((resolve, reject) => writeFile(p.path, bytes, (e) => (e ? reject(e) : resolve())));
+  if (p.kind === "usb") return writeDevice(p.path, bytes);
   return new Promise((resolve, reject) => {
     const s = connect({ host: p.host, port: p.port });
-    s.setTimeout(10_000, () => { s.destroy(); reject(new Error(`printer ${name} did not answer`)); });
+    s.setTimeout(SEND_MS, () => { s.destroy(); reject(new Error(`printer ${name} did not answer`)); });
     s.once("error", reject);
     s.once("connect", () => s.end(bytes));
     s.once("close", (failed) => (failed ? reject(new Error(`printer ${name} stopped`)) : resolve()));

@@ -7,6 +7,17 @@ export type Claims = { sub: string; role: string; id_business: number; id_staff:
 
 const HOURS = 12;
 
+/** The emergency door (emergency.ts): while open, a plain http address on the shop's Wi-Fi. */
+export type Door = { open: () => boolean };
+/** Whether a login may be used at this address. A login of the emergency door (door "emergency") works only at the door
+ *  and only while it is open; the door takes no other login. One rule for the web handler (server.ts) and the live
+ *  updates (live.ts). Why one: the live updates once took any login on either address, so a login stolen on the plain
+ *  page during an outage kept hearing the shop's changes for 12 hours after the door shut. */
+export function fitsDoor(claims: Claims, door?: Door): boolean {
+  const emergency = (claims as Claims & { door?: unknown }).door === "emergency";
+  return door ? emergency && door.open() : !emergency;
+}
+
 /** Signs the claims HS256 with this PC's local key; only this PC checks them (verifyJwt below). */
 export async function signJwt(claims: object, key: string): Promise<string> {
   const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");

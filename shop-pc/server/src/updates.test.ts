@@ -41,12 +41,14 @@ function site(dir: string, opts: { withdrawn?: string; signWith?: typeof keys.pr
   const files: Record<string, Buffer> = { "releases.json": bytes, "releases.json.sig": sign(null, bytes, opts.signWith ?? keys.privateKey),
     [file.name]: opts.tamper ? flip(pkg) : pkg, [nodeFile.name]: opts.node === "tampered" ? flip(nodePkg) : nodePkg };
   const asked: string[] = [];
-  const fakeFetch = (async (url: string) => {
+  const state = { asked, offline: false, fakeFetch: null as unknown as typeof fetch };
+  state.fakeFetch = (async (url: string) => {
+    if (state.offline) throw new TypeError("fetch failed");   // no internet
     const name = String(url).split("/").pop()!;
     asked.push(name);
     return files[name] ? new Response(new Uint8Array(files[name])) : new Response("no", { status: 404 });
   }) as unknown as typeof fetch;
-  return { fakeFetch, asked };
+  return state;
 }
 
 function setup(o: Parameters<typeof site>[1] = {}, version = "1.0.0", clock = new Date("2026-12-10T12:00:00Z")) {
@@ -104,6 +106,37 @@ test("refused: a list signed with another key, a package that is not the listed 
       assert.equal(t.restarted(), 0);
     } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
   }
+});
+
+test("a ready update keeps its 4 am: a check running over 4:00, or failing then, never moves it to the next day", async () => {
+  for (const offline of [false, true]) {
+    const t = setup();
+    try {
+      await t.u.check();
+      assert.equal(t.u.status().installAt, "2026-12-11T01:00:00.000Z");
+      t.now.t = new Date("2026-12-11T01:00:30Z");   // 4:00:30 in Baghdad: the hour's check runs before the minute's clock
+      if (offline) t.site.offline = true;
+      await t.u.check();
+      assert.equal(t.u.status().installAt, "2026-12-11T01:00:00.000Z", offline ? "no internet: still tonight" : "still tonight");
+      assert.equal(t.u.status().available?.ready, true, "and still ready");
+      await t.u.tick();
+      assert.equal(t.restarted(), 1, "installed at 4 am");
+    } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
+  }
+});
+
+test("a PC that slept through 4 am waits for the next one, never installing in the middle of the day", async () => {
+  const t = setup();
+  try {
+    await t.u.check();
+    t.now.t = new Date("2026-12-11T06:00:00Z");   // 9 am in Baghdad: the PC woke from sleep
+    await t.u.tick();
+    assert.equal(t.restarted(), 0, "not at 9 am");
+    assert.equal(t.u.status().installAt, "2026-12-12T01:00:00.000Z", "the next 4 am");
+    t.now.t = new Date("2026-12-12T01:00:00Z");
+    await t.u.tick();
+    assert.equal(t.restarted(), 1);
+  } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
 });
 
 test("a withdrawn version goes back at once; a version that would not start is skipped for a day", async () => {

@@ -55,7 +55,7 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
    the listed one (UPDATE_BAD_PACKAGE). It never takes a version older than its own, unless its own is withdrawn
    (`shop-pc/server/src/releases.ts: chooseVersion`).
 3. It downloads and unpacks the package beside the running version (`versions/<v>`), then waits for 4 am in the
-   business's time zone, or the owner's **Update now** (Settings → Business, on the shop PC's own address). The card
+   business's time zone (a PC asleep or off then waits for the next 4 am, never installing at 9 am), or the owner's **Update now** (Settings → Business, on the shop PC's own address). The card
    shows this PC's version, the next one and when it installs.
 4. To install, it writes `versions/next` and stops with exit code 75. The launcher starts the new version; the new
    version runs its migrations at start. If it stops within 2 minutes (a failed migration, a crash), the launcher goes
@@ -140,8 +140,8 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it at
 `run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, each version's Node.js,
 cleaning up runtime pieces),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; needs `FASOLYA_TEST_ADMIN_URL`),
-`shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, 4 am, Update now, withdrawn, a bad
-version skipped, the Node.js a version names, PostgreSQL's fixes at 4:30), `postgres-windows.test.ts` (switched, put back,
+`shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, 4 am, a 4 am kept through a
+slow or failed check, a missed 4 am waiting for the next, Update now, withdrawn, a bad version skipped, the Node.js a version names, PostgreSQL's fixes at 4:30), `postgres-windows.test.ts` (switched, put back,
 skipped for 20 hours, never a big version), `scripts/release/publish.test.ts`, `inputs-kept.test.ts`.
 Tried by hand on a Mac (2026-12-02): an installed layout with the launcher running 0.9.0, a signed list with 0.9.1 served
 locally; the updater downloaded and unpacked 0.9.1, the Settings card showed it with its 4 am time, Update now started

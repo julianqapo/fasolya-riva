@@ -75,7 +75,10 @@ granted to staff logins.
    Arabic name, notes, customer numbers, gifts; 80 mm, or 58 mm with FASOLYA_PRINT_WIDTH=384), as tall as its dishes need
    (drawn a band at a time, so a table's 80 dishes all print), and sends it as ESC/POS raster blocks of at most 256 rows,
    which every receipt printer takes (printers.ts: a network printer's address, port 9100 unless named, or a Linux USB device), then marks the
-   lines. The Printers page asks this PC which printers it reaches (/printers/v1/found, a staff login only): its own
+   lines. Each printer has 10 seconds to take a ticket (a USB device is written without blocking: a printer out of paper
+   once held a write forever), and each works through its own tickets at the same time as the others; one that fails is
+   not tried again until the next round. Why: one after another, the kitchen's tickets waited behind a broken bar
+   printer's, 10 seconds a ticket. The Printers page asks this PC which printers it reaches (/printers/v1/found, a staff login only): its own
    networks scanned on port 9100, the ones in FASOLYA_PRINTERS, and /dev/usb/lp0-9 on Linux.
 **Push on the tablets** (push.ts, PUSH RULE point 8; hybrid): a tablet's "Notifications on this device" asks this PC
    save_push_subscription / remove_push_subscription as it would ask the cloud; the PC checks the login on its own
@@ -115,7 +118,8 @@ granted to staff logins.
    for its own normal name every minute. While that name cannot be found (or points elsewhere), its plain door on
    FASOLYA_EMERGENCY_PORT (80; 0 turns emergency mode off, as while developing) serves the staff app at the announced name
    and at its address; logins made there carry `door: "emergency"` and work only there, and only while it is open
-   (server.ts). Once the name works again the door stays open 5 minutes ("Internet is back"), then shuts and sends pages
+   (jwt.ts: fitsDoor, for the web handler and the live updates alike: once the door shuts, an emergency login's live
+   channel closes too). Once the name works again the door stays open 5 minutes ("Internet is back"), then shuts and sends pages
    to the https address. The setup page shows the address and a QR code; tablets keep the link while the PC answers.
 7. **Started again** (TRYING HYBRID AGAIN, a PC switched off or whose business moved back to the cloud): the setup page's
    "Start again on this PC" takes the owner's own username and password (checked by the cloud; OWNER_ONLY otherwise),
@@ -141,6 +145,8 @@ granted to staff logins.
   `rpc.ts`).
   - Why: names cannot be parameters in SQL, so an unchecked name is the one way to inject SQL.
   - Example: `select=id;drop table place` is refused with PGRST100 before any SQL is written.
+  - A table, function or photo address with broken %-codes (`/rest/v1/place%E0`) is refused with PGRST100 (photos:
+    InvalidKey), never "Something went wrong" (CLEAR ERRORS).
 - **Tables are never written.** POST, PATCH or DELETE on a table is refused with RPC_ONLY (RPC ONLY RULE).
 - **No hand-written list of functions (owner, 2026-12-01).** A tablet may call exactly what the database grants to staff
   logins, as on the cloud; the database's grants and each function's own checks decide.
@@ -213,7 +219,8 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 On an installed PC (the launcher `shop-pc/installer/run.mjs` names its install folder and version), `updates.ts` checks
 the signed `releases.json` every hour, downloads and unpacks a new version beside the running one (`releases.ts`: the
 signature, the package's SHA-256, never an older version unless its own is withdrawn), and installs it at 4 am in the
-business's time zone or at the owner's Update now: it writes `versions/next` and stops with code 75, and the launcher
+business's time zone (a check running over 4:00, or failing then, keeps that time; a PC asleep or off at 4 am waits for
+the next one, never installing in the middle of the day; going back from a withdrawn version is at once) or at the owner's Update now: it writes `versions/next` and stops with code 75, and the launcher
 starts that version, going back if it stops within 2 minutes. The staff app reads it at `GET /setup/v1/updates` (any staff
 login) and installs at `POST /setup/v1/update-now` (the owner only: OWNER_ONLY; NO_UPDATE when none is ready); Settings →
 Business shows it as "This shop PC". Each version brings the Node.js it runs on and, on Windows, PostgreSQL's program

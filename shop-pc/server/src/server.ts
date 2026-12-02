@@ -1,4 +1,5 @@
-// shop-pc/server/src/server.ts — the shop PC's one web address (hybrid mode). It answers the same paths the Supabase
+// shop-pc/server/src/server.ts — the shop PC's web address, in both modes: a hybrid PC answers from its own database; in
+// cloud mode it passes the database calls, logins and photos on to the cloud (proxy.ts). It answers the same paths the Supabase
 // project answers, so the staff app's Supabase adapter works unchanged when it is opened on this PC (services.container.ts
 // picks this PC's own address):
 //   POST /functions/v1/staff-login   the POS login, checked by the database and signed with the local key (LOCAL LOGIN RULE)
@@ -15,7 +16,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import type { Database } from "./db.ts";
 import type { Catalog } from "./schema.ts";
-import { signJwt, verifyJwt, type Claims } from "./jwt.ts";
+import { fitsDoor, signJwt, verifyJwt, type Claims, type Door } from "./jwt.ts";
 import { buildRead, RequestError } from "./rest.ts";
 import { buildCall, pickFunction } from "./rpc.ts";
 import { CLOUD_ONLY_FUNCTIONS } from "./cloud-calls.ts";
@@ -48,7 +49,7 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   cloud?: { url: string; key: string; verify: (token: string, now: number) => Claims | null };
   /** emergency mode (emergency.ts): set on the plain door's handler only. Its logins carry door "emergency" and work only
    *  through it while it is open; the normal address refuses them, and the door refuses the normal address's logins. */
-  door?: { open: () => boolean };
+  door?: Door;
   /** the emergency door's state and names, for the setup page and the staff app (null: not a hybrid PC at work) */
   emergency?: () => EmergencyStatus | null;
   /** a hybrid business's product photos, kept on this PC (photos.ts, IMAGE SYNC RULE) */
@@ -103,6 +104,8 @@ function readRaw(req: IncomingMessage, limit: number): Promise<Buffer> {
 }
 
 /** Supabase Storage's error shape (the app's storage client reads `message`; any failure is UPLOAD_FAILED to the screen). */
+/** Whether every %-code of the address is whole (decodeURIComponent throws URIError otherwise). */
+const decodable = (path: string) => { try { decodeURIComponent(path); return true; } catch { return false; } };
 const storageError = (res: ServerResponse, status: number, error: string, message: string) =>
   json(res, status, { statusCode: String(status), error, message });
 
@@ -134,9 +137,7 @@ export function createHandler(deps: Deps) {
     const claims = verifyJwt(auth.slice(7), deps.key, now()) ?? deps.cloud?.verify(auth.slice(7), now()) ?? null;
     if (!claims) return null;
     // a login of the emergency door only there, and only while it is open; the door takes no other login
-    const emergency = (claims as Claims & { door?: unknown }).door === "emergency";
-    if (deps.door ? !emergency || !deps.door.open() : emergency) return null;
-    return claims;
+    return fitsDoor(claims, deps.door) ? claims : null;
   };
 
   async function staffLogin(req: IncomingMessage, res: ServerResponse) {
@@ -363,6 +364,14 @@ export function createHandler(deps: Deps) {
     try {
       const url = new URL(req.url ?? "/", "http://shop-pc");
       const path = url.pathname;
+      // an address whose %-codes are broken ("%E0%A4%A") is refused with its own code, never "Something went wrong"
+      // (CLEAR ERRORS): every table, function and photo path read below is decoded from it, so one check here covers
+      // them all (a page or file address is the static files' own business: static.ts answers it as not found)
+      if (/^\/(rest|storage)\/v1\//.test(path) && !decodable(path)) {
+        if (path.startsWith("/storage/")) storageError(res, 400, "InvalidKey", "the address is not encoded correctly");
+        else json(res, 400, { code: "PGRST100", message: "the address is not encoded correctly", details: null, hint: null });
+        return;
+      }
       // cloud mode: the database, logins and photos are the cloud's; this PC passes them on as they came (proxy.ts)
       const me0 = deps.identity();
       if (me0.mode === "cloud" && me0.ready && deps.cloud && passedOn(path)) {

@@ -3,8 +3,8 @@
 // local server (CLAUDE.md section 2).
 // A new PC starts unpaired and shows its setup page; pairing, the first copy of the business and the sync worker follow
 // (lifecycle.ts).
-// shortcut: plain http; the Let's Encrypt certificate for <slug>.local.fasolya.com and the emergency page come next
-// (README, Not built yet).
+// It serves on its plain port (the shop's own tools and the setup page), on <slug>.local.fasolya.com with its real
+// certificate once paired (https.ts), and, for a hybrid PC at work, on the emergency door (emergency.ts).
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { readConfig } from "./config.ts";
@@ -152,12 +152,13 @@ server.listen(config.port, () => console.log(`shop PC server on port ${config.po
 // emergency mode (emergency.ts): only a hybrid PC at work announces itself and keeps the plain door; the door's handler
 // takes only its own logins, and only while it is open. Off with FASOLYA_EMERGENCY_PORT=0 (developing).
 if (pairing && config.emergencyPort > 0) {
-  const doorHandler = createHandler({ ...handlerDeps, door: { open: () => emergency?.open() ?? false } });
+  const door = { open: () => emergency?.open() ?? false };
+  const doorHandler = createHandler({ ...handlerDeps, door });
   const startWhenWorking = () => {
     const id = pairing.identity(), s = pairing.state();
     const working = !!id && s.local_ready && !s.replaced && s.sync_type === "hybrid" && lifecycle?.mode() === "local";
     if (working && !emergency) emergency = startEmergency({ slug: id.slug, port: config.emergencyPort, address: () => lanAddress(),
-      handler: doorHandler, upgrade: (req, socket, head) => live.upgrade(req, socket, head) });
+      handler: doorHandler, upgrade: (req, socket, head) => live.upgrade(req, socket, head, door) });
     if (!working && emergency) { void emergency.stop(); emergency = null; }
   };
   startWhenWorking();

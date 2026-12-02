@@ -73,6 +73,7 @@ export function startUpdates(opts: {
   const versions = join(opts.dataDir, "versions");
   const base = opts.releasesUrl.replace(/\/+$/, "");
   let target: Release | null = null, ready = false, problem: string | null = null, installAt: Date | null = null, busy = false, stopped = false;
+  let goingBack = false;   // the running version was withdrawn: its install time is now, at any hour
 
   /** Linux: the last 4 am PostgreSQL fixes failed (within two days, so one bad night does not stay forever). */
   const postgresProblem = () => {
@@ -103,11 +104,16 @@ export function startUpdates(opts: {
       const skip = bad();
       const choice = chooseVersion({ releases: parsed.releases.filter((r) => !(skip[r.version] && now().getTime() - skip[r.version] < BAD_FOR)) },
         opts.version, opts.platform);
+      // the same version as the hour before stays ready, with its install time: only a new choice, or a piece found
+      // missing, makes it not ready. Why: a check running over 4:00 once set ready to false and the install time to the
+      // next day, so a downloaded security fix waited another day
+      const same = !!choice && choice.version === target?.version;
       target = choice;
-      ready = false;
-      if (!choice) { installAt = null; problem = null; return; }
+      if (!same) { ready = false; installAt = null; }
+      if (!choice) { problem = null; return; }
       const dir = join(versions, choice.version);
       if (!existsSync(join(dir, "shop-pc", "server", "src", "main.ts"))) {
+        ready = false;
         say(`downloading ${choice.version}`);
         await fetchInto(choice.files[opts.platform]!, dir);
       }
@@ -116,6 +122,7 @@ export function startUpdates(opts: {
         const piece = join(opts.runtimeDir, `${kind}-${v}`);
         if (existsSync(piece)) continue;
         const file = choice.runtime?.[opts.platform]?.[kind as "node" | "postgres"];
+        ready = false;
         if (!file || file.version !== v) throw Object.assign(new Error(`the list has no ${kind} ${v} for ${choice.version}`), { code: "UPDATE_BAD_PACKAGE" });
         say(`downloading ${kind} ${v}`);
         await fetchInto(file, piece);
@@ -123,9 +130,12 @@ export function startUpdates(opts: {
       ready = true;
       problem = null;
       const back = parsed.releases.find((r) => r.version === opts.version)?.withdrawn === true;
-      // going back from a withdrawn version happens at once; a new version waits for 4 am
-      installAt = back ? now() : nextFourAm(now(), await opts.zone().catch(() => null));
-      say(`${choice.version} is ready; it installs ${back ? "now (this version was withdrawn)" : `at ${installAt.toISOString()}`}`);
+      // going back from a withdrawn version happens at once; a new version waits for 4 am (kept when already set)
+      const wasSet = !!installAt;
+      if (back) installAt = now();
+      else if (!installAt || goingBack) installAt = nextFourAm(now(), await opts.zone().catch(() => null));
+      goingBack = back;
+      if (!wasSet || back) say(`${choice.version} is ready; it installs ${back ? "now (this version was withdrawn)" : `at ${installAt!.toISOString()}`}`);
     } catch (e) {
       problem = (e as { code?: string }).code ?? "UNKNOWN";
       say(`waiting: ${(e as Error).message}`);
@@ -170,8 +180,17 @@ export function startUpdates(opts: {
     try { opts.postgresFixes.request(); } catch (e) { say(`cannot ask for PostgreSQL's fixes: ${(e as Error).message}`); }
     fixesAt = await halfPastFour(now());
   };
+  /** Is it time? Within the 4 am hour it installs; a PC that slept or was off through 4 am waits for the next one,
+   *  never installing at 9 am in the middle of service. Going back from a withdrawn version is at any hour. */
+  async function due() {
+    if (!installAt || now() < installAt || stopped) return;
+    if (goingBack) { install(); return; }
+    const zone = await opts.zone().catch(() => null);
+    if (hourIn(now(), zone) === 4) install();
+    else { installAt = nextFourAm(now(), zone); say(`4 am was missed; ${target?.version} installs at ${installAt.toISOString()}`); }
+  }
   // every minute: is it time?
-  const clock = setInterval(() => { if (installAt && now() >= installAt) install(); void fixes(); }, 60_000);
+  const clock = setInterval(() => { void due(); void fixes(); }, 60_000);
   for (const t of [first, hourly, clock]) t.unref();
 
   return {
@@ -184,7 +203,7 @@ export function startUpdates(opts: {
       return install();
     },
     /** the minute clock's work, for the tests */
-    tick: () => { if (installAt && now() >= installAt) install(); return fixes(); },
+    tick: async () => { await due(); return fixes(); },
     stop() { stopped = true; clearTimeout(first); clearInterval(hourly); clearInterval(clock); },
   };
 }

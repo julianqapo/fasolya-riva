@@ -232,6 +232,18 @@ test("live: the database's wake-up names the business, table and change, never t
   } finally { await c.end(); }
 });
 
+test("a broken %-code in the address: refused with its own code, never \"Something went wrong\"", { skip }, async () => {
+  const t = await token();
+  for (const path of ["/rest/v1/place%E0%A4%A", "/rest/v1/rpc/open_bill%E0"]) {
+    const r = await fetch(base + path, { method: path.includes("rpc") ? "POST" : "GET", headers: { authorization: `Bearer ${t}` } });
+    assert.equal(r.status, 400, path);
+    assert.equal((await r.json()).code, "PGRST100", path);
+  }
+  const s = await fetch(`${base}/storage/v1/object/sign/products/1/products/2/3.webp%E0?token=x`);
+  assert.equal(s.status, 400);
+  assert.equal((await s.json()).error, "InvalidKey");
+});
+
 test("emergency mode: a login through the plain door works only there and only while it is open; the door takes no other", { skip }, async () => {
   let open = true;
   const catalog = await readCatalog(db.catalog);

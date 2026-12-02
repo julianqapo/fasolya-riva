@@ -11,14 +11,15 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import type pg from "pg";
 import { openClient } from "./db.ts";
-import { verifyJwt, type Claims } from "./jwt.ts";
+import { fitsDoor, verifyJwt, type Claims, type Door } from "./jwt.ts";
 
 export type Change = { id_business: number; table: string | null; op: "INSERT" | "UPDATE" | "DELETE" };
 type Binding = { id: number; event: string; schema: string; table: string };
 /** claims null: joined but not logged in yet. The Supabase client joins first and sends its login right after the join
  *  is accepted ("access_token"); until then the channel hears nothing. */
 type Channel = { joinRef: string | null; claims: Claims | null; bindings: Binding[] };
-type Client = { ws: WebSocket; channels: Map<string, Channel> };
+/** door: set for a tablet that came in through the emergency door (emergency.ts); its logins follow the door's rule. */
+type Client = { ws: WebSocket; channels: Map<string, Channel>; door?: Door };
 
 const NAME = /^[a-z_][a-z0-9_]*$/;
 const EVENTS = new Set(["*", "INSERT", "UPDATE", "DELETE"]);
@@ -38,8 +39,12 @@ export function readChange(payload: string): Change | null {
 /** verify: also accepts the cloud's own staff logins (cloud mode with a shop PC: jwt.ts, createCloudVerifier). */
 export function createLive(opts: { key: string; now?: () => number; verify?: (token: string, now: number) => Claims | null }) {
   const now = opts.now ?? (() => Math.floor(Date.now() / 1000));
-  /** A login this PC signed, or (cloud mode) one the cloud signed. */
-  const check = (token: string) => verifyJwt(token, opts.key, now()) ?? opts.verify?.(token, now()) ?? null;
+  /** A login this PC signed, or (cloud mode) one the cloud signed, that may be used at the address the tablet came in on
+   *  (fitsDoor: an emergency login only at the open door, the door no other login). */
+  const check = (c: Client, token: string) => {
+    const claims = verifyJwt(token, opts.key, now()) ?? opts.verify?.(token, now()) ?? null;
+    return claims && fitsDoor(claims, c.door) ? claims : null;
+  };
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   const clients = new Set<Client>();
   let nextId = 1;
@@ -51,7 +56,7 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
   function join(c: Client, joinRef: string | null, ref: string | null, topic: string, payload: Record<string, unknown>) {
     // a login sent with the join must be one this PC signed; none at all is allowed, for a few seconds (Channel)
     const given = typeof payload.access_token === "string";
-    const claims = given ? check(payload.access_token as string) : null;
+    const claims = given ? check(c, payload.access_token as string) : null;
     if (given && !claims) { reply(c, joinRef, ref, topic, "error", { reason: "LOGIN_AGAIN" }); return; }
     if (!c.channels.has(topic) && c.channels.size >= MAX_CHANNELS) { reply(c, joinRef, ref, topic, "error", { reason: "TOO_MANY_CHANNELS" }); return; }
     const config = (payload.config ?? {}) as { postgres_changes?: unknown };
@@ -86,7 +91,7 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
       // the first login opens the channel; a renewed one keeps it only for the same business and person; anything
       // else closes it
       const ch = c.channels.get(topic);
-      const claims = typeof payload.access_token === "string" ? check(payload.access_token) : null;
+      const claims = typeof payload.access_token === "string" ? check(c, payload.access_token) : null;
       if (!ch) return;
       if (claims && (!ch.claims || (claims.id_business === ch.claims.id_business && claims.id_staff === ch.claims.id_staff))) ch.claims = claims;
       else { c.channels.delete(topic); send(c, [ch.joinRef, null, topic, "phx_close", {}]); }
@@ -94,14 +99,14 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
     // broadcast and presence are not used by the staff app: ignored
   }
 
-  /** Tells every channel of that business that shows the table. A login past its 12 hours gets nothing more: its
-   *  channel is closed, and the app's next call signs it out (STAFF TOKEN RULE). */
+  /** Tells every channel of that business that shows the table. A login past its 12 hours, or an emergency login once
+   *  the door has shut, gets nothing more: its channel is closed, and the app's next call signs it out (STAFF TOKEN RULE). */
   function deliver(change: Change) {
     const at = new Date().toISOString();
     for (const c of clients) {
       for (const [topic, ch] of c.channels) {
         if (!ch.claims || ch.claims.id_business !== change.id_business) continue;
-        if (ch.claims.exp <= now()) { c.channels.delete(topic); send(c, [ch.joinRef, null, topic, "phx_close", {}]); continue; }
+        if (ch.claims.exp <= now() || !fitsDoor(ch.claims, c.door)) { c.channels.delete(topic); send(c, [ch.joinRef, null, topic, "phx_close", {}]); continue; }
         const hit = ch.bindings.filter((b) => (change.table === null || b.table === change.table) && (b.event === "*" || b.event === change.op));
         for (const table of new Set(hit.map((b) => b.table))) {
           const ids = hit.filter((b) => b.table === table).map((b) => b.id);
@@ -112,8 +117,8 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
     }
   }
 
-  wss.on("connection", (ws: WebSocket) => {
-    const c: Client = { ws, channels: new Map() };
+  wss.on("connection", (ws: WebSocket, _req: IncomingMessage, door?: Door) => {
+    const c: Client = { ws, channels: new Map(), door };
     clients.add(c);
     ws.on("message", (data, isBinary) => { if (!isBinary) onMessage(c, data.toString()); });
     ws.on("close", () => clients.delete(c));
@@ -122,10 +127,11 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
 
   return {
     deliver,
-    /** The HTTP server's upgrade: only the realtime address becomes a WebSocket. */
-    upgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
+    /** The HTTP server's upgrade: only the realtime address becomes a WebSocket. door: the emergency door's own upgrade
+     *  passes it, so its tablets' logins follow the door's rule (fitsDoor). */
+    upgrade(req: IncomingMessage, socket: Duplex, head: Buffer, door?: Door) {
       if (new URL(req.url ?? "/", "http://shop-pc").pathname !== "/realtime/v1/websocket") { socket.destroy(); return; }
-      wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
+      wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req, door));
     },
     /** After the database connection was lost, any table may have changed: every screen reads again (Resync). */
     resyncAll() {

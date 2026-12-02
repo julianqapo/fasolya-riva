@@ -4,7 +4,7 @@
 // cloud functions made for it (set_pending_order_status), and hears the waiting orders change (Realtime).
 // The token's business is the only one it ever asks for: the cloud's own policies give it nothing else
 // (fn_rls_server_business, fn_server_login). The PC never holds any other cloud key (SYNC CREDENTIAL RULE).
-// shortcut: the token file is written by hand while developing; pairing writes it (README, Not built yet: 5).
+// Pairing writes the token file once the owner approves this PC, and renews it every day (pairing.ts).
 import { readFileSync } from "node:fs";
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 
@@ -29,10 +29,10 @@ export type Cloud = {
   read(table: string, search: URLSearchParams, headers?: { accept?: string; prefer?: string }): Promise<CloudRead>;
   /** POST /rest/v1/rpc/<name> on the cloud as the server login; its JSON answer. */
   rpc<T = unknown>(name: string, body: Record<string, unknown>): Promise<T>;
-  /** Hears every change of one table of this business; onConnected after each (re)connection, when changes may have
-   *  been missed. Returns the way to stop. */
   /** A cloud function (functions/v1/<name>) with this PC's device token, e.g. its DNS records (shop-pc-dns). */
   fn<T>(name: string, body: Record<string, unknown>): Promise<T>;
+  /** Hears every change of one table of this business; onConnected after each (re)connection, when changes may have
+   *  been missed. Returns the way to stop. */
   watch(table: string, onChange: (op: "INSERT" | "UPDATE" | "DELETE") => void, onConnected: () => void): () => void;
   /** A photo's file into the cloud's 'products' bucket at its path (replacing one sent before a crash), as this PC's own
    *  login: the bucket lets the business's active server write only its own business's folder (0041). */

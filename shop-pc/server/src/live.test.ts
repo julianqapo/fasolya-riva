@@ -22,8 +22,8 @@ before(async () => {
 after(() => { live.close(); server.close(); });
 
 /** A tablet: its frames in order, and a way to wait for the next one. */
-async function tablet() {
-  const ws = new WebSocket(url);
+async function tablet(at = url) {
+  const ws = new WebSocket(at);
   const frames: unknown[][] = [];
   const waiters: ((f: unknown[]) => void)[] = [];
   ws.on("message", (d) => { const f = JSON.parse(d.toString()); const w = waiters.shift(); if (w) w(f); else frames.push(f); });
@@ -124,4 +124,29 @@ test("the database's wake-up is read strictly", () => {
   assert.deepEqual(readChange('{"id_business": 1, "table": "reservation", "op": "UPDATE"}'), { id_business: 1, table: "reservation", op: "UPDATE" });
   for (const bad of ["1", "{}", '{"id_business": "1", "table": "reservation", "op": "UPDATE"}', '{"id_business": 1, "table": "x y", "op": "UPDATE"}',
     '{"id_business": 1, "table": "reservation", "op": "TRUNCATE"}', "not json"]) assert.equal(readChange(bad), null, bad);
+});
+
+test("the emergency door: its logins only through the door, and only while it is open; the door takes no other", async () => {
+  let open = true;
+  const door = createServer((_, res) => res.writeHead(404).end());
+  door.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head, { open: () => open }));
+  await new Promise<void>((r) => door.listen(0, "127.0.0.1", r));
+  const doorUrl = `ws://127.0.0.1:${(door.address() as { port: number }).port}/realtime/v1/websocket?vsn=2.0.0`;
+  const emergencyToken = await signJwt({ ...claimsFor(1, 1000, NOW(), "e"), door: "emergency" }, KEY);
+  const join = async (t: Awaited<ReturnType<typeof tablet>>, tok: string) => {
+    t.send(["1", "1", "realtime:bills", "phx_join", { config: { postgres_changes: bills }, access_token: tok }]);
+    return ((await t.next()) as [unknown, unknown, string, string, { status: string }])[4].status;
+  };
+  const onNormal = await tablet();
+  assert.equal(await join(onNormal, emergencyToken), "error", "an emergency login is refused on the normal address");
+  const atDoor = await tablet(doorUrl), normalAtDoor = await tablet(doorUrl);
+  assert.equal(await join(normalAtDoor, await token(1)), "error", "the door takes no normal login");
+  assert.equal(await join(atDoor, emergencyToken), "ok", "the door's own login, while it is open");
+  live.deliver({ id_business: 1, table: "reservation", op: "UPDATE" });
+  assert.equal(((await atDoor.next()) as unknown[])[3], "postgres_changes");
+  open = false;   // the internet is back: the door shuts
+  live.deliver({ id_business: 1, table: "reservation", op: "UPDATE" });
+  assert.equal(((await atDoor.next()) as unknown[])[3], "phx_close", "its channel closes: it hears nothing more");
+  for (const t of [onNormal, atDoor, normalAtDoor]) t.ws.close();
+  door.close();
 });

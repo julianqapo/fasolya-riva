@@ -27,22 +27,32 @@ export function startPrinting(opts: { source: PrintSource; width?: number; zone?
     wakeUp = () => { clearTimeout(t); wakeUp = null; resolve(); };
   });
 
-  /** One round: every waiting bill, every printer; returns how many tickets failed. */
+  /** One round: every waiting bill, every printer; returns how many tickets failed. Each printer works through its own
+   *  tickets at the same time as the others, and one that fails is not tried again this round. Why: a printer out of paper
+   *  takes 10 seconds to fail each ticket; one after another, the kitchen's tickets would wait behind the bar's. */
   async function round(): Promise<number> {
     let failed = 0;
-    for (const job of await opts.source.jobs()) {
-      const printers = [...new Set(job.lines.filter((l) => !l.cancelled).flatMap((l) => l.printers))];
-      for (const printer of printers) {
+    const jobs = await opts.source.jobs();
+    const queue = new Map<string, { job: Job; lines: JobLine[] }[]>();   // printer → its tickets, oldest bill first
+    for (const job of jobs) {
+      for (const printer of new Set(job.lines.filter((l) => !l.cancelled).flatMap((l) => l.printers))) {
         const lines = job.lines.filter((l) => !l.cancelled && l.printers.includes(printer) && !tookIt.get(l.id)?.has(printer));
-        if (!lines.length) continue;
+        if (lines.length) queue.set(printer, [...(queue.get(printer) ?? []), { job, lines }]);
+      }
+    }
+    await Promise.all([...queue].map(async ([printer, tickets]) => {
+      for (const [i, { job, lines }] of tickets.entries()) {
         try {
           await send(printer, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines }, { width: opts.width, zone: opts.zone })));
           for (const l of lines) tookIt.set(l.id, (tookIt.get(l.id) ?? new Set()).add(printer));
         } catch (e) {
-          failed++;
-          say(`${printer} did not take the ticket of bill ${job.id_reservation}: ${(e as Error).message}`);
+          failed += tickets.length - i;
+          say(`${printer} did not take the ticket of bill ${job.id_reservation}: ${(e as Error).message}; its other ${tickets.length - i - 1} wait for the next round`);
+          return;
         }
       }
+    }));
+    for (const job of jobs) {
       // marked once every printer of its section took it; a cancelled line only marked; a line with no printer stays
       const done = job.lines.filter((l) => l.cancelled || (l.printers.length > 0 && l.printers.every((p) => tookIt.get(l.id)?.has(p))))
         .map((l) => l.id);
