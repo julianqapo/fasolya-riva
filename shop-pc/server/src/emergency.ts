@@ -12,6 +12,10 @@
 //   - When the name works again: "back" for 5 minutes (the page says "Internet is back"), then shut; never at once, so a
 //     waiter with dishes tapped but not sent loses nothing.
 //   - Emergency logins work only through this door and only while it is open (server.ts: the door's own logins).
+//   - A name that cannot be announced (another program holds the Wi-Fi name port 5353 to itself) is logged and tried again
+//     every minute; it never stops the program. Why: it announces from start, every day, so an unhandled error there
+//     stopped orders and printing on a normal day, for a feature only an outage needs. Staff still have the saved address
+//     and the QR code.
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { promises as dns } from "node:dns";
@@ -38,16 +42,22 @@ export async function nameWorks(host: string, address: string | null, resolve: (
 
 export function startEmergency(opts: { slug: string; port: number; address: () => string | null; log?: (m: string) => void;
   handler: (req: IncomingMessage, res: ServerResponse) => void; upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
-  works?: (host: string, address: string | null) => Promise<boolean>; now?: () => number; mdns?: boolean; everyMs?: number }) {
+  works?: (host: string, address: string | null) => Promise<boolean>; now?: () => number; mdns?: boolean; mdnsPort?: number; everyMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`emergency: ${m}`));
   const now = opts.now ?? Date.now;
   const host = `${opts.slug}.local.fasolya.com`;
   let name = `${opts.slug}-fasolya.local`, state: EmergencyState = "closed", backSince: number | null = null;
   let server: Server | null = null, md: ReturnType<typeof multicastDns> | null = null;
+  let mdFailed = false, mdTold = false;   // the name port was refused; mdTold: said once, not every minute
 
   // the announced name: answer A queries for it; first make sure nobody else answers it already
   async function announce() {
-    md = multicastDns();
+    md = multicastDns(opts.mdnsPort ? { port: opts.mdnsPort } : undefined);
+    // the library raises "error" when the port is taken or refused; unheard, it would stop the whole program
+    md.on("error", (e: Error) => {
+      if (!mdTold) say(`the name cannot be announced (tried again every minute): ${e.message}`);
+      mdFailed = mdTold = true;
+    });
     for (let n = 1; n < 10; n++) {
       const candidate = n === 1 ? `${opts.slug}-fasolya.local` : `${opts.slug}-fasolya-${n}.local`;
       const taken = await new Promise<boolean>((resolve) => {
@@ -65,7 +75,7 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
       if (!ip || !q.questions.some((x) => x.name.toLowerCase() === name && (x.type === "A" || x.type === "ANY"))) return;
       md!.respond({ answers: [{ name, type: "A", ttl: 120, data: ip }] });
     });
-    say(`announced as ${name}`);
+    if (!mdFailed) { mdTold = false; say(`announced as ${name}`); }
   }
 
   // the door: open (the app), back (still the app, for 5 minutes), closed (a page sends staff to the normal address)
@@ -81,6 +91,10 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
   };
 
   async function look() {
+    if (mdFailed && opts.mdns !== false) {   // try the name again: the other program may have let the port go
+      mdFailed = false; md?.destroy(); md = null;
+      void announce().catch((e) => say(`the name cannot be announced: ${(e as Error).message}`));
+    }
     const ok = await (opts.works ?? nameWorks)(host, opts.address());
     const next = nextState(state, ok, backSince, now());
     if (next.state !== state) say(next.state === "open" ? `${host} cannot be found: the door is open at http://${name}` :

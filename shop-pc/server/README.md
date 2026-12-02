@@ -118,7 +118,7 @@ granted to staff logins.
    tool) is tried again every minute until it is free, with the reason in the PC's log; before, one failed start left the
    secure address off until a restart. The plain http port stays for the setup page on this PC.
 **Emergency mode** (emergency.ts; hybrid PCs at work only; CLAUDE.md section 2, Local address and HTTPS, step 5): the PC
-   announces `<slug>-fasolya.local` on the Wi-Fi (multicast DNS; the next free `-2`, `-3` when taken) and asks the router
+   announces `<slug>-fasolya.local` on the Wi-Fi (multicast DNS; the next free `-2`, `-3` when taken; if another program holds the name port, it logs it and tries again every minute, never stopping the program) and asks the router
    for its own normal name every minute. While that name cannot be found (or points elsewhere), its plain door on
    FASOLYA_EMERGENCY_PORT (80; 0 turns emergency mode off, as while developing) serves the staff app at the announced name
    and at its address; logins made there carry `door: "emergency"` and work only there, and only while it is open

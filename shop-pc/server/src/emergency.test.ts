@@ -1,9 +1,10 @@
 // shop-pc/server/src/emergency.test.ts — emergency mode's door (emergency.ts): open while the normal name does not answer
 // this PC's address, "back" for 5 minutes once it does again, then shut; shut, its pages send staff to the normal https
-// address and its calls are refused; open, it is the staff app.
+// address and its calls are refused; open, it is the staff app. A name port another program holds is logged and tried again, never a crash.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nameWorks, nextState, startEmergency } from "./emergency.ts";
+import { createSocket } from "node:dgram";
 
 test("open while the name fails; back for 5 minutes once it works again; then shut", () => {
   let s = nextState("closed", false, null, 0);
@@ -45,5 +46,24 @@ test("shut, the door sends pages to the normal address and refuses calls; open, 
   await e.look();
   assert.equal(e.status().state, "back", "back: still the app, and the page says the internet is back");
   assert.equal(await (await fetch(`http://127.0.0.1:${port}/floor/`)).text(), "the staff app");
+  await e.stop();
+});
+
+test("the name port held by another program: logged, the program keeps running, and the name is announced once it is free", async () => {
+  // another program holds the port to itself (no sharing), as some printer software does with 5353
+  const other = createSocket({ type: "udp4", reuseAddr: false });
+  await new Promise<void>((r) => other.bind(0, () => r()));
+  const mdnsPort = other.address().port;
+  const said: string[] = [];
+  const e = startEmergency({ slug: "riva", port: 0, mdnsPort, address: () => "192.168.1.20", log: (m) => said.push(m), everyMs: 60_000,
+    handler: () => undefined, upgrade: () => undefined, works: async () => true });
+  await new Promise((r) => setTimeout(r, 2000));
+  assert.ok(said.some((m) => m.startsWith("the name cannot be announced (tried again every minute)")), said.join(" | "));
+  assert.ok(!said.some((m) => m.startsWith("announced as")), "never says it is announced when it is not");
+  // the other program lets go: the next minute's look announces it
+  await new Promise<void>((r) => other.close(() => r()));
+  await e.look();
+  for (let i = 0; i < 40 && !said.some((m) => m.startsWith("announced as")); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(said.includes("announced as riva-fasolya.local"), said.join(" | "));
   await e.stop();
 });
