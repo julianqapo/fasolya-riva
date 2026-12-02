@@ -23,7 +23,7 @@ PC or pretend data (CLAUDE.md section 5).
   Why: a pretend service answered what its writer expected; moving Settings to real rows found answers it had wrong,
   e.g. the owner's login ends when they set a new POS password.
 - `mock/` — the pretend versions still left, being removed one area at a time (pending-issues.md: Remove the pretend
-  services). Settings, Staff, Logs, Printers and Bookings have none any more.
+  services). Settings, Staff, Logs, Printers, Bookings, Menu and Bills have none any more.
 - The staff app's `services.container.ts` always uses Supabase, from the environment (`apps/staff/.env.local`, the
   development project only; `.env.example` lists the two values); without them it stops with a clear message. Nothing
   runs on pretend data (owner, 2026-11-27: "no more dummy data, use data from the database"; NO DUMMY DATA RULE).

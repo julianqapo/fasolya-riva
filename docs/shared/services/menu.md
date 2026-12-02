@@ -1,7 +1,7 @@
 # Menu service (`shared/services/menu.ts`)
 
 What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs from the database, as one interface
-(`MenuDb`), so the page never knows whether it talks to Supabase or pretend data (CLAUDE.md section 5).
+(`MenuDb`), so the page never knows whether it talks to the cloud or the shop PC (CLAUDE.md section 5).
 
 - `sections()` — the sections (each with how many products it holds) and the base currency: the Menu page's chips.
 - `list(q)` — one page of the Menu table from list_menu_products: 50 products of a section or all, sorted, searched and
@@ -13,7 +13,7 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
 - `addSection`, `renameSection`, `removeSection`; `addProduct`, `updateProduct`, `removeProduct`; `setPrice`, `setCost`; `setDescription` (the line under the name in the customer app: set_product_description).
   The adds take a request key (REQUEST KEY RULE). No input is a business, a staff member or a total (MINIMUM INPUT RULE).
 - The database holds the NAME FILLED RULE (NAME_REQUIRED) and the SECTION EMPTY RULE (SECTION_NOT_EMPTY; a product
-  into a removed section: NOT_FOUND), and so does the pretend menu.
+  into a removed section: NOT_FOUND).
 - `photos(id)`, `addPhoto(id, webp)`, `removePhoto(id)` — a product's photos (product_img, read by its staff policy;
   links signed for an hour from the private 'products' bucket), adding one (add_product_image → upload → mark_product_image_uploaded,
   the row taken away again if the upload fails) and removing one (delete_product_image, then the file). The photo is
@@ -23,6 +23,7 @@ What it is for: what the [Menu page](../../staff/(shared)/menu/README.md) needs 
 - `fullName()` — the four language keys the database needs (CHECK `name ?& en, ar, syr, ku`); an empty one is saved
   empty and shown as another filled language (`pickText`).
 - `supabase/menu.ts` — reads through the staff read policies (one business, from the login), writes only through the
-  functions. `mock/menu.ts` — a pretend menu with the same checks and codes, tested (`mock/menu.test.ts`).
+  functions. Tested on real rows in `supabase/menu.int.test.ts`: Riva's owner builds a section with a soup and a drink on
+  the development database, prices, costs, describes and photographs them, and removes it all (NO DUMMY DATA RULE).
 - Shortcut (code comment): a product with a sale but no stock or cost is not shown as locked; saving a new unit then
   answers PRODUCT_LOCKED with its own message.

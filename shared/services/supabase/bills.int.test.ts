@@ -1,0 +1,157 @@
+// shared/services/supabase/bills.int.test.ts — the Floor, Bill and Kitchen service on real rows (NO DUMMY DATA RULE): Riva's
+// waiter works real tables on the development shop PC database as a real evening goes (open, send, pay, discount, cancel,
+// "wants bill", move, close) and the kitchen marks dishes done; the database's rules answer. The test's tables (91–93) are
+// made once by the owner and kept, like real tables; every bill a run opens it closes. Prices are read from the menu,
+// never assumed. Skipped without the development database.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { startDevServer, devSkip as skip, type DevServer } from "./dev-server.int.ts";
+import { supabaseBills } from "./bills.ts";
+import { supabaseMenu } from "./menu.ts";
+import { newRequestKey } from "../request-key.ts";
+import { errorCode } from "../errors.ts";
+import { leftToPay, type BillsDb, type Place } from "../bills.ts";
+import type { MenuDb } from "../menu.ts";
+
+const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
+let dev: DevServer, waiter: BillsDb, owner: BillsDb, menu: MenuDb, adam: BillsDb;
+let base = 0, burger = 0, price = 0;
+const places: Record<number, Place> = {};
+const opened: number[] = [];   // every bill this run opens, closed in after()
+const open = async (place: number | null) => { const id = await waiter.openBill(newRequestKey(), place, place === null ? "takeaway" : "on_site"); opened.push(id); return id; };
+const freeTable = async (n: number) => { for (const b of (await owner.floor()).bills.filter((x) => x.idPlace === places[n].id)) await settle(b.id); };
+/** Ends a bill as the owner would at the end of the evening: whatever is still owed is written off with a note. */
+const settle = async (id: number) => {
+  const b = await owner.bill(id);
+  if (b.isClosed) return;
+  await owner.close(newRequestKey(), id, leftToPay(b) > 0 ? { way: "write_off", note: "test evening ends" } : { way: "none" });
+};
+
+before(async () => {
+  if (skip) return;
+  dev = await startDevServer();
+  const w = await dev.waiter("riva"), o = await dev.owner(1);
+  waiter = supabaseBills(w, () => {});
+  owner = supabaseBills(o, () => {});
+  menu = supabaseMenu(o, () => {});
+  adam = supabaseBills(await dev.owner(2), () => {});
+  const floor = await owner.floor();
+  base = floor.base.id;
+  for (const n of [91, 92, 93]) {
+    const p = floor.places.find((x) => x.number === n && x.label === null);
+    places[n] = p ?? { id: await owner.addPlace(newRequestKey(), n, null), number: n, label: null, available: true };
+    if (!places[n].available) await owner.updatePlace(places[n], { number: n, label: null, available: true, removed: false });
+    await freeTable(n);   // a run that stopped halfway left a bill open
+  }
+  const d = await menu.load();
+  const b = d.products.find((p) => p.isPrepared && p.isActive && p.price !== null && p.price > 0)!;   // a kitchen dish on sale
+  burger = b.id; price = b.price!;
+});
+after(async () => {
+  if (skip) return;
+  try { for (const id of opened) await settle(id); } finally { await dev.close(); }
+});
+
+test("one open bill per table: a second open lands on it; a closed table is refused; a table number is used once", { skip }, async () => {
+  const a = await open(places[91].id);
+  assert.equal(await waiter.openBill(newRequestKey(), places[91].id, "on_site"), a, "two waiters at the same table");
+  assert.equal(await code(owner.updatePlace(places[91], { number: 91, label: null, available: false, removed: false })), "PLACE_TAKEN");
+  await owner.updatePlace(places[92], { number: 92, label: null, available: false, removed: false });
+  assert.equal(await code(open(places[92].id)), "PLACE_UNAVAILABLE");
+  await owner.updatePlace(places[92], { number: 92, label: null, available: true, removed: false });
+  assert.equal(await code(owner.addPlace(newRequestKey(), 91, null)), "PLACE_NUMBER_TAKEN");
+  assert.equal(await code(waiter.addPlace(newRequestKey(), 94, null)), "NO_PERMISSION");
+  assert.equal((await adam.floor()).bills.some((b) => b.id === a), false, "Adam never sees Riva's bill");
+});
+
+test("send: every item at its own price, a Try again counted once; a product not in stock refuses the whole send", { skip }, async () => {
+  const id = await open(places[91].id);
+  // the owner adds a bottled drink with a price but nothing in stock yet
+  const sec = (await menu.load()).sections[0].id;
+  const empty = await menu.addProduct(newRequestKey(), { idMenu: sec, name: { en: `Ayran ${Date.now()}` }, unit: "piece", isPrepared: false });
+  await menu.setPrice(empty, 1000);
+  try {
+    assert.equal(await code(waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 1 }, { idProduct: empty, quantity: 1 }])), "INSUFFICIENT_STOCK");
+    assert.equal((await waiter.bill(id)).lines.length, 0, "nothing saved");
+  } finally {
+    await menu.removeProduct((await menu.load()).products.find((p) => p.id === empty)!);   // never sold: the owner takes it off
+  }
+  const key = newRequestKey(), lines = [{ idProduct: burger, quantity: 2, note: " No salt " }];
+  await waiter.send(key, id, lines);
+  await waiter.send(key, id, lines);
+  const b = await waiter.bill(id);
+  assert.equal(b.lines.length, 1);
+  assert.deepEqual([b.lines[0].quantity, b.lines[0].price, b.lines[0].note], [2, price, "No salt"]);
+  assert.equal(b.finalTotal, 2 * price);
+});
+
+test("the kitchen sees the items not done yet, oldest first; done takes one off", { skip }, async () => {
+  const line = (await waiter.bill((await waiter.floor()).bills.find((b) => b.idPlace === places[91].id)!.id)).lines[0];
+  const k = await waiter.kitchen();
+  assert.ok(k.some((l) => l.id === line.id));
+  assert.ok(k.every((l, i) => i === 0 || l.createdAt >= k[i - 1].createdAt));
+  await waiter.setDone(line.id, true);
+  assert.equal((await waiter.kitchen()).some((l) => l.id === line.id), false);
+});
+
+test("payments: change only in cash; closing only when settled exactly; a write-off needs a note; a closed bill takes nothing", { skip }, async () => {
+  const id = (await waiter.floor()).bills.find((b) => b.idPlace === places[91].id)!.id;
+  const due = (await waiter.bill(id)).finalTotal;
+  assert.equal(await code(waiter.pay(newRequestKey(), id, { amount: due, idCurrency: base, method: "card", change: 1000 })), "CHANGE_NEEDS_CASH");
+  await waiter.pay(newRequestKey(), id, { amount: due - 4000, idCurrency: base, method: "cash", change: 0 });
+  assert.equal(leftToPay(await waiter.bill(id)), 4000);
+  assert.equal(await code(waiter.close(newRequestKey(), id, { way: "none" })), "INVALID_VALUE", "something is owed: choose how");
+  assert.equal(await code(waiter.close(newRequestKey(), id, { way: "payment", amount: 3000, idCurrency: base, method: "cash", change: 0 })), "BILL_UNPAID");
+  assert.equal(await code(waiter.close(newRequestKey(), id, { way: "write_off", note: "on the house" })), "NO_PERMISSION", "writing off is the owner's");
+  assert.equal(await code(owner.close(newRequestKey(), id, { way: "write_off", note: " " })), "NOTE_REQUIRED");
+  await waiter.close(newRequestKey(), id, { way: "payment", amount: 5000, idCurrency: base, method: "cash", change: 1000 });
+  assert.equal((await waiter.bill(id)).isClosed, true);
+  assert.equal(await code(waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 1 }])), "BILL_CLOSED");
+});
+
+test("a discount takes money off (whole percents); a cancelled payment counts no more; a cancelled line leaves the bill", { skip }, async () => {
+  const id = await open(places[92].id);
+  await waiter.send(newRequestKey(), id, [{ idProduct: burger, quantity: 1 }]);
+  await waiter.setDiscount(id, { type: "percent", value: 10 });
+  assert.equal((await waiter.bill(id)).finalTotal, Math.round(price * 0.9));
+  assert.equal(await code(waiter.setDiscount(id, { type: "percent", value: 120 })), "INVALID_VALUE");
+  // a percent is a whole number: the Bill page refuses 12.5 before sending (PERCENT_INVALID); the database refuses it too
+  assert.notEqual(await code(waiter.setDiscount(id, { type: "percent", value: 12.5 })), "OK");
+  assert.equal((await waiter.bill(id)).finalTotal, Math.round(price * 0.9), "the refused one saved nothing");
+  await waiter.removeDiscount(id);
+  assert.equal((await waiter.bill(id)).finalTotal, price);
+  await waiter.pay(newRequestKey(), id, { amount: 1000, idCurrency: base, method: "cash", change: 0 });
+  const pay = (await waiter.bill(id)).money.find((m) => !m.isReversal)!;
+  await waiter.cancelMoney(pay.id, "typed twice");
+  assert.equal((await waiter.bill(id)).paid, 0);
+  assert.equal(await code(waiter.cancelMoney(pay.id, "")), "ALREADY_CANCELLED");
+  const l = (await waiter.bill(id)).lines[0];
+  await waiter.cancelLine(l.id, false);
+  assert.equal(await code(waiter.cancelLine(l.id, false)), "LINE_ALREADY_CANCELLED");
+  assert.equal((await waiter.bill(id)).finalTotal, 0);
+});
+
+test("wants bill: on and off, asking again keeps the first time; a bill that is not there is NOT_FOUND", { skip }, async () => {
+  const id = (await waiter.floor()).bills.find((b) => b.idPlace === places[92].id)!.id;
+  await waiter.requestBill(id, true);
+  const first = (await waiter.floor()).bills.find((b) => b.id === id)!.billRequestedAt;
+  assert.ok(first);
+  await waiter.requestBill(id, true);
+  assert.deepEqual((await waiter.floor()).bills.find((b) => b.id === id)!.billRequestedAt, first);
+  await waiter.requestBill(id, false);
+  assert.equal((await waiter.floor()).bills.find((b) => b.id === id)!.billRequestedAt, null);
+  assert.equal(await code(waiter.requestBill(999999999, true)), "NOT_FOUND");
+});
+
+test("move: to a free table only; a taken or missing one is refused; a takeaway has no table; a retry changes nothing", { skip }, async () => {
+  const id = (await waiter.floor()).bills.find((b) => b.idPlace === places[92].id)!.id;
+  await open(places[93].id);
+  assert.equal(await code(waiter.moveBill(id, places[93].id)), "PLACE_TAKEN");
+  assert.equal(await code(waiter.moveBill(id, 999999999)), "NOT_FOUND");
+  await freeTable(91);
+  const takeaway = await open(null);
+  assert.equal(await code(waiter.moveBill(takeaway, places[91].id)), "ORDER_TYPE_NOT_ALLOWED");
+  await waiter.moveBill(id, places[91].id);
+  await waiter.moveBill(id, places[91].id);
+  assert.equal((await waiter.floor()).bills.find((b) => b.id === id)!.idPlace, places[91].id);
+});

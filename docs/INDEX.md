@@ -89,7 +89,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 Add one line per service interface: `- [Name](shared/services/<service>.md) — what it does, which implementations exist`
 - [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
 - [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase and pretend versions
-- [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase and pretend versions
+- [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase version, tested on real rows
 - [Staff](shared/services/staff.md) — staff, permissions; Supabase version, tested on real rows
 - [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase version, tested on real rows
 - [Logs](shared/services/logs.md) — the change history, filtered and paged; Supabase version, tested on real rows
@@ -103,7 +103,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Customers](shared/services/customers.md) — the business's customers and their debts per bill; Supabase and pretend versions
 - [Customer services](shared/services/customer.md) — the customer app's sign-in, account and places; reads direct, writes through the customer cloud API
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
-- [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase and pretend versions
+- [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase version, tested on real rows
 - [Shop PC](shared/services/shop-pc.md) — the owner's Shop PC card (approve, reject, switch, move back to the cloud) and the shop PC's setup page; Supabase and pretend versions
 - [Push](shared/services/push.md) — notifications on this device: on, off, following whoever signs in; Supabase and pretend versions
 
@@ -114,7 +114,8 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 
 ## Shop PC (`shop-pc/`)
 
-- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and allow-listed function calls against the local database as the staff member's login, the POS login signed with the local key, live updates from LISTEN/NOTIFY, app orders in hybrid (read and answered on the cloud with the PC's device token, the bill here), pairing, the first copy of the business, the sync worker, the daily comparison, the move back to the cloud, migrations at start
+- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and allow-listed function calls against the local database as the staff member's login, the POS login signed with the local key, live updates from LISTEN/NOTIFY, app orders in hybrid (read and answered on the cloud with the PC's device token, the bill here), pairing, the first copy of the business, the sync worker, the daily comparison, the move back to the cloud, migrations at start, the updates (checked every hour, installed at 4 am or on Update now)
+- [Installer and updates](../shop-pc/installer/README.md) — Setup.exe for Windows and a .deb for Linux (PostgreSQL and the program as services), the launcher that swaps versions and goes back from one that will not start, the signed release list, the release workflow (`.github/workflows/release.yml`, `scripts/release/`), the release key
 
 ## Database
 

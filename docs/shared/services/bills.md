@@ -9,5 +9,7 @@ What it is for: what the Floor, Bill and Kitchen pages need from the database, a
   `setDiscount`/`removeDiscount`, `pay` (record_payment: what was handed over, change in the same currency, cash only),
   `cancelMoney` (cancel_transaction), `close` (close_bill: nothing left, a payment, a debt on a customer, or a write-off
   with a note), `setDone` (set_line_done). The adds and payments take a request key (REQUEST KEY RULE).
-- `supabase/bills.ts` (tested with a fake client: the inputs sent), `mock/bills.ts` (the database's checks and codes,
-  tested). Every function and column name is checked against `sql/` by `supabase/contract.test.ts`.
+- `supabase/bills.ts`, tested on real rows in `supabase/bills.int.test.ts`: Riva's waiter works the test tables 91–93 on
+  the development database (open, send, pay, discount, cancel, "wants bill", move, close) and the database answers (NO
+  DUMMY DATA RULE); every bill a run opens it closes. Every function and column name is checked against `sql/` by
+  `supabase/contract.test.ts`.
