@@ -100,7 +100,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Expenses](shared/services/expenses.md) — expenses, kinds, the drawer and cash moves; Supabase version, tested on real rows
 - [Inventory](shared/services/inventory.md) — stock, batches, losses, corrections; Supabase and pretend versions
 - [Suppliers](shared/services/suppliers.md) — suppliers, invoices, stock received, invoice money; Supabase version, tested on real rows
-- [Customers](shared/services/customers.md) — the business's customers and their debts per bill; Supabase and pretend versions
+- [Customers](shared/services/customers.md) — the business's customers and their debts per bill; Supabase version, tested on real rows
 - [Customer services](shared/services/customer.md) — the customer app's sign-in, account and places; reads direct, writes through the customer cloud API
 - [Login](shared/services/auth.md) — who is signed in, the owner's email login, log out, a login taken away
 - [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs; Supabase version, tested on real rows
