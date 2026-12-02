@@ -1,7 +1,7 @@
 // shared/services/customer.ts — every outside dependency of the customer app (apps/customer, go.fasolya.com) as one
 // interface (CLAUDE.md section 5). The customer app talks only to the cloud: reads go straight to the database, every
 // write goes through the customer cloud API (cloud/functions/customer-api, WHO LOGS A FAILED ACTION). The page logic
-// knows only this file; apps/customer/services.container.ts picks the Supabase or pretend implementation.
+// knows only this file; apps/customer/services.container.ts gives it the Supabase one.
 // Customers sign up and log in with their email and a 6-digit code, never a password (EMAIL CODE LOGIN RULE).
 import type { PushService } from "./push.ts";
 
@@ -148,7 +148,7 @@ export interface AccountService {
   setPhoto(choice: Profile["photoChoice"], file?: Blob): Promise<{ photoChoice: Profile["photoChoice"]; photoPath: string | null }>;
   /** A short-lived link to the customer's own photo (the bucket is private). */
   photoUrl(path: string): Promise<string | null>;
-  /** CUSTOMER ACCOUNT DELETION RULE. Errors: ORDERS_OPEN (a delivery or takeaway not finished). */
+  /** CUSTOMER ACCOUNT DELETION RULE. Errors: ORDER_ACTIVE (an approved delivery or takeaway not finished; one still waiting is cancelled). */
   deleteAccount(): Promise<void>;
 }
 

@@ -1,0 +1,211 @@
+// shared/services/supabase/customer.int.test.ts — the customer app's services on real rows (NO DUMMY DATA RULE): on the
+// development copy of the cloud database two customers sign up with an email code, find Riva, sit at her tables by their QR
+// codes, chat, leave, and Riva's owner puts a bill on one of them as a debt, which she confirms or denies in the app, as a
+// real evening goes. Every customer a run makes deletes their account at the end, as a customer would. Skipped without the
+// development cloud database. Not covered here: the own photo (file storage) and live updates (Realtime), which the
+// development copy does not answer.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { startDevCloud, cloudSkip as skip, type DevCloud } from "./dev-cloud.int.ts";
+import { supabaseCustomerServices } from "./customer.ts";
+import { supabaseBills } from "./bills.ts";
+import { supabaseOnlineOrders } from "./online-orders.ts";
+import { nextStep, type OnlineOrdersDb } from "../online-orders.ts";
+import { newRequestKey } from "../request-key.ts";
+import { errorCode } from "../errors.ts";
+import type { BillsDb } from "../bills.ts";
+import type { CustomerServices } from "../customer.ts";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
+const RIVA = 1, BURGER = 1001, TABLE_FIVE = 1000;   // sql_test/01_two_businesses.sql
+let cloud: DevCloud, owner: SupabaseClient, bills: BillsDb, staff: OnlineOrdersDb, sara: CustomerServices, lana: CustomerServices;
+const opened: number[] = [], people: CustomerServices[] = [];
+const stamp = Date.now();
+
+/** A customer signs up in the customer app: their email, the code from their mailbox, their name and nickname. */
+async function signUp(name: string, nickname: string) {
+  const c = supabaseCustomerServices(cloud.url, cloud.publishableKey);
+  const email = `${nickname.toLowerCase()}.${stamp}@test.io`;
+  await c.auth.sendCode(email);
+  await c.auth.verifyCode(email, cloud.codeFor(email)!);
+  await c.auth.register(name, nickname);
+  people.push(c);
+  return c;
+}
+/** A table bill at Riva and its QR code, opened by the owner. */
+async function seat(number: number) {
+  const place = (await bills.floor()).places.find((p) => p.number === number)?.id ?? await bills.addPlace(newRequestKey(), number, null);
+  const id = await bills.openBill(newRequestKey(), place, "on_site");
+  opened.push(id);
+  return { id, token: (await bills.bill(id)).joinToken };
+}
+async function closeAll() {
+  for (const id of opened) {
+    const b = await bills.bill(id);
+    if (!b.isClosed) await bills.close(newRequestKey(), id, b.lines.length ? { way: "write_off", note: "test evening ends" } : { way: "none" });
+  }
+}
+
+before(async () => {
+  if (skip) return;
+  cloud = await startDevCloud();
+  owner = await cloud.owner(RIVA);
+  bills = supabaseBills(owner, () => {});
+  staff = supabaseOnlineOrders(owner, () => {});
+  sara = await signUp("Sara Ali", "Sara");
+  lana = await signUp("Lana Aziz", "Lana");
+});
+after(async () => {
+  if (skip) return;
+  try {
+    await closeAll();
+    for (const p of people) if ((await p.auth.current())?.profile) await p.account.deleteAccount();
+  } finally { await cloud.close(); }
+});
+
+test("sign-up: a wrong code is refused; the right one signs in without an account; the name step makes it", { skip }, async () => {
+  const c = supabaseCustomerServices(cloud.url, cloud.publishableKey);
+  const email = `Mona.${stamp}@Test.io`;
+  await c.auth.sendCode(email);
+  const right = cloud.codeFor(email.toLowerCase())!;
+  assert.ok(right, "the code is sent to the email written in small letters");
+  assert.equal(await code(c.auth.verifyCode(email, right === "000000" ? "111111" : "000000")), "WRONG_CODE");
+  const s = await c.auth.verifyCode(email, right);
+  assert.deepEqual([s.email, s.profile], [email.toLowerCase(), null]);
+  assert.equal(await code(c.auth.register("Mona", "x".repeat(31))), "INVALID_VALUE", "a nickname is at most 30 characters");
+  const p = await c.auth.register("Mona Karim", "");
+  people.push(c);
+  assert.deepEqual([p.name, p.nickname, p.colorMode, p.photoChoice, p.enableChat], ["Mona Karim", null, "system", "default", true]);
+  assert.equal((await c.auth.current())?.profile?.name, "Mona Karim");
+});
+
+test("profile: name, nickname, theme and light or dark are saved; a nickname too long is refused and nothing changes", { skip }, async () => {
+  await lana.profile.update({ name: "Lana A.", nickname: "Lana", themeId: "dark", colorMode: "dark" });
+  const p = (await lana.auth.current())!.profile!;
+  assert.deepEqual([p.name, p.nickname, p.themeId, p.colorMode], ["Lana A.", "Lana", "dark", "dark"]);
+  assert.equal(await code(lana.profile.update({ name: "Lana", nickname: "x".repeat(31), themeId: null, colorMode: "light" })), "INVALID_VALUE");
+  assert.equal((await lana.auth.current())!.profile!.colorMode, "dark");
+  const none = await lana.account.setPhoto("none");
+  assert.deepEqual([none.photoChoice, (await lana.auth.current())!.profile!.photoChoice], ["none", "none"], "initials instead of a picture");
+  assert.equal(await code(lana.account.setPhoto("own")), "INVALID_VALUE", "their own photo needs the file");
+});
+
+test("places: Riva is found by name and opens by her link; a pinned place comes first; a link nobody has is null", { skip }, async () => {
+  const found = (await sara.places.search({ text: "Riva", type: "", near: null, offset: 0 })).results;
+  const riva = found.find((p) => p.id === RIVA)!;
+  assert.deepEqual([riva.slug, riva.type, riva.pinned], ["riva", "restaurant", false]);
+  await sara.places.pin(RIVA, true);
+  const all = (await sara.places.search({ text: "", type: "", near: null, offset: 0 })).results;
+  assert.deepEqual([all[0].id, all[0].pinned], [RIVA, true]);
+  assert.equal((await lana.places.search({ text: "", type: "", near: null, offset: 0 })).results.find((p) => p.id === RIVA)?.pinned, false,
+    "a pin is only her own");
+  await sara.places.pin(RIVA, false);
+  const info = (await sara.place.get("riva"))!;
+  assert.deepEqual([info.id, info.isClosed, info.currency.code], [RIVA, false, "IQD"]);
+  assert.equal(await sara.place.get(`nobody-${stamp}`), null);
+  assert.ok((await sara.place.menu(RIVA)).some((d) => d.id === BURGER));
+});
+
+test("account: a phone and a delivery address from the city list are saved and removed; only her own", { skip }, async () => {
+  await sara.account.addContact(" 07701234567 ");
+  const [phone] = await sara.account.contacts();
+  assert.equal(phone.phone, "07701234567");
+  assert.deepEqual(await lana.account.contacts(), [], "Lana never sees Sara's phone");
+  assert.equal(await code(lana.account.removeContact(phone.id)), "NOT_FOUND");
+  const city = (await sara.account.cities("Baghdad"))[0];
+  assert.equal(city.name.en, "Baghdad");
+  await sara.account.addAddress(city.id, "Street 14", "");
+  const [home] = await sara.account.addresses();
+  assert.deepEqual([home.idCity, home.street, home.unit, home.city?.en], [city.id, "Street 14", null, "Baghdad"]);
+  await sara.account.removeAddress(home.id);
+  await sara.account.removeContact(phone.id);
+  assert.deepEqual([await sara.account.contacts(), await sara.account.addresses()], [[], []]);
+});
+
+test("at the table: each joins her bill by its QR code; a wrong code is refused; she sees her seat and her bill and asks for it", { skip }, async () => {
+  const five = await seat(5), seven = await seat(77);
+  assert.equal(await code(sara.table.join(RIVA, five.id, "00000000-0000-4000-8000-000000000000")), "NOT_FOUND", "another bill's code");
+  await sara.table.join(RIVA, five.id, five.token);
+  await lana.table.join(RIVA, seven.id, seven.token);
+  const s = (await sara.place.seat())!;
+  assert.deepEqual([s.idBusiness, s.slug, s.place], [RIVA, "riva", "5"]);
+  await bills.send(newRequestKey(), five.id, [{ idProduct: BURGER, quantity: 1 }]);
+  const b = (await sara.table.bill(RIVA))!;
+  assert.deepEqual([b.idReservation, b.table, b.askedAt], [five.id, "5", null]);
+  await sara.table.askForBill(RIVA);
+  assert.ok((await sara.table.bill(RIVA))!.askedAt);
+  assert.equal(await lana.table.bill(1 + RIVA), null, "nothing at a place she is not at");
+});
+
+test("chat: Lana asks Sara, Sara accepts, they write; a block ends it and Lana can no longer ask; unblocked she can", { skip }, async () => {
+  const saraHere = (await lana.table.people(RIVA)).find((p) => p.nickname === "Sara")!;
+  assert.equal(saraHere.table, "5");
+  await lana.table.askToChat(RIVA, saraHere.idJoin);
+  assert.equal(await code(lana.table.askToChat(RIVA, saraHere.idJoin)), "CHAT_EXISTS", "a second tap");
+  const asked = (await sara.table.chats(RIVA)).find((c) => c.nickname === "Lana")!;
+  assert.deepEqual([asked.status, asked.askedByMe, asked.table], ["requested", false, "77"]);
+  await sara.table.answerChat(RIVA, asked.id, true);
+  await lana.table.send(RIVA, asked.id, "Hi from table 77");
+  await sara.table.send(RIVA, asked.id, "Hi!");
+  assert.deepEqual((await lana.table.messages(asked.id)).map((m) => [m.mine, m.body]), [[true, "Hi from table 77"], [false, "Hi!"]]);
+  await sara.table.block(RIVA, null, asked.id);
+  assert.deepEqual((await sara.account.blocks()).map((b) => b.nickname), ["Lana"]);
+  assert.equal((await lana.table.people(RIVA)).some((p) => p.nickname === "Sara"), false, "Sara is gone from Lana's list");
+  await sara.account.unblock((await sara.account.blocks())[0].id);
+  assert.deepEqual(await sara.account.blocks(), []);
+  await sara.account.setChat(false);
+  assert.equal((await lana.table.people(RIVA)).some((p) => p.nickname === "Sara"), false, "chat off: in nobody's list");
+  assert.equal(await code(sara.table.askToChat(RIVA, (await sara.table.people(RIVA)).find((p) => p.nickname === "Lana")?.idJoin ?? 0)),
+    "CHAT_OFF");
+  await sara.account.setChat(true);
+});
+
+test("a debt: the owner puts Sara's bill on her app account; she is asked, denies it once, and it shows in History", { skip }, async () => {
+  const five = opened[0];
+  const join = (await owner.from("join_table").select("id, id_customer").eq("id_reservation", five)).data!.find(() => true)!;
+  const { data, error } = await owner.rpc("find_or_create_app_business_customer", { p_id_join_table: join.id });
+  assert.equal(error, null);
+  await bills.close(newRequestKey(), five, { way: "debt", idCustomer: Number((data as { id: number }).id) });
+  const [debt] = (await sara.account.debts()).filter((d) => d.idBusiness === RIVA && d.status === "pending");
+  assert.deepEqual([debt.placeName, debt.amount, debt.stillOwed], [(await sara.place.get("riva"))!.name, 15000, 15000]);
+  assert.deepEqual(await lana.account.debts(), [], "only her own");
+  await sara.account.answerDebt(debt, false);
+  assert.equal(await code(sara.account.answerDebt(debt, true)), "DEBT_ALREADY_ANSWERED");
+  assert.equal((await sara.account.debts()).find((d) => d.id === debt.id)?.status, "denied");
+  const v = (await sara.orders.visits(0)).visits.find((x) => x.idReservation === five)!;
+  assert.deepEqual([v.place.slug, v.table, v.type], ["riva", "5", "on_site"]);
+  assert.equal(await sara.place.seat(), null, "a closed bill ends her seat");
+});
+
+test("leaving the table ends the chat for both; a takeaway on its way stops her from deleting her account; a waiting one is cancelled by it", { skip }, async () => {
+  await lana.table.leave(RIVA);
+  assert.equal(await lana.place.seat(), null);
+  assert.equal(await code(lana.table.chats(RIVA)), "NOT_SEATED");
+  const ids = [(await sara.auth.current())!.profile!.id, (await lana.auth.current())!.profile!.id];
+  assert.equal((await cloud.admin.query(`SELECT count(*)::int AS n FROM public.customer_chat WHERE id_business = $1
+    AND id_customer_requester = ANY($2::uuid[]) AND id_customer_receiver = ANY($2::uuid[])`, [RIVA, ids])).rows[0].n, 0, "the chat is deleted for both");
+  // Riva approves a takeaway: while it is on its way her account stays
+  const group = await lana.place.checkout(newRequestKey(), RIVA, [{ idProduct: BURGER, quantity: 1 }], "takeaway");
+  const { idReservation } = await staff.approve(group, []);
+  opened.push(idReservation!);
+  assert.equal(await code(lana.account.deleteAccount()), "ORDER_ACTIVE");
+  const o = (await staff.approved({ sort: "bill", descending: true, offset: 0 })).rows.find((r) => r.idBill === idReservation)!;
+  await staff.setStep(o.id, nextStep(o));
+  await bills.close(newRequestKey(), idReservation!, { way: "write_off", note: "test evening ends" });   // ready and closed: picked up
+  // a second one still waiting for Riva is cancelled by the deletion, so staff never approve an order nobody will take
+  const waiting = await lana.place.checkout(newRequestKey(), RIVA, [{ idProduct: BURGER, quantity: 1 }], "takeaway");
+  await lana.account.deleteAccount();
+  assert.equal((await lana.auth.current())?.profile ?? null, null);
+  assert.equal((await staff.listWaiting()).orders.some((w) => w.orderGroup === waiting), false);
+});
+
+test("a garbled QR code is refused as not found, never as \"something went wrong\"", { skip, todo: "pending-issues.md: A garbled QR code gives Something went wrong" }, async () => {
+  const t = await seat(78);
+  assert.equal(await code(sara.table.join(RIVA, t.id, "wrong")), "NOT_FOUND");
+});
+
+test("a debt shows in the currency of the place that gave it", { skip, todo: "pending-issues.md: A debt in the customer app has no currency" }, async () => {
+  const [debt] = await sara.account.debts();
+  assert.deepEqual([debt.currency.code, debt.currency.decimals], ["IQD", 0]);
+});

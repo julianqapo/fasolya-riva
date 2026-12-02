@@ -72,10 +72,9 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ## Remove the pretend services (owner, 2026-12-01: NO DUMMY DATA RULE)
 
-- **Where it stands:** `shared/services/mock/` still holds a pretend version of most services (bills, stock, customers,
-  suppliers, reports, …) with rows written in code, tested only against themselves, and
-  `apps/customer/app/login/login.test.ts` uses the pretend customer service. Done (2026-12-01): Settings, Staff, Logs, Printers,
-  Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections, Reports and Online orders, each now tested on real rows in `shared/services/supabase/<area>.int.test.ts` (the cloud-only ones on `supabase/dev-cloud.int.ts`). Also dummy data, same fix: the `supabase/*.test.ts`
+- **Where it stands:** `shared/services/mock/` still holds a pretend version of the services left (stock, push, the shop PC,
+  the owner's login) with rows written in code, tested only against themselves. Done (2026-12-01): Settings, Staff, Logs, Printers,
+  Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections, Reports, Online orders and the customer app, each now tested on real rows in `shared/services/supabase/<area>.int.test.ts` (the cloud-only ones on `supabase/dev-cloud.int.ts`). Also dummy data, same fix: the `supabase/*.test.ts`
   files that answer with a fake client and rows written in code, and `sql_test/60_nightly_jobs.sql`, which writes 55
   month-ends straight into `monthly_business_summary_snapshot` with its triggers off instead of letting the nightly job
   make them.
@@ -131,6 +130,27 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   leaves out those 60,000, and the drawer holds 60,000 more than the day's sales say.
 - **Proposed fix:** filter on `discharged_at` instead of `created_at` (app code only, no migration); add a check to
   `supabase/reports.int.test.ts`.
+
+## A debt in the customer app has no currency (found 2026-12-01)
+
+- **What goes wrong:** `list_my_debts` gives each debt's currency as its code only (`"IQD"`), while the customer app
+  reads it as the full currency (code, symbol, decimals), so every debt on Account and in the bell comes with no currency
+  at all, and with 0 decimals.
+- **Example:** Riva works in IQD and puts 15,000 on Sara's account; Sara's bell shows "15,000" with no "IQD". A place
+  whose base currency is the US dollar puts $12.50 on her account; amounts are kept in cents, so she is asked to confirm
+  "1,250".
+- **Proposed fix:** a migration that makes `list_my_debts` give the currency as `get_business` does (code, symbol,
+  decimal_places); the waiting test in `supabase/customer.int.test.ts` (marked todo) then passes.
+
+## A garbled QR code gives "Something went wrong" (found 2026-12-01)
+
+- **What goes wrong:** a table's join code is a uuid; a link whose code is cut or mistyped is not one, so the database
+  refuses the call before `join_reservation` runs, with a raw error the app can only show as "Something went wrong"
+  (CLEAR ERRORS), instead of "This table is not open yet, or the code is wrong".
+- **Example:** Lana's camera reads a scratched QR code as `.../join/412/3f2a9`; she is told something went wrong and
+  tries again and again, instead of being told to ask the waiter.
+- **Proposed fix:** the customer service refuses a code that is not a uuid's shape with NOT_FOUND before calling (app
+  code only, no migration); the waiting test in `supabase/customer.int.test.ts` (marked todo) then passes.
 
 ## Before launch: the live apps run on the development database (owner, 2026-11-29)
 

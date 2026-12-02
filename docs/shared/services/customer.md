@@ -19,4 +19,9 @@ implementation in `apps/customer/services.container.ts`; logic hooks get it with
 **Reads** go straight to the database as the customer's own login. **Writes** go through the customer cloud API
 (`customerApi`, `cloud/functions/customer-api`), which runs them as the same login and logs a failure for the
 developer (WHO LOGS A FAILED ACTION). Every call gives up after 10 seconds (TIMEOUT) and fails with the database's own
-code. Implementations: `supabase/customer.ts`; pretend one for the tests: `mock/customer.ts`.
+code. Implementation: `supabase/customer.ts`, tested on real rows in `supabase/customer.int.test.ts` on the development
+copy of the cloud database (NO DUMMY DATA RULE): two customers sign up with an email code, find Riva, join her tables by
+their QR codes, chat, block, take a debt the owner put on their account, and delete their accounts. Why: the pretend one
+answered what its writer expected; the real rows showed that a debt comes without its currency and a garbled QR code
+answers "Something went wrong" (pending-issues.md). Not covered there: the own photo (file storage) and live chat
+updates (Realtime), which the development copy does not answer.
