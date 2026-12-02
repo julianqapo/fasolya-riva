@@ -138,7 +138,6 @@
   "error.WISH_ALREADY_GIFTED": "أُهديت هذه الأمنية من قبل.",
   "error.ORDER_NOT_PENDING": "ردّ المكان على هذا الطلب؛ اسأل النادل.",
   "error.CHAT_EXISTS": "لديك دردشة أو طلب مع هذا الشخص.",
-  "error.CHAT_UNAVAILABLE": "لا يستطيع هذا الشخص الدردشة الآن.",
   "error.NO_PERMISSION": "لا يمكنك فعل هذا هنا.",
   "error.UNKNOWN": "حدث خطأ ما. حاول مجدداً.",
   "invite": "ادعُ صديقاً",

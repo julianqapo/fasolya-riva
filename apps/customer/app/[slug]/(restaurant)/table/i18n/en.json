@@ -138,7 +138,6 @@
   "error.WISH_ALREADY_GIFTED": "This wish was already gifted.",
   "error.ORDER_NOT_PENDING": "The place already answered this order; ask the waiter.",
   "error.CHAT_EXISTS": "You already have a chat or request with this person.",
-  "error.CHAT_UNAVAILABLE": "This person cannot chat now.",
   "error.NO_PERMISSION": "You cannot do this here.",
   "error.UNKNOWN": "Something went wrong. Try again.",
   "invite": "Invite a friend",

@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { errorCode } from "@fasolya/services/errors";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { useOrder } from "../order.logic.ts";
+import { orderErrorKey, useOrder } from "../order.logic.ts";
 import { typeOf } from "../../business-types/index.ts";
 import { useStored } from "@fasolya/ui/stored";
 import { OPENED_PLACE } from "../customer-shell.tsx";
@@ -37,7 +37,7 @@ export function usePlacePage(slug: string, t: (k: string, v?: Record<string, str
     const on = !pinned;
     setPinned(on);
     try { await places.pin(o.place.id, on); toast(t(on ? "pinned" : "unpinned", { name: o.place.name })); }
-    catch (e) { setPinned(!on); toast(t(`error.${errorCode(e)}`), "danger"); }
+    catch (e) { setPinned(!on); toast(t(orderErrorKey(errorCode(e))), "danger"); }   // the same refusals a place answers to an order
   }, [o.place, o.signedIn, pinned, places, router, slug, toast, t]);
 
   const placeOrder = useCallback(async () => {

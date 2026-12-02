@@ -47,7 +47,6 @@
 .page .danger { color: var(--danger-text); }   /* beats the shared button row's colour: inherit */
 .photo { display: grid; place-items: center; gap: 12px; padding: 8px 0; }
 .photoActs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.cities { max-height: 200px; overflow: auto; }
 .debt { flex-wrap: wrap; padding-block: 8px; }
 /* as designed: a row's icon is as tall as its words (1em, the text's colour); the value and the arrow are small and grey */
 .page svg { width: 1em; height: 1em; flex: none; }   /* a row's icon at 15px, the arrow at the grey value's 12px */

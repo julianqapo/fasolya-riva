@@ -426,6 +426,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [save_push_subscription](rpc/save_push_subscription.sql) — (cloud) saves where to send Web Push to this device, for the logged-in staff member or customer, as the app says (p_app, 0080; CLAUDE.md section 8)
 - [remove_push_subscription](rpc/remove_push_subscription.sql) — (cloud) turns push off on this device for the logged-in person, in the app that asks (p_app, 0080; hard delete on the SOFT-DELETE RULE's list)
 - [fn_rls_server_business](rpc/fn_rls_server_business.sql) — (cloud) for read policies (RLS): the login's business when the login is that business's ACTIVE local server (sync account or printer server, ONE ACTIVE SERVER RULE), otherwise NULL
+- [fn_menu_photo](rpc/fn_menu_photo.sql) — (cloud) whether a photo file is one the menu shows (uploaded, active dish, open place); the storage policy that lets visitors who are not signed in see dish photos (0190)
 - [fn_rls_customer_since](rpc/fn_rls_customer_since.sql) — (cloud) when the login's current customer account started; customer read policies show only rows made since (0082)
 - [fn_rls_customer_order_current](rpc/fn_rls_customer_order_current.sql) — (cloud) true when a delivery's bill was opened since the customer account started (0082)
 - [erase_customer_delivery_data](rpc/erase_customer_delivery_data.sql) — cUSTOMER ACCOUNT DELETION RULE step 3: replaces the phone and address of a deleted customer's FINISHED (delivered / picked up / cancelled, and its bill closed) delivery records of one business with '[erased]' (the delivery CHECK stays true)
@@ -795,3 +796,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0187_no_password_customers](migrations/0187_no_password_customers.sql) — both: fn_customer_uid refuses a password login (EMAIL CODE LOGIN RULE)
 - [0188_releases_bucket](migrations/0188_releases_bucket.sql) — cloud: the storage bucket 'releases' (public to read, written only by the release workflow): the shop PCs' signed updates
 - [0189_my_orders_keep_notes](migrations/0189_my_orders_keep_notes.sql) — cloud: list_my_orders keeps each accepted dish's note for the kitchen, so the customer still sees "no onions"
+- [0190_menu_photos_for_visitors](migrations/0190_menu_photos_for_visitors.sql) — cloud: a visitor who is not signed in sees the dish photos of a menu (fn_menu_photo, storage policy products_read_menu), nothing else in the bucket

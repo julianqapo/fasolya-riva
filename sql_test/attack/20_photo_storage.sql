@@ -19,8 +19,8 @@ SELECT CASE WHEN pg_catalog.to_regclass('storage.buckets') IS NULL THEN skip('O0
 SELECT CASE WHEN pg_catalog.to_regclass('storage.objects') IS NULL THEN skip('O02 no storage here (not Supabase)') ELSE
   is(pg_temp.bucket($$SELECT string_agg(policyname, ', ' ORDER BY policyname) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
                        AND policyname LIKE 'products%'$$),
-     'products_delete_own_folder, products_read, products_update_own_folder, products_write_own_folder',
-     'O02 the bucket has exactly its four policies (writes only into the login''s own business folder)') END;
+     'products_delete_own_folder, products_read, products_read_menu, products_update_own_folder, products_write_own_folder',
+     'O02 the bucket has exactly its five policies (writes only into the login''s own business folder; a visitor reads only the menu''s photos, 0190)') END;
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -9,6 +9,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { errorCode } from "@fasolya/services/errors";
+
+/** The refusals a card's answer can get, each with its own words (app/i18n/); any other is UNKNOWN, never a raw key. */
+const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "INVALID_VALUE", "NOT_SEATED", "CHAT_UNAVAILABLE",
+  "DEBT_ALREADY_ANSWERED"];
+const alertErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 import type { Chat, Debt, Seat } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "./session.tsx";
@@ -79,7 +84,7 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
         if (yes) { setOpen(false); router.push(`/${a.seat.slug}/table?tab=chat&chat=${a.chat.id}`); } else toast(t("alert.declined"));
       } else if (a.kind === "chatok") { markSeen(a.key); drop(a.key); setOpen(false); router.push(`/${a.seat.slug}/table?tab=chat&chat=${a.chat.id}`); }
       else { markSeen(a.key); drop(a.key); setOpen(false); router.push(`/${a.slug}/table?tab=gifts`); }
-    } catch (e) { toast(t(`error.${errorCode(e)}`), "danger"); void load(); }
+    } catch (e) { toast(t(alertErrorKey(errorCode(e))), "danger"); void load(); }
     finally { busy.current = false; }
   }, [account, table, router, toast, t, load]);
 

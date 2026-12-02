@@ -18,7 +18,7 @@ import { useOrder } from "../../../order.logic.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_SEATED", "BILL_CLOSED", "NICKNAME_REQUIRED", "PRODUCT_UNAVAILABLE", "WISH_EXISTS", "WISH_MONTH_USED",
   "PRICE_MISSING", "WISH_TAKEN", "WISH_ALREADY_GIFTED", "ORDER_NOT_PENDING", "CHAT_EXISTS", "CHAT_UNAVAILABLE", "CHAT_OFF", "NOT_FOUND", "INVALID_VALUE",
-  "NO_PERMISSION", "CUSTOMER_INACTIVE"];
+  "NO_PERMISSION", "CUSTOMER_INACTIVE", "BUSINESS_CLOSED"];
 export const tableErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 export const TABS = ["menu", "bill", "gifts", "chat"] as const;
 export type Tab = (typeof TABS)[number];

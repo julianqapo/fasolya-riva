@@ -566,10 +566,13 @@ const track=o=>`<div class="fr-track">${STEPS.map((s,i)=>`<i class="${i<=o.step?
 const liveCard=(o,i,act,sel)=>{const p=place(o.slug);return `<div class="fr-live ${sel?'sel':''}" data-a="${act}:${i}">${logo(p)}<div class="grow"><b>${p.n} · ${STEPS[o.step]}</b><div class="sub">${nowText(o)}</div>${track(o)}</div><span class="sub">${ic('next','flip')}</span></div>`};
 // The order card beside the menu (large screens) or behind "View order" (phone); shared by Fresh and Pass.
 const orderBits=p=>{const L=cartLines(p.slug),n=cartQty(p.slug);
-   const kinds=['At my table','Takeaway','Delivery'],where=['Table 5, from the QR code','Pick it up in about 20 min','To Home, 60 Meter St'][U.kind];
+   const kinds=['At my table','Takeaway','Delivery'],where=['Table 5, from the QR code','Pick it up in about 20 min','Choose a phone and an address'][U.kind];
+   // a delivery's phone and address: never picked for the customer, each chosen in its own window (owner, 2026-12-01; the
+   // app: apps/customer/app/menu-parts.tsx DeliverRows / DeliverWindow)
+   const deliver=U.kind===2?`<div class="inset" style="border-radius:0;border-inline:0;border-bottom:0"><div class="row">${ic('phone')}<div class="grow">Phone<div class="sub" style="color:var(--accent)">Choose…</div></div></div><div class="row">${ic('pin')}<div class="grow">Address<div class="sub" style="color:var(--accent)">Choose…</div></div></div></div>`:'';
    const lines=L.length?L.map(([q,nm,pr,i])=>`<div class="row"><div class="grow">${nm}<div class="sub amt">${f(pr)}</div>${noteLink(p.slug,i)}</div><span class="qbtn" data-a="dec:${i}">−</span><b class="amt" style="min-width:18px;text-align:center">${q}</b><span class="qbtn" data-a="add:${i}">+</span></div>`).join('')
      :empty('bag','Your order is empty','Tap a dish to add it to your order.');
-   const detail=`<div class="head"><div class="sub">${p.n} · ${kinds[U.kind]}</div><b>Your order</b></div><div class="lines">${lines}</div>
+   const detail=`<div class="head"><div class="sub">${p.n} · ${kinds[U.kind]}</div><b>Your order</b></div><div class="lines">${lines}</div>${deliver}
      <div class="tot"><div class="big"><span>Total</span><span class="amt">${f(cartSum(p.slug))}</span></div><div class="sub">${where}. You pay at ${['the table','pick up','the door'][U.kind]}.</div></div>
      <div class="acts"><button class="btn btn-p" data-a="order" ${n&&p.open?'':'disabled'}>Place order</button></div>`;
    const pbar=n?`<div class="pbar" data-a="pd"><div class="qty" style="background:var(--accent);color:var(--on-accent)">${n}</div><div class="grow"><b class="amt">${f(cartSum(p.slug))}</b><span class="sub">${kinds[U.kind]}</span></div><button class="btn btn-p">View order</button></div>`:'';

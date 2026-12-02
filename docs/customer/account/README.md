@@ -24,7 +24,9 @@ heights and looked unplanned; a third card under one column left a hole beside i
   install window (one tap where the browser can, this browser's steps elsewhere) and is hidden once the app is installed.
   A "Confirm this debt" notification opens `/account?window=debts`: Account with the Debts window open (there is no
   debts page).
-- **For orders:** phones, delivery addresses (city search), debts to confirm or deny (DEBT CONFIRMATION RULE), Chats
+- **For orders:** phones, delivery addresses (city search; the form to add one is shared with the order's Phone and
+  Address windows, `app/contact-parts.tsx` and `app/contact.logic.ts`, so both look and work the same; a delivery uses the
+  ones the customer chooses for each order, never the first saved), debts to confirm or deny (DEBT CONFIRMATION RULE), Chats
   (Open to chat on or off, `set_enable_chat`, CUSTOMER CHAT RULE point 0: off, nobody at a restaurant sees you or can
   ask you, and requests waiting for you are declined; then the people you blocked, with unblock). Why the switch: a
   customer who wants a quiet evening keeps their nickname for gift wishes and is still left alone. Rows as designed: icons as tall as the words, small grey values and arrows,

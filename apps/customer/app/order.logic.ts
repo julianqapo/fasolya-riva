@@ -1,7 +1,9 @@
 // apps/customer/app/order.logic.ts — a place's menu and the order being built from it, the same on the place's page and
-// the table page's Menu tab: the place (get_business), its dishes (get_menu, photos signed for an hour), where the
+// the table page's Menu tab: the place (get_business), its dishes (get_menu, photos signed for an hour, for visitors too:
+// 0190), where the
 // customer sits (get_my_seat), the basket kept on this device for this place (sessionStorage: a refresh keeps it), how
-// they order (at their table, which sends only once seated there; takeaway; delivery with a saved phone and address), a note
+// they order (at their table, which sends only once seated there; takeaway; delivery, with the phone and the address the customer chooses for
+// this order in their windows, never picked for them: owner, 2026-12-01; a new one can be added there), a note
 // for the kitchen on each dish ("no onions", kept on the device with the basket, written in its window), and sending it
 // (checkout_order through the cloud API, one request key per order so "Try again" never orders twice: REQUEST KEY RULE).
 // Data only through useCustomerServices().
@@ -13,13 +15,17 @@ import type { Address, Contact, Dish, OrderType, PlaceInfo, Seat } from "@fasoly
 import { useSession } from "./session.tsx";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { notesFor, NOTE_MAX, type Basket, type Notes } from "./order.notes.ts";
+import { useNewContact } from "./contact.logic.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "BUSINESS_CLOSED", "NOT_SEATED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INVALID_VALUE",
-  "TOO_MANY_ITEMS", "QUANTITY_DECIMALS", "NO_PERMISSION", "CUSTOMER_INACTIVE", "NO_DELIVERY_DETAILS"];
+  "TOO_MANY_ITEMS", "QUANTITY_DECIMALS", "NO_PERMISSION", "CUSTOMER_INACTIVE", "NO_DELIVERY_DETAILS", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
+  "NUMBER_TOO_BIG"];
 export const orderErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** What a send answered: sent; already sent before (its reply was lost, then the order changed: REQUEST_KEY_REUSED); or not sent. */
 export type Sent = "sent" | "already" | false;
+/** The window open to choose this delivery's phone or address. */
+export type DeliverWindow = null | "phone" | "address";
 
 const basketKey = (slug: string) => `fasolya:basket:${slug}`;
 const notesKey = (slug: string) => `fasolya:notes:${slug}`;
@@ -37,6 +43,14 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const [notes, setNotes] = useState<Notes>({});
   const [noteFor, setNoteFor] = useState<number | null>(null);   // the dish whose note window is open
   const [noteDraft, setNoteDraft] = useState("");
+  // the delivery's phone and address: none until the customer taps one (owner, 2026-12-01: "the app should not pick
+  // anything"). Why: picking the first saved one sent Lana's lunch to her home while she was at work.
+  const [contactId, setContactId] = useState<number | null>(null);
+  const [addressId, setAddressId] = useState<number | null>(null);
+  const [deliverWin, setDeliverWin] = useState<DeliverWindow>(null);
+  const [deliverError, setDeliverError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const fresh = useNewContact(deliverWin === "address");
   const [kind, setKindValue] = useState<OrderType>(opts.atTable ? "on_site" : "takeaway");
   const [section, setSection] = useState(0);   // 0 = All
   const [error, setError] = useState<string | null>(null);
@@ -53,11 +67,14 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       if (!p || p.isClosed) return;
       const ds = await svc.menu(p.id);
       setDishes(ds);
+      // the dish photos, also for a visitor who is not signed in: storage lets them read the photos this menu shows (0190)
+      const shots = svc.photos(ds.flatMap((d) => d.photos.slice(0, 1))).then(setPhotos, () => {});   // no photo: the dish's letter tile
       if (signedIn) {
-        const [s, c, a, ph] = await Promise.all([svc.seat(), account.contacts(), account.addresses(), svc.photos(ds.flatMap((d) => d.photos.slice(0, 1)))]);
-        setSeat(s); setContacts(c); setAddresses(a); setPhotos(ph);
+        const [s, c, a] = await Promise.all([svc.seat(), account.contacts(), account.addresses()]);
+        setSeat(s); setContacts(c); setAddresses(a);
         if (s?.idBusiness === p.id && !opts.atTable) setKindValue("on_site");
       }
+      await shots;
     } catch (e) { setError(orderErrorKey(errorCode(e))); if (place === undefined) setPlace(null); }
   }, [svc, account, slug, signedIn, opts.atTable]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, [load]);
@@ -83,8 +100,9 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
     for (const d of dishes) if (!seen.has(d.idSection)) seen.set(d.idSection, d.section);
     return [...seen.entries()].map(([id, name]) => ({ id, name, count: dishes.filter((d) => d.idSection === id).length }));
   }, [dishes]);
-  const contact = contacts[0] ?? null, address = addresses[0] ?? null;
-  const canOrder = !!place && place.takesOrders && count > 0 && (kind !== "delivery" || (!!contact && !!address))
+  const contact = contacts.find((c) => c.id === contactId) ?? null, address = addresses.find((a) => a.id === addressId) ?? null;
+  // a visitor who is not signed in may tap Place order: it sends them to sign in, and back here to choose (they have none yet)
+  const canOrder = !!place && place.takesOrders && count > 0 && (kind !== "delivery" || !signedIn || (!!contact && !!address))
     && (kind !== "on_site" || atTable);
 
   const send = useCallback(async (): Promise<Sent> => {
@@ -111,7 +129,32 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   return {
     place, dishes, photos, sections, section, setSection, seat, seatedHere, atTable, signedIn,
     basket, notes, count, total, lines, kinds, kind, setKind: (k: OrderType) => { setKindValue(k); setError(null); },
-    contact, address, canOrder, sending, error, retry: load, send,
+    contacts, addresses, contact, address, canOrder, sending, error, retry: load, send,
+    /** The windows that choose this delivery's phone and address: tap a saved one, or add a new one, which this order then
+     *  uses (the customer typed it here for it). A failed add shows in the window and keeps what was typed. */
+    deliverWin, deliverError, adding, fresh,
+    openDeliver: (w: DeliverWindow) => { setDeliverError(null); setDeliverWin(w); },
+    closeDeliver: () => setDeliverWin(null),
+    choosePhone: (id: number) => { setContactId(id); setDeliverWin(null); setError(null); },
+    chooseAddress: (id: number) => { setAddressId(id); setDeliverWin(null); setError(null); },
+    addPhone: async () => {
+      if (adding) return;
+      setAdding(true); setDeliverError(null);
+      try {
+        const before = new Set(contacts.map((c) => c.id)), list = await fresh.savePhone();
+        setContacts(list); setContactId(list.find((c) => !before.has(c.id))?.id ?? null); setDeliverWin(null); setError(null);
+      } catch (e) { setDeliverError(orderErrorKey(e instanceof DbError ? e.code : errorCode(e))); }
+      finally { setAdding(false); }
+    },
+    addAddress: async () => {
+      if (adding) return;
+      setAdding(true); setDeliverError(null);
+      try {
+        const before = new Set(addresses.map((a) => a.id)), list = await fresh.saveAddress();
+        setAddresses(list); setAddressId(list.find((a) => !before.has(a.id))?.id ?? null); setDeliverWin(null); setError(null);
+      } catch (e) { setDeliverError(orderErrorKey(e instanceof DbError ? e.code : errorCode(e))); }
+      finally { setAdding(false); }
+    },
     add: (id: number) => save({ ...basket, [id]: (basket[id] ?? 0) + 1 }),
     remove: (id: number) => save({ ...basket, [id]: Math.max(0, (basket[id] ?? 0) - 1) }),
     /** The note window of one dish: open with its note, type, Save (an empty note removes it), or close unsaved. */

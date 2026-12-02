@@ -14,6 +14,7 @@ import { Modal } from "@fasolya/ui/components/Modal";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { Avatar } from "../avatar.tsx";
+import { AddressFields, PhoneFields } from "../contact-parts.tsx";
 import { money, word } from "../format.ts";
 import type { T } from "../customer-shell.tsx";
 import type { AccountState } from "./account.logic.ts";
@@ -149,7 +150,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
               <Button variant="quietDanger" data-help="remove-phone" onClick={() => void s.removePhone(c.id)}>{t("remove")}</Button></div>
           ))}
         </div>}
-        <Input label={t("new_phone")} inputMode="tel" dir="ltr" value={s.phone} onChange={(e) => s.setPhone(e.target.value)} />
+        <PhoneFields t={t} c={s.fresh} />
         {err}
         </div>
       </Modal>
@@ -163,20 +164,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
               <Button variant="quietDanger" data-help="remove-address" onClick={() => void s.removeAddress(a.id)}>{t("remove")}</Button></div>
           ))}
         </div>}
-        <Input label={t("city")} value={s.city ? word(s.city.name, lang) : s.cityText} onChange={(e) => { s.setCity(null); s.setCityText(e.target.value); }} />
-        {/* the cities that match, only once the customer types (an open list before typing looked like a stuck dropdown),
-            opening and closing smoothly (NOTHING POPS IN) */}
-        <Reveal show={!s.city && s.cityText.trim() !== "" && s.cities.length > 0}>
-          <div className={`${ui.inset} ${styles.cities}`}>
-            {s.cities.map((c) => (
-              <button key={c.id} type="button" className={ui.row} data-help="pick-city" onClick={() => s.setCity(c)}>
-                <span className={ui.grow}>{word(c.name, lang)}</span><span className={ui.sub}>{word(c.province, lang)}</span>
-              </button>
-            ))}
-          </div>
-        </Reveal>
-        <Input label={t("street")} value={s.street} maxLength={200} onChange={(e) => s.setStreet(e.target.value)} />
-        <Input label={t("unit")} value={s.unit} maxLength={60} onChange={(e) => s.setUnit(e.target.value)} />
+        <AddressFields t={t} lang={lang} c={s.fresh} />
         {err}
         </div>
       </Modal>

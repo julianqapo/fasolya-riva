@@ -81,3 +81,11 @@
 /* a tablet: the section list's entries are 48px tall under a finger (they measured 33); a taller entry, not an invisible
    area, since they sit 2px apart and the areas would cover each other */
 [data-layout="tablet"] .rail button { min-height: 48px; align-items: center; }
+/* a delivery's phone and address in the order: two rows under the dishes, each its label with the chosen value under it
+   (or "Choose…" in the accent, as "Add note" is); a long address wraps, never cut (STRICT SCREEN RULES 14) */
+.deliver { border-top: 0.5px solid var(--border-hairline); flex: none; }
+.pick { padding-block: 8px; }
+.pickIcon { width: 18px; height: 18px; flex: none; color: var(--text-secondary); }
+.pickValue, .pickChoose { display: block; font-size: 13px; overflow-wrap: anywhere; }
+.pickValue { color: var(--text-secondary); }
+.pickChoose { color: var(--accent-primary-text); }

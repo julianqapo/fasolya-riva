@@ -2,7 +2,8 @@
 // the table page's Menu tab, exactly as the Fresh layout draws them (parked/apple-design/customer.html): the place's band
 // (large screens), how you order and where it goes, the sections (chips on the phone, a list on the side on large
 // screens), each dish (name, the line under it, price, photo with +), the order card with each dish's note for the kitchen
-// and its window, the phone's floating bar.
+// and its window, a delivery's phone and address (chosen by the customer in their windows, never picked for them), the
+// phone's floating bar.
 // Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their help: menuHelp (menu-help.ts).
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Choice } from "@fasolya/ui/components/Choice";
@@ -14,7 +15,9 @@ import type { OrderType } from "@fasolya/services/customer";
 import type { OrderState } from "./order.logic.ts";
 import { money, word } from "./format.ts";
 import { Empty, Logo } from "./ui.tsx";
-import { MessageSquareText, ShoppingBag } from "lucide-react";
+import { MapPin, MessageSquareText, Phone, ShoppingBag } from "lucide-react";
+import { AddressFields, PhoneFields } from "./contact-parts.tsx";
+import type { Address } from "@fasolya/services/customer";
 import { NOTE_MAX } from "./order.notes.ts";
 import type { T } from "./customer-shell.tsx";
 import ui from "./ui.module.css";
@@ -22,14 +25,17 @@ import styles from "./menu.module.css";
 
 type P = { t: T; lang: Language; o: OrderState };
 
-/** Where the order goes, in one line: the table, pick it up, or the saved address. */
+/** An address in one line: street, building, city. */
+const addressLine = (a: Address, lang: Language) => [a.street, a.unit, word(a.city, lang)].filter(Boolean).join(", ");
+
+/** Where the order goes, in one line: the table, pick it up, or the address the customer chose. */
 export function whereLine({ t, lang, o }: P): string {
   const p = o.place;
   if (!p) return "";
   if (o.kind === "on_site") return !o.atTable ? t("where.scan") : o.seat?.place ? t("where.table", { n: o.seat.place }) : t("where.table_any");
   if (o.kind === "takeaway") return t("where.pick_up", { name: p.name });
   return o.address && o.contact ? t("where.delivery", { street: [o.address.street, word(o.address.city, lang)].filter(Boolean).join(", ") })
-    : t("where.add_details");
+    : t("where.choose_details");
 }
 
 export function KindSwitch({ t, o }: { t: T; o: OrderState }) {
@@ -143,7 +149,8 @@ export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () =
         )) : <Empty icon={ShoppingBag} title={t("order_empty")} line={t("tap_a_dish")} />}
       </div>
       {withKind && o.kinds.length > 1 && <div className={styles.sheetKind}><KindSwitch t={t} o={o} /></div>}
-      <div className={`${ui.tot} ${withKind && o.kinds.length > 1 ? styles.noTop : ""}`}>
+      <Reveal show={o.kind === "delivery" && o.signedIn}><DeliverRows t={t} lang={lang} o={o} /></Reveal>
+      <div className={`${ui.tot} ${withKind && o.kinds.length > 1 && !(o.kind === "delivery" && o.signedIn) ? styles.noTop : ""}`}>
         <div className={ui.big}><span>{t("total")}</span><span className={ui.amt}>{money(o.total, p.currency, lang)}</span></div>
         <div>{whereLine({ t, lang, o })}. {t(`pay.${o.kind}`)}</div>
         <Reveal show={!!o.error}><p className={ui.err} role="alert">{o.error ? t(o.error) : ""}</p></Reveal>
@@ -152,7 +159,54 @@ export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () =
         <Button touch variant="primary" data-help="place-order" disabled={!o.canOrder} loading={o.sending} onClick={onPlace}>{t("place_order")}</Button>
       </div>
       <NoteWindow t={t} lang={lang} o={o} />
+      <DeliverWindow t={t} lang={lang} o={o} />
     </div>
+  );
+}
+
+/** A delivery's phone and address, each a row that opens its window: "Choose…" in the accent until the customer taps one. */
+function DeliverRows({ t, lang, o }: P) {
+  const row = (help: string, Icon: typeof Phone, label: string, value: string | null, open: () => void) => (
+    <button type="button" className={`${ui.row} ${styles.pick}`} data-help={help} onClick={open}>
+      <Icon aria-hidden className={styles.pickIcon} />
+      <span className={ui.grow}>{label}<span className={value ? styles.pickValue : styles.pickChoose} dir={value ? "auto" : undefined}>{value ?? t("deliver.choose")}</span></span>
+    </button>
+  );
+  return (
+    <div className={styles.deliver}>
+      {row("pick-phone", Phone, t("deliver.phone"), o.contact?.phone ?? null, () => o.openDeliver("phone"))}
+      {row("pick-address", MapPin, t("deliver.address"), o.address ? addressLine(o.address, lang) : null, () => o.openDeliver("address"))}
+    </div>
+  );
+}
+
+/** Choosing this delivery's phone or address (STRICT SCREEN RULES 16: in a window): the saved ones to tap, the chosen one
+ *  tinted, and under them a new one to add, which this order then uses. */
+function DeliverWindow({ t, lang, o }: P) {
+  const shown = o.deliverWin ?? "phone";   // keeps the closing window's look while it shrinks away
+  const saved = shown === "phone" ? o.contacts.length > 0 : o.addresses.length > 0;
+  return (
+    <Modal open={!!o.deliverWin} onClose={o.closeDeliver} title={t(shown === "phone" ? "deliver.phone_title" : "deliver.address_title")}
+      icon={shown === "phone" ? Phone : MapPin} context={t("your_order")} closeLabel={t("close")} wide={shown === "address"}
+      footer={<Button touch variant="primary" data-help={shown === "phone" ? "order-add-phone" : "order-add-address"} loading={o.adding}
+        onClick={() => void (shown === "phone" ? o.addPhone() : o.addAddress())}>{t(shown === "phone" ? "add_phone" : "add_address")}</Button>}>
+      <form className={ui.form} onSubmit={(e) => { e.preventDefault(); void (shown === "phone" ? o.addPhone() : o.addAddress()); }}>
+        {saved && <div className={ui.inset}>
+          {shown === "phone" ? o.contacts.map((c) => (
+            <button key={c.id} type="button" className={`${ui.row} ${c.id === o.contact?.id ? ui.sel : ""}`} data-help="choose-phone" onClick={() => o.choosePhone(c.id)}>
+              <span className={ui.grow} dir="ltr">{c.phone}</span>{c.id === o.contact?.id && <span className={ui.sub}>✓</span>}
+            </button>
+          )) : o.addresses.map((a) => (
+            <button key={a.id} type="button" className={`${ui.row} ${styles.pick} ${a.id === o.address?.id ? ui.sel : ""}`} data-help="choose-address" onClick={() => o.chooseAddress(a.id)}>
+              <span className={ui.grow} dir="auto">{addressLine(a, lang)}</span>{a.id === o.address?.id && <span className={ui.sub}>✓</span>}
+            </button>
+          ))}
+        </div>}
+        {saved && <p className={`${ui.sub} ${ui.flush}`}>{t("deliver.new")}</p>}
+        {shown === "phone" ? <PhoneFields t={t} c={o.fresh} /> : <AddressFields t={t} lang={lang} c={o.fresh} />}
+        <Reveal show={!!o.deliverError}><p className={`${ui.err} ${ui.flush}`} role="alert">{o.deliverError ? t(o.deliverError) : ""}</p></Reveal>
+      </form>
+    </Modal>
   );
 }
 

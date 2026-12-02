@@ -1,4 +1,4 @@
-// apps/customer/app/layout-guard.test.ts — guards for three layout faults the owner found by eye (2026-12-01), so a new
+// apps/customer/app/layout-guard.test.ts — guards for faults the owner found by eye (2026-12-01), so a new
 // page cannot bring them back:
 //   1. a card inside a scrolling list shrank instead of the list scrolling (Account's profile card was a thin strip on a
 //      375×667 phone): the shared list keeps its children's height;
@@ -29,4 +29,13 @@ test("a window with two or more fields spaces them with .form", () => {
     }
   }
   assert.deepEqual(crowded, [], "put the window's fields in <div className={ui.form}>");
+});
+
+// 4. (2026-12-01) a refusal is never shown as a raw key: a bell card answered twice ("You already answered this debt" on
+//    the laptop, then Confirm on the phone) toasted "error.DEBT_ALREADY_ANSWERED". Every error goes through its page's
+//    KNOWN list, whose words the error-messages test checks; an unforeseen code becomes UNKNOWN (CLEAR ERRORS).
+test("a refusal is shown through a KNOWN list, never as a raw error key", () => {
+  const raw = globSync("apps/customer/app/**/*.{ts,tsx}").filter((f) => !f.endsWith(".test.ts"))
+    .flatMap((f) => [...readFileSync(f, "utf8").matchAll(/`error\.\$\{(errorCode|e\b|err)[^`]*`/g)].map((m) => `${f}: ${m[0]}`));
+  assert.deepEqual(raw, [], "map the code through the page's KNOWN list (…ErrorKey)");
 });

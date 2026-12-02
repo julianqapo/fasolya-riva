@@ -72,6 +72,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('delete_unused_batch', 'p_id_product_finish:row', NULL),
   ('find_or_create_app_business_customer', 'p_id_join_table:row', NULL),
   ('find_or_create_business_customer', 'p_name:text p_phone_number:text', NULL),
+  ('fn_menu_photo', 'p_name:row', NULL),   -- the photo file a storage read policy checks; answers only true / false (0190)
   ('fn_rls_customer_order_current', 'p_id_business:row p_id_reservation:row', NULL),   -- the row a read policy checks; answers only true / false (0082)
   ('fn_rls_customer_since', '', NULL),
   ('fn_rls_server_business', '', NULL),

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
-import type { Address, City, Contact, Debt } from "@fasolya/services/customer";
+import type { Address, Contact, Debt } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { toWebp } from "@fasolya/ui/to-webp";
 import { useAppearance } from "@fasolya/ui/appearance";
@@ -19,6 +19,7 @@ import type { Language } from "@fasolya/ui/i18n";
 import { useInstall } from "@fasolya/ui/install-state";
 import { useSession } from "../session.tsx";
 import { useCustomerPush } from "../customer-push.ts";
+import { useNewContact } from "../contact.logic.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "PHOTO_NOT_UPLOADED", "UPLOAD_FAILED",
   "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "DEBT_ALREADY_ANSWERED", "ORDER_ACTIVE", "NAME_REQUIRED", "NICKNAME_LONG", "PHONE_REQUIRED", "ADDRESS_REQUIRED"];
@@ -41,12 +42,6 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   const [blocks, setBlocks] = useState<{ id: number; nickname: string }[]>([]);
   const [name, setName] = useState(me?.name ?? "");
   const [nickname, setNickname] = useState(me?.nickname ?? "");
-  const [phone, setPhone] = useState("");
-  const [cityText, setCityText] = useState("");
-  const [cities, setCities] = useState<City[]>([]);
-  const [city, setCity] = useState<City | null>(null);
-  const [street, setStreet] = useState("");
-  const [unit, setUnit] = useState("");
   const sending = useRef(false);
   const appearance = useAppearance();
   const { language, setLanguage } = useLanguage();
@@ -63,11 +58,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   }, [account, toast, t]);
   useEffect(() => { void loadLists(); }, [loadLists]);
   useEffect(() => { if (win === "name" && me) { setName(me.name); setNickname(me.nickname ?? ""); } }, [win]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {   // the city list, 250ms after the last key
-    if (win !== "addresses") return;
-    const h = setTimeout(() => { account.cities(cityText).then(setCities, () => setCities([])); }, 250);
-    return () => clearTimeout(h);
-  }, [account, cityText, win]);
+  const fresh = useNewContact(win === "addresses");   // the new phone or address being typed (shared with the order: contact.logic.ts)
 
   /** One request at a time; a failure shows in the open window and keeps what was typed. */
   const run = useCallback(async (work: () => Promise<void>, done?: string) => {
@@ -82,7 +73,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     me, win, theme: appearance.choice, setTheme: (c: string) => appearance.choose(c), themes: appearance.list.themes, language,
     setLanguage: (l: Language) => { setLanguage(l); setWin(null); }, open: (w: Window) => { setError(null); setWin(w); }, close: () => setWin(null), busy, error,
     push, install, contacts, addresses, debts, pendingDebts: debts.filter((d) => d.status === "pending"), blocks,
-    name, setName, nickname, setNickname, phone, setPhone, cityText, setCityText, cities, city, setCity, street, setStreet, unit, setUnit,
+    name, setName, nickname, setNickname, fresh,
 
     saveProfile: () => run(async () => {
       if (!me) return;
@@ -105,16 +96,9 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       setProfile({ ...me, ...r });
     }, choice === "none" ? "photo_removed" : "photo_default"),
 
-    addPhone: () => run(async () => {
-      if (!phone.trim()) throw new DbError("PHONE_REQUIRED");
-      await account.addContact(phone); setPhone(""); setContacts(await account.contacts());
-    }, "phone_added"),
+    addPhone: () => run(async () => { setContacts(await fresh.savePhone()); }, "phone_added"),
     removePhone: (id: number) => run(async () => { await account.removeContact(id); setContacts(await account.contacts()); }),
-    addAddress: () => run(async () => {
-      if (!city || !street.trim()) throw new DbError("ADDRESS_REQUIRED");
-      await account.addAddress(city.id, street, unit); setStreet(""); setUnit(""); setCity(null); setCityText("");
-      setAddresses(await account.addresses());
-    }, "address_added"),
+    addAddress: () => run(async () => { setAddresses(await fresh.saveAddress()); }, "address_added"),
     removeAddress: (id: number) => run(async () => { await account.removeAddress(id); setAddresses(await account.addresses()); }),
     answerDebt: (d: Debt, confirm: boolean) => run(async () => { await account.answerDebt(d, confirm); setDebts(await account.debts()); },
       confirm ? "debt_confirmed" : "debt_denied"),

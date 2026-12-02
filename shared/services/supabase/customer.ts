@@ -114,7 +114,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
         place: (r.place as string | null) ?? null, since: String(r.since) } : null;
     },
     async photos(paths) {
-      if (!paths.length || !(await client.auth.getSession()).data.session) return {};
+      if (!paths.length) return {};   // signed in: every photo; a visitor: the photos the menu shows (storage policy, 0190)
       const { data } = await client.storage.from("products").createSignedUrls(paths, 3600);
       return Object.fromEntries((data ?? []).flatMap((d) => (d.signedUrl ? [[d.path ?? "", d.signedUrl] as const] : [])));
     },

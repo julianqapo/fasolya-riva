@@ -92,7 +92,8 @@ export interface PlacePageService {
   menu(idBusiness: number): Promise<Dish[]>;
   /** Where the customer sits now, or null. */
   seat(): Promise<Seat | null>;
-  /** Short-lived links to dish photos (the 'products' bucket is private; signed in only): path → link. */
+  /** Short-lived links to dish photos (the 'products' bucket is private: signed in, every photo; not signed in, only the photos
+   *  a menu shows, 0190): path → link. A photo it may not read is left out, and the dish shows its letter tile. */
   photos(paths: string[]): Promise<Record<string, string>>;
   /** Sends the order; the place approves it (checkout_order). The same key on a retry saves it once (REQUEST KEY RULE).
    *  Errors: NOT_SEATED, PRODUCT_UNAVAILABLE, PRICE_MISSING, BUSINESS_CLOSED, NOT_FOUND, INVALID_VALUE, TOO_MANY_ITEMS,

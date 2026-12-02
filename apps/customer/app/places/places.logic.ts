@@ -11,7 +11,8 @@ import { useToast } from "@fasolya/ui/components/Toast";
 
 /** The type chips, in the studio's order: All, Restaurants, Hotels, Clinics, Shops (business_type.name). */
 export const TYPES = ["", "restaurant", "hotel", "clinic", "retailer"] as const;
-const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "NO_LOCATION"];
+const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "NO_LOCATION",
+  "BUSINESS_CLOSED"];   // pinning a place that closed while the list was open
 export const placesErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** "Good morning / afternoon / evening": from the device's own hour. */

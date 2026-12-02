@@ -6,9 +6,10 @@ BEGIN;
 SELECT * FROM no_plan();
 
 -- D01, P02: no function runs for PUBLIC or anon; logins only on the granted list (00_permission_matrix). The one
--- exception (BUSINESS DIRECTORY RULE, 0119): a visitor who is not signed in may look at a business by its link.
-SELECT is(has_function_privilege('anon', p.oid, 'EXECUTE'), p.proname IN ('get_business', 'get_menu'),
-          'D01 anon calls ' || p.proname || ' only if it is get_business or get_menu')
+-- exception (BUSINESS DIRECTORY RULE, 0119): a visitor who is not signed in may look at a business by its link, and see
+-- its menu's photos (fn_menu_photo, the storage read policy's check, 0190).
+SELECT is(has_function_privilege('anon', p.oid, 'EXECUTE'), p.proname IN ('get_business', 'get_menu', 'fn_menu_photo'),
+          'D01 anon calls ' || p.proname || ' only if it is get_business, get_menu or fn_menu_photo')
   FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace ORDER BY p.proname;
 SELECT is((SELECT count(*) FROM pg_proc p, aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
             WHERE p.pronamespace = 'public'::regnamespace AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'), 0::bigint,

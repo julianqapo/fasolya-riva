@@ -19,6 +19,10 @@ As drawn in the studio (Fresh):
 - **Phone:** while the customer sits at a table here, "You're at <place> · Table N" sits above the dishes and opens the
   table page. On a tablet and a large screen it is not shown here, as designed: the table is reached from Places.
 
+- **Dish photos for everyone (2026-12-01, 0190):** a visitor who is not signed in sees the dish photos too, not only
+  after signing in. Storage lets a visitor read only the photos the menu shows (uploaded, on a dish sold now, of an open
+  place: `fn_menu_photo`, policy `products_read_menu`). Why: a person who scanned the table's QR code saw grey letter
+  tiles instead of food before signing in.
 - **A dish with no photo** shows its first letter on a plain grey tile of the same size (2026-12-01). Why: the orange
   tile read as a photo that failed to load; the same size keeps rows with and without photos in line.
 - **An empty order** shows a bag, "Your order is empty" and "Tap a dish to add it to your order." (the shared `Empty`).
@@ -30,6 +34,7 @@ As drawn in the studio (Fresh):
 | A section | Jumps to its dishes. |
 | A dish / − + | Adds one, or changes how many. − and + are 32px with a 48px touch under a finger (they were 26px with none: a thumb missed them). |
 | Add note (under a dish in the order) | Opens the note window for that dish: one line for the kitchen ("no onions"), at most 200 characters as on the staff Bill, and Save; saved empty, the dish has no note. Once written, the note itself shows there in grey, and a tap opens it again. One note covers all of that dish ("2 burgers, one without onions" is written in the note). The note is kept on the device with the basket, and leaves when its dish leaves the order. Why: a customer allergic to onions had no way to say so (the database, the staff's Online orders, the Kitchen and the ticket already showed notes). |
+| Phone / Address (Delivery, signed in) | Two rows under the dishes, each showing "Choose…" until the customer taps it and chooses. Each opens its window: the saved phones (or addresses) to tap, the chosen one tinted, and under them the same form as Account's to add a new one, which this order then uses. Place order stays off until both are chosen. Nothing is chosen for the customer, not even when only one is saved, and nothing is remembered for next time (owner, 2026-12-01: "the app should not pick anything, the user must choose the number"). Why: the app used to pick the first saved ones, so Lana's lunch order went to her home address while she was at work. A visitor who is not signed in sees "Choose a phone and an address"; Place order sends them to sign in, then back to choose. The form is shared with Account (`app/contact-parts.tsx`, `app/contact.logic.ts`). |
 | View order (phone) | Opens the order. |
 | Place order | Sends the order (`checkout` through the cloud API) with each dish's note; it waits for the place to approve it (SHOWN PRICE RULE). If an earlier try reached the place but its reply was lost, and the order then changed before this tap, the database refuses it (`REQUEST_KEY_REUSED`): the app says "Your order was already sent", empties the order and opens Orders, so nothing is ordered twice. Why: before, it said "Something went wrong" with the order still full, and the customer ordered again. |
 | Star | Pins or unpins the place. |
