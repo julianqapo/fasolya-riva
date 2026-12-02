@@ -70,9 +70,10 @@ SELECT is(atk.run('{"role":"fasolya_api"}', x), c, 'L01 the function owner: ' ||
 SELECT atk.allowed(atk.owner(901), $$SELECT public.update_product(5000, 5000, '{"en":"Cola","ar":"-","syr":"-","ku":"-"}', 'piece', false, false, true)$$, 'L02 remove the cola');
 SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 901 AND id_product = 5000), 2::bigint, 'L02 its two bill lines are still there');
 SELECT ok((SELECT is_deleted FROM public.product WHERE id_business = 901 AND id = 5000), 'L02 the product row is kept, marked removed');
-SELECT atk.refused(atk.owner(901), 'SELECT public.delete_currency(5000)', 'CURRENCY_IN_USE', 'L02 delete the base currency (in use; the trigger refuses it even unused: L01)');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.record_payment(gen_random_uuid(), 5000, 100, 5001, 'cash')$$, 'L02 setup: a dollar payment');
 SELECT atk.refused(atk.owner(901), 'SELECT public.delete_currency(5001)', 'CURRENCY_IN_USE', 'L02 delete a currency money was paid in');
+SELECT atk.refused(atk.owner(901), 'SELECT public.delete_currency(5000)', 'BASE_CURRENCY_DELETE',
+  'L02 delete the base currency: refused with its own reason, never "in use" (0194; the trigger refuses it too: L01)');
 SELECT (atk.val(atk.owner(902), $$SELECT public.add_currency('EUR', 'E', 2)$$) ->> 'id') AS eur \gset
 SELECT atk.allowed(atk.owner(902), format('SELECT public.delete_currency(%s)', :eur), 'L02 allowed: delete a currency nothing used');
 

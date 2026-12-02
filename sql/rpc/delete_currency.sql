@@ -6,7 +6,7 @@
 -- OUTPUT:    {"id": the row}
 -- TABLES:    currency (delete), the money tables (read), log
 -- LOCKS:     business lock and staff row; the changed row FOR UPDATE
--- CHECKS:    owner only; currency in this business (NOT_FOUND); not the base (BASE_CURRENCY_DELETE, by trigger); no money row,
+-- CHECKS:    owner only; currency in this business (NOT_FOUND); not the base (BASE_CURRENCY_DELETE, checked first, 0194; the table's trigger holds it too); no money row,
 --            invoice, rate or snapshot uses it and its totals are 0 (CURRENCY_IN_USE)
 -- CALLED BY: currency settings
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
@@ -25,6 +25,11 @@ BEGIN
 
   PERFORM 1 FROM public.currency WHERE id_business = l.o_id_business AND id = p_id_currency FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('currency %s not found', p_id_currency), 'currency', p_id_currency); END IF;
+  -- the base first (0194): it always has a rate once a second currency exists, so the "in use" check below answered for it
+  -- with "stop offering it instead", which the owner cannot do with the base either
+  IF (SELECT is_base FROM public.currency WHERE id_business = l.o_id_business AND id = p_id_currency) THEN
+    PERFORM public.fn_raise('BASE_CURRENCY_DELETE', 'the base currency cannot be deleted', 'currency', p_id_currency);
+  END IF;
   IF EXISTS (SELECT 1 FROM public.reservation_transaction WHERE id_business = l.o_id_business AND id_currency = p_id_currency)
   OR EXISTS (SELECT 1 FROM public.invoice_transaction WHERE id_business = l.o_id_business AND id_currency = p_id_currency)
   OR EXISTS (SELECT 1 FROM public.expenditure WHERE id_business = l.o_id_business AND id_currency = p_id_currency)

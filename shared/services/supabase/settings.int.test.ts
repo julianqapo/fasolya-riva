@@ -54,9 +54,9 @@ test("a rate: typed the way it is read, either way round; a currency with a rate
   }
 });
 
-// delete_currency's header says the base is refused as BASE_CURRENCY_DELETE, but its "in use" check runs first and the
-// base always has a rate once a second currency exists, so the owner reads "this currency is used" (pending-issues.md)
-test("the base currency is refused with its own reason", { skip, todo: "pending-issues.md: Deleting the base currency" }, async () => {
+// the base is refused with its own reason; before 0194 the "in use" check ran first, and the base always has a rate once a
+// second currency exists, so the owner read "this currency is used; stop offering it instead"
+test("the base currency is refused with its own reason", { skip }, async () => {
   assert.equal(await code(owner.deleteCurrency((await owner.currencies()).find((c) => c.isBase)!)), "BASE_CURRENCY_DELETE");
 });
 

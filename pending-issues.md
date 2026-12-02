@@ -70,16 +70,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Example of what goes wrong if forgotten:** a record added at Namecheap is never seen, e.g. Resend's records there
   would never verify, and the code emails would still reach only the Resend account's own email.
 
-## Deleting the base currency is refused with the wrong reason (found 2026-12-01)
-
-- **What goes wrong:** `delete_currency` checks "in use" before the base, and the base always has a rate once a second
-  currency exists, so deleting the base answers CURRENCY_IN_USE ("this currency is used; stop offering it instead")
-  instead of BASE_CURRENCY_DELETE, which its header promises. It is still refused (the table's trigger also refuses it).
-- **Example:** only a direct call can reach it: the Settings page shows no Delete on the base currency. A future screen
-  that offered it would tell the owner to "stop offering" their base currency, which they cannot do either.
-- **Proposed fix:** a migration that checks `is_base` first in `delete_currency`, raising BASE_CURRENCY_DELETE; the
-  waiting test in `settings.int.test.ts` (marked todo) then passes. Or leave it: nobody can reach it from a screen.
-
 ## The table rule for menu and product names comes in the next update (found 2026-12-01)
 
 - **What is missing:** since 0193 the four functions that write a section's or product's name refuse anything but en, ar,
