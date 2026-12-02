@@ -1,8 +1,21 @@
 #!/bin/sh
 # Runs the repo checks before every commit (CLAUDE.md section 0). Never skip them.
-# 1. The consistency check of the repo as this commit will hold it (--staged: never another session's unfinished files).
-python3 "$(git rev-parse --show-toplevel)/scripts/check-consistency.py" --staged || exit 1
+# Both check the repo as this commit will hold it, never another session's unfinished files on disk (owner, 2026-12-01).
+# Why: several sessions work in this folder at once; one session's half-written files must not block another's commit.
+ROOT="$(git rev-parse --show-toplevel)" || exit 1
+# 1. The consistency check (--staged: what is committed plus what is staged).
+python3 "$ROOT/scripts/check-consistency.py" --staged || exit 1
 # 2. The type check and the tests of the shared code and the apps (themes, motion: CLAUDE.md section 6), once the
-#    packages are installed (npm install). Why: a theme with a missing or unreadable color must never be committed.
-cd "$(git rev-parse --show-toplevel)" || exit 1
-if [ -d node_modules ]; then npm run --silent check > /dev/null || { echo "npm run check failed: run it to see why."; exit 1; }; fi
+#    packages are installed (npm install), on a copy of the staged files in a folder of its own. Why: a theme with a
+#    missing or unreadable color must never be committed.
+[ -d "$ROOT/node_modules" ] || exit 0
+COPY="$(mktemp -d)" || exit 1
+trap 'rm -rf "$COPY"' EXIT
+git -C "$ROOT" checkout-index -a --prefix="$COPY/" || { echo "could not copy the staged files to check them."; exit 1; }
+# the installed packages are shared, but the repo's own packages (@fasolya/*) point into the copy, never the folder
+mkdir "$COPY/node_modules" "$COPY/node_modules/@fasolya"
+for e in "$ROOT"/node_modules/* "$ROOT"/node_modules/.[!.]*; do
+  [ -e "$e" ] && [ "$(basename "$e")" != "@fasolya" ] && ln -s "$e" "$COPY/node_modules/$(basename "$e")"
+done
+for l in "$ROOT"/node_modules/@fasolya/*; do ln -s "$(readlink "$l")" "$COPY/node_modules/@fasolya/$(basename "$l")"; done
+cd "$COPY" && npm run --silent check > /dev/null || { echo "npm run check failed on the staged files: run it to see why."; exit 1; }

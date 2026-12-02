@@ -91,7 +91,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase and pretend versions
 - [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase and pretend versions
 - [Staff](shared/services/staff.md) — staff, permissions; Supabase and pretend versions
-- [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase and pretend versions
+- [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase version, tested on real rows
 - [Logs](shared/services/logs.md) — the change history, filtered and paged; Supabase and pretend versions
 - [Printers](shared/services/printers.md) — the printers, their sections and what the shop computer finds; Supabase and pretend versions
 - [Bookings](shared/services/bookings.md) — a day's bookings, places, and the booking functions; Supabase and pretend versions

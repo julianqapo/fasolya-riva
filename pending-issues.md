@@ -72,17 +72,33 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ## Remove the pretend services (owner, 2026-12-01: NO DUMMY DATA RULE)
 
-- **Where it stands:** `shared/services/mock/` still holds a pretend version of every service (bills, stock, customers,
-  suppliers, reports, …) with rows written in code, and the unit tests next to it, `shared/services/*.test.ts`,
-  `shared/ui/error-messages.test.ts` and `apps/customer/app/login/login.test.ts` use them. CLAUDE.md section 0
-  (NO DUMMY DATA RULE) now forbids that.
-- **Example of what goes wrong if left:** the pretend services fix 1 USD at 1,310 IQD; the owner sets a new rate and a
-  test of a dollar payment still passes, while the real bill shows another total.
-- **Fix, one service at a time:** move each test to the development database: it makes its rows through the real
-  functions as a real business would (sign up, menu, bill, send, pay), then checks the answer. Then delete that pretend
-  service, its mentions in `docs/INDEX.md`, `docs/shared/services/*.md`, the service files' comments and
-  `shared/services/package.json`. Keep a stand-in only for a device (push service, printer). Remove this entry with the
-  last one.
+- **Where it stands:** `shared/services/mock/` still holds a pretend version of most services (bills, stock, customers,
+  suppliers, reports, …) with rows written in code, tested only against themselves, and
+  `apps/customer/app/login/login.test.ts` uses the pretend customer service. Done: Settings (2026-12-01), now tested on
+  real rows in `shared/services/supabase/settings.int.test.ts`. Also dummy data, same fix: the `supabase/*.test.ts`
+  files that answer with a fake client and rows written in code, and `sql_test/60_nightly_jobs.sql`, which writes 55
+  month-ends straight into `monthly_business_summary_snapshot` with its triggers off instead of letting the nightly job
+  make them.
+- **Example of what goes wrong if left:** moving Settings found the pretend service wrong three times: it let a first
+  POS login without a password fail as WEAK_PASSWORD (the database says INVALID_VALUE), refused a rate on the base as
+  INVALID_VALUE (the database: NOT_FOUND), and never ended the owner's login when they set a new POS password (the
+  database does, STAFF TOKEN RULE).
+- **Fix, one service at a time:** write `shared/services/supabase/<area>.int.test.ts` with the shared
+  `supabase/dev-server.int.ts`: it makes its rows through the real functions as a real business would (menu, bill,
+  send, pay), checks the answers, and undoes what it added the way the owner would, so the next run starts the same.
+  Then delete that pretend service and its test, and its mentions in `docs/INDEX.md`, `docs/shared/services/*.md`, the
+  service files' comments and `shared/services/package.json`. Keep a stand-in only for a device (push service,
+  printer). Remove this entry with the last one.
+
+## Deleting the base currency is refused with the wrong reason (found 2026-12-01)
+
+- **What goes wrong:** `delete_currency` checks "in use" before the base, and the base always has a rate once a second
+  currency exists, so deleting the base answers CURRENCY_IN_USE ("this currency is used; stop offering it instead")
+  instead of BASE_CURRENCY_DELETE, which its header promises. It is still refused (the table's trigger also refuses it).
+- **Example:** only a direct call can reach it: the Settings page shows no Delete on the base currency. A future screen
+  that offered it would tell the owner to "stop offering" their base currency, which they cannot do either.
+- **Proposed fix:** a migration that checks `is_base` first in `delete_currency`, raising BASE_CURRENCY_DELETE; the
+  waiting test in `settings.int.test.ts` (marked todo) then passes. Or leave it: nobody can reach it from a screen.
 
 ## Before launch: the live apps run on the development database (owner, 2026-11-29)
 

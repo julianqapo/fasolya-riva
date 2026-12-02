@@ -15,11 +15,18 @@ PC or pretend data (CLAUDE.md section 5).
 - `supabase/` — the cloud versions: `services.ts` builds every service from the project's address and public key;
   `errors.ts` reads the database's code from a failure (`fn_raise` puts `{"code": …}` in the detail), OFFLINE when
   the request never left, else UNKNOWN (tested).
-- `mock/` — pretend versions that answer like the database (same checks, same codes), with tests
-  (`mock/*.test.ts`, run by `npm run check`).
+- Tests on real rows (NO DUMMY DATA RULE, CLAUDE.md section 0): `supabase/dev-server.int.ts` starts the real shop PC
+  server in the test on the development shop PC database (`fasolya_dev`, built by `shop-pc/server/scripts/dev-setup.sh`)
+  and logs in as Riva's or Adam's owner or waiter; a service test (`supabase/<area>.int.test.ts`) then makes its rows
+  through the real functions, as the business would, and checks what the database answers. They run when
+  `FASOLYA_DEV_DB_URL` and `FASOLYA_DEV_ADMIN_URL` are set (the lines dev-setup.sh prints) and are skipped otherwise.
+  Why: a pretend service answered what its writer expected; moving Settings to real rows found answers it had wrong,
+  e.g. the owner's login ends when they set a new POS password.
+- `mock/` — the pretend versions still left, being removed one area at a time (pending-issues.md: Remove the pretend
+  services). Settings has none any more.
 - The staff app's `services.container.ts` always uses Supabase, from the environment (`apps/staff/.env.local`, the
-  development project only; `.env.example` lists the two values); without them it stops with a clear message. The
-  pretend services are for the unit tests only (owner, 2026-11-27: "no more dummy data, use data from the database").
+  development project only; `.env.example` lists the two values); without them it stops with a clear message. Nothing
+  runs on pretend data (owner, 2026-11-27: "no more dummy data, use data from the database"; NO DUMMY DATA RULE).
   Why: a screen tried on pretend data hides what the real database answers (a missing function, a permission, empty
   tables). The local server's adapter comes with the local server (`shortcut:` comment there).
 - Test data for the development database: `scripts/dev-seed.sql` (a test business for an owner account made in the
