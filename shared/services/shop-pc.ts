@@ -77,6 +77,10 @@ export type SetupStatus = {
    *  its address there, and its plain door: closed (a normal day), open (the internet's name cannot be found), back (it
    *  works again; the door shuts in 5 minutes); null when this PC has no door (not a hybrid PC at work) */
   emergency: { name: string; address: string | null; state: "closed" | "open" | "back" } | null;
+  /** the PC's network cards on the shop's network and the one tablets reach it on (shop-pc/server/src/network.ts): the
+   *  chosen card (null: none chosen, or gone), the one that leads to the router (recommended), the address in use, and ask:
+   *  several cards and none chosen; null from a PC that does not say */
+  network: { cards: { name: string; address: string }[]; chosen: string | null; recommended: string | null; address: string | null; ask: boolean } | null;
 };
 
 /** UNSENT CHANGES (a switched-off shop PC): one action never sent to the cloud, as the change history holds it, with its
@@ -120,6 +124,9 @@ export interface ShopPcDb {
   /** Update now (the owner, on the shop PC's address): the PC finishes its printing and starts the new version; tablets
    *  show "server offline" for a few seconds. Errors: OWNER_ONLY, NO_UPDATE (none is ready), CLOUD_ONLY (on the cloud). */
   updateNow(): Promise<void>;
+  /** On the shop PC's setup page: the network card tablets reach it on (no login at the PC itself; from another device a
+   *  staff login of this PC). Errors: LOGIN_AGAIN (log in on this PC first), INVALID_VALUE (that card is not on the PC now). */
+  chooseNetwork(card: string): Promise<SetupStatus>;
   /** After the owner said no: ask again (maybe for another business). */
   startOver(): Promise<SetupStatus>;
 }

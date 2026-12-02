@@ -90,5 +90,20 @@
   "approved.cloud": "Tablets work through this PC and it prints; it needs the internet.",
   "emergency_pc.normal": "If the internet goes down, staff open this PC here:",
   "emergency_pc.open": "The internet is down: staff work on this PC here now:",
-  "emergency_pc.qr": "Scan to open this PC on the Wi-Fi"
+  "emergency_pc.qr": "Scan to open this PC on the Wi-Fi",
+  "network.label": "Tablets reach this PC on",
+  "network.ask": "This PC has several networks. Choose the one the tablets are on.",
+  "network.card": "{name} · {address}",
+  "network.card_recommended": "{name} · {address} · recommended",
+  "network.login": "Log in to choose",
+  "network.error.LOGIN_AGAIN": "Log in on this PC first, then choose the network.",
+  "network.error.INVALID_VALUE": "That network is not on this PC any more. Choose another.",
+  "help.network.summary": "Picks the network the tablets use to reach this PC.",
+  "help.network.step.1": "Tap the one the router gives; it is marked recommended.",
+  "help.network_login.summary": "Opens the login; you come back here after it.",
+  "help.network_login.step.1": "Any staff member of this business may choose.",
+  "network.using": "Tablets reach this PC on {name} · {address}",
+  "network.change": "Change",
+  "help.network_change.summary": "Shows this PC's networks again, to pick another one.",
+  "help.network_change.step.1": "Pick the one the tablets are on."
 }

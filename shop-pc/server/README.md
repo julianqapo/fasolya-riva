@@ -112,11 +112,20 @@ granted to staff logins.
 **The secure address** (https.ts; CLAUDE.md section 2, Local address and HTTPS): once paired, the PC gets a real
    certificate for `<slug>.local.fasolya.com` from Let's Encrypt (DNS proof: the cloud's `shop-pc-dns` function writes the
    one-time record for it, only for its own name), keeps the key in `<data>/tls/` (owner-only), renews it 30 days before it
-   ends, points its name to its private address on the shop's network (on start and when it changes, looked at every 5
-   minutes), and serves the app and live updates over HTTPS on FASOLYA_HTTPS_PORT (443; 0 turns it off, as while
+   ends, points its name to the address of the network card the tablets are on (Which network, below; on start, when it
+   changes, looked at every 5 minutes, and at once when a card is chosen), and serves the app and live updates over HTTPS on FASOLYA_HTTPS_PORT (443; 0 turns it off, as while
    developing; FASOLYA_ACME=staging tries Let's Encrypt's test service). A port another program holds (an old IIS, a VPN
    tool) is tried again every minute until it is free, with the reason in the PC's log; before, one failed start left the
    secure address off until a restart. The plain http port stays for the setup page on this PC.
+**Which network** (network.ts; owner, 2026-12-02): the PC's cards with a shop-network address (private IPv4). One: that one,
+   nothing asked. Several (Windows' Linux tools, VirtualBox, Docker, a VPN add hidden ones that lead only inside the PC): the
+   setup page lists them and a staff member chooses; the card that leads to the router (the system's route toward the
+   internet, looked at every minute, nothing sent) is shown as recommended and used until then, so tablets work meanwhile.
+   The card's name is saved in `<data>/network.json`, never its address, so a new address from the router is followed; the
+   chosen card gone, one card left is used, several and the question comes back. Choosing (`POST /setup/v1/network`) needs
+   the PC itself (the installer's localhost page, no login) or a staff login this PC signed (LOGIN_AGAIN otherwise); a card
+   the PC does not have is INVALID_VALUE. Why: before, the first private address was taken; Riva's laptop listed its Linux
+   tools' 172.20.48.1 before its Wi-Fi's 192.168.1.20, so the name, the announced name and the QR code all led nowhere.
 **Emergency mode** (emergency.ts; hybrid PCs at work only; CLAUDE.md section 2, Local address and HTTPS, step 5): the PC
    announces `<slug>-fasolya.local` on the Wi-Fi (multicast DNS; the next free `-2`, `-3` when taken; if another program holds the name port, it logs it and tries again every minute, never stopping the program) and asks the router
    for its own normal name every minute. While that name cannot be found (or points elsewhere), its plain door on

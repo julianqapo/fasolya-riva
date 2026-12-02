@@ -103,6 +103,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-02 (staff app, the shop PC's setup page, Which network): the plain staff dev server, the PC's answers set in the test
+browser (a PC with two cards, a hidden one listed first), Ready and Approved, each of its states: the question, the card
+gone (INVALID_VALUE), chosen, Change, and a tablet without a login (LOGIN_AGAIN); `scripts/ui-sweep.js` at all 13 sizes of
+section 3, Arabic dark and English light: nothing found but the appearance switch's segments, which touch as built. Not
+checked: a real PC with several cards (Windows with WSL), the page on the PC's own localhost.
+
 2026-12-02 (staff app, the error page): a production build (plain files), with a page made to crash for the check
 (removed after), opened without a login so it showed without a business; `scripts/ui-sweep.js` at all 13 sizes of section
 3, English and Arabic: nothing found, and the message with Try again was on screen at every size, the side menu (the

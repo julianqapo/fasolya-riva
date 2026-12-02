@@ -15,7 +15,6 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { X509Certificate } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 
 const DAY = 86_400_000;
@@ -25,16 +24,6 @@ export type Pem = { key: string; cert: string };
 /** Days left before the certificate ends; 0 when it cannot be read. */
 export function daysLeft(certPem: string, now = Date.now()): number {
   try { return Math.floor((new Date(new X509Certificate(certPem).validTo).getTime() - now) / DAY); } catch { return 0; }
-}
-
-/** The PC's address on the shop's network: its first private IPv4 address (the one its name points to). */
-export function lanAddress(list = networkInterfaces()): string | null {
-  for (const addrs of Object.values(list)) for (const a of addrs ?? []) {
-    if (a.family !== "IPv4" || a.internal) continue;
-    const p = a.address.split(".").map(Number);
-    if (p[0] === 10 || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168)) return a.address;
-  }
-  return null;
 }
 
 /** Let's Encrypt, DNS-01, through the cloud's DNS function. The account and the certificate's keys are made here. */
@@ -55,7 +44,7 @@ export async function obtainCertificate(name: string, opts: { dns: (body: Record
 
 export function startHttps(opts: { dataDir: string; slug: string; port: number; handler: (req: IncomingMessage, res: ServerResponse) => void;
   upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => void; dns: (body: Record<string, unknown>) => Promise<unknown>;
-  obtain?: (name: string) => Promise<Pem>; staging?: boolean; log?: (m: string) => void; now?: () => number; address?: () => string | null;
+  obtain?: (name: string) => Promise<Pem>; staging?: boolean; log?: (m: string) => void; now?: () => number; address: () => string | null;
   portRetryMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`https: ${m}`));
   const name = `${opts.slug}.local.fasolya.com`;
@@ -109,7 +98,7 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
 
   /** The name points to this PC's address on the shop's network, told to the cloud only when it changed. */
   async function point() {
-    const ip = (opts.address ?? lanAddress)();
+    const ip = opts.address();   // the card tablets reach it on (network.ts)
     if (!ip || ip === lastAddress) return;
     await opts.dns({ action: "address", ip });
     lastAddress = ip;
@@ -137,6 +126,8 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
     name,
     /** Done once the first certificate is served and the port really listens (tests wait for it). */
     ready: () => server !== null,
+    /** Points the name again now (a staff member chose another network card): not at the next 5 minutes. */
+    point: tryPoint,
     async stop() { stopped = true; for (const t of timers) { clearInterval(t); clearTimeout(t); } await new Promise<void>((r) => (server ? server.close(() => r()) : r())); },
   };
 }

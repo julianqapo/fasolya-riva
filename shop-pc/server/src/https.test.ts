@@ -10,7 +10,7 @@ import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer as createTcp } from "node:net";
-import { daysLeft, lanAddress, startHttps, type Pem } from "./https.ts";
+import { daysLeft, startHttps, type Pem } from "./https.ts";
 
 function selfSigned(days: number): Pem {
   const dir = mkdtempSync(join(tmpdir(), "fasolya-tls-"));
@@ -78,7 +78,3 @@ test("a port another program holds at start: not ready, tried again, served once
   await h.stop();
 });
 
-test("the address is a private one, or none", () => {
-  assert.equal(lanAddress({ lo: [{ address: "127.0.0.1", family: "IPv4", internal: true } as never], en0: [{ address: "192.168.1.20", family: "IPv4", internal: false } as never] }), "192.168.1.20");
-  assert.equal(lanAddress({ en0: [{ address: "8.8.8.8", family: "IPv4", internal: false } as never] }), null, "never a public address");
-});

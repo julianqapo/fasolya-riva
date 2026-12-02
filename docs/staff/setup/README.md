@@ -33,6 +33,16 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   (`http://riva-fasolya.local`, and under it its numeric address) beside a QR code that opens it: the way in when the
   internet is down and a tablet never saved the link (emergency mode). Side by side, so the card fits every screen from a
   390×844 phone up with the photo bar too.
+- **Which network** (Ready and Approved, only when the PC has more than one network card; owner, 2026-12-02): "This PC has
+  several networks. Choose the one the tablets are on", and a button per card (its name and address; the one that leads to
+  the router marked "recommended", used until someone chooses). Chosen: one line, "Tablets reach this PC on Wi-Fi ·
+  192.168.1.20", with **Change**. While the cards are open the emergency address steps aside, and on Approved its last two
+  lines slide away, so the card fits; on screens up to 800px tall the Ready (Approved) lines step aside for it too. Who may
+  choose: anyone at the PC itself (the installer opens this page on localhost, where there is no PC login), or anyone
+  signed in with a staff login of this PC from a tablet; a tablet without one sees **Log in to choose** in the cards' place. Why: a
+  stranger on the Wi-Fi must not point the tablets elsewhere. Why the card and not its address: the router may give the PC
+  a new address any day, and the PC follows its card. Example: Riva's laptop listed its Linux tools' 172.20.48.1 first, and
+  every tablet showed "server offline"; now the page asks, recommending Wi-Fi.
 - **Switched off** (a newer PC was approved, or the business went back to the cloud): the PC takes no more orders, and
   **Open the app** leads to the login: after it, the screen "Changes not sent to the cloud" lists what never reached the
   cloud, to enter on the cloud address (UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx).
@@ -52,6 +62,8 @@ INVALID_VALUE (the PC is already the server); ALREADY_PAIRED; SERVER_REPLACED; L
 another business, or an older copy: the owner empties it with "Start again on this PC"; a copy cut off halfway is not this
 error, it goes on where it stopped); CLOUD_UNREACHABLE (the page tries again by itself); CLOUD_LOGIN_REFUSED; OFFLINE (the PC's
 program does not answer) and TIMEOUT with **Try again**.
+Choosing a network: LOGIN_AGAIN (a tablet with no staff login of this PC: "Log in on this PC first", with **Log in to choose**);
+INVALID_VALUE (that card is gone, unplugged meanwhile: the list is read again).
 
 ## Layouts
 As the login: one centred column, Fasolya's mark above the card and the appearance bar under it: 400px on a large screen,
@@ -60,5 +72,6 @@ resort, and the line under Fasolya steps aside on short screens.
 
 ## Files and services
 `page.tsx`, `setup.logic.ts` (`useSetup`), `setup.sections.tsx`, the three views, `setup.module.css`, `setup.help.ts`, `i18n/`.
-`useServices().db.shopPc` (`shared/services/shop-pc.ts`): `setupStatus`, `ask`, `startOver`, answered by the PC itself at
+`useServices().db.shopPc` (`shared/services/shop-pc.ts`): `setupStatus` (with `network`: the cards, the chosen and
+recommended one, the address in use, and whether to ask), `ask`, `startOver`, `chooseNetwork`, answered by the PC itself at
 `/setup/v1/` (shop-pc/server/src/lifecycle.ts). No database table is read by the page.

@@ -8,7 +8,8 @@
 //   POST /rest/v1/rpc/<function>     a function call a staff login may run (rpc.ts, cloud-calls.ts); a failed one is written to
 //                                    the developer's error log afterwards (errorlog.ts); approving an app order is done by
 //                                    this PC itself, step by step (orders.ts)
-//   GET/POST /setup/v1/…             pairing: the setup page's status, a staff member asking, asking again (lifecycle.ts)
+//   GET/POST /setup/v1/…             pairing: the setup page's status, a staff member asking, asking again (lifecycle.ts);
+//                                    the network card tablets reach the PC on, chosen by a staff login (network.ts)
 //   everything else                  the staff app's files (static.ts); a page before the PC is ready → the setup page
 // Every answer that is not a file is JSON shaped like Supabase's, so the app's error codes stay the same (ERROR LAYERS
 // RULE: a database error's detail carries {"code": …}).
@@ -26,6 +27,7 @@ import { PairingError } from "./pairing.ts";
 import type { FoundPrinter } from "./printers.ts";
 import { passOn, passedOn } from "./proxy.ts";
 import type { EmergencyStatus } from "./emergency.ts";
+import type { NetworkStatus } from "./network.ts";
 import type { Lifecycle } from "./lifecycle.ts";
 import { serveApp } from "./static.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
@@ -52,6 +54,8 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   door?: Door;
   /** the emergency door's state and names, for the setup page and the staff app (null: not a hybrid PC at work) */
   emergency?: () => EmergencyStatus | null;
+  /** the PC's network cards and the one tablets reach it on (network.ts); choose: false when that card is not there now */
+  network?: { status(): NetworkStatus; choose(card: string): boolean };
   /** a hybrid business's product photos, kept on this PC (photos.ts, IMAGE SYNC RULE) */
   photos?: { store: PhotoStore; links: PhotoLinks };
   /** a hybrid tablet's push sign-up, passed on to the cloud for the staff member this PC checked (push.ts) */
@@ -335,7 +339,24 @@ export function createHandler(deps: Deps) {
       }
     }
     if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
-    if (path === "/setup/v1/status" && req.method === "GET") { json(res, 200, { ...deps.setup.status(), emergency: deps.emergency?.() ?? null }); return; }
+    if (path === "/setup/v1/status" && req.method === "GET") {
+      json(res, 200, { ...deps.setup.status(), emergency: deps.emergency?.() ?? null, network: deps.network?.status() ?? null }); return;
+    }
+    // the network card tablets reach this PC on: whoever sits at this PC (the installer opens the page at localhost, where
+    // the app holds no login of this PC), or any staff login of this PC's business from another device. Why not anyone: a
+    // stranger on the Wi-Fi could point the tablets away from the PC. Only a card the PC has now.
+    if (path === "/setup/v1/network" && req.method === "POST") {
+      if (!deps.network) { json(res, 404, appError("NOT_FOUND", "no such setup call")); return; }
+      const here = ["127.0.0.1", "::1"].includes(tabletAddress(req));
+      if (!here && !login(req)) { json(res, 401, appError("LOGIN_AGAIN", "log in to choose the network")); return; }
+      const raw = await readBody(req);
+      const card = raw && typeof raw === "object" ? (raw as Record<string, unknown>).card : undefined;
+      if (typeof card !== "string" || !card || card.length > 200 || !deps.network.choose(card)) {
+        json(res, 400, appError("INVALID_VALUE", "no such network card on this PC now")); return;
+      }
+      json(res, 200, { ...deps.setup.status(), emergency: deps.emergency?.() ?? null, network: deps.network.status() });
+      return;
+    }
     if (path === "/setup/v1/ask" && req.method === "POST") {
       const input = readInput(await readBody(req));
       if (!input) { json(res, 400, appError("INVALID_VALUE", "link name, username and password")); return; }

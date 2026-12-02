@@ -8,6 +8,7 @@ import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { ProgressBar } from "@fasolya/ui/components/ProgressBar";
 import { QrCode } from "@fasolya/ui/components/QrCode";
 import { Button } from "@fasolya/ui/components/Button";
+import { Choice } from "@fasolya/ui/components/Choice";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
@@ -55,7 +56,7 @@ export function Stage({ t, language, s, touch }: P) {
       {st.stage === "unpaired" ? <AskForm t={t} s={s} touch={touch} />
         : st.stage === "waiting" ? <Waiting t={t} language={language} s={s} />
         : st.stage === "request_gone" ? <Gone t={t} s={s} touch={touch} />
-        : st.stage === "approved" ? <Approved t={t} touch={touch} />
+        : st.stage === "approved" ? <Approved t={t} s={s} touch={touch} />
         : st.stage === "preparing" ? <Copying t={t} language={language} s={s} />
         : st.stage === "ready" && st.startAgain ? <Moved t={t} language={language} s={s} touch={touch} />
         : st.stage === "ready" ? <Ready t={t} language={language} s={s} touch={touch} />
@@ -68,12 +69,16 @@ export function Stage({ t, language, s, touch }: P) {
 }
 
 /** A stage told in a few short lines under its icon and title (NO WALLS OF TEXT). */
-function Lines({ icon, tone, title, lines }: { icon: typeof Server; tone: "ok" | "wait" | "danger"; title: string; lines: string[] }) {
+/** aside: on a short screen these lines step aside (FITS THE SCREEN), for the network choice under them */
+function Lines({ icon, tone, title, lines, aside = false, more = [], showMore = true }: { icon: typeof Server; tone: "ok" | "wait" | "danger";
+  title: string; lines: string[]; aside?: boolean; more?: string[]; showMore?: boolean }) {
   return (
-    <div className={styles.lines}>
+    <div className={`${styles.lines} ${aside ? styles.asideShort : ""}`}>
       <span className={`${styles.stageIcon} ${styles[tone]}`}><Icon icon={icon} /></span>
       <b className={styles.stageTitle}>{title}</b>
       {lines.map((l) => <p key={l} className={styles.line}>{l}</p>)}
+      {/* lines that slide away while something more urgent needs the room (the network question) */}
+      {more.length > 0 && <Reveal show={showMore} gap={6}><div className={styles.lines}>{more.map((l) => <p key={l} className={styles.line}>{l}</p>)}</div></Reveal>}
     </div>
   );
 }
@@ -192,13 +197,63 @@ function StartAgain({ t, language, s, touch }: P) {
 
 /** Approved, while the business works on the cloud: this PC prints and passes the tablets' requests on to the cloud (cloud
  *  mode with a shop PC), so staff open the app here; switching to the shop PC makes it work without internet too. */
-function Approved({ t, touch }: { t: T; touch: boolean }) {
+function Approved({ t, s, touch }: { t: T; s: SetupState; touch: boolean }) {
   return (
     <>
-      <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line"), t("approved.cloud"), t("approved.next")]} />
+      <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line")]} more={[t("approved.cloud"), t("approved.next")]}
+        aside={(s.status?.network?.cards.length ?? 0) > 1} showMore={!networkOpen(s)} />
       <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
         {t("open_app")}</Button>
+      <Network t={t} s={s} touch={touch} />
     </>
+  );
+}
+
+/** The network card tablets reach this PC on, shown only when it has several (Windows' Linux tools, VirtualBox, a VPN add
+ *  hidden ones); the recommended one leads to the router. Asked: the cards to pick from; chosen: one line with Change, so
+ *  the card stays short. Choosing needs a staff login, except at the PC itself. */
+/** The network question or its cards are open (several cards, none chosen, Change tapped, or a failed choice shown). */
+function networkOpen(s: SetupState): boolean {
+  const n = s.status?.network;
+  return !!n && n.cards.length > 1 && (n.ask || s.netOpen || !!s.netError || !n.cards.some((c) => c.name === n.chosen));
+}
+
+function Network({ t, s, touch }: { t: T; s: SetupState; touch: boolean }) {
+  const n = s.status?.network;
+  const show = !!n && n.cards.length > 1;
+  const using = n?.cards.find((c) => c.name === n.chosen);
+  const picking = !!n && (n.ask || s.netOpen || !using);
+  const mustLogIn = s.netError === "network.error.LOGIN_AGAIN";   // the cards wait until someone logs in: Log in takes their place
+  return (
+    <Reveal show={show}>
+      {show && n && <div className={styles.again}>
+        {/* one box: the question, or what went wrong when choosing (in its place, so the card stays short) */}
+        <Reveal show={n.ask || !!s.netError}>
+          <m.div key={s.netError ?? "ask"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+            {s.netError
+              ? <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{t(s.netError)}</p>
+              : <div className={styles.warn}><p className={styles.line}>{t("network.ask")}</p></div>}
+          </m.div>
+        </Reveal>
+        <Reveal show={!picking}>
+          {using && <div className={styles.netRow}>
+            <p className={styles.netUsing}>{t("network.using", { name: using.name, address: using.address })}</p>
+            <Button touch={touch} data-help="setup-network-change" onClick={s.openNetwork}>{t("network.change")}</Button>
+          </div>}
+        </Reveal>
+        <Reveal show={picking && !mustLogIn}>
+          {/* with the question or an error in the box above, its words say what the cards are for: the label is for screen readers */}
+          <Choice label={t("network.label")} hideLabel={n.ask || !!s.netError} value={n.chosen ?? ""} touch={touch} data-help="setup-network"
+            options={n.cards.map((c) => ({ id: c.name, label: c.name === n.recommended
+              ? t("network.card_recommended", { name: c.name, address: c.address }) : t("network.card", { name: c.name, address: c.address }) }))}
+            onPick={(c) => { if (!s.netBusy) void s.chooseNetwork(c); }} />
+        </Reveal>
+        <Reveal show={mustLogIn}>
+          <Button touch={touch} className={styles.submit} data-help="setup-network-login"
+            onClick={() => { window.location.href = "/login/?next=%2Fsetup%2F"; }}>{t("network.login")}</Button>
+        </Reveal>
+      </div>}
+    </Reveal>
   );
 }
 
@@ -209,17 +264,19 @@ function Ready({ t, language, s, touch }: { t: T; language: Language; s: SetupSt
   const ph = s.status?.photos ? photoBar(s.status.photos) : null;
   return (
     <>
-      <Lines icon={CircleCheck} tone="ok" title={t("ready.title")} lines={[t("ready.line")]} />
+      <Lines icon={CircleCheck} tone="ok" title={t("ready.title")} lines={[t("ready.line")]} aside={(s.status?.network?.cards.length ?? 0) > 1} />
       <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
         {t("open_app")}</Button>
+      <Network t={t} s={s} touch={touch} />
       <Reveal show={!!ph}>
         {ph && <div className={styles.again}>
           <ProgressBar label={t("photos.title")} done={ph.done} total={ph.total}
             detail={t(`photos.${ph.kind}`, { done: formatNumber(ph.done, language), total: formatNumber(ph.total, language) })} />
         </div>}
       </Reveal>
-      {/* emergency mode: this PC's own address on the Wi-Fi and a QR code that opens it, the way in when the links fail */}
-      <Reveal show={!!e?.address}>
+      {/* emergency mode: this PC's own address on the Wi-Fi and a QR code that opens it, the way in when the links fail;
+          hidden while a network is being chosen, since the address may be the wrong card's until then */}
+      <Reveal show={!!e?.address && !s.status?.network?.ask && !s.netOpen}>
         {e?.address && <div className={`${styles.again} ${styles.door}`}>
           <div className={styles.doorText}>
             <p className={styles.hint}>{t(e.state === "closed" ? "emergency_pc.normal" : "emergency_pc.open")}</p>

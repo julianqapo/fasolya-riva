@@ -65,6 +65,12 @@
 .qr { display: grid; justify-items: center; }
 .door .qr svg { width: clamp(88px, 11dvh, 120px); height: clamp(88px, 11dvh, 120px); }
 
+/* the network once chosen: one line, Change at its reading end; the name and address wrap instead of being cut */
+.netRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.netUsing { margin: 0; color: var(--text-secondary); font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+
+/* a short screen with the network choice: the Ready (or Approved) lines step aside for it; Open the app says it is ready */
+@media (max-height: 800px) { .asideShort { display: none; } }
 /* short screens: the line under Fasolya steps aside first (with an error shown, the form needs the height up to 860px) */
 @media (max-height: 860px) { .brandLine { display: none; } }
 /* a short screen with the photo bar and the emergency address both on Ready: Fasolya's mark above the card is smaller */

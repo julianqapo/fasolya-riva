@@ -22,7 +22,8 @@ import { keepBillRequests } from "./bill-requests.ts";
 import { createPairing } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { findPrinters, type FoundPrinter } from "./printers.ts";
-import { startHttps, lanAddress, type Https } from "./https.ts";
+import { startHttps, type Https } from "./https.ts";
+import { createNetwork } from "./network.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
 import { createPhotoLinks, createPhotoStore } from "./photos.ts";
 import { startUpdates, type Updates } from "./updates.ts";
@@ -142,9 +143,15 @@ const printers = { found: () => {
   return found.list;
 } };
 let emergency: Emergency | null = null;
+// the network card tablets reach this PC on (network.ts): the router's card is looked for at start and every minute
+const network = createNetwork({ file: join(config.dataDir, "network.json") });
+void network.refresh();
+setInterval(() => void network.refresh(), 60_000).unref();
 const handlerDeps: Parameters<typeof createHandler>[0] = { db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n) } : undefined,
-  emergency: () => emergency?.status() ?? null };
+  emergency: () => emergency?.status() ?? null,
+  // a new choice points the name at once, not at the next 5 minutes
+  network: { status: () => network.status(), choose: (card: string) => { const ok = network.choose(card); if (ok) https?.point(); return ok; } } };
 const handler = createHandler(handlerDeps);
 const server = createServer(handler);
 server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
@@ -158,7 +165,7 @@ if (pairing && config.emergencyPort > 0) {
   const startWhenWorking = () => {
     const id = pairing.identity(), s = pairing.state();
     const working = !!id && s.local_ready && !s.replaced && s.sync_type === "hybrid" && lifecycle?.mode() === "local";
-    if (working && !emergency) emergency = startEmergency({ slug: id.slug, port: config.emergencyPort, address: () => lanAddress(),
+    if (working && !emergency) emergency = startEmergency({ slug: id.slug, port: config.emergencyPort, address: () => network.address(),
       handler: doorHandler, upgrade: (req, socket, head) => live.upgrade(req, socket, head, door) });
     if (!working && emergency) { void emergency.stop(); emergency = null; }
   };
@@ -174,7 +181,7 @@ if (pairing && cloud && config.httpsPort > 0) {
     const id = pairing.identity();
     if (https || !id) return;
     https = startHttps({ dataDir: config.dataDir, slug: id.slug, port: config.httpsPort, handler, upgrade: (req, socket, head) => live.upgrade(req, socket, head),
-      dns: (body) => cloud.fn("shop-pc-dns", body), staging: config.acmeStaging });
+      dns: (body) => cloud.fn("shop-pc-dns", body), staging: config.acmeStaging, address: () => network.address() });
   };
   startWhenNamed();
   setInterval(startWhenNamed, 60_000).unref();

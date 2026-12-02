@@ -16,6 +16,9 @@ export const setupHelp: PageHelp = {
       warnings: ["help.start_again.warning"] },
     { id: "setup-again-go", title: "again_pc.go", summary: "help.again_go.summary", steps: ["help.again_go.step.1"], warnings: ["help.start_again.warning"] },
     { id: "setup-unsent-list", title: "again_pc.list", summary: "help.unsent_list.summary", steps: ["help.unsent_list.step.1"] },
+    { id: "setup-network", title: "network.label", summary: "help.network.summary", steps: ["help.network.step.1"] },
+    { id: "setup-network-change", title: "network.change", summary: "help.network_change.summary", steps: ["help.network_change.step.1"] },
+    { id: "setup-network-login", title: "network.login", summary: "help.network_login.summary", steps: ["help.network_login.step.1"] },
     { id: "retry", title: "retry", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
   ],
 };

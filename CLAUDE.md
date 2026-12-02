@@ -830,7 +830,11 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 3. **Renewal:** automatic, about every 60 days (certificates last 90). Internet is needed only
    at renewal, so an outage shorter than about a month changes nothing.
 4. **Public record:** on start, and whenever its IP changes, the local server asks the cloud to
-   point the name to its current LAN IP.
+   point the name to the address of the network card the tablets are on (owner, 2026-12-02; shop-pc/server/src/network.ts):
+   one card, that one; several (Windows' Linux tools, VirtualBox, a VPN add hidden ones), a staff member chooses on the
+   setup page, the card that leads to the router used meanwhile. The card is remembered, not its address, so a new address
+   from the router (DHCP) is followed. Why: the first address the PC listed was taken before; Riva's laptop listed its
+   Linux tools' 172.20.48.1 before its Wi-Fi's 192.168.1.20, and every tablet showed "server offline".
 5. **Emergency mode, when the name cannot be found (owner, 2026-11-29; hybrid only).** Tablets turn the name into
    an address through the internet's public record, so during a long outage (exactly when hybrid matters) they cannot
    find the shop PC, although it is on the same Wi-Fi. Then staff keep working on a plain `http` page of the shop PC.

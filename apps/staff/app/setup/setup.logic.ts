@@ -2,7 +2,8 @@
 // PC stands, read from the PC itself every few seconds while something is on its way (the owner's answer, the copy of the
 // business); a staff member asking for it with their own login; asking again after the owner said no; and, once ready,
 // the way to the login; on a PC switched off (or whose business moved back to the cloud), starting it again with the owner's
-// login (TRYING HYBRID AGAIN), after being told what never reached the cloud. Data only through useServices(). No JSX.
+// login (TRYING HYBRID AGAIN), after being told what never reached the cloud; and, on a PC with several network cards, which
+// one the tablets reach it on (a staff login of this PC chooses: shop-pc/server/src/network.ts). Data only through useServices(). No JSX.
 "use client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useServices } from "@fasolya/services/services";
@@ -32,6 +33,10 @@ export function useSetup() {
   const sending = useRef(false);   // one tap = one request
   // TRYING HYBRID AGAIN: the form opens on a tap (it erases this PC), with the owner's own username and password
   const [againOpen, setAgainOpen] = useState(false);
+  // the network card: its own error and the card being saved, apart from the forms above
+  const [netError, setNetError] = useState<string | null>(null);
+  const [netBusy, setNetBusy] = useState(false);
+  const [netOpen, setNetOpen] = useState(false);   // once chosen, the choice is one line until Change opens it again
 
   const load = useCallback(async () => {
     try { setStatus(await withTimeout(db.shopPc.setupStatus())); setLoadError(null); }
@@ -83,6 +88,18 @@ export function useSetup() {
     }
   }, [db, username, password]);
 
+  /** The network card tablets reach this PC on. Needs a staff login on this PC (LOGIN_AGAIN: the page offers Log in). */
+  const chooseNetwork = useCallback(async (card: string) => {
+    if (sending.current) return;
+    sending.current = true; setNetBusy(true); setNetError(null);
+    try { setStatus(await withTimeout(db.shopPc.chooseNetwork(card))); setNetOpen(false); }
+    catch (x) {
+      const code = errorCode(x);
+      setNetError(code === "LOGIN_AGAIN" || code === "INVALID_VALUE" ? `network.error.${code}` : setupErrorKey(code));
+      if (code === "INVALID_VALUE") void load();   // the card went away: show the cards there are now
+    } finally { sending.current = false; setNetBusy(false); }
+  }, [db, load]);
+
   const startOver = useCallback(async () => {
     setBusy(true); setError(null);
     try { setStatus(await withTimeout(db.shopPc.startOver())); }
@@ -95,6 +112,7 @@ export function useSetup() {
     username, setUsername: (v: string) => { setUsername(v); setError(null); }, password, setPassword: (v: string) => { setPassword(v); setError(null); },
     showPassword, toggleShow: () => setShowPassword((v) => !v), busy, error, blockedMinutes, ask, startOver,
     againOpen, openAgain: () => { setAgainOpen(true); setError(null); }, startAgain,
+    netError, netBusy, chooseNetwork, netOpen, openNetwork: () => { setNetOpen(true); setNetError(null); },
   };
 }
 export type SetupState = ReturnType<typeof useSetup>;

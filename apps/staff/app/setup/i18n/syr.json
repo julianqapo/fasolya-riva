@@ -90,5 +90,20 @@
   "approved.cloud": "ܡܐܢ̈ܐ ܦܠܚܝܢ ܒܝܕ ܡܚܫܒܢܐ ܗܢܐ ܘܗܘ ܛܒܥ؛ ܣܢܝܩ ܠܐܢܛܪܢܝܬ.",
   "emergency_pc.normal": "ܐܢ ܐܢܛܪܢܝܬ ܦܣܩܐ، ܦܠܚ̈ܐ ܦܬܚܝܢ ܡܚܫܒܢܐ ܗܢܐ ܗܪܟܐ:",
   "emergency_pc.open": "ܐܢܛܪܢܝܬ ܦܣܝܩܐ: ܦܠܚ̈ܐ ܦܠܚܝܢ ܥܠ ܡܚܫܒܢܐ ܗܢܐ ܗܪܟܐ ܗܫܐ:",
-  "emergency_pc.qr": "ܣܪܘܩ ܠܡܦܬܚ ܡܚܫܒܢܐ ܗܢܐ ܥܠ ܘܝ ܦܝ"
+  "emergency_pc.qr": "ܣܪܘܩ ܠܡܦܬܚ ܡܚܫܒܢܐ ܗܢܐ ܥܠ ܘܝ ܦܝ",
+  "network.label": "ܛܐܒܠܝܛܐ ܡܛܝܢ ܠܡܚܫܒܢܐ ܗܢܐ ܒܝܕ",
+  "network.ask": "ܠܡܚܫܒܢܐ ܗܢܐ ܐܝܬ ܣܓܝܐܐ ܫܒܟܐ. ܓܒܝ ܗܿܝ ܕܛܐܒܠܝܛܐ ܥܠܝܗ̇.",
+  "network.card": "{name} · {address}",
+  "network.card_recommended": "{name} · {address} · ܡܫܘܕܥܐ",
+  "network.login": "ܥܘܠ ܠܡܓܒܐ",
+  "network.error.LOGIN_AGAIN": "ܥܘܠ ܥܠ ܡܚܫܒܢܐ ܗܢܐ ܩܕܡܝܬ، ܘܒܬܪܟܢ ܓܒܝ ܫܒܟܐ.",
+  "network.error.INVALID_VALUE": "ܫܒܟܐ ܗܕܐ ܠܝܬܝܗ̇ ܬܘܒ ܥܠ ܡܚܫܒܢܐ ܗܢܐ. ܓܒܝ ܐܚܪܬܐ.",
+  "help.network.summary": "ܓܒܐ ܫܒܟܐ ܕܒܗ̇ ܛܐܒܠܝܛܐ ܡܛܝܢ ܠܡܚܫܒܢܐ ܗܢܐ.",
+  "help.network.step.1": "ܩܝܫ ܥܠ ܗܿܝ ܕܝܗܒ ܪܐܘܬܪ؛ ܪܫܝܡܐ ܡܫܘܕܥܐ.",
+  "help.network_login.summary": "ܦܬܚ ܡܥܠܬܐ، ܘܒܬܪܟܢ ܗܦܟܬ ܠܗܪܟܐ.",
+  "help.network_login.step.1": "ܟܠ ܦܠܚܐ ܕܥܒܕܐ ܗܢܐ ܡܨܐ ܕܢܓܒܐ.",
+  "network.using": "ܛܐܒܠܝܛܐ ܡܛܝܢ ܠܡܚܫܒܢܐ ܗܢܐ ܒܝܕ {name} · {address}",
+  "network.change": "ܫܚܠܦ",
+  "help.network_change.summary": "ܡܚܘܐ ܬܘܒ ܫܒܟܐ ܕܡܚܫܒܢܐ ܗܢܐ، ܠܡܓܒܐ ܐܚܪܬܐ.",
+  "help.network_change.step.1": "ܓܒܝ ܗܿܝ ܕܛܐܒܠܝܛܐ ܥܠܝܗ̇."
 }
