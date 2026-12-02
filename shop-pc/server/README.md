@@ -130,6 +130,13 @@ granted to staff logins.
   the login's claims set as Supabase sets them (`db.ts`, the JWT claims shim).
   - Why: a mistake in this program can never act with more than the logged-in person's rights.
   - Example: a bug that read the wrong table still meets RLS and the column grants, so it cannot read a password hash.
+- **A lost database connection never stops the program.** Every connection is opened by `db.ts` (`openClient`,
+  `openDatabase`), which listens for its loss; `connections.test.ts` refuses one opened anywhere else. The sync worker's
+  lock lives only as long as its connection, so it takes it again every 2 seconds until PostgreSQL answers (SYNC RULES,
+  ONE WORKER).
+  - Why: pg reports a lost connection as an 'error' event, and with no listener Node stops the whole program.
+  - Example: PostgreSQL restarts for its fixes at 4:30; before, the sync lock's connection took the program down with it,
+    and every tablet showed "server offline" until the service restarted it.
 - **Every name a request uses is checked against the catalog first, and every value is a query parameter** (`rest.ts`,
   `rpc.ts`).
   - Why: names cannot be parameters in SQL, so an unchecked name is the one way to inject SQL.
@@ -223,7 +230,8 @@ cloud that keeps the waiting orders as the real one does: approve, reject, part 
 same second, the internet dropping between the two steps, the APPROVAL CHECK, the reads. `shoppc.int.test.ts` builds a
 brand-new PC database (`fasolya_shop_test`) and copies Riva into it from `fasolya_dev` playing the cloud: every row and
 nothing of Adam, the id counters, the waiter's own login offline; then the sync worker sends a new bill in order, a refused
-row waits while the rows before it go, and a switched-off PC takes no more writes; the log worker sends the error rows; the
+row waits while the rows before it go, and a switched-off PC takes no more writes; the sync lock is taken again after its
+connection is cut, and a database that does not answer yet is waited for; the log worker sends the error rows; the
 daily comparison flags only the tables that really differ, once a day; the move back to the cloud is refused while the
 copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own; the owner's
 new password from the cloud reaches the owner's row once and nobody else's. These run when `FASOLYA_DEV_DB_URL` and

@@ -3,7 +3,8 @@
 // the worker sends the queue to the cloud in order, as the business's sync account (its sync token, SYNC CREDENTIAL RULE),
 // through the cloud's one gate, apply_sync_batch.
 //   - One worker per business: it holds the business's sync lock (pg_try_advisory_lock(1, id), a two-number name, so it
-//     never meets the business lock every write takes) for as long as it runs.
+//     never meets the business lock every write takes) for as long as it runs. A lost connection (PostgreSQL restarting)
+//     loses the lock: the worker takes it again every 2 seconds until the database answers, and stops if another took it.
 //   - Before each batch it asks the cloud how far it got and sends again what a restored cloud lost (requeue_after_cloud_restore).
 //   - Up to 200 rows a batch, the oldest first, batch after batch until nothing is due; then it sleeps until the database
 //     wakes it (a new queue row) or 30 seconds pass.
@@ -26,8 +27,8 @@
 //   - The owner's new shop PC password set on the cloud (OWNER PASSWORD FROM THE CLOUD RULE): read with the position, put on
 //     the owner's row here (apply_owner_pos_password), then the cloud is told (confirm_owner_pos_password). A failure
 //     leaves it waiting on the cloud for the next round; applying it twice changes nothing.
-import pg from "pg";
-import type { Database } from "./db.ts";
+import type pg from "pg";
+import { openClient, type Database } from "./db.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
 
 type QueueRow = { queue_id: number; table_name: string; op: string; payload: unknown };
@@ -36,6 +37,7 @@ const SLEEP_MS = 30_000;
 const REPORT_MS = 30_000;   // the card calls the PC out of touch after 30 minutes of silence, so every 30 seconds is plenty
 const COMPARE_MS = 3_600_000;   // the daily comparison is tried at most once an hour (SYNC HEALTH RULE)
 const BARRIER_MS = 1_000;   // while the business is locked for the move, the worker looks every second
+const RELOCK_MS = 2_000;   // the database is not answering (restarting): try again for the sync lock every 2 seconds
 type Comparison = { due: boolean; quiet?: boolean; queue_id?: number; tables?: Record<string, string[]> };
 type Position = { last_applied_queue_id: number; sync_type?: string; switch_requested_to?: string | null; switch_requested_at?: string | null;
   pos_reset?: { hash: string; requested_at: string } | null };
@@ -45,7 +47,7 @@ type Barrier = { state: string; reason?: string; pending?: number; total?: numbe
 export type MoveState = { stage: "moving" | "locked" | "moved" | "refused"; sent: number; total: number } | null;
 
 export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idBusiness: number; onReplaced: () => void;
-  onMoved?: () => void; log?: (message: string) => void; sleepMs?: number; reportMs?: number; compareMs?: number; barrierMs?: number }) {
+  onMoved?: () => void; log?: (message: string) => void; sleepMs?: number; reportMs?: number; compareMs?: number; barrierMs?: number; relockMs?: number }) {
   const say = opts.log ?? ((m: string) => console.log(`sync: ${m}`));
   const asPc = <T>(sql: string, params: unknown[]) =>
     opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
@@ -182,16 +184,41 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     if (out.status === "compared") say(out.mismatches?.length ? `differs from the cloud: ${out.mismatches.join(", ")}` : "the cloud copy matches");
   }
 
-  const run = async () => {
-    lockClient = new pg.Client({ connectionString: opts.dbUrl });
-    await lockClient.connect();
-    // ONE WORKER: a second one on this PC (a restart overlapping the old process) finds the lock taken and stops
-    if (!(await lockClient.query("SELECT pg_try_advisory_lock(1, $1::integer) AS ok", [opts.idBusiness])).rows[0].ok) {
-      say("another worker is running; this one stops");
-      await lockClient.end();
-      return;
+  /** Takes the business's sync lock on a connection of its own; false: another worker holds it. Why again and again: the
+   *  lock lives only as long as its connection. Example: PostgreSQL restarts for its fixes at 4:30 (or crashes); the old
+   *  connection's loss stopped the whole program, and a worker without its lock could meet a second one. */
+  let lockLost = true;
+  async function takeLock(): Promise<boolean> {
+    await lockClient?.end().catch(() => undefined);
+    const c = openClient(opts.dbUrl, (e) => {
+      if (lockClient !== c || stopped) return;
+      lockLost = true;
+      say(`lost the database connection that holds the sync lock (${e.message}); taking it again`);
+      wakeUp?.();
+    });
+    lockClient = c;
+    await c.connect();
+    if (!(await c.query("SELECT pg_try_advisory_lock(1, $1::integer) AS ok", [opts.idBusiness])).rows[0].ok) {
+      lockClient = null;
+      await c.end().catch(() => undefined);
+      return false;
     }
+    lockLost = false;
+    return true;
+  }
+
+  const run = async () => {
     while (!stopped) {
+      // ONE WORKER: a second one on this PC (a restart overlapping the old process) finds the lock taken and stops
+      if (lockLost) {
+        try {
+          if (!(await takeLock())) { say("another worker is running; this one stops"); break; }
+        } catch (e) {
+          say(`waiting for the database: ${(e as Error).message}`);
+          await sleep(opts.relockMs ?? RELOCK_MS);
+          continue;
+        }
+      }
       let busy = false;
       try {
         busy = await once();
@@ -209,9 +236,9 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
         }
         say(`waiting: ${(e as Error).message}`);
       }
-      if (!busy && !stopped) await sleep(opts.sleepMs ?? SLEEP_MS);
+      if (!busy && !stopped && !lockLost) await sleep(opts.sleepMs ?? SLEEP_MS);
     }
-    await lockClient.end().catch(() => undefined);
+    await lockClient?.end().catch(() => undefined);
   };
   const done = run().catch((e) => say(`stopped: ${(e as Error).message}`));
 

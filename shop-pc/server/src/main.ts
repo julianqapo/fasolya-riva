@@ -8,7 +8,7 @@
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { readConfig } from "./config.ts";
-import { openDatabase } from "./db.ts";
+import { openClient, openDatabase } from "./db.ts";
 import { loadLocalKey } from "./key.ts";
 import { migrate } from "./migrate.ts";
 import { readCatalog } from "./schema.ts";
@@ -30,7 +30,6 @@ import { runtimeOf, runtimeRoot, thisPlatform, type Platform } from "./releases.
 import { postgresFailed, usePostgres } from "./postgres-windows.ts";
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import pg from "pg";
 
 const config = readConfig();
 const installed = !!(config.installDir && config.version);
@@ -41,7 +40,7 @@ const runtimeDir = installed ? runtimeRoot(config.installDir, config.dataDir) : 
  *  within 2 minutes (run.mjs). */
 async function answers(url: string, seconds: number) {
   for (let i = 0; ; i++) {
-    const c = new pg.Client({ connectionString: url });
+    const c = openClient(url);
     try { await c.connect(); await c.end(); return; }
     catch (e) { await c.end().catch(() => undefined); if (i >= seconds) throw e; await new Promise((r) => setTimeout(r, 1000)); }
   }
@@ -72,7 +71,7 @@ if (config.adminDbUrl) {
 
 /** MIGRATION_FAILED in the developer's error log, in a transaction of its own (the migration's own was undone). */
 async function reportMigrationFailed(adminUrl: string, version: string, e: Error) {
-  const c = new pg.Client({ connectionString: adminUrl });
+  const c = openClient(adminUrl);
   await c.connect();
   try {
     await c.query(`SELECT public.log_system_error(COALESCE((SELECT id FROM public.business ORDER BY id LIMIT 1), 0), 'sync', 'MIGRATION_FAILED',
@@ -209,7 +208,7 @@ function postgresFixes() {
 /** The business's time zone, for the 4 am install (null before the business was copied here). */
 async function businessZone(adminUrl: string): Promise<string | null> {
   if (!adminUrl) return null;
-  const c = new pg.Client({ connectionString: adminUrl });
+  const c = openClient(adminUrl);
   await c.connect();
   try { return (await c.query("SELECT timezone FROM public.business ORDER BY id LIMIT 1")).rows[0]?.timezone ?? null; }
   finally { await c.end(); }

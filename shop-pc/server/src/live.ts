@@ -9,7 +9,8 @@
 import { WebSocketServer, type WebSocket } from "ws";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
-import pg from "pg";
+import type pg from "pg";
+import { openClient } from "./db.ts";
 import { verifyJwt, type Claims } from "./jwt.ts";
 
 export type Change = { id_business: number; table: string | null; op: "INSERT" | "UPDATE" | "DELETE" };
@@ -142,7 +143,7 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
 export function listen(dbUrl: string, live: ReturnType<typeof createLive>, onQueued?: () => void): { close(): Promise<void> } {
   let client: pg.Client | null = null, stopped = false, timer: NodeJS.Timeout | null = null, lost = false;
   const connect = async () => {
-    const c = new pg.Client({ connectionString: dbUrl });
+    const c: pg.Client = openClient(dbUrl, () => retry());
     // every wake-up is a queued change: the screens of its business, and the sync worker (sync.ts)
     c.on("notification", (n) => { const change = n.payload ? readChange(n.payload) : null; if (change) { live.deliver(change); onQueued?.(); } });
     const retry = () => {
@@ -150,7 +151,6 @@ export function listen(dbUrl: string, live: ReturnType<typeof createLive>, onQue
       client = null; lost = true;
       timer = setTimeout(() => void connect(), 2000);
     };
-    c.on("error", retry);
     c.on("end", retry);
     client = c;
     try {

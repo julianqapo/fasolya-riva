@@ -229,6 +229,43 @@ test("the daily comparison: once the queue is empty, each synced table against t
   assert.deepEqual(checksumAsked, [], "not compared twice in one day, even after a restart");
 });
 
+test("the sync lock: a lost connection (PostgreSQL restarting) never stops the program; the worker takes the lock again", { skip }, async () => {
+  cloudState.replaced = false; cloudState.failOn = null;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1");
+  const holder = async () => (await shop.query(`SELECT pid FROM pg_catalog.pg_locks WHERE locktype = 'advisory' AND classid = 1 AND objid = 1
+      AND objsubid = 2 AND granted AND database = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())`)).rows[0]?.pid as number | undefined;
+  const until = async (ok: () => Promise<boolean>) => { for (let i = 0; i < 100 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 50)); };
+  const said: string[] = [];
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: (m) => said.push(m),
+    sleepMs: 100, reportMs: 0, relockMs: 100 });
+  await until(async () => (await holder()) !== undefined);
+  const first = await holder();
+  assert.ok(first, "the worker holds the business's sync lock");
+  // a second worker on this PC finds it taken and stops by itself
+  const said2: string[] = [];
+  const second = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: (m) => said2.push(m), sleepMs: 100 });
+  await until(async () => said2.length > 0);
+  await second.stop();
+  assert.deepEqual(said2, ["another worker is running; this one stops"]);
+  // the lock's connection is cut, as a PostgreSQL restart cuts it: before the fix, pg's 'error' event stopped the whole program
+  await shop.query("SELECT pg_catalog.pg_terminate_backend($1)", [first]);
+  await until(async () => { const p = await holder(); return p !== undefined && p !== first; });
+  const again = await holder();
+  await sync.stop();
+  assert.ok(again && again !== first, "the lock is held again, on a new connection");
+  assert.ok(said.some((m) => m.startsWith("lost the database connection that holds the sync lock")), "and the PC says so in its own log");
+  assert.equal(await holder(), undefined, "stopping lets the lock go");
+});
+
+test("the sync lock: a database that does not answer yet is waited for, never given up", { skip }, async () => {
+  const said: string[] = [];
+  const sync = startSync({ db, dbUrl: swap(DEV_URL!, "fasolya_no_such_database"), cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined,
+    log: (m) => said.push(m), relockMs: 50 });
+  for (let i = 0; i < 100 && said.length < 3; i++) await new Promise((r) => setTimeout(r, 50));
+  await sync.stop();
+  assert.ok(said.length >= 3 && said.every((m) => m.startsWith("waiting for the database")), "it keeps trying, and says why");
+});
+
 test("printing: a waiter's send prints one ticket on a pretend network printer, then the lines are marked printed", { skip }, async () => {
   cloudState.replaced = false;
   await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false WHERE id_business = 1");

@@ -13,7 +13,7 @@
 // triggers off for its own transaction (session_replication_role). A failure undoes the whole copy, and it is tried again.
 // The product photos' files are not part of the copy: the photo worker fetches them afterwards (photos.ts, LOCAL START RULE
 // step 4), so a slow download never keeps the restaurant closed.
-import pg from "pg";
+import { openClient } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
 
 /** How far the copy is: rows copied of all it brings (total: from the cloud's list, null from a cloud older than 0162),
@@ -37,7 +37,7 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
   const tables = list.tables.filter((t) => t !== "log");
   const total = typeof list.total_rows === "number" ? list.total_rows : null;
   opts.onProgress?.({ table: tables[0] ?? "", tablesDone: 0, tables: tables.length + 1, rows: 0, total });   // "0 of n" at once
-  const client = new pg.Client({ connectionString: opts.adminUrl });
+  const client = openClient(opts.adminUrl);
   await client.connect();
   let rows = 0;
   try {
@@ -91,7 +91,7 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
  *  already here is skipped). Rows past the cloud's highest Log id at the start are this PC's own, sent up meanwhile.
  *  Returns how many rows came, or null when it was done already. */
 export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusiness: number; logMaxId: number }): Promise<number | null> {
-  const client = new pg.Client({ connectionString: opts.adminUrl });
+  const client = openClient(opts.adminUrl);
   await client.connect();
   let total = 0;
   try {

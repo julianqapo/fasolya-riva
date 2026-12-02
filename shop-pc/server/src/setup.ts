@@ -8,11 +8,11 @@
 //   - fasolya_local_server: what the program does itself on its own database, e.g. writing a failed call to the
 //     developer's error log (log_system_error, 0155: WHO LOGS A FAILED ACTION).
 // Called by the installer, and by scripts/dev-setup.sh while developing.
-import pg from "pg";
+import { openClient } from "./db.ts";
 
 export async function createServerLogin(adminUrl: string, password: string): Promise<void> {
   if (password.length < 24) throw new Error("the server login's password must be at least 24 characters");
-  const client = new pg.Client({ connectionString: adminUrl });
+  const client = openClient(adminUrl);
   await client.connect();
   try {
     const quoted = (await client.query("SELECT pg_catalog.quote_literal($1) AS q", [password])).rows[0].q;

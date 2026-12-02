@@ -6,7 +6,7 @@
 // rows: the migrations also seed lists (permissions, cities), and one way to build a database means the install path is
 // always the tested path (CLAUDE.md section 4).
 // Only the database named in the owner's login (the installer's own) is ever dropped, never a system one.
-import pg from "pg";
+import { openClient } from "./db.ts";
 
 const SETTING = /^[a-zA-Z_][a-zA-Z0-9_.]*=/;
 
@@ -15,7 +15,7 @@ export async function emptyDatabase(adminUrl: string): Promise<void> {
   const name = decodeURIComponent(url.pathname.replace(/^\//, ""));
   if (!name || ["postgres", "template0", "template1"].includes(name)) throw new Error(`refusing to empty the database "${name}"`);
   url.pathname = "/postgres";
-  const client = new pg.Client({ connectionString: url.toString() });
+  const client = openClient(url.toString());
   await client.connect();
   try {
     const q = async (text: string) => (await client.query("SELECT pg_catalog.quote_ident($1) AS i", [text])).rows[0].i as string;

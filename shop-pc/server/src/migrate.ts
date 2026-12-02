@@ -3,7 +3,7 @@
 // (CLAUDE.md section 4, Migration rules; the same recording as sql_test/run.sh). Runs as the database owner's login.
 // A failure rolls that migration back and stops: the caller starts nothing on a half-updated database (SCHEMA
 // DEPLOYMENT RULE).
-import pg from "pg";
+import { openClient } from "./db.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -21,7 +21,7 @@ export function listMigrations(dir: string): Migration[] {
 
 /** Runs every migration this database has not recorded yet; returns the names it applied. */
 export async function migrate(adminUrl: string, dir: string): Promise<string[]> {
-  const client = new pg.Client({ connectionString: adminUrl });
+  const client = openClient(adminUrl);
   await client.connect();
   try {
     const origin = (await client.query("SELECT pg_catalog.current_setting('app.origin', true) AS o")).rows[0].o;
