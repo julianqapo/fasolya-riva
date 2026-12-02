@@ -192,5 +192,14 @@
   "help.order_pick_city.summary": "يعرض المدن التي تطابق ما تكتبه.",
   "help.order_pick_city.step.1": "اكتب بضعة أحرف، ثم اضغط على مدينتك.",
   "error.DEBT_ALREADY_ANSWERED": "أجبت عن هذا الدين بالفعل.",
-  "error.CHAT_UNAVAILABLE": "لا يستطيع هذا الشخص الدردشة الآن."
+  "error.CHAT_UNAVAILABLE": "لا يستطيع هذا الشخص الدردشة الآن.",
+  "crashed.title": "حدث خطأ ما",
+  "crashed.sub": "توقفت هذه الصفحة",
+  "crashed.line": "حاول مرة أخرى، أو افتح تبويبًا آخر.",
+  "help.crashed.title": "توقفت صفحة",
+  "help.crashed.purpose": "تعطّل شيء في هذه الصفحة. باقي التطبيق يعمل.",
+  "help.crashed.step.1": "اضغط حاول مرة أخرى لفتح هذه الصفحة من جديد.",
+  "help.crashed.step.2": "إذا توقفت مرة أخرى، افتح تبويبًا آخر وعُد لاحقًا.",
+  "help.crashed_retry.summary": "يفتح هذه الصفحة من جديد.",
+  "help.crashed_retry.step.1": "اضغطه مرة واحدة. تُحمَّل هذه الصفحة وحدها من جديد."
 }

@@ -25,3 +25,16 @@ export const signedOutHelp: PageHelp = {
     ...frameHelp.filter((b) => ["tabs", "sidebar", "brand"].includes(b.id)),
   ],
 };
+
+/** A page that stopped (error.tsx): the frame's buttons it draws, and Try again. */
+export const crashedHelp: PageHelp = {
+  page: "crashed",
+  title: "help.crashed.title",
+  purpose: "help.crashed.purpose",
+  steps: ["help.crashed.step.1", "help.crashed.step.2"],
+  notes: [],
+  buttons: [
+    { id: "crashed-retry", title: "try_again", summary: "help.crashed_retry.summary", steps: ["help.crashed_retry.step.1"] },
+    ...frameHelp.filter((b) => ["tabs", "sidebar", "brand"].includes(b.id)),
+  ],
+};

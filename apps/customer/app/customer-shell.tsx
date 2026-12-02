@@ -23,7 +23,7 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import type { PageHelp } from "@fasolya/ui/help";
 import type { LayoutClass } from "@fasolya/ui/layout-class";
 import { duration, easing } from "@fasolya/ui/motion";
-import { OfflineStrap } from "@fasolya/ui/components/AppStatus";
+import { NewVersionNotice, OfflineStrap } from "@fasolya/ui/components/AppStatus";
 import { InstallBanner } from "@fasolya/ui/components/InstallGuide";
 import { useSession } from "./session.tsx";
 import { Avatar } from "./avatar.tsx";
@@ -84,11 +84,13 @@ export type ShellProps = {
  *  as designed ("Places", "Riva", "Table 5"). */
 export const PageTitle = createContext("");
 
-/** The install banner, under the top bar, once the customer has opened a place ([slug].logic.ts remembers it): never on
- *  the first screen they land on (CLAUDE.md section 6, Install guide). "Not now" hides it for 30 days on this device. */
-function PlaceBanner() {
+/** The lines under the top bar: the install banner, once the customer has opened a place ([slug].logic.ts remembers it),
+ *  never on the first screen they land on (CLAUDE.md section 6, Install guide; "Not now" hides it for 30 days on this
+ *  device); and "New version ready" with Refresh when go.fasolya.com serves a newer build than the one running (CLAUDE.md
+ *  section 2, Releases and updates: it never refreshes by itself, so an order being typed is never lost). */
+function Notices() {
   const [opened] = useStored(OPENED_PLACE, "0");
-  return <InstallBanner when={opened === "1"} />;
+  return <><InstallBanner when={opened === "1"} /><NewVersionNotice /></>;
 }
 /** Remembered on this device after the customer first opens a place (the install banner waits for it). */
 export const OPENED_PLACE = "fasolya:opened-place";
@@ -121,7 +123,7 @@ function Shell(p: ShellProps) {
           {!det && <p className={styles.psub}>{p.subtitle}</p>}
           {!det && p.phoneTools && <div className={styles.ptools}>{p.phoneTools}</div>}
         </header>
-        <PlaceBanner />
+        <Notices />
         <m.main key={key} className={`${styles.body} ${det ? styles.detailIn : ""}`} {...enter}>{det ? p.detail : p.children}</m.main>
         {!det && p.phoneBar}
         <nav className={styles.tabs} aria-label={p.t("tabs")}>
@@ -157,7 +159,7 @@ function Shell(p: ShellProps) {
           {help}
         </div>
       </header>
-      <PlaceBanner />
+      <Notices />
       <div className={styles.cmain}>
         <section className={styles.cpage}>
           <div className={`${styles.chead} ${p.noHeading ? styles.chNo : ""}`}>
@@ -208,7 +210,7 @@ function MacShell({ p, on, help, enter, contentKey }: { p: ShellProps; on: strin
           <span className={styles.mgap} />
           <div className={styles.mtools}>{p.tools}{p.buttons}{help}</div>
         </header>
-        <PlaceBanner />
+        <Notices />
         <div className={styles.mbody}>
           <section className={`${styles.cpage} ${styles.mpage}`}>
             {!p.noHeading && <div className={styles.mhead}><h1>{p.title}{p.titleAfter}</h1><p>{p.subtitle}</p></div>}
