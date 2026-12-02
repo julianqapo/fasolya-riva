@@ -151,5 +151,18 @@
   "help.cancel.warning": "لا يمكن التراجع. إن دُفع شيء، أرجعه أولاً.",
   "help.wasted.title": "الطعام حُضّر مسبقاً",
   "help.wasted.summary": "تشغيل: يبقى المخزون المستخدم مصروفاً ويُحسب هدراً. إيقاف: يعود للمخزون.",
-  "help.wasted.step.1": "شغّله إن كان المطبخ قد طبخ الطلب."
+  "help.wasted.step.1": "شغّله إن كان المطبخ قد طبخ الطلب.",
+  "conflict.section": "يحتاج قرارك",
+  "conflict.cancelled": "ألغاه الزبون بعد أن وُضع على فاتورة",
+  "conflict.rejected": "رُفض بعد أن وُضع على فاتورة",
+  "conflict.expired": "انتهت مهلته بعد أن وُضع على فاتورة",
+  "conflict.dish": "{n} × {dish}",
+  "conflict.keep": "أبقِه على الفاتورة",
+  "conflict.open": "افتح الفاتورة",
+  "toast.kept": "يبقى {dish} على الفاتورة #{bill}",
+  "help.conflict_open.summary": "يفتح الفاتورة التي عليها هذا الصنف، لإزالته منها.",
+  "help.conflict_open.step.1": "على الفاتورة، اضغط الصنف وألغِه إن كان الزبون لا يريده.",
+  "help.conflict_keep.summary": "يُبقي الصنف على فاتورته ويُزيل هذه البطاقة.",
+  "help.conflict_keep.step.1": "استخدمه بعد أن تتصل بالزبون، أو إن كان قد طُهي.",
+  "help.conflict_keep.warning": "لا تعود البطاقة. يبقى الطلب ملغى عند الزبون."
 }

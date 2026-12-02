@@ -9,8 +9,11 @@ import type { PushSwitchProps } from "@fasolya/ui/components/PushSwitch";
 import { useLanguage } from "@fasolya/ui/language";
 import { useSession } from "./session.tsx";
 
-/** The codes the switch has its own words for (shared words push.error.*); anything else is UNKNOWN. */
-const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "NO_PERMISSION", "STAFF_INACTIVE"];
+/** The codes the switch has its own words for (shared words error.*); anything else is UNKNOWN. On a hybrid shop's tablet
+ *  the shop PC passes the switch on to the cloud (shop-pc/server/src/push.ts), so the cloud's own answers come too: no
+ *  internet at the shop, a PC not connected yet, or a PC switched off. */
+const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "NO_PERMISSION", "STAFF_INACTIVE",
+  "CLOUD_UNREACHABLE", "CLOUD_NOT_PAIRED", "SERVER_REPLACED"];
 
 export function useStaffPush(): PushSwitchProps {
   const { push } = useServices();

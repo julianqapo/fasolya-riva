@@ -85,6 +85,10 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('list_print_jobs_cloud', '', NULL),   -- printing in cloud mode (0178)
   ('server_dns_name', '', NULL),   -- the shop PC's DNS name (0179)
   ('list_orphan_product_images', '', NULL),   -- photo files left in the cloud after a delete on the shop PC (0181)
+  ('save_push_subscription_server', 'p_id_staff:server p_endpoint:device p_p256dh:device p_auth_secret:device p_language:choice', NULL),   -- a hybrid tablet's push, passed on by its shop PC (0184)
+  ('remove_push_subscription_server', 'p_id_staff:server p_endpoint:device', NULL),
+  ('list_bill_requests', '', NULL),   -- a customer's "Ask for the bill", taken by the hybrid shop PC (0184)
+  ('mark_bill_requests_sent', 'p_items:server', NULL),
   ('list_print_problems', '', NULL),   -- "Printer problem" on staff screens (0177)
   ('gift_wish', 'p_id_business:row p_id_wish:row', NULL),
   ('go_back_to_cloud', '', NULL),

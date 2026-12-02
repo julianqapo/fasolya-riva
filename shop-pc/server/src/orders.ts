@@ -16,6 +16,7 @@ import type { Claims } from "./jwt.ts";
 import { CloudError, type Cloud, type CloudRead } from "./cloud.ts";
 import { parseSelect, RequestError } from "./rest.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
+import { readFileSync, writeFileSync } from "node:fs";
 
 /** A waiting row as step 0 reads it from the cloud. */
 type Pending = { id: number; status: string; id_product: number; quantity: number | string; note: string | null; price_shown: number | string;
@@ -25,6 +26,9 @@ type Line = { id_pending: number; id_line: number; id_reservation: number; id_st
 /** An app order the customer cancelled (or that was rejected or expired) after this PC put it on a bill: staff decide
  *  whether to take it off or call the customer (APPROVAL CHECK). */
 export type Disagreement = { id_pending: number; id_line: number; id_reservation: number; status: string };
+/** One of them as the Online orders page shows it (its card): the dish and how many, the bill and its table. */
+export type Conflict = { id_pending: number; id_reservation: number; status: string; quantity: number; product: Record<string, string>;
+  order_type: string; place: number | null };
 
 const PENDING_COLUMNS = "id,status,id_product,quantity,note,price_shown,order_type,id_customer,id_reservation,delivery_phone," +
   "delivery_address,is_gift_wish,id_customer_gifter,id_reservation_gifter";
@@ -45,10 +49,15 @@ export class OrderError extends Error {
   }
 }
 
-export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date }) {
+export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date;
+  /** where the orders staff chose to keep on their bill are remembered, so a restart does not show them again */
+  keptFile?: string }) {
   const now = deps.now ?? (() => new Date());
   const busy = new Map<string, Promise<unknown>>();   // one answer per order at a time on this PC (two tablets, a retry)
   let disagreements: Disagreement[] = [];
+  // the app lines staff saw and chose to keep on the bill (Keep on bill): never shown again
+  const kept = new Set<number>(readKept(deps.keptFile));
+  const saveKept = () => { if (deps.keptFile) writeFileSync(deps.keptFile, JSON.stringify([...kept]), { mode: 0o600 }); };
 
   /** The device token's business, which must be the tablet's. */
   const business = (claims: Claims) => {
@@ -235,9 +244,57 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
         console.warn(`app order ${d.id_pending} is ${d.status} on the cloud but on bill #${d.id_reservation}`);
       }
       disagreements = found;
+      // a kept line no longer in disagreement (taken off, or its bill closed) is forgotten
+      for (const id of [...kept]) if (!found.some((d) => d.id_pending === id)) kept.delete(id);
+      saveKept();
     },
-    disagreements: () => disagreements,
+    disagreements: () => disagreements.filter((d) => !kept.has(d.id_pending)),
+
+    /** The Online orders page's cards: each app order cancelled (or rejected, or expired) on the cloud after this PC put it
+     *  on a bill, still on that bill and not kept by staff, with its dish, how many and its table. Staff who may handle app
+     *  orders only (the page's own permission). */
+    async conflicts(claims: Claims): Promise<Conflict[]> {
+      const biz = business(claims);
+      if (!(await mayHandleOrders(claims))) throw new OrderError(403, "NO_PERMISSION", "permission online_orders needed");
+      const open = disagreements.filter((d) => !kept.has(d.id_pending));
+      if (!open.length) return [];
+      // read now: a line staff took off, or a bill closed since the last check, leaves at once
+      const lines = await asTablet<{ id: number; quantity: string; name: Record<string, string>; order_type: string; place: number | null }[] | null>(claims,
+        `SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', o.id, 'quantity', o.quantity, 'name', p.name, 'order_type', r.order_type,
+           'place', pl.number)) AS r
+           FROM public.reservation_order o
+           JOIN public.product p ON p.id_business = o.id_business AND p.id = o.id_product
+           JOIN public.reservation r ON r.id_business = o.id_business AND r.id = o.id_reservation
+           LEFT JOIN public.place pl ON pl.id_business = r.id_business AND pl.id = r.id_place
+          WHERE o.id_business = $1 AND o.id = ANY ($2::bigint[]) AND NOT o.is_deleted AND NOT r.is_discharged`,
+        [biz, open.map((d) => d.id_line)]) ?? [];
+      const byLine = new Map(lines.map((l) => [l.id, l]));
+      return open.filter((d) => byLine.has(d.id_line)).map((d) => {
+        const l = byLine.get(d.id_line)!;
+        return { id_pending: d.id_pending, id_reservation: d.id_reservation, status: d.status, quantity: Number(l.quantity), product: l.name,
+          order_type: l.order_type, place: l.place };
+      });
+    },
+
+    /** Keep on bill: staff called the customer (or the kitchen already cooked it) and keep it; its card goes for good. */
+    async keep(claims: Claims, idPending: unknown) {
+      business(claims);
+      if (!(await mayHandleOrders(claims))) throw new OrderError(403, "NO_PERMISSION", "permission online_orders needed");
+      if (!Number.isSafeInteger(idPending) || !disagreements.some((d) => d.id_pending === idPending)) {
+        throw new OrderError(404, "NOT_FOUND", "this order is not in disagreement with the cloud");
+      }
+      kept.add(idPending as number);
+      saveKept();
+      return { kept: true };
+    },
   };
+}
+
+/** The lines kept before a restart; none when the file is missing or unreadable (they show once more: staff keep them again). */
+function readKept(file: string | undefined): number[] {
+  if (!file) return [];
+  try { const v = JSON.parse(readFileSync(file, "utf8")) as unknown; return Array.isArray(v) ? v.filter((x) => Number.isSafeInteger(x)) as number[] : []; }
+  catch { return []; }
 }
 
 function codeOf(e: unknown): string | null {
@@ -255,7 +312,12 @@ export type Orders = ReturnType<typeof createOrders>;
  *  5 minutes. Returns the way to stop. */
 export function keepOrdersLive(cloud: Cloud, orders: Orders, deliver: (c: { id_business: number; table: string; op: "INSERT" | "UPDATE" | "DELETE" }) => void,
   everyMs = 5 * 60_000): () => void {
-  const check = () => void orders.check().catch((e) => console.error("approval check:", (e as Error).message));
+  // after each check, the Online orders page reads again when its cards changed (a new disagreement, or one gone)
+  const key = () => orders.disagreements().map((d) => d.id_pending).join(",");
+  const check = () => {
+    const before = key();
+    void orders.check().then(() => { if (key() !== before) tell("UPDATE"); }, (e) => console.error("approval check:", (e as Error).message));
+  };
   const tell = (op: "INSERT" | "UPDATE" | "DELETE") => {
     const biz = cloud.businessId();
     if (biz !== null) deliver({ id_business: biz, table: "reservation_order_pending", op });

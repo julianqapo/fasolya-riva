@@ -20,7 +20,27 @@ type Row = {
   is_gift_wish: boolean; id_customer_gifter: string | null; gifter_bill: { place: { number: number | string } | null } | null;
 };
 
-export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code: string) => void): OnlineOrdersDb {
+/** `shopPc`: the shop PC's address and the staff login's token when the app runs on the PC (its own /orders/v1/ calls);
+ *  none on the cloud. */
+export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code: string) => void,
+  shopPc?: { base: string; token: () => string | null }): OnlineOrdersDb {
+  /** One of the shop PC's own calls, answered in the staff app's error codes. */
+  const askPc = async <T>(path: string, body?: object): Promise<T> => {
+    let r: Response;
+    try {
+      r = await withTimeout(fetch(`${shopPc!.base}${path}`, { method: body ? "POST" : "GET",
+        headers: { authorization: `Bearer ${shopPc!.token() ?? ""}`, ...(body ? { "content-type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined }));
+    } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+    if (r.status === 401) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }
+    const out = await r.json().catch(() => null) as { details?: string; code?: string } | null;
+    if (!r.ok) {
+      let code = out?.code ?? "UNKNOWN";
+      try { code = (JSON.parse(out?.details ?? "{}") as { code?: string }).code ?? code; } catch { /* keep */ }
+      throw new DbError(code);
+    }
+    return out as T;
+  };
   // a login that is no longer valid (expired, password changed: STAFF TOKEN RULE) signs this device out
   const fail = (e: unknown) => {
     const err = e instanceof DbError ? e : toDbError(e as never);
@@ -29,6 +49,17 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
   };
 
   return {
+    async conflicts() {
+      if (!shopPc) return null;
+      const rows = await askPc<{ id_pending: number; id_reservation: number; status: "cancelled" | "rejected" | "expired"; product: LocalText;
+        quantity: number; order_type: OrderType; place: number | null }[]>("/orders/v1/conflicts");
+      return rows.map((c) => ({ idPending: c.id_pending, idBill: c.id_reservation, status: c.status, product: c.product, quantity: Number(c.quantity),
+        orderType: c.order_type, place: c.place }));
+    },
+    async keepConflict(idPending) {
+      if (!shopPc) throw new DbError("NOT_FOUND");
+      await askPc("/orders/v1/conflicts/keep", { id_pending: idPending });
+    },
     async listWaiting() {
       const [rows, currency] = await Promise.all([
         client.from("reservation_order_pending")

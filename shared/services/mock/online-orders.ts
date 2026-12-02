@@ -3,7 +3,7 @@
 // checks, the same error codes. One order has a price that changed (PRICE_CHANGED), and a new order arrives a while
 // after the page opens, so every state of the page can be seen.
 import { DbError } from "../errors.ts";
-import { nextStep, type ApprovedOrder, type OnlineOrdersDb, type RejectedLine, type WaitingOrder } from "../online-orders.ts";
+import { nextStep, type ApprovedOrder, type OnlineOrdersDb, type OrderConflict, type RejectedLine, type WaitingOrder } from "../online-orders.ts";
 
 type Options = { delayMs?: number; newOrderAfterMs?: number; now?: () => number };
 
@@ -53,6 +53,10 @@ export function mockOnlineOrders({ delayMs = 450, newOrderAfterMs = 25_000, now 
     { id: 2, idBill: 5124, orderType: "takeaway", step: "done", since: new Date(now() - 300_000), customer: "Huda", phone: null, address: null, total: 26000, paid: 26000 },
     { id: 3, idBill: 5125, orderType: "delivery", step: "preparing", since: new Date(now() - 60_000), customer: null, phone: "0751", address: "Gulan", total: 12500, paid: 0 },
   ];
+  const conflicts: OrderConflict[] = [
+    { idPending: 9001, idBill: 412, status: "cancelled", product: { en: "Pizza", ar: "بيتزا", syr: "ܦܝܬܙܐ", ku: "پیتزا" }, quantity: 1,
+      orderType: "delivery", place: null },
+  ];
   return {
     approved: (q) => wait(() => {
       const key = (o: ApprovedOrder) => ({ bill: o.idBill, type: o.orderType === "delivery" ? 1 : 0, step: ["preparing", "done", "shipping"].indexOf(o.step), total: o.total })[q.sort];
@@ -73,6 +77,13 @@ export function mockOnlineOrders({ delayMs = 450, newOrderAfterMs = 25_000, now 
       if (o.step === "shipping") throw new DbError("STATUS_ALREADY_CHANGED");
       if (o.paid > 0) throw new DbError("REFUND_FIRST");
       onWay.splice(onWay.indexOf(o), 1);
+    }),
+    // a hybrid shop's PC: one pizza the customer cancelled after it went on bill 412 (the cloud's own answer is null)
+    conflicts: () => wait(() => conflicts.map((c) => ({ ...c }))),
+    keepConflict: (idPending) => wait(() => {
+      const i = conflicts.findIndex((c) => c.idPending === idPending);
+      if (i < 0) throw new DbError("NOT_FOUND");
+      conflicts.splice(i, 1);
     }),
     listWaiting: () => wait(() => ({
       currency: { code: "IQD", decimals: 0 },

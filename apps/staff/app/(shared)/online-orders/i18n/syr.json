@@ -151,5 +151,18 @@
   "help.cancel.warning": "ܠܐ ܡܫܬܚܠܦܐ. ܐܢ ܐܬܦܪܥ ܡܕܡ، ܗܦܘܟܝܗܝ ܩܕܡ.",
   "help.wasted.title": "ܡܐܟܘܠܬܐ ܛܝܒܬ",
   "help.wasted.summary": "ܦܬܝܚ: ܡܐܢ̈ܐ ܡܬܚܫܒܝܢ ܚܘܣܪܢܐ. ܣܟܝܪ: ܗܦܟܝܢ ܠܡܐܢ̈ܐ.",
-  "help.wasted.step.1": "ܦܬܚܝܗܝ ܐܢ ܒܝܬ ܒܫܠܐ ܒܫܠ ܛܠܒܐ."
+  "help.wasted.step.1": "ܦܬܚܝܗܝ ܐܢ ܒܝܬ ܒܫܠܐ ܒܫܠ ܛܠܒܐ.",
+  "conflict.section": "ܣܢܝܩ ܠܦܘܣܩܢܟ",
+  "conflict.cancelled": "ܙܒܘܢܐ ܒܛܠܗ ܒܬܪ ܕܐܬܬܣܝܡ ܥܠ ܦܬܩܐ",
+  "conflict.rejected": "ܐܬܛܠܩ ܒܬܪ ܕܐܬܬܣܝܡ ܥܠ ܦܬܩܐ",
+  "conflict.expired": "ܫܠܡ ܙܒܢܗ ܒܬܪ ܕܐܬܬܣܝܡ ܥܠ ܦܬܩܐ",
+  "conflict.dish": "{n} × {dish}",
+  "conflict.keep": "ܫܒܘܩ ܥܠ ܦܬܩܐ",
+  "conflict.open": "ܦܬܚ ܦܬܩܐ",
+  "toast.kept": "{dish} ܦܐܫ ܥܠ ܦܬܩܐ #{bill}",
+  "help.conflict_open.summary": "ܦܬܚ ܠܦܬܩܐ ܕܥܠܘܗܝ ܗܢܐ ܡܐܢܐ، ܠܡܫܩܠܗ ܡܢܗ.",
+  "help.conflict_open.step.1": "ܥܠ ܦܬܩܐ، ܩܪܘܒ ܠܡܐܢܐ ܘܒܛܠܝܗܝ ܐܢ ܙܒܘܢܐ ܠܐ ܨܒܐ ܠܗ.",
+  "help.conflict_keep.summary": "ܫܒܩ ܠܡܐܢܐ ܥܠ ܦܬܩܗ ܘܫܩܠ ܠܗܕܐ ܟܪܛܝܣܐ.",
+  "help.conflict_keep.step.1": "ܚܫܚ ܠܗ ܒܬܪ ܕܩܪܝܬ ܠܙܒܘܢܐ، ܐܘ ܐܢ ܐܬܒܫܠ ܗܐ.",
+  "help.conflict_keep.warning": "ܟܪܛܝܣܐ ܠܐ ܗܦܟܐ. ܠܘܬ ܙܒܘܢܐ ܬܒܥܬܐ ܦܐܫܐ ܒܛܝܠܬܐ."
 }

@@ -34,14 +34,17 @@ export function supabaseServices(url: string, publishableKey: string, pushKey?: 
   const auth = supabaseAuth(authClient, dataClient, staffToken, `${url}/functions/v1`, publishableKey);
   // a login the database no longer accepts: sign out here too, so the app goes to the login page
   const loginGone = () => { void auth.signOut(); };
-  return { auth, push: supabasePush(dataClient, "staff", pushKey), db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone), menu: supabaseMenu(dataClient, loginGone),
+  // on a shop PC's address the PC itself answers a few things the cloud cannot (its "publishable key" is the word "shop-pc")
+  const shopPc = publishableKey === "shop-pc" ? { base: url, token: () => staffToken.get()?.token ?? null } : undefined;
+  return { auth, push: supabasePush(dataClient, "staff", pushKey), db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone, shopPc),
+    menu: supabaseMenu(dataClient, loginGone),
     bills: supabaseBills(dataClient, loginGone), customers: supabaseCustomers(dataClient, loginGone),
     suppliers: supabaseSuppliers(dataClient, loginGone), inventory: supabaseInventory(dataClient, loginGone),
     expenses: supabaseExpenses(dataClient, loginGone), staff: supabaseStaff(dataClient, loginGone),
     settings: supabaseSettings(dataClient, loginGone), reports: supabaseReports(dataClient, loginGone),
     logs: supabaseLogs(dataClient, loginGone),
-    // on a shop PC's address the PC itself says which printers it reaches (its "publishable key" is the word "shop-pc")
-    printers: supabasePrinters(dataClient, loginGone, publishableKey === "shop-pc" ? { base: url, token: () => staffToken.get()?.token ?? null } : undefined),
+    // the printers this PC reaches, and the app orders cancelled after they went on a bill here
+    printers: supabasePrinters(dataClient, loginGone, shopPc),
     bookings: supabaseBookings(dataClient, loginGone), corrections: supabaseCorrections(dataClient, loginGone),
     shopPc: supabaseShopPc(dataClient, url, loginGone) } };
 }

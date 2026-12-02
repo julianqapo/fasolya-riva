@@ -488,6 +488,11 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [check_photo_upload](rpc/check_photo_upload.sql) — (local) may this tablet's login put this photo's file on the shop PC (manage_menu, a photo made here and not yet sent)
 - [mark_product_image_sent](rpc/mark_product_image_sent.sql) — (local) the cloud took a photo's file: marked uploaded, which reaches the cloud through sync
 - [mark_product_image_lost](rpc/mark_product_image_lost.sql) — (local) a photo whose file is nowhere: local_path NULL and one IMAGE_LOST row (LOCAL START RULE step 4)
+- [save_push_subscription_server](rpc/save_push_subscription_server.sql) — (cloud) a hybrid tablet's push sign-up, passed on by its shop PC for the staff member it checked (0184)
+- [remove_push_subscription_server](rpc/remove_push_subscription_server.sql) — (cloud) the same, turned off (0184)
+- [list_bill_requests](rpc/list_bill_requests.sql) — (cloud) the shop PC reads the customers' "Ask for the bill" it has not taken yet, kept on their seats (0184)
+- [mark_bill_requests_sent](rpc/mark_bill_requests_sent.sql) — (cloud) the shop PC marks those asks taken, compare-and-set on their time (0184)
+- [apply_bill_request](rpc/apply_bill_request.sql) — (local) the shop PC lights a bill "Wants bill" for a customer's ask; never a closed bill or an ask the waiter already answered (0185)
 - [list_orphan_product_images](rpc/list_orphan_product_images.sql) — (cloud) the shop PC learns which files in its business's photo folder no photo row points to any more, and removes them
 - [list_app_order_lines](rpc/list_app_order_lines.sql) — local only, the shop PC program's own: the app orders already on one of its bills, for the APPROVAL CHECK (open bills) and the reject check (by pending id)
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
@@ -783,6 +788,8 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0181_orphan_product_images](migrations/0181_orphan_product_images.sql) — cloud: list_orphan_product_images (photo files left in the cloud after a delete on the shop PC)
 - [0182_photo_progress_fields](migrations/0182_photo_progress_fields.sql) — both: business_sync.photos_fetched, photos_to_fetch, photos_sent, photos_to_send, photos_reported_at (the photos' bar)
 - [0183_photo_progress_report](migrations/0183_photo_progress_report.sql) — cloud: report_local_server takes the photo counts; get_local_server_status answers "photos"
+- [0184_hybrid_push_and_bill_requests](migrations/0184_hybrid_push_and_bill_requests.sql) — cloud: join_table.bill_requested_at and bill_request_sent_at; ask_for_bill keeps the ask on the seat; list_bill_requests, mark_bill_requests_sent, save_push_subscription_server, remove_push_subscription_server
+- [0185_apply_bill_request](migrations/0185_apply_bill_request.sql) — local: apply_bill_request
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)
 - [0186_no_password_logins](migrations/0186_no_password_logins.sql) — cloud: a password login gets no owner claims and is no fresh owner login (EMAIL CODE LOGIN RULE)
 - [0187_no_password_customers](migrations/0187_no_password_customers.sql) — both: fn_customer_uid refuses a password login (EMAIL CODE LOGIN RULE)

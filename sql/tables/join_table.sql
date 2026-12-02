@@ -6,6 +6,8 @@
 -- -is_discharged
 -- -created_at
 -- -discharged_at
+-- -bill_requested_at
+-- -bill_request_sent_at
 --
 -- EXISTS ON:     cloud only
 -- PURPOSE:       One row per customer who joined a bill by scanning its QR code (on-site only).
@@ -25,10 +27,18 @@
 --     Type: boolean.
 --   created_at      (timestamptz)
 --   discharged_at   (timestamptz)
+--   -bill_requested_at    (timestamptz, nullable. When this customer last asked for the bill in the app (ask_for_bill,
+--                          0184). Why on the seat: for a hybrid business the cloud copy of the bill is the shop's, and the
+--                          next sync from the shop puts its own value back; here the shop PC finds the request
+--                          (list_bill_requests) and marks the bill on its own database.)
+--   -bill_request_sent_at (timestamptz, nullable. The request the shop PC took last (mark_bill_requests_sent): equal to
+--                          bill_requested_at once taken; an older time while a newer ask still waits. Never set in cloud
+--                          mode, where the bill itself is the cloud's.)
 -- TRIGGERS:      trg_join_table_subscription  BEFORE INSERT → triggers/fn_require_subscription_row.sql: a customer joins a
 --                table only at a business with paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0114)
 -- FUNCTIONS:     rpc/join_reservation.sql, rpc/leave_table.sql, rpc/fn_discharge_join_row.sql,
---                rpc/fn_discharge_join_tables.sql, rpc/read_bill_joins.sql
+--                rpc/fn_discharge_join_tables.sql, rpc/read_bill_joins.sql, rpc/ask_for_bill.sql (bill_requested_at),
+--                rpc/list_bill_requests.sql and rpc/mark_bill_requests_sent.sql (the shop PC's side, 0184)
 -- RULES:
 --   RLS: the customer reads only their rows made since their account started (ONE LOGIN TWO APPS RULE point 4, 0082).
 --   UNIQUE (id_business, id_customer) WHERE NOT is_discharged: one open table per customer at a
@@ -41,6 +51,8 @@
 --     Example: Sara scans Riva's table 5 on her phone and Adam's table 2 on her tablet in the same
 --     second; she was seated at both and could order at both.
 --   CHECK discharged_at set exactly when is_discharged.
+--   CHECK a request is marked sent only once there is one, and never later than it (0184, NOT VALID: SAFE CONSTRAINT RULE;
+--     every older row has both NULL). Why: a "sent" with no request, or ahead of it, would hide the next ask from the shop.
 --   INDEX (id_business, id_reservation, id_customer) for the debt check.
 --   Never hard-deleted.
 --   join_table: one row per customer who joined a bill by scanning its QR code (on-site only; online
@@ -104,10 +116,14 @@ CREATE TABLE public.join_table (
   is_discharged  boolean     NOT NULL DEFAULT false,
   created_at     timestamptz NOT NULL DEFAULT pg_catalog.now(),
   discharged_at  timestamptz NULL,
+  bill_requested_at    timestamptz NULL,
+  bill_request_sent_at timestamptz NULL,
   CONSTRAINT join_table_pkey PRIMARY KEY (id_business, id),
   CONSTRAINT join_table_bill_fkey FOREIGN KEY (id_business, id_reservation)
     REFERENCES public.reservation (id_business, id) ON DELETE RESTRICT,
-  CONSTRAINT join_table_discharged_check CHECK (is_discharged = (discharged_at IS NOT NULL))
+  CONSTRAINT join_table_discharged_check CHECK (is_discharged = (discharged_at IS NOT NULL)),
+  -- the shop PC's note of the request it took (0184): only for a request, never ahead of it
+  CONSTRAINT join_table_bill_request_check CHECK (bill_request_sent_at IS NULL OR (bill_requested_at IS NOT NULL AND bill_request_sent_at <= bill_requested_at))
 );
 
 CREATE UNIQUE INDEX join_table_one_open_idx ON public.join_table (id_business, id_customer) WHERE NOT is_discharged;

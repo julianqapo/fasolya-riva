@@ -581,4 +581,36 @@ SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'faso
                  WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'the worker''s three functions are never a login''s');
 DELETE FROM public.product_img WHERE id_business = 1 AND id IN ((SELECT id FROM ph), (SELECT id FROM ph_lost));
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
+
+-- A CUSTOMER'S "ASK FOR THE BILL" ON THE SHOP PC (0185): the bill lights "Wants bill", the first time kept; never a closed
+-- bill, a bill of no business here, a time in the future, or an ask the waiter already answered after it
+SELECT test.login(1, 1);
+SET ROLE authenticated;
+CREATE TEMP TABLE br AS SELECT (public.open_bill(gen_random_uuid(), NULL, 'takeaway') ->> 'id_reservation')::bigint AS id;
+RESET ROLE;
+SELECT test.eq(public.apply_bill_request(1, (SELECT id FROM br), now() - interval '2 minutes'), '{"applied": true}'::jsonb, 'the customer''s ask reaches the bill');
+SELECT test.eq((SELECT bill_requested_at < now() FROM public.reservation WHERE id_business = 1 AND id = (SELECT id FROM br)), true, 'at the time they asked');
+CREATE TEMP TABLE br_first AS SELECT bill_requested_at AS at FROM public.reservation WHERE id_business = 1 AND id = (SELECT id FROM br);
+SELECT test.eq(public.apply_bill_request(1, (SELECT id FROM br), now() - interval '1 minute') ->> 'applied', 'true', 'asked again: fine');
+SELECT test.eq((SELECT bill_requested_at FROM public.reservation WHERE id_business = 1 AND id = (SELECT id FROM br)), (SELECT at FROM br_first), 'the first time kept');
+SELECT test.eq((SELECT count(*) FROM public.sync_queue WHERE id_business = 1 AND table_name = 'reservation' AND record_id = (SELECT id FROM br)
+                  AND status = 'pending' AND payload ->> 'bill_requested_at' IS NOT NULL), 1::bigint, 'and it goes to the cloud with the bill');
+-- the waiter brought the bill and took the mark off; an ask from before that arrives late (the shop's internet was down)
+SELECT test.login(1, 1);
+SET ROLE authenticated;
+SELECT public.set_bill_request((SELECT id FROM br), false);
+RESET ROLE;
+SELECT test.eq(public.apply_bill_request(1, (SELECT id FROM br), now() - interval '1 minute') ->> 'reason', 'cleared_after', 'an ask the waiter already answered: dropped');
+SELECT test.eq((SELECT bill_requested_at IS NULL FROM public.reservation WHERE id_business = 1 AND id = (SELECT id FROM br)), true, 'the table stays unlit');
+SELECT test.eq(public.apply_bill_request(1, (SELECT id FROM br), now() + interval '1 minute') ->> 'applied', 'true', 'a new ask after that: lit again');
+SELECT test.eq(public.apply_bill_request(2, (SELECT id FROM br) + 100000, now()) ->> 'reason', 'not_found', 'a bill of no business here: nothing');
+SELECT test.expect_error(format('SELECT public.apply_bill_request(1, %s, now() + interval ''1 hour'')', (SELECT id FROM br)), 'INVALID_VALUE');
+SELECT test.expect_error(format('SELECT public.apply_bill_request(1, %s, NULL)', (SELECT id FROM br)), 'INVALID_VALUE');
+UPDATE public.business_sync SET is_lockdown_mode = true WHERE id_business = 1;
+SELECT test.expect_error(format('SELECT public.apply_bill_request(1, %s, now())', (SELECT id FROM br)), 'SYNC_LOCKDOWN');
+UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1;
+SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r
+                 WHERE has_function_privilege(r, 'public.apply_bill_request(bigint,bigint,timestamptz)', 'EXECUTE')), 0::bigint,
+  'no login marks a bill for a customer');
+UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
 \endif

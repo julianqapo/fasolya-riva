@@ -2193,9 +2193,14 @@ Approval order (Mode A):
                        line's created_at.
        - 'cancelled', 'rejected' or 'expired' → the cloud and the bill disagree. It does NOT cancel the
                        line by itself (the kitchen may already be cooking it); it shows staff
-                       an alert on the local screens: "<customer's order> was cancelled after
-                       it was approved — it is on bill #<id>". Staff decide: cancel the line
-                       (cancel_order_line, put back or wasted) or call the customer.
+                       a card at the top of the Online orders page (built 2026-12-01: the shop PC
+                       answers /orders/v1/conflicts, nothing is written to the database): "The
+                       customer cancelled it after it went on a bill", the dish, how many, the
+                       bill and its table, with Open bill and Keep on bill. Staff decide: cancel
+                       the line on the bill (cancel_order_line, put back or wasted: the card goes
+                       at once), or call the customer and Keep on bill (the card goes for good;
+                       the PC remembers it in its data folder, so a restart does not bring it
+                       back). Only staff who handle app orders (online_orders) see the cards.
      Why: while step 2 has not reached the cloud, the customer still sees "waiting" and may
      cancel, and the cloud accepts it. Once cancelled, the order is no longer in the waiting
      list, so nothing else would ever notice. Example: at 20:01 the waiter approves Sara's
@@ -2462,6 +2467,15 @@ cloud, in both modes, through one queue.
      once per Supabase project in its dashboard, never in the repo). Without them nothing is sent and nothing fails.
      Why the scheduler and not a trigger: no order, status or sync push ever waits on the internet, and a failed run is
      simply tried again.
+  8. A hybrid shop's tablets (0184, built 2026-12-01): a tablet on the shop PC's address is logged in with the PC's own
+     login, which the cloud does not know. Its "Notifications on this device" asks the PC exactly what it asks the cloud
+     (save_push_subscription / remove_push_subscription); the PC checks the login on its own database (an active staff
+     member of its business, a login not out of date) and passes it on for that staff member with its device token
+     (save_push_subscription_server / remove_push_subscription_server: the business's active shop PC only, a hybrid
+     business only, a real and active staff member of it). The cloud then sends that tablet the business's notifications
+     like any staff device. No internet at the shop: the switch says the cloud cannot be reached, and works again later.
+     Example: Riva's kitchen tablet turns notifications on; at 21:00 an app order arrives while its screen is off, and
+     it rings.
   Why: in hybrid mode the kitchen's "Done" is saved on the shop PC and reaches the cloud through sync, where the cloud's
   triggers skip (SYNC PUSH SESSION RULE), so a normal trigger would send nothing. Example: Riva's (hybrid) kitchen taps
   "Done" on Sara's takeaway; without this Sara gets no "Your order is ready" and waits at home. And after a 3-hour
@@ -3955,8 +3969,14 @@ Every table in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) gets this trigger
   reservation.bill_requested_at alone on the cloud copy of a hybrid business. Only ask_for_bill sets app.bill_request for
   its own transaction, and the trigger lets the write through only when nothing but that field changes. The shop's own
   copy wins on the next sync (owner: "local will overwrite cloud on the reservation table"). Why: the customer's phone
-  talks only to the cloud. Gap: until the local server copies the request down, the shop's tablets never see it
-  (pending-issues.md: a customer's "wants bill" in hybrid mode).
+  talks only to the cloud. So the ask is also kept on the customer's seat (join_table.bill_requested_at, cloud only, never
+  synced over, 0184): the shop PC takes the asks it has not taken (list_bill_requests, on a seat change through Realtime,
+  after each reconnection and every minute), lights the bill on its own database (apply_bill_request, 0185: the first
+  ask's time kept; never a closed bill, nor an ask the waiter already answered after it, read from the waiter's
+  set_bill_request Log row), and marks them taken (mark_bill_requests_sent, compare-and-set on the time, so an ask made a
+  moment later still waits). The lit bill then syncs to the cloud like any change. Example: Sara at Riva's table 3 taps
+  "Ask for the bill"; table 3 lights "Wants bill" on every tablet a few seconds later. (Replaced: a gap, the shop's
+  tablets never saw it.)
 
   What it does NOT block:
     - sync pushes: they run with triggers off, so this trigger never fires for them

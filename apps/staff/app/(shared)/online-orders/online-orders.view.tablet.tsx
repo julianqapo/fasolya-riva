@@ -7,7 +7,7 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { onlineOrdersHelp } from "./online-orders.help.ts";
 import { ApprovedList, ApprovedDetail, ApprovedLegend, CancelOrderWindow, ViewStrip } from "./online-orders.approved.tsx";
-import { FilterStrip, Legend, OrderDetail, OrderList, RejectModal } from "./online-orders.sections.tsx";
+import { ConflictCards, FilterStrip, Legend, OrderDetail, OrderList, RejectModal } from "./online-orders.sections.tsx";
 import { current, type ViewProps } from "./online-orders.view.shared.tsx";
 import styles from "./online-orders.module.css";
 
@@ -20,7 +20,8 @@ export function OnlineOrdersTablet({ t, language, rtl, s }: ViewProps) {
       {s.view === "waiting" ? <>
       <div className={`${styles.page} ${styles.touchPage}`}>
         <section className={styles.main}>
-          <div className={styles.listArea}><OrderList t={t} language={language} s={s} rtl={rtl} chosen={o?.orderGroup ?? ""} /></div>
+          <div className={styles.listArea}><div className={styles.listGroups}><ConflictCards t={t} language={language} s={s} touch={true} />
+            <OrderList t={t} language={language} s={s} rtl={rtl} chosen={o?.orderGroup ?? ""} /></div></div>
           <Legend t={t} language={language} s={s} />
         </section>
         <OrderDetail t={t} language={language} s={s} touch={true} o={o} />

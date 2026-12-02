@@ -29,6 +29,7 @@ import type { Lifecycle } from "./lifecycle.ts";
 import { serveApp } from "./static.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
 import { isWebp, MAX_PHOTO, type PhotoLinks, type PhotoStore } from "./photos.ts";
+import type { PushRelay } from "./push.ts";
 import { claimsFor, readInput } from "../../../cloud/functions/staff-login/login.ts";
 
 /** orders: the hybrid online orders (orders.ts); missing while this PC has no cloud connection set up. */
@@ -50,7 +51,9 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   /** the emergency door's state and names, for the setup page and the staff app (null: not a hybrid PC at work) */
   emergency?: () => EmergencyStatus | null;
   /** a hybrid business's product photos, kept on this PC (photos.ts, IMAGE SYNC RULE) */
-  photos?: { store: PhotoStore; links: PhotoLinks } };
+  photos?: { store: PhotoStore; links: PhotoLinks };
+  /** a hybrid tablet's push sign-up, passed on to the cloud for the staff member this PC checked (push.ts) */
+  push?: PushRelay };
 
 const MAX_BODY = 1024 * 1024;   // a request body over 1 MB is refused unread: no screen sends anything near it
 const ALLOWED = new Set(ALLOWED_FUNCTIONS);
@@ -184,6 +187,13 @@ export function createHandler(deps: Deps) {
   }
 
   async function call(req: IncomingMessage, res: ServerResponse, name: string, claims: Claims) {
+    if ((name === "save_push_subscription" || name === "remove_push_subscription") && deps.push) {
+      // push on a hybrid tablet: this PC checks the login and passes it on for that staff member (push.ts)
+      const body = await readBody(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "PGRST102", "the body must be a JSON object");
+      json(res, 200, await deps.push.relay(claims, name, body as Record<string, unknown>));
+      return;
+    }
     if (name === "mark_product_image_uploaded" && deps.photos) {
       // a photo added in hybrid: its file is on this PC, the cloud gets it later (photos.ts, IMAGE SYNC RULE), so this PC
       // answers it itself: the photo's file arrived here, for a login that may add photos (check_photo_upload)
@@ -342,6 +352,21 @@ export function createHandler(deps: Deps) {
       if (path === "/printers/v1/found" && req.method === "GET") {
         if (!login(req)) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
         json(res, 200, deps.printers ? await deps.printers.found() : []);
+        return;
+      }
+      // the Online orders page's cards: app orders the customer cancelled after this PC put them on a bill (APPROVAL CHECK),
+      // and Keep on bill (orders.ts); a staff login only
+      if (path === "/orders/v1/conflicts" || path === "/orders/v1/conflicts/keep") {
+        const claims = login(req);
+        if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
+        if (!deps.orders) { json(res, 200, []); return; }
+        if (path === "/orders/v1/conflicts" && req.method === "GET") { json(res, 200, await deps.orders.conflicts(claims)); return; }
+        if (path === "/orders/v1/conflicts/keep" && req.method === "POST") {
+          const b = await readBody(req) as { id_pending?: unknown };
+          json(res, 200, await deps.orders.keep(claims, b?.id_pending));
+          return;
+        }
+        json(res, 405, appError("INVALID_VALUE", "not this way"));
         return;
       }
       if (path.startsWith("/rest/v1/")) {

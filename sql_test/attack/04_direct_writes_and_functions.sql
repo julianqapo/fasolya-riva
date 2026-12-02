@@ -94,12 +94,14 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --     remove_favourite_business
 --   reads only: get_business, get_menu, search_businesses, get_my_bill, list_gift_wishes, list_my_blocks, list_my_debts, list_my_orders, list_people_here,
 --     list_deleted_customers, read_bill_joins, get_sync_position, read_costs, list_stock, list_menu_products, list_customers, list_suppliers, list_expenses, list_logs, list_month_ends, list_currencies, list_printers, list_bookings, list_closed_bills, list_app_orders, get_local_server_status, download_rows, get_sync_checksum,
---     list_print_jobs_cloud, list_print_problems, server_dns_name, list_orphan_product_images
+--     list_print_jobs_cloud, list_print_problems, server_dns_name, list_orphan_product_images, list_bill_requests
 --   local server steps (the owner's request is recorded, 0048): apply_sync_batch (saves pushed rows as they are),
 --     report_local_server (the shop PC's own progress and queue, not anyone's change), switch_step,
 --     confirm_owner_pos_password and request_owner_pos_password (the shop PC writes the Log row when it applies the password,
 --     OWNER PASSWORD FROM THE CLOUD RULE; the cloud Log of a hybrid business is read only), set_pending_order_status, mark_lines_printed_cloud, push_system_errors
 --   device and upload state, not a person's change: save_push_subscription, remove_push_subscription,
+--     save_push_subscription_server, remove_push_subscription_server (a hybrid tablet's, passed on by its shop PC, 0184),
+--     mark_bill_requests_sent (the shop PC's note of the asks it took; the customer's ask writes none: ask_for_bill),
 --     mark_product_image_uploaded (add_product_image logs the photo)
 --   sign-up: register_business (the business row and its created_at are the record; no staff exists before it)
 --   cloud-only owner setting that also runs for hybrid businesses, whose cloud Log is read-only (SYNC LOCK GUARD): set_business_location
@@ -112,9 +114,9 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'cancel_pending_order', 'checkout_order', 'create_gift_wish', 'delete_customer_account', 'gift_wish', 'join_reservation',
                 'leave_table', 'ask_for_bill', 'register_customer', 'remove_contact', 'remove_location', 'request_chat', 'send_chat_message',
                 'unblock_customer', 'update_my_profile', 'set_my_photo', 'set_enable_chat', 'add_favourite_business', 'remove_favourite_business', 'get_business', 'get_menu', 'get_my_bill', 'list_gift_wishes', 'list_my_blocks',
-                'list_my_debts', 'list_my_orders', 'get_my_seat', 'list_my_visits', 'list_my_chats', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'get_sync_position', 'read_costs', 'list_stock', 'list_menu_products', 'list_customers', 'list_suppliers', 'list_expenses', 'list_logs', 'list_month_ends', 'list_currencies', 'list_printers', 'list_bookings', 'list_closed_bills', 'list_app_orders', 'get_local_server_status', 'download_rows', 'get_sync_checksum', 'list_print_jobs_cloud', 'list_print_problems', 'server_dns_name', 'list_orphan_product_images', 'apply_sync_batch', 'switch_step',
+                'list_my_debts', 'list_my_orders', 'get_my_seat', 'list_my_visits', 'list_my_chats', 'list_people_here', 'list_deleted_customers', 'read_bill_joins', 'get_sync_position', 'read_costs', 'list_stock', 'list_menu_products', 'list_customers', 'list_suppliers', 'list_expenses', 'list_logs', 'list_month_ends', 'list_currencies', 'list_printers', 'list_bookings', 'list_closed_bills', 'list_app_orders', 'get_local_server_status', 'download_rows', 'get_sync_checksum', 'list_print_jobs_cloud', 'list_print_problems', 'server_dns_name', 'list_orphan_product_images', 'list_bill_requests', 'apply_sync_batch', 'switch_step',
                 'set_pending_order_status', 'mark_lines_printed_cloud', 'push_system_errors', 'report_local_server', 'confirm_owner_pos_password', 'request_owner_pos_password', 'save_push_subscription',
-                'remove_push_subscription', 'mark_product_image_uploaded', 'register_business', 'set_business_location'])),
+                'remove_push_subscription', 'save_push_subscription_server', 'remove_push_subscription_server', 'mark_bill_requests_sent', 'mark_product_image_uploaded', 'register_business', 'set_business_location'])),
           NULL, 'P10 every login function that writes calls fn_log or is listed with its reason (add a Log row, or list it here)');
 SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
             AND proname IN ('approve_online_order', 'update_staff', 'fn_record_movement') AND prosrc !~ 'fn_log\('),

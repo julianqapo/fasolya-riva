@@ -31,7 +31,7 @@ the customer did not see it.
 |---|---|
 | Invite a friend | Shows the bill's join QR (`get_my_bill`'s join code) with Copy link; a friend scans it or opens the link and joins this table while the bill is open (JOIN CODE RULE: sharing the code is how guests invite). |
 | Cancel this order | Cancels an order still waiting (`cancel_pending_order`). |
-| Ask for the bill | `ask_for_bill`; then shows when you asked. |
+| Ask for the bill | `ask_for_bill`; then shows when you asked. At a hybrid shop the ask is kept on the seat too, and the shop PC lights the table on the waiters' tablets (0184). |
 | Leave table | Window first (chats are deleted for both, the QR code is needed again), then `leave_table`. |
 | Make a wish / Wish for it | One dish (`create_gift_wish`); one gift a month at each restaurant (GIFT WISH RULE). |
 | Cancel my wish | Takes the wish back before anyone gifts it. Once gifted, the card says "Cola can is gifted to you · Table 4 gave it; it comes once staff approve" and Cancel is gone (`list_my_orders`' `gifted`, `gifter_table`, 0152). Why: Cancel was still offered and then refused (WISH_ALREADY_GIFTED), and the wisher was never told who gave it. |

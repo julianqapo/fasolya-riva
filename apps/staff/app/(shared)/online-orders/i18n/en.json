@@ -151,5 +151,18 @@
   "help.cancel.warning": "This cannot be undone. If anything was paid, give it back first.",
   "help.wasted.title": "Food already made",
   "help.wasted.summary": "On: the stock used stays used and is counted as waste. Off: it goes back to stock.",
-  "help.wasted.step.1": "Turn it on if the kitchen already cooked the order."
+  "help.wasted.step.1": "Turn it on if the kitchen already cooked the order.",
+  "conflict.section": "Needs your decision",
+  "conflict.cancelled": "The customer cancelled it after it went on a bill",
+  "conflict.rejected": "It was rejected after it went on a bill",
+  "conflict.expired": "It expired after it went on a bill",
+  "conflict.dish": "{n} × {dish}",
+  "conflict.keep": "Keep on bill",
+  "conflict.open": "Open bill",
+  "toast.kept": "{dish} stays on bill #{bill}",
+  "help.conflict_open.summary": "Opens the bill this item is on, to take it off there.",
+  "help.conflict_open.step.1": "On the bill, tap the item and cancel it if the customer does not want it.",
+  "help.conflict_keep.summary": "Keeps the item on its bill and takes this card away.",
+  "help.conflict_keep.step.1": "Use it after you called the customer, or when it is cooked already.",
+  "help.conflict_keep.warning": "The card does not come back. The customer still sees the order as cancelled."
 }

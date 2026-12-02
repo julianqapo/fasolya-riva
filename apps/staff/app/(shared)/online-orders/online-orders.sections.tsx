@@ -39,6 +39,38 @@ const spot = (t: T, language: Language, table: string | null, bill: number | nul
 /** Where the order goes, in one short line: its table or bill, else its address, else how it comes. */
 const where = (t: T, language: Language, o: WaitingOrder) => spot(t, language, o.table, o.idBill) ?? o.address ?? t(`type.${o.orderType}`);
 
+/** A hybrid shop: each app order the customer cancelled (or that was rejected, or expired) after the shop PC put it on a
+ *  bill, as its own card above the list: what happened, the dish and where it is, Open bill and Keep on bill. Staff decide;
+ *  nothing is taken off by itself (the kitchen may be cooking it). Grows in and out with Reveal; none on the cloud. */
+export function ConflictCards({ t, language, s, touch }: P) {
+  return (
+    <Reveal show={s.conflicts.length > 0} gap={12}>
+      <section className={styles.conflicts} aria-label={t("conflict.section")}>
+        <h2 className={styles.sectionTitle}>{t("conflict.section")}</h2>
+        {s.conflicts.map((c) => {
+          const dish = pickText(c.product, language);
+          const bill = `${t("approved.col.bill")} #${formatNumber(c.idBill, language)}`;
+          const place = c.place !== null ? t("table", { place: t("place"), n: formatNumber(c.place, language) }) : t(`type.${c.orderType}`);
+          return (
+            <article key={c.idPending} className={styles.conflict} role="alert">
+              <span className={styles.conflictIcon}><Icon icon={TriangleAlert} size={18} /></span>
+              <div className={styles.conflictText}>
+                <b>{t(`conflict.${c.status}`)}</b>
+                <span>{t("conflict.dish", { n: formatNumber(c.quantity, language), dish: isolate(dish) })} · {bill} · {place}</span>
+              </div>
+              <div className={styles.conflictActions}>
+                <Button touch={touch} loading={s.keeping === c.idPending} data-help="conflict-keep" onClick={() => s.keepConflict(c, dish)}>
+                  {t("conflict.keep")}</Button>
+                <Button variant="primary" touch={touch} data-help="conflict-open" onClick={() => s.openBill(c.idBill)}>{t("conflict.open")}</Button>
+              </div>
+            </article>
+          );
+        })}
+      </section>
+    </Reveal>
+  );
+}
+
 /** All, at a table, takeaway and delivery, each with how many wait (at the end of the top bar, as designed). */
 export function FilterStrip({ t, language, s }: Pick<P, "t" | "language" | "s">) {
   const tiles = (["all", "on_site", "takeaway", "delivery"] as const).map((f) => ({ id: f, label: t(`filter.${f}`),

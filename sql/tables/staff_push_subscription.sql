@@ -24,7 +24,9 @@
 --   language     (varchar(3)) en | ar | syr | ku, for the notification text
 --   created_at   (timestamptz)
 -- TRIGGERS:      none
--- FUNCTIONS:     rpc/save_push_subscription.sql, rpc/remove_push_subscription.sql, rpc/push_batch.sql (reads the devices),
+-- FUNCTIONS:     rpc/save_push_subscription.sql, rpc/remove_push_subscription.sql, rpc/save_push_subscription_server.sql and
+--                rpc/remove_push_subscription_server.sql (a hybrid tablet's, passed on by its shop PC, 0184),
+--                rpc/push_batch.sql (reads the devices),
 --                rpc/push_done.sql (forgets a device the push service says is gone)
 -- RULES:
 --   CHECK endpoint at most 2000 characters, p256dh and auth_secret at most 200 (INPUT SIZE RULE, 0083, NOT VALID). Why: the

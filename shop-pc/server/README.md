@@ -75,6 +75,16 @@ if an allow-listed function is missing.
    raster bytes (printers.ts: a network printer's address, port 9100 unless named, or a Linux USB device), then marks the
    lines. The Printers page asks this PC which printers it reaches (/printers/v1/found, a staff login only): its own
    networks scanned on port 9100, the ones in FASOLYA_PRINTERS, and /dev/usb/lp0-9 on Linux.
+**Push on the tablets** (push.ts, PUSH RULE point 8; hybrid): a tablet's "Notifications on this device" asks this PC
+   save_push_subscription / remove_push_subscription as it would ask the cloud; the PC checks the login on its own
+   database and passes it on for that staff member (save_push_subscription_server). The tablets get the push key too
+   (apps/staff/services.container.ts).
+**Ask for the bill** (bill-requests.ts, 0184, 0185; hybrid): a customer's ask in the app is kept on their seat on the
+   cloud; the PC takes the asks (list_bill_requests: on a seat change, after each reconnection and every minute), lights
+   each bill here (apply_bill_request) and marks them taken (mark_bill_requests_sent).
+**Cancelled after approval** (orders.ts; hybrid): the APPROVAL CHECK's disagreements are the Online orders page's cards
+   (GET /orders/v1/conflicts, staff with online_orders); Keep on bill (POST /orders/v1/conflicts/keep) is remembered in
+   the data folder (`kept-orders.json`).
 **Photos** (photos.ts, IMAGE SYNC RULE; hybrid): the tablets send a new photo's file to the PC as they would to Supabase
    Storage, and see the PC's own copy (links signed by the PC), so photos work without internet. The PC keeps a file only
    for a login that may add photos, where the database put its row (check_photo_upload), and only a WebP of 1 MB at most,
@@ -202,11 +212,11 @@ new password from the cloud reaches the owner's row once and nobody else's. Thes
 ## Not built yet, in this order
 
 1. **The rest of the cloud's parts in hybrid.**
-   - The functions in `CLOUD_ONLY_FUNCTIONS`.
-   - A customer's "wants bill" (pending-issues.md), and the screen for an app order cancelled after it went on a bill
-     (pending-issues.md; the APPROVAL CHECK already finds it).
+   - The functions in `CLOUD_ONLY_FUNCTIONS` (owner actions done from the cloud: approving a PC, closing the business,
+     switching mode, the business location, sign-up): they answer CLOUD_ONLY here on purpose.
 
-   Until then those answer CLOUD_ONLY. (Online orders: built 2026-11-30; product photos: built 2026-12-01, above.)
+   (Online orders: built 2026-11-30; product photos, push on the tablets, "Ask for the bill" and the cancelled-after-
+   approval cards: built 2026-12-01, above.)
 2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows and macOS later.)
 3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the daily comparison, the move
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)

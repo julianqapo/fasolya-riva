@@ -1,12 +1,15 @@
 // apps/staff/app/(shared)/online-orders/online-orders.logic.ts — the Online orders page's state and actions: Waiting or
 // Approved (the switch in the top bar); the app orders waiting for staff, which one is open, the lines staff unticked with
-// their reasons, approving and rejecting; the approved orders on their way (online-orders.approved.ts).
+// their reasons, approving and rejecting; the approved orders on their way (online-orders.approved.ts). On a hybrid shop's
+// PC also the app orders the customer cancelled after they went on a bill (its APPROVAL CHECK): one card each, with Open
+// bill and Keep on bill, until staff decide.
 // Data only through useServices() (CLAUDE.md section 5). No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { DbError, errorCode, withTimeout } from "@fasolya/services/errors";
-import type { RejectedLine, WaitingOrder, WaitingOrders } from "@fasolya/services/online-orders";
+import type { OrderConflict, RejectedLine, WaitingOrder, WaitingOrders } from "@fasolya/services/online-orders";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useApproved } from "./online-orders.approved.ts";
 
@@ -27,7 +30,11 @@ const MINUTE = 60_000;
 export function useOnlineOrders(t: T) {
   const { db } = useServices();
   const toast = useToast();
+  const router = useRouter();
   const [data, setData] = useState<WaitingOrders | null>(null);
+  // a hybrid shop's PC: the app orders cancelled after they went on a bill here (none on the cloud)
+  const [conflicts, setConflicts] = useState<OrderConflict[]>([]);
+  const [keeping, setKeeping] = useState<number | null>(null);         // one tap = one request
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   // Waiting or Approved, as designed in parked/apple-design/studio.html
@@ -48,6 +55,8 @@ export function useOnlineOrders(t: T) {
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) { setLoadError(null); setData(null); }
+    // the cards come with the list; a failed read keeps the cards already shown (the list says what went wrong)
+    void withTimeout(db.onlineOrders.conflicts()).then((c) => setConflicts(c ?? []), () => undefined);
     try {
       const next = await withTimeout(db.onlineOrders.listWaiting());
       const groups = next.orders.map((o) => o.orderGroup);
@@ -140,6 +149,23 @@ export function useOnlineOrders(t: T) {
     void answer(o, o.lines.map((l) => ({ id: l.id, reason: rejectReason.trim() })));
   }, [orders, rejecting, rejectReason, answer]);
 
+  /** Keep on bill: staff called the customer, or the kitchen cooked it already; its card goes. */
+  const keepConflict = useCallback(async (c: OrderConflict, dish: string) => {
+    setKeeping(c.idPending);
+    try {
+      await withTimeout(db.onlineOrders.keepConflict(c.idPending));
+      setConflicts((all) => all.filter((x) => x.idPending !== c.idPending));
+      toast(t("toast.kept", { dish, bill: c.idBill }));
+    } catch (e) {
+      const code = errorCode(e);
+      // gone already (taken off on another tablet, or its bill closed): the card goes; anything else says why
+      if (code === "NOT_FOUND") setConflicts((all) => all.filter((x) => x.idPending !== c.idPending));
+      else toast(t(errorKey(code)), "danger");
+    } finally { setKeeping(null); }
+  }, [db, toast, t]);
+  /** Open bill: the bill it is on, to take it off there (cancel the item) or check it. */
+  const openBill = useCallback((id: number) => router.push(`/bill/?id=${id}`), [router]);
+
   const pick = useCallback((group: string | null) => {
     setSelected(group);
     if (group) setFresh((f) => { const n = new Set(f); n.delete(group); return n; });
@@ -150,7 +176,7 @@ export function useOnlineOrders(t: T) {
     currency: data?.currency ?? { code: "IQD", decimals: 0 }, orders, shown, counts, filter, setFilter, selected, selectedOrder, pick, fresh,
     minutesWaiting, minutesLeft, usedShare, isTicked, totalOf, countOf, allUnticked, linesOf, toggleLine, setLineReason,
     busy, problem, approve, openReject, closeReject, rejecting, rejectReason, setRejectReason, rejectAll,
-    view, setView, approved: approvedPart,
+    view, setView, approved: approvedPart, conflicts, keeping, keepConflict: (c: OrderConflict, dish: string) => void keepConflict(c, dish), openBill,
   };
 }
 export type OnlineOrdersState = ReturnType<typeof useOnlineOrders>;

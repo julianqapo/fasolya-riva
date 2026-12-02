@@ -37,6 +37,19 @@
 .badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .badgeLate { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
+/* a hybrid shop's app orders cancelled after they went on a bill: one raspberry card each, above the list (the highlight
+   colour says "decide", never a button), set apart by its own section title */
+.conflicts { display: grid; gap: 12px; }
+.sectionTitle { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.conflict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--border-hairline); background: var(--accent-highlight-tint); box-shadow: var(--elev-1); }
+.conflictIcon { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--bg-surface);
+  color: var(--accent-highlight-text); }
+.conflictText { flex: 1 1 180px; min-width: 0; display: grid; gap: 2px; font-size: 14px; color: var(--text-primary); overflow-wrap: anywhere; }
+.conflictText span { font-size: 12px; color: var(--text-secondary); }
+.conflictActions { flex: none; display: flex; gap: 8px; margin-inline-start: auto; }
+.listGroups { display: grid; gap: 24px; }
+.phoneArea .listGroups { gap: 16px; }
 .empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 .muted { color: var(--text-muted); margin: 0 0 12px; }

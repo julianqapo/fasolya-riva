@@ -22,7 +22,8 @@
 --   language     (varchar(3)) en | ar | syr | ku
 --   created_at   (timestamptz)
 -- TRIGGERS:      none
--- FUNCTIONS:     rpc/save_push_subscription.sql, rpc/remove_push_subscription.sql,
+-- FUNCTIONS:     rpc/save_push_subscription.sql, rpc/remove_push_subscription.sql, rpc/save_push_subscription_server.sql
+--                (a staff device takes over the endpoint: its customer row goes, 0184),
 --                rpc/delete_customer_account.sql (removes them), rpc/push_batch.sql (reads the devices),
 --                rpc/push_done.sql (forgets a device the push service says is gone)
 -- RULES:

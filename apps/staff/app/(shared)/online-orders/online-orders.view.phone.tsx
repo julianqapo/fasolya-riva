@@ -9,7 +9,7 @@ import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { staffNav } from "../../../business-types/nav.ts";
 import { onlineOrdersHelp } from "./online-orders.help.ts";
 import { ApprovedDetail, ApprovedList, CancelOrderWindow, ViewStrip } from "./online-orders.approved.tsx";
-import { FilterStrip, OrderDetail, OrderList, RejectModal } from "./online-orders.sections.tsx";
+import { ConflictCards, FilterStrip, OrderDetail, OrderList, RejectModal } from "./online-orders.sections.tsx";
 import type { ViewProps } from "./online-orders.view.shared.tsx";
 import styles from "./online-orders.module.css";
 
@@ -28,7 +28,8 @@ export function OnlineOrdersPhone({ t, language, rtl, s }: ViewProps) {
           ? (level === 0 ? <div className={`${styles.listArea} ${styles.phoneArea}`}><ApprovedList t={t} language={language} s={s} rtl={rtl} chosen={false} /></div>
             : <ApprovedDetail t={t} language={language} s={s} touch back={{ rtl }} />)
           : level === 0
-          ? <div className={`${styles.listArea} ${styles.phoneArea}`}><OrderList t={t} language={language} s={s} rtl={rtl} chosen={null} /></div>
+          ? <div className={`${styles.listArea} ${styles.phoneArea}`}><div className={styles.listGroups}><ConflictCards t={t} language={language} s={s} touch />
+              <OrderList t={t} language={language} s={s} rtl={rtl} chosen={null} /></div></div>
           : <OrderDetail t={t} language={language} s={s} touch o={o} back={{ rtl }} />}
       </m.div>
       <RejectModal t={t} s={s} touch />

@@ -1,0 +1,53 @@
+// shop-pc/server/src/bill-requests.ts — a customer's "Ask for the bill" reaches a hybrid shop (ask_for_bill, 0184). The
+// phone talks only to the cloud, which keeps the ask on the customer's seat; this PC takes the asks it has not taken yet
+// (list_bill_requests), marks each bill on its own database (apply_bill_request: the waiter's Floor lights "Wants bill" at
+// once, through the database's own live wake-up), then tells the cloud it took them (mark_bill_requests_sent).
+// It looks when a seat changes on the cloud (one Realtime subscription for this PC, never one per tablet), after each
+// reconnection (an ask may have come while the internet was down), and every minute in case a change was missed.
+// An ask the PC could not mark (moving back to the cloud, a database error) is not marked taken, so the next look tries it
+// again; a bill that is closed or no longer here is marked taken, since nothing is left to light.
+import type { Database } from "./db.ts";
+import type { Cloud } from "./cloud.ts";
+
+type Ask = { id: number; id_reservation: number; requested_at: string };
+
+export function keepBillRequests(opts: { db: Database; cloud: Cloud; everyMs?: number; log?: (m: string) => void }): { check(): Promise<void>; stop(): void } {
+  const say = opts.log ?? ((m: string) => console.log(`bill requests: ${m}`));
+  let running: Promise<void> | null = null, again = false;
+
+  async function once() {
+    const biz = opts.cloud.businessId();
+    if (biz === null) return;
+    const asks = await opts.cloud.rpc<Ask[]>("list_bill_requests", {});
+    const taken: { id: number; requested_at: string }[] = [];
+    for (const a of asks) {
+      try {
+        // the time goes back to the cloud exactly as it came (mark_bill_requests_sent compares it)
+        await opts.db.asLogin("fasolya_local_server", {}, (q) => q("SELECT public.apply_bill_request($1, $2, $3::timestamptz) AS r",
+          [biz, a.id_reservation, a.requested_at]));
+        taken.push({ id: a.id, requested_at: a.requested_at });
+      } catch (e) {
+        say(`bill #${a.id_reservation}'s ask waits: ${(e as Error).message}`);
+      }
+    }
+    if (taken.length) await opts.cloud.rpc("mark_bill_requests_sent", { p_items: taken });
+  }
+
+  /** One look at a time; a change during a look makes one more look right after it. */
+  function check(): Promise<void> {
+    if (running) { again = true; return running; }
+    running = (async () => {
+      try {
+        do { again = false; await once(); } while (again);
+      } catch (e) {
+        say(`waiting: ${(e as Error).message}`);
+      } finally { running = null; }
+    })();
+    return running;
+  }
+
+  const stopWatch = opts.cloud.watch("join_table", () => void check(), () => void check());
+  const timer = setInterval(() => void check(), opts.everyMs ?? 60_000);
+  timer.unref();
+  return { check, stop() { clearInterval(timer); stopWatch(); } };
+}

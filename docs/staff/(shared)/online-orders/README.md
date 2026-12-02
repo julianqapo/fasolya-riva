@@ -42,6 +42,15 @@ even when the shop is offline; nothing touches money or stock until someone insi
 - **Approve:** one tap, spinner, and the order leaves the list with "Sara's order is on a new bill".
 - **Reject:** asks for the reason in a window: four common ones with one tap, or typed; Reject stays off until a reason
   is there. It cannot be undone; the help warns.
+- **Needs your decision (a hybrid shop only, 2026-12-01):** above the list, under its own grey title, one raspberry card
+  for each app order the customer cancelled (or that was rejected, or expired) on the cloud after the shop PC had already
+  put it on a bill (the PC's APPROVAL CHECK, sql/RULES.md): "The customer cancelled it after it went on a bill", the dish
+  and how many, the bill and its table (or Takeaway, Delivery). **Open bill** opens that bill, to cancel the item there
+  (the card goes at once); **Keep on bill** keeps it (after calling the customer, or once it is cooked) and the card
+  goes for good. Nothing is taken off by itself: the kitchen may be cooking it. Why: the order left the waiting list when
+  the customer cancelled, so nothing else would show it, and the driver would take a pizza nobody wants. Example: at 20:01
+  Sara's pizza is approved and the internet drops; at 20:25 she cancels; at 20:30 the card appears. On the cloud there
+  are never cards: an approval there is one transaction.
 
 ## Approved: orders on their way (owner, 2026-11-27, as designed in the studio)
 - **The table (large screen) or list (tablet, phone):** every approved takeaway and delivery order not finished yet:
@@ -97,7 +106,8 @@ open order's panel), `online-orders.sections.tsx` (list, order, actions, reject 
 
 ## Services, functions, tables
 - `useServices().db.onlineOrders` (`shared/services/online-orders.ts`): `listWaiting`, `approve`, `watch`, `approved`,
-  `setStep`, `cancelOrder`.
+  `setStep`, `cancelOrder`; on a shop PC also `conflicts` and `keepConflict` (the PC's own `/orders/v1/conflicts` and
+  `/orders/v1/conflicts/keep`, shop-pc/server/src/orders.ts; `null` on the cloud).
 - Database: reads `reservation_order_pending` (its RLS: online_orders or the owner); reads the approved ones through
   `list_app_orders` (`customer_order_tracking`); writes only through `approve_online_order_cloud` (cloud mode),
   `set_order_status` and `cancel_online_order`. In hybrid mode the page on the shop PC makes the same calls, and the shop

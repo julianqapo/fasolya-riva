@@ -18,6 +18,8 @@ import { createLive, listen } from "./live.ts";
 import { createCloudVerifier } from "./jwt.ts";
 import { createCloud } from "./cloud.ts";
 import { createOrders, keepOrdersLive } from "./orders.ts";
+import { createPushRelay } from "./push.ts";
+import { keepBillRequests } from "./bill-requests.ts";
 import { createPairing } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { findPrinters, type FoundPrinter } from "./printers.ts";
@@ -52,7 +54,9 @@ const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 // the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts)
 const cloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: config.cloudTokenFile }) : null;
 const syncCloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: join(config.dataDir, "sync-token") }) : null;
-const orders = cloud ? createOrders({ db, cloud }) : undefined;
+const orders = cloud ? createOrders({ db, cloud, keptFile: join(config.dataDir, "kept-orders.json") }) : undefined;
+// a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
+const push = cloud ? createPushRelay({ db, cloud }) : undefined;
 let stopOrders: (() => void) | null = null;
 
 // a hybrid business's product photos, in the PC's own folder (photos.ts, IMAGE SYNC RULE)
@@ -64,10 +68,17 @@ const pairing = config.slug ? null : createPairing({ dataDir: config.dataDir, cl
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
     printWidth: config.printWidth, photos: photoStore, onCloudChange: (c) => live.deliver(c),
-    onReady: () => { if (!stopOrders && orders) stopOrders = keepOrdersLive(cloud, orders, live.deliver); } });
+    onReady: () => { if (!stopOrders && orders) stopOrders = keepHybridWork(); } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 } else if (cloud && orders) {
-  stopOrders = keepOrdersLive(cloud, orders, live.deliver);
+  stopOrders = keepHybridWork();
+}
+/** What a hybrid PC at work keeps in step with the cloud: the waiting app orders (orders.ts) and the customers' "Ask for
+ *  the bill" (bill-requests.ts). */
+function keepHybridWork() {
+  const stopOrderWatch = keepOrdersLive(cloud!, orders!, live.deliver);
+  const asks = keepBillRequests({ db, cloud: cloud! });
+  return () => { stopOrderWatch(); asks.stop(); };
 }
 const identity = (): Identity => {
   if (!pairing) return { slug: config.slug, type: config.type, ready: true };
@@ -86,7 +97,7 @@ const printers = { found: () => {
   return found.list;
 } };
 let emergency: Emergency | null = null;
-const handlerDeps = { db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos,
+const handlerDeps = { db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n) } : undefined,
   emergency: () => emergency?.status() ?? null };
 const handler = createHandler(handlerDeps);

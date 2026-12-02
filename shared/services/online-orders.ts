@@ -43,6 +43,11 @@ export type ApprovedOrder = { id: number; idBill: number; orderType: "takeaway" 
 export type ApprovedSort = "bill" | "type" | "step" | "total";
 export type ApprovedQuery = { sort: ApprovedSort; descending: boolean; offset: number };
 export type ApprovedPage = { rows: ApprovedOrder[]; total: number };
+/** A hybrid shop's app order the customer cancelled (or that was rejected, or expired) on the cloud after the shop PC put it
+ *  on a bill (APPROVAL CHECK): staff decide whether to take it off the bill or keep it. The dish, how many, the bill and its
+ *  table (null: a takeaway or delivery). */
+export type OrderConflict = { idPending: number; idBill: number; status: "cancelled" | "rejected" | "expired"; product: LocalText;
+  quantity: number; orderType: OrderType; place: number | null };
 /** The next step staff tap: preparing → ready; ready → on the way (delivery) or picked up (takeaway); on the way → delivered. */
 export function nextStep(o: Pick<ApprovedOrder, "step" | "orderType">): OrderStep {
   return o.step === "preparing" ? "done" : o.step === "done" ? (o.orderType === "delivery" ? "shipping" : "picked_up") : "delivered";
@@ -65,6 +70,12 @@ export interface OnlineOrdersDb {
   /** Cancels an approved order (cancel_online_order): every line comes off its bill (stock back, or wasted), the customer
    *  sees the reason. Errors: REFUND_FIRST (something was paid), STATUS_ALREADY_CHANGED (on the way already), NOTE_REQUIRED. */
   cancelOrder(id: number, reason: string, wasted: boolean): Promise<void>;
+  /** On a hybrid shop's PC: the app orders cancelled on the cloud after they went on a bill here (the PC's APPROVAL CHECK,
+   *  shop-pc/server/src/orders.ts). null on the cloud, where an approval is one transaction and this cannot happen.
+   *  Errors: NO_PERMISSION, OFFLINE. */
+  conflicts(): Promise<OrderConflict[] | null>;
+  /** Keep on bill: staff keep that order on its bill; its card goes for good. Errors: NOT_FOUND (gone already), NO_PERMISSION. */
+  keepConflict(idPending: number): Promise<void>;
   /** Calls onChange when a waiting order arrives, is cancelled or expires (Realtime); returns the way to stop. */
   watch(onChange: () => void): () => void;
 }
