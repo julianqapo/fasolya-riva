@@ -23,6 +23,8 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   problem code; null on the cloud address and on a PC that was not installed, which has no updates) and `updateNow()`
   (`POST /setup/v1/update-now`, the owner: OWNER_ONLY for anyone else, NO_UPDATE when none is ready; CLOUD_ONLY on the cloud
   address). The updates themselves: shop-pc/installer/README.md.
-- Implementations: the Supabase one (`supabase/shop-pc.ts`) and the pretend one (`mock/shop-pc.ts`: a PC that waits until
-  approved, a wrong password, the fresh-login and POS-login checks, a move back to the cloud from a hybrid business
-  (`hybrid: true`); tested in `mock/shop-pc.test.ts`).
+- Implementation: `supabase/shop-pc.ts`. The owner's card is tested on real rows in `supabase/shop-pc.int.test.ts`, on the
+  development copy of the cloud database (NO DUMMY DATA RULE): a new owner signs up, a PC asks with a POS login, the owner
+  rejects it, approves exactly the one shown (never with a POS login: REAUTH_NEEDED) and asks to switch to it. The PC's own
+  setup page (`/setup/v1/`) is the PC program's, tested in `shop-pc/server/src`. Why: the pretend PC answered what its
+  writer expected; the real card showed that a PC the owner asked for names nobody as the asker.

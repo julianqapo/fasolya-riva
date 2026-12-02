@@ -72,9 +72,9 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ## Remove the pretend services (owner, 2026-12-01: NO DUMMY DATA RULE)
 
-- **Where it stands:** `shared/services/mock/` still holds a pretend version of the services left (stock, the shop PC,
-  the owner's login) with rows written in code, tested only against themselves. Done (2026-12-01): Settings, Staff, Logs, Printers,
-  Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections, Reports, Online orders, the customer app and push, each now tested on real rows in `shared/services/supabase/<area>.int.test.ts` (the cloud-only ones on `supabase/dev-cloud.int.ts`). Also dummy data, same fix: the `supabase/*.test.ts`
+- **Where it stands:** `shared/services/mock/` still holds a pretend version of the one service left (stock,
+  held until its shop PC fix: see below) with rows written in code, tested only against themselves. Done (2026-12-01): Settings, Staff, Logs, Printers,
+  Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections, Reports, Online orders, the customer app, push, the shop PC card and the login, each now tested on real rows in `shared/services/supabase/<area>.int.test.ts` (the cloud-only ones on `supabase/dev-cloud.int.ts`). Also dummy data, same fix: the `supabase/*.test.ts`
   files that answer with a fake client and rows written in code, and `sql_test/60_nightly_jobs.sql`, which writes 55
   month-ends straight into `monthly_business_summary_snapshot` with its triggers off instead of letting the nightly job
   make them.

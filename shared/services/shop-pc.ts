@@ -6,7 +6,7 @@
 //     (request_mode_switch; SYNC BARRIER), with how far the move is;
 //   - on the shop PC itself, its setup page: where pairing stands, a staff member asking for it, asking again
 //     (the PC's own /setup/v1/ calls: shop-pc/server/src/lifecycle.ts).
-// The pages know only this interface; services.container.ts picks the real one or the pretend one.
+// The pages know only this interface; services.container.ts gives it the real one.
 
 /** The product photos a hybrid shop PC moves once its tables are in (IMAGE SYNC RULE; owner, 2026-12-01: the business works
  *  first, the photos follow with their own bar): fetched from the cloud of those to fetch (a new PC), sent to it of those to

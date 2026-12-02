@@ -38,7 +38,7 @@ export type DevCloud = {
   /** A client logged in as Riva's (1) or Adam's (2) owner with an email code entered just now. */
   owner(idBusiness?: 1 | 2): Promise<SupabaseClient>;
   /** A client logged in through the real staff login (cloud/functions/staff-login) with this username and password. */
-  login(slug: "riva" | "adam", username: string, password: string): Promise<SupabaseClient>;
+  login(slug: string, username: string, password: string): Promise<SupabaseClient>;
   /** The business's waiter (password from cloud/scripts/dev-setup.sh). */
   waiter(slug?: "riva" | "adam"): Promise<SupabaseClient>;
   /** The last code "emailed" to this address: what the person reads in their mailbox. */
@@ -70,17 +70,24 @@ const readBody = async (req: IncomingMessage) => {
   return text ? JSON.parse(text) : null;
 };
 
+/** The address of the page that called, as PostgREST hands it to the database (request.headers): a browser always sends its
+ *  page's address; a test has no page, so it calls from the staff app's development address (CLAUDE.md section 1), where
+ *  register_business reads the business type, unless it says another (an "origin" header). */
+const BROWSER_ORIGIN = "http://restaurant.localhost:3100";
+const originOf = (req: { headers: Record<string, string | string[] | undefined> }) => String(req.headers.origin ?? BROWSER_ORIGIN);
+
 export async function startDevCloud(): Promise<DevCloud> {
   const pool = new pg.Pool({ connectionString: DB_URL, max: 6 });
   const admin = new pg.Client({ connectionString: DB_URL });
   await admin.connect();
   /** One request: its own transaction, as the login's role with its claims, the way PostgREST runs it on Supabase. */
-  const asLogin = async <T,>(role: Role, claims: object, run: (q: pg.PoolClient) => Promise<T>): Promise<T> => {
+  const asLogin = async <T,>(role: Role, claims: object, run: (q: pg.PoolClient) => Promise<T>, origin = BROWSER_ORIGIN): Promise<T> => {
     const c = await pool.connect();
     try {
       await c.query("BEGIN");
       await c.query(`SET LOCAL ROLE ${role}`);   // one of three fixed names, never a request value
-      await c.query("SELECT pg_catalog.set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
+      await c.query("SELECT pg_catalog.set_config('request.jwt.claims', $1, true), pg_catalog.set_config('request.headers', $2, true)",
+        [JSON.stringify(claims), JSON.stringify({ origin })]);
       const out = await run(c);
       await c.query("COMMIT");
       return out;
@@ -170,7 +177,7 @@ export async function startDevCloud(): Promise<DevCloud> {
         if (!call) { json(res, 400, { message: "not a customer write", details: JSON.stringify({ code: "INVALID_VALUE" }) }); return; }
         const c = buildCall(pickFunction(catalog.functions.get(call.fn) ?? [], call.args), call.args);
         try {
-          const out = await asLogin("authenticated", claims, async (q) => (await q.query(c.sql, c.params)).rows[0]?.body as string | undefined);
+          const out = await asLogin("authenticated", claims, async (q) => (await q.query(c.sql, c.params)).rows[0]?.body as string | undefined, originOf(req));
           json(res, 200, out ?? "null");
         } catch (e) {
           const err = e as { code?: string; message?: string; detail?: string };
@@ -189,7 +196,7 @@ export async function startDevCloud(): Promise<DevCloud> {
           if (!candidates?.length) { json(res, 404, { code: "PGRST202", message: `no function "${name}"`, details: null, hint: null }); return; }
           const body = (await readBody(req)) ?? {};
           const c = buildCall(pickFunction(candidates, body), body);
-          const out = await asLogin(role, claims ?? {}, async (q) => (await q.query(c.sql, c.params)).rows[0]?.body as string | undefined);
+          const out = await asLogin(role, claims ?? {}, async (q) => (await q.query(c.sql, c.params)).rows[0]?.body as string | undefined, originOf(req));
           if (c.shape === "void") { res.writeHead(204).end(); return; }
           json(res, 200, out ?? "null");
           return;
@@ -214,7 +221,7 @@ export async function startDevCloud(): Promise<DevCloud> {
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   const client = (token: string) => createClient(base, PUBLISHABLE, { accessToken: async () => token });
-  const login = async (slug: "riva" | "adam", username: string, password: string) => {
+  const login = async (slug: string, username: string, password: string) => {
     const r = await fetch(`${base}/functions/v1/staff-login`, { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ slug, username, password }) });
     if (r.status !== 200) throw new Error(`${username} login failed: ${await r.text()}`);

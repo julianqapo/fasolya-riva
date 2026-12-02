@@ -1,6 +1,6 @@
 // shared/services/auth.ts — who is using the staff app: logging in, logging out, and the login being taken away (it
-// expired, the password changed: STAFF TOKEN RULE). The page knows only this interface; services.container.ts picks
-// Supabase or the pretend one. Owners log in with their email and a 6-digit code sent to it, never a password (owner,
+// expired, the password changed: STAFF TOKEN RULE). The page knows only this interface; services.container.ts gives
+// it the Supabase one. Owners log in with their email and a 6-digit code sent to it, never a password (owner,
 // 2026-11-26; Supabase Auth email OTP; the database adds their business, custom_access_token_hook). Staff (and the
 // owner's POS login) log in with the business's link name, a username and a password through the signing function
 // (cloud/functions/staff-login, TOKEN SIGNING RULE).

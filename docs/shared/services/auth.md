@@ -20,11 +20,12 @@ What it is for: who is using the staff app on this device.
   LOGIN_BLOCKED (with the time it may try again), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE, OFFLINE,
   TIMEOUT. One login per device: an owner login replaces a staff one and the other way round.
 - `signOut()`, `onChange(listener)` — log out; hear sign-in, sign-out and a login taken away.
-- Implementations: Supabase (`supabase/auth.ts`: two clients, one for the owner's Supabase Auth and one for data,
-  which sends whichever login the device holds), and the pretend one (`mock/auth.ts`: starts signed in as Riva's
-  owner; any email gets a code, and the code is 123456).
+- Implementation: Supabase (`supabase/auth.ts`: two clients, one for the owner's Supabase Auth and one for data,
+  which sends whichever login the device holds). Tested on real rows in `supabase/auth.int.test.ts`, on the development
+  copy of the cloud database (NO DUMMY DATA RULE): a new owner signs up with an email code on the restaurant address,
+  creates the business, sets and uses a POS login, and closes the business; Riva's waiter logs in. Its one stand-in is the
+  browser's storage, where the app keeps the login.
 - Needs, in each Supabase project: the Custom Access Token hook switched on and pointing to
   `public.custom_access_token_hook` (Authentication > Hooks), or no owner login carries a business.
 - Needs too: the code in the Magic Link and Confirm signup templates (`cloud/email-templates/`), and Email OTP
   expiration 600 seconds.
-- The pretend one's staff login: riva / sara / Sara#2026.
