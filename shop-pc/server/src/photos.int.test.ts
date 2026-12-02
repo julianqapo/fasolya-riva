@@ -119,6 +119,41 @@ test("removing: the file goes only once its photo row is gone, and only this bus
   assert.equal(store.has(p.cloud_path), false);
 });
 
+test("removing a file: staff with manage_menu may; a waiter without it, or a login switched off, removes nothing", { skip }, async () => {
+  const p = await addPhoto(), kept = await addPhoto();
+  const file = webp();
+  await tablet(owner).upload(p.cloud_path, new Blob([new Uint8Array(webp())]), { upsert: true });
+  await tablet(owner).upload(kept.cloud_path, new Blob([new Uint8Array(file)]), { upsert: true });
+  const del = (token: string, paths: string[]) => fetch(`${base}/storage/v1/object/products`, { method: "DELETE",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ prefixes: paths }) });
+  // a menu manager, made the way the owner makes one: a new staff member, then the manage_menu permission
+  const username = `menu${randomBytes(4).toString("hex")}`, password = `Menu#${randomBytes(6).toString("hex")}`;
+  const made = await (await rpc("add_staff", { p_username: username, p_password: password }, owner)).json() as { id: number };
+  const manageMenu = Number((await admin.query("SELECT id FROM public.access_list WHERE code = 'manage_menu'")).rows[0].id);
+  assert.equal((await rpc("set_staff_permission", { p_id_staff: made.id, p_id_access_list: manageMenu, p_is_active: true }, owner)).status, 200);
+  const manager = (await (await fetch(`${base}/functions/v1/staff-login`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ slug: "riva", username, password }) })).json()).token as string;
+  try {
+    // a waiter without manage_menu: refused, even for a file whose photo is gone
+    await rpc("delete_product_image", { p_id_product_img: p.id }, owner);
+    assert.equal((await del(waiter, [p.cloud_path])).status, 403, "a waiter without manage_menu");
+    assert.ok(store.has(p.cloud_path), "nothing removed");
+    // the menu manager: a removed photo's file goes, a photo that still exists keeps its file
+    const r = await del(manager, [p.cloud_path, kept.cloud_path]);
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), [{ name: p.cloud_path }], "only the removed photo's file");
+    assert.equal(store.has(p.cloud_path), false);
+    // switched off by the owner while their login still lasts: RLS now shows that login no photo rows, so before the fix
+    // every photo looked removed and its file was deleted
+    assert.equal((await rpc("update_staff", { p_id_staff: made.id, p_username: username, p_password: null, p_is_active: false, p_is_deleted: false }, owner)).status, 200);
+    assert.equal((await del(manager, [kept.cloud_path])).status, 403, "a switched-off login");
+    assert.deepEqual(store.read(kept.cloud_path), file, "the photo's file is still here");
+  } finally {
+    await rpc("update_staff", { p_id_staff: made.id, p_username: username, p_password: null, p_is_active: false, p_is_deleted: true }, owner);
+    await admin.query("DELETE FROM public.product_img WHERE id_business = 1 AND id = ANY($1::bigint[])", [[p.id, kept.id]]);
+  }
+});
+
 test("the worker: sends a photo after its row, marks it; fetches what it lacks; marks a lost one; removes left files here and in the cloud", { skip }, async () => {
   let clock = Date.now();
   const puts: string[] = [], removed: string[][] = [];

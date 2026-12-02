@@ -3,7 +3,8 @@
 // (owner, 2026-12-01: most printers cannot print joined Arabic letters as text). The ticket's own words are in Arabic, the
 // app's default language; each dish shows its Arabic name, or the first name it has.
 // Layout: where (Table 5 / Takeaway / Delivery) big, the time and who sent it, then each line "2 × name" with its note,
-// customer number and, for a gift, where to serve it; a cancelled line never prints (the worker only marks it).
+// customer number and, for a gift, where to serve it; a cancelled line never prints (the worker only marks it). The
+// ticket is as long as its order: a big table's 80 dishes all print, one after the other, on one ticket.
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -45,24 +46,34 @@ function wrap(g: { measureText(t: string): { width: number } }, text: string, wi
   return out;
 }
 
-/** The ticket as a black-and-white picture, `width` dots wide (576 for 80 mm paper, 384 for 58 mm). */
+/** One thing drawn on a ticket: a line of text whose baseline is at `y`, or the rule under the header. */
+type Mark = { text: string; font: string; y: number } | { rule: true; y: number };
+/** Rows drawn at a time. Why: the ticket is as tall as its dishes need, so it is drawn a band at a time instead of on
+ *  one canvas. Example: on a fixed 4000-row canvas a table's 60 dishes lost their last 15 and the rest printed black,
+ *  yet every line was marked printed. */
+const DRAW_ROWS = 1024;
+/** Rows per ESC/POS raster command. Why: many printers take at most 2303 rows (some cheaper ones less) in one command. */
+const PRINT_ROWS = 256;
+
+/** The ticket as a black-and-white picture, `width` dots wide (576 for 80 mm paper, 384 for 58 mm), exactly as tall as
+ *  its lines: every dish of a big order is on it, however many. */
 export function drawTicket(t: Ticket, opts: { width?: number; zone?: string } = {}): { width: number; height: number; dots: Uint8Array } {
   fonts();
   const width = opts.width ?? 576, pad = 12, inner = width - pad * 2, zone = opts.zone;   // none: this PC's own time zone
   const lines = t.lines.filter((l) => !l.cancelled);
-  // measure on a tall canvas first, then copy the used part
-  const canvas = createCanvas(width, 4000), g = canvas.getContext("2d");
-  g.fillStyle = "#fff"; g.fillRect(0, 0, width, 4000); g.fillStyle = "#000";
-  g.direction = "rtl"; g.textAlign = "right";
+  // 1. lay it out (measuring needs only a context, not a tall canvas): where each line goes, and the real height
+  const measure = createCanvas(width, 1).getContext("2d");
+  const marks: Mark[] = [];
   let y = pad;
   const put = (text: string, size: number, bold = true) => {
-    g.font = `${bold ? "bold " : ""}${size}px Ticket`;
-    for (const part of wrap(g, text, inner)) { y += size * 1.25; g.fillText(part, width - pad, y); }
+    const font = `${bold ? "bold " : ""}${size}px Ticket`;
+    measure.font = font;
+    for (const part of wrap(measure, text, inner)) { y += size * 1.25; marks.push({ text: part, font, y }); }
   };
   put(t.place !== null ? `${WORDS.table} ${t.place}` : t.order_type === "delivery" ? WORDS.delivery : WORDS.takeaway, 48);
   const first = lines[0];
   if (first) put(`${hhmm(first.created_at, zone)}${first.waiter ? ` · ${WORDS.by} ${first.waiter}` : ""}`, 24, false);
-  y += 10; g.fillRect(pad, y, inner, 3); y += 6;
+  y += 10; marks.push({ rule: true, y }); y += 6;
   for (const l of lines) {
     put(`${qty(l.quantity)} × ${dishName(l.product)}`, 36);
     if (l.customer_number !== null) put(`${WORDS.customer} ${l.customer_number}`, 24, false);
@@ -71,20 +82,37 @@ export function drawTicket(t: Ticket, opts: { width?: number; zone?: string } = 
     y += 8;
   }
   const height = Math.ceil(y + pad);
-  const data = g.getImageData(0, 0, width, height).data;
+  // 2. draw it a band at a time, each band shifted up to its own rows (a line across two bands is drawn in both halves)
   const dots = new Uint8Array(width * height);
-  for (let i = 0; i < width * height; i++) dots[i] = data[i * 4] < 128 ? 1 : 0;   // dark enough: a printed dot
+  const g = createCanvas(width, DRAW_ROWS).getContext("2d");
+  for (let top = 0; top < height; top += DRAW_ROWS) {
+    const rows = Math.min(DRAW_ROWS, height - top);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = "#fff"; g.fillRect(0, 0, width, DRAW_ROWS); g.fillStyle = "#000";
+    g.direction = "rtl"; g.textAlign = "right";
+    g.translate(0, -top);
+    for (const m of marks) {
+      if ("rule" in m) g.fillRect(pad, m.y, inner, 3);
+      else { g.font = m.font; g.fillText(m.text, width - pad, m.y); }
+    }
+    const data = g.getImageData(0, 0, width, rows).data;
+    for (let i = 0; i < width * rows; i++) dots[top * width + i] = data[i * 4] < 128 ? 1 : 0;   // dark enough: a printed dot
+  }
   return { width, height, dots };
 }
 
-/** ESC/POS: reset, the picture as one raster block (GS v 0), feed, cut. */
+/** ESC/POS: reset, the picture as raster blocks of at most 256 rows each (GS v 0), feed, cut. */
 export function escpos(img: { width: number; height: number; dots: Uint8Array }): Buffer {
   const bytesPerRow = Math.ceil(img.width / 8);
-  const raster = Buffer.alloc(bytesPerRow * img.height);
-  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
-    if (img.dots[y * img.width + x]) raster[y * bytesPerRow + (x >> 3)] |= 0x80 >> (x & 7);
+  const parts: Buffer[] = [Buffer.from([0x1b, 0x40])];
+  for (let top = 0; top < img.height; top += PRINT_ROWS) {
+    const rows = Math.min(PRINT_ROWS, img.height - top);
+    const raster = Buffer.alloc(bytesPerRow * rows);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < img.width; x++) {
+      if (img.dots[(top + y) * img.width + x]) raster[y * bytesPerRow + (x >> 3)] |= 0x80 >> (x & 7);
+    }
+    parts.push(Buffer.from([0x1d, 0x76, 0x30, 0x00, bytesPerRow & 0xff, bytesPerRow >> 8, rows & 0xff, rows >> 8]), raster);
   }
-  const head = Buffer.from([0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, bytesPerRow & 0xff, bytesPerRow >> 8, img.height & 0xff, img.height >> 8]);
-  const tail = Buffer.from([0x1b, 0x64, 0x04, 0x1d, 0x56, 0x42, 0x00]);   // feed 4 lines, then a partial cut
-  return Buffer.concat([head, raster, tail]);
+  parts.push(Buffer.from([0x1b, 0x64, 0x04, 0x1d, 0x56, 0x42, 0x00]));   // feed 4 lines, then a partial cut
+  return Buffer.concat(parts);
 }

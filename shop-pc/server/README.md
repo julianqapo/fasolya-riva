@@ -72,8 +72,9 @@ granted to staff logins.
    Every save is refused by the database (SERVER_REPLACED).
 **Printing** (print.ts, PRINT TICKET RULE): every 5 seconds, and at once when an order line changes, the worker reads
    what waits (list_print_jobs), draws one ticket per bill and per printer as a picture (ticket.ts: Arabic words, each dish's
-   Arabic name, notes, customer numbers, gifts; 80 mm, or 58 mm with FASOLYA_PRINT_WIDTH=384) and sends it as ESC/POS
-   raster bytes (printers.ts: a network printer's address, port 9100 unless named, or a Linux USB device), then marks the
+   Arabic name, notes, customer numbers, gifts; 80 mm, or 58 mm with FASOLYA_PRINT_WIDTH=384), as tall as its dishes need
+   (drawn a band at a time, so a table's 80 dishes all print), and sends it as ESC/POS raster blocks of at most 256 rows,
+   which every receipt printer takes (printers.ts: a network printer's address, port 9100 unless named, or a Linux USB device), then marks the
    lines. The Printers page asks this PC which printers it reaches (/printers/v1/found, a staff login only): its own
    networks scanned on port 9100, the ones in FASOLYA_PRINTERS, and /dev/usb/lp0-9 on Linux.
 **Push on the tablets** (push.ts, PUSH RULE point 8; hybrid): a tablet's "Notifications on this device" asks this PC
@@ -89,7 +90,7 @@ granted to staff logins.
 **Photos** (photos.ts, IMAGE SYNC RULE; hybrid): the tablets send a new photo's file to the PC as they would to Supabase
    Storage, and see the PC's own copy (links signed by the PC), so photos work without internet. The PC keeps a file only
    for a login that may add photos, where the database put its row (check_photo_upload), and only a WebP of 1 MB at most,
-   in its data folder (`photos/`). The photo worker starts once the tables are in (the business works first). Every 30
+   in its data folder (`photos/`); it removes a file only for the owner or staff with manage_menu, once its row is gone. The photo worker starts once the tables are in (the business works first). Every 30
    seconds it sends each new photo to the cloud once its row is there, then marks it sent; fetches the photos it does not
    have (a new or emptied PC: 4 at a time, round after round until done); marks a photo lost whose file never came (10
    minutes); removes files whose photo was removed, here and, once an hour, in the cloud. Its progress (one bar, both ways,

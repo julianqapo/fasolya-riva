@@ -3,7 +3,7 @@
 //   - The store: one file per photo in the PC's own folder, at the path the database built (products/<product>/<id>.webp).
 //   - The tablets' storage calls, answered the way Supabase Storage answers them, so the app's one adapter works unchanged:
 //     a photo's file sent by a login that may add photos (check_photo_upload), links to show photos (signed by this PC,
-//     an hour), and taking away the file of a photo already removed.
+//     an hour), and taking away the file of a photo already removed (the owner or staff with manage_menu only).
 //   - The worker, every 30 seconds: sends each new photo to the cloud once its row is there, then marks it sent
 //     (mark_product_image_sent); fetches from the cloud the files this PC does not have yet (a new or emptied PC); marks a
 //     photo lost whose file is nowhere for 10 minutes (mark_product_image_lost); removes files whose photo was removed, here

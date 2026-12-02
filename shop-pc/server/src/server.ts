@@ -289,18 +289,25 @@ export function createHandler(deps: Deps) {
       json(res, 200, { Id: String(id), Key: `products/${p}` });
       return;
     }
-    // the file of a photo already removed (delete_product_image): only this business's, only once its row is gone
+    // the file of a photo already removed (delete_product_image): only this business's, only once its row is gone, and
+    // only by the owner or staff with manage_menu, as the cloud's bucket allows (0041). Why the login is checked first:
+    // RLS shows a login that is switched off or out of date no rows at all, so to it every photo would look removed.
+    // Example: a waiter switched off at 6 pm, whose login lasts until 5 am, would otherwise delete every menu photo.
     if (req.method === "DELETE" && path === `${OBJ}products`) {
       const b = await readBody(req) as { prefixes?: unknown };
-      const removed: { name: string }[] = [];
-      for (const p of list(b?.prefixes).filter(mine)) {
-        const still = await deps.db.asLogin("authenticated", claims, async (q) =>
-          (await q("SELECT EXISTS (SELECT 1 FROM public.product_img WHERE cloud_path = $1) AS r", [p])).rows[0].r) as boolean;
-        if (still) continue;
-        photos.store.remove(p);
-        removed.push({ name: p });
-      }
-      json(res, 200, removed);
+      const asked = list(b?.prefixes).filter(mine);
+      const gone = await deps.db.asLogin("authenticated", claims, async (q) => {
+        const may = Number((await q("SELECT public.fn_rls_staff_business_with(ARRAY['manage_menu']) AS r")).rows[0].r) === Number(claims.id_business);
+        if (!may) return null;
+        const out: string[] = [];
+        for (const p of asked) {
+          if (!(await q("SELECT EXISTS (SELECT 1 FROM public.product_img WHERE cloud_path = $1) AS r", [p])).rows[0].r) out.push(p);
+        }
+        return out;
+      });
+      if (!gone) { storageError(res, 403, "Unauthorized", "only the owner or staff who may change the menu remove photos"); return; }
+      for (const p of gone) photos.store.remove(p);
+      json(res, 200, gone.map((name) => ({ name })));
       return;
     }
     json(res, 404, appError("CLOUD_ONLY", "not on the shop PC"));
