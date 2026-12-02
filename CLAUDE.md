@@ -110,6 +110,25 @@ and any business that sells products and manages inventory. The type is stored p
    by hand, every time. Why: the owner had to repeat the same design rules many times (no page scroll, centred,
    containers, help in one fixed place, nothing pops in); a rule an agent skips is a bug like a wrong total.
 
+11. **NO DUMMY DATA RULE — strict, no exceptions (owner, 2026-12-01).** Never use dummy data: no rows written into
+   code, no made-up lists, no pretend service that answers in the database's place. Every screen, check and test uses
+   real rows read from a database:
+   - the apps, in development and when a screen is checked (section 6, STRICT SCREEN RULES 15 and 29), read the
+     development database (DEVELOPMENT DATABASE RULE, section 4); a state that needs rows (a full bill, a long list, a
+     debt) gets them by doing the real steps in the app or calling the real functions, never by drawing them from code;
+   - a test first inserts the rows it needs into the tables of a test database, the way a real business makes them:
+     through the real functions, in the order a real day runs (sign up, add the menu, open a bill, send, pay), then
+     checks what the database answers. Only what no function makes (the starting businesses and staff in
+     `sql_test/01_two_businesses.sql`) is inserted straight into its table, with every trigger running;
+   - app code tests (logic hooks, services) run against the development database, their rows made the same way;
+   - a stand-in is allowed only for what a test cannot reach for real and that holds no business data: the phone's
+     push service, a printer, the browser's install event.
+   Why: dummy data answers what its writer expected, not what the database answers, so a test passes while the real
+   screen fails. Example: the pretend services fixed 1 USD at 1,310 IQD; after the owner sets a new rate, a test of a
+   dollar payment still passes on 1,310 while the real bill shows another total.
+   (Replaced 2026-12-01: every service interface had a pretend version so unit tests ran with no database;
+   pending-issues.md, Remove the pretend services.)
+
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
 - `pending-issues.md` — problems found and left for later by the owner, each with an example and
@@ -991,8 +1010,8 @@ separate databases that hold no real business's data, never the production ones:
 The apps in development (`npm run dev`, preview builds) reach only the development databases: the
 connection is chosen from the environment in `services.container.ts` (section 5), never written in
 code. Production keys, the production database password and real businesses' data never go onto a
-developer's computer, into the repo, or into a development environment; development data is made-up
-test data only. Every migration runs on the development database and passes `sql_test/` before it
+developer's computer, into the repo, or into a development environment; development data is test
+businesses made in the development database through the app and its functions only (NO DUMMY DATA RULE, section 0). Every migration runs on the development database and passes `sql_test/` before it
 runs on production (order above, step 4).
 Why: code being written has bugs, tests drop and rebuild databases, and a wrong command is easy to
 run. None of that may ever touch a real bill or payment. Example: `sql_test/run.sh` starts with
@@ -1051,9 +1070,12 @@ raises.
   code (section 2, How each app is served). Its `services.container.ts` picks the adapter from
   the address the page was opened on, and the development or production cloud address is set
   when the files are built, from the environment.
-- Every interface has a mock implementation so the unit tests run without a real backend. The apps themselves never run
-  on pretend data: development always uses the development database (owner, 2026-11-27: "no more dummy data, use data
-  from the database"). Why: a screen tried on pretend data hides what the real database answers.
+- No interface has a pretend implementation that holds business data: the apps and their tests use the development
+  database, with real rows made through the real functions (NO DUMMY DATA RULE, section 0; owner, 2026-11-27: "no more
+  dummy data, use data from the database"). A stand-in is allowed only for a device a test cannot reach (push service,
+  printer, install event). Why: a screen or test on pretend data hides what the real database answers.
+  (Replaced 2026-12-01: "every interface has a mock implementation so the unit tests run without a real backend";
+  `shared/services/mock/` is being removed, pending-issues.md.)
 
 ## 6. UI: three layouts, smooth motion
 
@@ -1697,6 +1719,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Walked through every state, every connected flow and the real-world situations (two
       tablets, retry, offline, late sync, crash); every case is covered, or reported to the
       owner with an example and a proposed fix (section 0, point 8).
+- [ ] No dummy data anywhere: screens and tests use real rows from a database, made through the real functions
+      as a real business would (NO DUMMY DATA RULE, section 0).
 - [ ] Every change has its tests: allowed case, every refusal, a failing-before test for a fix, and a
       guard test when the mistake could come back elsewhere (section 0, point 9). All tests pass.
 - [ ] Every new or changed table and function has attack tests, and every function input is on the

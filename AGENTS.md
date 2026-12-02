@@ -10,6 +10,9 @@ When two files disagree, stop and ask the owner (CLAUDE.md section 0).
 Before any screen work, read CLAUDE.md section 6, STRICT SCREEN RULES, and check every line of it before you
 report (CLAUDE.md section 0, step 10).
 
+Never use dummy data: screens and tests use real rows from a database, made through the real functions as a real
+business would (CLAUDE.md section 0, NO DUMMY DATA RULE).
+
 Every commit runs `scripts/check-consistency.py`. Never skip it (`--no-verify`).
 
 (This file only points to CLAUDE.md so the rules live in one place and never drift.)

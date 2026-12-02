@@ -70,6 +70,20 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Example of what goes wrong if forgotten:** a record added at Namecheap is never seen, e.g. Resend's records there
   would never verify, and the code emails would still reach only the Resend account's own email.
 
+## Remove the pretend services (owner, 2026-12-01: NO DUMMY DATA RULE)
+
+- **Where it stands:** `shared/services/mock/` still holds a pretend version of every service (bills, stock, customers,
+  suppliers, reports, …) with rows written in code, and the unit tests next to it, `shared/services/*.test.ts`,
+  `shared/ui/error-messages.test.ts` and `apps/customer/app/login/login.test.ts` use them. CLAUDE.md section 0
+  (NO DUMMY DATA RULE) now forbids that.
+- **Example of what goes wrong if left:** the pretend services fix 1 USD at 1,310 IQD; the owner sets a new rate and a
+  test of a dollar payment still passes, while the real bill shows another total.
+- **Fix, one service at a time:** move each test to the development database: it makes its rows through the real
+  functions as a real business would (sign up, menu, bill, send, pay), then checks the answer. Then delete that pretend
+  service, its mentions in `docs/INDEX.md`, `docs/shared/services/*.md`, the service files' comments and
+  `shared/services/package.json`. Keep a stand-in only for a device (push service, printer). Remove this entry with the
+  last one.
+
 ## Before launch: the live apps run on the development database (owner, 2026-11-29)
 
 - **Where it stands:** `restaurant.fasolya.com`, `go.fasolya.com` and `fasolya.com` are live on Vercel and built from

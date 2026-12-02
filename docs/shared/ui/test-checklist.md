@@ -15,7 +15,8 @@ Tick each line for the page you changed. A line that fails is a bug, not a note.
 - [ ] Style files use only tokens (no raw colors or shadows), logical sides, no `transition: all`; no on-screen text over 140 characters outside
       help; every page folder
       has its entry, logic, three views, help, styles and four languages (`shared/ui/design-rules.test.ts`).
-- [ ] The pretend data answers like the database (same checks, same error codes).
+- [ ] Checked on real rows in the development database, made through the real functions, never on pretend data
+      (CLAUDE.md, NO DUMMY DATA RULE).
 - [ ] The repo check passes (`scripts/check-consistency.py`).
 
 ## 2. Themes
