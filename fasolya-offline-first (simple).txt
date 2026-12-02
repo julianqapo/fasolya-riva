@@ -86,6 +86,14 @@ MODE A — HYBRID (local server is source of truth)
        as a sync push, so nothing is recalculated or re-created): every table
        in group 1, BOTH, SYNCED (WHERE EACH TABLE EXISTS) EXCEPT Log, PLUS Business and business_sync. Set
        business_sync.is_log_download_done = false. Log comes in step 5.
+       Each page of 1000 rows is saved on its own (owner, 2026-12-02), so a copy cut off halfway (the internet
+       drops, the PC restarts) goes on where it stopped: for each table it asks only from the rows this PC already
+       holds, and a page that arrives twice adds nothing (ON CONFLICT DO NOTHING). It works because the cloud stays
+       frozen until the copy is done, and pages are read in id order. A PC that holds another business, or a copy
+       made under another PC id, is refused with LOCAL_NOT_EMPTY, and the owner empties it with "Start again on this
+       PC" (TRYING HYBRID AGAIN). Why: a 300,000-row copy on a weak line that started from zero at every drop might
+       never finish. (Replaced: the whole copy in one transaction, undone by any failure, and every later try refused
+       because the database was no longer empty.)
        Why Business and business_sync are named: they are not in the synced
        list, but every table points to Business (without it every local insert
        fails), and fn_block_on_lockdown reads business_sync (without it the

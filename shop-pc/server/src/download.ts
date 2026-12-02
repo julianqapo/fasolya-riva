@@ -2,15 +2,20 @@
 // sql/RULES.md SWITCH FROM CLOUD TO HYBRID steps 2-3):
 //   0. when the owner asked to switch to the shop PC, the PC freezes the cloud first (switch_step 'freeze_for_hybrid'):
 //      from then on the cloud takes no write for the business, so the copy cannot miss one;
-//   1. every table that syncs, plus Business and business_sync, page by page (download_rows, 0160), into this PC's empty
-//      database in ONE transaction, with the triggers off (nothing recalculated, nothing queued back to the cloud);
+//   1. every table that syncs, plus Business and business_sync, page by page (download_rows, 0160), with the triggers off
+//      (nothing recalculated, nothing queued back to the cloud). Each page is saved on its own, so a copy that stops (no
+//      internet, a lost answer, a power cut) GOES ON WHERE IT STOPPED: each table starts from the rows it already has
+//      (owner, 2026-12-02). Why it can: the cloud is frozen and pages come in key order, so the rows here are always the
+//      first rows of the table. Business and business_sync come first, together, with this PC's id, so a half copy is
+//      always known as this PC's own. (Replaced: one transaction, refused with LOCAL_NOT_EMPTY on any retry; when the
+//      cloud's answer to 'hybrid_started' was lost, the PC refused its own copy for good while the cloud stayed frozen.)
 //   2. every id counter moved past the copied rows (the Log's past the cloud's highest Log id), so a new row here never
 //      takes an id a copied row has;
 //   3. this PC recorded as the server in its own business_sync; then the cloud is told (switch_step 'hybrid_started') and
 //      only then does the PC take logins and orders;
 //   5. the old Log rows afterwards, in the background (they are the biggest table, and nothing is calculated from them).
 // The copy runs as the database's owner (the installer's login, like the migrations): only that login may turn the
-// triggers off for its own transaction (session_replication_role). A failure undoes the whole copy, and it is tried again.
+// triggers off for its own transaction (session_replication_role).
 // The product photos' files are not part of the copy: the photo worker fetches them afterwards (photos.ts, LOCAL START RULE
 // step 4), so a slow download never keeps the restaurant closed.
 import { openClient } from "./db.ts";
@@ -40,47 +45,77 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
   const client = openClient(opts.adminUrl);
   await client.connect();
   let rows = 0;
-  try {
+  /** One step saved on its own, triggers off; a failure undoes only that step. */
+  const step = async (work: () => Promise<void>) => {
     await client.query("BEGIN");
-    await client.query("SET LOCAL session_replication_role = replica");   // triggers off for this copy only
-    // LOCAL START RULE: an empty database only. A PC that held a business before is emptied first (fresh.ts), after the
-    // UNSENT CHANGES warning (TRYING HYBRID AGAIN), never here
-    if (Number((await client.query("SELECT count(*) AS n FROM public.business")).rows[0].n) > 0) {
-      throw new DownloadError("LOCAL_NOT_EMPTY", "this PC's database already holds a business");
+    try {
+      await client.query("SET LOCAL session_replication_role = replica");
+      await work();
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw e;
+    }
+  };
+  /** One page of a table from `offset`, saved; a row already here is skipped. Returns how many rows the page had. */
+  const page = async (table: string, offset: number) => {
+    const got = await opts.cloud.rpc<{ rows: unknown[] }>("download_rows", { p_table: table, p_offset: offset });
+    if (got.rows.length) {
+      await client.query(`INSERT INTO public.${table} SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.${table}, $1) ON CONFLICT DO NOTHING`,
+        [JSON.stringify(got.rows)]);
+    }
+    return got.rows.length;
+  };
+  try {
+    // LOCAL START RULE: an empty database, or this PC's own copy that stopped half way. Another business's data, or an
+    // older copy made under another PC id, is refused: the owner empties it first ("Start again on this PC", fresh.ts),
+    // after the UNSENT CHANGES warning (TRYING HYBRID AGAIN), never here
+    const held = (await client.query(`SELECT b.id, s.id_local_server::text AS pc FROM public.business b
+        LEFT JOIN public.business_sync s ON s.id_business = b.id`)).rows as { id: string; pc: string | null }[];
+    if (held.some((h) => Number(h.id) !== opts.idBusiness || h.pc !== opts.idLocalServer)) {
+      throw new DownloadError("LOCAL_NOT_EMPTY", "this PC's database already holds another business, or an older copy");
+    }
+    if (!held.length) {
+      // first, together: the business and its business_sync, marked as this PC's copy
+      await step(async () => {
+        await page("business", 0);
+        await page("business_sync", 0);
+        await client.query("UPDATE public.business_sync SET id_local_server = $2 WHERE id_business = $1", [opts.idBusiness, opts.idLocalServer]);
+      });
     }
     for (const [i, table] of tables.entries()) {
       if ((await client.query("SELECT pg_catalog.to_regclass($1) AS r", [`public.${table}`])).rows[0].r === null) {
         throw new DownloadError("UNKNOWN", `the table ${table} is missing on this PC: its program is older than the cloud`);
       }
-      for (let offset = 0; ; offset += PAGE) {
-        const page = await opts.cloud.rpc<{ rows: unknown[] }>("download_rows", { p_table: table, p_offset: offset });
-        if (page.rows.length) {
-          await client.query(`INSERT INTO public.${table} SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.${table}, $1)`,
-            [JSON.stringify(page.rows)]);
-          rows += page.rows.length;
-        }
+      // the rows already here are the table's first rows (key order, frozen cloud): go on after them
+      let offset = Number((await client.query(`SELECT count(*) AS n FROM public.${table} WHERE ${table === "business" ? "id" : "id_business"} = $1`,
+        [opts.idBusiness])).rows[0].n);
+      rows += offset;
+      for (;;) {
+        let n = 0;
+        await step(async () => { n = await page(table, offset); });
+        offset += n;
+        rows += n;
         opts.onProgress?.({ table, tablesDone: i, tables: tables.length + 1, rows, total });
-        if (page.rows.length < PAGE) break;
+        if (n < PAGE) break;
       }
     }
-    // 2. the id counters past the copied rows; the Log's past the cloud's highest Log id, which arrives later (step 5)
-    for (const table of list.tables) {
-      // only a table with an id column has a counter (business_sync is keyed by its business)
-      const seq = (await client.query(`SELECT pg_catalog.pg_get_serial_sequence($1, 'id') AS s FROM pg_catalog.pg_attribute
-          WHERE attrelid = $1::regclass AND attname = 'id' AND NOT attisdropped`, [`public.${table}`])).rows[0]?.s as string | null | undefined;
-      if (!seq) continue;
-      await client.query(`SELECT pg_catalog.setval($1, GREATEST(COALESCE((SELECT max(id) FROM public.${table}), 0), $2::bigint) + 1, false)`,
-        [seq, table === "log" ? list.log_max_id : 0]);
-    }
-    // 3. this PC is the server; nothing of the old server's queue position or lockdown comes with the copy
-    await client.query(`UPDATE public.business_sync SET id_local_server = $2, is_replaced = false, switch_requested_to = NULL,
-        is_lockdown_mode = false, lockdown_started_at = NULL, pending_local_server = NULL, pending_requested_by = NULL, pending_requested_at = NULL,
-        last_applied_queue_id = NULL, last_cleaned_queue_id = NULL, is_log_download_done = false, updated_at = now()
-      WHERE id_business = $1`, [opts.idBusiness, opts.idLocalServer]);
-    await client.query("COMMIT");
-  } catch (e) {
-    await client.query("ROLLBACK").catch(() => undefined);
-    throw e;
+    await step(async () => {
+      // 2. the id counters past the copied rows; the Log's past the cloud's highest Log id, which arrives later (step 5)
+      for (const table of list.tables) {
+        // only a table with an id column has a counter (business_sync is keyed by its business)
+        const seq = (await client.query(`SELECT pg_catalog.pg_get_serial_sequence($1, 'id') AS s FROM pg_catalog.pg_attribute
+            WHERE attrelid = $1::regclass AND attname = 'id' AND NOT attisdropped`, [`public.${table}`])).rows[0]?.s as string | null | undefined;
+        if (!seq) continue;
+        await client.query(`SELECT pg_catalog.setval($1, GREATEST(COALESCE((SELECT max(id) FROM public.${table}), 0), $2::bigint) + 1, false)`,
+          [seq, table === "log" ? list.log_max_id : 0]);
+      }
+      // 3. this PC is the server; nothing of the old server's queue position or lockdown comes with the copy
+      await client.query(`UPDATE public.business_sync SET id_local_server = $2, is_replaced = false, switch_requested_to = NULL,
+          is_lockdown_mode = false, lockdown_started_at = NULL, pending_local_server = NULL, pending_requested_by = NULL, pending_requested_at = NULL,
+          last_applied_queue_id = NULL, last_cleaned_queue_id = NULL, is_log_download_done = false, updated_at = now()
+        WHERE id_business = $1`, [opts.idBusiness, opts.idLocalServer]);
+    });
   } finally {
     await client.end().catch(() => undefined);
   }

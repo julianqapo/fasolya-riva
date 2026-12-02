@@ -45,7 +45,7 @@
   "error.INVALID_VALUE": "This PC is already the business's server, or the request was not complete.",
   "error.ALREADY_PAIRED": "This PC is already set up.",
   "error.SERVER_REPLACED": "This PC was switched off. Reinstall it to use it again.",
-  "error.LOCAL_NOT_EMPTY": "This PC already holds a business. Reinstall it, then set it up again.",
+  "error.LOCAL_NOT_EMPTY": "This PC holds another business, or an older copy. The owner can empty it: Start again on this PC.",
   "error.CLOUD_UNREACHABLE": "The cloud can't be reached. Check the internet; this page tries again by itself.",
   "error.CLOUD_LOGIN_REFUSED": "The cloud no longer accepts this PC. The owner approves it again.",
   "error.FIELDS_REQUIRED": "Fill in the link name, username and password.",

@@ -1,6 +1,6 @@
 // shop-pc/server/src/lifecycle.test.ts — TRYING HYBRID AGAIN's guard on the PC (lifecycle.ts): only a PC switched off (or
-// whose business moved back to the cloud) may start again, and changes that never reached the cloud are erased only once
-// the owner confirmed it (UNSENT_CHANGES until then). A pretend pairing and database: nothing is emptied here.
+// whose business moved back to the cloud, or whose copy was refused as LOCAL_NOT_EMPTY) may start again, and changes that never reached the cloud are erased only once
+// the owner confirmed it (UNSENT_CHANGES until then). A pretend pairing and database: nothing is emptied here. Also: a finished copy ends the cloud's switch (hybrid_started) before the PC is ready.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startLifecycle } from "./lifecycle.ts";
@@ -8,19 +8,21 @@ import { PairingError, type Pairing } from "./pairing.ts";
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
 
-function setup(stage: string, unsent: number, syncType = "hybrid") {
+function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }> } = {}) {
   const calls: string[] = [];
   const pairing = {
-    stage: () => stage, state: () => ({ switch_requested_to: null, sync_type: syncType }), identity: () => ({ slug: "riva", type: "restaurant", id_business: 1 }),
-    renew: async () => false, markReady: () => undefined, markReplaced: () => undefined,
+    stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc" }),
+    identity: () => ({ slug: "riva", type: "restaurant", id_business: 1 }),
+    renew: async () => false, markReady: () => { calls.push("ready"); stage = "ready"; }, markReplaced: () => undefined,
     startAgain: async (u: string) => { calls.push(u); },
   } as unknown as Pairing;
   const db = { asLogin: async (_r: string, _c: object, run: (q: (s: string, p: unknown[]) => Promise<{ rows: { n: number }[] }>) => unknown) =>
     run(async () => ({ rows: [{ n: unsent }] })) } as unknown as Database;
   const watched: string[] = [], rpcs: string[] = [];
-  const cloud = { rpc: async (name: string) => { rpcs.push(name); return name === "list_print_jobs_cloud" ? [] : {}; },
+  const cloud = { rpc: async (name: string, body?: { p_step?: string }) => { rpcs.push(body?.p_step ?? name); return name === "list_print_jobs_cloud" ? [] : {}; },
     watch: (table: string) => { watched.push(table); return () => undefined; } } as unknown as Cloud;
-  const life = startLifecycle({ db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined });
+  const life = startLifecycle({ db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
+    download: more.download as never });
   return { life, calls, watched, rpcs };
 }
 const code = async (p: Promise<unknown>) => { try { await p; return "ok"; } catch (e) { return e instanceof PairingError ? e.code : String(e); } };
@@ -59,4 +61,35 @@ test("cloud mode with a shop PC: approved for a cloud business, it prints from t
   const hybrid = setup("approved", 0, "hybrid");
   assert.equal(hybrid.life.mode(), "local", "approved for a hybrid business: it copies, it does not pass on");
   await hybrid.life.stop();
+});
+
+// the move to the shop PC (owner, 2026-12-02): the copy goes on where it stopped (download.ts), so a retry after a lost
+// answer opens the PC; before, a finished copy tried again was refused for good (LOCAL_NOT_EMPTY) while the cloud was frozen
+const copied = async () => ({ rows: 10, logMaxId: 0 });
+const settle = () => new Promise((r) => setTimeout(r, 50));
+test("the move: copied, then the cloud is told, then the PC opens", async () => {
+  const { life, calls, rpcs } = setup("preparing", 0, "hybrid", { switchTo: "hybrid", download: copied });
+  await settle();
+  assert.ok(rpcs.includes("hybrid_started"), "the cloud is told");
+  assert.ok(calls.includes("ready"), "and the PC opens");
+  await life.stop();
+});
+
+test("the move: the cloud already has 'I have started' (its answer was lost): the PC only opens", async () => {
+  const { life, calls, rpcs } = setup("preparing", 0, "hybrid", { switchTo: null, download: copied });
+  await settle();
+  assert.ok(!rpcs.includes("hybrid_started"), "not told twice (the cloud would refuse it)");
+  assert.ok(calls.includes("ready"), "the PC opens");
+  await life.stop();
+});
+
+test("the move: a PC holding another business's data may be emptied by the owner (Start again on this PC)", async () => {
+  const { life, calls } = setup("preparing", 0, "hybrid", { switchTo: "hybrid",
+    download: async () => { const { DownloadError } = await import("./download.ts"); throw new DownloadError("LOCAL_NOT_EMPTY", "another business"); } });
+  await settle();
+  assert.equal(life.status().problem, "LOCAL_NOT_EMPTY");
+  assert.ok(life.status().start_again, "the setup page offers Start again on this PC");
+  assert.equal(await code(life.startAgain("owner", "Right#2026", false)), "ok");
+  assert.ok(calls.includes("owner"), "emptied with the owner's login");
+  await life.stop();
 });

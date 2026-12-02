@@ -33,7 +33,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   /** the PC's photo folder: a hybrid business's photos are kept here and sent to the cloud (photos.ts) */
   photos?: PhotoStore;
   /** cloud mode: a change the cloud reported, for the tablets' live updates (live.ts deliver) */
-  onCloudChange?: (c: { id_business: number; table: string | null; op: "INSERT" | "UPDATE" | "DELETE" }) => void }) {
+  onCloudChange?: (c: { id_business: number; table: string | null; op: "INSERT" | "UPDATE" | "DELETE" }) => void;
+  /** the first copy (download.ts); a test passes its own so the steps around it can be tried without a database */
+  download?: typeof downloadBusiness }) {
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
@@ -94,10 +96,11 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     try {
       const switching = s.switch_requested_to === "hybrid";
       say(`copying ${id.slug} from the cloud`);
-      const done = await downloadBusiness({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness: id.id_business, idLocalServer: s.id_local_server,
+      const done = await (opts.download ?? downloadBusiness)({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness: id.id_business, idLocalServer: s.id_local_server,
         freeze: switching && s.sync_type === "cloud", onProgress: (x) => { progress = x; void reportCopy(x); } });
       if (progress) await reportCopy({ ...progress, rows: done.rows, total: progress.total === null ? null : done.rows }, true);
-      // only now does the cloud stop waiting; refused when the owner went back to cloud meanwhile (SERVER_REPLACED)
+      // only now does the cloud stop waiting; refused when the owner went back to cloud meanwhile (SERVER_REPLACED). Once
+      // the cloud has it, the next renewal shows no switch any more, so a retry after a lost answer only opens the PC
       if (switching) await opts.cloud.rpc("switch_step", { p_step: "hybrid_started" });
       p.markReady();
       problem = null;
@@ -130,8 +133,10 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     say("cloud mode: printing from the cloud, passing the tablets' requests on");
   }
 
-  /** A PC that may start again: switched off, or its business moved back to the cloud (the sync worker says so). */
-  const mayStartAgain = () => p.stage() === "replaced" || sync?.move()?.stage === "moved";
+  /** A PC that may start again: switched off, its business moved back to the cloud (the sync worker says so), or its
+   *  database holds another business or an older copy, which the copy refuses (LOCAL_NOT_EMPTY): only emptying it helps. */
+  const mayStartAgain = () => p.stage() === "replaced" || sync?.move()?.stage === "moved"
+    || (p.stage() === "preparing" && problem === "LOCAL_NOT_EMPTY");
   let unsent: number | null = null, counting = false;
   /** Its changes that never reached the cloud, counted in the background for the setup page (asked every second). */
   function countUnsent() {

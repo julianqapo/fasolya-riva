@@ -38,11 +38,12 @@ granted to staff logins.
    PC its device token (reads and answers on the cloud) and its sync token (sends its changes), each for 24 hours; the PC
    asks again when fewer than 12 are left (`pairing.ts`, `check_local_server`). A PC switched off gets nothing more.
 4. **The owner switches to the shop PC** (Settings → Shop PC), or the business is already hybrid (a replaced PC). The PC
-   freezes the cloud, copies the whole business into its empty database in one transaction with the triggers off, moves every
-   id counter past the copied rows, records itself as the server, tells the cloud, and only then takes logins
+   freezes the cloud, copies the whole business into its database with the triggers off, each page of 1000 rows saved on its
+   own, moves every id counter past the copied rows, records itself as the server, tells the cloud, and only then takes logins
    (`download.ts`, `download_rows`, LOCAL START RULE). The old change history follows in the background. The copy runs as the
-   database's owner, the installer's login, the only one that may turn the triggers off; a failure undoes all of it and is
-   tried again. Its progress ("46% · 1,380 of 3,000 records") shows on the setup page and, through report_local_server every
+   database's owner, the installer's login, the only one that may turn the triggers off; a copy cut off (internet, restart)
+   goes on where it stopped, asking each table only from the rows it already holds. A PC holding another business, or an
+   older copy under another PC id, is refused (LOCAL_NOT_EMPTY): the owner empties it with "Start again on this PC". Its progress ("46% · 1,380 of 3,000 records") shows on the setup page and, through report_local_server every
    2 seconds, on the owner's Shop PC card on the cloud.
 5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time, woken by
    the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE); app orders as above. About every 30 seconds it tells

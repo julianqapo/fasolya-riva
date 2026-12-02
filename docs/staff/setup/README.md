@@ -48,8 +48,9 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 
 ## Every failure (CLEAR ERRORS)
 WRONG_LOGIN, LOGIN_BLOCKED (with the minutes left), STAFF_INACTIVE, BUSINESS_CLOSED, LOGIN_UNAVAILABLE, FIELDS_REQUIRED;
-INVALID_VALUE (the PC is already the server); ALREADY_PAIRED; SERVER_REPLACED; LOCAL_NOT_EMPTY (this PC's database already
-holds a business: reinstall it); CLOUD_UNREACHABLE (the page tries again by itself); CLOUD_LOGIN_REFUSED; OFFLINE (the PC's
+INVALID_VALUE (the PC is already the server); ALREADY_PAIRED; SERVER_REPLACED; LOCAL_NOT_EMPTY (this PC's database holds
+another business, or an older copy: the owner empties it with "Start again on this PC"; a copy cut off halfway is not this
+error, it goes on where it stopped); CLOUD_UNREACHABLE (the page tries again by itself); CLOUD_LOGIN_REFUSED; OFFLINE (the PC's
 program does not answer) and TIMEOUT with **Try again**.
 
 ## Layouts

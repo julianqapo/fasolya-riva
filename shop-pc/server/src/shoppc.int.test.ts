@@ -45,7 +45,9 @@ const pushedErrors: { id: number; error_code: string }[] = [];
 const checksumAsked: string[] = [];
 const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[],
   syncType: "hybrid", switchTo: null as string | null, switchAt: null as string | null, checksumsFrom: "cloud" as "cloud" | "shop",
-  posReset: null as { hash: string; requested_at: string } | null, confirmed: [] as string[] };
+  posReset: null as { hash: string; requested_at: string } | null, confirmed: [] as string[],
+  // the first copy: every page asked, and the internet lost at the n-th page (null: never)
+  pages: [] as { table: string; offset: number }[], loseAtPage: null as number | null };
 const fakeCloud: Cloud = {
   businessId: () => 1,
   putPhoto: async () => { throw new Error("no photos in this test"); },
@@ -67,6 +69,8 @@ const fakeCloud: Cloud = {
         for (const t of ["business", "business_sync", ...syncedTables].filter((x) => x !== "log")) total += await count(source, t);
         return { tables: ["business", "business_sync", ...syncedTables], log_max_id: await logMaxId(), total_rows: total } as T;
       }
+      cloudState.pages.push({ table: String(body.p_table), offset: Number(body.p_offset) });
+      if (cloudState.pages.length === cloudState.loseAtPage) throw new CloudError("CLOUD_UNREACHABLE", 0, "the internet dropped");
       return { rows: await sourceRows(String(body.p_table), Number(body.p_offset)) } as T;
     }
     if (name === "push_system_errors") {
@@ -123,12 +127,25 @@ const count = async (c: pg.Client, table: string) =>
   Number((await c.query(`SELECT count(*) AS n FROM public.${table} WHERE ${table === "business" ? "id" : "id_business"} = 1`)).rows[0].n);
 
 test("the first copy: every row of Riva, nothing of Adam, the counters past them, and the waiter logs in without the cloud", { skip }, async () => {
+  // the internet drops at the 6th page: what was copied stays, and the next try goes on after it (owner, 2026-12-02).
+  // Before, the whole copy was undone and every try after a finished copy was refused (LOCAL_NOT_EMPTY)
+  cloudState.loseAtPage = 6;
+  await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: true }),
+    /internet dropped/, "the copy stops when the internet drops");
+  cloudState.loseAtPage = null;
+  const before = cloudState.pages.slice(0, 5);
+  assert.equal(await count(shop, "business"), 1, "the business copied before the drop is kept");
+  const had = new Map<string, number>();
+  for (const b of before) had.set(b.table, await count(shop, b.table));
+  cloudState.pages.length = 0;
   const seen: Progress[] = [];
-  const done = await downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: true, onProgress: (p) => seen.push(p) });
+  const done = await downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: false, onProgress: (p) => seen.push(p) });
+  const askedAgain = cloudState.pages.filter((x) => x.offset < (had.get(x.table) ?? 0));
+  assert.deepEqual(askedAgain, [], "the next try asks only for rows not copied yet");
   assert.deepEqual([seen[0].rows, seen.at(-1)!.rows], [0, done.rows], "the progress starts at 0 and ends at every row copied");
   assert.equal(seen.at(-1)!.total, done.rows, "of the total the cloud announced: 100%");
   assert.ok(seen.every((p, i) => i === 0 || p.rows >= seen[i - 1].rows), "and it only rises");
-  assert.deepEqual(cloudState.steps, ["freeze_for_hybrid"], "the cloud was frozen first");
+  assert.deepEqual(cloudState.steps, ["freeze_for_hybrid"], "the cloud was frozen first, once");
   assert.ok(done.rows > 20);
   for (const t of ["business", "business_sync", ...syncedTables.filter((x) => x !== "log")]) {
     assert.equal(await count(shop, t), await count(source, t), `${t}: every row`);
@@ -143,8 +160,17 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   const login = await db.asLogin("fasolya_login", {}, async (q) =>
     (await q("SELECT public.check_staff_password('riva', 'waiter', 'Waiter#2026', '10.0.0.9') AS r")).rows[0].r);
   assert.equal(login.ok, true, "the waiter's own password works on the new PC, offline");
-  await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: false }),
-    /already holds a business/, "never over a business already here");
+  // a try after the copy finished (its answer, or 'hybrid_started''s, was lost): nothing is copied twice, it just ends
+  const again = await downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: PC, freeze: false });
+  assert.equal(again.rows, done.rows, "a finished copy tried again: done, nothing added");
+  for (const t of ["business", "business_sync", ...syncedTables.filter((x) => x !== "log")]) {
+    assert.equal(await count(shop, t), await count(source, t), `${t}: still every row once`);
+  }
+  // never over another business, nor over an older copy made under another PC id
+  await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 2, idLocalServer: PC, freeze: false }),
+    /already holds another business/, "never over another business");
+  await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: randomUUID(), freeze: false }),
+    /already holds another business, or an older copy/, "never over an older copy of another PC id");
   assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }) !== null, true, "then the old Log rows");
   assert.equal(await count(shop, "log"), await count(source, "log"));
   assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }), null, "once only");
