@@ -61,6 +61,12 @@ test("the owner's POS login: wrong password or link name is the same refusal; th
 test("Riva's waiter logs in to Riva only; a customer's email has no business", { skip }, async () => {
   const s = await app.auth.signInStaff("riva", "waiter", "Waiter#2026");
   assert.deepEqual([s.isOwner, s.username, s.business.slug, s.idBusiness], [false, "waiter", "riva", 1]);
+  // the waiter's look is saved on their own row and comes back with the login (staff.color_mode)
+  const start = s.colorMode;
+  await app.auth.saveColorMode("dark");
+  assert.equal((await app.auth.current())?.colorMode, "dark");
+  await app.auth.saveColorMode(start);
+  assert.equal((await app.auth.current())?.colorMode, start);
   await app.auth.signOut();
   const lana = supabaseCustomerServices(cloud.url, cloud.publishableKey);
   const theirs = `lana.auth.${stamp}@test.io`;

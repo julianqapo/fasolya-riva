@@ -11,6 +11,9 @@ export type StaffSession = {
   idStaff: number;
   isOwner: boolean;
   username: string | null;   // the staff login's name, shown on the user card; the owner logs in by email and has none
+  /** The look this person chose (staff.color_mode): light, dark, or "system" = Automatic, following the device. It is
+   *  saved on their own row, so on a shared tablet each person gets their own look, and it follows them to any device. */
+  colorMode: "light" | "dark" | "system";
   /** `syncType`: 'hybrid' when the shop's computer is the source of truth: on the cloud address the app is then view only
    *  (CLAUDE.md section 2, Hybrid view-only mode). */
   business: { name: string; slug: string; type: string; syncType: "cloud" | "hybrid";
@@ -44,6 +47,10 @@ export interface AuthService {
    *  device; retryAt on the error), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE, OFFLINE, TIMEOUT. */
   signInStaff(slug: string, username: string, password: string): Promise<StaffSession>;
   signOut(): Promise<void>;
+  /** Saves the signed-in person's look on their own staff row (set_my_theme). Errors: INVALID_VALUE, STAFF_INACTIVE,
+   *  LOGIN_AGAIN, OFFLINE, TIMEOUT; on the cloud address of a business working on its shop PC the cloud copy refuses
+   *  every change (Hybrid view-only mode), and the look stays on this device only. */
+  saveColorMode(mode: StaffSession["colorMode"]): Promise<void>;
   /** Called when the person signs in or out on this device, or their login is taken away. Returns the way to stop. */
   onChange(listener: (session: StaffSession | null) => void): () => void;
 }

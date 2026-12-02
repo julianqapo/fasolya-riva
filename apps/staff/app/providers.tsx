@@ -1,7 +1,7 @@
 "use client";
 // apps/staff/app/providers.tsx — what every staff page runs inside: Framer Motion loaded the light way (LazyMotion,
 // CLAUDE.md section 6; domMax because lists and the navigation move rows with layout animations), the user's theme
-// from the business type's list, the user's language, "Reduce animations", the toasts, the services
+// from the business type's list (saved on their own staff row: AccountLook in session.tsx), the user's language, "Reduce animations", the toasts, the services
 // (services.container.ts), who is signed in (session.tsx), and the guard that shows nothing but the login page to a
 // device that is not signed in (auth-gate.tsx); installing the app (staff-install.tsx) and the offline screen
 // (shared/ui/components/AppStatus.tsx), on every screen, the login included; on a shop PC, the move back to the cloud
@@ -17,7 +17,7 @@ import { ToastProvider } from "@fasolya/ui/components/Toast";
 import { ServicesProvider } from "@fasolya/services/services";
 import themes from "../themes/index.ts";
 import { createServices } from "../services.container.ts";
-import { SessionProvider } from "./session.tsx";
+import { AccountLook, SessionProvider } from "./session.tsx";
 import { AuthGate } from "./auth-gate.tsx";
 import { StaffInstall } from "./staff-install.tsx";
 import { OfflineScreen } from "@fasolya/ui/components/AppStatus";
@@ -38,7 +38,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <LazyMotion features={domMax} strict>
       <ReduceMotionProvider>
         <AppearanceProvider list={themes[BUSINESS_TYPE]}>
-          <LanguageProvider businessType={BUSINESS_TYPE}><ToastProvider><ServicesProvider services={services}><SessionProvider><StaffInstall><AuthGate>{children}</AuthGate></StaffInstall><UnsentScreen /></SessionProvider>
+          <LanguageProvider businessType={BUSINESS_TYPE}><ToastProvider><ServicesProvider services={services}><SessionProvider><AccountLook /><StaffInstall><AuthGate>{children}</AuthGate></StaffInstall><UnsentScreen /></SessionProvider>
             <OfflineScreen /><MoveScreen /><UnreachableScreen /></ServicesProvider></ToastProvider></LanguageProvider>
         </AppearanceProvider>
       </ReduceMotionProvider>

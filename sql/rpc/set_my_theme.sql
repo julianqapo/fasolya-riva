@@ -9,7 +9,7 @@
 -- TABLES:    staff (update), log
 -- LOCKS:     business lock and own staff row
 -- CHECKS:    permission 'any active staff member'; a mode (INVALID_VALUE)
--- CALLED BY: settings
+-- CALLED BY: the staff app, on every change of look (AccountLook, apps/staff/app/session.tsx: authService.saveColorMode)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, INVALID_VALUE

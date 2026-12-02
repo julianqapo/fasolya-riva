@@ -16,8 +16,8 @@
 --                username + password, always checked by the server, in both modes; staff have no
 --                Supabase Auth account (LOCAL LOGIN RULE).
 -- USED BY:       staff page (add_staff, update_staff: owner only), permissions page
---                (set_staff_permission), settings (set_my_theme, set_owner_pos_login), the local
---                server's login check, the cloud access token hook, fn_staff_login (every
+--                (set_staff_permission), settings (set_owner_pos_login), the look on every page
+--                (set_my_theme; read at login), the local server's login check, the cloud access token hook, fn_staff_login (every
 --                staff action reads the caller's row, STAFF STILL ACTIVE RULE).
 -- RELATIONSHIPS:
 --   business(id) → staff(id_business)   (one-to-many)

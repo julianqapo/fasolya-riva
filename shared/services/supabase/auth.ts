@@ -33,10 +33,11 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     const { data, error } = await dataClient.from("business").select("name, organization_slug, sync_type, timezone, business_type(name)").eq("id", idBusiness).single();
     if (error) throw toDbError(error);
     const type = (data.business_type as unknown as { name: string } | null)?.name ?? "";
-    // the login's own row, for the user card (staff_read: a login reads its own business's staff)
-    const me = await dataClient.from("staff").select("username").eq("id_business", idBusiness).eq("id", idStaff).maybeSingle();
+    // the login's own row, for the user card and their look (staff_read: a login reads its own business's staff)
+    const me = await dataClient.from("staff").select("username, color_mode").eq("id_business", idBusiness).eq("id", idStaff).maybeSingle();
     if (me.error) throw toDbError(me.error);
-    return { idBusiness, idStaff, isOwner, username: (me.data?.username as string | null | undefined) ?? null,
+    const mode = me.data?.color_mode === "light" || me.data?.color_mode === "dark" ? me.data.color_mode : "system";
+    return { idBusiness, idStaff, isOwner, username: (me.data?.username as string | null | undefined) ?? null, colorMode: mode,
       business: { name: data.name, slug: data.organization_slug, type, syncType: data.sync_type === "hybrid" ? "hybrid" : "cloud",
         timeZone: data.timezone } };
   };
@@ -114,6 +115,12 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
       if (!s) { staffToken.clear(); throw new DbError("LOGIN_UNAVAILABLE"); }
       tell(s);
       return s;
+    },
+
+    async saveColorMode(mode) {
+      // p_theme_id: not saved since 0196, kept for older apps
+      const { error } = await withTimeout(Promise.resolve(dataClient.rpc("set_my_theme", { p_theme_id: null, p_color_mode: mode })));
+      if (error) throw toDbError(error);
     },
 
     async signOut() {

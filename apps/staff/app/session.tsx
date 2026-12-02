@@ -2,8 +2,9 @@
 // apps/staff/app/session.tsx — who is signed in on this device, for every staff page: the session from the login
 // service, kept current when the person signs in or out or the login is taken away (STAFF TOKEN RULE). Pages read it
 // with useSession(); signing out goes through it, and first makes the cloud forget this device's push (push.ts: forget), so
-// a signed-out tablet gets nobody's notifications.
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+// a signed-out tablet gets nobody's notifications. AccountLook keeps the look on the person's own staff row (color_mode).
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { choiceFor, savedMode, useAppearance } from "@fasolya/ui/appearance";
 import { useServices } from "@fasolya/services/services";
 import type { StaffSession } from "@fasolya/services/auth";
 import { setBusinessZone } from "@fasolya/services/zone";
@@ -31,4 +32,31 @@ export function useSession(): Value {
   const v = useContext(SessionContext);
   if (!v) throw new Error("useSession needs <SessionProvider> around the app");
   return v;
+}
+
+/** The look follows the person, not the tablet (CLAUDE.md section 6, Themes): on signing in, their saved color_mode
+ *  becomes this device's choice; a choice they make afterwards is saved on their own staff row. If the save fails
+ *  (offline, or the cloud address of a business working on its shop PC) the device keeps the choice and the next change
+ *  tries again. Example: Sara picks Dark on the bar tablet; Omar signs in there next and gets his own Light. */
+export function AccountLook() {
+  const { session } = useSession();
+  const { auth } = useServices();
+  const appearance = useAppearance();
+  const who = useRef<string | null>(null), saved = useRef<string | null>(null);
+  useEffect(() => {
+    if (!session) { who.current = null; return; }
+    const me = `${session.idBusiness}:${session.idStaff}`;
+    if (who.current !== me) {   // just signed in: the account's look wins over what the device showed
+      who.current = me; saved.current = session.colorMode;
+      const choice = choiceFor(appearance.list, session.colorMode);
+      if (choice !== appearance.choice) appearance.choose(choice);
+      return;
+    }
+    const mode = savedMode(appearance.list, appearance.choice);
+    if (mode === saved.current) return;
+    const before = saved.current;
+    saved.current = mode;   // one save per change, even if this runs again before the reply
+    auth.saveColorMode(mode).catch(() => { if (saved.current === mode) saved.current = before; });
+  }, [session, appearance, auth]);
+  return null;
 }
