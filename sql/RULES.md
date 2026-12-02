@@ -1875,8 +1875,7 @@ the same whatever its language setting. No business uses the app yet, so there a
 
 OWNER REAUTH RULE (closed decision, 2026-11-23): on the cloud, the owner's actions that cannot be undone or that hand
 the business to someone else need the owner's own email login (Supabase Auth) made in the last 10 minutes, with a code
-sent to the email (EMAIL CODE LOGIN RULE; amr method 'otp'. fn_owner_reauth also still accepts 'password' from 0093,
-see pending-issues.md: Password logins still possible through Supabase's own sign-up): close_business, approve_local_server, request_mode_switch, go_back_to_cloud, and request_email_change
+sent to the email (EMAIL CODE LOGIN RULE; amr method 'otp' only, 0186; a password login counts for nothing): close_business, approve_local_server, request_mode_switch, go_back_to_cloud, and request_email_change
 (OWNER EMAIL CHANGE RULE). All five call fn_owner_reauth right after the owner check; it reads the token's amr time,
 which a POS token never has (the login servers never add one), so the owner's POS login is refused with REAUTH_NEEDED.
 The other owner-only functions (staff, currencies, exchange rates, the owner's POS login) run on both servers and
@@ -2642,6 +2641,11 @@ password, because the shop's own server checks them without internet: LOCAL LOGI
      often read on the phone while the owner logs in on the PC). Both expire after 10 minutes; one email a minute.
   3. Every Supabase project has these in its Magic Link and Confirm signup templates ({{ .Token }} and
      {{ .ConfirmationURL }}), and allows the app's addresses as redirect URLs (the button returns to the login page).
+  4. A login made with a password gets nothing (0186, 0187): Supabase's own public sign-up address still accepts an email
+     with a password, so the database refuses such a login itself: custom_access_token_hook gives it no business claims,
+     fn_owner_reauth never counts it, and fn_customer_uid refuses it (NO_PERMISSION). Why: that address never proves the
+     person holds the mailbox. Example: someone signs up there as "sara@…" with a password and tries to order as Sara;
+     every customer function answers NO_PERMISSION.
   Why: owners and customers forget passwords, reuse them, and type them on shared devices; a code proves they hold the
   mailbox right now, and there is nothing to steal or reset. Example: Sara orders from her phone at the table; she
   types her email, the code arrives, she is in, and no waiter ever sees a password.

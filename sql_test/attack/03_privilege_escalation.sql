@@ -81,6 +81,23 @@ SELECT ok(public.custom_access_token_hook('{"claims":{"email":"waiter@atk-shop.i
   'C10/C13 a closed business: no claims for staff or owner');
 SELECT is(has_function_privilege('authenticated', 'public.custom_access_token_hook(jsonb)', 'EXECUTE'), false, 'C10 logins cannot call the hook');
 
+-- C10b (0186, 0187): EMAIL CODE LOGIN RULE. A login made with a password (only Supabase's own sign-up address can make
+-- one) gets nothing: no owner claims, no fresh owner login, no customer
+SELECT is(public.custom_access_token_hook('{"claims":{"email":"owner901@atk.test","amr":[{"method":"otp","timestamp":1}]}}') #>> '{claims,id_staff}',
+  :'owner901', 'C10b allowed: the owner''s email code login gets the owner');
+SELECT ok(public.custom_access_token_hook('{"claims":{"email":"owner901@atk.test","amr":[{"method":"password","timestamp":1}]}}') #> '{claims,id_staff}' IS NULL,
+  'C10b a password login with the owner''s email: no claims');
+SELECT ok(public.custom_access_token_hook('{"authentication_method":"password","claims":{"email":"owner901@atk.test"}}') #> '{claims,id_business}' IS NULL,
+  'C10b a password login (the event''s method): no claims');
+SELECT atk.refused(atk.owner_email(901, '0', 'password'), $$SELECT public.request_email_change(gen_random_uuid(), 'new@atk.test')$$,
+  'REAUTH_NEEDED', 'C10b a password just typed is no fresh owner login');
+SELECT atk.refused(atk.cust(atk.c(1)) || '{"amr":[{"method":"password","timestamp":1}]}', $$SELECT public.add_contact('0770')$$,
+  'NO_PERMISSION', 'C10b a password login is no customer');
+SELECT atk.refused(atk.cust(atk.c(1)) || '{"amr":[{"method":"otp","timestamp":1},{"method":"password","timestamp":2}]}',
+  $$SELECT public.add_contact('0770')$$, 'NO_PERMISSION', 'C10b a password anywhere in the login''s methods');
+SELECT is(atk.run(atk.cust(atk.c(1)) || '{"amr":[{"method":"otp","timestamp":1}]}', $$SELECT public.fn_customer_uid()$$), '42501',
+  'C10b fn_customer_uid stays internal');
+
 -- C11: nothing reads user_metadata (a customer can write it freely)
 SELECT is((SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND prosrc ILIKE '%user_metadata%'), 0::bigint,
   'C11 no function reads user_metadata');
@@ -142,11 +159,11 @@ SELECT is(atk.run(atk.staff(901, 5003), 'SELECT password_hash FROM public.staff'
 SELECT is(atk.run(atk.owner(901), 'SELECT * FROM public.staff'), '42501', 'C17 select=* on staff includes password_hash: refused');
 
 -- C18 (0049, 0050): OWNER EMAIL CHANGE RULE. Business 901's owner email is owner901@atk.test. A request needs the owner's
--- own Supabase login made in the last 10 minutes (password or email code); Supabase checks the code from the new inbox
+-- own Supabase login made in the last 10 minutes (an email code); Supabase checks the code from the new inbox
 -- and gives the screen a login for the new email, which confirms. Then business.email changes and old-email logins stop.
 CREATE FUNCTION pg_temp.fresh(p_b bigint, p_email text, p_age interval DEFAULT '0') RETURNS jsonb LANGUAGE sql AS
   $f$ SELECT atk.owner(p_b) || jsonb_build_object('email', p_email,
-        'amr', jsonb_build_array(jsonb_build_object('method', 'password', 'timestamp', extract(epoch FROM now() - p_age)))) $f$;
+        'amr', jsonb_build_array(jsonb_build_object('method', 'otp', 'timestamp', extract(epoch FROM now() - p_age)))) $f$;
 -- a login Supabase made after checking the code from that inbox (confirmed or not)
 CREATE FUNCTION pg_temp.inbox(p_email text, p_confirmed boolean DEFAULT true) RETURNS jsonb LANGUAGE plpgsql AS $f$
 DECLARE u uuid;

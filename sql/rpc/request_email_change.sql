@@ -10,7 +10,7 @@
 -- LOCKS:     the business lock and the owner's staff row (fn_staff_login); the open request (one UPDATE); the
 --            one-open-request UNIQUE index for "only one"
 -- CHECKS:    owner only, from the owner's own Supabase login whose email is still business.email (LOGIN_AGAIN, in
---            fn_staff_login); a fresh email login, password or email code, in the last 10 minutes (REAUTH_NEEDED: the token's amr time, OWNER REAUTH RULE);
+--            fn_staff_login); a fresh email code login in the last 10 minutes (0186) (REAUTH_NEEDED: the token's amr time, OWNER REAUTH RULE);
 --            a valid email, not the current one (INVALID_VALUE), not another business's (EMAIL_TAKEN)
 -- CALLED BY: settings (owner), "Change email"
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and

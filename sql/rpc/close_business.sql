@@ -7,7 +7,7 @@
 -- OUTPUT:    {"closed": true}
 -- TABLES:    business (update), log (insert)
 -- LOCKS:     the business lock (fn_staff_login), then the business row (one UPDATE)
--- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (password or email code)
+-- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (an email code, 0186)
 --            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); the business is in cloud mode (INVALID_VALUE)
 -- RECORD:    a Log row (0048)
 -- CALLED BY: settings, after a warning

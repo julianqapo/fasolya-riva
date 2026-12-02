@@ -784,3 +784,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0182_photo_progress_fields](migrations/0182_photo_progress_fields.sql) — both: business_sync.photos_fetched, photos_to_fetch, photos_sent, photos_to_send, photos_reported_at (the photos' bar)
 - [0183_photo_progress_report](migrations/0183_photo_progress_report.sql) — cloud: report_local_server takes the photo counts; get_local_server_status answers "photos"
 - [0129_list_menu_products](migrations/0129_list_menu_products.sql) — both: list_menu_products, the Menu table sorted, counted and paged in the database (TABLE READ RULE)
+- [0186_no_password_logins](migrations/0186_no_password_logins.sql) — cloud: a password login gets no owner claims and is no fresh owner login (EMAIL CODE LOGIN RULE)
+- [0187_no_password_customers](migrations/0187_no_password_customers.sql) — both: fn_customer_uid refuses a password login (EMAIL CODE LOGIN RULE)

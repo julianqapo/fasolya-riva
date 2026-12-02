@@ -10,7 +10,7 @@
 -- OUTPUT:    {...}
 -- TABLES:    business_sync, business (update), log (insert); every synced table and its id counter (fn_move_cloud_counters)
 -- LOCKS:     the business lock (fn_staff_login), then the rows; every synced table for a moment (fn_move_cloud_counters)
--- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (password or email code)
+-- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (an email code, 0186)
 --            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); a switch to hybrid in progress (INVALID_VALUE)
 -- RECORD:    a Log row (0048)
 -- CALLED BY: settings (owner)

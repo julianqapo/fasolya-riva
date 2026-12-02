@@ -10,7 +10,7 @@
 -- OUTPUT:    {...}
 -- TABLES:    business_sync (update), business (read), log (insert, cloud mode)
 -- LOCKS:     the business lock (fn_staff_login), then the rows
--- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (password or email code)
+-- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (an email code, 0186)
 --            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); p_id_local_server is the PC waiting right now, the
 --            one the owner was shown (SERVER_NOT_PENDING: none waits, or a newer request replaced it)
 -- RECORD:    a Log row with the old and new server in cloud mode; business_sync.server_approved_at always (0048: a

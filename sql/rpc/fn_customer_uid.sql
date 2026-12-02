@@ -10,7 +10,8 @@
 -- OUTPUT:    the login's id (= auth.uid())
 -- TABLES:    none
 -- LOCKS:     none
--- CHECKS:    a Supabase login: a uid, no login_kind, and an email when it carries id_staff (NO_PERMISSION)
+-- CHECKS:    a Supabase login: a uid, no login_kind, an email when it carries id_staff, and not made with a password
+--            (amr method 'password', 0186: customers log in only with an email code, EMAIL CODE LOGIN RULE) (NO_PERMISSION)
 -- CALLED BY: fn_customer_login, register_customer
 -- ACCESS:    internal, never granted. SET search_path = ''.
 -- ERRORS:    NO_PERMISSION
@@ -24,7 +25,9 @@ AS $$
 DECLARE v_claims jsonb := auth.jwt(); v_uid uuid := auth.uid();
 BEGIN
   -- ONE LOGIN TWO APPS RULE (0079): an owner's email login is also a customer; a POS staff login and the shop PC never are
-  IF v_uid IS NULL OR v_claims ? 'login_kind' OR (v_claims ? 'id_staff' AND NOT v_claims ? 'email') THEN
+  -- EMAIL CODE LOGIN RULE (0186): a login made with a password (Supabase's own sign-up, never the app) is no customer
+  IF v_uid IS NULL OR v_claims ? 'login_kind' OR (v_claims ? 'id_staff' AND NOT v_claims ? 'email')
+     OR COALESCE(v_claims -> 'amr', '[]'::jsonb) @> '[{"method":"password"}]' THEN
     PERFORM public.fn_raise('NO_PERMISSION', 'not a customer login', NULL, NULL);
   END IF;
   RETURN v_uid;
