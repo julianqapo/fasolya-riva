@@ -22,5 +22,7 @@ What it is for: what the Online orders page needs from the database, and nothing
 - On the shop PC (hybrid) the same Supabase one is used, pointed at the shop PC, which answers these reads and
   `approve_online_order_cloud` itself (shop-pc/server/src/orders.ts). Its refusals carry the bill they are about
   (ALREADY_ON_BILL, CUSTOMER_CANCELLED_ON_BILL): `DbError.bill`, read from the error's details (`supabase/errors.ts`).
-- Implementations: the pretend one (`mock/online-orders.ts`: three orders, one with a changed price, a fourth that
-  arrives 25 seconds after the page opens; tested in `mock/online-orders.test.ts`). The Supabase one comes with login.
+- Tested on real rows in `supabase/online-orders.int.test.ts` (NO DUMMY DATA RULE), on the development copy of the cloud
+  database: a customer signs up with an email code and orders takeaways from Riva, the owner approves, rejects (a reason
+  for each line), refuses a changed price and follows the order to picked up; Sara wishes for a burger at table 5, Lana
+  gives it from table 77, and it waits as a gift with no 30-minute clock and is billed to Lana's bill.

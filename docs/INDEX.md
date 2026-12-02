@@ -88,7 +88,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 
 Add one line per service interface: `- [Name](shared/services/<service>.md) — what it does, which implementations exist`
 - [Services](shared/services/README.md) — Db, useServices, error codes and timeouts, the pretend versions
-- [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase and pretend versions
+- [Online orders](shared/services/online-orders.md) — the waiting app orders, approving and rejecting, live updates; Supabase version, tested on real rows
 - [Bills](shared/services/bills.md) — places, open bills, a bill's items and money, the kitchen list; Supabase version, tested on real rows
 - [Staff](shared/services/staff.md) — staff, permissions; Supabase version, tested on real rows
 - [Settings](shared/services/settings.md) — currencies, rates, closing; Supabase version, tested on real rows

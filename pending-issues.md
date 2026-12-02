@@ -75,7 +75,7 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Where it stands:** `shared/services/mock/` still holds a pretend version of most services (bills, stock, customers,
   suppliers, reports, …) with rows written in code, tested only against themselves, and
   `apps/customer/app/login/login.test.ts` uses the pretend customer service. Done (2026-12-01): Settings, Staff, Logs, Printers,
-  Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections and Reports, each now tested on real rows in `shared/services/supabase/<area>.int.test.ts`. Also dummy data, same fix: the `supabase/*.test.ts`
+  Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections, Reports and Online orders, each now tested on real rows in `shared/services/supabase/<area>.int.test.ts` (the cloud-only ones on `supabase/dev-cloud.int.ts`). Also dummy data, same fix: the `supabase/*.test.ts`
   files that answer with a fake client and rows written in code, and `sql_test/60_nightly_jobs.sql`, which writes 55
   month-ends straight into `monthly_business_summary_snapshot` with its triggers off instead of letting the nightly job
   make them.
@@ -99,6 +99,38 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   that offered it would tell the owner to "stop offering" their base currency, which they cannot do either.
 - **Proposed fix:** a migration that checks `is_base` first in `delete_currency`, raising BASE_CURRENCY_DELETE; the
   waiting test in `settings.int.test.ts` (marked todo) then passes. Or leave it: nobody can reach it from a screen.
+
+## Stock losses cannot be recorded on a shop PC (found 2026-12-01)
+
+- **What goes wrong:** the shop PC's allow-list (`shop-pc/server/src/allowlist.ts`) lacks `record_damage`,
+  `record_write_off`, `record_consumption` and `record_return_to_supplier`, so every loss tapped on the Inventory page of
+  a hybrid shop, or a cloud shop working through its PC, is refused ("no function may be called here"). The guard test
+  (`allowlist.test.ts`) did not see them: the Inventory service picks the name from a table (`FN[kind]`), and the guard
+  reads only names written out in a call.
+- **Example:** Riva's cook drops a bag of rice on Friday; the owner taps Damaged on the tablet at the restaurant and gets
+  "Something went wrong"; the stock still counts the rice, so the evening's sales take it from a bag that is gone.
+- **Proposed fix:** add the four names to the allow-list, and make the guard also read the names in such tables (or write
+  the four calls out in `supabase/inventory.ts`); `supabase/inventory.int.test.ts` (waiting, not committed) then passes.
+
+## Approving an app order ignores a rejected line that is not in it (found 2026-12-01)
+
+- **What goes wrong:** `approve_online_order_cloud` never checks that each unticked line it is sent belongs to the order
+  (REQUEST VALIDATION RULE): an id from another order, or none at all, is ignored, and the whole order is approved.
+- **Example:** only a request the staff app never sends can reach it (the page sends the ids of the order shown). A
+  faulty or forged request that meant to reject line 21 of order A, but named a line of order B, approves all of order A
+  and puts the dish the kitchen is out of on the bill.
+- **Proposed fix:** a migration that raises INVALID_VALUE when a rejected id is not a waiting line of that order, saving
+  nothing; the waiting test in `supabase/online-orders.int.test.ts` (marked todo) then passes.
+
+## Reports count a bill by when it opened, not when it closed (found 2026-12-01)
+
+- **What goes wrong:** `supabase/reports.ts` sums the closed bills whose `created_at` is in the period, while the page
+  and its interface say "the bills closed since". A bill opened before midnight and closed after it is missing from the
+  new day's sales and counted in the day before, which had ended when it was paid.
+- **Example:** table 4 sits down at 23:40 and pays 60,000 IQD at 00:20; the owner's "Today" report the next morning
+  leaves out those 60,000, and the drawer holds 60,000 more than the day's sales say.
+- **Proposed fix:** filter on `discharged_at` instead of `created_at` (app code only, no migration); add a check to
+  `supabase/reports.int.test.ts`.
 
 ## Before launch: the live apps run on the development database (owner, 2026-11-29)
 

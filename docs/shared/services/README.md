@@ -22,8 +22,14 @@ PC or pretend data (CLAUDE.md section 5).
   `FASOLYA_DEV_DB_URL` and `FASOLYA_DEV_ADMIN_URL` are set (the lines dev-setup.sh prints) and are skipped otherwise.
   Why: a pretend service answered what its writer expected; moving Settings to real rows found answers it had wrong,
   e.g. the owner's login ends when they set a new POS password.
+- The cloud-only parts (online orders, the customer app, push, approving a shop PC) are tested the same way on the
+  development copy of the cloud database (`fasolya_dev_cloud`, built by `cloud/scripts/dev-setup.sh` from every cloud
+  migration): `supabase/dev-cloud.int.ts` answers it at a Supabase project's paths with the real reads and calls as the
+  login, the customer API's own code (`cloud/functions/customer-api/api.ts`) and the staff login's (`staff-login/login.ts`).
+  Its one stand-in is the email code: a test cannot read a mailbox, so the code is kept for the test to type, and the
+  login it gives passes through the database's own `custom_access_token_hook`. Run when `FASOLYA_DEV_CLOUD_URL` is set.
 - `mock/` — the pretend versions still left, being removed one area at a time (pending-issues.md: Remove the pretend
-  services). Settings, Staff, Logs, Printers, Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections and Reports have none any more.
+  services). Settings, Staff, Logs, Printers, Bookings, Menu, Bills, Expenses, Suppliers, Customers, Corrections, Reports and Online orders have none any more.
 - The staff app's `services.container.ts` always uses Supabase, from the environment (`apps/staff/.env.local`, the
   development project only; `.env.example` lists the two values); without them it stops with a clear message. Nothing
   runs on pretend data (owner, 2026-11-27: "no more dummy data, use data from the database"; NO DUMMY DATA RULE).
