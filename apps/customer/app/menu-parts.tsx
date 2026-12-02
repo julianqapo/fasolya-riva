@@ -165,11 +165,11 @@ export function OrderCard({ t, lang, o, onPlace, withKind }: P & { onPlace: () =
 }
 
 /** A delivery's phone and address, each a row that opens its window: "Choose…" in the accent until the customer taps one. */
-function DeliverRows({ t, lang, o }: P) {
+function DeliverRows({ t, lang, o }: P) {   // <bdi>: a phone keeps its digit order but sits under its label in Arabic too
   const row = (help: string, Icon: typeof Phone, label: string, value: string | null, open: () => void) => (
     <button type="button" className={`${ui.row} ${styles.pick}`} data-help={help} onClick={open}>
       <Icon aria-hidden className={styles.pickIcon} />
-      <span className={ui.grow}>{label}<span className={value ? styles.pickValue : styles.pickChoose} dir={value ? "auto" : undefined}>{value ?? t("deliver.choose")}</span></span>
+      <span className={ui.grow}>{label}<span className={value ? styles.pickValue : styles.pickChoose}>{value ? <bdi>{value}</bdi> : t("deliver.choose")}</span></span>
     </button>
   );
   return (

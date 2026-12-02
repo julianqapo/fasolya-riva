@@ -101,6 +101,14 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-01 (customer app, delivery phone and address chosen by the customer): signed in with a real account, a place's order
+on Delivery: the Phone and Address rows ("Choose…" until picked; Place order stays off), the phone window (empty, then with
+the saved number), the address window, and its city list once a city is typed. `scripts/ui-sweep.js` in each state at all 13
+sizes of section 3, Arabic and English: nothing found once each sheet had settled (a sheet measured mid-slide shows 8px of
+squash). Fixed: a chosen phone number sat at the far end of its row in Arabic; it now sits under "Phone", digits in order
+(`<bdi>`). Not checked: dark theme with the account signed in (the account's own theme wins over the device's), and the
+dish photos for visitors on screen, since the development database has no product photo yet.
+
 2026-12-01 (customer app, a dish's note for the kitchen): a place's page with the order open and its note window open,
 `scripts/ui-sweep.js` at all 13 sizes of section 3, English in light and Arabic in dark: nothing found (the 360×600 window
 measured mid-opening once; after it settles, Save ends at 588 of 600). A long Arabic note wraps under its dish in the order,
