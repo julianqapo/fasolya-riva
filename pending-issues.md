@@ -100,17 +100,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 - **Proposed fix:** filter on `discharged_at` instead of `created_at` (app code only, no migration); add a check to
   `supabase/reports.int.test.ts`.
 
-## A debt in the customer app has no currency (found 2026-12-01)
-
-- **What goes wrong:** `list_my_debts` gives each debt's currency as its code only (`"IQD"`), while the customer app
-  reads it as the full currency (code, symbol, decimals), so every debt on Account and in the bell comes with no currency
-  at all, and with 0 decimals.
-- **Example:** Riva works in IQD and puts 15,000 on Sara's account; Sara's bell shows "15,000" with no "IQD". A place
-  whose base currency is the US dollar puts $12.50 on her account; amounts are kept in cents, so she is asked to confirm
-  "1,250".
-- **Proposed fix:** a migration that makes `list_my_debts` give the currency as `get_business` does (code, symbol,
-  decimal_places); the waiting test in `supabase/customer.int.test.ts` (marked todo) then passes.
-
 ## A garbled QR code gives "Something went wrong" (found 2026-12-01)
 
 - **What goes wrong:** a table's join code is a uuid; a link whose code is cut or mistyped is not one, so the database

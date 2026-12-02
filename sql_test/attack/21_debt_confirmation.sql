@@ -16,7 +16,9 @@ SELECT is((SELECT status || '/' || (answered_at IS NULL) FROM public.debt_confir
   'D01 c1 is asked to confirm the debt');
 SELECT is((atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_debts()') -> 0) - 'created_at' - 'answered_at' - 'id',
   jsonb_build_object('id_business', 901, 'business_name', 'Attack 901', 'id_reservation', 5000, 'amount', 1500, 'still_owed', 1500,
-                     'currency', 'IQD', 'status', 'pending'), 'D01 c1''s "My debts" shows it: who, which bill, how much, not answered');
+                     'currency', jsonb_build_object('code', 'IQD', 'symbol', (SELECT symbol FROM public.currency WHERE id_business = 901 AND is_base),
+                     'decimal_places', (SELECT decimal_places FROM public.currency WHERE id_business = 901 AND is_base)), 'status', 'pending'),
+  'D01 c1''s "My debts" shows it: who, which bill, how much in which currency (code, symbol, decimal places: 0191), not answered');
 SELECT is(atk.val(atk.cust(atk.c(2)), 'SELECT public.list_my_debts()'), '[]'::jsonb, 'D01 c2 sees no debt of c1''s');
 
 -- D02: a customer without the app (Ahmed, by name and phone) is not asked

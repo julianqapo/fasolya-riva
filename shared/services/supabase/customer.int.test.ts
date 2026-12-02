@@ -205,7 +205,7 @@ test("a garbled QR code is refused as not found, never as \"something went wrong
   assert.equal(await code(sara.table.join(RIVA, t.id, "wrong")), "NOT_FOUND");
 });
 
-test("a debt shows in the currency of the place that gave it", { skip, todo: "pending-issues.md: A debt in the customer app has no currency" }, async () => {
+test("a debt shows in the currency of the place that gave it", { skip }, async () => {
   const [debt] = await sara.account.debts();
   assert.deepEqual([debt.currency.code, debt.currency.decimals], ["IQD", 0]);
 });

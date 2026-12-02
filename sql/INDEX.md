@@ -411,7 +411,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [get_my_profile](rpc/get_my_profile.sql) — the customer's own name, email, nickname and theme (CUSTOMER NAME READ RULE)
 - [get_my_bill](rpc/get_my_bill.sql) — (cloud) the bill the seated customer joined: its lines (combined per product, active only), discount, total, paid and the join code for friends
 - [get_my_seat](rpc/get_my_seat.sql) — where the customer sits now, at any business: the place, the table and since when (0147)
-- [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE); only the current account's (0082)
+- [list_my_debts](rpc/list_my_debts.sql) — (cloud) the customer's "My debts": each debt put on their account, what is still owed and their answer (DEBT CONFIRMATION RULE), with the currency's code, symbol and decimal places (0191); only the current account's (0082)
 - [answer_debt](rpc/answer_debt.sql) — (cloud) the customer confirms or denies a debt; final; never changes the business's books (DEBT CONFIRMATION RULE); only the current account's (0082)
 - [list_my_orders](rpc/list_my_orders.sql) — (cloud) the customer's own app orders: waiting ones (and why one was rejected or expired) and approved delivery / takeaway orders with their current step; only the current account's (0082)
 - [list_my_visits](rpc/list_my_visits.sql) — the customer's History: every closed bill they were on, with its dishes and total, 20 a page (0147)
@@ -797,3 +797,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0188_releases_bucket](migrations/0188_releases_bucket.sql) — cloud: the storage bucket 'releases' (public to read, written only by the release workflow): the shop PCs' signed updates
 - [0189_my_orders_keep_notes](migrations/0189_my_orders_keep_notes.sql) — cloud: list_my_orders keeps each accepted dish's note for the kitchen, so the customer still sees "no onions"
 - [0190_menu_photos_for_visitors](migrations/0190_menu_photos_for_visitors.sql) — cloud: a visitor who is not signed in sees the dish photos of a menu (fn_menu_photo, storage policy products_read_menu), nothing else in the bucket
+- [0191_debts_with_currency](migrations/0191_debts_with_currency.sql) — cloud: list_my_debts gives each debt's currency as code, symbol and decimal places, so the customer app shows "15,000 IQD" and "$12.50"
