@@ -109,10 +109,12 @@ phone's tab bar) still there. Not checked: signed in (the user card and the busi
 
 2026-12-02 (customer app, "Open to chat" on the table's Chat tab): signed in, seated at Meeting Point on the development
 database, the Chat tab at all 13 sizes of section 3, Arabic and English, `scripts/ui-sweep.js`: nothing from the new row.
-Turned off, it stayed off after a reload (saved on the account), then on again. Two findings the sweep gives on every page,
-not from this change: on a phone the body's bottom padding sits 8px under the floating tab bar (no content under it: the
-last row ends 4px above the bar), and on a tablet or computer the frame's content is 6-8px taller than the screen (Orders and
-the Bill tab the same). Not checked: dark theme; the "Your chat is off" message on the tab (needs a second customer to ask).
+Turned off, it stayed off after a reload (saved on the account), then on again. The sweep also reported, on every page,
+the page 8px over the phone's tab bar and the frame 6-8px taller than a tablet's or computer's screen: not faults. The
+page's entrance (it slides up 8px as it fades in, customer-shell.tsx `enter`) was frozen at its start, because the test
+browser's pane was hidden (measured: the page at `translateY(8px)`, opacity 0). Once it runs, the page ends exactly at the tab
+bar and the frame fits the screen. Not checked: dark theme; the "Your chat is off" message on the tab (needs a second
+customer to ask).
 
 2026-12-02 (customer app, the error page and "New version ready"): a production build (`next start`), signed out, with a
 page made to crash for the check (removed after) and a newer `/version.json` served; `scripts/ui-sweep.js` on the crashed
