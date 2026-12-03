@@ -89,8 +89,9 @@ granted to staff logins.
    **The owner's new password from the cloud** (OWNER PASSWORD FROM THE CLOUD RULE): get_sync_position also answers a new
    shop PC password the owner set on the cloud; the worker puts it on the owner's row (apply_owner_pos_password: that row
    only, once, every owner device logged out) and tells the cloud (confirm_owner_pos_password).
-6. **Switched off** (SERVER_REPLACED from any cloud call): the PC marks itself replaced and takes no more writes (ONE ACTIVE
-   SERVER RULE). It still takes staff logins and serves the app (`main.ts`: identity), only so staff read the UNSENT CHANGES
+6. **Switched off** (SERVER_REPLACED from any cloud call, or SERVER_NOT_ACTIVE when its login is renewed): the PC marks itself
+   replaced, in its file and in its database (mark_server_replaced, again at every look, so a database not up yet is closed a
+   minute later), and takes no more writes (ONE ACTIVE SERVER RULE). It still takes staff logins and serves the app (`main.ts`: identity), only so staff read the UNSENT CHANGES
    screen: what people did here that never reached the cloud (list_unsent_changes), one card per bill, with Print list.
    Every save is refused by the database (SERVER_REPLACED).
 **Printing** (print.ts, PRINT TICKET RULE): every 5 seconds, and at once when an order line changes, the worker reads

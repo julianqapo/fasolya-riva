@@ -3601,8 +3601,10 @@ business and refuses every other one.
      server functions of the RPC ONLY RULE) carries its id. The cloud refuses a call whose id
      is not its business_sync.id_local_server with the code SERVER_REPLACED and writes
      nothing.
-  3. A server that gets SERVER_REPLACED sets its own business_sync.is_replaced = true, and its
-     sync worker stops. fn_block_on_lockdown then rejects every write on it for good (code
+  3. A server that gets SERVER_REPLACED, or SERVER_NOT_ACTIVE when it renews its login, sets its own
+     business_sync.is_replaced = true (mark_server_replaced, again at every look at the cloud until its database
+     answers; 2026-12-03), and its sync worker stops. Why also at the renewal: a PC off for two days hears it there
+     first; its database was never told and still took orders the cloud never got. fn_block_on_lockdown then rejects every write on it for good (code
      SERVER_REPLACED), and the local screens tell the owner: "This server was switched off
      (a newer server was approved, or the business went back to cloud). N changes on it
      never reached the cloud." with the UNSENT CHANGES screen

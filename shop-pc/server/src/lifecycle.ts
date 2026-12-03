@@ -206,6 +206,13 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     else if (cloudWork) { await cloudWork.stop(); cloudWork = null; }
     if (stage === "preparing") void prepare();
     if (stage === "ready") startWork();
+    // its own database must know too, at every look, so one that was not up yet is closed at the next. Why: told at the login's
+    // renewal, only this PC's file knew. Example: the old laptop, switched on two days after the new PC was approved, still
+    // took an order the cloud never got, and refused its staff the list of unsent changes.
+    const id = p.identity();
+    if (stage === "replaced" && id)
+      await opts.db.asLogin("fasolya_local_server", {}, (q) => q("SELECT public.mark_server_replaced($1)", [id.id_business]))
+        .catch((e) => failed("switching this PC off", e));
     if (stage === "replaced" && sync) { await sync.stop(); sync = null; }
     if (stage === "replaced" && logs) { await logs.stop(); logs = null; }
     if (stage === "replaced" && printing) { await printing.stop(); printing = null; }

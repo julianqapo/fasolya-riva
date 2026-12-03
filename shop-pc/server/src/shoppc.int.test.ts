@@ -436,6 +436,39 @@ test("the owner's new password set on the cloud: on the owner's row here, once, 
     "one Log row, which syncs back");
 });
 
+test("a PC switched on again after a newer one was approved: told so at its login's renewal, its own database refuses every save", { skip }, async () => {
+  await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false WHERE id_business = 1");
+  const dataDir = mkdtempSync(join(tmpdir(), "fasolya-replaced-"));
+  // two days off: its cloud login ran out, so the renewal is the first thing the cloud answers
+  writeFileSync(join(dataDir, "pairing.json"), JSON.stringify({ id_local_server: PC, slug: "riva", paired: true, id_business: 1, type: "restaurant", sync_type: "hybrid",
+    local_ready: true, expires_at: Math.floor(Date.now() / 1000) - 86400 }));
+  // the database is not up yet at the first look: the next look closes it
+  let away = true;
+  const waking: Database = { ...db, asLogin: (role, claims, run) => (away ? Promise.reject(new Error("the database is starting")) : db.asLogin(role, claims, run)) };
+  const start = () => startLifecycle({ db: waking, dbUrl: shopUrl, adminUrl: shopAdmin, migrationsDir: "", cloud: fakeCloud, syncCloud: fakeCloud, zone: async () => "Asia/Baghdad",
+    pairing: createPairing({ dataDir, cloudUrl: "http://cloud", cloudKey: "k", fetch: async () => Response.json({ code: "SERVER_NOT_ACTIVE" }, { status: 403 }) }),
+    onReady: () => undefined, log: () => undefined });
+  const refused = (e: { detail?: string }) => (e.detail ?? "").includes("SERVER_REPLACED");
+  const life = start();
+  try {
+    for (let i = 0; i < 100 && life.status().stage !== "replaced"; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(life.status().stage, "replaced");
+    away = false;
+    await life.check();
+    await assert.rejects(open(), refused, "an order is refused, never kept where the cloud will not get it");
+    const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
+    const list = await db.asLogin("authenticated", claims, async (q) => (await q("SELECT public.list_unsent_changes() AS r")).rows[0].r);
+    assert.ok(Array.isArray(list.cards), "staff still read what never reached the cloud");
+  } finally { await life.stop(); }
+  // a PC switched off before this was built: only its file says so; its next start closes the database
+  await shop.query("UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1");
+  const again = start();
+  try {
+    await again.check();
+    await assert.rejects(open(), refused, "also after a restart");
+  } finally { await again.stop(); rmSync(dataDir, { recursive: true, force: true }); }
+});
+
 test("moving back to the cloud: sent, locked, compared; refused while the copies differ, moved once they match", { skip }, async () => {
   cloudState.replaced = false; cloudState.failOn = null;
   await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, consecutive_failed_lockdowns = 0 WHERE id_business = 1");
