@@ -112,8 +112,9 @@ granted to staff logins.
    lines. The time on a ticket, like the 4 am update, is in the business's own time zone (`zone.ts`: this PC's copy of the
    business, else the cloud), never the computer's setting: a mini-PC set to US time printed 09:05 on an order sent at 20:05.
    Each printer has 10 seconds to take a ticket (a USB device is written without blocking: a printer out of paper
-   once held a write forever), and each works through its own tickets at the same time as the others; one that fails is
-   not tried again until the next round. Why: one after another, the kitchen's tickets waited behind a broken bar
+   once held a write forever; a network printer has them for each 16 KB, and what it says back, such as "paper low", is read
+   and thrown away: unread, a ticket already on paper counted as failed and printed again every round), and each works through
+   its own tickets at the same time as the others; one that fails is not tried again until the next round. Why: one after another, the kitchen's tickets waited behind a broken bar
    printer's, 10 seconds a ticket. A printer is known by its factory number (`net:00:11:62:aa:bb:cc`, `usb:04b8:0202:X5ZK001`), never by its address: the
    number is checked at the address before every ticket, and a printer that moved is looked for on the whole network again, at
    most every 30 seconds. The Printers page (a staff login only) asks this PC which printers it reaches (`GET

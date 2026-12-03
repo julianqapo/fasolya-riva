@@ -60,13 +60,15 @@ async function numberAt(host: string): Promise<string | null> {
   return readNeighbourTable(text).get(host) ?? null;
 }
 
-/** A connection to the address within `ms`. */
+/** A connection to the address within `ms`. What the printer says ("paper low") is read and thrown away from the start: unread,
+ *  Node never sees the connection close, so a ticket already on paper counted as failed and printed again every round, and a
+ *  printer that said "busy" and hung up looked ready. */
 function reach(host: string, port: number, ms: number): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const s = connect({ host, port });
     s.setTimeout(ms, () => { s.destroy(); reject(new Error("the printer did not answer")); });
     s.once("error", reject);
-    s.once("connect", () => { s.setTimeout(0); s.off("error", reject); s.on("error", () => undefined); resolve(s); });
+    s.once("connect", () => { s.setTimeout(0); s.off("error", reject); s.on("error", () => undefined); s.resume(); resolve(s); });
   });
 }
 
@@ -136,20 +138,29 @@ export async function writeDevice(path: string, bytes: Buffer, ms = SEND_MS): Pr
   } finally { await f.close().catch(() => undefined); }
 }
 
-/** Sends the bytes on an open connection; resolves once the printer took them all (closed without an error) in time. */
-function deliver(s: Socket, bytes: Buffer): Promise<void> {
+/** Sends the bytes on an open connection; resolves once the printer took them all and the connection closed. The
+ *  printer has `ms` for each 16 KB and for closing, counted here and not by the socket. Why: the socket's own limit starts again
+ *  with every word the printer says, so one out of paper that keeps saying so would never fail. */
+function deliver(s: Socket, bytes: Buffer, ms: number): Promise<void> {
   return new Promise((resolve, reject) => {
     if (s.destroyed) { reject(new Error("the printer closed the connection")); return; }   // its "close" already passed
-    s.setTimeout(SEND_MS, () => { s.destroy(); reject(new Error("the printer did not answer")); });
+    let late: NodeJS.Timeout | undefined, at = 0;
     s.once("error", reject);
-    s.once("close", (failed) => (failed ? reject(new Error("the printer stopped")) : resolve()));
-    s.end(bytes);
+    s.once("close", (failed) => { clearTimeout(late); if (failed || at < bytes.length) reject(new Error("the printer stopped")); else resolve(); });
+    const next = () => {
+      clearTimeout(late);
+      late = setTimeout(() => { reject(new Error("the printer did not answer")); s.destroy(); }, ms);
+      if (at >= bytes.length) { s.end(); return; }
+      const part = bytes.subarray(at, at + 16_384);
+      s.write(part, (e) => { if (!e) { at += part.length; next(); } });   // an error also arrives as "error" or "close"
+    };
+    next();
   });
 }
 
 /** The PC's printers. The options are for the tests: pretend printers on this computer have no factory number of their own. */
 export function createPrinters(opts: { addresses?: () => { host: string; port: number }[]; numberAt?: (host: string, port: number) => Promise<string | null>;
-  model?: (host: string) => Promise<string | null>; usb?: () => Seen[]; lookAgainMs?: number } = {}) {
+  model?: (host: string) => Promise<string | null>; usb?: () => Seen[]; lookAgainMs?: number; sendMs?: number } = {}) {
   const number = opts.numberAt ?? numberAt, model = opts.model ?? askModel, usb = () => apart((opts.usb ?? usbPrinters)());
   let last: { at: number; list: Promise<Seen[]> } | null = null;
 
@@ -198,7 +209,7 @@ export function createPrinters(opts: { addresses?: () => { host: string; port: n
       }
       const s = await at(pick(await look(Infinity), id)) ?? await at(pick(await look(opts.lookAgainMs ?? LOOK_AGAIN_MS), id));
       if (!s) throw new Error("the printer was not found on the network");
-      return deliver(s, bytes);
+      return deliver(s, bytes, opts.sendMs ?? SEND_MS);
     },
   };
 }

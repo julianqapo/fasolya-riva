@@ -179,6 +179,42 @@ test("a printer that is off is looked for at most once in its time, not once a t
   } finally { await s.close(); }
 });
 
+test("a printer that talks back prints its ticket once; one that only talks and takes nothing fails in its time", async () => {
+  let got = 0, stuck = false;
+  const talker = createServer((sock) => {
+    sock.on("error", () => undefined); sock.on("data", (d) => { got += d.length; });
+    const talk = setInterval(() => { if (sock.writable) sock.write("\x1d\x0c\x00\x00"); }, 5);   // "paper low", as automatic status does
+    sock.write("\x14\x00\x00\x0f");
+    sock.on("close", () => clearInterval(talk));
+    if (stuck) sock.pause();
+  });
+  await new Promise<void>((r) => talker.listen(0, "127.0.0.1", r));
+  const port = (talker.address() as { port: number }).port, KITCHEN = "00:11:62:aa:bb:01";
+  const printers = createPrinters({ usb: () => [], sendMs: 300, model: async () => null, addresses: () => [{ host: "127.0.0.1", port }], numberAt: async () => KITCHEN });
+  const ticket = Buffer.alloc(8 * 1024 * 1024, 0x41);   // more than this computer keeps for a printer that does not read
+  try {
+    await printers.send(`net:${KITCHEN}`, Buffer.from("grill"));
+    for (let i = 0; i < 100 && got < 5; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(got, 5);
+    await printers.send(`net:${KITCHEN}`, ticket);
+    for (let i = 0; i < 100 && got < 5 + ticket.length; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(got, 5 + ticket.length, "a long ticket arrives whole");
+    stuck = true;   // out of paper: it takes nothing more and says so again and again
+    const late = new Promise((_, no) => setTimeout(() => no(new Error("still waiting")), 3_000).unref());
+    await assert.rejects(Promise.race([printers.send(`net:${KITCHEN}`, ticket), late]), /did not answer/, "its talking never keeps the worker waiting");
+  } finally { await new Promise((r) => { talker.close(r); }); }
+});
+
+test("a printer that says it is busy and hangs up never counts as having taken the ticket", async () => {
+  const busy = createServer((sock) => { sock.on("error", () => undefined); sock.resume(); sock.end("\x14\x00\x00\x0f"); });
+  await new Promise<void>((r) => busy.listen(0, "127.0.0.1", r));
+  const port = (busy.address() as { port: number }).port, KITCHEN = "00:11:62:aa:bb:01";
+  const printers = createPrinters({ usb: () => [], sendMs: 300, model: async () => null, addresses: () => [{ host: "127.0.0.1", port }],
+    numberAt: async () => { await new Promise((r) => setTimeout(r, 30)); return KITCHEN; } });   // the system's list takes a moment, as arp does
+  try { await assert.rejects(printers.send(`net:${KITCHEN}`, Buffer.from("grill")), /closed the connection/); }
+  finally { await new Promise((r) => { busy.close(r); }); }
+});
+
 test("two printers behind one number (a Wi-Fi repeater) are told apart by their place, also when one of them is off", async () => {
   const s = await shop(2), [a, b] = s.ports, SAME = "00:11:62:aa:bb:01";
   try {
