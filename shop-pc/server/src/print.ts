@@ -16,7 +16,9 @@ type JobLine = TicketLine & { printers: string[] };
 type Job = Omit<Ticket, "lines"> & { id_reservation: number; lines: JobLine[] };
 export type PrintSource = { jobs(): Promise<Job[]>; mark(ids: number[]): Promise<unknown> };
 
-export function startPrinting(opts: { source: PrintSource; width?: number; zone?: string; sleepMs?: number; log?: (m: string) => void;
+export function startPrinting(opts: { source: PrintSource; width?: number; sleepMs?: number; log?: (m: string) => void;
+  /** the business's time zone for the ticket's time (zone.ts); required, so no caller prints the computer's own hour by mistake */
+  zone: () => Promise<string | null>;
   send?: (printer: string, bytes: Buffer) => Promise<void> }) {
   const say = opts.log ?? ((m: string) => console.log(`print: ${m}`));
   const send = opts.send ?? sendToPrinter;
@@ -40,10 +42,11 @@ export function startPrinting(opts: { source: PrintSource; width?: number; zone?
         if (lines.length) queue.set(printer, [...(queue.get(printer) ?? []), { job, lines }]);
       }
     }
+    const zone = queue.size ? await opts.zone().catch(() => null) ?? undefined : undefined;
     await Promise.all([...queue].map(async ([printer, tickets]) => {
       for (const [i, { job, lines }] of tickets.entries()) {
         try {
-          await send(printer, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines }, { width: opts.width, zone: opts.zone })));
+          await send(printer, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines }, { width: opts.width, zone })));
           for (const l of lines) tookIt.set(l.id, (tookIt.get(l.id) ?? new Set()).add(printer));
         } catch (e) {
           failed += tickets.length - i;

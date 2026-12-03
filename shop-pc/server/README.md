@@ -83,7 +83,9 @@ granted to staff logins.
    Arabic name, notes, customer numbers, gifts; 80 mm, or 58 mm with FASOLYA_PRINT_WIDTH=384), as tall as its dishes need
    (drawn a band at a time, so a table's 80 dishes all print), and sends it as ESC/POS raster blocks of at most 256 rows,
    which every receipt printer takes (printers.ts: a network printer's address, port 9100 unless named, or a Linux USB device), then marks the
-   lines. Each printer has 10 seconds to take a ticket (a USB device is written without blocking: a printer out of paper
+   lines. The time on a ticket, like the 4 am update, is in the business's own time zone (`zone.ts`: this PC's copy of the
+   business, else the cloud), never the computer's setting: a mini-PC set to US time printed 09:05 on an order sent at 20:05.
+   Each printer has 10 seconds to take a ticket (a USB device is written without blocking: a printer out of paper
    once held a write forever), and each works through its own tickets at the same time as the others; one that fails is
    not tried again until the next round. Why: one after another, the kitchen's tickets waited behind a broken bar
    printer's, 10 seconds a ticket. The Printers page asks this PC which printers it reaches (/printers/v1/found, a staff login only): its own

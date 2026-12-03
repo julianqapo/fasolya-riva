@@ -28,6 +28,7 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
   const cloud = { rpc: async (name: string, body?: { p_step?: string }) => { rpcs.push(body?.p_step ?? name); return name === "list_print_jobs_cloud" ? [] : {}; },
     watch: (table: string) => { watched.push(table); return () => undefined; } } as unknown as Cloud;
   const life = startLifecycle({ db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
+    zone: async () => "Asia/Baghdad",
     download: more.download as never });
   return { life, calls, watched, rpcs };
 }

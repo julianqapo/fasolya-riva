@@ -87,5 +87,9 @@ SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_l
             WHERE has_function_privilege(r, 'public.fn_mark_closed_bills_printed(bigint)', 'EXECUTE')), 0::bigint,
   'P09 fn_mark_closed_bills_printed: no login may call it');
 
+-- P10 the time on the ticket: the PC reads its own business's time zone, the only one it is shown
+SELECT is(atk.val(:'pc', 'SELECT jsonb_agg(jsonb_build_array(id, timezone)) FROM public.business'),
+  (SELECT jsonb_build_array(jsonb_build_array(id, timezone)) FROM public.business WHERE id = 901), 'P10 its own business''s time zone, no other business''s');
+
 SELECT * FROM finish();
 ROLLBACK;

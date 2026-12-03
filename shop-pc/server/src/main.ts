@@ -9,6 +9,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { readConfig } from "./config.ts";
 import { openClient, openDatabase } from "./db.ts";
+import { createBusinessZone } from "./zone.ts";
 import { loadLocalKey } from "./key.ts";
 import { migrate } from "./migrate.ts";
 import { readCatalog } from "./schema.ts";
@@ -101,6 +102,7 @@ const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 // the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts)
 const cloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: config.cloudTokenFile }) : null;
 const syncCloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: join(config.dataDir, "sync-token") }) : null;
+const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets and the 4 am update
 const orders = cloud ? createOrders({ db, cloud, keptFile: join(config.dataDir, "kept-orders.json") }) : undefined;
 // a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
@@ -114,7 +116,7 @@ const photos = { store: photoStore, links: createPhotoLinks() };
 const pairing = config.slug ? null : createPairing({ dataDir: config.dataDir, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey });
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
-    printWidth: config.printWidth, photos: photoStore, onCloudChange: (c) => live.deliver(c),
+    printWidth: config.printWidth, zone, photos: photoStore, onCloudChange: (c) => live.deliver(c),
     onReady: () => { if (!stopOrders && orders) stopOrders = keepHybridWork(); } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 } else if (cloud && orders) {
@@ -200,7 +202,7 @@ if (config.installDir && config.version && config.releasesUrl && platform) {
     postgresFixes: postgresFixes(),
     // a second's wait: Update now's answer reaches the owner's screen before stop() closes every connection (without it they
     // saw "No internet connection" while the update was in fact starting)
-    zone: () => businessZone(config.adminDbUrl), restart: () => { setTimeout(() => void stop(SWAP), 1000); } });
+    zone, restart: () => { setTimeout(() => void stop(SWAP), 1000); } });
   handlerDeps.updates = updates;
 }
 
@@ -215,15 +217,6 @@ function postgresFixes() {
     request: () => writeFileSync(join(config.dataDir, "postgres-fixes-request"), ""),
     last: () => { try { return JSON.parse(readFileSync(join(config.dataDir, "postgres-fixes-result.json"), "utf8")) as { at: number; ok: boolean }; } catch { return null; } },
   };
-}
-
-/** The business's time zone, for the 4 am install (null before the business was copied here). */
-async function businessZone(adminUrl: string): Promise<string | null> {
-  if (!adminUrl) return null;
-  const c = openClient(adminUrl);
-  await c.connect();
-  try { return (await c.query("SELECT timezone FROM public.business ORDER BY id LIMIT 1")).rows[0]?.timezone ?? null; }
-  finally { await c.end(); }
 }
 
 /** The launcher's "start the next version" code (shop-pc/installer/run.mjs). */

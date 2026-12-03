@@ -1,10 +1,11 @@
 // shop-pc/server/src/print.test.ts — the print worker (print.ts, PRINT TICKET RULE) with pretend printers: one ticket per
 // bill and per printer; lines marked only after every printer of their section took the ticket; a failed printer prints
 // again later and never twice on the printer that already took it; a cancelled line is only marked; a line with no printer
-// is never marked.
+// is never marked; the ticket's time is the business's, whatever this computer is set to.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startPrinting } from "./print.ts";
+import { drawTicket, escpos } from "./ticket.ts";
 import { writeDevice } from "./printers.ts";
 import { execFileSync } from "node:child_process";
 import { closeSync, constants, mkdtempSync, openSync, rmSync } from "node:fs";
@@ -20,7 +21,7 @@ test("one ticket a printer; marked once every printer took it; a failed printer 
     lines: [line(1, ["kitchen"]), line(2, ["kitchen", "bar"]), line(3, ["bar"]), line(4, [], {}), line(5, ["kitchen"], { cancelled: true })] }];
   const marked: number[][] = [], sent: string[] = [];
   let barWorks = false;
-  const p = startPrinting({ sleepMs: 20, log: () => undefined,
+  const p = startPrinting({ zone: async () => null, sleepMs: 20, log: () => undefined,
     source: { jobs: async () => waiting, mark: async (ids) => { marked.push(ids); waiting = waiting.map((j) => ({ ...j, lines: j.lines.filter((l) => !ids.includes(l.id)) })); } },
     send: async (printer) => { if (printer === "bar" && !barWorks) throw new Error("paper out"); sent.push(printer); } });
   await new Promise((r) => setTimeout(r, 60));
@@ -34,12 +35,30 @@ test("one ticket a printer; marked once every printer took it; a failed printer 
   assert.ok(!marked.flat().includes(4), "a line with no printer is never marked");
 });
 
+test("the ticket's time is the business's own, on a computer set to another country; not known yet, the ticket still prints", async () => {
+  const before = process.env.TZ;
+  process.env.TZ = "America/Los_Angeles";   // a mini-PC that came set to US time
+  try {
+    const job = { id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, ["kitchen"], { created_at: "2026-12-02T17:05:00Z" })] };
+    const ticket = (zone?: string) => escpos(drawTicket(job, { zone }));
+    assert.ok(!ticket("Asia/Baghdad").equals(ticket()), "20:05 in Baghdad is 09:05 on this computer: two different tickets");
+    for (const [zone, want, why] of [[async () => "Asia/Baghdad", ticket("Asia/Baghdad"), "the business's time"],
+      [async () => null, ticket(), "not known yet: the computer's own"], [async () => { throw new Error("no answer"); }, ticket(), "a failure never holds a ticket"]] as const) {
+      const sent: Buffer[] = [];
+      const p = startPrinting({ zone, sleepMs: 10_000, log: () => undefined, source: { jobs: async () => [job], mark: async () => undefined }, send: async (_p, b) => { sent.push(b); } });
+      for (let i = 0; i < 100 && !sent.length; i++) await new Promise((r) => setTimeout(r, 10));
+      await p.stop();
+      assert.ok(sent[0]?.equals(want), why);
+    }
+  } finally { if (before === undefined) delete process.env.TZ; else process.env.TZ = before; }
+});
+
 test("a printer that fails slowly never holds back the others; it is not tried again in the same round", async () => {
   const waiting = [1, 2, 3].map((n) => ({ id_reservation: 400 + n, place: n, order_type: "on_site", lines: [line(n * 10, ["kitchen"]), line(n * 10 + 1, ["bar"])] }));
   const kitchenAt: number[] = [];
   let barTries = 0;
   const start = Date.now();
-  const p = startPrinting({ sleepMs: 10_000, log: () => undefined, source: { jobs: async () => waiting, mark: async () => undefined },
+  const p = startPrinting({ zone: async () => null, sleepMs: 10_000, log: () => undefined, source: { jobs: async () => waiting, mark: async () => undefined },
     send: async (printer) => {
       if (printer === "bar") { barTries++; await new Promise((r) => setTimeout(r, 300)); throw new Error("paper out"); }
       kitchenAt.push(Date.now() - start);

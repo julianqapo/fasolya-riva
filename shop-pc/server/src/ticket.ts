@@ -59,7 +59,7 @@ const PRINT_ROWS = 256;
  *  its lines: every dish of a big order is on it, however many. */
 export function drawTicket(t: Ticket, opts: { width?: number; zone?: string } = {}): { width: number; height: number; dots: Uint8Array } {
   fonts();
-  const width = opts.width ?? 576, pad = 12, inner = width - pad * 2, zone = opts.zone;   // none: this PC's own time zone
+  const width = opts.width ?? 576, pad = 12, inner = width - pad * 2, zone = opts.zone;   // none (not known yet): this PC's own time zone
   const lines = t.lines.filter((l) => !l.cancelled);
   // 1. lay it out (measuring needs only a context, not a tall canvas): where each line goes, and the real height
   const measure = createCanvas(width, 1).getContext("2d");

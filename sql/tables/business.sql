@@ -18,7 +18,8 @@
 -- USED BY:       sign-up (register_business, cloud); staff login (slug); the customer link
 --                go.fasolya.com/<slug> (get_business); the local server address
 --                <slug>.local.fasolya.com; every function (fn_block_on_lockdown reads closed_at;
---                fn_business_today reads timezone); the SYNC BARRIER and SWITCH FROM CLOUD TO
+--                fn_business_today reads timezone);
+--                the shop PC's tickets and 4 am update (timezone, shop-pc/server/src/zone.ts); the SYNC BARRIER and SWITCH FROM CLOUD TO
 --                HYBRID (sync_type).
 -- RELATIONSHIPS:
 --   business_type.id → business.id_business_type   (many-to-one)

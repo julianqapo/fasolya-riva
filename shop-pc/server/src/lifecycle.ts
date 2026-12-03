@@ -30,6 +30,8 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
 
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
   onReady: () => void; log?: (m: string) => void; printWidth?: number;
+  /** the business's time zone, for the tickets (zone.ts) */
+  zone: () => Promise<string | null>;
   /** the PC's photo folder: a hybrid business's photos are kept here and sent to the cloud (photos.ts) */
   photos?: PhotoStore;
   /** cloud mode: a change the cloud reported, for the tablets' live updates (live.ts deliver) */
@@ -55,7 +57,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     logs = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     // the kitchen and bar tickets, from this PC's own database (print.ts, PRINT TICKET RULE)
     const asPc = <T>(sql: string, params: unknown[]) => opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
-    printing = startPrinting({ width: opts.printWidth, source: {
+    printing = startPrinting({ width: opts.printWidth, zone: opts.zone, source: {
       jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [id.id_business]),
       mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [id.id_business, ids]) } });
     // the photos: sent to the cloud after their rows, fetched from it when this PC lacks them (photos.ts, IMAGE SYNC RULE)
@@ -122,7 +124,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   function startCloudWork() {
     const id = p.identity();
     if (!id || cloudWork) return;
-    const work = startPrinting({ width: opts.printWidth, source: {
+    const work = startPrinting({ width: opts.printWidth, zone: opts.zone, source: {
       jobs: () => opts.cloud.rpc("list_print_jobs_cloud", {}),
       mark: (ids) => opts.cloud.rpc("mark_lines_printed_cloud", { p_ids: ids }) } });
     // the tables the staff app follows live (bills.ts, online-orders.ts); a reconnect makes every screen read again

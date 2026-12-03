@@ -5271,6 +5271,9 @@ The print worker (the local server, CLAUDE.md section 2, Printing) prints ONE ti
   a printer that took it is not sent it again; a line cancelled before it printed is only marked. Staff screens say
   "Printer problem" for a line still not printed a minute after it was sent whose section has a printer
   (list_print_problems).
+  THE TIME ON A TICKET (owner, 2026-12-02) is in the business's own time zone (Business.timezone), never the shop PC's setting
+  (shop-pc/server/src/zone.ts). Why: a mini-PC that came set to US time printed 09:05 on a grill sent at 20:05, so the cook
+  could not tell which order had waited longest.
   A SECTION WITH NO PRINTER (0201, owner 2026-12-02): fn_print_jobs lists only lines whose section prints on a printer.
   Why: such a line is never printed, so it stayed "not printed" for good; the list is the 20 oldest bills with an unprinted
   line, so once 20 bills held one, nothing new ever printed. Example: Riva's cold drinks have no printer; after 20 tables

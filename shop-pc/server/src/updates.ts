@@ -61,7 +61,7 @@ export function startUpdates(opts: {
   postgresFixes?: { request?(): void; last(): { at: number; ok: boolean } | null };
   /** the release key's public half, from the install (never from a version folder) */
   publicKey: string;
-  /** the business's time zone (null before pairing: the computer's own) */
+  /** the business's time zone (zone.ts; null before pairing: the computer's own) */
   zone: () => Promise<string | null>;
   /** stops the program after what is printing now, so the launcher starts the next version */
   restart: () => void;
