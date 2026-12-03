@@ -2944,7 +2944,7 @@ ERROR LAYERS RULE (closed decision):
   it, SYNC BARRIER), SYNC_BARRIER_TIMEOUT (system_error_log: the move to the cloud made no progress for 5 minutes and was
   unlocked, SYNC BARRIER step 5), SYNC_RESENT
   (system_error_log: rows sent again after a cloud restore, SYNC POSITION RULE), SYNC_ROW_FAILED
-  (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE), PUSH_REFUSED (system_error_log: the push service refused a notification for good, PUSH RULE point 5),
+  (apply_sync_batch: the failing queue row's id, FAILING ROW), CACHE_CORRECTED and CLOSED_BILL_UNBALANCED (system_error_log codes of the nightly recount), MIGRATION_FAILED (system_error_log: an update's migration failed on a local server, which kept its old version, SCHEMA DEPLOYMENT RULE), CERTIFICATE_NOT_RENEWED (system_error_log: a shop PC cannot renew its certificate, or has none, SYSTEM ERROR LOG SYNC RULE), PUSH_REFUSED (system_error_log: the push service refused a notification for good, PUSH RULE point 5),
   SLUG_TAKEN (register_business: the link name is used), NICKNAME_REQUIRED (a gift wish
   and a chat request need a nickname), WISH_EXISTS (one open wish at a time), WISH_MONTH_USED (a gift already received here
   this month), WISH_TAKEN (someone else gifted it first, or it is no longer open), WISH_ALREADY_GIFTED
@@ -3543,7 +3543,8 @@ ERROR LAYERS RULE (closed decision):
 - Rows with origin = 'cloud' are never pushed anywhere (the cloud never writes back).
 - Gaps are checked per (id_business, origin) using counter.
 - Built (0166): the shop PC's log worker (shop-pc/server/src/logs.ts) with next_system_errors and mark_system_errors_synced,
-  its own loop beside the sync worker. Rows of no business (id_business 0) stay on the PC: the cloud takes only the business's own.
+  its own loop beside the sync worker, and on a cloud business's shop PC too (owner, 2026-12-02: its certificate not renewed,
+  CERTIFICATE_NOT_RENEWED, must reach the developer there as well). Rows of no business (id_business 0) stay on the PC: the cloud takes only the business's own.
 
 -----------------------------------------------------------------------------
         Logging Helper Function & Trigger Pattern

@@ -23,6 +23,7 @@ import { createPairing } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { findPrinters, type FoundPrinter } from "./printers.ts";
 import { startHttps, type Https } from "./https.ts";
+import { logCertificateNotRenewed } from "./errorlog.ts";
 import { createNetwork } from "./network.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
 import { createPhotoLinks, createPhotoStore } from "./photos.ts";
@@ -181,7 +182,9 @@ if (pairing && cloud && config.httpsPort > 0) {
     const id = pairing.identity();
     if (https || !id) return;
     https = startHttps({ dataDir: config.dataDir, slug: id.slug, port: config.httpsPort, handler, upgrade: (req, socket, head) => live.upgrade(req, socket, head),
-      dns: (body) => cloud.fn("shop-pc-dns", body), staging: config.acmeStaging, address: () => network.address() });
+      dns: (body) => cloud.fn("shop-pc-dns", body), staging: config.acmeStaging, address: () => network.address(),
+      // a PC switched off gets no new certificate, and need not: nobody is told
+      warn: async (days, reason) => { if (!pairing.state().replaced) await logCertificateNotRenewed(db, id.id_business, days, reason); } });
   };
   startWhenNamed();
   setInterval(startWhenNamed, 60_000).unref();

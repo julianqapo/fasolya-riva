@@ -16,8 +16,14 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
     renew: async () => false, markReady: () => { calls.push("ready"); stage = "ready"; }, markReplaced: () => undefined,
     startAgain: async (u: string) => { calls.push(u); },
   } as unknown as Pairing;
-  const db = { asLogin: async (_r: string, _c: object, run: (q: (s: string, p: unknown[]) => Promise<{ rows: { n: number }[] }>) => unknown) =>
-    run(async () => ({ rows: [{ n: unsent }] })) } as unknown as Database;
+  // one error row of this PC waits to be sent (next_system_errors) until it is marked sent
+  let waiting = [{ id: 1, error_code: "CERTIFICATE_NOT_RENEWED" }];
+  const db = { asLogin: async (_r: string, _c: object, run: (q: (s: string, p: unknown[]) => Promise<{ rows: object[] }>) => unknown) =>
+    run(async (s) => {
+      if (s.includes("next_system_errors")) return { rows: [{ r: waiting }] };
+      if (s.includes("mark_system_errors_synced")) { waiting = []; return { rows: [{ r: 1 }] }; }
+      return { rows: [{ n: unsent }] };
+    }) } as unknown as Database;
   const watched: string[] = [], rpcs: string[] = [];
   const cloud = { rpc: async (name: string, body?: { p_step?: string }) => { rpcs.push(body?.p_step ?? name); return name === "list_print_jobs_cloud" ? [] : {}; },
     watch: (table: string) => { watched.push(table); return () => undefined; } } as unknown as Cloud;
@@ -56,6 +62,7 @@ test("cloud mode with a shop PC: approved for a cloud business, it prints from t
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(life.mode(), "cloud", "every request is passed on");
   assert.ok(rpcs.includes("list_print_jobs_cloud"), "it prints from the cloud");
+  assert.ok(rpcs.includes("push_system_errors"), "its own error rows reach the developer (its certificate not renewed)");
   assert.deepEqual(watched.sort(), ["reservation", "reservation_order", "reservation_order_pending"], "one subscription per table, for the whole PC");
   await life.stop();
   const hybrid = setup("approved", 0, "hybrid");

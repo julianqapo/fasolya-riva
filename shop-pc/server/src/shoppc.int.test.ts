@@ -13,6 +13,7 @@ import { migrate } from "./migrate.ts";
 import { openDatabase, type Database } from "./db.ts";
 import { downloadBusiness, downloadLog, type Progress } from "./download.ts";
 import { startSync } from "./sync.ts";
+import { logCertificateNotRenewed } from "./errorlog.ts";
 import { startLogPush } from "./logs.ts";
 import { startPrinting } from "./print.ts";
 import { createServer as createTcp } from "node:net";
@@ -226,12 +227,20 @@ test("the log worker sends this PC's error rows to the cloud, oldest first, and 
   await shop.query("SELECT public.log_system_error(1, 'sync', 'SYNC_STUCK_ROWS', 'a change stuck for 31 minutes', '{}', 'warning', 'sync_queue', 7)");
   await shop.query("SELECT public.log_system_error(1, 'api', 'UNKNOWN', 'a staff call failed', '{}', 'critical')");
   const unsent = async () => Number((await shop.query("SELECT count(*) AS n FROM public.system_error_log WHERE id_business = 1 AND origin = 'local' AND NOT is_synced")).rows[0].n);
-  assert.ok((await unsent()) >= 2);
+  // the certificate's warning, as the program writes it (errorlog.ts): its own role, its own business
+  await logCertificateNotRenewed(db, 1, 15, "the DNS record was refused");
+  await logCertificateNotRenewed(db, 1, null, "the DNS record was refused");
+  const written = (await shop.query(`SELECT severity, error_message AS m, error_details AS d FROM public.system_error_log
+     WHERE id_business = 1 AND error_code = 'CERTIFICATE_NOT_RENEWED' ORDER BY counter`)).rows;
+  assert.deepEqual(written.map((r) => [r.severity, r.d]), [["warning", { days_left: 15, reason: "the DNS record was refused" }],
+    ["critical", { days_left: null, reason: "the DNS record was refused" }]]);
+  assert.match(written[0].m, /15 days left/);
+  assert.ok((await unsent()) >= 4);
   const logs = startLogPush({ db, cloud: fakeCloud, idBusiness: 1, log: () => undefined, sleepMs: 100 });
   for (let i = 0; i < 100 && (await unsent()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
   await logs.stop();
   assert.equal(await unsent(), 0, "every row marked sent");
-  assert.deepEqual(pushedErrors.slice(-2).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN"], "in the order they were written");
+  assert.deepEqual(pushedErrors.slice(-4).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN", "CERTIFICATE_NOT_RENEWED", "CERTIFICATE_NOT_RENEWED"], "in the order they were written");
 });
 
 test("the daily comparison: once the queue is empty, each synced table against the cloud; a table that differs is logged once", { skip }, async () => {

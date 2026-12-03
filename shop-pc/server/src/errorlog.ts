@@ -30,6 +30,16 @@ export function errorEntry(fn: string, inputs: unknown, claims: Claims, err: DbF
     Number.isSafeInteger(detail.id) ? detail.id : null, claims.id_staff];
 }
 
+/** The shop PC's own problem in the developer's error log: its certificate is not renewed (https.ts; a new one is tried every
+ *  hour). 'critical' in the last week, or with none at all. Sent to the cloud by the log worker (logs.ts). */
+export async function logCertificateNotRenewed(db: Database, idBusiness: number, days: number | null, reason: string): Promise<void> {
+  const left = days === null ? "this shop PC has no certificate: no tablet can open its secure address"
+    : `the shop PC's certificate is not renewed, ${Math.max(days, 0)} days left`;
+  await db.asLogin("fasolya_local_server", {}, (query) => query(
+    "SELECT public.log_system_error($1, 'cron_job', 'CERTIFICATE_NOT_RENEWED', $2, $3::jsonb, $4::public.error_severity)",
+    [idBusiness, left, JSON.stringify({ days_left: days, reason: reason.slice(0, 500) }), days === null || days < 7 ? "critical" : "warning"]));
+}
+
 /** Writes the row; a failure to log is reported on the console and never changes the answer the tablet gets. */
 export async function logFailedCall(db: Database, fn: string, inputs: unknown, claims: Claims, err: DbFailure): Promise<void> {
   try {

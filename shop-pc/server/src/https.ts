@@ -3,14 +3,16 @@
 //   2. it gets a real certificate for that name from Let's Encrypt, proving it owns the name with a DNS record (DNS-01) that
 //      the cloud writes for it (cloud/functions/shop-pc-dns, with this PC's device token: only its own name); the private
 //      key is made here and never leaves this PC;
-//   3. it renews the certificate by itself 30 days before it ends (certificates last 90), asking once a day; internet is
-//      needed only then;
+//   3. it renews the certificate by itself 30 days before it ends (certificates last 90), trying every hour; internet is
+//      needed only then. The certificate it holds is served first, whatever happens to the renewal, and a renewal still
+//      failing with fewer than 20 days left is told to the developer once a day (warn);
 //   4. on start, and whenever its address on the shop's network changes (looked at every 5 minutes), it asks the cloud to
 //      point its name to that address.
 // It serves the same app and answers on HTTPS (FASOLYA_HTTPS_PORT, 443 by default), which browsers require to install the
 // app, show notifications and work offline. The plain http port stays for the setup page on this PC (localhost).
 // Why a real certificate: a self-made one shows "Not secure" on every tablet until someone installs it by hand.
 import { createServer as createHttpsServer, type Server } from "node:https";
+import { createSecureContext } from "node:tls";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { X509Certificate } from "node:crypto";
@@ -18,12 +20,18 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const DAY = 86_400_000;
+const RENEW_DAYS = 30, WARN_DAYS = 20;
 /** The certificate and its key, as PEM text. */
 export type Pem = { key: string; cert: string };
 
 /** Days left before the certificate ends; 0 when it cannot be read. */
 export function daysLeft(certPem: string, now = Date.now()): number {
   try { return Math.floor((new Date(new X509Certificate(certPem).validTo).getTime() - now) / DAY); } catch { return 0; }
+}
+
+/** True when the certificate and the key can be served together (a crash between saving the two leaves a pair that cannot). */
+function loads(pem: Pem): boolean {
+  try { createSecureContext(pem); return true; } catch { return false; }
 }
 
 /** Let's Encrypt, DNS-01, through the cloud's DNS function. The account and the certificate's keys are made here. */
@@ -45,7 +53,9 @@ export async function obtainCertificate(name: string, opts: { dns: (body: Record
 export function startHttps(opts: { dataDir: string; slug: string; port: number; handler: (req: IncomingMessage, res: ServerResponse) => void;
   upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => void; dns: (body: Record<string, unknown>) => Promise<unknown>;
   obtain?: (name: string) => Promise<Pem>; staging?: boolean; log?: (m: string) => void; now?: () => number; address: () => string | null;
-  portRetryMs?: number }) {
+  portRetryMs?: number; retryMs?: number;
+  /** Told at most once a day while a renewal fails with fewer than 20 days left (days: null = no certificate at all). */
+  warn?: (days: number | null, reason: string) => Promise<unknown> }) {
   const say = opts.log ?? ((m: string) => console.log(`https: ${m}`));
   const name = `${opts.slug}.local.fasolya.com`;
   const dir = join(opts.dataDir, "tls");
@@ -68,15 +78,34 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
   }
   const obtain = opts.obtain ?? (async (n: string) => obtainCertificate(n, { dns: opts.dns, accountKey: await accountKey(), staging: opts.staging }));
 
-  /** The certificate: kept, or a new one when it has fewer than 30 days left (or none yet); then served. */
+  /** The certificate this PC holds is served first; then a new one is got when it has fewer than 30 days left (or there is
+   *  none yet). Why first: renewing came first before, so a PC restarted while renewals failed served nothing at all.
+   *  Example: 25 days left and a fault on our side; the 4 am update restarts the PC, and in the morning no tablet opens. */
   async function ensure() {
-    let pem: Pem | null = read("cert.pem") && read("key.pem") ? { cert: read("cert.pem")!, key: read("key.pem")! } : null;
-    if (!pem || daysLeft(pem.cert, opts.now?.()) < 30) {
-      say(pem ? `renewing the certificate for ${name}` : `getting a certificate for ${name}`);
-      pem = await obtain(name);
-      write("key.pem", pem.key);
-      write("cert.pem", pem.cert);
+    const cert = read("cert.pem"), key = read("key.pem");
+    const held: Pem | null = cert && key && loads({ cert, key }) ? { cert, key } : null;
+    if (held && !server) await serve(held);
+    const days = held ? daysLeft(held.cert, opts.now?.()) : null;
+    if (stopped || (days !== null && days >= RENEW_DAYS)) return;
+    say(held ? `renewing the certificate for ${name}` : `getting a certificate for ${name}`);
+    let pem: Pem;
+    try { pem = await obtain(name); } catch (e) {
+      if (days === null || days < WARN_DAYS) await warnDaily(days, (e as Error).message);
+      throw e;
     }
+    write("key.pem", pem.key);
+    write("cert.pem", pem.cert);
+    await serve(pem);
+  }
+
+  /** Once a day, also across restarts; a warning that could not be saved is tried again at the next hour. */
+  async function warnDaily(days: number | null, reason: string) {
+    const now = opts.now?.() ?? Date.now();
+    if (!opts.warn || now - Number(read("warned") ?? 0) < DAY) return;
+    try { await opts.warn(days, reason); write("warned", String(now)); } catch (e) { say(`could not warn: ${(e as Error).message}`); }
+  }
+
+  async function serve(pem: Pem) {
     if (stopped) return;
     if (server) server.setSecureContext({ key: pem.key, cert: pem.cert });
     else {
@@ -120,7 +149,7 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
   };
   const tryPoint = () => void point().catch((e) => say(`address waits: ${(e as Error).message}`));
   tryPoint(); tryEnsure();
-  timers.push(setInterval(tryPoint, 5 * 60_000), setInterval(tryEnsure, 60 * 60_000));
+  timers.push(setInterval(tryPoint, 5 * 60_000), setInterval(tryEnsure, opts.retryMs ?? 60 * 60_000));
   for (const t of timers) t.unref();
   return {
     name,

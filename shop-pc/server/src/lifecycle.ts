@@ -129,7 +129,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     const stops = ["reservation", "reservation_order", "reservation_order_pending"].map((table) => opts.cloud.watch(table,
       (op) => { opts.onCloudChange?.({ id_business: id.id_business, table, op }); if (table === "reservation_order") work.wake(); },
       () => opts.onCloudChange?.({ id_business: id.id_business, table: null, op: "UPDATE" })));
-    cloudWork = { async stop() { for (const s of stops) s(); await work.stop(); } };
+    // this PC's own error rows reach the developer here too (its certificate not renewed: errorlog.ts)
+    const errors = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
+    cloudWork = { async stop() { for (const s of stops) s(); await errors.stop(); await work.stop(); } };
     say("cloud mode: printing from the cloud, passing the tablets' requests on");
   }
 

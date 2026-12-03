@@ -63,6 +63,10 @@
 --                                 dead local disk; the owner must re-add it. The owner
 --                                 learns it from the product screen, not from this log,
 --                                 see DEVELOPER ONLY)
+--     'cron_job' also covers the shop PC's own timed work:
+--       CERTIFICATE_NOT_RENEWED  (its certificate has fewer than 20 days left, or it has none, and
+--                                 renewing fails; once a day, 'critical' in the last 7 days;
+--                                 shop-pc/server/src/errorlog.ts)
 --   -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 --     The DETAIL code (e.g. OVERPAY) of a guard error, else the SQLSTATE.
 --   -error_message (text, human-readable description)

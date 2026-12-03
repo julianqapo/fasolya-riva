@@ -1,6 +1,7 @@
 // shop-pc/server/src/https.test.ts — the shop PC's secure address (https.ts) with a pretend Let's Encrypt (certificates made
 // here with openssl): the first start gets a certificate, keeps it owner-only and serves the app over HTTPS; a certificate
-// with fewer than 30 days left is renewed; one with more is kept; the name is pointed to the PC's address once per change,
+// with fewer than 30 days left is renewed; one with more is kept; one it holds is served while renewals fail, and the
+// developer is told once a day; the name is pointed to the PC's address once per change,
 // and only to a private address.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -47,7 +48,7 @@ test("renewed with fewer than 30 days left; kept with more", async () => {
   const port = 19443 + Math.floor(Math.random() * 1000);
   const h = startHttps({ dataDir: dir, slug: "riva", port, log: () => undefined, handler: (_q, r) => r.end("ok"), upgrade: () => undefined,
     address: () => null, dns: async () => ({}), obtain: async () => { obtained++; return selfSigned(90); } });
-  await until(() => h.ready());
+  await until(() => h.ready() && daysLeft(readFileSync(join(dir, "tls", "cert.pem"), "utf8")) > 80);   // the old one is served meanwhile
   assert.equal(obtained, 1, "10 days left: renewed");
   assert.ok(daysLeft(readFileSync(join(dir, "tls", "cert.pem"), "utf8")) > 80, "the new one is kept");
   assert.equal(await get(port), "ok", "served over HTTPS");
@@ -78,3 +79,67 @@ test("a port another program holds at start: not ready, tried again, served once
   await h.stop();
 });
 
+
+/** A PC folder that already holds this certificate, and the secure address started on it while every renewal fails. */
+function failing(held: Pem | null, more: Partial<Parameters<typeof startHttps>[0]> = {}, dir = mkdtempSync(join(tmpdir(), "fasolya-https-"))) {
+  if (held) {
+    execFileSync("mkdir", ["-p", join(dir, "tls")]);
+    writeFileSync(join(dir, "tls", "key.pem"), held.key); writeFileSync(join(dir, "tls", "cert.pem"), held.cert);
+  }
+  const port = 21443 + Math.floor(Math.random() * 1000), warned: (number | null)[] = [];
+  let tries = 0;
+  const h = startHttps({ dataDir: dir, slug: "riva", port, log: () => undefined, handler: (_q, r) => r.end("ok"), upgrade: () => undefined,
+    address: () => null, dns: async () => ({}), obtain: async () => { tries++; throw new Error("the DNS record was refused"); },
+    warn: async (d) => { warned.push(d); }, retryMs: 50, ...more });
+  return { h, port, dir, warned, tries: () => tries };
+}
+
+test("restarted while renewals fail: the certificate it holds is served at once, and renewing goes on", async () => {
+  const x = failing(selfSigned(25));
+  await until(() => x.h.ready() && x.tries() >= 3);
+  assert.equal(x.h.ready(), true, "before: nothing was served until a new certificate came");
+  assert.equal(await get(x.port), "ok", "tablets open the app");
+  assert.deepEqual(x.warned, [], "25 days left: there is still time, nobody is told");
+  await x.h.stop();
+});
+
+test("a failed renewal, then one that works: the new certificate is served without a restart", async () => {
+  let ok = false;
+  const x = failing(selfSigned(10), { obtain: async () => { if (!ok) throw new Error("no"); return selfSigned(90); } });
+  await until(() => x.h.ready() && x.warned.length > 0);
+  ok = true;
+  const days = () => daysLeft(readFileSync(join(x.dir, "tls", "cert.pem"), "utf8"));
+  await until(() => days() > 80);
+  assert.ok(days() > 80);
+  assert.equal(await get(x.port), "ok");
+  await x.h.stop();
+});
+
+test("fewer than 20 days left: told once a day, also across a restart; one that could not be saved is told again", async () => {
+  let now = Date.now(), refuse = true;
+  const said: number[] = [];
+  const warn = async (d: number | null) => { if (refuse) { refuse = false; throw new Error("the database is restarting"); } said.push(d!); };
+  const x = failing(selfSigned(15), { warn, now: () => now });
+  await until(() => x.tries() >= 5);
+  assert.equal(said.length, 1, "the refused one was tried again, then once only");
+  assert.ok(said[0] >= 13 && said[0] <= 15);
+  await x.h.stop();
+  const again = failing(null, { warn, now: () => now }, x.dir);
+  await until(() => again.tries() >= 3);
+  assert.equal(said.length, 1, "a restart the same day says nothing new");
+  now += 25 * 3_600_000;
+  await until(() => said.length === 2);
+  assert.equal(said.length, 2, "the next day, again");
+  await again.h.stop();
+});
+
+test("no certificate at all, or one half saved (a crash between the key and the certificate): not served, told, tried again", async () => {
+  const none = failing(null);
+  await until(() => none.warned.length > 0);
+  assert.deepEqual([none.warned, none.h.ready()], [[null], false]);
+  await none.h.stop();
+  const half = failing({ key: selfSigned(90).key, cert: selfSigned(90).cert });
+  await until(() => half.warned.length > 0);
+  assert.deepEqual([half.warned, half.h.ready()], [[null], false], "a key of another certificate is never served");
+  await half.h.stop();
+});

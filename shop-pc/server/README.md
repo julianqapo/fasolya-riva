@@ -55,7 +55,8 @@ granted to staff logins.
    (check_stale_sync_queue): waiting 30 minutes writes the developer's SYNC_STUCK_ROWS warning, 1 hour a critical one, once
    each. A separate log worker (`logs.ts`) sends this PC's error rows to the cloud, oldest first, 200 at a time
    (next_system_errors, push_system_errors, mark_system_errors_synced: SYSTEM ERROR LOG SYNC RULE), so the developer sees
-   them without logging into the PC; its own loop, so a stuck sync never holds back the rows that say why.
+   them without logging into the PC; its own loop, so a stuck sync never holds back the rows that say why. It runs on
+   a cloud business's shop PC too (owner, 2026-12-02), which has no sync but the same certificate.
    Once a day, after the business's midnight and only when nothing waits to be sent, the sync worker compares each synced
    table with the cloud's copy (start_sync_comparison, get_sync_checksum one table a call, finish_sync_comparison: SYNC
    HEALTH RULE); a table that differs writes the developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws
@@ -115,7 +116,9 @@ granted to staff logins.
 **The secure address** (https.ts; CLAUDE.md section 2, Local address and HTTPS): once paired, the PC gets a real
    certificate for `<slug>.local.fasolya.com` from Let's Encrypt (DNS proof: the cloud's `shop-pc-dns` function writes the
    one-time record for it, only for its own name), keeps the key in `<data>/tls/` (owner-only), renews it 30 days before it
-   ends, points its name to the address of the network card the tablets are on (Which network, below; on start, when it
+   ends (tried every hour; the one it holds is served first and meanwhile; still failing with fewer than 20 days left, or with
+   no certificate at all, it writes CERTIFICATE_NOT_RENEWED to the developer's error log once a day, critical in the last week:
+   `errorlog.ts`), points its name to the address of the network card the tablets are on (Which network, below; on start, when it
    changes, looked at every 5 minutes, and at once when a card is chosen), and serves the app and live updates over HTTPS on FASOLYA_HTTPS_PORT (443; 0 turns it off, as while
    developing; FASOLYA_ACME=staging tries Let's Encrypt's test service). A port another program holds (an old IIS, a VPN
    tool) is tried again every minute until it is free, with the reason in the PC's log; before, one failed start left the

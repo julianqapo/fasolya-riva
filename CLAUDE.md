@@ -828,7 +828,10 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
    Why: the same idea as the SYNC CREDENTIAL RULE: the local PC never holds a key that could
    change other businesses' records.
 3. **Renewal:** automatic, about every 60 days (certificates last 90). Internet is needed only
-   at renewal, so an outage shorter than about a month changes nothing.
+   at renewal, so an outage shorter than about a month changes nothing. The PC always serves the certificate it holds
+   first and renews beside it (owner, 2026-12-02); a renewal still failing with fewer than 20 days left writes
+   CERTIFICATE_NOT_RENEWED to the developer's `system_error_log` once a day. Why: a PC restarted by the 4 am update while
+   renewals failed served nothing in the morning, with 25 good days left.
 4. **Public record:** on start, and whenever its IP changes, the local server asks the cloud to
    point the name to the address of the network card the tablets are on (owner, 2026-12-02; shop-pc/server/src/network.ts):
    one card, that one; several (Windows' Linux tools, VirtualBox, a VPN add hidden ones), a staff member chooses on the
