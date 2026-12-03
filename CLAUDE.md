@@ -713,6 +713,11 @@ owner row, and her sign-up fails.
   Built (2026-12-01, shop-pc/installer/README.md): Setup.exe for Windows and a .deb for Linux (x64 and arm64), with the
   launcher that swaps versions and goes back from a version that will not start. Not yet tried on a real Windows PC or
   Linux mini-PC; the macOS .pkg is later.
+- **A shop PC never sleeps (owner, 2026-12-02):** not when nobody touches it, not with its lid closed, not on battery; the
+  screen may turn off and a person may shut it down. Windows: the program sets it at every start (`shop-pc/server/src/awake.ts`);
+  Linux: a file in the package (`shop-pc/installer/deb/fasolya-sleep.conf`).
+  Why: everyone works on tablets, so the PC looks unused and goes to sleep, and then no tablet is answered and nothing
+  prints. Example: Riva closes the lid of her laptop under the counter at 17:00, and every tablet shows "server offline".
 - **Pairing:**
   1. Any staff member (or the owner) logs in on the setup page with their normal login. The PC
      only waits for approval: it is not the server yet, and the current one keeps working

@@ -15,12 +15,18 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 | Data | `C:\ProgramData\Fasolya`: `versions\`, `config.env`, `pgdata\`, `logs\`; only SYSTEM and administrators may open it | `/var/lib/fasolya`: `versions/`, `config.env`, `logs/`; only the `fasolya` user may open it |
 | PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only | the system's PostgreSQL (a dependency; its fixes at 4:30, below) |
 | The program | the Windows service `Fasolya` (WinSW), after PostgreSQL, restarted on failure; firewall rules for its ports (TCP 80, 443, 3400; UDP 5353) | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
+| Never sleeps | the program sets Windows' power settings at every start (`shop-pc/server/src/awake.ts`) | `/lib/systemd/sleep.conf.d/fasolya.conf` |
 | Runtime pieces (below) | `C:\Program Files\Fasolya\runtime` | `/var/lib/fasolya/runtime` |
 
 - **PostgreSQL is always installed, also for a business on the cloud (owner, 2026-12-01).** Why: the shop PC then keeps
   its own database ready, so "Switch to the shop PC" never needs a second install. Example: a cloud restaurant with a
   printer PC decides in March to work offline; with no PostgreSQL on that PC someone would have to reinstall it first,
   on the day.
+- **The PC never sleeps (owner, 2026-12-02):** not unused, not with its lid closed, not on battery; the screen may turn off
+  and a person may shut it down. Why: nobody touches the shop PC while everyone works on tablets, so it looks unused; asleep,
+  it answers no tablet and prints nothing. Example: Riva closes her laptop's lid under the counter at 17:00, and every tablet
+  shows "server offline". Why Windows at every start: a power tool or a person may change it back. The cost: in a power cut
+  a laptop works until its battery is nearly empty. On Windows the settings stay after uninstalling.
 - **Why the passwords are in `config.env`, not on the service's command line:** anyone on the PC can list a running
   program's command line; only the program's own user (or administrators) can open its data folder.
 - **The installer checks the PC first** (4 GB of memory, 64 GB on an SSD) and warns "This PC is too weak"; the person may
@@ -42,7 +48,8 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
   folder, and on Windows the services and firewall rule. It may run again and keeps what is there.
 - `run.mjs`: the launcher, the one thing the service starts; it never changes with an update (below).
 - `fasolya.nsi`, `deb/`: the Windows installer (Arabic and English) and the Linux package's scripts and services
-  (`fasolya.service`; `fasolya-postgres-fixes.path`, `.service` and `postgres-fixes.sh`; `51fasolya-postgres`).
+  (`fasolya.service`; `fasolya-postgres-fixes.path`, `.service` and `postgres-fixes.sh`; `51fasolya-postgres`;
+  `fasolya-sleep.conf`).
 - `release-key.ts`: makes the release key once (below).
 
 ## How an update reaches a shop PC
@@ -131,6 +138,8 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it at
 
 - Not tried on a real Windows PC or Linux mini-PC: the PostgreSQL switch was tested with a stand-in for the Windows service
   manager, the Linux helper only for its shell syntax.
+- Never sleeping was not tried on a real PC: leave a Windows laptop alone for an hour, then close its lid, and see that a
+  tablet still works; the same on the Linux mini-PC.
 - Until the owner has a code-signing certificate, Windows shows "unknown publisher" for Setup.exe.
 - Stopping the Windows service (Setup run again, uninstall) stops the program at once; an update's own restart finishes
   the tickets being printed first.

@@ -7,6 +7,7 @@
 // certificate once paired (https.ts), and, for a hybrid PC at work, on the emergency door (emergency.ts).
 import { createServer } from "node:http";
 import { join } from "node:path";
+import { keepAwake } from "./awake.ts";
 import { readConfig } from "./config.ts";
 import { openClient, openDatabase } from "./db.ts";
 import { createBusinessZone } from "./zone.ts";
@@ -37,6 +38,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const config = readConfig();
 const installed = !!(config.installDir && config.version);
 const runtimeDir = installed ? runtimeRoot(config.installDir, config.dataDir) : "";
+if (installed) void keepAwake();   // only a shop's PC, never a developer's (awake.ts)
 
 /** Waits until the database answers, at most `seconds`. Why: a database still starting (the computer just switched on,
  *  PostgreSQL restarting for its fixes) is not a broken version, and the launcher goes back from a version that stops

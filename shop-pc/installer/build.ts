@@ -190,6 +190,9 @@ function linuxDeb(platform: Platform, version: string, folder: string, work: str
   chmodSync(join(lib, "postgres-fixes.sh"), 0o755);
   mkdirSync(join(root, "etc", "apt", "apt.conf.d"), { recursive: true });
   cpSync(join(deb, "51fasolya-postgres"), join(root, "etc", "apt", "apt.conf.d", "51fasolya-postgres"));
+  // the PC never sleeps (fasolya-sleep.conf)
+  mkdirSync(join(root, "lib", "systemd", "sleep.conf.d"), { recursive: true });
+  cpSync(join(deb, "fasolya-sleep.conf"), join(root, "lib", "systemd", "sleep.conf.d", "fasolya.conf"));
   const size = Math.ceil(Number(execFileSync("du", ["-sk", lib]).toString().split(/\s/)[0]));
   writeFileSync(join(root, "DEBIAN", "control"), readFileSync(join(deb, "control"), "utf8")
     .replace("@VERSION@", version).replace("@ARCH@", arch).replace("@SIZE@", String(size)));
