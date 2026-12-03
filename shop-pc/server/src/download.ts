@@ -36,7 +36,7 @@ export class DownloadError extends Error {
 export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; idBusiness: number; idLocalServer: string;
   freeze: boolean; onProgress?: (p: Progress) => void }): Promise<{ rows: number; logMaxId: number }> {
   if (opts.freeze) await opts.cloud.rpc("switch_step", { p_step: "freeze_for_hybrid" });
-  const list = await opts.cloud.rpc<{ tables: string[]; log_max_id: number; total_rows?: number }>("download_rows", { p_table: null, p_offset: 0 });
+  const list = await opts.cloud.rpc<{ tables: string[]; log_max_id: number; total_rows?: number }>("download_rows", { p_table: null, p_offset: 0 }, {});
   // the names come from the cloud's own catalog; still checked, since they are written into SQL below
   if (!list.tables.every((t) => NAME.test(t))) throw new DownloadError("UNKNOWN", "the cloud sent a table name that is not one");
   const tables = list.tables.filter((t) => t !== "log");
@@ -59,7 +59,7 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
   };
   /** One page of a table from `offset`, saved; a row already here is skipped. Returns how many rows the page had. */
   const page = async (table: string, offset: number) => {
-    const got = await opts.cloud.rpc<{ rows: unknown[] }>("download_rows", { p_table: table, p_offset: offset });
+    const got = await opts.cloud.rpc<{ rows: unknown[] }>("download_rows", { p_table: table, p_offset: offset }, {});
     if (got.rows.length) {
       await client.query(`INSERT INTO public.${table} SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.${table}, $1) ON CONFLICT DO NOTHING`,
         [JSON.stringify(got.rows)]);
@@ -133,7 +133,7 @@ export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusi
     // done once already (null): nothing to do
     if ((await client.query("SELECT is_log_download_done AS d FROM public.business_sync WHERE id_business = $1", [opts.idBusiness])).rows[0]?.d !== false) return null;
     for (let offset = 0; ; offset += PAGE) {
-      const page = await opts.cloud.rpc<{ rows: { id: number }[] }>("download_rows", { p_table: "log", p_offset: offset });
+      const page = await opts.cloud.rpc<{ rows: { id: number }[] }>("download_rows", { p_table: "log", p_offset: offset }, {});
       if (page.rows.length) {
         await client.query("BEGIN");
         await client.query("SET LOCAL session_replication_role = replica");

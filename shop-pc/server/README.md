@@ -46,7 +46,10 @@ granted to staff logins.
    older copy under another PC id, is refused (LOCAL_NOT_EMPTY): the owner empties it with "Start again on this PC". Its progress ("46% · 1,380 of 3,000 records") shows on the setup page and, through report_local_server every
    2 seconds, on the owner's Shop PC card on the cloud.
 5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time, woken by
-   the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE); app orders as above. About every 30 seconds it tells
+   the database's own wake-up (`sync.ts`, SYNC BATCH RULE, RETRY RULE); app orders as above. A call that carries many rows (a
+   batch, a page of the copy, the error rows) waits up to 60 seconds for the cloud, a call a tablet waits for 8 (`cloud.ts`:
+   `bulk`; `cloud.test.ts` refuses one without it), so weak internet is slow, never stuck; stopping the PC drops a batch or
+   error rows under way at once, and they go again at the next start. About every 30 seconds it tells
    the cloud how many changes still wait (count_unsent_sync_rows, report_local_server), so the owner's card shows them and
    warns when the PC falls silent or its changes stop arriving. With it, the oldest change is checked
    (check_stale_sync_queue): waiting 30 minutes writes the developer's SYNC_STUCK_ROWS warning, 1 hour a critical one, once

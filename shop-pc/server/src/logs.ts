@@ -14,6 +14,7 @@ export function startLogPush(opts: { db: Database; cloud: Cloud; idBusiness: num
   const say = opts.log ?? ((m: string) => console.log(`error log: ${m}`));
   const asPc = <T>(sql: string, params: unknown[]) =>
     opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
+  const quit = new AbortController();   // stopping drops a send under way: its rows go again at the next start
   let stopped = false, wakeUp: (() => void) | null = null;
   const sleep = (ms: number) => new Promise<void>((resolve) => {
     const t = setTimeout(() => { wakeUp = null; resolve(); }, ms);
@@ -24,7 +25,7 @@ export function startLogPush(opts: { db: Database; cloud: Cloud; idBusiness: num
   async function once(): Promise<boolean> {
     const rows = await asPc<LogRow[]>("SELECT public.next_system_errors($1, $2) AS r", [opts.idBusiness, BATCH]);
     if (!rows.length) return false;
-    const answer = await opts.cloud.rpc<{ accepted: number[] | null }>("push_system_errors", { p_rows: rows });
+    const answer = await opts.cloud.rpc<{ accepted: number[] | null }>("push_system_errors", { p_rows: rows }, { quit: quit.signal });
     await asPc("SELECT public.mark_system_errors_synced($1, $2::bigint[]) AS r", [opts.idBusiness, answer.accepted ?? []]);
     return rows.length === BATCH;
   }
@@ -38,7 +39,7 @@ export function startLogPush(opts: { db: Database; cloud: Cloud; idBusiness: num
   })();
 
   return {
-    async stop() { stopped = true; wakeUp?.(); await done; },
+    async stop() { stopped = true; quit.abort(); wakeUp?.(); await done; },
   };
 }
 

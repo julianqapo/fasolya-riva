@@ -51,6 +51,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   const say = opts.log ?? ((m: string) => console.log(`sync: ${m}`));
   const asPc = <T>(sql: string, params: unknown[]) =>
     opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
+  const quit = new AbortController();   // stopping drops a batch under way, so a slow line never holds up a restart
   let stopped = false, wakeUp: (() => void) | null = null, lockClient: pg.Client | null = null, reportedAt = 0, comparedAt = 0;
   let position: Position | null = null, move: MoveState = null, moveTotal = 0, repaired = false, movedReportAt = 0;
   const sleep = (ms: number) => new Promise<void>((resolve) => {
@@ -70,10 +71,11 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
 
   async function send(rows: QueueRow[]): Promise<boolean> {
     try {
-      await opts.cloud.rpc("apply_sync_batch", { p_rows: rows });
+      await opts.cloud.rpc("apply_sync_batch", { p_rows: rows }, { quit: quit.signal });
       await asPc("SELECT public.finish_sync_rows($1, $2::bigint[]) AS r", [opts.idBusiness, rows.map((r) => r.queue_id)]);
       return true;
     } catch (e) {
+      if (stopped) return false;   // dropped because the PC stops: no row failed, they go again at the next start
       const err = e instanceof CloudError ? e : new CloudError("UNKNOWN", 500, (e as Error).message);
       if (err.code === "SERVER_REPLACED") throw err;
       // FAILING ROW: the cloud named it; otherwise (no internet, the cloud down) the oldest row waits
@@ -247,7 +249,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     wake() { wakeUp?.(); },
     /** The move back to the cloud, for the staff screens on this PC (null: none under way). */
     move: (): MoveState => move,
-    async stop() { stopped = true; wakeUp?.(); await done; },
+    async stop() { stopped = true; quit.abort(); wakeUp?.(); await done; },
   };
 }
 

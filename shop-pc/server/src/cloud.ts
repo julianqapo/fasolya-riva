@@ -27,8 +27,10 @@ export type Cloud = {
   businessId(): number | null;
   /** GET /rest/v1/<table>?<search> on the cloud as the server login. */
   read(table: string, search: URLSearchParams, headers?: { accept?: string; prefer?: string }): Promise<CloudRead>;
-  /** POST /rest/v1/rpc/<name> on the cloud as the server login; its JSON answer. */
-  rpc<T = unknown>(name: string, body: Record<string, unknown>): Promise<T>;
+  /** POST /rest/v1/rpc/<name> on the cloud as the server login; its JSON answer. `bulk`: a background call that carries
+   *  many rows (a sync batch, a page of the copy, the error rows), which may take a minute on a slow line; `quit` drops it
+   *  at once when the PC stops. Without it, the 8 seconds a waiting tablet allows. */
+  rpc<T = unknown>(name: string, body: Record<string, unknown>, bulk?: { quit?: AbortSignal }): Promise<T>;
   /** A cloud function (functions/v1/<name>) with this PC's device token, e.g. its DNS records (shop-pc-dns). */
   fn<T>(name: string, body: Record<string, unknown>): Promise<T>;
   /** Hears every change of one table of this business; onConnected after each (re)connection, when changes may have
@@ -43,7 +45,9 @@ export type Cloud = {
   removePhotos(paths: string[]): Promise<void>;
 };
 
-const PHOTO_MS = 60_000;   // a photo (up to 1 MB) over a slow shop connection; only the photo worker waits for it
+/** A photo (up to 1 MB) or many rows at once over a slow shop connection; only background workers wait for it. Why: with a
+ *  tablet's 8 seconds, weak internet that needs 12 for a batch cut off every try, and nothing ever reached the cloud. */
+const BULK_MS = 60_000;
 const TIMEOUT_MS = 8_000;   // under the staff app's 10 seconds, so the tablet hears why instead of a bare TIMEOUT
 
 /** The device token's business, read from its middle part. The PC trusts its own file; the cloud checks the signature. */
@@ -84,15 +88,19 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
   };
   const need = () => { const t = token(); if (!t) throw new CloudError("CLOUD_NOT_PAIRED", 502); return t; };
 
-  async function send(path: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
+  async function send(path: string, init: RequestInit, timeoutMs = TIMEOUT_MS, quit?: AbortSignal): Promise<Response> {
     const t = need();
     try {
-      return await doFetch(base + path, { ...init, signal: AbortSignal.timeout(timeoutMs),
+      const late = AbortSignal.timeout(timeoutMs);
+      return await doFetch(base + path, { ...init, signal: quit ? AbortSignal.any([late, quit]) : late,
         headers: { apikey: opts.key, authorization: `Bearer ${t}`, ...(init.headers as Record<string, string>) } });
     } catch (e) {
       throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message);
     }
   }
+
+  /** The answer's text; the line dropping halfway through it is the cloud out of reach too, not an unknown failure. */
+  const textOf = (r: Response) => r.text().catch((e) => { throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message); });
 
   return {
     businessId: () => { const t = token(); return t ? businessOf(t) : null; },
@@ -100,7 +108,7 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
     async read(table, search, headers = {}) {
       const r = await send(`/rest/v1/${encodeURIComponent(table)}?${search}`, {
         headers: { accept: headers.accept ?? "application/json", ...(headers.prefer ? { prefer: headers.prefer } : {}) } });
-      const body = await r.text();
+      const body = await textOf(r);
       if (!r.ok && r.status !== 406) throw failure(r.status, body);   // 406: .single() found no row, the tablet reads it
       return { status: r.status, contentRange: r.headers.get("content-range"), body };
     },
@@ -108,7 +116,7 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
     async fn<T>(name: string, body: Record<string, unknown>) {
       const r = await send(`/functions/v1/${encodeURIComponent(name)}`, { method: "POST",
         headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      const text = await r.text();
+      const text = await textOf(r);
       if (!r.ok) {
         let code = "UNKNOWN";
         try { code = (JSON.parse(text) as { code?: string }).code ?? code; } catch { /* a proxy's page */ }
@@ -117,22 +125,22 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
       return (text ? JSON.parse(text) : null) as T;
     },
 
-    async rpc<T>(name: string, body: Record<string, unknown>) {
+    async rpc<T>(name: string, body: Record<string, unknown>, bulk?: { quit?: AbortSignal }) {
       const r = await send(`/rest/v1/rpc/${encodeURIComponent(name)}`, { method: "POST",
-        headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      const text = await r.text();
+        headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, bulk ? BULK_MS : TIMEOUT_MS, bulk?.quit);
+      const text = await textOf(r);
       if (!r.ok) throw failure(r.status, text);
       return (text ? JSON.parse(text) : null) as T;
     },
 
     async putPhoto(path, bytes) {
       const r = await send(`/storage/v1/object/products/${path}`, { method: "POST",
-        headers: { "content-type": "image/webp", "x-upsert": "true", "cache-control": "max-age=3600" }, body: new Uint8Array(bytes) }, PHOTO_MS);
+        headers: { "content-type": "image/webp", "x-upsert": "true", "cache-control": "max-age=3600" }, body: new Uint8Array(bytes) }, BULK_MS);
       if (!r.ok) throw failure(r.status, await r.text());
     },
 
     async getPhoto(path) {
-      const r = await send(`/storage/v1/object/authenticated/products/${path}`, { method: "GET" }, PHOTO_MS);
+      const r = await send(`/storage/v1/object/authenticated/products/${path}`, { method: "GET" }, BULK_MS);
       // the bucket answers a missing file with 400 or 404 (its "not found" error)
       if (r.status === 404 || r.status === 400) { await r.body?.cancel(); return null; }
       if (!r.ok) throw failure(r.status, await r.text());

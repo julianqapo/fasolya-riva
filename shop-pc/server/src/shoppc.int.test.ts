@@ -176,10 +176,14 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }), null, "once only");
 });
 
-test("the sync worker sends the PC's changes in order; a refused row waits, the rows before it go; switched off, it stops", { skip }, async () => {
+/** The waiter opens a takeaway bill on this PC, which queues its rows for the cloud. */
+const open = () => {
   const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
-  const open = () => db.asLogin("authenticated", claims, async (q) =>
+  return db.asLogin("authenticated", claims, async (q) =>
     (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r);
+};
+
+test("the sync worker sends the PC's changes in order; a refused row waits, the rows before it go; switched off, it stops", { skip }, async () => {
   await open();
   const queued = (await shop.query("SELECT id FROM public.sync_queue WHERE id_business = 1 ORDER BY id")).rows.map((r) => Number(r.id));
   assert.ok(queued.length >= 2, "a new bill queued its rows");
@@ -257,6 +261,30 @@ test("the daily comparison: once the queue is empty, each synced table against t
   await new Promise((r) => setTimeout(r, 500));
   await again.stop();
   assert.deepEqual(checksumAsked, [], "not compared twice in one day, even after a restart");
+});
+
+test("stopping the PC while a slow batch is under way: it stops at once, no row counts as failed, and the rows go at the next start", { skip }, async () => {
+  cloudState.replaced = false; cloudState.failOn = null;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1");
+  await open();
+  const waiting = async () => (await shop.query("SELECT count(*)::int AS n, COALESCE(sum(attempts), 0)::int AS tries FROM public.sync_queue WHERE status <> 'completed'")).rows[0];
+  assert.ok((await waiting()).n > 0, "a change waits");
+  let started = false;
+  const slow = { ...fakeCloud, rpc: <T>(name: string, body: Record<string, unknown>, bulk?: { quit?: AbortSignal }) => name !== "apply_sync_batch"
+    ? fakeCloud.rpc<T>(name, body)
+    : new Promise<T>((_, reject) => { started = true; bulk!.quit!.addEventListener("abort", () => reject(new CloudError("CLOUD_UNREACHABLE", 502))); }) };
+  const before = await waiting();
+  const sync = startSync({ db, dbUrl: shopUrl, cloud: slow, idBusiness: 1, onReplaced: () => undefined, log: () => undefined, sleepMs: 100 });
+  for (let i = 0; i < 100 && !started; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(started, "the batch is under way");
+  const t0 = Date.now();
+  await sync.stop();
+  assert.ok(Date.now() - t0 < 2_000, "not held up by the slow line");
+  assert.deepEqual(await waiting(), before, "still waiting, none marked failed");
+  const again = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined, sleepMs: 100 });
+  for (let i = 0; i < 100 && (await waiting()).n > 0; i++) await new Promise((r) => setTimeout(r, 50));
+  await again.stop();
+  assert.equal((await waiting()).n, 0, "sent at the next start");
 });
 
 test("the sync lock: a lost connection (PostgreSQL restarting) never stops the program; the worker takes the lock again", { skip }, async () => {

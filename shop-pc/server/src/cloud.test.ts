@@ -4,7 +4,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage } from "node:http";
-import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createCloud, CloudError } from "./cloud.ts";
@@ -68,4 +68,56 @@ test("GUARD: the PC never answers 503 or 520, which Supabase's client retries wh
     const src = readFileSync(new URL(f, import.meta.url), "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
     assert.doesNotMatch(src, /\b(503|520)\b/, f);
   }
+});
+
+/** The clock a hundred times faster (the real limits, 12 seconds in 120 ms), and a cloud that answers after `ms`. */
+const slowCloud = (t: { mock: { method: (o: object, m: "timeout", f: (ms: number) => AbortSignal) => unknown } }, ms: number) => {
+  const real = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, "timeout", (n: number) => real(n / 100));
+  const file = join(dir, `t${Math.random()}`);
+  writeFileSync(file, TOKEN);
+  return createCloud({ url, key: "k", tokenFile: file, fetch: ((u: string, init: RequestInit) => new Promise<Response>((resolve, reject) => {
+    const timer = setTimeout(() => resolve(new Response('{"applied":200}')), ms / 100);
+    init.signal!.addEventListener("abort", () => { clearTimeout(timer); reject(init.signal!.reason); });
+  })) as typeof fetch });
+};
+
+test("weak internet: a batch that needs 12 seconds arrives; a tablet's call still hears no after 8; nothing waits past a minute", async (t) => {
+  const cloud = slowCloud(t, 12_000);
+  assert.deepEqual(await cloud.rpc("apply_sync_batch", { p_rows: [] }, {}), { applied: 200 }, "before: cut off at 8 seconds, every try");
+  assert.equal(await code(cloud.rpc("set_pending_order_status", {})), "CLOUD_UNREACHABLE", "a waiting tablet is told in time");
+  assert.equal(await code(slowCloud(t, 12_000_000).rpc("apply_sync_batch", {}, {})), "CLOUD_UNREACHABLE", "a dead line still ends");
+});
+
+test("stopping the PC drops a slow batch at once", async () => {
+  const quit = new AbortController();
+  const file = join(dir, "quit");
+  writeFileSync(file, TOKEN);
+  const cloud = createCloud({ url, key: "k", tokenFile: file, fetch: ((u: string, init: RequestInit) => new Promise((_, reject) => {
+    init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
+  })) as typeof fetch });
+  const t0 = Date.now(), going = code(cloud.rpc("apply_sync_batch", {}, { quit: quit.signal }));
+  quit.abort();
+  assert.equal(await going, "CLOUD_UNREACHABLE");
+  assert.ok(Date.now() - t0 < 1_000);
+});
+
+test("the line dropping halfway through an answer is CLOUD_UNREACHABLE, not an unknown failure", async () => {
+  const file = join(dir, "half");
+  writeFileSync(file, TOKEN);
+  const cloud = createCloud({ url, key: "k", tokenFile: file, fetch: (async () => new Response(new ReadableStream({
+    start(c) { c.enqueue(new TextEncoder().encode('{"rows":[')); c.error(new TypeError("terminated")); } }))) as typeof fetch });
+  assert.equal(await code(cloud.rpc("download_rows", {}, {})), "CLOUD_UNREACHABLE");
+});
+
+test("GUARD: every cloud call that carries many rows has the long wait, and no other call does", () => {
+  const BULK = ["apply_sync_batch", "download_rows", "push_system_errors"];
+  const seenCalls = new Set<string>();
+  for (const f of readdirSync(new URL(".", import.meta.url)).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) {
+    for (const m of readFileSync(new URL(f, import.meta.url), "utf8").matchAll(/\.rpc(?:<.*?>)?\("([a-z_]+)",\s*\{[^{}]*\}(, \{)?/g)) {
+      assert.equal(m[2] !== undefined, BULK.includes(m[1]), `${f}: ${m[1]}`);
+      seenCalls.add(m[1]);
+    }
+  }
+  for (const b of BULK) assert.ok(seenCalls.has(b), `${b} is found`);
 });

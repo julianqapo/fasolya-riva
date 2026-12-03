@@ -71,7 +71,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
    *  restart goes on at the next start, skipping the rows already here. */
   async function copyLog(idBusiness: number) {
     try {
-      const list = await opts.cloud.rpc<{ log_max_id: number }>("download_rows", { p_table: null, p_offset: 0 });
+      const list = await opts.cloud.rpc<{ log_max_id: number }>("download_rows", { p_table: null, p_offset: 0 }, {});
       const n = await downloadLog({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness, logMaxId: list.log_max_id });
       if (n !== null) say(`old change history copied (${n} rows)`);
     } catch (e) {
