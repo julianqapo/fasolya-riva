@@ -10,6 +10,10 @@
 //   - when the next version starts, every older one but the one before it is deleted, and only if that one said it works (a
 //     broken download that already deleted the old version would leave the shop with no server);
 //   - any other stop starts it again, after 1, 2, 4 … at most 30 seconds;
+//   - told to stop itself (the computer shuts down, the service is stopped), it lets the program finish its tickets and ends
+//     with it: never starting it again, never calling a new version bad. Why: the program ends by itself with code 0 then,
+//     which looked like any other stop; it was started again and cut off by force 40 seconds later, so a ticket could print
+//     twice, and a good new version was set aside if the computer was shut down minutes after the update;
 //   - each version runs on the Node.js its runtime.json names (runtime/node-<v>, fetched by the updater), else on the
 //     launcher's own (the installer's). Why: a security fix to Node.js then reaches the program, which faces the shop's
 //     network, with a normal update; the launcher itself only starts programs and keeps the installer's Node.js.
@@ -133,8 +137,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const env = { ...process.env, ...readEnvFile(readFileSync(join(dataDir, "config.env"), "utf8")), FASOLYA_DATA_DIR: dataDir, FASOLYA_INSTALL_DIR: root };
   const versionsDir = join(dataDir, "versions");
   const runtimeDir = runtimeRoot(root, dataDir);
-  let child = null;
-  const stop = (sig) => { if (child) child.kill(sig); else process.exit(0); };
+  let child = null, stopping = false;
+  // Windows: the stop (Ctrl+C from WinSW) reaches the program too, since it shares the launcher's console, and kill() there
+  // ends it by force, in the middle of a ticket; so the launcher only waits for it (WinSW ends both after 40 seconds).
+  const stop = (sig) => {
+    stopping = true;
+    if (!child) process.exit(0);
+    if (process.platform !== "win32") child.kill(sig);
+  };
   process.on("SIGTERM", () => stop("SIGTERM"));
   process.on("SIGINT", () => stop("SIGINT"));
   await launch({ versionsDir, runtimeDir, start: (version) => new Promise((resolve) => {
@@ -145,6 +155,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       cwd: dir, stdio: "inherit",
       env: { ...env, FASOLYA_VERSION: version, FASOLYA_APP_DIR: join(dir, "apps", "staff", "out"), FASOLYA_MIGRATIONS_DIR: join(dir, "sql", "migrations") },
     });
-    child.on("exit", (code, signal) => { child = null; if (signal === "SIGTERM" || signal === "SIGINT") process.exit(0); resolve(code ?? 1); });
+    child.on("exit", (code, signal) => { child = null; if (stopping || signal === "SIGTERM" || signal === "SIGINT") process.exit(0); resolve(code ?? 1); });
   }) });
 }

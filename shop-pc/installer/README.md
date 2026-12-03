@@ -153,12 +153,14 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it at
   tablet still works; the same on the Linux mini-PC.
 - The clock was not tried on a real PC: set its date to 2020, restart it, and see that it corrects itself within minutes.
 - Until the owner has a code-signing certificate, Windows shows "unknown publisher" for Setup.exe.
-- Stopping the Windows service (Setup run again, uninstall) stops the program at once; an update's own restart finishes
-  the tickets being printed first.
+- Stopping the service (the computer shuts down, Setup run again, uninstall) lets the program finish the tickets being
+  printed, at most 30 seconds, and the launcher ends with it (`run.mjs`). On Windows the service manager's stop (WinSW's
+  Ctrl+C) must reach the program for that: not tried on a real Windows PC. Stop the service "Fasolya" while a ticket prints,
+  and see that it prints whole, once, and that the service stops within seconds, not after 40.
 
 ## Tests
 
-`run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, each version's Node.js,
+`run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, ending with the program when the computer shuts down, each version's Node.js,
 cleaning up runtime pieces),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; needs `FASOLYA_TEST_ADMIN_URL`),
 `shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, 4 am, a 4 am kept through a

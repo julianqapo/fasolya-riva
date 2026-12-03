@@ -115,10 +115,12 @@ test("approve: the lines go on one new bill with the cloud's values; the cloud h
   const r = await approve(o.group);
   assert.equal(r.status, 200);
   const body = await r.json();
-  // one line per batch the stock comes from: 2 colas are two lines of 1 when the oldest batch holds only one more
-  const lines = await linesOn([o.rows[0].id]), [line] = lines;
-  assert.ok(lines.every((l) => Number(l.id_reservation) === body.id_reservation), "one bill");
-  assert.deepEqual({ customer: line.id_customer, price: Number(line.price_sell), quantity: lines.reduce((n, l) => n + l.quantity, 0) }, { customer: o.customer, price: 1500, quantity: 2 });
+  const [line] = await linesOn([o.rows[0].id]);
+  assert.equal(Number(line.id_reservation), body.id_reservation);
+  // one line per batch the stock comes from, and only the first keeps the order's number (reservation_order_pending_key):
+  // 2 colas are two lines of 1 when the oldest batch holds only one more, so the whole new bill is added up
+  const { quantity } = (await admin.query("SELECT sum(quantity)::float AS quantity FROM public.reservation_order WHERE id_business = 1 AND id_reservation = $1", [body.id_reservation])).rows[0];
+  assert.deepEqual({ customer: line.id_customer, price: Number(line.price_sell), quantity }, { customer: o.customer, price: 1500, quantity: 2 });
   assert.equal(o.rows[0].status, "approved");
   assert.equal(o.rows[0].id_staff_approved, Number(line.id_staff));
 });

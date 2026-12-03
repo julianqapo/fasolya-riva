@@ -1,8 +1,10 @@
 // shop-pc/installer/run.test.ts — the launcher (run.mjs): it starts the version asked for next, goes back to the one before
 // when a new one stops before it said it works (and sets it aside), however slow its start, also after the computer restarted;
-// deletes older versions only when the one to go back to works; and starts a stopped program again. Each version runs on the Node.js its runtime.json names, and a runtime piece goes once no kept
-// version names it; a folder fetched in the last minutes is never deleted (the updater may be writing it).
+// deletes older versions only when the one to go back to works; starts a stopped program again, but not when the launcher itself
+// was told to stop (the computer shuts down). Each version runs on the Node.js its runtime.json names, and a runtime piece goes
+// once no kept version names it; a folder fetched in the last minutes is never deleted (the updater may be writing it).
 import { test } from "node:test";
+import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -106,6 +108,54 @@ test("a program that stops on a normal day starts again, waiting a little longer
     assert.deepEqual(waits, [1000, 2000, 4000, 8000]);
     assert.equal(readFileSync(join(dir, "current"), "utf8"), "1.0.0", "never goes back without an update to go back from");
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+/** The real launcher as the service starts it, running 1.1.0 (an update from 1.0.0 that has not said it works yet): a small
+ *  program that writes a line to `starts` each time it starts. Returns once it started. */
+async function realLauncher(dir: string, program: string) {
+  const versions = join(dir, "versions"), starts = join(dir, "starts");
+  for (const v of ["1.0.0", "1.1.0"]) {
+    mkdirSync(join(versions, v, "shop-pc", "server", "src"), { recursive: true });
+    writeFileSync(join(versions, v, "shop-pc", "server", "src", "main.ts"), program);
+  }
+  writeFileSync(join(versions, "current"), "1.1.0");
+  writeFileSync(join(versions, "previous"), "1.0.0");
+  writeFileSync(join(dir, "config.env"), `STARTS=${starts}\n`);
+  const launcher = spawn(process.execPath, [join(import.meta.dirname, "run.mjs")], { env: { ...process.env, FASOLYA_DATA_DIR: dir }, stdio: "ignore" });
+  const ended = new Promise<number | null>((r) => launcher.on("exit", (code) => r(code)));
+  const started = () => existsSync(starts) ? readFileSync(starts, "utf8").trim().split("\n") : [];
+  const until = async (n: number) => { for (let i = 0; i < 100 && started().length < n; i++) await new Promise((r) => setTimeout(r, 100)); };
+  await until(1);
+  return { launcher, ended, started, until, versions };
+}
+const STARTED = `import { appendFileSync } from "node:fs"; appendFileSync(process.env.STARTS!, process.env.FASOLYA_VERSION + "\\n");\n`;
+
+test("the computer shuts down: the program finishes and the launcher ends with it, never starting it again or calling the new version bad",
+  { skip: process.platform === "win32" && "Windows stops a service another way (run.mjs)", timeout: 20_000 }, async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "fasolya-run-"));
+    // as main.ts: the stop signal, the last ticket, then a clean end
+    const { launcher, ended, started, versions } = await realLauncher(dir, STARTED + `
+      process.on("SIGTERM", () => setTimeout(() => { appendFileSync(process.env.STARTS!, "finished\\n"); process.exit(0); }, 300));
+      setInterval(() => undefined, 1000);`);
+    t.after(() => { launcher.kill("SIGKILL"); rmSync(dir, { recursive: true, force: true }); });
+    assert.deepEqual(started(), ["1.1.0"]);
+    launcher.kill("SIGTERM");
+    const code = await Promise.race([ended, new Promise((r) => setTimeout(() => r("still running"), 4_000))]);
+    launcher.kill("SIGTERM");   // the old launcher would leave its second program behind
+    assert.equal(code, 0, "the launcher ended");
+    assert.deepEqual(started(), ["1.1.0", "finished"], "the program finished its work and was not started again");
+    assert.equal(existsSync(join(versions, "bad.json")), false, "the new version is not set aside");
+    assert.equal(readFileSync(join(versions, "current"), "utf8"), "1.1.0", "it runs again at the next start");
+    assert.equal(readFileSync(join(versions, "previous"), "utf8"), "1.0.0", "and can still go back if it does not work then");
+  });
+
+test("a program that ends by itself is still started again by the real launcher", { timeout: 20_000 }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-run-"));
+  const { launcher, started, until, versions } = await realLauncher(dir, STARTED + `setTimeout(() => process.exit(1), 100);`);
+  t.after(() => { launcher.kill("SIGKILL"); rmSync(dir, { recursive: true, force: true }); });
+  await until(3);
+  assert.deepEqual(started().slice(0, 3), ["1.1.0", "1.0.0", "1.0.0"], "a new version that crashes goes back, and the old one is started again");
+  assert.ok(existsSync(join(versions, "bad.json")));
 });
 
 test("each version runs on the Node.js it names, when this PC has it; else the launcher's own", () => {
