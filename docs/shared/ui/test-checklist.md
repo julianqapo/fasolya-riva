@@ -103,6 +103,12 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-02 (staff app, "Check now" on the setup page): the real PC program with the built app and a test database, a stand-in
+cloud whose owner had not switched, had switched, or did not answer. The "not yet" line shown: all 13 sizes of section 3,
+Arabic and English, plus Kurdish and Syriac at 360×600, 390×844, 820×1180, 1280×800 and 1366×600; `scripts/ui-sweep.js` found
+nothing but the appearance switch's segments, which touch as built. No internet: 390×844 Arabic, light. Switched: the page went
+on to the copy. Not checked: a real PC, the network choice open beside the "not yet" line.
+
 2026-12-02 (staff app, "This shop PC's clock is wrong"): the real PC program with the built app and a test database, signed in
 as the owner, a stand-in cloud 90 minutes ahead. The owner's line on the Dashboard: all 13 sizes of section 3, Arabic and
 English, plus Kurdish and Syriac at 360×600, 820×1180 and 1280×800; the setup page's message: 360×600, 390×844, 820×1180,

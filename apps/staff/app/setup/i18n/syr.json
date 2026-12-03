@@ -105,5 +105,9 @@
   "network.using": "ܛܐܒܠܝܛܐ ܡܛܝܢ ܠܡܚܫܒܢܐ ܗܢܐ ܒܝܕ {name} · {address}",
   "network.change": "ܫܚܠܦ",
   "help.network_change.summary": "ܡܚܘܐ ܬܘܒ ܫܒܟܐ ܕܡܚܫܒܢܐ ܗܢܐ، ܠܡܓܒܐ ܐܚܪܬܐ.",
-  "help.network_change.step.1": "ܓܒܝ ܗܿܝ ܕܛܐܒܠܝܛܐ ܥܠܝܗ̇."
+  "help.network_change.step.1": "ܓܒܝ ܗܿܝ ܕܛܐܒܠܝܛܐ ܥܠܝܗ̇.",
+  "check": "ܒܨܝ ܗܫܐ",
+  "check.not_yet": "ܐܬܒܨܝ: ܡܪܐ ܥܕܟܝܠ ܠܐ ܫܢܝ ܠܡܚܫܒܢܐ ܗܢܐ.",
+  "help.check.summary": "ܫܐܠ ܠܥܢܢܐ ܐܢ ܡܪܐ ܫܢܝ ܠܡܚܫܒܢܐ ܗܢܐ.",
+  "help.check.step.1": "ܕܘܫ ܐܢ ܡܦܩ ܨܘܪܬܐ ܠܐ ܫܪܐ ܒܠܚܘܕܘܗܝ."
 }

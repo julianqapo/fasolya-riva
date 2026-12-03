@@ -19,6 +19,12 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 - **Approved:** the PC holds its cloud logins. While the business works on the cloud, the PC already serves: tablets open
   the app on its address and it passes every request on to the cloud, and it prints (cloud mode with a shop PC), so the
   page offers **Open the app**; to work without internet too, the owner taps **Switch to the shop PC**.
+  The PC hears that by itself at once (sql/RULES.md: SWITCH FROM CLOUD TO HYBRID). **Check now** asks the cloud this second
+  instead (owner, 2026-12-02): switched, the page goes on to the copy; not yet, a line says "Checked: the owner has not
+  switched to this PC yet"; no internet, it says so. Why: a message can be lost, and the person at the PC must not wait
+  without a way to go on. Example: the owner switched while Riva's router was restarting; Riva taps Check now and the copy
+  starts. Anyone at the page may tap it: it only asks, and the cloud decides. It is not shown on a PC that moved back to
+  the cloud, which must start again first.
   A PC whose business moved back to the cloud shows this too (SYNC BARRIER, AFTER THE MOVE), with one line more, "To work
   without internet again, the owner starts again on this PC", and **Start again on this PC**: its own copy is old, the cloud
   has taken orders since. Asked to switch before that, it keeps printing and says so (LOCAL_NOT_EMPTY). While the Start

@@ -24,6 +24,7 @@ filter on the Bills screen works on both at once, with no second adapter to forg
 | `POST /rest/v1/rpc/approve_online_order_cloud` | Approving or rejecting an app order, as the tablet asks in cloud mode. The PC does the hybrid steps itself (sql/RULES.md, Approval order): it reads the order from the cloud, puts the ticked lines on a bill here with `approve_online_order`, then tells the cloud with `set_pending_order_status`. An order the customer cancelled at that same second comes off the bill again. With no internet at step 2 the bill keeps the lines; the APPROVAL CHECK tells the cloud later. A reject is refused once the order is on a bill. One answer per order at a time. | `orders.ts` |
 | (no path) | One Realtime subscription on the cloud for the waiting orders: each change reaches this business's screens as a live update. After each reconnection the screens read again and the APPROVAL CHECK runs, as it does every 5 minutes. | `orders.ts` (`keepOrdersLive`) |
 | `GET /setup/v1/status`, `POST /setup/v1/ask`, `POST /setup/v1/start-over` | Pairing, for the staff app's setup page (`apps/staff/app/setup/`): where this PC stands, a staff member asking for it with their own login (checked by the cloud's signing function, then `request_local_server` as that person; the password is never kept), and asking again after the owner said no. | `lifecycle.ts`, `pairing.ts` |
+| `POST /setup/v1/check` | **Check now** on the setup page: the PC asks the cloud whether the owner switched to it, and answers its status after that. No login: it changes nothing and the cloud decides; taps while one check runs share the next one. | `lifecycle.ts` (`check`) |
 | any other path | The staff app's built files. The PWA manifest and icons come from the business type's folder. Before the PC is ready, a page opens the setup page instead. | `static.ts` |
 
 On start it runs the missing migrations meant for this server (`migrate.ts`), reads the catalog: every table, and every function
@@ -41,6 +42,10 @@ granted to staff logins.
    PC was ready before her router; it waited 30 minutes, and Sara's 11:05 takeaway reached no tablet until 11:30. A PC
    switched off gets nothing more.
 4. **The owner switches to the shop PC** (Settings → Shop PC), or the business is already hybrid (a replaced PC). The PC
+   hears the switch live (owner, 2026-12-02): the cloud tells the business's own PC that its `business_sync` row changed (0204),
+   and the PC asks once whether it is so. It asks again whenever its live connection comes back, when someone taps Check now,
+   and every 30 minutes. Why: it asked every 15 seconds before, 173,000 requests a month per shop for a switch that happens
+   once. Example: the owner taps Switch and the copy starts seconds later, as before, with nothing asked in between. The PC
    freezes the cloud, copies the whole business into its database with the triggers off, each page of 1000 rows saved on its
    own, moves every id counter past the copied rows, records itself as the server, tells the cloud, and only then takes logins
    (`download.ts`, `download_rows`, LOCAL START RULE). The old change history follows in the background. The copy runs as the
@@ -122,7 +127,7 @@ granted to staff logins.
    app's "shop-pc"; another business's staff login is a wrong login here). The cloud checks every login and right itself.
    The PC checks the cloud's staff logins with the cloud's public keys (jwt.ts: createCloudVerifier) for its live updates
    and pages (keys read at start, every minute while it has none, every hour, and on a login with a key it does not know), and takes only its own business's: the cloud signs every business's staff logins, so a waiter of another
-   business on the shop's Wi-Fi is refused (a PC not paired yet takes none); one cloud subscription per table (bills, order lines, app orders) feeds every tablet; the print worker reads
+   business on the shop's Wi-Fi is refused (a PC not paired yet takes none); one cloud subscription per table (bills, order lines, app orders) feeds every tablet, each joined with the PC's own login (cloud.ts: `watch` gives the login before it subscribes; joined in the same instant, the cloud kept the PC as a stranger and sent it an empty message for every business's change); the print worker reads
    list_print_jobs_cloud and marks with mark_lines_printed_cloud. When the owner switches to the shop PC, this stops and the
    copy starts.
 **The secure address** (https.ts; CLAUDE.md section 2, Local address and HTTPS): once paired, the PC gets a real

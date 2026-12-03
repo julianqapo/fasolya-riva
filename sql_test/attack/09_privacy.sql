@@ -53,7 +53,7 @@ SELECT is(atk.run(c, 'SELECT count(*) FROM public.system_error_log'), '42501', '
 -- REALTIME RULE: exactly the live tables are published, and each has RLS on (Supabase sends a change only to
 -- logins its read policies allow)
 SELECT is((SELECT array_agg(tablename::text ORDER BY tablename) FROM pg_publication_tables WHERE pubname = 'supabase_realtime'),
-  ARRAY['booking', 'customer_block', 'customer_chat', 'customer_chat_message', 'customer_order_tracking', 'debt_confirmation', 'join_table', 'order_status',
+  ARRAY['booking', 'business_sync', 'customer_block', 'customer_chat', 'customer_chat_message', 'customer_order_tracking', 'debt_confirmation', 'join_table', 'order_status',
         'place', 'reservation', 'reservation_order', 'reservation_order_pending', 'reservation_transaction'], 'O06 the live tables are published');
 SELECT ok(bool_and(c.relrowsecurity), 'O06 every published table has RLS on')
   FROM pg_publication_tables t JOIN pg_class c ON c.relname = t.tablename AND c.relnamespace = 'public'::regnamespace WHERE t.pubname = 'supabase_realtime';

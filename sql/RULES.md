@@ -2498,7 +2498,8 @@ publication supabase_realtime, so their changes are sent live (0037):
   reservation_order_pending (online orders, gift wishes and gifts: staff, the local server in
   hybrid mode, the customer); join_table (who is seated); customer_chat, customer_chat_message,
   customer_block (the two customers in a chat); debt_confirmation (a debt question and its answer: the
-  customer, and staff who handle debts, DEBT CONFIRMATION RULE).
+  customer, and staff who handle debts, DEBT CONFIRMATION RULE); business_sync (the shop PC alone, two columns: the owner
+  asked to switch to it, SWITCH FROM CLOUD TO HYBRID step 1; 0204).
   Who receives a change is decided by the table's own RLS read policies: Supabase checks them
   for each subscriber, so a change reaches only logins that could read the row anyway. A
   deleted row (a chat message) sends only its key.
@@ -4110,6 +4111,7 @@ password from the cloud address, with the email code, e.g. after forgetting it.
 
 SWITCH FROM CLOUD TO HYBRID (the other direction):
 1. Request. The owner requests the switch (cloud business_sync.switch_requested_to = 'hybrid') and installs the local server. The owner's POS username must already be set (LOCAL LOGIN RULE).
+   How the PC hears it (owner, 2026-12-02): the cloud tells it live (REALTIME RULE: business_sync), and the PC then asks the cloud once whether it is so. A message lost: it asks again whenever its live connection comes back, when someone presses "Check now" on its setup page, and every 30 minutes by itself. Why: asking every 15 seconds, as before, was 173,000 requests a month per shop for a tap made once. Example: Adam taps Switch on his phone, and the PC starts copying at once.
 2. Freeze the cloud. In one transaction: first take the business lock (pg_advisory_xact_lock(id_business), the lock every write takes first in fn_block_on_lockdown, LOCK BEFORE READ RULE), then set the cloud Business.sync_type = 'hybrid'. From the commit on, the SYNC LOCK GUARD blocks every cloud write for this business except sync pushes.
    Why: the local server is about to copy everything. If the cloud kept taking orders during the copy, the rows written meanwhile would exist only on the cloud and never reach the local server.
    Why the business lock: the guard only stops writes that START after the freeze. A payment that started a moment before could still be saving while the copy reads the payments table; it would be left out, the local server would later give its id to a new payment, and that push would stop the business's sync on an id collision. With the lock, the freeze waits for any write in progress to finish, and every later write sees 'hybrid' and is refused, so the copy never meets a half-saved row. (Replaced: "the existing guard is the lock; nothing new is needed".)

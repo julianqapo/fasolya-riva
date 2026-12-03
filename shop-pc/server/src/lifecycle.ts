@@ -7,9 +7,11 @@
 //   The move back to the cloud (SYNC BARRIER) is different: the PC goes from ready to approved and carries on in cloud mode.
 // A business that works on the cloud (approved, no switch asked): the PC passes every request on to the cloud (proxy.ts),
 // prints from the cloud, and shares one cloud subscription of the bills with every tablet (cloud mode with a shop PC).
-// It asks the cloud every 5 seconds while it waits for the owner, every 15 while approved or preparing, and every
-// 30 minutes once ready (fresh logins each day: pairing.ts); a try that failed is made again within a minute. The setup
-// page shows status().
+// It asks the cloud every 5 seconds while it waits for the owner, every 15 while it copies, and every 30 minutes otherwise
+// (fresh logins each day: pairing.ts); a try that failed is made again within a minute. Approved, it hears live that the owner
+// asked to switch to it (owner, 2026-12-02; business_sync, 0204) and asks at once; a message lost: at the next reconnect, at
+// Check now on the setup page, or at the 30 minutes. Why: asking every 15 seconds was 173,000 requests a month per shop for a
+// tap made once. The setup page shows status().
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
 import { PairingError, type Pairing } from "./pairing.ts";
@@ -147,6 +149,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     const stops = ["reservation", "reservation_order", "reservation_order_pending"].map((table) => opts.cloud.watch(table,
       (op) => { opts.onCloudChange?.({ id_business: id.id_business, table, op }); if (table === "reservation_order") work.wake(); },
       () => opts.onCloudChange?.({ id_business: id.id_business, table: null, op: "UPDATE" })));
+    // the owner asked to switch to this PC: heard live, and looked at again whenever the connection comes back
+    stops.push(opts.cloud.watch("business_sync", () => void look(), () => void look()));
     // this PC's own error rows reach the developer here too (its certificate not renewed: errorlog.ts)
     const errors = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     cloudWork = { async stop() { for (const s of stops) s(); await errors.stop(); await work.stop(); } };
@@ -195,8 +199,18 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (mine !== round || stopped) return;
     // a renewal that failed: again in a minute. Why: after a day off the login has run out, and a PC ready before the router
     // waited the half hour, with app orders reaching no tablet
-    const next = stage === "waiting" ? 5_000 : stage === "approved" || stage === "preparing" ? 15_000 : stage === "ready" && !failed ? 30 * 60_000 : 60_000;
+    const next = stage === "waiting" ? 5_000 : stage === "preparing" ? 15_000 : (stage === "approved" || stage === "ready") && !failed ? 30 * 60_000 : 60_000;
     timer = setTimeout(() => void tick(), next);
+  }
+  /** Asks the cloud now. One at a time; asked again meanwhile, once more after it. Why once more: an answer already under way
+   *  may be from before the owner's tap, and the next look is 30 minutes away. */
+  let looking: Promise<void> | null = null, more = false;
+  function look(): Promise<void> {
+    if (looking) { more = true; return looking; }
+    looking = (async () => {
+      do { more = false; if (timer) clearTimeout(timer); await tick(); } while (more && !stopped);
+    })().finally(() => { looking = null; });
+    return looking;
   }
   void tick();
 
@@ -237,7 +251,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       await tick();
     },
     /** The PC's clock jumped (clock.ts): its cloud logins' end is looked at again now, not in half an hour. */
-    clockChanged() { if (timer) clearTimeout(timer); void tick(); },
+    clockChanged() { void look(); },
+    /** Check now on the setup page: did the owner ask to switch to this PC? */
+    check: look,
     ready: () => p.stage() === "ready",
     wake: () => { sync?.wake(); printing?.wake(); photoWork?.wake(); },
     /** cloud: the PC passes every request on (proxy.ts); local: it answers from its own database */

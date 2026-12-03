@@ -221,8 +221,12 @@
 --   CHECK a waiting shop PC password is a bcrypt hash with the time it was asked (0173, NOT VALID: SAFE CONSTRAINT RULE).
 --     Why: anything else saved there would become the owner's password on the shop PC and lock them out.
 --   Not synced: each server's copy means something different (SYNC BARRIER).
---   RLS on, no policy: no login reads it directly. Why: the lockdown and the server id are the
---     sync's own state; the apps learn "server offline / switching" from the local server.
+--   RLS: on the cloud, only the business's active shop PC reads its own row, and only id_business and switch_requested_to
+--     (a two-column grant; 0204), sent live (REALTIME RULE) so it hears at once that the owner asked to switch to it. No other
+--     login reads the table, and on the local server none does. Why only two: pos_reset_hash is the owner's password. A
+--     column added later stays unreadable.
+--     Why no other login: the lockdown and the server id are the sync's own state; the apps learn "server offline /
+--     switching" from the local server.
 --   The FK's ON DELETE CASCADE is harmless: a business is never deleted.
 --   PRIMARY KEY (id_business)
 --   FOREIGN KEY (id_business) REFERENCES Business(id) ON DELETE CASCADE

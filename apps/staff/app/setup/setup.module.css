@@ -45,6 +45,8 @@
 .show:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* a lone button under a centred form is centred (STRICT SCREEN RULES 17) */
 .submit { justify-self: center; }
+/* two buttons of one stage, centred under its lines */
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 /* also inside a part that opens and closes, which is not a grid */
 .again .submit { display: flex; width: fit-content; margin-inline: auto; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }

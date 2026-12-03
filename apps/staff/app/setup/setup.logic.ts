@@ -36,6 +36,7 @@ export function useSetup() {
   // the network card: its own error and the card being saved, apart from the forms above
   const [netError, setNetError] = useState<string | null>(null);
   const [netBusy, setNetBusy] = useState(false);
+  const [notYet, setNotYet] = useState(false);   // Check now: the owner has not switched yet
   const [netOpen, setNetOpen] = useState(false);   // once chosen, the choice is one line until Change opens it again
 
   const load = useCallback(async () => {
@@ -100,6 +101,17 @@ export function useSetup() {
     } finally { sending.current = false; setNetBusy(false); }
   }, [db, load]);
 
+  /** Check now (Approved): the PC asks the cloud whether the owner switched to it. Still approved = not yet, and it says so. */
+  const check = useCallback(async () => {
+    if (sending.current) return;
+    sending.current = true; setBusy(true); setError(null); setNotYet(false);
+    try {
+      const st = await withTimeout(db.shopPc.check());
+      setStatus(st); setNotYet(st.stage === "approved" && !st.problem);
+    } catch (x) { setError(setupErrorKey(errorCode(x))); }
+    finally { sending.current = false; setBusy(false); }
+  }, [db]);
+
   const startOver = useCallback(async () => {
     setBusy(true); setError(null);
     try { setStatus(await withTimeout(db.shopPc.startOver())); }
@@ -110,7 +122,7 @@ export function useSetup() {
   return {
     status, loadError, retry: () => void load(), slug, setSlug: (v: string) => { setSlug(v); setError(null); },
     username, setUsername: (v: string) => { setUsername(v); setError(null); }, password, setPassword: (v: string) => { setPassword(v); setError(null); },
-    showPassword, toggleShow: () => setShowPassword((v) => !v), busy, error, blockedMinutes, ask, startOver,
+    showPassword, toggleShow: () => setShowPassword((v) => !v), busy, error, blockedMinutes, ask, startOver, check, notYet,
     againOpen, openAgain: () => { setAgainOpen(true); setError(null); }, startAgain,
     netError, netBusy, chooseNetwork, netOpen, openNetwork: () => { setNetOpen(true); setNetError(null); },
   };

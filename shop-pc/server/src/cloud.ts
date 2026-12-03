@@ -159,10 +159,16 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
       if (!t) return () => undefined;
       // one Realtime subscription per business for the whole PC, never one per tablet (CLAUDE.md section 2)
       const client = createClient(base, opts.key, { accessToken: async () => token() ?? t });
-      const channel: RealtimeChannel = client.channel(`shop-pc-${table}`)
-        .on("postgres_changes", { event: "*", schema: "public", table }, (p) => onChange(p.eventType))
-        .subscribe((status) => { if (status === "SUBSCRIBED") onConnected(); });
-      return () => { void client.removeChannel(channel); client.realtime.disconnect(); };
+      let channel: RealtimeChannel | null = null, stopped = false;
+      // the login first, then the join. Why: joined in the same instant, the join goes out without it, and the cloud keeps the
+      // PC as a stranger: an empty "something changed" for every business's orders, instead of its own (owner, 2026-12-02)
+      void client.realtime.setAuth().then(() => {
+        if (stopped) return;
+        channel = client.channel(`shop-pc-${table}`)
+          .on("postgres_changes", { event: "*", schema: "public", table }, (p) => onChange(p.eventType))
+          .subscribe((status) => { if (status === "SUBSCRIBED") onConnected(); });
+      });
+      return () => { stopped = true; if (channel) void client.removeChannel(channel); client.realtime.disconnect(); };
     },
   };
 }

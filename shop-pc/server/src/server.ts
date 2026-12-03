@@ -44,7 +44,7 @@ export type Identity = { slug: string | null; type: string | null; ready: boolea
   /** cloud: the business works on the cloud and this PC only prints and passes every request on (proxy.ts) */
   mode?: "local" | "cloud" };
 export type Deps = { db: Database; catalog: Catalog; key: string; identity: () => Identity; appDir: string; orders?: Orders;
-  setup?: Pick<Lifecycle, "status" | "ask" | "startOver" | "startAgain">; now?: () => number;
+  setup?: Pick<Lifecycle, "status" | "ask" | "check" | "startOver" | "startAgain">; now?: () => number;
   /** the printers this PC reaches (printers.ts), for the Printers page */
   printers?: { found(): Promise<FoundPrinter[]> };
   /** cloud mode: where requests are passed on, and the cloud's check of its own logins (jwt.ts) */
@@ -375,6 +375,8 @@ export function createHandler(deps: Deps) {
       json(res, 200, setupStatus());
       return;
     }
+    // Check now: asks the cloud at once whether the owner switched to this PC. No login: it only asks, one at a time
+    if (path === "/setup/v1/check" && req.method === "POST") { await deps.setup.check(); json(res, 200, setupStatus()); return; }
     if (path === "/setup/v1/start-over" && req.method === "POST") { deps.setup.startOver(); json(res, 200, setupStatus()); return; }
     // TRYING HYBRID AGAIN: the owner's own username and password (checked by the cloud) empty this PC; `confirm` once the
     // owner was told what never reached the cloud

@@ -7,6 +7,8 @@ import { startLifecycle } from "./lifecycle.ts";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
+import { createHandler } from "./server.ts";
 import { createPairing, PairingError, type Pairing } from "./pairing.ts";
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
@@ -73,7 +75,7 @@ test("cloud mode with a shop PC: approved for a cloud business, it prints from t
   assert.equal(life.mode(), "cloud", "every request is passed on");
   assert.ok(rpcs.includes("list_print_jobs_cloud"), "it prints from the cloud");
   assert.ok(rpcs.includes("push_system_errors"), "its own error rows reach the developer (its certificate not renewed)");
-  assert.deepEqual(watched.sort(), ["reservation", "reservation_order", "reservation_order_pending"], "one subscription per table, for the whole PC");
+  assert.deepEqual(watched.sort(), ["business_sync", "reservation", "reservation_order", "reservation_order_pending"], "one subscription per table, for the whole PC");
   await life.stop();
   const hybrid = setup("approved", 0, "hybrid");
   assert.equal(hybrid.life.mode(), "local", "approved for a hybrid business: it copies, it does not pass on");
@@ -170,4 +172,107 @@ test("the PC's clock was years behind and is set right: its run-out login to the
   t.mock.timers.reset();
   await life.stop();
   rmSync(dir, { recursive: true, force: true });
+});
+
+// the owner's switch (owner, 2026-12-02): heard live, never asked for every 15 seconds. The cloud's answers come from `answer`,
+// so each test says what the owner did; `asked` counts the requests the PC made
+async function cloudPc(t: { mock: { timers: { enable(o: { apis: "setTimeout"[] }): void; tick(ms: number): void; reset(): void } } }) {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-life-"));
+  const now = 1_800_000_000;
+  writeFileSync(join(dir, "pairing.json"), JSON.stringify({ id_local_server: "pc", slug: "riva", paired: true, id_business: 1, type: "restaurant",
+    sync_type: "cloud", local_ready: false, expires_at: now + 86400 }));
+  const st = { switched: false, online: true, asked: 0, hold: null as Promise<void> | null };
+  const pairing = createPairing({ dataDir: dir, cloudUrl: "http://cloud.test", cloudKey: "k", now: () => now, fetch: async () => {
+    st.asked++;
+    if (!st.online) throw new TypeError("fetch failed");
+    const answer = JSON.stringify({ server_token: "a.1", sync_token: "a.2", expires_at: now + 86400, id_business: 1, type: "restaurant",
+      sync_type: "cloud", switch_requested_to: st.switched ? "hybrid" : null });
+    if (st.hold) await st.hold;
+    return new Response(answer, { status: 200 });
+  } });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { db, cloud } = pretend(0);
+  let tell = () => {}, reconnect = () => {};
+  const live = { ...cloud, watch: (table: string, onChange: () => void, onConnected: () => void) => {
+    if (table === "business_sync") { tell = onChange; reconnect = onConnected; }
+    return () => undefined;
+  } } as unknown as Cloud;
+  const settled = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
+  // the copy never ends here: the test is over once it begins
+  const life = startLifecycle({ db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud: live, syncCloud: live, onReady: () => undefined,
+    log: () => undefined, zone: async () => null, download: (() => new Promise(() => undefined)) as never });
+  await settled();
+  return { st, life, settled, tell: () => tell(), reconnect: () => reconnect(), pass: async (ms: number) => { t.mock.timers.tick(ms); await settled(); },
+    end: async () => { t.mock.timers.reset(); await life.stop(); rmSync(dir, { recursive: true, force: true }); } };
+}
+
+test("a PC that only prints asks the cloud every 30 minutes, not every 15 seconds", async (t) => {
+  const pc = await cloudPc(t);
+  assert.equal(pc.st.asked, 1, "at the start");
+  for (let i = 0; i < 100; i++) await pc.pass(15_000);   // 25 minutes
+  assert.equal(pc.st.asked, 1, "nothing asked for 25 minutes");
+  await pc.pass(5 * 60_000);
+  assert.equal(pc.st.asked, 2);
+  await pc.end();
+});
+
+test("the owner taps Switch to the shop PC: the cloud tells the PC, which asks once and starts copying", async (t) => {
+  const pc = await cloudPc(t);
+  pc.st.switched = true;
+  pc.tell();
+  await pc.settled();
+  assert.equal(pc.st.asked, 2, "asked once");
+  assert.equal(pc.life.status().stage, "preparing");
+  await pc.end();
+});
+
+test("the message was lost: the PC looks again when its live connection comes back, or at Check now", async (t) => {
+  const a = await cloudPc(t);
+  a.st.switched = true;
+  a.reconnect();
+  await a.settled();
+  assert.equal(a.life.status().stage, "preparing", "at the reconnect");
+  await a.end();
+  const b = await cloudPc(t);
+  await b.life.check();
+  assert.deepEqual([b.life.status().stage, b.life.status().problem], ["approved", null], "not switched yet");
+  b.st.online = false;
+  await b.life.check();
+  assert.equal(b.life.status().problem, "CLOUD_UNREACHABLE", "no internet: the page says so");
+  b.st.online = true; b.st.switched = true;
+  await b.life.check();
+  assert.deepEqual([b.life.status().stage, b.life.status().problem], ["preparing", null], "Check now: it copies");
+  await b.end();
+});
+
+test("the owner taps while an older answer is under way: asked once more, never left for 30 minutes", async (t) => {
+  const pc = await cloudPc(t);
+  let release = () => {};
+  pc.st.hold = new Promise((r) => { release = r; });
+  const first = pc.life.check();           // the cloud answers "no", slowly
+  await pc.settled();
+  pc.st.switched = true;
+  for (let i = 0; i < 20; i++) pc.tell();  // the tap, and a flood of messages
+  release(); pc.st.hold = null;
+  await first;
+  assert.equal(pc.st.asked, 3, "once more, not once per message");
+  assert.equal(pc.life.status().stage, "preparing");
+  await pc.end();
+});
+
+test("Check now over the setup page's own address: a POST without a login; it answers where the PC stands then", async () => {
+  let checked = 0;
+  const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
+    setup: { check: async () => { checked++; }, status: () => ({ stage: checked ? "preparing" : "approved", slug: "riva", problem: null }) } as never,
+    identity: () => ({ slug: "riva", type: "restaurant", ready: true }) });
+  const call = (method: string) => new Promise<{ status: number; stage?: string }>((resolve) => {
+    const req = Object.assign(Readable.from([]), { method, url: "/setup/v1/check", headers: { host: "riva.local.fasolya.com" }, socket: { remoteAddress: "192.168.1.50" } });
+    let status = 0;
+    const res = { writeHead: (s: number) => { status = s; return res; }, setHeader: () => res, end: (b: string) => resolve({ status, stage: JSON.parse(b).stage }) };
+    void handler(req as never, res as never);
+  });
+  assert.notEqual((await call("GET")).status, 200, "a link or a picture on another page cannot set it off");
+  assert.equal(checked, 0);
+  const r = await call("POST");
+  assert.deepEqual([r.status, r.stage, checked], [200, "preparing", 1]);
 });

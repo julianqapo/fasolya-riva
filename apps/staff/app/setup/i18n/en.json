@@ -105,5 +105,9 @@
   "network.using": "Tablets reach this PC on {name} · {address}",
   "network.change": "Change",
   "help.network_change.summary": "Shows this PC's networks again, to pick another one.",
-  "help.network_change.step.1": "Pick the one the tablets are on."
+  "help.network_change.step.1": "Pick the one the tablets are on.",
+  "check": "Check now",
+  "check.not_yet": "Checked: the owner has not switched to this PC yet.",
+  "help.check.summary": "Asks the cloud whether the owner switched to this PC.",
+  "help.check.step.1": "Tap it when the copy does not start by itself."
 }

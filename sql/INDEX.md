@@ -815,3 +815,4 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0201_print_skip_no_printer](migrations/0201_print_skip_no_printer.sql) — both: the print list skips lines no printer prints; closed bills' lines are marked printed after 7:00 (PRINT TICKET RULE)
 - [0202_push_system_errors_clash](migrations/0202_push_system_errors_clash.sql) — cloud: push_system_errors never skips a new shop PC's error because the old PC had its number
 - [0203_carry_on_system_errors](migrations/0203_carry_on_system_errors.sql) — local: carry_on_system_errors (a new shop PC's error numbers carry on after the old PC's)
+- [0204_switch_live](migrations/0204_switch_live.sql) — cloud: the shop PC hears live that the owner asked to switch to it (business_sync: two columns, only its own active PC)

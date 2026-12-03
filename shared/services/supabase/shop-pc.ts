@@ -96,6 +96,7 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     },
     setupStatus: () => pc("status"),
     ask: (slug, username, password) => pc("ask", { slug, username, password }),
+    check: () => pc("check", {}),
     startOver: () => pc("start-over", {}),
     // the setup page is served only by the PC; at its own localhost the PC needs no login, from another device the staff
     // login of this PC (a stranger on the Wi-Fi must not point the tablets away)

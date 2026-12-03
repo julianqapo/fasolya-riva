@@ -7,6 +7,7 @@ import { createServer, type Server, type IncomingMessage } from "node:http";
 import { mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { WebSocketServer } from "ws";
 import { createCloud, CloudError } from "./cloud.ts";
 
 let server: Server, url = "", dir = "", seen: IncomingMessage[] = [];
@@ -120,4 +121,24 @@ test("GUARD: every cloud call that carries many rows has the long wait, and no o
     }
   }
   for (const b of BULK) assert.ok(seenCalls.has(b), `${b} is found`);
+});
+
+// found on the real cloud (2026-12-02): the first join went out before the login was set, the cloud kept the PC as a stranger
+// ("anon"), and sent it an empty "something changed" for every business's orders instead of its own
+test("live: the PC joins with its own login from the first message, never as a stranger", async () => {
+  const joins: { access_token?: string }[] = [];
+  const wss = new WebSocketServer({ server });
+  wss.on("connection", (ws) => ws.on("message", (d) => {
+    const [, , , event, payload] = JSON.parse(String(d)) as [string, string, string, string, { access_token?: string }];
+    if (event === "phx_join") joins.push(payload);
+  }));
+  const stop = cloudWith(TOKEN).watch("reservation", () => undefined, () => undefined);
+  for (let i = 0; i < 100 && !joins.length; i++) await new Promise((r) => setTimeout(r, 20));
+  stop();
+  // stopped before it ever joined: it never does
+  cloudWith(TOKEN).watch("reservation", () => undefined, () => undefined)();
+  await new Promise((r) => setTimeout(r, 100));
+  for (const c of wss.clients) c.terminate();
+  wss.close();
+  assert.deepEqual(joins.map((j) => j.access_token), [TOKEN]);
 });

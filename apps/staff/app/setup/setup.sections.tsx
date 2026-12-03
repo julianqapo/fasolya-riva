@@ -199,8 +199,14 @@ function Approved({ t, language, s, touch }: P) {
             aside={(s.status?.network?.cards.length ?? 0) > 1} showMore={!networkOpen(s)} />
         </div>
       </Reveal>
-      <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
-        {t("open_app")}</Button>
+      <div className={styles.actions}>
+        {/* the PC hears of the switch by itself; this asks at once when it did not (owner, 2026-12-02). Not on a PC that must
+            start again first: it cannot switch yet */}
+        {!again && <Button touch={touch} data-help="setup-check" loading={s.busy} onClick={() => void s.check()}>{t("check")}</Button>}
+        <Button variant="primary" touch={touch} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>{t("open_app")}</Button>
+      </div>
+      {!again && <Reveal show={s.notYet && !s.status?.problem}><p className={styles.hint} role="status">{t("check.not_yet")}</p></Reveal>}
+      {!again && <Problem t={t} error={s.error} />}
       <Reveal show={!again || !s.againOpen}><Network t={t} s={s} touch={touch} /></Reveal>
       {again && <StartAgain t={t} language={language} s={s} touch={touch} />}
     </>

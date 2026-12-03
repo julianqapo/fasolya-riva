@@ -130,6 +130,9 @@ export interface ShopPcDb {
   /** On the shop PC's setup page: the network card tablets reach it on (no login at the PC itself; from another device a
    *  staff login of this PC). Errors: LOGIN_AGAIN (log in on this PC first), INVALID_VALUE (that card is not on the PC now). */
   chooseNetwork(card: string): Promise<SetupStatus>;
+  /** Check now, on the shop PC's setup page: the PC asks the cloud at once whether the owner switched to it, and answers where
+   *  it stands then (`problem` CLOUD_UNREACHABLE when the cloud did not answer). */
+  check(): Promise<SetupStatus>;
   /** After the owner said no: ask again (maybe for another business). */
   startOver(): Promise<SetupStatus>;
 }
