@@ -25,7 +25,7 @@ import { CLOUD_TABLES, OrderError, type Orders } from "./orders.ts";
 import { CloudError } from "./cloud.ts";
 import { PairingError } from "./pairing.ts";
 import type { FoundPrinter } from "./printers.ts";
-import { passOn, passedOn } from "./proxy.ts";
+import { ownerOnCloud, passOn, passedOn } from "./proxy.ts";
 import type { EmergencyStatus } from "./emergency.ts";
 import type { NetworkStatus } from "./network.ts";
 import type { Lifecycle } from "./lifecycle.ts";
@@ -333,17 +333,22 @@ export function createHandler(deps: Deps) {
       emergency: deps.emergency?.() ?? null, network: deps.network?.status() ?? null, clock_wrong: clockWrong };
   }
 
-  /** The setup page's calls (pairing): what stage the PC is in, a staff member asking for it, and asking again after the
-   *  owner said no. Asking carries the person's own username and password, which the cloud checks. The status, from another
-   *  device, needs a staff login this PC signed: it names who asked, the network cards and how many changes never reached
-   *  the cloud. On this computer (the installer page at localhost) it stays open, since nobody has a login yet. On the plain
-   *  emergency door, while that door is open, it stays open too: staff see whose PC it is before they log in again. */
-  async function ownerLogin(claims: Claims): Promise<boolean> {
+  /** Whether the login is the owner's: from this PC's staff, or, when the business works on the cloud, from the cloud (the
+   *  PC's own staff table is empty then, and the real owner was told "only the owner", 2026-12-03). */
+  async function ownerLogin(req: IncomingMessage, claims: Claims): Promise<boolean> {
+    if (deps.identity().mode === "cloud" && deps.cloud) {
+      return ownerOnCloud({ cloudUrl: deps.cloud.url, cloudKey: deps.cloud.key, authorization: req.headers.authorization ?? "", claims });
+    }
     return deps.db.asLogin("authenticated", claims, async (q) => (await q(
       "SELECT s.is_admin AND public.fn_rls_staff_business() = s.id_business AS r FROM public.staff s WHERE s.id_business = $1 AND s.id = $2",
       [claims.id_business, claims.id_staff])).rows[0]?.r === true);
   }
 
+  /** The setup page's calls (pairing): what stage the PC is in, a staff member asking for it, and asking again after the
+   *  owner said no. Asking carries the person's own username and password, which the cloud checks. The status, from another
+   *  device, needs a staff login this PC signed: it names who asked, the network cards and how many changes never reached
+   *  the cloud. On this computer (the installer page at localhost) it stays open, since nobody has a login yet. On the plain
+   *  emergency door, while that door is open, it stays open too: staff see whose PC it is before they log in again. */
   async function setupCall(req: IncomingMessage, res: ServerResponse, path: string) {
     // this PC's version: any staff login reads it (Settings shows it); Update now is the owner's (CLAUDE.md section 2)
     if (path === "/setup/v1/updates" || path === "/setup/v1/update-now") {
@@ -352,7 +357,7 @@ export function createHandler(deps: Deps) {
       if (!deps.updates) { json(res, 200, null); return; }
       if (path === "/setup/v1/updates" && req.method === "GET") { json(res, 200, deps.updates.status()); return; }
       if (path === "/setup/v1/update-now" && req.method === "POST") {
-        if (!(await ownerLogin(claims))) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
+        if (!(await ownerLogin(req, claims))) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
         const started = await deps.updates.updateNow();
         if (!started) { json(res, 409, appError("NO_UPDATE", "no new version is ready")); return; }
         json(res, 200, { updating: true });
@@ -376,7 +381,7 @@ export function createHandler(deps: Deps) {
       const claims = login(req);
       if (!here) {
         if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in to choose the network")); return; }
-        if (!(await ownerLogin(claims))) { json(res, 403, appError("OWNER_ONLY", "only the owner chooses the network")); return; }
+        if (!(await ownerLogin(req, claims))) { json(res, 403, appError("OWNER_ONLY", "only the owner chooses the network")); return; }
       }
       const raw = await readBody(req);
       const card = raw && typeof raw === "object" ? (raw as Record<string, unknown>).card : undefined;
@@ -452,7 +457,7 @@ export function createHandler(deps: Deps) {
       if (path === "/orders/v1/conflicts") {
         const claims = login(req);
         if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
-        if (!deps.orders) { json(res, 200, []); return; }
+        if (!deps.orders || deps.identity().mode === "cloud") { json(res, 200, []); return; }   // on the cloud no order waits for this PC
         if (req.method === "GET") { json(res, 200, await deps.orders.conflicts(claims)); return; }
         json(res, 405, appError("INVALID_VALUE", "not this way"));
         return;

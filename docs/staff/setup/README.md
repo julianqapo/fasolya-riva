@@ -81,7 +81,9 @@ The status from another device needs a staff login of this PC (LOGIN_AGAIN); on 
 installer page works before anyone has logged in. The staff screens send that login with the poll. The plain emergency
 door, while it is open, still answers with no login: staff see whose PC it is before they log in again.
 Choosing a network: LOGIN_AGAIN (a tablet with no staff login of this PC: "Log in on this PC first", with **Log in to choose**);
-OWNER_ONLY (a waiter: "Only the owner can choose the network"); INVALID_VALUE (that card is gone, unplugged meanwhile: the list is read again).
+OWNER_ONLY (a waiter: "Only the owner can choose the network"); INVALID_VALUE (that card is gone, unplugged meanwhile: the list is read again);
+CLOUD_UNREACHABLE (a business that works on the cloud, with no internet: the PC asks the cloud who the owner is. On the PC
+itself the network can still be chosen).
 
 ## Layouts
 As the login: one centred column, Fasolya's mark above the card and the appearance bar under it: 400px on a large screen,

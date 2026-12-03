@@ -133,7 +133,10 @@ granted to staff logins.
    The PC checks the cloud's staff logins with the cloud's public keys (jwt.ts: createCloudVerifier) for its live updates
    and pages (keys read at start, every minute while it has none, every hour, and on a login with a key it does not know), and takes only its own business's: the cloud signs every business's staff logins, so a waiter of another
    business on the shop's Wi-Fi is refused (a PC not paired yet takes none); one cloud subscription per table (bills, order lines, app orders) feeds every tablet, each joined with the PC's own login (cloud.ts: `watch` gives the login before it subscribes; joined in the same instant, the cloud kept the PC as a stranger and sent it an empty message for every business's change); the print worker reads
-   list_print_jobs_cloud and marks with mark_lines_printed_cloud. When the owner switches to the shop PC, this stops and the
+   list_print_jobs_cloud and marks with mark_lines_printed_cloud. What only the owner may do on the PC (Update now, the
+   network card from a tablet) asks the cloud, with the person's own login, whether they are the owner (proxy.ts:
+   ownerOnCloud): LOGIN_AGAIN when the cloud does not take the login, CLOUD_UNREACHABLE without internet. Why not this PC's
+   staff table: it is empty for a business on the cloud, so Riva, the owner, was told "only the owner can do this". When the owner switches to the shop PC, this stops and the
    copy starts.
 **The secure address** (https.ts; CLAUDE.md section 2, Local address and HTTPS): once paired, the PC gets a real
    certificate for `<slug>.local.fasolya.com` from Let's Encrypt (DNS proof: the cloud's `shop-pc-dns` function writes the
@@ -154,8 +157,8 @@ granted to staff logins.
    card (often a hidden one) for up to five minutes. When the route arrives, the name is pointed at once.
    The card's name is saved in `<data>/network.json`, never its address, so a new address from the router is followed; the
    chosen card gone, one card left is used, several and the question comes back. Choosing (`POST /setup/v1/network`) needs
-   the PC itself (the installer's localhost page, no login) or the owner's login this PC signed (OWNER_ONLY for a waiter,
-   LOGIN_AGAIN with no login); a card the PC does not have is INVALID_VALUE. Why not a waiter: Sara picks the laptop's
+   the PC itself (the installer's localhost page, no login) or the owner's login (OWNER_ONLY for a waiter, LOGIN_AGAIN
+   with no login; who the owner is: Cloud mode, below); a card the PC does not have is INVALID_VALUE. Why not a waiter: Sara picks the laptop's
    virtual card, the name points at an address no tablet can reach, and the kitchen tickets stop. Why the card and not its
    address: the router may give the PC a new address any day, and the PC follows its card. Example: Riva's laptop listed
    its Linux tools' 172.20.48.1 first, and every tablet showed "server offline"; now the page asks, recommending Wi-Fi.
@@ -295,7 +298,7 @@ signature, the package's SHA-256, never an older version unless its own is withd
 business's time zone (a check running over 4:00, or failing then, keeps that time; a PC asleep or off at 4 am waits for
 the next one, never installing in the middle of the day; going back from a withdrawn version is at once) or at the owner's Update now: it writes `versions/next` and stops with code 75, and the launcher
 starts that version, going back if it stops before it said it works (`versions/works`, 2 minutes after it fully started). The staff app reads it at `GET /setup/v1/updates` (any staff
-login) and installs at `POST /setup/v1/update-now` (the owner only: OWNER_ONLY; NO_UPDATE when none is ready); Settings →
+login) and installs at `POST /setup/v1/update-now` (the owner only: OWNER_ONLY, or CLOUD_UNREACHABLE in cloud mode without internet; NO_UPDATE when none is ready); Settings →
 Business shows it as "This shop PC". Each version brings the Node.js it runs on and, on Windows, PostgreSQL's program
 files, which it moves the database to when it starts (`postgres-windows.ts`); on Linux it asks for PostgreSQL's fixes at
 4:30. The whole flow: shop-pc/installer/README.md (Node.js and PostgreSQL updates). `FASOLYA_PLATFORM` (e.g. linux-x64)

@@ -100,6 +100,7 @@
   "network.login": "Log in to choose",
   "network.error.LOGIN_AGAIN": "Log in on this PC first, then choose the network.",
   "network.error.INVALID_VALUE": "That network is not on this PC any more. Choose another.",
+  "network.error.CLOUD_UNREACHABLE": "The cloud can't be reached. Check the internet and try again.",
   "network.error.OWNER_ONLY": "Only the owner can choose the network. Log in with the owner's username.",
   "help.network.summary": "Picks the network the tablets use to reach this PC.",
   "help.network.step.1": "Tap the one the router gives; it is marked recommended.",

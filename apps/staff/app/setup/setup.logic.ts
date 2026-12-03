@@ -98,7 +98,7 @@ export function useSetup() {
     try { setStatus(await withTimeout(db.shopPc.chooseNetwork(card))); setNetOpen(false); }
     catch (x) {
       const code = errorCode(x);
-      setNetError(code === "LOGIN_AGAIN" || code === "INVALID_VALUE" || code === "OWNER_ONLY" ? `network.error.${code}` : setupErrorKey(code));
+      setNetError(code === "LOGIN_AGAIN" || code === "INVALID_VALUE" || code === "OWNER_ONLY" || code === "CLOUD_UNREACHABLE" ? `network.error.${code}` : setupErrorKey(code));
       if (code === "INVALID_VALUE") void load();   // the card went away: show the cards there are now
     } finally { sending.current = false; setNetBusy(false); }
   }, [db, load]);

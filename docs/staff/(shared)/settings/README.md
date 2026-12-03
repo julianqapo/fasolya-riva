@@ -81,7 +81,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     now** (the owner) opens its window: the new version starts now instead of at 4 am, and the tablets show "server
     offline" for a few seconds. Why: an owner who knows a fix is waiting should not have to wait for the night; why 4 am
     otherwise, CLAUDE.md section 2, When the shop PC installs. The window closes on "Updating: the shop PC is starting the
-    new version"; the PC answers before it stops, so the owner never sees "no connection" for an update that is starting.
+    new version" (for a business that works on the cloud the PC first asks the cloud who the owner is, so without internet it
+    says "The cloud can't be reached"); the PC answers before it stops, so the owner never sees "no connection" for an update that is starting.
 - **Notes:** the saved order notes ("No onion") as chips, each with ✕ to remove it at once (remove_shortcut_order);
   **+ Note** opens its window (add_shortcut_order, 1–100 characters; a note already saved is kept once). Both need
   `manage_menu`. On the Bill, a dish's note window shows them as chips: a tap adds the note to the dish.

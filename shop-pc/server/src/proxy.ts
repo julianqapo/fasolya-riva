@@ -4,9 +4,12 @@
 // they came, with the cloud's publishable key in place of the app's "shop-pc"; the cloud checks every login and right
 // itself (RLS, the functions' own checks), so the PC decides nothing about them. Only the staff login is narrowed: this PC
 // serves one business, so another link name gets the answer of a wrong password.
+// What only the PC can do (its update, its network card) it answers itself, and asks the cloud who the owner is (ownerOnCloud).
 // Why pass through instead of a copy: a cloud-mode business has no local database copy; the PC is there only to print and to
 // give the tablets one address on the shop's network.
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { CloudError } from "./cloud.ts";
+import type { Claims } from "./jwt.ts";
 
 const PASSED = /^\/(rest|auth|storage|functions)\/v1\//;
 const REQUEST_HEADERS = ["authorization", "content-type", "accept", "prefer", "range", "range-unit", "accept-profile", "content-profile",
@@ -60,4 +63,22 @@ export async function passOn(req: IncomingMessage, res: ServerResponse, opts: { 
   for (const h of RESPONSE_HEADERS) { const v = r.headers.get(h); if (v) out[h] = v; }
   res.writeHead(r.status, out);
   res.end(Buffer.from(await r.arrayBuffer()));
+}
+
+/** Cloud mode: whether this login is the business's owner, asked of the cloud with the person's own login, so its read
+ *  policies decide (a removed or logged-out person reads nothing). The PC's own staff table is empty then.
+ *  Errors: LOGIN_AGAIN (the cloud does not take this login), CLOUD_UNREACHABLE (no answer, or not the cloud's: a Wi-Fi's
+ *  own page), never "not the owner" for either. */
+export async function ownerOnCloud(opts: { cloudUrl: string; cloudKey: string; authorization: string; claims: Claims }): Promise<boolean> {
+  const search = new URLSearchParams({ select: "is_admin", id_business: `eq.${opts.claims.id_business}`, id: `eq.${opts.claims.id_staff}` });
+  let status = 0, rows: unknown = null;
+  try {
+    const r = await fetch(`${opts.cloudUrl.replace(/\/+$/, "")}/rest/v1/staff?${search}`,
+      { headers: { apikey: opts.cloudKey, authorization: opts.authorization, accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
+    status = r.status;
+    rows = await r.json();
+  } catch { /* no answer in time, or not JSON: refused below */ }
+  if (status === 401) throw new CloudError("LOGIN_AGAIN", 401, "log in again");
+  if (status !== 200 || !Array.isArray(rows)) throw new CloudError("CLOUD_UNREACHABLE", 502, "the cloud cannot be reached from the shop PC");
+  return (rows[0] as { is_admin?: unknown } | null | undefined)?.is_admin === true;
 }

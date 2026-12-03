@@ -126,11 +126,12 @@ export interface ShopPcDb {
   /** On the shop PC's own address: its version and the next one; null on the cloud (and on a PC set up by hand). */
   pcVersion(): Promise<PcVersion | null>;
   /** Update now (the owner, on the shop PC's address): the PC finishes its printing and starts the new version; tablets
-   *  show "server offline" for a few seconds. Errors: OWNER_ONLY, NO_UPDATE (none is ready), CLOUD_ONLY (on the cloud). */
+   *  show "server offline" for a few seconds. Errors: OWNER_ONLY, NO_UPDATE (none is ready), CLOUD_ONLY (on the cloud),
+   *  CLOUD_UNREACHABLE (a business on the cloud: the PC asks the cloud who the owner is). */
   updateNow(): Promise<void>;
   /** On the shop PC's setup page: the network card tablets reach it on (no login at the PC itself; from a tablet the
    *  owner's login). Errors: LOGIN_AGAIN (log in on this PC first), OWNER_ONLY (a waiter), INVALID_VALUE (that card is not
-   *  on the PC now). */
+   *  on the PC now), CLOUD_UNREACHABLE (as updateNow). */
   chooseNetwork(card: string): Promise<SetupStatus>;
   /** Check now, on the shop PC's setup page: the PC asks the cloud at once whether the owner switched to it, and answers where
    *  it stands then (`problem` CLOUD_UNREACHABLE when the cloud did not answer). */

@@ -13,7 +13,7 @@ import { createHandler } from "./server.ts";
 import { readFileSync } from "node:fs";
 import { CLOUD_ONLY_FUNCTIONS, RELAYED_FUNCTIONS } from "./cloud-calls.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
-import { signJwt } from "./jwt.ts";
+import { signJwt, verifyJwt } from "./jwt.ts";
 import { createLive, listen } from "./live.ts";
 import { createClient } from "@supabase/supabase-js";
 
@@ -278,4 +278,55 @@ test("the database connection is cut in the middle of a request: that request fa
   const next = await own.asLogin("authenticated", {}, async (q) => (await q("SELECT 1 AS ok")).rows[0].ok);
   assert.equal(next, 1, "the next request gets a fresh connection");
   await own.close();
+});
+
+// cloud mode: the PC's own staff table is empty, so a PC that asked it refused the real owner ("only the owner …"). The cloud
+// here is the server above: it answers the staff table as Supabase does, with the same rows and read policies.
+test("cloud mode: the cloud says who the owner is, for Update now and the network card; anything else changes nothing", { skip }, async (t) => {
+  const PC_KEY = "this-pcs-own-key-".padEnd(48, "y");
+  const done: string[] = [];
+  let broken: [number, string] = [200, "null"];   // what the broken cloud answers
+  const brokenCloud = createServer((_q, r) => r.writeHead(broken[0]).end(broken[1]));
+  await new Promise<void>((r) => brokenCloud.listen(0, "127.0.0.1", r));
+  t.after(() => { brokenCloud.closeAllConnections(); brokenCloud.close(); });
+  /** Update now and the network card, from a tablet, on a PC whose cloud is at `url`. */
+  const both = async (url: string, login: string) => {
+    const handle = createHandler({ key: PC_KEY, appDir: "/nonexistent", catalog: {} as never,
+      db: { asLogin: async (_r: string, _c: object, run: (q: () => Promise<{ rows: [] }>) => unknown) => run(async () => ({ rows: [] })) } as never,   // no staff here
+      identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "cloud" }),
+      cloud: { url, key: "sb_publishable_x", verify: (token, n) => verifyJwt(token, KEY, n) },
+      updates: { status: () => ({}) as never, updateNow: async () => !!done.push("update") },
+      network: { status: () => ({}) as never, choose: (card) => !!done.push(card) }, setup: { status: () => ({ stage: "ready" }) } as never });
+    const pc = createServer((q, r) => {
+      Object.defineProperty(q.socket, "remoteAddress", { value: "192.168.1.50", configurable: true });   // on this computer itself the card needs no login
+      void handle(q, r);
+    });
+    await new Promise<void>((r) => pc.listen(0, "127.0.0.1", r));
+    const answers = [];
+    for (const [path, body] of [["update-now", {}], ["network", { card: "Wi-Fi" }]] as const) {
+      const r = await fetch(`http://127.0.0.1:${(pc.address() as { port: number }).port}/setup/v1/${path}`, { method: "POST",
+        headers: { authorization: `Bearer ${login}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+      answers.push(r.status === 200 ? "done" : `${r.status} ${(await r.json()).code}`);
+    }
+    pc.closeAllConnections(); pc.close();
+    return answers;
+  };
+  const at = Math.floor(Date.now() / 1000);
+  const idOwner = Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id);
+  const owner = await signJwt(claimsFor(1, idOwner, at, randomUUID()), KEY), waiter = await token();
+  const twice = (answer: string) => [answer, answer];
+
+  assert.deepEqual(await both(base, owner), twice("done"), "the owner");
+  assert.deepEqual(done.splice(0), ["update", "Wi-Fi"]);
+  assert.deepEqual(await both(base, waiter), twice("403 OWNER_ONLY"), "a waiter");
+  assert.deepEqual(await both(base, await signJwt(claimsFor(1, idOwner, at, randomUUID()), PC_KEY)), twice("401 LOGIN_AGAIN"),
+    "a login this PC signed before the business moved back to the cloud");
+  assert.deepEqual(await both("http://127.0.0.1:9", owner), twice("502 CLOUD_UNREACHABLE"), "no internet");
+  const brokenUrl = `http://127.0.0.1:${(brokenCloud.address() as { port: number }).port}`;
+  for (const [status, body, answer] of [[200, "null", "502 CLOUD_UNREACHABLE"], [200, "<html>log in to the Wi-Fi</html>", "502 CLOUD_UNREACHABLE"],
+    [503, "", "502 CLOUD_UNREACHABLE"], [200, "[]", "403 OWNER_ONLY"], [200, "[null]", "403 OWNER_ONLY"], [200, '[{"is_admin":"true"}]', "403 OWNER_ONLY"]] as const) {
+    broken = [status, body];
+    assert.deepEqual(await both(brokenUrl, owner), twice(answer), `the cloud answers ${status} ${body}`);
+  }
+  assert.deepEqual(done, [], "nothing was updated or chosen");
 });

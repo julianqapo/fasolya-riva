@@ -256,7 +256,7 @@
   "toast.pc_update": "Updating: the shop PC is starting the new version",
   "error.OWNER_ONLY": "Only the owner can update the shop PC. Log in with the owner's username.",
   "error.NO_UPDATE": "No new version is ready yet. It downloads by itself; try again in a few minutes.",
-  "error.CLOUD_UNREACHABLE": "The cloud can't be reached. The shop PC looks for updates again when the internet is back.",
+  "error.CLOUD_UNREACHABLE": "The cloud can't be reached. Check the internet and try again.",
   "error.UPDATE_BAD_SIGNATURE": "The update list is not signed by Fasolya, so the shop PC refused it. Contact support@fasolya.com.",
   "error.UPDATE_BAD_PACKAGE": "The downloaded update was damaged, so the shop PC refused it. It downloads it again within the hour.",
   "error.UPDATE_POSTGRES_FAILED": "The database's last fix did not install, so the shop PC stayed on the one before. Everything works; it tries again by itself.",
