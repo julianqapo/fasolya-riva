@@ -98,7 +98,7 @@ test("the setup call: at the PC itself with no login, or the owner from a tablet
   const setup = { status: () => ({ stage: "ready", slug: "riva" }) } as never;
   // the owner is staff 1; anyone else is refused. The real check reads is_admin in the database.
   const db = { asLogin: async (_r: string, _c: object, run: (q: (s: string, p: unknown[]) => Promise<{ rows: { r: boolean }[] }>) => unknown) =>
-    run(async (_s, p) => ({ rows: [{ r: p[1] === 1 }] })) };
+    run(async (_s, p) => ({ rows: [{ r: p[1] === 1, active: 1 }] })) };
   const handler = createHandler({ db: db as never, catalog: {} as never, key: KEY, appDir: "/nonexistent", setup, network: n,
     identity: () => ({ slug: "riva", type: "restaurant", ready: true }) });
   // a request as it arrives from `from` (the connection's own address: a header cannot fake it)

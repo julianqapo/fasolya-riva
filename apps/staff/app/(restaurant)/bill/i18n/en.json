@@ -108,6 +108,8 @@
   "error.ORDER_NOT_READY": "The kitchen has not finished this order yet.",
   "error.NOTE_REQUIRED": "Write why it is written off.",
   "error.CUSTOMER_INACTIVE": "This customer was removed. Choose another one.",
+  "error.DEBT_NEEDS_JOIN": "This customer uses the app but did not join this bill with its QR code. Choose another customer, or take a payment.",
+  "error.DEBT_NEEDS_INTERNET": "Without internet we can't check that this app customer was at this bill. Add a customer by name and phone, or take a payment.",
   "error.DEBT_ALREADY_PAID": "Part of this debt was already paid. Cancel that payment first, then try again.",
   "error.CUSTOMER_REMOVED": "This customer was removed, so their debt can no longer change. Nothing was changed.",
   "error.CASH_BACK_TOO_BIG": "The change is more than what was handed over.",

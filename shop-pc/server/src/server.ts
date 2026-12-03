@@ -26,6 +26,7 @@ import { CloudError } from "./cloud.ts";
 import { PairingError } from "./pairing.ts";
 import type { Printers } from "./printers.ts";
 import { dotsOf, drawTest, escpos } from "./ticket.ts";
+import { createStaffNow, type AskStaffNow } from "./staff-now.ts";
 import { ownerOnCloud, passOn, passedOn } from "./proxy.ts";
 import type { EmergencyStatus } from "./emergency.ts";
 import type { NetworkStatus } from "./network.ts";
@@ -64,6 +65,10 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   photos?: { store: PhotoStore; links: PhotoLinks };
   /** a hybrid tablet's push sign-up, passed on to the cloud for the staff member this PC checked (push.ts) */
   push?: PushRelay;
+  /** who joined one bill of this business with their phone, asked of the cloud (DEBT FROM JOIN RULE); missing with no cloud */
+  joins?: (idBill: number) => Promise<string[]>;
+  /** is the person behind a login still allowed in (staff-now.ts); made here when not given */
+  staffNow?: AskStaffNow;
   /** this PC's version and its next one (updates.ts); missing while developing */
   updates?: Pick<Updates, "status" | "updateNow"> };
 
@@ -136,6 +141,14 @@ function dbError(res: ServerResponse, e: unknown) {
   json(res, err.code === "42501" ? 403 : 400, { code: err.code, message: err.message ?? "", details: err.detail ?? null, hint: err.hint ?? null });
 }
 
+/** The bill whose joins the database needs before it saves a debt on a customer with the app; null for any other failure. */
+function needsJoins(e: unknown): number | null {
+  try {
+    const d = JSON.parse((e as { detail?: string }).detail ?? "null") as { code?: unknown; id?: unknown } | null;
+    return d?.code === "DEBT_NEEDS_INTERNET" && Number.isSafeInteger(d.id) ? d.id as number : null;
+  } catch { return null; }
+}
+
 /** The test print's request, or null when it is not one: nothing in it is used before it is checked. */
 function readTest(raw: unknown): { id: string; name: string; text: string; paper_mm: number } | null {
   const b = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
@@ -155,6 +168,42 @@ export function createHandler(deps: Deps) {
     // a login of the emergency door only there, and only while it is open; the door takes no other login
     return fitsDoor(claims, deps.door) ? claims : null;
   };
+
+  const staffNow = deps.staffNow ?? createStaffNow(deps);
+  const loginAgain = () => new OrderError(401, "LOGIN_AGAIN", "log in again");
+
+  /** Every door this PC answers itself starts here: a good login of a person who may use the app NOW (staff-now.ts), with the
+   *  permission when one is named. `login` alone, the signature, is enough only where the database decides itself (/rest) and for
+   *  the setup page's status (below); staff-now.test.ts refuses any other use.
+   *  Errors: LOGIN_AGAIN, NO_PERMISSION, CLOUD_UNREACHABLE. */
+  async function staff(req: IncomingMessage, permission?: string): Promise<Claims> {
+    const claims = login(req);
+    if (!claims) throw loginAgain();
+    const is = await staffNow((req.headers.authorization ?? "").slice(7), claims, permission);
+    if (!is.active) throw loginAgain();
+    if (!is.may) throw new OrderError(403, "NO_PERMISSION", `permission ${permission} needed`);
+    return claims;
+  }
+
+  /** The setup page's status is asked by every tablet every 15 seconds, and must also say "the internet is down" and "the
+   *  business moved, log in again". So a login this PC signed is enough while the PC has no staff of its own to ask, a database or a cloud
+   *  that does not answer refuses nobody, and the cloud's answer is kept for a minute.
+   *  shortcut: so a person switched off in cloud mode may read it for one minute more (no business data is in it). */
+  const statusAsked = new Map<string, { ok: boolean; until: number }>();
+  async function mayReadStatus(req: IncomingMessage): Promise<boolean> {
+    const claims = login(req);
+    if (!claims) return false;
+    const token = (req.headers.authorization ?? "").slice(7), me = deps.identity();
+    const ask = () => staffNow(token, claims, undefined, 3000).then((s) => s.active, () => true);
+    if (me.ready && me.mode !== "cloud") return ask();
+    if (verifyJwt(token, deps.key, now())) return true;
+    for (const [k, v] of statusAsked) if (v.until <= now()) statusAsked.delete(k);
+    const known = statusAsked.get(token);
+    if (known) return known.ok;
+    const ok = await ask();
+    statusAsked.set(token, { ok, until: now() + 60 });
+    return ok;
+  }
 
   async function staffLogin(req: IncomingMessage, res: ServerResponse) {
     const input = readInput(await readBody(req));
@@ -243,9 +292,21 @@ export function createHandler(deps: Deps) {
     const body = await readBody(req);
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new RequestError(400, "PGRST102", "the body must be a JSON object");
     const c = buildCall(pickFunction(candidates, body as Record<string, unknown>), body as Record<string, unknown>);
+    const run = (joins?: string) => deps.db.asLogin("authenticated", claims, async (query) => {
+      if (joins) await query("SELECT pg_catalog.set_config('app.bill_joins', $1, true)", [joins]);
+      return (await query(c.sql, c.params)).rows[0]?.body as string | undefined;
+    });
     let out: string | undefined;
     try {
-      out = await deps.db.asLogin("authenticated", claims, async (query) => (await query(c.sql, c.params)).rows[0]?.body as string | undefined);
+      out = await run().catch(async (e) => {
+        // a debt on a customer with the app: the database saved nothing and names the bill, the cloud says who joined it, and the
+        // call runs once more with that answer (DEBT FROM JOIN RULE, trg_reservation_transaction_debt_join). The cloud does not
+        // answer: the same refusal goes to the tablet, DEBT_NEEDS_INTERNET
+        const bill = needsJoins(e);
+        const customers = bill === null ? null : await deps.joins?.(bill).catch((x) => { console.error(`who joined bill ${bill}:`, (x as Error).message); return null; });
+        if (!Array.isArray(customers)) throw e;
+        return run(JSON.stringify({ id_reservation: bill, customers }));
+      });
     } catch (e) {
       // the database undid the call; now it is logged in a transaction of its own (WHO LOGS A FAILED ACTION)
       const err = e as { code?: unknown };
@@ -272,8 +333,7 @@ export function createHandler(deps: Deps) {
       res.end(req.method === "HEAD" ? undefined : bytes);
       return;
     }
-    const claims = login(req);
-    if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
+    const claims = await staff(req);
     const mine = (p: unknown): p is string => typeof p === "string" && photos.store.businessOf(p) === Number(claims.id_business);
     const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 100) : []);
     // the links for a product's photos: only this business's, only files this PC has (others: "does not exist", as Storage
@@ -344,7 +404,9 @@ export function createHandler(deps: Deps) {
 
   /** Whether the login is the owner's: from this PC's staff, or, when the business works on the cloud, from the cloud (the
    *  PC's own staff table is empty then, and the real owner was told "only the owner", 2026-12-03). */
-  async function ownerLogin(req: IncomingMessage, claims: Claims): Promise<boolean> {
+  async function isOwner(req: IncomingMessage): Promise<boolean> {
+    const claims = login(req);
+    if (!claims) throw loginAgain();
     if (deps.identity().mode === "cloud" && deps.cloud) {
       return ownerOnCloud({ cloudUrl: deps.cloud.url, cloudKey: deps.cloud.key, authorization: req.headers.authorization ?? "", claims });
     }
@@ -355,19 +417,16 @@ export function createHandler(deps: Deps) {
 
   /** The setup page's calls (pairing): what stage the PC is in, a staff member asking for it, and asking again after the
    *  owner said no. Asking carries the person's own username and password, which the cloud checks. The status, from another
-   *  device, needs a staff login this PC signed: it names who asked, the network cards and how many changes never reached
+   *  device, needs a staff login of a person still active (mayReadStatus): it names who asked, the network cards and how many changes never reached
    *  the cloud. On this computer (the installer page at localhost) it stays open, since nobody has a login yet. On the plain
    *  emergency door, while that door is open, it stays open too: staff see whose PC it is before they log in again. */
   async function setupCall(req: IncomingMessage, res: ServerResponse, path: string) {
     // this PC's version: any staff login reads it (Settings shows it); Update now is the owner's (CLAUDE.md section 2)
     if (path === "/setup/v1/updates" || path === "/setup/v1/update-now") {
-      const claims = login(req);
-      if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
-      if (!deps.updates) { json(res, 200, null); return; }
-      if (path === "/setup/v1/updates" && req.method === "GET") { json(res, 200, deps.updates.status()); return; }
+      if (path === "/setup/v1/updates" && req.method === "GET") { await staff(req); json(res, 200, deps.updates?.status() ?? null); return; }
       if (path === "/setup/v1/update-now" && req.method === "POST") {
-        if (!(await ownerLogin(req, claims))) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
-        const started = await deps.updates.updateNow();
+        if (!(await isOwner(req))) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
+        const started = await deps.updates?.updateNow();
         if (!started) { json(res, 409, appError("NO_UPDATE", "no new version is ready")); return; }
         json(res, 200, { updating: true });
         return;
@@ -375,7 +434,7 @@ export function createHandler(deps: Deps) {
     }
     if (path === "/setup/v1/status" && req.method === "GET") {
       const here = ["127.0.0.1", "::1"].includes(tabletAddress(req));
-      if (!here && !deps.door && !login(req)) { json(res, 401, appError("LOGIN_AGAIN", "log in to see this PC")); return; }
+      if (!here && !deps.door && !(await mayReadStatus(req))) { json(res, 401, appError("LOGIN_AGAIN", "log in to see this PC")); return; }
       if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
       json(res, 200, setupStatus()); return;
     }
@@ -387,11 +446,7 @@ export function createHandler(deps: Deps) {
     if (path === "/setup/v1/network" && req.method === "POST") {
       if (!deps.network) { json(res, 404, appError("NOT_FOUND", "no such setup call")); return; }
       const here = ["127.0.0.1", "::1"].includes(tabletAddress(req));
-      const claims = login(req);
-      if (!here) {
-        if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in to choose the network")); return; }
-        if (!(await ownerLogin(req, claims))) { json(res, 403, appError("OWNER_ONLY", "only the owner chooses the network")); return; }
-      }
+      if (!here && !(await isOwner(req))) { json(res, 403, appError("OWNER_ONLY", "only the owner chooses the network")); return; }
       const raw = await readBody(req);
       const card = raw && typeof raw === "object" ? (raw as Record<string, unknown>).card : undefined;
       if (typeof card !== "string" || !card || card.length > 200 || !deps.network.choose(card)) {
@@ -455,16 +510,17 @@ export function createHandler(deps: Deps) {
         return;
       }
       if (path.startsWith("/setup/v1/")) { await setupCall(req, res, path); return; }
-      // the printers this PC reaches (Printers page): a staff login only (it names the shop's machines)
+      // the printers this PC reaches (Printers page): any active staff member, who may read that page (it names the shop's machines)
       if (path === "/printers/v1/found" && req.method === "GET") {
-        if (!login(req)) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
+        await staff(req);
         json(res, 200, deps.printers ? await deps.printers.found() : []);
         return;
       }
-      // "Print test" (Printers page): the printer picked prints its name, so staff see which one it is; a staff login only
+      // "Print test" (Printers page): the printer picked prints its name, so staff see which one it is; only who may change
+      // the printers (manage_printers, as set_printer asks), since it uses the kitchen's paper
       if (path === "/printers/v1/test") {
-        if (!login(req)) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
         if (req.method !== "POST") { json(res, 405, appError("INVALID_VALUE", "not this way")); return; }
+        await staff(req, "manage_printers");
         const test = readTest(await readBody(req));
         if (!test) { json(res, 400, appError("INVALID_VALUE", "a printer of this PC, a name, a line of text and 58 or 80 mm paper")); return; }
         try {
@@ -480,8 +536,7 @@ export function createHandler(deps: Deps) {
       // the Online orders page's messages: app orders the customer cancelled after this PC put them on a bill, now taken
       // off (APPROVAL CHECK, orders.ts); a staff login only
       if (path === "/orders/v1/conflicts") {
-        const claims = login(req);
-        if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
+        const claims = await staff(req);
         if (!deps.orders || deps.identity().mode === "cloud") { json(res, 200, []); return; }   // on the cloud no order waits for this PC
         if (req.method === "GET") { json(res, 200, await deps.orders.conflicts(claims)); return; }
         json(res, 405, appError("INVALID_VALUE", "not this way"));

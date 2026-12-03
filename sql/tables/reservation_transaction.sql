@@ -79,7 +79,8 @@
 --   trg_reservation_transaction_fill_base     BEFORE INSERT → triggers/fn_reservation_transaction_fill_base.sql
 --   trg_reservation_transaction_reverse       BEFORE INSERT WHEN cancelling → triggers/fn_reservation_transaction_reverse.sql
 --   trg_reservation_transaction_overpay_debt  BEFORE INSERT → triggers/fn_reservation_transaction_overpay_debt.sql
---   trg_reservation_transaction_debt_join     BEFORE INSERT, cloud only → triggers/fn_reservation_transaction_debt_join.sql
+--   trg_reservation_transaction_debt_join     BEFORE INSERT → triggers/fn_reservation_transaction_debt_join.sql on the cloud,
+--                                             triggers/fn_reservation_transaction_debt_join_local.sql on the shop PC (0210)
 --   trg_reservation_transaction_paid          AFTER INSERT → triggers/fn_reservation_recompute_paid.sql
 --   trg_reservation_transaction_customer_debt AFTER INSERT WHEN a debt type → triggers/fn_business_customer_debt.sql
 --   trg_reservation_transaction_summary       AFTER INSERT → triggers/fn_business_summary_recompute.sql (B)

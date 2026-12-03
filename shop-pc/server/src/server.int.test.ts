@@ -330,3 +330,126 @@ test("cloud mode: the cloud says who the owner is, for Update now and the networ
   }
   assert.deepEqual(done, [], "nothing was updated or chosen");
 });
+
+/** Another shop PC on the same database, as `deps` sets it up, reached as a tablet on the Wi-Fi reaches it. */
+async function anotherPc(deps: Partial<Parameters<typeof createHandler>[0]>) {
+  const handle = createHandler({ db, catalog: await readCatalog(db.catalog), key: KEY, appDir: "/nonexistent",
+    identity: () => ({ slug: "riva", type: "restaurant", ready: true }), ...deps });
+  const pc = createServer((q, r) => {
+    Object.defineProperty(q.socket, "remoteAddress", { value: "192.168.1.50", configurable: true });
+    void handle(q, r);
+  });
+  await new Promise<void>((r) => pc.listen(0, "127.0.0.1", r));
+  return { url: `http://127.0.0.1:${(pc.address() as { port: number }).port}`, close: () => { pc.closeAllConnections(); pc.close(); } };
+}
+
+test("a debt on a customer with the app: the PC asks the cloud who joined the bill; not joined or no internet saves nothing", { skip }, async (t) => {
+  const sara = randomUUID(), other = randomUUID(), asked: number[] = [];
+  let cloud: () => Promise<string[]> = async () => [];
+  const pc = await anotherPc({ joins: (idBill) => { asked.push(idBill); return cloud(); } });
+  t.after(pc.close);
+  const owner = await signJwt(claimsFor(1, Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id),
+    Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  const rpc = (fn: string, body: object) => fetch(`${pc.url}/rest/v1/rpc/${fn}`, { method: "POST", body: JSON.stringify(body),
+    headers: { authorization: `Bearer ${owner}`, "content-type": "application/json" } });
+  const code = async (r: Response) => r.status === 200 ? "saved" : JSON.parse((await r.json()).details).code as string;
+  // a customer with the app reaches this PC with a bill they joined on the cloud; no function here makes one
+  const customer = async (app: string | null) => Number((await admin.query("INSERT INTO public.business_customer (id_business, name, id_customer) VALUES (1, 'Debt test', $1) RETURNING id", [app])).rows[0].id);
+  const bill = async () => {
+    const id = (await (await rpc("open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" })).json()).id_reservation as number;
+    assert.equal((await rpc("send_order", { p_request_key: randomUUID(), p_id_reservation: id, p_lines: [{ id_product: 1001, quantity: 1 }] })).status, 200);
+    return id;
+  };
+  const debts = async (id: number) => Number((await admin.query("SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = $1", [id])).rows[0].count);
+  const withApp = await customer(sara), b = await bill();
+  const close = { p_request_key: randomUUID(), p_id_reservation: b, p_settle_way: "debt", p_id_business_customer: withApp };
+
+  cloud = async () => { throw new Error("the internet is down"); };
+  assert.equal(await code(await rpc("close_bill", close)), "DEBT_NEEDS_INTERNET");
+  for (const odd of [null, "x", { customers: [sara] }]) { cloud = async () => odd as never; assert.equal(await code(await rpc("close_bill", close)), "DEBT_NEEDS_INTERNET", "not the cloud's answer"); }
+  cloud = async () => [other];
+  assert.equal(await code(await rpc("close_bill", close)), "DEBT_NEEDS_JOIN", "someone else joined this bill");
+  assert.equal(await debts(b), 0, "nothing saved");
+  const logged = (await admin.query("SELECT error_code FROM public.system_error_log WHERE id_business = 1 AND error_details::text LIKE $1", [`%${close.p_request_key}%`])).rows.map((r) => r.error_code);
+  assert.deepEqual(logged.sort(), ["DEBT_NEEDS_INTERNET", "DEBT_NEEDS_INTERNET", "DEBT_NEEDS_INTERNET", "DEBT_NEEDS_INTERNET", "DEBT_NEEDS_JOIN"], "each refusal logged once, never the question in between");
+  cloud = async () => [other, sara];
+  assert.equal(await code(await rpc("close_bill", close)), "saved", "she joined it");
+  assert.deepEqual([...new Set(asked)], [b], "only this bill was asked about");
+  assert.equal(await debts(b), 1);
+  // "Try again" after a lost reply, with the internet gone meanwhile: the saved answer, and no question
+  cloud = async () => { throw new Error("the internet is down"); };
+  const before = asked.length;
+  assert.equal(await code(await rpc("close_bill", close)), "saved");
+  assert.equal(await debts(b), 1, "not saved twice");
+  // a customer without the app, no internet: as always
+  const b2 = await bill();
+  assert.equal(await code(await rpc("close_bill", { p_request_key: randomUUID(), p_id_reservation: b2, p_settle_way: "debt", p_id_business_customer: await customer(null) })), "saved");
+  assert.equal(asked.length, before, "the cloud is not asked about them");
+});
+
+test("a waiter switched off while their login still lasts: refused at every door this PC answers itself, in both modes, live updates too", { skip }, async (t) => {
+  const PC_KEY = "this-pcs-own-key-".padEnd(48, "y"), printed: string[] = [];
+  const parts = { printers: { found: async () => [], send: async (id: string) => { printed.push(id); } }, setup: { status: () => ({ stage: "ready" }) } as never,
+    updates: { status: () => ({}) as never, updateNow: async () => false },
+    photos: { store: { businessOf: () => 1, has: () => true } as never, links: { sign: () => "x" } as never } };
+  const own = await anotherPc(parts);
+  // cloud mode: the same business, asked of "the cloud" (the test's own server, which holds the staff) with the person's login
+  const cloudMode = await anotherPc({ ...parts, key: PC_KEY, db: { asLogin: () => { throw new Error("this PC has no staff"); } } as never,
+    identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "cloud" }), cloud: { url: base, key: "sb_publishable_x", verify: (x, n) => verifyJwt(x, KEY, n) } });
+  t.after(() => { own.close(); cloudMode.close(); });
+  const owner = await signJwt(claimsFor(1, Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id),
+    Math.floor(Date.now() / 1000), randomUUID()), KEY);
+  const username = `off${randomUUID().slice(0, 8)}`, password = "Waiter#2026";
+  const made = await (await post("/rest/v1/rpc/add_staff", { p_username: username, p_password: password }, owner)).json() as { id: number };
+  const printersRight = Number((await admin.query("SELECT id FROM public.access_list WHERE code = 'manage_printers'")).rows[0].id);
+  assert.equal((await post("/rest/v1/rpc/set_staff_permission", { p_id_staff: made.id, p_id_access_list: printersRight, p_is_active: true }, owner)).status, 200);
+  const pass = (await (await loginAs(username, password)).json()).token as string, waiter = await token();
+  const set = async (active: boolean, deleted = false) => assert.equal((await post("/rest/v1/rpc/update_staff",
+    { p_id_staff: made.id, p_username: username, p_password: null, p_is_active: active, p_is_deleted: deleted }, owner)).status, 200);
+
+  const test1 = { id: "net:00:11:62:aa:bb:01", name: "Kitchen", text: "ok", paper_mm: 80 };
+  const doors = (url: string): [string, string, unknown?][] => [["GET", `${url}/printers/v1/found`], ["POST", `${url}/printers/v1/test`, test1], ["GET", `${url}/setup/v1/updates`],
+    ["GET", `${url}/setup/v1/status`], ["GET", `${url}/orders/v1/conflicts`],
+    // photos are the cloud's own in cloud mode (passed on)
+    ...(url === own.url ? [["POST", `${url}/storage/v1/object/sign/products`, { expiresIn: 60, paths: [] }] as [string, string, unknown]] : [])];
+  const answers = async (url: string, login: string) => Promise.all(doors(url).map(async ([method, u, body]) =>
+    (await fetch(u, { method, body: body ? JSON.stringify(body) : undefined, headers: { authorization: `Bearer ${login}`, "content-type": "application/json" } })).status));
+
+  // the live connection, as the staff app opens it
+  const liveHere = createLive({ key: KEY, active: async (_t, c) => Number((await db.asLogin("authenticated", c, (q) => q("SELECT public.fn_rls_staff_business() AS r"))).rows[0].r) === c.id_business });
+  const liveServer = createServer(); liveServer.on("upgrade", (q, s, h) => liveHere.upgrade(q, s, h));
+  await new Promise<void>((r) => liveServer.listen(0, "127.0.0.1", r));
+  const liveListener = listen(DB_URL!, liveHere);
+  const client = createClient(`http://127.0.0.1:${(liveServer.address() as { port: number }).port}`, "shop-pc", { accessToken: async () => pass });
+  t.after(async () => { client.realtime.disconnect(); liveHere.close(); await liveListener.close(); liveServer.close(); });
+  const states: string[] = [];
+  await new Promise((r) => setTimeout(r, 100));
+  client.channel("bills").on("postgres_changes", { event: "*", schema: "public", table: "reservation" }, () => undefined).subscribe((s) => { states.push(s); });
+  for (let i = 0; i < 40 && !states.includes("SUBSCRIBED"); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(states, ["SUBSCRIBED"]);
+
+  try {
+    assert.deepEqual(await answers(own.url, pass), [200, 200, 200, 200, 200, 200], "while active");
+    assert.deepEqual(await answers(cloudMode.url, pass), [200, 200, 200, 200, 200], "while active, cloud mode");
+    assert.deepEqual(printed.splice(0), [test1.id, test1.id]);
+    for (const url of [own.url, cloudMode.url])
+      assert.equal((await fetch(`${url}/printers/v1/test`, { method: "POST", body: JSON.stringify(test1), headers: { authorization: `Bearer ${waiter}` } })).status, 403,
+        "an active waiter without manage_printers prints no test");
+    await set(false);
+    assert.deepEqual(await answers(own.url, pass), [401, 401, 401, 401, 401, 401], "switched off");
+    const off = await answers(cloudMode.url, pass);
+    assert.deepEqual(off.filter((_, i) => i !== 3), [401, 401, 401, 401], "switched off, cloud mode (the status: the cloud's answer is kept a minute)");
+    assert.deepEqual(printed, [], "nothing printed");
+    for (let i = 0; i < 40 && states.length < 2; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(states.at(-1), "CLOSED", "the open live connection was closed");
+    // the PC's own login from before the business moved to the cloud: only the status, which says "log in again"
+    const old = await signJwt(claimsFor(1, 1000, Math.floor(Date.now() / 1000), randomUUID()), PC_KEY);
+    assert.deepEqual(await answers(cloudMode.url, old), [401, 401, 401, 200, 401]);
+    // no internet in cloud mode: never allowed, and never "log in again"; the status still says what is wrong
+    const cut = await anotherPc({ ...parts, key: PC_KEY, identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "cloud" }),
+      cloud: { url: "http://127.0.0.1:9", key: "x", verify: (x, n) => verifyJwt(x, KEY, n) } });
+    t.after(cut.close);
+    assert.deepEqual(await answers(cut.url, waiter), [502, 502, 502, 200, 502]);
+    assert.deepEqual(printed, [], "nothing printed");
+  } finally { await set(false, true); }
+});

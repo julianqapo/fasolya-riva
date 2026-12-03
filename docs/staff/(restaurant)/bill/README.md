@@ -36,7 +36,8 @@ kitchen, what was paid, what is left, and closing it.
 - **Pay** opens Take payment: paid by (cash, card, transfer), the number pad (`AmountPad`) with the currency beside the
   amount, "Exactly …" to fill what is left, and the change to give back for cash in the base currency.
 - **Send to kitchen · n** sends every line not sent yet in one go (SEND ORDER RULE); when nothing waits it becomes
-  **Close bill**: when nothing is left, one tap; otherwise pay now, on debt (choose or add a customer) or write off (a
+  **Close bill**: when nothing is left, one tap; otherwise pay now, on debt (choose or add a customer; one with the app only if
+  they joined this bill, DEBT FROM JOIN RULE) or write off (a
   reason). After closing, the floor opens.
 - Every send, payment and close carries a request key: a double tap or "Try again" saves it once.
 

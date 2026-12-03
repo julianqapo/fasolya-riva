@@ -11,7 +11,7 @@
 -- CALLED BY: the local server program
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted to authenticated; refuses every login that is not the active local server.
--- ERRORS:    NO_PERMISSION, SERVER_REPLACED
+-- ERRORS:    NO_PERMISSION, SERVER_REPLACED, BUSINESS_CLOSED
 
 CREATE FUNCTION public.read_bill_joins(p_id_reservation bigint)
 RETURNS jsonb

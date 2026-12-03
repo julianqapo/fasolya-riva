@@ -120,8 +120,9 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
     - A function that uses a CLOUD ONLY table exists only on the cloud (joining a table, gift
       wishes, chat, checkout, ...). The two cloud-only triggers on tables of group 1 are
       trg_reservation_discharge_joins (BILL CLOSED CLEANUP RULE) and
-      trg_reservation_transaction_debt_join (DEBT FROM JOIN RULE).
-    - Only one piece exists only on the local server, for sync: the enqueue trigger (it
+      trg_reservation_transaction_debt_join (DEBT FROM JOIN RULE), whose local half has the same trigger name and its own
+      function (0210), since who joined a bill is known only on the cloud.
+    - Besides that one, only the enqueue trigger exists only on the local server, for sync (it
       writes sync_queue). fn_block_on_lockdown is on both servers, because every write
       function calls it, and takes the business lock on both; on the cloud
       (app.origin = 'cloud') it skips the lockdown checks and only refuses a closed business
@@ -566,6 +567,7 @@ Add one line per trigger function: `- [fn_name](triggers/fn_name.sql) — which 
 - [fn_product_price_history](triggers/fn_product_price_history.sql) — Every price set is appended to product_price_history
 - [fn_reservation_discharge_joins](triggers/fn_reservation_discharge_joins.sql) — (cloud) a bill saved closed cleans its joins, wishes and waiting orders
 - [fn_reservation_transaction_debt_join](triggers/fn_reservation_transaction_debt_join.sql) — (cloud) a debt on an app customer only if they joined the bill
+- [fn_reservation_transaction_debt_join_local](triggers/fn_reservation_transaction_debt_join_local.sql) — (local) the same on the shop PC: only when the cloud said, for this save, that they joined the bill (app.bill_joins)
 - [fn_reservation_transaction_change_cash](triggers/fn_reservation_transaction_change_cash.sql) — a new change row only for a cash payment (CHANGE GIVEN BACK RULE, 0096)
 - [fn_reservation_transaction_debt_confirmation](triggers/fn_reservation_transaction_debt_confirmation.sql) — (cloud) every debt on an app customer asks them to confirm or deny it, sync pushes included (DEBT CONFIRMATION RULE)
 - [fn_reservation_order_pending_push](triggers/fn_reservation_order_pending_push.sql) — (cloud) a new online order queues "new online order" for staff, once per checkout (PUSH RULE)
@@ -828,3 +830,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0207_remove_app_line_after_cancel](migrations/0207_remove_app_line_after_cancel.sql) — local: the shop PC takes that dish off the bill and the page reads the removed lines from the database
 - [0208_printers](migrations/0208_printers.sql) — both: printer (a shop's printers by their factory number, with a name and paper width), set_printer, remove_printer; set_menu_printer, list_printers and fn_print_jobs use it; sections set on an address are set again (PRINTER RULE)
 - [0209_printer_sync_enqueue](migrations/0209_printer_sync_enqueue.sql) — local: printer rows reach the cloud like every synced table's
+- [0210_debt_join_local](migrations/0210_debt_join_local.sql) — local: the shop PC too refuses a debt on an app customer who did not join the bill (DEBT FROM JOIN RULE)
+- [0211_server_login_closed_business](migrations/0211_server_login_closed_business.sql) — cloud: a closed business's shop PC is refused everywhere (CLOSED BUSINESS RULE)

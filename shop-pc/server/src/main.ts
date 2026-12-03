@@ -16,6 +16,7 @@ import { loadLocalKey } from "./key.ts";
 import { migrate } from "./migrate.ts";
 import { readCatalog } from "./schema.ts";
 import { createHandler, type Identity } from "./server.ts";
+import { createStaffNow } from "./staff-now.ts";
 import { createLive, listen } from "./live.ts";
 import { createCloudVerifier } from "./jwt.ts";
 import { createCloud } from "./cloud.ts";
@@ -107,7 +108,9 @@ if (cloudVerifier) {
   cloudVerifier.tick();
   setInterval(guarded("the cloud's public keys", () => cloudVerifier.tick()), 60_000).unref();
 }
-const live = createLive({ key, verify: cloudVerifier ? (t, n) => cloudVerifier.verify(t, n) : undefined });
+// whether the person behind a login may still use the app (staff-now.ts): every door and every live connection asks it
+const staffNow = createStaffNow({ db, key, identity: () => identity(), cloud: config.cloudUrl ? { url: config.cloudUrl, key: config.cloudKey } : undefined });
+const live = createLive({ key, verify: cloudVerifier ? (t, n) => cloudVerifier.verify(t, n) : undefined, active: async (t, c) => (await staffNow(t, c)).active });
 const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 
 // the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts)
@@ -164,7 +167,8 @@ const network = createNetwork({ file: join(config.dataDir, "network.json") });
 const clock = config.cloudUrl ? startClock({ cloudUrl: config.cloudUrl, onChange: () => lifecycle?.clockChanged(),
   correct: installed && process.platform === "win32" ? () => runCommand("w32tm.exe", ["/resync", "/rediscover"]) : undefined,
   warn: async (here, real) => { const id = pairing?.identity(); if (id) await logClockDrift(db, id.id_business, here, real); return !!id; } }) : null;
-const handlerDeps: Parameters<typeof createHandler>[0] = { clockWrong: () => clock?.wrong() ?? false, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push,
+const handlerDeps: Parameters<typeof createHandler>[0] = { clockWrong: () => clock?.wrong() ?? false, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push, staffNow,
+  joins: cloud ? (idBill) => cloud.rpc<string[]>("read_bill_joins", { p_id_reservation: idBill }) : undefined,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n) } : undefined,
   emergency: () => emergency?.status() ?? null,
   // a new choice points the name at once, and looks at the emergency door again (the address just became known)

@@ -87,7 +87,8 @@ export interface BillsDb {
   pay(requestKey: string, idBill: number, payment: Payment): Promise<void>;
   /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, CHANGE_LINKED, BILL_CLOSED, NO_PERMISSION. */
   cancelMoney(id: number, note: string): Promise<void>;
-  /** Errors: BILL_UNPAID, ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, CASH_BACK_TOO_BIG, BILL_CLOSED. */
+  /** Errors: BILL_UNPAID, ORDER_NOT_READY, NOTE_REQUIRED, CUSTOMER_INACTIVE, CASH_BACK_TOO_BIG, BILL_CLOSED; for a debt on a
+   *  customer with the app: DEBT_NEEDS_JOIN (they did not join this bill), DEBT_NEEDS_INTERNET (the shop PC cannot ask the cloud). */
   close(requestKey: string, idBill: number, settle: Settle): Promise<void>;
   kitchen(): Promise<KitchenLine[]>;
   /** Errors: BILL_CLOSED, NOT_FOUND. */

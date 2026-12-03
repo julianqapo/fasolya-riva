@@ -4,7 +4,7 @@ What it is for: the shop's printers by name, and which menu section's tickets (t
 reads or types an address, and nothing is set on the router (sql/RULES.md: PRINTER RULE). Every business type uses it.
 
 - Who sees it: every staff member reads it (list_printers); naming a printer, its sections and forgetting it need
-  `manage_printers` (the database refuses others: NO_PERMISSION). Print test and Look again need only a staff login.
+  `manage_printers` (the database refuses others: NO_PERMISSION). Print test needs it too; Look again needs only a staff member still active.
 - Data: `shared/services/printers.ts` (`page`: list_printers, sorted, counted and paged by the database, TABLE READ RULE,
   with the sections no printer prints; `found` and `test`: the shop computer's own answers; `save`: set_printer; `forget`:
   remove_printer; `addSection`: set_menu_printer; `removeSection`: remove_menu_printer) and `menu.sections` for the switches.

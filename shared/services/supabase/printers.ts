@@ -9,8 +9,12 @@ import { DbError, withTimeout } from "../errors.ts";
 import type { LocalText } from "../text.ts";
 import { caller } from "./rpc.ts";
 
-/** The codes the shop PC answers for a test print; any other failure is UNKNOWN. */
-const TEST_CODES = ["INVALID_VALUE", "PRINTER_NOT_REACHED"];
+/** The codes the shop PC answers; any other failure is UNKNOWN. */
+const PC_CODES = ["INVALID_VALUE", "PRINTER_NOT_REACHED", "NO_PERMISSION", "CLOUD_UNREACHABLE"];
+const refusal = async (r: Response) => {
+  const code = await r.json().then((x: { code?: string }) => x.code ?? "", () => "");
+  return new DbError(PC_CODES.includes(code) ? code : "UNKNOWN");
+};
 
 /** `shopPc`: the shop PC's address and the staff login's token, when the app runs on the PC; none on the cloud. */
 export function supabasePrinters(client: SupabaseClient, onLoginGone: (code: string) => void,
@@ -37,15 +41,13 @@ export function supabasePrinters(client: SupabaseClient, onLoginGone: (code: str
     async found() {
       if (!shopPc) return null;
       const r = await ask(shopPc, "found");
-      if (!r.ok) throw new DbError("UNKNOWN");
+      if (!r.ok) throw await refusal(r);
       return await r.json() as FoundPrinter[];
     },
     async test(p) {
       if (!shopPc) throw new DbError("PRINTER_NOT_REACHED");   // the page offers it only where found() is not null
       const r = await ask(shopPc, "test", { id: p.hardwareId, name: p.name, text: p.text, paper_mm: p.paperMm });
-      if (r.ok) return;
-      const code = await r.json().then((x: { code?: string }) => x.code ?? "", () => "");
-      throw new DbError(TEST_CODES.includes(code) ? code : "UNKNOWN");
+      if (!r.ok) throw await refusal(r);
     },
     async save(hardwareId, name, paperMm) { await call("set_printer", { p_hardware_id: hardwareId, p_name: name, p_paper_mm: paperMm }); },
     async forget(id) { await call("remove_printer", { p_id_printer: id }); },

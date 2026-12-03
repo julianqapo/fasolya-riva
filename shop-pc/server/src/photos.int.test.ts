@@ -146,7 +146,7 @@ test("removing a file: staff with manage_menu may; a waiter without it, or a log
     // switched off by the owner while their login still lasts: RLS now shows that login no photo rows, so before the fix
     // every photo looked removed and its file was deleted
     assert.equal((await rpc("update_staff", { p_id_staff: made.id, p_username: username, p_password: null, p_is_active: false, p_is_deleted: false }, owner)).status, 200);
-    assert.equal((await del(manager, [kept.cloud_path])).status, 403, "a switched-off login");
+    assert.equal((await del(manager, [kept.cloud_path])).status, 401, "a switched-off login");
     assert.deepEqual(store.read(kept.cloud_path), file, "the photo's file is still here");
   } finally {
     await rpc("update_staff", { p_id_staff: made.id, p_username: username, p_password: null, p_is_active: false, p_is_deleted: true }, owner);

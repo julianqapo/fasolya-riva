@@ -7,9 +7,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
 /** Said to be called by the local server, but not called yet, with the reason. */
-const NOT_YET: Record<string, string> = {
-  read_bill_joins: "the hybrid half of the DEBT FROM JOIN RULE is not built",
-};
+const NOT_YET: Record<string, string> = {};
 
 test("every database function the local server is said to call is called by this program", () => {
   const here = new URL(".", import.meta.url), rpc = new URL("../../../sql/rpc/", import.meta.url);

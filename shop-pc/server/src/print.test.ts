@@ -266,8 +266,8 @@ test("USB printers on Linux: known by maker, model and serial number, whichever 
 
 test("Print test: prints the name on the printer picked, with a staff login only; garbage is refused and prints nothing", async () => {
   const KEY = "print-test-key-".padEnd(48, "p"), sent: [string, Buffer][] = [];
-  let works = true;
-  const server = createHttp(createHandler({ db: {} as never, catalog: {} as never, key: KEY, appDir: "/nonexistent", identity: () => ({ slug: "riva", type: "restaurant", ready: true }),
+  let works = true, is = { active: true, may: true };   // what the database says of this person (staff-now.ts; really asked in server.int.test.ts)
+  const server = createHttp(createHandler({ db: {} as never, staffNow: async (_t, _c, permission) => { assert.equal(permission, "manage_printers"); return is; }, catalog: {} as never, key: KEY, appDir: "/nonexistent", identity: () => ({ slug: "riva", type: "restaurant", ready: true }),
     printers: { found: async () => [], send: async (id, b) => { if (!works) throw new Error("off"); sent.push([id, b]); } } }));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/printers/v1/test`;
@@ -284,6 +284,12 @@ test("Print test: prints the name on the printer picked, with a staff login only
     assert.equal(sent[0][1].readUInt16LE(6), 48, "as wide as the paper picked");
     assert.equal((await post(JSON.stringify(good), null)).status, 401, "no login");
     assert.equal((await post(JSON.stringify(good), "bnVsbA.bnVsbA.y")).status, 401, "not a login");
+    is = { active: false, may: false };
+    assert.equal((await post(JSON.stringify(good))).status, 401, "a person switched off, with a login that still looks good");
+    is = { active: true, may: false };
+    const waiter = await post(JSON.stringify(good));
+    assert.deepEqual([waiter.status, JSON.parse(waiter.text).code], [403, "NO_PERMISSION"], "a waiter who may not change the printers");
+    is = { active: true, may: true };
     assert.equal((await post("", pass, "GET")).status, 405);
     for (const bad of ["", "{", "null", "1", "[]", '"x"', ...[{ id: "" }, { id: 5 }, { id: "x".repeat(101) }, { name: " " }, { name: "x".repeat(61) }, { name: null }, { text: "" },
       { text: "x".repeat(201) }, { text: {} }, { paper_mm: "58" }, { paper_mm: 1e9 }, { paper_mm: null }].map((x) => JSON.stringify({ ...good, ...x }))])

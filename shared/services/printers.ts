@@ -25,10 +25,12 @@ export interface PrintersDb {
   /** One page of the Printers table, sorted and counted by the database (list_printers, TABLE READ RULE). Errors: INVALID_VALUE. */
   page(q: PrinterQuery): Promise<PrinterPage>;
   /** The printers the shop computer finds now, or null when this device does not reach a shop computer (the cloud
-   *  address: only the local server can look for printers). Takes a few seconds. */
+   *  address: only the local server can look for printers). Takes a few seconds. Errors: LOGIN_AGAIN,
+   *  CLOUD_UNREACHABLE (cloud mode: the PC cannot ask whether this person is still active), TIMEOUT, OFFLINE. */
   found(): Promise<FoundPrinter[] | null>;
   /** The printer prints `name` in big letters with `text` under it, so staff see which one it is. Only where found() is
-   *  not null. Errors: PRINTER_NOT_REACHED (off, no paper, gone), INVALID_VALUE, LOGIN_AGAIN, TIMEOUT, OFFLINE. */
+   *  not null. Errors: PRINTER_NOT_REACHED (off, no paper, gone), NO_PERMISSION
+   *  (manage_printers), INVALID_VALUE, CLOUD_UNREACHABLE, LOGIN_AGAIN, TIMEOUT, OFFLINE. */
   test(printer: { hardwareId: string; name: string; text: string; paperMm: PaperMm }): Promise<void>;
   /** Names a printer found, or changes the name and paper of one already named. Errors: NO_PERMISSION, INVALID_VALUE,
    *  PRINTER_NAME_TAKEN. */

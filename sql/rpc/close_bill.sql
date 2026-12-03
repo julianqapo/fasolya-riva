@@ -27,7 +27,7 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, BILL_CLOSED, INVALID_VALUE, NOTE_REQUIRED,
---            CUSTOMER_INACTIVE, BILL_UNPAID, ORDER_NOT_READY, CASH_BACK_TOO_BIG, DEBT_NEEDS_JOIN (cloud trigger), and those of fn_take_payment
+--            CUSTOMER_INACTIVE, BILL_UNPAID, ORDER_NOT_READY, CASH_BACK_TOO_BIG, DEBT_NEEDS_JOIN, DEBT_NEEDS_INTERNET (the shop PC) (both triggers), and those of fn_take_payment
 
 CREATE FUNCTION public.close_bill(p_request_key uuid, p_id_reservation bigint, p_settle_way text DEFAULT NULL, p_amount bigint DEFAULT NULL,
   p_id_currency bigint DEFAULT NULL, p_payment_method public.payment_method DEFAULT NULL, p_change_amount bigint DEFAULT 0,

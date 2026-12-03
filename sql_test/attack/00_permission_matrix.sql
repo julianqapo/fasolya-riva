@@ -135,5 +135,21 @@ SELECT is(CASE WHEN w = 'anon' AND got = '42704' THEN '42501'
 SELECT atk.refused(atk.staff(901, 5002), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":1}]'')', 'NO_PERMISSION', 'C01 no permission, real ids: refused, nothing saved');
 SELECT atk.allowed(atk.staff(901, 5001), 'SELECT public.send_order(gen_random_uuid(), 5000, ''[{"id_product":5000,"quantity":1}]'')', 'C01 allowed: the waiter adds the same line');
 
+-- CLOSED BUSINESS RULE: the same table once more, after 901 closed, with logins issued before: nothing lets its owner, its staff
+-- or its shop PC in any more (a new function is in the table above, so it is tried here too). Only the
+-- 'rls' helpers answer: nothing. (SYNC_NOT_HYBRID: only a cloud business can be closed, so its sync rows are refused as that.)
+UPDATE public.business SET closed_at = now() WHERE id = 901;
+CREATE TEMP TABLE closed AS
+SELECT w.w, g.fn, g.g, atk.try(w.claims, format('SELECT public.%I(%s)', g.fn,
+         COALESCE(g.args, (SELECT string_agg('NULL::' || format_type(t, NULL), ', ' ORDER BY o)
+                             FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace,
+                                  unnest(p.proargtypes) WITH ORDINALITY u(t, o)
+                            WHERE n.nspname = 'public' AND p.proname = g.fn), ''))) AS got
+  FROM who w CROSS JOIN gate g
+ WHERE w.w IN ('owner', 'owner_email', 'staff_nobody', 'staff_waiter', 'staff_all', 'sync', 'server')
+   AND g.g NOT IN ('rls', 'public', 'customer', 'signup', 'email_proof');
+SELECT ok(got IN ('BUSINESS_CLOSED', 'NO_PERMISSION', 'STAFF_INACTIVE', 'REAUTH_NEEDED', 'SERVER_REPLACED', 'SYNC_NOT_HYBRID'), format('C13 closed business: %s as %s is refused (got %s)', fn, w, got))
+  FROM closed ORDER BY fn, w;
+
 SELECT * FROM finish();
 ROLLBACK;

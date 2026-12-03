@@ -88,6 +88,7 @@ test("a login from before the move back to the cloud: LOGIN_AGAIN here, never se
 test("cloud mode: no app order waits for this PC, so there are no messages about them (its own copy is empty or old)", async () => {
   const at = Math.floor(Date.now() / 1000), key = "k".repeat(64);
   const pcInCloudMode = createServer(createHandler({ key, appDir: "", identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "cloud" }),
+    staffNow: async () => ({ active: true, may: true }),   // the cloud knows this person (staff-now.ts; really asked in server.int.test.ts)
     orders: { conflicts: async () => { throw new Error("read from this PC's own copy"); } } } as unknown as Parameters<typeof createHandler>[0]));
   await new Promise<void>((r) => pcInCloudMode.listen(0, "127.0.0.1", r));
   const r = await fetch(`http://127.0.0.1:${(pcInCloudMode.address() as { port: number }).port}/orders/v1/conflicts`,

@@ -55,6 +55,7 @@
   "toast.named": "{printer} saved",
   "error.PRINTER_NAME_TAKEN": "Another printer has this name. Choose a different one.",
   "error.PRINTER_NOT_REACHED": "The printer did not answer. Check that it is on and has paper, then try again.",
+  "error.CLOUD_UNREACHABLE": "The cloud can't be reached. Check the internet and try again.",
   "help.title": "Help: Printers",
   "help.purpose": "The printers the shop computer found, and the sections each one prints.",
   "help.step.1": "Tap a printer, then Print test to see which one it is.",

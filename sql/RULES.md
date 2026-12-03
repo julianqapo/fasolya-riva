@@ -1574,7 +1574,8 @@ CLOSED BUSINESS RULE (closed decision): a business is never deleted; it is CLOSE
        "This business is closed";
      - nobody reads its rows any more, also with a login issued before it closed: the RLS helpers
        (fn_rls_staff_business, fn_rls_staff_business_with, fn_rls_server_business) return nothing for it
-       (0058, 0059). Why: a cashier let go and still logged in could otherwise download the customer list;
+       (0058, 0059), and its shop PC's login is refused by every function made for it (fn_server_login, 0211; tested for
+       every function at once, sql_test/attack/00_permission_matrix.sql). Why: a cashier let go and still logged in could otherwise download the customer list;
      - the slug stays taken (the row is kept), so a new business can never take over the old
        link and receive its customers.
   3. All data is kept on the cloud: bills, payments and invoices are accounting records the
@@ -2018,6 +2019,12 @@ check_staff_password; it carries no email) must carry its issue time (iat) and e
      POS password logs out the POS devices, not the owner's phone.
   5. login_valid_from is synced with the rest of Staff, so a change on the local server also stops the old tokens on
      the cloud copy (view only).
+  6. EVERY REQUEST, on the cloud and on the shop PC, checks the person and the business as they are now, never only the
+     login's signature (owner, 2026-12-03): active, not removed, the login not out of date, the business not closed. Every
+     read and function in the database does (RLS helpers, fn_staff_login, fn_server_login); what the shop PC answers by
+     itself (printers, photo links, its version and status, live updates) asks the same helpers first
+     (shop-pc/server/src/staff-now.ts). Example: a waiter switched off at 6 pm could still make the kitchen printer print
+     at midnight, because that door looked only at the signature.
   Why: STAFF STILL ACTIVE stops a suspended member, but nothing stopped a login made with a password that was then
   changed, and no lifetime was set. Example: a waiter sees Riva type her POS password and logs in with it on his
   phone; Riva changes it, and before this rule his phone kept working as the owner until his token ran out, which
@@ -5098,11 +5105,15 @@ nothing is saved. Staff can never put a debt on an app customer by picking or ty
       - Cloud mode: the cloud-only trigger trg_reservation_transaction_debt_join (BEFORE INSERT
         ON reservation_transaction; a normal trigger, so it does not run for sync pushes) checks
         join_table itself.
-      - Hybrid: before the local server runs close_bill or correct_transaction with such a debt,
-        it reads the bill's joins from the cloud, read only (JOIN TABLE OWNERSHIP RULE). Not in
-        the list → DEBT_NEEDS_JOIN. The cloud cannot be reached → DEBT_NEEDS_INTERNET: staff put
-        the debt on a customer without the app (a business_customer by name and phone), or the
-        customer pays.
+      - Hybrid: the shop PC's own trigger of the same name (0210) saves such a debt only when the cloud said, for this
+        very save, that this customer joined this bill. The first try saves nothing and names the bill
+        (DEBT_NEEDS_INTERNET); the shop PC program reads that bill's joins from the cloud, read only (read_bill_joins,
+        JOIN TABLE OWNERSHIP RULE), and runs the same call once more with the answer set in app.bill_joins for that
+        transaction. Not in the list → DEBT_NEEDS_JOIN. The cloud cannot be reached → the tablet gets
+        DEBT_NEEDS_INTERNET: staff put the debt on a customer without the app (a business_customer by name and phone), or
+        the customer pays. Why in the table: the rule covers every function that saves a debt, a future one too
+        (DATABASE IS THE GATE RULE). Why it was missing (found 2026-12-03): only the cloud's trigger and the function the
+        PC should ask were built, so a hybrid shop's PC checked nothing.
   Why: debt is money a person is told they owe. If staff could put it on any app account, a
   cashier could put a bill on a stranger who never sat there, and that person would see a debt
   in their app for food they never ate. Example: Ali's 50,000 bill is put on Sara's account by
