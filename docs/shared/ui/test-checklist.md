@@ -103,6 +103,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-02 (staff app, the shop PC after the move back to the cloud): the PC program with the built app, the cloud and the
+move's answers set for the check. The "Log in again" card: the four languages at 360×600, 820×1180 and 1280×800, dark. The
+setup page with Start again open, in its worst state (old copy refused, two networks): 375×667, 390×844, 820×1180, 1024×768,
+1280×800. `scripts/ui-sweep.js` found nothing but the appearance switch's segments, which touch as built; at 360×600 and
+1366×600 the card scrolls up to 30px inside itself with the form open. Not checked: real tablets, Settings' Move back
+to the cloud window with its new words (text only, same parts).
+
 2026-12-02 (staff app, the shop PC's setup page, Which network): the plain staff dev server, the PC's answers set in the test
 browser (a PC with two cards, a hidden one listed first), Ready and Approved, each of its states: the question, the card
 gone (INVALID_VALUE), chosen, Change, and a tablet without a login (LOGIN_AGAIN); `scripts/ui-sweep.js` at all 13 sizes of

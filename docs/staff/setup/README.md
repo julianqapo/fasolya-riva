@@ -19,6 +19,10 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 - **Approved:** the PC holds its cloud logins. While the business works on the cloud, the PC already serves: tablets open
   the app on its address and it passes every request on to the cloud, and it prints (cloud mode with a shop PC), so the
   page offers **Open the app**; to work without internet too, the owner taps **Switch to the shop PC**.
+  A PC whose business moved back to the cloud shows this too (SYNC BARRIER, AFTER THE MOVE), with one line more, "To work
+  without internet again, the owner starts again on this PC", and **Start again on this PC**: its own copy is old, the cloud
+  has taken orders since. Asked to switch before that, it keeps printing and says so (LOCAL_NOT_EMPTY). While the Start
+  again form is open, the lines and the networks step aside so the card fits.
 - **Copying the business:** the shared bar (ProgressBar): the percentage, "1,240 of 3,000 records" and the time left
   ("About 3 min left", from how fast the count rose since the page opened; "Working out the time left…" before), rising
   every second (the page
@@ -43,11 +47,11 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   stranger on the Wi-Fi must not point the tablets elsewhere. Why the card and not its address: the router may give the PC
   a new address any day, and the PC follows its card. Example: Riva's laptop listed its Linux tools' 172.20.48.1 first, and
   every tablet showed "server offline"; now the page asks, recommending Wi-Fi.
-- **Switched off** (a newer PC was approved, or the business went back to the cloud): the PC takes no more orders, and
+- **Switched off** (a newer PC was approved, or the owner went back to the cloud before the switch was done): the PC takes no more orders, and
   **Open the app** leads to the login: after it, the screen "Changes not sent to the cloud" lists what never reached the
   cloud, to enter on the cloud address (UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx).
-- **Moved back to the cloud** ("This business works on the cloud now") and **Switched off** also offer **Start again on
-  this PC** (TRYING HYBRID AGAIN): one tap opens it (it erases this PC); the owner's own username and password (anyone
+- **Start again on this PC** (TRYING HYBRID AGAIN), on a PC switched off, moved back to the cloud or refused as
+  LOCAL_NOT_EMPTY: one tap opens it (it erases this PC); the owner's own username and password (anyone
   else: OWNER_ONLY); when changes never reached the cloud, "12 changes on this PC never reached the cloud. Starting again
   erases them: enter them on the cloud first", with **Show list** (the login, then the list) and **Start anyway**. Then
   the PC is emptied, asks again as a new PC, and shows "Waiting"; the owner approves it and switches to it on the cloud.

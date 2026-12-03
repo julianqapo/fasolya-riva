@@ -53,9 +53,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     POS login is set. Example: Ali sets up the new mini-PC at 09:10; Riva, at home, sees "Ali asked 09:10", approves, then
     switches; ten minutes later the restaurant works on the PC even with the internet down. On the shop PC's own address the
     card says to do this on the cloud address (CLOUD_ONLY).
-    On a business working on its shop PC, **Move back to the cloud** opens its window (red: the PC stops taking orders for
-    good): the PC sends every change still waiting, then both copies are checked; orders pause for a few minutes at the end;
-    then staff work on the cloud address (request_mode_switch('cloud'), the fresh email sign-in; SYNC BARRIER). It stays open
+    On a business working on its shop PC, **Move back to the cloud** opens its window (red: from then
+    on the shop needs the internet to take orders): the PC sends every change still waiting, then both copies are checked; orders pause for a few minutes at the end;
+    then staff log in again at the same address and the PC keeps printing (request_mode_switch('cloud'), the fresh email
+    sign-in; SYNC BARRIER, AFTER THE MOVE). It stays open
     on the view-only cloud address: the owner can ask only there. Example: Riva stops using her shop PC at 23:00; her last
     40 changes are sent, the copies match, and at 23:03 the cloud takes over with not one bill lost. If the copies still
     differ after one repair, the move stops and the card says so in red (SWITCH_REFUSED: "contact support"); the button

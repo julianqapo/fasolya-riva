@@ -19,10 +19,13 @@ export type PrintSource = { jobs(): Promise<Job[]>; mark(ids: number[]): Promise
 export function startPrinting(opts: { source: PrintSource; width?: number; sleepMs?: number; log?: (m: string) => void;
   /** the business's time zone for the ticket's time (zone.ts); required, so no caller prints the computer's own hour by mistake */
   zone: () => Promise<string | null>;
-  send?: (printer: string, bytes: Buffer) => Promise<void> }) {
+  send?: (printer: string, bytes: Buffer) => Promise<void>;
+  /** line → the printers that already took its ticket. The same one goes to the cloud's worker after the move back to the
+   *  cloud: a ticket printed while the business was locked could not be marked, and would print again from the cloud */
+  took?: Map<number, Set<string>> }) {
   const say = opts.log ?? ((m: string) => console.log(`print: ${m}`));
   const send = opts.send ?? sendToPrinter;
-  const tookIt = new Map<number, Set<string>>();   // line → the printers that already took its ticket (this run)
+  const tookIt = opts.took ?? new Map<number, Set<string>>();   // this run only
   let stopped = false, wakeUp: (() => void) | null = null;
   const sleep = (ms: number) => new Promise<void>((resolve) => {
     const t = setTimeout(() => { wakeUp = null; resolve(); }, ms);

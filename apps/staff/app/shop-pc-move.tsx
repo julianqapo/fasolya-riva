@@ -5,13 +5,14 @@
 //     (MoveNotice, in the staff shell);
 //   - while the business is locked for the last changes: a screen over the app that says orders pause, with the same bar
 //     (MoveScreen; every save would be refused meanwhile, SYNC_LOCKDOWN);
-//   - once moved: a screen that sends staff to the cloud address, where they keep working (this PC takes no more orders);
+//   - once moved: on a tablet that saw the move, a card that says why it logs in again; they go on at the same address, since
+//     the PC now passes everything on to the cloud and prints from it (shop-pc/server/src/lifecycle.ts: cloud mode);
 //   - refused (the copies differ): nothing here; the business keeps working on the PC, the owner's card says it.
 // It asks the PC itself (/setup/v1/status: shop-pc/server/src/lifecycle.ts) every 3 seconds during a move, every 15
 // otherwise, and only on a shop PC's address (local-address.ts). One question for both parts (one shared poll).
 import { useEffect, useState } from "react";
 import { AnimatePresence, m } from "motion/react";
-import { CloudUpload, ExternalLink, Lock, Power } from "lucide-react";
+import { CircleCheck, CloudUpload, Lock, LogIn, Power } from "lucide-react";
 import { useServices } from "@fasolya/services/services";
 import type { SetupStatus } from "@fasolya/services/shop-pc";
 import { Button } from "@fasolya/ui/components/Button";
@@ -22,11 +23,13 @@ import { useT, useLanguage } from "@fasolya/ui/language";
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { formatNumber } from "@fasolya/ui/i18n";
 import { duration, easing } from "@fasolya/ui/motion";
-import { APP_TYPE } from "../business-types/current.ts";
 import { onShopPc } from "./local-address.ts";
 import styles from "./shop-pc-move.module.css";
 
 let shared: SetupStatus | null = null, fails = 0;
+/** This tablet saw the move under way, so it is told when it is done. The PC says "moved" from then on; a tablet opened later
+ *  just logs in. */
+let sawMove = false;
 const listeners = new Set<(s: SetupStatus | null) => void>();
 const failListeners = new Set<(n: number) => void>();
 /** Emergency mode: the PC's announced name and address, kept while it answers, for the day its normal name cannot be
@@ -44,18 +47,19 @@ export function useShopPcStatus(): SetupStatus | null {
     listeners.add(setStatus);
     const ask = async () => {
       try {
-        shared = await shopPc.setupStatus(); listeners.forEach((l) => l(shared));
+        shared = await shopPc.setupStatus(); if (underWay(shared)) sawMove = true; listeners.forEach((l) => l(shared));
         fails = 0;
         if (shared.emergency && window.location.protocol === "https:") localStorage.setItem(EMERGENCY_LINK, JSON.stringify({ name: shared.emergency.name, address: shared.emergency.address }));
       } catch { fails++; }   // the PC cannot be reached: shop-pc-emergency.tsx says so
       failListeners.forEach((l) => l(fails));
-      if (listeners.size) timer = setTimeout(ask, shared?.move && shared.move.stage !== "refused" ? 3_000 : 15_000);
+      if (listeners.size) timer = setTimeout(ask, underWay(shared) ? 3_000 : 15_000);
     };
     if (!timer) void ask();
     return () => { listeners.delete(setStatus); if (!listeners.size && timer) { clearTimeout(timer); timer = null; } };
   }, [shopPc]);
   return status;
 }
+const underWay = (s: SetupStatus | null) => s?.move?.stage === "moving" || s?.move?.stage === "locked";
 const useMove = () => useShopPcStatus()?.move ?? null;
 
 /** How many asks in a row the PC did not answer (0 while it answers); follows the same poll. */
@@ -75,14 +79,15 @@ export function MoveScreen() {
   const { language } = useLanguage();
   const move = useMove();
   const touch = useLayoutClass() !== "desktop";
-  const show = move?.stage === "locked" || move?.stage === "moved";
-  const cloud = `${APP_TYPE}.fasolya.com`;
+  const { auth } = useServices();
+  const [told, setTold] = useState(false);
+  const show = move?.stage === "locked" || (move?.stage === "moved" && sawMove && !told);
   return (
     <AnimatePresence>
       {show && (
         <m.div key={move.stage} className={styles.veil} role="alertdialog" aria-labelledby="move-title" {...fade}>
           <div className={styles.card}>
-            <span className={styles.icon}><Icon icon={move.stage === "moved" ? Power : CloudUpload} size={30} /></span>
+            <span className={styles.icon}><Icon icon={move.stage === "moved" ? CircleCheck : CloudUpload} size={30} /></span>
             {move.stage === "locked" ? <>
               <b id="move-title" className={styles.title}>{t("move.locked.title")}</b>
               <p className={styles.line}><Icon icon={Lock} size={17} />{t("move.locked.line")}</p>
@@ -91,9 +96,9 @@ export function MoveScreen() {
               <p className={`${styles.line} ${styles.hl}`}><Icon icon={Power} size={17} />{t("move.keep_on")}</p>
             </> : <>
               <b id="move-title" className={styles.title}>{t("move.moved.title")}</b>
-              <p className={styles.line}><Icon icon={Power} size={17} />{t("move.moved.line")}</p>
-              <Button variant="primary" touch={touch} data-help="move-open-cloud" onClick={() => { window.location.href = `https://${cloud}/`; }}>
-                <Icon icon={ExternalLink} size={16} />{t("move.moved.open", { address: cloud })}</Button>
+              <p className={styles.line}><Icon icon={LogIn} size={17} />{t("move.moved.line")}</p>
+              <Button variant="primary" touch={touch} data-help="move-log-in" onClick={() => { setTold(true); void auth.signOut(); }}>
+                <Icon icon={LogIn} size={16} />{t("move.moved.login")}</Button>
             </>}
           </div>
         </m.div>

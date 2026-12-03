@@ -67,9 +67,14 @@ granted to staff logins.
    the worker sends what waits while the restaurant works, locks the business once at most 100 changes wait
    (sync_barrier_lock; the staff app shows "Orders pause…"), sends the rest, compares every table with the cloud
    (sync_barrier_compare, get_sync_checksum), sends a table that differs again once (sync_barrier_requeue), and only then
-   lets the cloud take over (switch_step 'finish_to_cloud') and locks this PC for good (sync_barrier_end); still different,
+   lets the cloud take over (switch_step 'finish_to_cloud') and locks this PC's own copy for good (sync_barrier_end); still different,
    it unlocks and refuses (SYNC_CHECKSUM_MISMATCH); no progress for 5 minutes unlocks too (sync_barrier_progress). Its
    progress goes to the owner's card (report_local_server) and to the staff screens here (the setup status's `move`).
+   Moved, the PC carries on by itself in cloud mode (`lifecycle.ts`: carryOnForTheCloud; `pairing.json`: `moved`): the work
+   on its own copy stops first, then it prints from the cloud and passes requests on, at the same address. A ticket the
+   printer took while the business was locked is remembered, so the cloud's worker only marks it, never prints it twice. A
+   restart stays in cloud mode, and the old copy is never opened again, also when a new switch is asked for (then: step 7).
+   Why: before, the PC stopped printing after the move; the next day's dishes were on the bills and never cooked.
    **The owner's new password from the cloud** (OWNER PASSWORD FROM THE CLOUD RULE): get_sync_position also answers a new
    shop PC password the owner set on the cloud; the worker puts it on the owner's row (apply_owner_pos_password: that row
    only, once, every owner device logged out) and tells the cloud (confirm_owner_pos_password).
@@ -145,7 +150,8 @@ granted to staff logins.
    (jwt.ts: fitsDoor, for the web handler and the live updates alike: once the door shuts, an emergency login's live
    channel closes too). Once the name works again the door stays open 5 minutes ("Internet is back"), then shuts and sends pages
    to the https address. The setup page shows the address and a QR code; tablets keep the link while the PC answers.
-7. **Started again** (TRYING HYBRID AGAIN, a PC switched off or whose business moved back to the cloud): the setup page's
+7. **Started again** (TRYING HYBRID AGAIN, a PC switched off, or whose business moved back to the cloud and wants to work
+   without internet again): the setup page's
    "Start again on this PC" takes the owner's own username and password (checked by the cloud; OWNER_ONLY otherwise),
    warns first when changes never reached the cloud (UNSENT_CHANGES until "Start anyway"), then drops and rebuilds this
    PC's database from migration 0001 (`fresh.ts`), forgets its pairing and cloud logins, and asks again as a new PC
@@ -191,6 +197,8 @@ granted to staff logins.
     unticked lines.
   - A cloud error never reaches the tablet as LOGIN_AGAIN, which would sign the waiter out: the PC's own login problems
     have their own codes (CLOUD_NOT_PAIRED, CLOUD_LOGIN_REFUSED, CLOUD_UNREACHABLE).
+  - One login does end: after the move back to the cloud, a login this PC signed before it is answered LOGIN_AGAIN here and
+    never sent on. Why: the cloud cannot check it, and the waiter would see only errors instead of the login page.
 - **Only this PC's logins are accepted:** HS256 with the local key, inside 12 hours (`jwt.ts`). The database still
   refuses a login issued before a password change (STAFF TOKEN RULE).
 

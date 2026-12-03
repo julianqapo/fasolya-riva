@@ -1,10 +1,13 @@
 // shop-pc/server/src/proxy.test.ts — cloud mode with a shop PC (proxy.ts): a request is passed on to a pretend cloud as it
 // came, with the cloud's publishable key in place of the app's "shop-pc"; an anonymous call carries that key; the staff
-// login of another business is refused here; the cloud's answer comes back as it is; no internet says CLOUD_UNREACHABLE.
+// login of another business is refused here; the cloud's answer comes back as it is; no internet says CLOUD_UNREACHABLE;
+// a login this PC signed before the business moved back to the cloud is told to log in again.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { passOn, passedOn } from "./proxy.ts";
+import { createHandler } from "./server.ts";
+import { signJwt } from "./jwt.ts";
 
 let cloud: Server, pc: Server, cloudUrl = "", pcUrl = "";
 const seen: { method?: string; url?: string; apikey?: string; auth?: string; body: string }[] = [];
@@ -64,4 +67,20 @@ test("no internet: CLOUD_UNREACHABLE", async () => {
   off.closeAllConnections(); off.close();
   assert.equal(r.status, 502);
   assert.equal((await r.json()).code, "CLOUD_UNREACHABLE");
+});
+
+test("a login from before the move back to the cloud: LOGIN_AGAIN here, never sent; the cloud's own login goes on", async () => {
+  const key = "k".repeat(64), at = Math.floor(Date.now() / 1000);
+  const handler = createHandler({ key, appDir: "", identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "cloud" }),
+    cloud: { url: cloudUrl, key: "sb_publishable_x", verify: () => null } } as unknown as Parameters<typeof createHandler>[0]);
+  const moved = createServer(handler);
+  await new Promise<void>((r) => moved.listen(0, "127.0.0.1", r));
+  const ask = (token: string) => fetch(`http://127.0.0.1:${(moved.address() as { port: number }).port}/rest/v1/place`, { headers: { authorization: `Bearer ${token}` } });
+  const sent = seen.length;
+  const old = await ask(await signJwt({ sub: "1", role: "authenticated", id_business: 1, id_staff: 2, iat: at, exp: at + 3600 }, key));
+  assert.equal(old.status, 401);
+  assert.equal(JSON.parse((await old.json()).details).code, "LOGIN_AGAIN", "the app signs out and shows the login");
+  assert.equal(seen.length, sent);
+  assert.equal((await ask("cloud.staff.jwt")).status, 200);
+  moved.closeAllConnections(); moved.close();
 });

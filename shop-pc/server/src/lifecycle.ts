@@ -3,7 +3,8 @@
 //   unpaired → (a staff member asks on the setup page) → waiting → (the owner approves) → approved
 //   → (the owner switches to the shop PC; or the business is already hybrid) → preparing: the copy (download.ts)
 //   → ready: logins and orders, the sync worker (sync.ts) and the old Log rows in the background
-//   → replaced: a newer PC was approved, or the business went back to cloud; it stops for good.
+//   → replaced: a newer PC was approved, or the owner went back to the cloud during the switch; it stops for good.
+//   The move back to the cloud (SYNC BARRIER) is different: the PC goes from ready to approved and carries on in cloud mode.
 // A business that works on the cloud (approved, no switch asked): the PC passes every request on to the cloud (proxy.ts),
 // prints from the cloud, and shares one cloud subscription of the bills with every tablet (cloud mode with a shop PC).
 // It asks the cloud every 5 seconds while it waits for the owner, every 15 while approved or preparing, and every
@@ -29,7 +30,8 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
   start_again: { unsent: number | null } | null };
 
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
-  onReady: () => void; log?: (m: string) => void; printWidth?: number;
+  /** ready: the work on this PC's own copy began; moved: it ended, the business works on the cloud again */
+  onReady: () => void; onMoved?: () => void; log?: (m: string) => void; printWidth?: number;
   /** the business's time zone, for the tickets (zone.ts) */
   zone: () => Promise<string | null>;
   /** the PC's photo folder: a hybrid business's photos are kept here and sent to the cloud (photos.ts) */
@@ -42,6 +44,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
   let logs: LogPush | null = null, printing: Printing | null = null, photoWork: PhotoWorker | null = null;
+  const took = new Map<number, Set<string>>();   // the tickets already printed, shared by both print workers (print.ts)
   let timer: NodeJS.Timeout | null = null, round = 0;
 
   function startWork() {
@@ -50,14 +53,12 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     sync = startSync({ db: opts.db, dbUrl: opts.dbUrl, cloud: opts.syncCloud, idBusiness: id.id_business,
       onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; void printing?.stop(); printing = null;
         void photoWork?.stop(); photoWork = null; },
-      // moved back to the cloud: the worker stops (nothing is sent any more); its last state stays for the staff screens
-      onMoved: () => { say("the business works on the cloud now; this PC takes no more orders"); void printing?.stop(); printing = null;
-        void photoWork?.stop(); photoWork = null; } });
+      onMoved: () => void carryOnForTheCloud() });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
     logs = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     // the kitchen and bar tickets, from this PC's own database (print.ts, PRINT TICKET RULE)
     const asPc = <T>(sql: string, params: unknown[]) => opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
-    printing = startPrinting({ width: opts.printWidth, zone: opts.zone, source: {
+    printing = startPrinting({ width: opts.printWidth, zone: opts.zone, took, source: {
       jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [id.id_business]),
       mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [id.id_business, ids]) } });
     // the photos: sent to the cloud after their rows, fetched from it when this PC lacks them (photos.ts, IMAGE SYNC RULE)
@@ -67,6 +68,19 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
         p_photos_to_fetch: x.to_fetch, p_photos_sent: x.sent, p_photos_to_send: x.to_send }) });
     void copyLog(id.id_business);
     opts.onReady();
+  }
+
+  /** Moved back to the cloud (SYNC BARRIER): the work on this PC's own copy ends, then cloud mode begins at once, so tickets
+   *  keep printing and tablets keep their address. The local print worker is waited for first: two at once could both print
+   *  a ticket. A crash before markMoved: the next start's sync worker says "moved" again. */
+  async function carryOnForTheCloud() {
+    await printing?.stop(); await logs?.stop(); await photoWork?.stop();
+    printing = null; logs = null; photoWork = null; sync = null;
+    p.markMoved();
+    opts.onMoved?.();
+    say("the business works on the cloud now; this PC prints from it and passes the tablets' requests on");
+    if (timer) clearTimeout(timer);
+    await tick();
   }
 
   /** LOCAL START RULE step 5, in the background, until it is done (business_sync.is_log_download_done): a failure or a
@@ -117,14 +131,15 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     }
   }
 
-  /** Cloud mode with a shop PC: the business works on the cloud, this PC is approved, and no switch is asked. */
-  const cloudMode = () => p.stage() === "approved" && p.state().sync_type === "cloud" && !p.state().switch_requested_to;
+  /** Cloud mode with a shop PC: the business works on the cloud, this PC is approved, and no switch is asked (a PC that moved
+   *  back keeps it until it is started again: it cannot copy before). */
+  const cloudMode = () => p.stage() === "approved" && p.state().sync_type === "cloud" && (!p.state().switch_requested_to || p.state().moved);
   let cloudWork: { stop(): Promise<void> } | null = null;
   /** Prints from the cloud, and listens once to the cloud's bills for every tablet (never one subscription per tablet). */
   function startCloudWork() {
     const id = p.identity();
     if (!id || cloudWork) return;
-    const work = startPrinting({ width: opts.printWidth, zone: opts.zone, source: {
+    const work = startPrinting({ width: opts.printWidth, zone: opts.zone, took, source: {
       jobs: () => opts.cloud.rpc("list_print_jobs_cloud", {}),
       mark: (ids) => opts.cloud.rpc("mark_lines_printed_cloud", { p_ids: ids }) } });
     // the tables the staff app follows live (bills.ts, online-orders.ts); a reconnect makes every screen read again
@@ -137,9 +152,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     say("cloud mode: printing from the cloud, passing the tablets' requests on");
   }
 
-  /** A PC that may start again: switched off, its business moved back to the cloud (the sync worker says so), or its
+  /** A PC that may start again: switched off, its business moved back to the cloud, or its
    *  database holds another business or an older copy, which the copy refuses (LOCAL_NOT_EMPTY): only emptying it helps. */
-  const mayStartAgain = () => p.stage() === "replaced" || sync?.move()?.stage === "moved"
+  const mayStartAgain = () => p.stage() === "replaced" || (p.stage() === "approved" && p.state().moved)
     || (p.stage() === "preparing" && problem === "LOCAL_NOT_EMPTY");
   let unsent: number | null = null, counting = false;
   /** Its changes that never reached the cloud, counted in the background for the setup page (asked every second). */
@@ -161,6 +176,11 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       problem = e instanceof PairingError ? e.code : "CLOUD_UNREACHABLE";
     }
     const stage = p.stage();
+    // the owner asked to switch here again: the old copy must go first, and the setup page says so
+    if (p.state().moved && stage === "approved") {
+      if (p.state().switch_requested_to === "hybrid") problem = "LOCAL_NOT_EMPTY";
+      else if (problem === "LOCAL_NOT_EMPTY") problem = null;
+    }
     if (cloudMode()) startCloudWork();
     else if (cloudWork) { await cloudWork.stop(); cloudWork = null; }
     if (stage === "preparing") void prepare();
@@ -179,7 +199,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     status: (): SetupStatus => {
       const s = p.state();
       return { stage: p.stage(), slug: s.slug, asked_by: s.asked_by, asked_at: s.asked_at, progress: p.stage() === "preparing" ? progress : null,
-        problem, move: sync?.move() ?? null, photos: photoWork?.progress() ?? null,
+        // "moved" stays, so a tablet that was open during the move can say why it logs in again
+        problem, move: p.stage() === "approved" && p.state().moved ? { stage: "moved", sent: 0, total: 0 } : sync?.move() ?? null, photos: photoWork?.progress() ?? null,
         start_again: mayStartAgain() ? (countUnsent(), { unsent }) : null };
     },
     /** A staff member asks from the setup page; the answer is fetched at once. */
@@ -200,7 +221,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       if (n > 0 && !confirm) throw new PairingError(409, "UNSENT_CHANGES");
       await p.startAgain(username, password, async () => {
         await sync?.stop(); sync = null; await logs?.stop(); logs = null; await printing?.stop(); printing = null;
-        await photoWork?.stop(); photoWork = null;
+        await photoWork?.stop(); photoWork = null; await cloudWork?.stop(); cloudWork = null;
         await emptyDatabase(opts.adminUrl);
         opts.photos?.clear();   // the new copy fetches its photos again
         await migrate(opts.adminUrl, opts.migrationsDir);

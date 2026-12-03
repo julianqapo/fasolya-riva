@@ -17,7 +17,8 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   `startAgain(username, password, confirm)` (TRYING HYBRID AGAIN: the owner empties a switched-off or moved-back PC; its
   status's `startAgain` says it may, with how many changes never reached the cloud), answered by the PC program
   at `/setup/v1/` (never a database). `setupStatus().move` is the move back to the cloud on this PC (moving, locked, moved,
-  refused, with changes sent of the total), which the staff app shows on every screen (apps/staff/app/shop-pc-move.tsx).
+  refused, with changes sent of the total), which the staff app shows on every screen (apps/staff/app/shop-pc-move.tsx);
+  moved: a tablet that saw the move is asked to log in again, one opened later is told nothing (the PC serves as before).
   `unsentChanges()` (list_unsent_changes): on a switched-off PC, what never reached the cloud, a bill's actions on one card
   (the UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx). Its refusals carry their code like the database's, LOGIN_BLOCKED with its time.
 - On the shop PC's own address, Settings' **This shop PC** card (built 2026-12-01): `pcVersion()` (`GET /setup/v1/updates`,

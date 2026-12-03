@@ -28,6 +28,7 @@ export type PairingFile = {
   switch_requested_to: "cloud" | "hybrid" | null;
   expires_at: number | null;                // the tokens' end (seconds)
   local_ready: boolean;                     // the business was copied here (LOCAL START RULE): the PC takes logins
+  moved: boolean;                           // the business went back to the cloud: this PC prints for it, and its own copy is old (SYNC BARRIER)
   replaced: boolean;                        // switched off for good (ONE ACTIVE SERVER RULE)
   closed: boolean;                          // the business was closed (CLOSED BUSINESS RULE)
 };
@@ -50,7 +51,7 @@ export function createPairing(opts: { dataDir: string; cloudUrl: string; cloudKe
   mkdirSync(opts.dataDir, { recursive: true, mode: 0o700 });
 
   const fresh = (): PairingFile => ({ id_local_server: randomUUID(), slug: null, asked_by: null, asked_at: null, paired: false, answer: null,
-    id_business: null, type: null, sync_type: null, switch_requested_to: null, expires_at: null, local_ready: false, replaced: false, closed: false });
+    id_business: null, type: null, sync_type: null, switch_requested_to: null, expires_at: null, local_ready: false, moved: false, replaced: false, closed: false });
   let state: PairingFile;
   try { state = { ...fresh(), ...JSON.parse(readFileSync(file, "utf8")) as PairingFile }; } catch { state = fresh(); }
   // written whole to a new file, then renamed: a crash mid-write never leaves a half file (the PC's id would be lost)
@@ -88,6 +89,9 @@ export function createPairing(opts: { dataDir: string; cloudUrl: string; cloudKe
     if (state.local_ready) return "ready";
     if (!state.slug) return "unpaired";
     if (!state.paired) return state.answer === "SERVER_NOT_ACTIVE" ? "request_gone" : "waiting";
+    // moved back to the cloud: a printing PC for the cloud, even once the owner asks to switch here again, since its old copy
+    // must be emptied first (Start again on this PC); until then the restaurant keeps its printing
+    if (state.moved) return "approved";
     // approved: it copies the business once the owner switches to the shop PC, or at once for a business already in hybrid
     return state.switch_requested_to === "hybrid" || state.sync_type === "hybrid" ? "preparing" : "approved";
   }
@@ -177,6 +181,9 @@ export function createPairing(opts: { dataDir: string; cloudUrl: string; cloudKe
 
     /** The business was copied here (download.ts): the PC now takes logins and orders. */
     markReady() { state.local_ready = true; save(); },
+    /** The business moved back to the cloud (SYNC BARRIER): this PC carries on for it in cloud mode. Saved, so a restart does
+     *  not open the old copy, and a later switch never goes on from it: the cloud has taken new orders since. */
+    markMoved() { Object.assign(state, { local_ready: false, moved: true, sync_type: "cloud", switch_requested_to: null }); save(); },
     /** The cloud refused this PC (SERVER_REPLACED from any call): it stops for good. */
     markReplaced() { if (!state.replaced) { state.replaced = true; save(); } },
   };

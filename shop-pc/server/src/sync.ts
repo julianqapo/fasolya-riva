@@ -21,7 +21,7 @@
 //   - The move back to the cloud (SYNC BARRIER): when the cloud says the owner asked (get_sync_position), it sends what
 //     waits while the restaurant keeps working, locks the business once at most 100 changes wait (sync_barrier_lock), sends
 //     the rest, compares every table with the cloud, repairs a table that differs once, and only then lets the cloud take
-//     over (switch_step 'finish_to_cloud') and locks this PC for good (sync_barrier_end). No progress for 5 minutes unlocks
+//     over (switch_step 'finish_to_cloud') and locks this PC's copy for good (sync_barrier_end). No progress for 5 minutes unlocks
 //     (sync_barrier_progress); still different after the repair refuses the move. Its progress (sent of to send) goes to
 //     the owner's card (report_local_server) and to the staff screens on this PC (move(), the setup status).
 //   - The owner's new shop PC password set on the cloud (OWNER PASSWORD FROM THE CLOUD RULE): read with the position, put on
@@ -167,7 +167,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     await opts.cloud.rpc("switch_step", { p_step: "finish_to_cloud" });
     await asPc("SELECT public.sync_barrier_end($1, true, NULL) AS r", [id]);
     move = { stage: "moved", sent: moveTotal, total: moveTotal };
-    say("moved to the cloud: this PC takes no more orders");
+    say("moved to the cloud: this PC's own copy takes no more orders");
     return "moved";
   }
 

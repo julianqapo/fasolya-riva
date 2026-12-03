@@ -4064,7 +4064,7 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    Then, in this order:
      a. On the cloud: Business.sync_type = 'cloud'. From this moment the cloud is the source of truth, cloud writes are allowed (SYNC LOCK GUARD) and apply_sync_batch() rejects any further push for this business.
         In the same transaction, first, the APPROVAL CHECK runs one last time on the cloud (switch_step('finish_to_cloud'), 0078): every waiting app order whose line is already on a bill is set 'approved', with id_staff_approved = the line's id_staff and approved_at = the line's created_at. Why: from this moment set_pending_order_status refuses the business (it is not hybrid), so a line approved on the local server while its step 2 never reached the cloud would stay "waiting" and expire after 30 minutes while the dish is on a bill. The lines were drained and compared in step 4, so the cloud reads them itself.
-     b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local server now rejects every write for good, and apps that read sync_type = 'cloud' reconnect to the cloud.
+     b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local database now rejects every write for good, and the same PC carries on as the cloud business's shop PC (AFTER THE MOVE, below).
    If the worker stops between a and b, it repeats b on its next run: the cloud already says 'cloud', so it only has to finish the local side.
 5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.
 BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings → Shop PC, request_mode_switch('cloud'),
@@ -4078,10 +4078,16 @@ BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings �
   Both sides show how far it is, with a bar, the percentage and the time left (owner, 2026-12-01): the owner's card from
   what the PC reports (report_local_server: changes sent of those to send, in the copy fields while the request is in
   place), and the staff on the PC from its own status: a line under the top bar while the restaurant still works, a screen
-  over the app while it is locked ("Orders pause…"), then one that sends staff to the cloud address.
-  After the move the PC stays the business's active server but takes nothing and prints nothing, until the owner taps "Start
-  again on this PC" on its setup page and approves it again (TRYING HYBRID AGAIN, below); it then prints from the cloud, or the
-  owner switches to it again.
+  over the app while it is locked ("Orders pause…"), then one that asks them to log in again, at the same address.
+  AFTER THE MOVE (owner, 2026-12-02; shop-pc/server/src/lifecycle.ts: carryOnForTheCloud): the PC stays the business's active
+  server and carries on by itself as a cloud business's shop PC (CLAUDE.md section 2, Cloud mode with a shop PC): it prints
+  from the cloud and passes the tablets' requests on. Nothing to tap, no new approval, the same address on every tablet. A
+  login the PC signed before the move is answered LOGIN_AGAIN, since the cloud cannot check it. Its own old copy is never
+  opened again, also after a restart; asked to switch to hybrid, it keeps printing from the cloud and says LOCAL_NOT_EMPTY
+  until the owner taps "Start again on this PC" (TRYING HYBRID AGAIN, below).
+  Why: a restaurant moves back to keep working. Example: Riva moves back at 23:03; at noon the next day a waiter sends two
+  grills to table 5 and the kitchen's ticket prints as always. (Replaced: the PC took nothing and printed nothing until the
+  owner started it again and approved it, so those grills were on the bill and never cooked.)
 
 OWNER PASSWORD FROM THE CLOUD RULE (owner, 2026-12-01): the owner of a business working on its shop PC sets a new shop PC
 password from the cloud address, with the email code, e.g. after forgetting it.
@@ -4117,7 +4123,7 @@ GO BACK TO CLOUD (closed decision): while the switch is still in progress (cloud
   Why: one line used to say "set the cloud back to 'cloud'", which made the cloud a full writer again without telling the local server, which might already be open. Two servers then took orders at the same time. Example: the local server opens at 07:20 and loses internet before telling the cloud; at 07:40 the owner goes back to cloud. Table 5's bill is saved on the local server as bill 413 and a delivery on the cloud also as bill 413: when the internet returns, sync stops on the id collision and each side has sales the other never sees. Now the cloud alone wins, the local server switches itself off at its first contact, and table 5's bill is shown to staff to enter on the cloud.
   TRYING HYBRID AGAIN: the owner starts the switch again (step 1). The old local copy cannot be continued: the cloud has taken new orders since, and the cloud may have used the same ids (the delivery's bill 413), so continuing would stop sync on a collision or count table 5 twice. So the local server empties its database (dropped and built again from migration 0001, like a fresh install) and downloads a fresh copy (LOCAL START RULE). Before that, if it still has unsent changes, the switch screen warns: "N changes on this server never reached the cloud. Starting erases them. Have you entered them on the cloud?" with "Show list" (the UNSENT CHANGES screen) and "Start anyway". Nothing is erased without that tap.
   BUILT (2026-12-01, owner): on the PC itself, its setup page offers "Start again on this PC" when it was switched off or
-  its business moved back to the cloud. It takes the owner's own username and password, checked by the cloud's signing
+  its business moved back to the cloud (that PC prints from the cloud meanwhile, SYNC BARRIER: AFTER THE MOVE). It takes the owner's own username and password, checked by the cloud's signing
   function (only the owner erases a PC: OWNER_ONLY for anyone else); with changes never sent it shows how many, "Show
   list" (the UNSENT CHANGES screen after a login) and "Start anyway", and the PC refuses without that tap
   (UNSENT_CHANGES). Then the PC drops its database and makes it again, empty, with the same owner and settings, runs every

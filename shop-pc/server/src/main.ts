@@ -117,7 +117,9 @@ const pairing = config.slug ? null : createPairing({ dataDir: config.dataDir, cl
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
     printWidth: config.printWidth, zone, photos: photoStore, onCloudChange: (c) => live.deliver(c),
-    onReady: () => { if (!stopOrders && orders) stopOrders = keepHybridWork(); } });
+    onReady: () => { if (!stopOrders && orders) stopOrders = keepHybridWork(); },
+    // moved back to the cloud: the cloud approves the app orders itself now
+    onMoved: () => { stopOrders?.(); stopOrders = null; } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
 } else if (cloud && orders) {
   stopOrders = keepHybridWork();

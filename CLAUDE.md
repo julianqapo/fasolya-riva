@@ -527,6 +527,8 @@ owner row, and her sign-up fails.
   cloud's own staff logins with the cloud's public keys for its live updates and pages; it prints from the cloud
   (list_print_jobs_cloud); and one cloud subscription per table feeds every tablet. No internet: the tablets show "no
   connection" (CLOUD_UNREACHABLE) and may continue at `<type>.fasolya.com` without printing.
+  A PC whose business moved back to the cloud becomes this by itself (owner, 2026-12-02; sql/RULES.md: SYNC BARRIER, AFTER THE
+  MOVE): same address, no new approval, staff only log in again. Why: otherwise the kitchen's tickets stop the day after.
 - **Which printers (owner's decision, 2026-11-25):** receipt printers that speak ESC/POS, connected
   either way: network printers (cable or Wi-Fi to the router, so the kitchen and the bar can be far
   from the PC) first, then USB printers plugged into the shop PC (e.g. the cashier's). No Bluetooth:

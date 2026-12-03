@@ -66,7 +66,7 @@ export type SetupStatus = {
   progress: { tablesDone: number; tables: number; rows: number; total: number | null } | null;
   problem: string | null;    // the last thing that went wrong while it works on its own (CLOUD_UNREACHABLE, LOCAL_NOT_EMPTY, …)
   /** the move back to the cloud on this PC (SYNC BARRIER): still working while it sends ("moving"), locked for the last
-   *  changes ("locked"), done ("moved": staff work on the cloud address now), or stopped ("refused"); null: none */
+   *  changes ("locked"), done ("moved": staff log in again here; the PC prints from the cloud), or stopped ("refused"); null: none */
   move: { stage: "moving" | "locked" | "moved" | "refused"; sent: number; total: number } | null;
   /** the photos once the tables are in, while some still move (photos.ts); null when none does */
   photos: PhotoMoves | null;

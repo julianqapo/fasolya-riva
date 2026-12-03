@@ -35,6 +35,21 @@ test("one ticket a printer; marked once every printer took it; a failed printer 
   assert.ok(!marked.flat().includes(4), "a line with no printer is never marked");
 });
 
+test("the move back to the cloud: a ticket printed while the business was locked is only marked on the cloud, never printed again", async () => {
+  const job = { id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, ["kitchen"])] };
+  const took = new Map<number, Set<string>>(), marked: number[][] = [];
+  let sent = 0, cloudJobs = [job];
+  const common = { took, zone: async () => null, sleepMs: 10, log: () => undefined, send: async () => { sent++; } };
+  const local = startPrinting({ ...common, source: { jobs: async () => [job], mark: async () => { throw new Error("SYNC_LOCKDOWN"); } } });
+  await new Promise((r) => setTimeout(r, 50));
+  await local.stop();
+  const cloud = startPrinting({ ...common, source: { jobs: async () => cloudJobs, mark: async (ids) => { marked.push(ids); cloudJobs = []; } } });
+  await new Promise((r) => setTimeout(r, 50));
+  await cloud.stop();
+  assert.equal(sent, 1, "one ticket");
+  assert.deepEqual(marked, [[1]], "marked on the cloud");
+});
+
 test("the ticket's time is the business's own, on a computer set to another country; not known yet, the ticket still prints", async () => {
   const before = process.env.TZ;
   process.env.TZ = "America/Los_Angeles";   // a mini-PC that came set to US time

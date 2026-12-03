@@ -4,7 +4,7 @@
 // FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL are set (this computer's development databases only).
 // It checks the LOCAL START RULE (every row of Riva and nothing of Adam, the id counters past them, the waiters' logins
 // working without the cloud), the sync worker (SYNC BATCH RULE, FAILING ROW, RETRY RULE, ONE ACTIVE SERVER RULE), the log
-// worker and the daily comparison (SYNC HEALTH RULE).
+// worker and the daily comparison (SYNC HEALTH RULE), and the move back to the cloud, after which the PC prints from it.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -18,6 +18,11 @@ import { startLogPush } from "./logs.ts";
 import { startPrinting } from "./print.ts";
 import { createBusinessZone } from "./zone.ts";
 import { createServer as createTcp } from "node:net";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createPairing } from "./pairing.ts";
+import { startLifecycle } from "./lifecycle.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
 
 const DEV_URL = process.env.FASOLYA_DEV_DB_URL, DEV_ADMIN = process.env.FASOLYA_DEV_ADMIN_URL;
@@ -80,6 +85,9 @@ const fakeCloud: Cloud = {
       pushedErrors.push(...rows);
       return { accepted: rows.map((r) => r.id) } as T;
     }
+    // cloud mode: the dev database is the cloud's side, with its own orders to print
+    if (name === "list_print_jobs_cloud") return (await source.query("SELECT public.fn_print_jobs(1) AS r")).rows[0].r as T;
+    if (name === "mark_lines_printed_cloud") return (await source.query("SELECT public.mark_lines_printed(1, $1::bigint[]) AS r", [body.p_ids])).rows[0].r as T;
     if (name === "report_local_server") { reports.push(body as (typeof reports)[number]); return { ok: true } as T; }
     if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position, sync_type: cloudState.syncType,
       switch_requested_to: cloudState.switchTo, switch_requested_at: cloudState.switchAt, pos_reset: cloudState.posReset } as T;
@@ -433,4 +441,72 @@ test("moving back to the cloud: sent, locked, compared; refused while the copies
   await until(() => movedAgain);
   await again.stop();
   assert.equal((await shop.query("SELECT sync_type FROM public.business WHERE id = 1")).rows[0].sync_type, "cloud", "the PC's own step done after a restart");
+});
+
+test("after the move back to the cloud the kitchen still gets its tickets, from the cloud, also after a restart; the old copy is never used again", { skip }, async () => {
+  Object.assign(cloudState, { replaced: false, failOn: null, syncType: "hybrid", switchTo: "cloud", switchAt: new Date(Date.now() + 2000).toISOString(), checksumsFrom: "shop" });
+  await shop.query("UPDATE public.business SET sync_type = 'hybrid' WHERE id = 1");
+  await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, consecutive_failed_lockdowns = 0 WHERE id_business = 1");
+  const tickets: Buffer[] = [];
+  const printer = createTcp((sock) => { const parts: Buffer[] = []; sock.on("data", (d) => parts.push(d)); sock.on("end", () => { tickets.push(Buffer.concat(parts)); sock.end(); }); });
+  await new Promise<void>((r) => printer.listen(0, "127.0.0.1", r));
+  const name = `127.0.0.1:${(printer.address() as { port: number }).port}`;
+  // the cloud's side: the kitchen's printer, and a waiter who sends one dish there
+  const onCloud = openDatabase(DEV_URL!);
+  const product = (await source.query("SELECT id, id_menu FROM public.product WHERE id_business = 1 AND is_active AND NOT is_deleted ORDER BY id LIMIT 1")).rows[0];
+  await source.query("UPDATE public.reservation_order SET is_printed = true WHERE id_business = 1 AND NOT is_printed");
+  await source.query("INSERT INTO public.menu_printer (id_business, id_menu, printer_name) VALUES (1, $1, $2)", [product.id_menu, name]);
+  const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
+  const order = () => onCloud.asLogin("authenticated", claims, async (q) => {
+    const bill = (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r.id_reservation;
+    await q("SELECT public.send_order(gen_random_uuid(), $1, $2::jsonb)", [bill, JSON.stringify([{ id_product: product.id, quantity: 1 }])]);
+  });
+  const until = async (ok: () => boolean) => { for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); };
+  const dataDir = mkdtempSync(join(tmpdir(), "fasolya-moved-"));
+  writeFileSync(join(dataDir, "pairing.json"), JSON.stringify({ id_local_server: PC, slug: "riva", paired: true, id_business: 1, type: "restaurant", sync_type: "hybrid",
+    local_ready: true, expires_at: Math.floor(Date.now() / 1000) + 86400 }));
+  let copies = 0, hybridWorkEnded = 0;
+  const start = () => {
+    // the cloud's signing function: this PC is still the business's server
+    const pairing = createPairing({ dataDir, cloudUrl: "http://cloud", cloudKey: "k", fetch: async () => Response.json({ server_token: "s", sync_token: "y",
+      expires_at: Math.floor(Date.now() / 1000) + 86400, id_business: 1, type: "restaurant", sync_type: cloudState.syncType, switch_requested_to: cloudState.switchTo }) });
+    return { pairing, life: startLifecycle({ db, dbUrl: shopUrl, adminUrl: shopAdmin, migrationsDir: "", pairing, cloud: fakeCloud, syncCloud: fakeCloud, zone: async () => "Asia/Baghdad",
+      onReady: () => undefined, onMoved: () => { hybridWorkEnded++; }, log: () => undefined, download: async () => { copies++; return { rows: 0, logMaxId: 0 }; } }) };
+  };
+  let pc = start();
+  try {
+    await until(() => pc.life.mode() === "cloud");
+    assert.equal(pc.life.mode(), "cloud", "the PC carries on for the cloud, with nothing to tap");
+    assert.equal(pc.pairing.stage(), "approved", "no new approval");
+    assert.equal(pc.life.status().move?.stage, "moved", "a tablet open during the move is told");
+    assert.equal(hybridWorkEnded, 1, "its own app-order work ended");
+    await order();
+    await until(() => tickets.length === 1);
+    assert.equal(tickets.length, 1, "the kitchen's ticket came out");
+    await pc.life.stop();
+    pc = start();
+    assert.equal(pc.pairing.stage(), "approved", "a restart does not open the old copy");
+    await order();
+    await until(() => tickets.length === 2);
+    assert.equal(tickets.length, 2, "and prints on");
+    // the owner asks to switch to this PC again: the old copy misses every order since, so it is never gone on from; the
+    // PC keeps printing until the owner starts it again
+    await pc.life.stop();
+    cloudState.switchTo = "hybrid";
+    pc = start();
+    await until(() => pc.life.status().problem === "LOCAL_NOT_EMPTY");
+    assert.equal(pc.life.status().problem, "LOCAL_NOT_EMPTY", "the setup page says the copy is old");
+    assert.ok(pc.life.status().start_again, "and offers Start again on this PC");
+    assert.equal(copies, 0, "nothing copied over the old copy");
+    await order();
+    await until(() => tickets.length === 3);
+    assert.equal(tickets.length, 3, "still printing");
+  } finally {
+    await pc.life.stop();
+    Object.assign(cloudState, { switchTo: null });
+    await source.query("DELETE FROM public.menu_printer WHERE id_business = 1 AND printer_name = $1", [name]);
+    await onCloud.close();
+    await new Promise<void>((r) => printer.close(() => r()));
+    rmSync(dataDir, { recursive: true, force: true });
+  }
 });

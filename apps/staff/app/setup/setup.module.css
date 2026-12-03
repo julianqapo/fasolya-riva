@@ -45,6 +45,8 @@
 .show:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* a lone button under a centred form is centred (STRICT SCREEN RULES 17) */
 .submit { justify-self: center; }
+/* also inside a part that opens and closes, which is not a grid */
+.again .submit { display: flex; width: fit-content; margin-inline: auto; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
 
 /* "Starting…" before the copy's first count (the bar itself is the shared ProgressBar) */
@@ -71,6 +73,8 @@
 
 /* a short screen with the network choice: the Ready (or Approved) lines step aside for it; Open the app says it is ready */
 @media (max-height: 800px) { .asideShort { display: none; } }
+/* a short screen, on a PC that may start again: the lines step aside for its button */
+@media (max-height: 680px) { .asideShorter { display: none; } }
 /* short screens: the line under Fasolya steps aside first (with an error shown, the form needs the height up to 860px) */
 @media (max-height: 860px) { .brandLine { display: none; } }
 /* a short screen with the photo bar and the emergency address both on Ready: Fasolya's mark above the card is smaller */

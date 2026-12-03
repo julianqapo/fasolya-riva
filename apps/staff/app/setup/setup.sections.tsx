@@ -3,7 +3,7 @@
 // the form a staff member asks with, waiting for the owner, approved, copying the business, ready, or switched off.
 // Each stage cross-fades into the next. Props in, callbacks out; no data access.
 import { m } from "motion/react";
-import { CircleCheck, CloudUpload, Eye, EyeOff, Hourglass, Server, ServerOff, TriangleAlert, Download, ShieldCheck } from "lucide-react";
+import { CircleCheck, Eye, EyeOff, Hourglass, Server, ServerOff, TriangleAlert, Download, ShieldCheck } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { ProgressBar } from "@fasolya/ui/components/ProgressBar";
 import { QrCode } from "@fasolya/ui/components/QrCode";
@@ -56,14 +56,14 @@ export function Stage({ t, language, s, touch }: P) {
       {st.stage === "unpaired" ? <AskForm t={t} s={s} touch={touch} />
         : st.stage === "waiting" ? <Waiting t={t} language={language} s={s} />
         : st.stage === "request_gone" ? <Gone t={t} s={s} touch={touch} />
-        : st.stage === "approved" ? <Approved t={t} s={s} touch={touch} />
+        : st.stage === "approved" ? <Approved t={t} language={language} s={s} touch={touch} />
         : st.stage === "preparing" ? <Copying t={t} language={language} s={s} />
-        : st.stage === "ready" && st.startAgain ? <Moved t={t} language={language} s={s} touch={touch} />
         : st.stage === "ready" ? <Ready t={t} language={language} s={s} touch={touch} />
         : st.stage === "replaced" ? <Replaced t={t} language={language} s={s} touch={touch} />
         : <Lines icon={ServerOff} tone="danger" title={t("closed.title")} lines={[t("closed.line")]} />}
       {/* what went wrong while it works on its own (no internet, a copy that must be tried again) */}
-      <Problem t={t} error={st.problem && st.stage !== "unpaired" ? setupErrorKey(st.problem) : null} />
+      {/* the open Start again form is the answer to LOCAL_NOT_EMPTY, so that message makes room for it */}
+      <Problem t={t} error={st.problem && st.stage !== "unpaired" && !(s.againOpen && st.problem === "LOCAL_NOT_EMPTY") ? setupErrorKey(st.problem) : null} />
     </m.div>
   );
 }
@@ -153,16 +153,6 @@ function Replaced({ t, language, s, touch }: P) {
   );
 }
 
-/** The business moved back to the cloud: this PC takes no more orders; the owner may start it again. */
-function Moved({ t, language, s, touch }: P) {
-  return (
-    <>
-      <Lines icon={CloudUpload} tone="ok" title={t("moved.title")} lines={[t("moved.line")]} />
-      <StartAgain t={t} language={language} s={s} touch={touch} />
-    </>
-  );
-}
-
 /** TRYING HYBRID AGAIN: one tap opens it (it erases this PC); the owner's username and password; when changes never reached
  *  the cloud, how many, Show list (the login, then the list) and Start anyway. Split from the stage by a hairline. */
 function StartAgain({ t, language, s, touch }: P) {
@@ -196,15 +186,23 @@ function StartAgain({ t, language, s, touch }: P) {
 }
 
 /** Approved, while the business works on the cloud: this PC prints and passes the tablets' requests on to the cloud (cloud
- *  mode with a shop PC), so staff open the app here; switching to the shop PC makes it work without internet too. */
-function Approved({ t, s, touch }: { t: T; s: SetupState; touch: boolean }) {
+ *  mode with a shop PC), so staff open the app here; switching to the shop PC makes it work without internet too. A PC whose
+ *  business moved back to the cloud is the same, but holds an old copy: it is started again before it can switch. */
+function Approved({ t, language, s, touch }: P) {
+  const again = !!s.status?.startAgain;
   return (
     <>
-      <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line")]} more={[t("approved.cloud"), t("approved.next")]}
-        aside={(s.status?.network?.cards.length ?? 0) > 1} showMore={!networkOpen(s)} />
+      {/* the Start again form, or what went wrong with it, needs the room: these lines slide away meanwhile */}
+      <Reveal show={!again || (!s.againOpen && !s.status?.problem)}>
+        <div className={again ? styles.asideShorter : undefined}>
+          <Lines icon={ShieldCheck} tone="ok" title={t("approved.title")} lines={[t("approved.line")]} more={[t("approved.cloud"), t(again ? "approved.again" : "approved.next")]}
+            aside={(s.status?.network?.cards.length ?? 0) > 1} showMore={!networkOpen(s)} />
+        </div>
+      </Reveal>
       <Button variant="primary" touch={touch} className={styles.submit} data-help="setup-open" onClick={() => { window.location.href = "/login/"; }}>
         {t("open_app")}</Button>
-      <Network t={t} s={s} touch={touch} />
+      <Reveal show={!again || !s.againOpen}><Network t={t} s={s} touch={touch} /></Reveal>
+      {again && <StartAgain t={t} language={language} s={s} touch={touch} />}
     </>
   );
 }
