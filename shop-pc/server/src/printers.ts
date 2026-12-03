@@ -2,9 +2,10 @@
 // PRINTER RULE): ESC/POS printers on the shop's network (cable or Wi-Fi), found by asking every address of the PC's own
 // networks on the printers' port 9100, and USB printers plugged into a Linux PC.
 //   - A printer is known by what never changes about it, its hardware id: a network printer's factory number (its MAC
-//     address, "net:00:11:62:aa:bb:cc"), a USB printer's maker, model and serial number ("usb:04b8:0202:X5ZK001"). Never by
-//     its address. Why: the router gives a printer another address whenever it likes; nobody in a shop knows an address, and
-//     nothing is set on the router. Example: after a power cut the kitchen's printer has another address and the bar's has
+//     address, "net:00:11:62:aa:bb:cc"), a USB printer's maker, model and serial number ("usb:04b8:0202:X5ZK001"), or, when it
+//     has no serial number, the USB port it is in ("usb:0416:5011-1-1.3"). Never by its address. Why:
+//     the router gives a printer another address whenever it likes; nobody in a shop knows an address, and nothing is set on
+//     the router. Example: after a power cut the kitchen's printer has another address and the bar's has
 //     the kitchen's old one; each still gets its own tickets.
 //   - Before every ticket the number at the address is checked, so a ticket is never printed by another printer. A printer
 //     not at its last address is looked for on the whole network again, at most every 30 seconds.
@@ -101,7 +102,10 @@ function askModel(host: string, port = 161, ms = 800): Promise<string | null> {
   });
 }
 
-/** The USB printers of a Linux PC, as the system describes them (/sys/class/usbmisc/lp0/device → the plugged-in device). */
+/** The USB printers of a Linux PC, as the system describes them (/sys/class/usbmisc/lp0/device → the plugged-in device).
+ *  One with no serial number (the cheap ones) has its USB port in its id from the first time it is found, not only once a
+ *  second one is there. Why: the kitchen's was saved without the port; an identical one plugged in for the bar gave both a new
+ *  id, and the kitchen's tickets stopped. Moved to another port it is a new printer and is named again. */
 export function usbPrinters(sys = "/sys/class/usbmisc", dev = "/dev/usb"): Seen[] {
   let names: string[];
   try { names = readdirSync(sys).filter((n) => /^lp\d+$/.test(n)); } catch { return []; }   // not Linux, or none ever plugged in
@@ -109,14 +113,18 @@ export function usbPrinters(sys = "/sys/class/usbmisc", dev = "/dev/usb"): Seen[
     try {
       const device = dirname(realpathSync(join(sys, n, "device")));   // "…/1-1.2/1-1.2:1.0" is its printer part, "…/1-1.2" the device
       const say = (f: string) => { try { return readFileSync(join(device, f), "utf8").trim(); } catch { return ""; } };
-      const id = [say("idVendor"), say("idProduct"), say("serial")].map((x) => x.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 60)).filter(Boolean).join(":");
-      return id ? [{ id: `usb:${id}`, connection: "usb" as const, model: clean(`${say("manufacturer")} ${say("product")}`), place: basename(device).replace(/[^A-Za-z0-9._-]/g, ""), device: join(dev, n) }] : [];
+      const [maker, product, serial] = [say("idVendor"), say("idProduct"), say("serial")].map((x) => x.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 60));
+      if (!maker || !product) return [];
+      const place = basename(device).replace(/[^A-Za-z0-9._-]/g, "");
+      return [{ id: `usb:${maker}:${product}${serial ? `:${serial}` : `-${place}`}`, connection: "usb" as const, model: clean(`${say("manufacturer")} ${say("product")}`), place, device: join(dev, n) }];
     } catch { return []; }   // unplugged while we looked
   });
 }
 
-/** Two printers with one number (behind a Wi-Fi repeater that shows its own; two cheap USB printers with no serial) are told
- *  apart by where they are, or a kitchen ticket could come out at the bar. Such a printer is set again if it is moved. */
+/** Two printers with one number (behind a Wi-Fi repeater that shows its own; two USB printers whose maker gave every one the
+ *  same serial) are told apart by where they are, or a kitchen ticket could come out at the bar. Such a printer is set again if
+ *  it is moved.
+ *  shortcut: the first of two such printers is named again when the second arrives; nothing about it tells it apart before. */
 const apart = (list: Seen[]): Seen[] => list.map((p) => (list.some((o) => o !== p && o.id === p.id) ? { ...p, id: `${p.id}-${p.place}` } : p));
 /** The printer with this id; also the one told apart by its place, when the other one with its number is off now. */
 const pick = (list: Seen[], id: string) => list.find((p) => p.id === id) ?? list.find((p) => `${p.id}-${p.place}` === id) ?? null;

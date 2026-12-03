@@ -1,6 +1,6 @@
-# shop-pc/installer/deb/fasolya-postgres-fixes.path — PostgreSQL's fixes at the shop's quiet hour (CLAUDE.md section 2,
-# Upgrading PostgreSQL itself). The program (user fasolya, which may not install anything) writes this request file at
-# 4:30 in the business's time zone (shop-pc/server/src/updates.ts); systemd, as root, then runs the fixed script below.
+# shop-pc/installer/deb/fasolya-postgres-fixes.path — PostgreSQL's fixes at the moment the owner updates (CLAUDE.md section 2,
+# Upgrading PostgreSQL itself). The program (user fasolya, which may not install anything) writes this request file 2
+# minutes after the owner's Update now (shop-pc/server/src/main.ts); systemd, as root, then runs the fixed script below.
 # Why a request file: the program never gets root, and the file carries nothing the script reads, only "now".
 [Unit]
 Description=Fasolya: PostgreSQL's fixes, when the shop PC asks

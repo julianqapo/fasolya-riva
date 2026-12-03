@@ -24,10 +24,12 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   moved: a tablet that saw the move is asked to log in again, one opened later is told nothing (the PC serves as before).
   `setupStatus().clockWrong`: this PC's clock is more than 5 minutes off the cloud's (LOCAL CLOCK RULE), which the staff app
   shows the owner on every screen (apps/staff/app/clock-problem.tsx); a waiter sees nothing, since only the owner sets the PC.
+  `setupStatus().update`: a version downloaded and waiting for the owner's Update now (`back`: this one was withdrawn), shown to
+  the owner on every screen (apps/staff/app/update-notice.tsx).
   `unsentChanges()` (list_unsent_changes): on a switched-off PC, what never reached the cloud, a bill's actions on one card
   (the UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx). Its refusals carry their code like the database's, LOGIN_BLOCKED with its time.
 - On the shop PC's own address, Settings' **This shop PC** card (built 2026-12-01): `pcVersion()` (`GET /setup/v1/updates`,
-  any staff login: this PC's version, the next one (`ready`, or `back` for a withdrawn version), when it installs and its
+  any staff login: this PC's version, the next one (`ready` once downloaded; `back` for a withdrawn version) and its
   problem code; null on the cloud address and on a PC that was not installed, which has no updates) and `updateNow()`
   (`POST /setup/v1/update-now`, the owner: OWNER_ONLY for anyone else, NO_UPDATE when none is ready; CLOUD_ONLY on the cloud
   address). For a business that works on the cloud the PC asks the cloud who the owner is: CLOUD_UNREACHABLE without internet. The updates themselves: shop-pc/installer/README.md.

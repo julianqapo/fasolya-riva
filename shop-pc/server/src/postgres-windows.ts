@@ -11,7 +11,7 @@
 // 20 hours (postgres-failed.json), and Settings shows UPDATE_POSTGRES_FAILED. Why keep working instead of stopping: a
 // failed update must never stop the business (SCHEMA DEPLOYMENT RULE). A big upgrade (17 → 18) converts the data folder
 // and is never done here: it is its own release (CLAUDE.md, Upgrading PostgreSQL itself).
-// Example: PostgreSQL 17.13 fixes a security hole; release 1.4 names it; at 4 am Riva's PC starts 1.4, which moves
+// Example: PostgreSQL 17.13 fixes a security hole; release 1.4 names it; Riva taps Update now, her PC starts 1.4, which moves
 // PostgreSQL to 17.13 in a few seconds before the tablets reconnect.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

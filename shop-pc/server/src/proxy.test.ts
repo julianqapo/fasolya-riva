@@ -4,16 +4,18 @@
 // a login this PC signed before the business moved back to the cloud is told to log in again.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import { passOn, passedOn } from "./proxy.ts";
 import { createHandler } from "./server.ts";
 import { signJwt } from "./jwt.ts";
 
 let cloud: Server, pc: Server, cloudUrl = "", pcUrl = "";
+let long: ServerResponse | null = null;   // an answer the cloud is still sending
 const seen: { method?: string; url?: string; apikey?: string; auth?: string; body: string }[] = [];
 
 before(async () => {
   cloud = createServer((req, res) => {
+    if (req.url === "/rest/v1/long") { res.writeHead(200, { "content-type": "application/json" }); res.write("first,"); long = res; return; }
     let body = "";
     req.on("data", (c) => { body += c; });
     req.on("end", () => {
@@ -48,6 +50,30 @@ test("a call goes on as it came, with the cloud's key; the answer comes back", a
 test("an anonymous call carries the cloud's publishable key, never the app's word shop-pc", async () => {
   await fetch(`${pcUrl}/auth/v1/otp`, { method: "POST", headers: { apikey: "shop-pc", authorization: "Bearer shop-pc" }, body: "{}" });
   assert.equal(seen.at(-1)!.auth, "Bearer sb_publishable_x");
+});
+
+test("the cloud's answer is passed on as it arrives, never gathered in this PC's memory; cut off halfway, it is cut off here too", async () => {
+  const ask = async () => {
+    const reader = (await fetch(`${pcUrl}/rest/v1/long`, { signal: AbortSignal.timeout(5_000) })).body!.getReader();
+    // before, nothing came until the cloud had sent everything: a read of every bill was held here whole, once per tablet asking
+    assert.equal(new TextDecoder().decode((await reader.read()).value), "first,", "the first part is here while the cloud still sends");
+    return reader;
+  };
+  const whole = await ask();
+  long!.end("last");
+  assert.equal(new TextDecoder().decode((await whole.read()).value), "last");
+  assert.equal((await whole.read()).done, true);
+  const cut = await ask();
+  long!.destroy();
+  await assert.rejects(cut.read(), "half an answer never looks like a whole one");
+  assert.equal((await fetch(`${pcUrl}/rest/v1/place`)).status, 200, "and the next person is answered");
+});
+
+test("nothing larger than a product photo is taken in: the cloud never sees it, the next request is answered", async () => {
+  const sent = seen.length, send = (mb: number) => fetch(`${pcUrl}/storage/v1/object/x`, { method: "POST", body: new Uint8Array(mb * 1024 * 1024) });
+  assert.equal(await send(3).then((r) => r.status, () => 413), 413);
+  assert.equal(seen.length, sent);
+  assert.equal((await send(1)).status, 200, "a photo goes on");
 });
 
 test("one business per PC: another link name's staff login is a wrong login, never sent", async () => {

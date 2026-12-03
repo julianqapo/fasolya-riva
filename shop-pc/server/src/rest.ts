@@ -7,6 +7,9 @@
 // for one past the cap: if that many exist, the caller refuses and sends nothing, so a dish list is never shortened in
 // silence. Why: a staff login can ask for a whole table. Example: a year of the Log, with no limit, fills a 4 GB PC
 // until the tablets show "server offline" and the kitchen tickets stop.
+// The rows joined to them are held the same way: at most READ_CAP in one list, never a list inside a list, at most LISTS lists
+// and ITEMS things asked for in one read. Why: the cap was on the outer rows alone, and the business is one row. Example:
+// business?select=*,reservation(*,reservation_order(*)) built every bill and every line of a year as one text in memory.
 // Safety: every table and column name is checked against the catalog (schema.ts) before it is written into SQL, and every
 // value is a query parameter. The query runs as the staff member's login role (db.ts), so RLS limits it to their business
 // exactly as on the cloud, and a table they may not read is refused by the database itself.
@@ -22,6 +25,15 @@ const bad = (message: string) => new RequestError(400, "PGRST100", message);
 
 /** The most rows one table answer may hold. shared/services/supabase/pages.ts PAGE is the same number. */
 export const READ_CAP = 100;
+
+/** What one read may ask for: more than any screen does (the Menu: 10 things, 2 lists). */
+const LISTS = 2, ITEMS = 50;
+
+/** A joined list of one of the rows holds more than the cap (each list is asked for one past it). `lists`: where they are. */
+export const joinedOverCap = (rows: unknown[], lists: string[][]): boolean => rows.some((row) => lists.some((path) => {
+  const at = path.reduce<unknown>((o, key) => (o as Record<string, unknown> | null | undefined)?.[key], row);
+  return Array.isArray(at) && at.length > READ_CAP;
+}));
 
 /** A read that asked for no limit and would have returned more than the cap. A HEAD count is not one: it sends no rows. */
 export const overCap = (open: boolean, method: string, count: number) => open && method !== "HEAD" && count > READ_CAP;
@@ -67,7 +79,10 @@ export function parseSelect(select: string): Item[] {
 
 class Builder {
   params: unknown[] = [];
+  /** where the joined lists are in a row, as keys from its top */
+  lists: string[][] = [];
   private n = 0;
+  private items = 0;
   catalog: Catalog;
   constructor(catalog: Catalog) { this.catalog = catalog; }
   alias() { return `t${this.n++}`; }
@@ -89,7 +104,10 @@ class Builder {
     return found[0];
   }
 
-  list(table: string, alias: string, items: Item[]): string {
+  /** `path`: the keys down to here; `inList`: inside a joined list, where another list would multiply it. */
+  list(table: string, alias: string, items: Item[], path: string[] = [], inList = false): string {
+    this.items += items.length;
+    if (this.items > ITEMS) throw bad(`ask for at most ${ITEMS} things`);
     return items.map((item) => {
       if (item.kind === "star") return `${alias}.*`;
       if (item.kind === "col") return `${this.column(table, item.name, alias)} AS ${q(item.key)}`;
@@ -99,10 +117,15 @@ class Builder {
       const toOne = fk.from === table;   // this row points to one row of the joined table (a bill's table)
       const on = (toOne ? fk.toCols : fk.fromCols).map((c, i) =>
         `${inner}.${q(c)} = ${alias}.${q((toOne ? fk.fromCols : fk.toCols)[i])}`).join(" AND ");
-      const rows = `SELECT ${this.list(item.table, inner, item.items)} FROM public.${q(item.table)} ${inner} WHERE ${on}`;
+      const here = [...path, item.key];
+      if (!toOne) {
+        if (inList) throw bad("a joined list inside a joined list");
+        if (this.lists.push(here) > LISTS) throw bad(`ask for at most ${LISTS} joined lists`);
+      }
+      const rows = `SELECT ${this.list(item.table, inner, item.items, here, inList || !toOne)} FROM public.${q(item.table)} ${inner} WHERE ${on}`;
       return toOne
         ? `(SELECT pg_catalog.row_to_json(e) FROM (${rows} LIMIT 1) e) AS ${q(item.key)}`
-        : `(SELECT COALESCE(pg_catalog.json_agg(e), '[]'::json) FROM (${rows}) e) AS ${q(item.key)}`;
+        : `(SELECT COALESCE(pg_catalog.json_agg(e), '[]'::json) FROM (${rows} LIMIT ${READ_CAP + 1}) e) AS ${q(item.key)}`;
     }).join(", ");
   }
 
@@ -144,7 +167,7 @@ class Builder {
   }
 }
 
-export type Read = { sql: string; countSql: string | null; params: unknown[]; offset: number; open: boolean };
+export type Read = { sql: string; countSql: string | null; params: unknown[]; offset: number; open: boolean; lists: string[][] };
 
 const RESERVED = new Set(["select", "order", "limit", "offset", "or"]);
 
@@ -193,5 +216,6 @@ export function buildRead(catalog: Catalog, table: string, search: URLSearchPara
     params: b.params,
     offset,
     open: limit === null,
+    lists: b.lists,
   };
 }

@@ -267,6 +267,8 @@
   "field.source": "Source",
   "unsent.start_again": "Start this PC again",
   "clock_problem.line": "This shop PC's clock is wrong, so bills get a wrong date. Set the right date and time on it.",
+  "update_ready.line": "Version {v} is downloaded. Install it when the shop is quiet: Settings, Business, Update now.",
+  "update_ready.back": "This version has a problem. Go back to version {v}: Settings, Business, Update now.",
   "print_problem.line": "Printer problem: {where}'s order didn't print. Check the printer's paper and power.",
   "print_problem.table": "table {n}",
   "print_problem.more": "(and {n} more)",

@@ -22,7 +22,7 @@ export type Database = {
 };
 
 /** A connection of its own (migrations, the copy, the live updates, the sync lock). Every one is opened here, never with
- *  `new pg.Client` (connections.test.ts). Why: pg reports a lost connection (PostgreSQL restarting for its fixes at 4:30,
+ *  `new pg.Client` (connections.test.ts). Why: pg reports a lost connection (PostgreSQL restarting for its fixes,
  *  a crash) as an 'error' event, and with no listener Node stops the whole program: every tablet loses the shop PC. The
  *  query in flight still fails as usual; `onLost` lets its owner react (connect again, take its lock again). */
 export function openClient(url: string, onLost?: (e: Error) => void): pg.Client {

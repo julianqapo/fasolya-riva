@@ -22,10 +22,9 @@ export function photoBar(p: PhotoMoves): { done: number; total: number; kind: "f
 }
 
 /** This shop PC's version and its next one (shop-pc/server/src/updates.ts), as the PC itself says on its own address:
- *  `available` a newer version (or, after a withdrawal, the one to go back to) and whether it is downloaded; `installAt`
- *  when it installs by itself (the next 4 am in the business's time zone); `problem` the last thing that went wrong. */
-export type PcVersion = { version: string; available: { version: string; ready: boolean; back: boolean } | null; installAt: Date | null;
-  problem: string | null };
+ *  `available` a newer version (or, after a withdrawal, the one to go back to) and whether it is downloaded (it installs only
+ *  with `updateNow`, never by itself); `problem` the last thing that went wrong. */
+export type PcVersion = { version: string; available: { version: string; ready: boolean; back: boolean } | null; problem: string | null };
 
 /** The owner's view of the shop PC. `pending`: the PC waiting for the owner's answer, who asked (null when the owner did)
  *  and when; its id is what approve takes, so the owner approves exactly the PC shown. */
@@ -84,6 +83,8 @@ export type SetupStatus = {
   /** this PC's clock is more than 5 minutes off the cloud's (LOCAL CLOCK RULE): what is saved gets a wrong date. `problem` is
    *  then CLOCK_WRONG, unless it already names something else than the internet */
   clockWrong: boolean;
+  /** a version downloaded and ready for the owner's Update now (`back`: this one was withdrawn, the ready one is before it) */
+  update: { version: string; back: boolean } | null;
 };
 
 /** UNSENT CHANGES (a switched-off shop PC): one action never sent to the cloud, as the change history holds it, with its

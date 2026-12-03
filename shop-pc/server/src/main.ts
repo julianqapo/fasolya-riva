@@ -116,7 +116,7 @@ const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 // the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts)
 const cloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: config.cloudTokenFile }) : null;
 const syncCloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: join(config.dataDir, "sync-token") }) : null;
-const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets and the 4 am update
+const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets
 const orders = cloud ? createOrders({ db, cloud }) : undefined;
 // a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
@@ -218,7 +218,10 @@ void network.refresh().then(followRoute);
 setInterval(() => void network.refresh().then(followRoute), 60_000).unref();
 // everything above started: 2 minutes on, the launcher may count on this version (run.mjs). Why 2 minutes more: a version that
 // starts and crashes at once does not work either
-if (installed) setTimeout(guarded("telling the launcher this version works", () => markWorks(join(config.dataDir, "versions"), config.version)), 2 * 60_000).unref();
+if (installed) setTimeout(guarded("telling the launcher this version works", () => {
+  // just installed by the owner: PostgreSQL's waiting fixes belong to this moment too (Linux; updates.ts)
+  if (markWorks(join(config.dataDir, "versions"), config.version)) postgresFixes()?.request?.();
+}), 2 * 60_000).unref();
 
 // updates (updates.ts): only on an installed PC, which the launcher names (run.mjs); the release key comes from the install
 let updates: Updates | null = null;
@@ -231,7 +234,7 @@ if (config.installDir && config.version && config.releasesUrl && platform) {
     postgresFixes: postgresFixes(),
     // a second's wait: Update now's answer reaches the owner's screen before stop() closes every connection (without it they
     // saw "No internet connection" while the update was in fact starting)
-    zone, restart: () => { setTimeout(() => void stop(SWAP), 1000); } });
+    restart: () => { setTimeout(() => void stop(SWAP), 1000); } });
   handlerDeps.updates = updates;
 }
 

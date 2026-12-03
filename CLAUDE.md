@@ -775,13 +775,16 @@ owner row, and her sign-up fails.
   version only after the new one has started and works. Why: a broken download that already deleted the old version
   would leave the shop with no server. The staff app files come in the same package, so tablets always get exactly the
   version of their own server.
-- **When the shop PC installs:** it downloads any time, but installs at 4 am in the business's own time zone, or at
-  once when the owner taps "Update now" in settings. A PC that was off at 4 am installs at the next 4 am. Installing
-  restarts only our server program (the computer and PostgreSQL keep running): it finishes the tickets it is printing,
+- **When the shop PC installs (owner, 2026-12-03):** it downloads any time, without holding up orders or printing, but never
+  installs by itself: a person decides when. Once the version is downloaded, the owner sees a line on every screen on the shop
+  PC's address ("Version 1.9 is downloaded…") and installs it with "Update now" in Settings → Business. Installing
+  restarts only our server program (the computer keeps running): it finishes the tickets it is printing,
   runs the new migrations, and starts the new version, usually in a few seconds. Tablets show "server offline" for
   those seconds and reconnect by themselves.
-  Why 4 am: a few seconds offline then harms nobody; the same seconds at 9 pm on a Friday stop the kitchen's tickets.
-  Why not "only when no bill is open": a hotel always has guests checked in, so it would never update.
+  Why a person: only they know when the shop is quiet; the same seconds at 9 pm on a Friday stop the kitchen's tickets.
+  The cost, told to the owner: a shop that never taps stays on its old version, also without its security fixes.
+  (Replaced 2026-12-03: it installed by itself at 4 am in the business's time zone. Example: a bar open until 5 am was
+  updated in the middle of its night.)
 - **Every release is signed, and the shop PC checks it:**
   - The workflow signs each shop PC package and `releases.json` with a private signing key. The shop PC holds the
     matching public key from its install and refuses any package or list whose signature does not match.
@@ -794,17 +797,17 @@ owner row, and her sign-up fails.
     Developer account, with notarization), so the system never shows "unknown publisher" or blocks them. (The workflow
     signs Setup.exe once the owner's certificate is in its secrets; until then Windows shows "unknown publisher".)
   Why: the shop PC runs the package with full power over the shop's database and keys. Example: a Supabase key leaks
-  and someone uploads a fake "1.9" that copies every shop's bills; without the signature, every shop would install it
-  at 4 am. A checksum alone does not help: whoever changes the package changes the checksum too.
+  and someone uploads a fake "1.9" that copies every shop's bills; without the signature, every shop would install it. A checksum alone does not help: whoever changes the package changes the checksum too.
 - **Phones, tablets, laptops:** the installed app (both apps) compares its own version with the `version.json` of the
   address it was opened from, when it opens and every 30 minutes. A new one shows "New version ready" with Refresh; it
   never refreshes by itself. Why: a refresh in the middle of an order loses what the waiter typed.
 - **Upgrading PostgreSQL itself on the shop PC:**
-  - A small update (e.g. 17.2 → 17.3, security fixes) comes with a normal release and PostgreSQL restarts at the
-    quiet hour, in seconds (built 2026-12-01, shop-pc/installer/README.md, Node.js and PostgreSQL updates). On Windows the
-    release carries PostgreSQL's program files and the version that names them moves the service to them when it starts at
-    4 am, going back to the old ones if they do not start. On Linux the system's PostgreSQL gets its fixes from apt, but
-    only when the shop PC asks, at 4:30 (apt's own automatic updates are kept away from it). Node.js the same way: each
+  - A small update (e.g. 17.2 → 17.3, security fixes) comes with a normal release and PostgreSQL restarts within
+    minutes of the owner's "Update now", in seconds (built 2026-12-01, shop-pc/installer/README.md, Node.js and PostgreSQL updates). On Windows the
+    release carries PostgreSQL's program files and the version that names them moves the service to them when it starts,
+    going back to the old ones if they do not start. On Linux the system's PostgreSQL gets its fixes from apt, but
+    only when the shop PC asks, once a version the owner just installed has worked for 2 minutes (apt's own automatic updates
+    are kept away from it; replaced 2026-12-03: every night at 4:30). Node.js the same way: each
     release names the one it runs on and brings it. Why: a shop PC that never gets PostgreSQL's security fixes stays open
     to a known hole; one that gets them at the hour apt picks restarts the database in the middle of dinner.
   - A big upgrade (e.g. 17 → 18) never comes inside a normal update. It is its own release, every few years: the shop
@@ -824,8 +827,9 @@ owner row, and her sign-up fails.
     by comparing the input list test (sql_test/attack/11_input_list.sql) with the previous release's. Example: 1.9
     renames send_order's p_note; a shop back on 1.8 still sends p_note, and every "Send" fails.
   - Only the owner of Fasolya decides to go back: they mark the version "withdrawn" in `releases.json`, and every shop
-    PC on it goes back to the version before by itself (downloading it again from Storage). Business owners never
-    choose versions. Why: an owner cannot tell which version is safe, and a shop alone on its own version is hard to
+    PC on it downloads the version before again from Storage and tells the owner in red "This version has a problem"; it goes
+    back when they tap "Update now", never by itself (owner, 2026-12-03). Business owners never
+    choose versions, only the moment. Why: an owner cannot tell which version is safe, and a shop alone on its own version is hard to
     help.
   - The apps on Vercel go back with Vercel's "Instant Rollback" to the deployment before.
 
@@ -852,7 +856,7 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 3. **Renewal:** automatic, about every 60 days (certificates last 90). Internet is needed only
    at renewal, so an outage shorter than about a month changes nothing. The PC always serves the certificate it holds
    first and renews beside it (owner, 2026-12-02); a renewal still failing with fewer than 20 days left writes
-   CERTIFICATE_NOT_RENEWED to the developer's `system_error_log` once a day. Why: a PC restarted by the 4 am update while
+   CERTIFICATE_NOT_RENEWED to the developer's `system_error_log` once a day. Why: a PC restarted by an update while
    renewals failed served nothing in the morning, with 25 good days left.
 4. **Public record:** on start, and whenever its IP changes, the local server asks the cloud to
    point the name to the address of the network card the tablets are on (owner, 2026-12-02; shop-pc/server/src/network.ts):

@@ -1,23 +1,25 @@
 // shop-pc/server/src/updates.test.ts — the shop PC's updates (updates.ts) against a pretend release site: a new version is
-// downloaded, checked and unpacked beside the running one, then installed at the next 4 am in the business's time zone
-// (or at once on Update now); a list that is not signed, or a package that is not the listed one, installs nothing; a
-// withdrawn version goes back at once; a version that would not start is skipped for a day. The Node.js a version names is
-// fetched with it, once, and checked like the package; on Linux, PostgreSQL's fixes are asked for at 4:30.
+// downloaded, checked and unpacked beside the running one, and then waits for a person at any hour (owner, 2026-12-03); Update
+// now installs it; a list that is not signed, or a package that is not the listed one, installs nothing; a withdrawn version is
+// told and goes back with the same tap; a version that would not start is skipped for a day; downloads nobody installed do not
+// pile up. The Node.js a version names is fetched with it, once, and checked like the package.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { Readable } from "node:stream";
+import { createHandler } from "./server.ts";
 import { sha256, type ReleaseList } from "./releases.ts";
-import { hourIn, nextFourAm, startUpdates } from "./updates.ts";
+import { markWorks, startUpdates } from "./updates.ts";
 
 const keys = generateKeyPairSync("ed25519");
 const pub = keys.publicKey.export({ type: "spki", format: "pem" }).toString();
 
 /** A release site in memory: a package for 1.1.0 (a version folder with main.ts), the list and its signature. */
-function site(dir: string, opts: { withdrawn?: string; signWith?: typeof keys.privateKey; tamper?: boolean; node?: "listed" | "missing" | "tampered" } = {}) {
+function site(dir: string, opts: { withdrawn?: string; oldThere?: boolean; signWith?: typeof keys.privateKey; tamper?: boolean; node?: "listed" | "missing" | "tampered" } = {}) {
   const src = join(dir, "pkg");
   mkdirSync(join(src, "shop-pc", "server", "src"), { recursive: true });
   writeFileSync(join(src, "shop-pc", "server", "src", "main.ts"), "// 1.1.0\n");
@@ -32,7 +34,8 @@ function site(dir: string, opts: { withdrawn?: string; signWith?: typeof keys.pr
   const nodePkg = readFileSync(join(dir, "n.tgz"));
   const nodeFile = { version: "24.30.0", name: "fasolya-node-24.30.0-linux-x64.tar.gz", size: nodePkg.length, sha256: sha256(nodePkg) };
   const list: ReleaseList = { releases: [
-    { version: "1.0.0", date: "2026-12-01", files: { "linux-x64": { ...file, name: "old.tar.gz" } }, withdrawn: opts.withdrawn === "1.0.0" },
+    { version: "1.0.0", date: "2026-12-01", files: { "linux-x64": { ...file, name: opts.oldThere ? file.name : "old.tar.gz" } }, withdrawn: opts.withdrawn === "1.0.0",
+      ...(opts.oldThere ? { runtime: { "linux-x64": { node: nodeFile } } } : {}) },
     { version: "1.1.0", date: "2026-12-02", files: { "linux-x64": file }, withdrawn: opts.withdrawn === "1.1.0",
       ...(opts.node === "missing" ? {} : { runtime: { "linux-x64": { node: nodeFile } } }) },
   ] };
@@ -57,40 +60,34 @@ function setup(o: Parameters<typeof site>[1] = {}, version = "1.0.0", clock = ne
   const s = site(dir, o);
   let restarted = 0;
   const now = { t: clock };
-  const fixes = { asked: 0, last: null as { at: number; ok: boolean } | null };
+  const fixes = { last: null as { at: number; ok: boolean } | null };
   const u = startUpdates({ dataDir: dir, version, platform: "linux-x64", releasesUrl: "https://cloud/releases/", publicKey: pub,
-    runtimeDir: join(dir, "runtime"), postgresFixes: { request: () => { fixes.asked++; }, last: () => fixes.last },
-    zone: async () => "Asia/Baghdad", restart: () => { restarted++; }, fetch: s.fakeFetch, now: () => now.t, log: () => undefined });
+    runtimeDir: join(dir, "runtime"), postgresFixes: { last: () => fixes.last },
+    restart: () => { restarted++; }, fetch: s.fakeFetch, now: () => now.t, log: () => undefined });
   return { dir, u, now, restarted: () => restarted, site: s, fixes };
 }
 
-test("the next 4 am in the business's time zone", () => {
-  // Baghdad is UTC+3: 12:00 UTC is 15:00 there; the next 4:00 there is 01:00 UTC the next day
-  assert.equal(nextFourAm(new Date("2026-12-10T12:00:00Z"), "Asia/Baghdad").toISOString(), "2026-12-11T01:00:00.000Z");
-  assert.equal(nextFourAm(new Date("2026-12-10T00:30:00Z"), "Asia/Baghdad").toISOString(), "2026-12-10T01:00:00.000Z", "later the same night");
-  assert.equal(hourIn(new Date("2026-12-10T01:00:00Z"), "Asia/Baghdad"), 4);
-});
-
-test("a new version: downloaded, checked, unpacked beside the running one, installed at 4 am, or now on Update now", async () => {
+test("a new version: downloaded, checked, unpacked beside the running one, installed only by Update now", async () => {
   const t = setup();
   try {
     await t.u.check();
     const s = t.u.status();
     assert.deepEqual(s.available, { version: "1.1.0", ready: true, back: false });
-    assert.equal(s.installAt, "2026-12-11T01:00:00.000Z", "4 am in Baghdad");
     assert.equal(s.problem, null);
     assert.ok(existsSync(join(t.dir, "versions", "1.1.0", "shop-pc", "server", "src", "main.ts")), "unpacked beside");
     const node = join(t.dir, "runtime", "node-24.30.0", "node");
     assert.ok(existsSync(node), "the Node.js it names, fetched with it");
     assert.ok(statSync(node).mode & 0o100, "and it can run");
-    assert.equal(existsSync(join(t.dir, "versions", "next")), false, "nothing installed before 4 am");
+    assert.equal(existsSync(join(t.dir, "versions", "next")), false, "nothing installed yet");
     assert.equal(t.restarted(), 0);
     await t.u.check();
     assert.equal(t.site.asked.filter((a) => a.startsWith("fasolya-shop-pc")).length, 1, "downloaded once");
     assert.equal(t.site.asked.filter((a) => a.startsWith("fasolya-node")).length, 1, "its Node.js once");
-    assert.equal(await t.u.updateNow(), true, "Update now");
+    assert.equal(t.u.updateNow(), true, "Update now");
     assert.equal(readFileSync(join(t.dir, "versions", "next"), "utf8"), "1.1.0", "the launcher is told which one");
     assert.equal(t.restarted(), 1, "the program stops (after its printing) so the launcher starts it");
+    assert.equal(t.u.updateNow(), false, "a second tap starts nothing more");
+    assert.equal(t.restarted(), 1);
   } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
 });
 
@@ -100,51 +97,46 @@ test("refused: a list signed with another key, a package that is not the listed 
     try {
       await t.u.check();
       assert.equal(t.u.status().problem, code);
-      assert.equal(t.u.status().installAt, null);
+      assert.notEqual(t.u.status().available?.ready, true, "never offered as ready");
       assert.equal(existsSync(join(t.dir, "versions", "1.1.0")), false, "not unpacked");
-      assert.equal(await t.u.updateNow(), false, "Update now installs nothing");
+      assert.equal(t.u.updateNow(), false, "Update now installs nothing");
       assert.equal(t.restarted(), 0);
     } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
   }
 });
 
-test("a ready update keeps its 4 am: a check running over 4:00, or failing then, never moves it to the next day", async () => {
-  for (const offline of [false, true]) {
-    const t = setup();
-    try {
-      await t.u.check();
-      assert.equal(t.u.status().installAt, "2026-12-11T01:00:00.000Z");
-      t.now.t = new Date("2026-12-11T01:00:30Z");   // 4:00:30 in Baghdad: the hour's check runs before the minute's clock
-      if (offline) t.site.offline = true;
-      await t.u.check();
-      assert.equal(t.u.status().installAt, "2026-12-11T01:00:00.000Z", offline ? "no internet: still tonight" : "still tonight");
-      assert.equal(t.u.status().available?.ready, true, "and still ready");
-      await t.u.tick();
-      assert.equal(t.restarted(), 1, "installed at 4 am");
-    } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
-  }
-});
-
-test("a PC that slept through 4 am waits for the next one, never installing in the middle of the day", async () => {
+test("nothing installs by itself: a whole week, every hour of it, 4 am included; the version stays ready, also without internet", async () => {
   const t = setup();
   try {
     await t.u.check();
-    t.now.t = new Date("2026-12-11T06:00:00Z");   // 9 am in Baghdad: the PC woke from sleep
-    await t.u.tick();
-    assert.equal(t.restarted(), 0, "not at 9 am");
-    assert.equal(t.u.status().installAt, "2026-12-12T01:00:00.000Z", "the next 4 am");
-    t.now.t = new Date("2026-12-12T01:00:00Z");
-    await t.u.tick();
-    assert.equal(t.restarted(), 1);
+    for (let h = 1; h <= 7 * 24; h++) {
+      t.now.t = new Date(Date.parse("2026-12-10T12:00:00Z") + h * 3_600_000);
+      t.site.offline = h % 2 === 0;
+      await t.u.check();
+      assert.equal(t.u.status().available?.ready, true, `ready at hour ${h}`);
+    }
+    assert.equal(t.restarted(), 0);
+    assert.equal(existsSync(join(t.dir, "versions", "next")), false);
+    assert.equal(t.u.updateNow(), true, "the owner chooses the moment, also with the internet down");
   } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
 });
 
-test("a withdrawn version goes back at once; a version that would not start is skipped for a day", async () => {
-  const back = setup({ withdrawn: "1.1.0" }, "1.1.0");
+test("Update now with nothing downloaded yet is refused and downloads nothing: the PC never stops minutes later by itself", async () => {
+  const t = setup();
   try {
-    // 1.0.0 is "old.tar.gz", not on the pretend site: the list is enough to see where it goes and that it is at once
+    assert.equal(t.u.updateNow(), false);
+    assert.deepEqual([t.site.asked, t.restarted()], [[], 0]);
+  } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
+});
+
+test("a withdrawn version goes back only by a tap too; a version that would not start is skipped for a day", async () => {
+  const back = setup({ withdrawn: "1.1.0", oldThere: true }, "1.1.0");
+  try {
     await back.u.check();
-    assert.equal(back.u.status().problem, "UPDATE_NOT_FOUND");
+    assert.deepEqual(back.u.status().available, { version: "1.0.0", ready: true, back: true });
+    assert.equal(back.restarted(), 0, "told, not done");
+    assert.equal(back.u.updateNow(), true);
+    assert.equal(readFileSync(join(back.dir, "versions", "next"), "utf8"), "1.0.0");
   } finally { back.u.stop(); rmSync(back.dir, { recursive: true, force: true }); }
   const t = setup();
   try {
@@ -153,7 +145,19 @@ test("a withdrawn version goes back at once; a version that would not start is s
     assert.equal(t.u.status().available, null, "skipped: it stopped at start this morning");
     t.now.t = new Date("2026-12-11T06:00:00Z");
     await t.u.check();
-    assert.equal(t.u.status().available?.version, "1.1.0", "tried again a day later");
+    assert.equal(t.u.status().available?.version, "1.1.0", "offered again a day later");
+  } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
+});
+
+test("downloads nobody installed do not pile up; what runs, and what the launcher may go back to, stay", async () => {
+  const t = setup();
+  try {
+    const v = (n: string) => join(t.dir, "versions", n);
+    for (const n of ["0.9.0", "0.9.5", "1.0.0", "1.0.5", "1.0.6.part"]) mkdirSync(v(n));
+    for (const [n, x] of [["current", "1.0.0"], ["works", "1.0.0"], ["previous", "0.9.0"]]) writeFileSync(v(n), x);
+    await t.u.check();
+    assert.deepEqual(["0.9.0", "0.9.5", "1.0.0", "1.0.5", "1.0.6.part", "1.1.0"].filter((n) => existsSync(v(n))), ["0.9.0", "1.0.0", "1.1.0"]);
+    assert.ok(existsSync(v("current")) && existsSync(v("works")), "the notes stay");
   } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
 });
 
@@ -163,29 +167,48 @@ test("the Node.js a version names: refused when the list lacks it or it is not t
     try {
       await t.u.check();
       assert.equal(t.u.status().problem, "UPDATE_BAD_PACKAGE", node);
-      assert.equal(t.u.status().installAt, null, `${node}: nothing to install`);
+      assert.equal(t.u.status().available?.ready, false, `${node}: nothing to install`);
       assert.equal(existsSync(join(t.dir, "runtime", "node-24.30.0")), false, `${node}: no Node.js kept`);
-      assert.equal(await t.u.updateNow(), false);
+      assert.equal(t.u.updateNow(), false);
     } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
   }
 });
 
-test("Linux: PostgreSQL's fixes are asked for at 4:30 in the business's time zone, once a day; a failed night is shown for two days", async () => {
-  const t = setup({}, "1.1.0", new Date("2026-12-10T12:00:00Z"));   // 15:00 in Baghdad
+test("PostgreSQL's last fixes failed: the owner sees it for two days; they are asked for only after a person's update", () => {
+  const t = setup({}, "1.1.0", new Date("2026-12-10T12:00:00Z"));
   try {
-    await t.u.tick();                                                // learns the time: 4:30 Baghdad is 01:30 UTC
-    t.now.t = new Date("2026-12-11T01:29:00Z"); await t.u.tick();
-    assert.equal(t.fixes.asked, 0, "not before 4:30");
-    t.now.t = new Date("2026-12-11T01:30:00Z"); await t.u.tick();
-    assert.equal(t.fixes.asked, 1, "at 4:30");
-    t.now.t = new Date("2026-12-11T01:31:00Z"); await t.u.tick();
-    assert.equal(t.fixes.asked, 1, "once that night");
-    t.now.t = new Date("2026-12-12T01:30:00Z"); await t.u.tick();
-    assert.equal(t.fixes.asked, 2, "again the next night");
     assert.equal(t.u.status().problem, null);
     t.fixes.last = { at: t.now.t.getTime(), ok: false };
-    assert.equal(t.u.status().problem, "UPDATE_POSTGRES_FAILED", "the owner sees it");
-    t.now.t = new Date("2026-12-14T02:00:00Z");
+    assert.equal(t.u.status().problem, "UPDATE_POSTGRES_FAILED");
+    t.now.t = new Date("2026-12-12T13:00:00Z");
     assert.equal(t.u.status().problem, null, "not forever");
+    const versions = join(t.dir, "versions");
+    assert.equal(markWorks(versions, "1.0.0"), false, "a new install");
+    assert.equal(markWorks(versions, "1.0.0"), false, "only restarted");
+    assert.equal(markWorks(versions, "1.1.0"), true, "just updated: now");
+    assert.equal(markWorks(versions, "1.1.0"), false, "and never again for it");
   } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
+});
+
+test("every screen is told of a version only once it is downloaded, and whether this one has a problem", async () => {
+  const ask = (available: unknown) => new Promise((resolve) => {
+    const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent", setup: { status: () => ({ stage: "ready" }) } as never,
+      updates: { status: () => ({ version: "1.0.0", available, problem: null }) as never, updateNow: () => false }, identity: () => ({ slug: "riva", type: "restaurant", ready: true }) });
+    const req = Object.assign(Readable.from([]), { method: "GET", url: "/setup/v1/status", headers: { host: "riva.local.fasolya.com" }, socket: { remoteAddress: "127.0.0.1" } });
+    const res = { writeHead: () => res, setHeader: () => res, end: (b: string) => resolve(JSON.parse(b).update) };
+    void handler(req as never, res as never);
+  });
+  assert.equal(await ask(null), null);
+  assert.equal(await ask({ version: "1.1.0", ready: false, back: false }), null, "still downloading");
+  assert.deepEqual(await ask({ version: "1.1.0", ready: true, back: false }), { version: "1.1.0", back: false });
+  assert.deepEqual(await ask({ version: "0.9.0", ready: true, back: true }), { version: "0.9.0", back: true });
+});
+
+test("GUARD: nothing in the program installs or restarts by a clock: only the owner's Update now starts a version, and PostgreSQL's fixes follow it", () => {
+  const here = new URL("./", import.meta.url), all = readdirSync(here).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
+  const uses = (word: RegExp) => all.flatMap((f) => readFileSync(new URL(f, here), "utf8").split("\n").filter((l) => word.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l)).map((l) => `${f}: ${l.trim()}`));
+  assert.deepEqual(uses(/updateNow\(\)/).map((l) => l.split(":")[0]).sort(), ["server.ts", "updates.ts"], "called in one place: the owner's request");
+  assert.equal(uses(/versions, "next"\), target/).length, 1);
+  assert.deepEqual(uses(/\.request\?\.\(\)/).length, 1);
+  assert.match(uses(/\.request\?\.\(\)/)[0], /if \(markWorks\(/);
 });

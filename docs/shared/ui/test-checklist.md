@@ -103,6 +103,14 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-03 (staff app, a downloaded shop PC version waits for the owner): the real PC program with the built app and a test
+database, signed in as the owner, a stand-in release site with signed versions. The line "Version 1.4.0 is downloaded" on
+Settings, its Business part and the Update now window: all 13 sizes of section 3, Arabic and English. The red line of a withdrawn
+version, the same three: 360×600, 390×844, 820×1180, 1280×800 and 1366×600 in the four languages. Dark theme.
+`scripts/ui-sweep.js` found nothing. Fixed: icons beside long words were squashed (16px to 9px on a phone): the shared `Icon`
+never shrinks now; the sweep took an open window's veil for "still moving" and so measured no window: it leaves it out now.
+Not checked: light theme, the real release files, an install on a real PC.
+
 2026-12-03 (staff app, Printers: names, paper, Print test): the real PC program with the built app and the development database,
 signed in as the owner, three stand-in printers. The list, a printer with no name, a named one and the name window with its
 error: all 13 sizes of section 3, Arabic and English, plus Kurdish and Syriac in dark at 360×600, 820×1180, 1280×800 and

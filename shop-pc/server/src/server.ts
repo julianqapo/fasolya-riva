@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import type { Database } from "./db.ts";
 import type { Catalog } from "./schema.ts";
 import { fitsDoor, signJwt, verifyJwt, type Claims, type Door } from "./jwt.ts";
-import { buildRead, overCap, READ_CAP, RequestError } from "./rest.ts";
+import { buildRead, joinedOverCap, overCap, READ_CAP, RequestError } from "./rest.ts";
 import { buildCall, pickFunction } from "./rpc.ts";
 import { CLOUD_ONLY_FUNCTIONS } from "./cloud-calls.ts";
 import { CLOUD_TABLES, OrderError, type Orders } from "./orders.ts";
@@ -239,7 +239,7 @@ export function createHandler(deps: Deps) {
       total: r.countSql ? Number((await query(r.countSql, r.params)).rows[0].n) : null,
     }));
     const rows = JSON.parse(body) as unknown[];
-    if (overCap(r.open, req.method ?? "GET", rows.length)) {
+    if (overCap(r.open, req.method ?? "GET", rows.length) || joinedOverCap(rows, r.lists)) {
       throw new RequestError(400, "PGRST100", `ask for at most ${READ_CAP} rows`);
     }
     const range = rows.length ? `${r.offset}-${r.offset + rows.length - 1}` : "*";
@@ -397,9 +397,10 @@ export function createHandler(deps: Deps) {
    *  cloud cannot be reached: a clock years off breaks the secure connection, and "check the internet" would send people to
    *  the router. */
   function setupStatus() {
-    const s = deps.setup!.status(), clockWrong = deps.clockWrong?.() ?? false;
+    const s = deps.setup!.status(), next = deps.updates?.status().available, clockWrong = deps.clockWrong?.() ?? false;
     return { ...s, problem: clockWrong && (!s.problem || s.problem === "CLOUD_UNREACHABLE") ? "CLOCK_WRONG" : s.problem,
-      emergency: deps.emergency?.() ?? null, network: deps.network?.status() ?? null, clock_wrong: clockWrong };
+      emergency: deps.emergency?.() ?? null, network: deps.network?.status() ?? null, clock_wrong: clockWrong,
+      update: next?.ready ? { version: next.version, back: next.back } : null };
   }
 
   /** Whether the login is the owner's: from this PC's staff, or, when the business works on the cloud, from the cloud (the
@@ -426,7 +427,7 @@ export function createHandler(deps: Deps) {
       if (path === "/setup/v1/updates" && req.method === "GET") { await staff(req); json(res, 200, deps.updates?.status() ?? null); return; }
       if (path === "/setup/v1/update-now" && req.method === "POST") {
         if (!(await isOwner(req))) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
-        const started = await deps.updates?.updateNow();
+        const started = deps.updates?.updateNow();
         if (!started) { json(res, 409, appError("NO_UPDATE", "no new version is ready")); return; }
         json(res, 200, { updating: true });
         return;

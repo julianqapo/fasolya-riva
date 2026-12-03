@@ -58,6 +58,10 @@ test("no view cuts text with an ellipsis", () => {
     assert.doesNotMatch(readFileSync(f, "utf8"), /textOverflow|lineClamp|text-overflow/, `${f}: text is never cut: let it wrap (STRICT SCREEN RULES 14)`);
 });
 
+test("no icon is squashed by the words beside it (rule 21): the one shared Icon never shrinks", () => {
+  assert.match(readFileSync("shared/ui/components/Icon.tsx", "utf8"), /<Glyph [^>]*flexShrink: 0/);
+});
+
 test("pages are found", () => assert.ok(pages.length >= 3));
 
 for (const dir of pages) {

@@ -5304,8 +5304,10 @@ A shop's printers are set up once, on the Printers page, with nothing to set on 
     Why: a loop of one call per section stopped halfway would leave a printer half forgotten.
   - The limits (told to the owner): the printer is on the shop PC's own network; a printer replaced, or moved from cable to
     Wi-Fi (another factory number), is set up again; a Wi-Fi repeater that hides the printer's number makes it look like another
-    one; two identical cheap USB printers without a serial number are told apart by the port they are in. USB on a Linux PC
-    now, on Windows and macOS later (owner, 2026-12-01).
+    one; a cheap USB printer without a serial number is known by the USB port it is in, from the first time it is found, so a
+    second identical one never touches it (2026-12-03: only a pair had the port in its number; the bar's new printer stopped
+    the kitchen's), and moved to another port it is set up again. Two whose maker gave both the same serial number: the first
+    is named again when the second arrives. USB on a Linux PC now, on Windows and macOS later (owner, 2026-12-01).
   (Replaced, 0208: menu_printer.printer_name held the printer's IP address, which had to be fixed on the router; printers the
   scan missed and the paper's width were settings on the shop PC, FASOLYA_PRINTERS and FASOLYA_PRINT_WIDTH.)
 #############################################################################

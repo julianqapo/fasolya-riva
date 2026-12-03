@@ -1,6 +1,6 @@
 // shop-pc/server/src/zone.ts — the business's own time zone, as the owner chose it at sign-up: the time on the kitchen tickets
-// (print.ts) and the 4 am update (updates.ts) use it, never this computer's own setting. Example: a mini-PC that came set to
-// US time printed 09:05 on a grill sent at 20:05, and a cloud business's "4 am" update restarted its PC at 3 in the afternoon.
+// (print.ts) uses it, never this computer's own setting. Example: a mini-PC that came set to US time printed 09:05 on a grill
+// sent at 20:05.
 // Read from this PC's copy of the business, else from the cloud (a PC that only prints for a cloud business has no copy).
 // Kept once known: a business's time zone never changes (register_business alone writes it).
 import { openClient } from "./db.ts";

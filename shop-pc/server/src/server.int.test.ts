@@ -232,6 +232,27 @@ test("live: the database's wake-up names the business, table and change, never t
   } finally { await c.end(); }
 });
 
+test("a joined list comes back whole up to 100 rows; with more the whole read is refused, never shortened", { skip }, async () => {
+  const t = await token();
+  const open = await (await post("/rest/v1/rpc/open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" }, t)).json();
+  const send = async (n: number) => {
+    const r = await post("/rest/v1/rpc/send_order", { p_request_key: randomUUID(), p_id_reservation: open.id_reservation,
+      p_lines: Array.from({ length: n }, (_, i) => ({ id_product: 1001, quantity: 1, note: `plate ${i}` })) }, t);
+    assert.equal(r.status, 200, await r.clone().text());
+  };
+  const ask = (select: string) => fetch(`${base}/rest/v1/reservation?select=${select}&id=eq.${open.id_reservation}`, { headers: { authorization: `Bearer ${t}` } });
+  const lines = "id,lines:reservation_order!reservation_order_bill_fkey(id)";
+  await send(50); await send(50);
+  const whole = await ask(lines);
+  assert.equal(whole.status, 200, await whole.clone().text());
+  assert.equal((await whole.json())[0].lines.length, 100);
+  await send(1);
+  const more = await ask(lines);
+  assert.equal(more.status, 400);
+  assert.equal((await more.json()).code, "PGRST100");
+  assert.equal((await ask("id")).status, 200, "the bill itself still opens");
+});
+
 test("a broken %-code in the address: refused with its own code, never \"Something went wrong\"", { skip }, async () => {
   const t = await token();
   for (const path of ["/rest/v1/place%E0%A4%A", "/rest/v1/rpc/open_bill%E0"]) {
@@ -265,7 +286,7 @@ test("emergency mode: a login through the plain door works only there and only w
 });
 
 // before, the pool stopped listening to a connection while a request used it: PostgreSQL restarting in the middle of an
-// order (its fixes at 4:30, a crash) ended the whole program, and every tablet showed "server offline"
+// order (its fixes, a crash) ended the whole program, and every tablet showed "server offline"
 test("the database connection is cut in the middle of a request: that request fails, the program and the next one go on", { skip }, async () => {
   const own = openDatabase(DB_URL!);   // its own, so a connection lost unheard fails this test and no other
   const cut = own.asLogin("authenticated", {}, async (q) => {
@@ -295,7 +316,7 @@ test("cloud mode: the cloud says who the owner is, for Update now and the networ
       db: { asLogin: async (_r: string, _c: object, run: (q: () => Promise<{ rows: [] }>) => unknown) => run(async () => ({ rows: [] })) } as never,   // no staff here
       identity: () => ({ slug: "riva", type: "restaurant", ready: true, mode: "cloud" }),
       cloud: { url, key: "sb_publishable_x", verify: (token, n) => verifyJwt(token, KEY, n) },
-      updates: { status: () => ({}) as never, updateNow: async () => !!done.push("update") },
+      updates: { status: () => ({}) as never, updateNow: () => !!done.push("update") },
       network: { status: () => ({}) as never, choose: (card) => !!done.push(card) }, setup: { status: () => ({ stage: "ready" }) } as never });
     const pc = createServer((q, r) => {
       Object.defineProperty(q.socket, "remoteAddress", { value: "192.168.1.50", configurable: true });   // on this computer itself the card needs no login
@@ -390,7 +411,7 @@ test("a debt on a customer with the app: the PC asks the cloud who joined the bi
 test("a waiter switched off while their login still lasts: refused at every door this PC answers itself, in both modes, live updates too", { skip }, async (t) => {
   const PC_KEY = "this-pcs-own-key-".padEnd(48, "y"), printed: string[] = [];
   const parts = { printers: { found: async () => [], send: async (id: string) => { printed.push(id); } }, setup: { status: () => ({ stage: "ready" }) } as never,
-    updates: { status: () => ({}) as never, updateNow: async () => false },
+    updates: { status: () => ({}) as never, updateNow: () => false },
     photos: { store: { businessOf: () => 1, has: () => true } as never, links: { sign: () => "x" } as never } };
   const own = await anotherPc(parts);
   // cloud mode: the same business, asked of "the cloud" (the test's own server, which holds the staff) with the person's login

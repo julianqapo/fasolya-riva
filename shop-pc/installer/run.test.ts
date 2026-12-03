@@ -162,7 +162,7 @@ test("a note that cannot be written (the disk is full): the old one stays whole 
     await launch({ versionsDir: dir, rounds: 1, log: () => undefined, wait: async () => undefined, start: async (v: string) => { ran.push(v); return SWAP; } });
     assert.deepEqual(ran, ["1.0.0"]);
     assert.equal(readFileSync(join(dir, "current"), "utf8"), "1.0.0");
-    assert.equal(existsSync(join(dir, "next")), false, "asked for again at the next 4 am, not in a loop");
+    assert.equal(existsSync(join(dir, "next")), false, "asked for again by a person, not in a loop");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

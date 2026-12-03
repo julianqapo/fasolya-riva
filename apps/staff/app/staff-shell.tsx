@@ -17,6 +17,7 @@ import { useStaffPush } from "./staff-push.ts";
 import { onShopPc } from "./local-address.ts";
 import { MoveNotice } from "./shop-pc-move.tsx";
 import { ClockProblem } from "./clock-problem.tsx";
+import { UpdateNotice } from "./update-notice.tsx";
 import { PrintProblem } from "./print-problem.tsx";
 import { EmergencyNotice } from "./shop-pc-emergency.tsx";
 import styles from "./staff-shell.module.css";
@@ -44,8 +45,10 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
         {/* the shop PC's emergency page (plain http during an outage): whose PC, and when to go back (shop-pc-emergency.tsx) */}
         <EmergencyNotice business={session?.business.name ?? ""} />
         <MoveNotice />
-        {/* a ticket a printer never took (print-problem.tsx) */}
         <ClockProblem show={!!session?.isOwner} />
+        {/* a new version of the shop PC waits for the owner's Update now (update-notice.tsx) */}
+        <UpdateNotice show={!!session?.isOwner} />
+        {/* a ticket a printer never took (print-problem.tsx) */}
         <PrintProblem />
         {props.children}
       </AppShell>

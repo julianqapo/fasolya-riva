@@ -82,7 +82,7 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
 
   /** The certificate this PC holds is served first; then a new one is got when it has fewer than 30 days left (or there is
    *  none yet). Why first: renewing came first before, so a PC restarted while renewals failed served nothing at all.
-   *  Example: 25 days left and a fault on our side; the 4 am update restarts the PC, and in the morning no tablet opens. */
+   *  Example: 25 days left and a fault on our side; an update restarts the PC, and no tablet opens. */
   async function ensure() {
     const cert = read("cert.pem"), key = read("key.pem");
     const held: Pem | null = cert && key && loads({ cert, key }) ? { cert, key } : null;

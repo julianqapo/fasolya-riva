@@ -17,7 +17,7 @@ filter on the Bills screen works on both at once, with no second adapter to forg
 | Path | What it does | File |
 |---|---|---|
 | `POST /functions/v1/staff-login` | The POS login. `check_staff_password` runs as `fasolya_login` with the tablet's own address (LOGIN TRY LIMIT RULE). The answer is a 12-hour login signed with the local key (LOCAL LOGIN RULE, TOKEN SIGNING RULE). Only this PC's own business may log in. | `server.ts`, `key.ts` |
-| `GET /rest/v1/<table>` | A table read: columns, joined rows by foreign key, the filters `eq neq gt gte lt lte like ilike is in not or`, `order`, `limit`, `offset`, a count and a single row. At most 100 rows. A limit above 100 is refused, and a read with no limit is refused when the table holds more, so nothing is shortened in silence. It runs as the staff member's login, so RLS limits it to their business. | `rest.ts`, `schema.ts` |
+| `GET /rest/v1/<table>` | A table read: columns, joined rows by foreign key, the filters `eq neq gt gte lt lte like ilike is in not or`, `order`, `limit`, `offset`, a count and a single row. At most 100 rows. A limit above 100 is refused, and a read with no limit is refused when the table holds more, so nothing is shortened in silence. The rows joined to them are held too: at most 100 in a joined list (more are refused), no list inside a list, 2 lists and 50 things asked for in one read. Why: the business is one row, so a login asking for it with all its bills and all their lines filled the PC's memory and stopped every tablet. It runs as the staff member's login, so RLS limits it to their business. | `rest.ts`, `schema.ts` |
 | `POST /rest/v1/rpc/<function>` | A function call, for every function the database grants to staff logins (`authenticated`), run as the staff member's login. Inputs are named and cast to the catalog's types; the answer is shaped like Supabase's. A failed call is written to the developer's error log afterwards, in its own transaction, without passwords, tokens, chat text, phones, emails, addresses or what was typed in a search (WHO LOGS A FAILED ACTION). | `rpc.ts`, `schema.ts`, `errorlog.ts` |
 | `/realtime/v1/websocket` | Live updates: Supabase Realtime's protocol (2.0.0), so the app's `postgres_changes` subscriptions work unchanged. One LISTEN connection hears the database's wake-up, which names the business, table and change of every write (`fn_sync_enqueue`, 0156). Each change goes only to tablets logged in to that business, and carries no row: the screen reads again through RLS. A channel may join before its login arrives; it hears nothing until then and is closed after 10 seconds without one. After the LISTEN connection is lost, every screen reads again. A person switched off or removed is cut off at once (below). | `live.ts` |
 | `GET /rest/v1/reservation_order_pending`, `GET /rest/v1/customer` | The two tables the staff app reads that exist only on the cloud (the waiting app orders, the customers' nicknames). Passed on to the cloud with this PC's device token, for this business only, with the cloud staff policies' own limits: no `online_orders` permission → no rows; a wish nobody gifted stays hidden; only the dish, the bill and its table may be joined. | `orders.ts`, `cloud.ts` |
@@ -109,13 +109,14 @@ granted to staff logins.
    Arabic name, notes, customer numbers, gifts; as wide as that printer's paper, 80 or 58 mm, PRINTER RULE), as tall as its dishes need
    (drawn a band at a time, so a table's 80 dishes all print), and sends it as ESC/POS raster blocks of at most 256 rows,
    which every receipt printer takes (printers.ts: a network printer on port 9100, or a Linux USB device), then marks the
-   lines. The time on a ticket, like the 4 am update, is in the business's own time zone (`zone.ts`: this PC's copy of the
+   lines. The time on a ticket is in the business's own time zone (`zone.ts`: this PC's copy of the
    business, else the cloud), never the computer's setting: a mini-PC set to US time printed 09:05 on an order sent at 20:05.
    Each printer has 10 seconds to take a ticket (a USB device is written without blocking: a printer out of paper
    once held a write forever; a network printer has them for each 16 KB, and what it says back, such as "paper low", is read
    and thrown away: unread, a ticket already on paper counted as failed and printed again every round), and each works through
    its own tickets at the same time as the others; one that fails is not tried again until the next round. Why: one after another, the kitchen's tickets waited behind a broken bar
-   printer's, 10 seconds a ticket. A printer is known by its factory number (`net:00:11:62:aa:bb:cc`, `usb:04b8:0202:X5ZK001`), never by its address: the
+   printer's, 10 seconds a ticket. A printer is known by its factory number (`net:00:11:62:aa:bb:cc`, `usb:04b8:0202:X5ZK001`; a USB printer without a serial
+   number by its port, `usb:0416:5011-1-1.3`, always, so a second identical one changes nothing), never by its address: the
    number is checked at the address before every ticket, and a printer that moved is looked for on the whole network again, at
    most every 30 seconds. The Printers page (a staff member still active; Print test needs `manage_printers`) asks this PC which printers it reaches (`GET
    /printers/v1/found`: its own networks scanned on port 9100, /dev/usb/lp0-9 on Linux, with the brand and model a printer
@@ -145,6 +146,8 @@ granted to staff logins.
    serves at once. The staff app on its address sends its database reads and calls, the owner's email login, photos and
    the staff login to the PC, which passes them on to the cloud as they came (the cloud's publishable key in place of the
    app's "shop-pc"; another business's staff login is a wrong login here). The cloud checks every login and right itself.
+   Nothing larger than 2 MB is taken in (a photo is at most 1 MB), and the cloud's answer is passed on as it arrives, never
+   gathered here: ten tablets asking for a long list at once would each have held all of it in the PC's memory.
    The PC checks the cloud's staff logins with the cloud's public keys (jwt.ts: createCloudVerifier) for its live updates
    and pages (keys read at start, every minute while it has none, every hour, and on a login with a key it does not know), and takes only its own business's: the cloud signs every business's staff logins, so a waiter of another
    business on the shop's Wi-Fi is refused (a PC not paired yet takes none); one cloud subscription per table (bills, order lines, app orders) feeds every tablet, each joined with the PC's own login (cloud.ts: `watch` gives the login before it subscribes; joined in the same instant, the cloud kept the PC as a stranger and sent it an empty message for every business's change); the print worker reads
@@ -216,7 +219,7 @@ granted to staff logins.
   lock lives only as long as its connection, so it takes it again every 2 seconds until PostgreSQL answers (SYNC RULES,
   ONE WORKER).
   - Why: pg reports a lost connection as an 'error' event, and with no listener Node stops the whole program.
-  - Example: PostgreSQL restarts for its fixes at 4:30; before, the sync lock's connection took the program down with it,
+  - Example: PostgreSQL restarts for its fixes; before, the sync lock's connection took the program down with it,
     and every tablet showed "server offline" until the service restarted it.
   - Example: PostgreSQL crashes and restarts while Sara sends table 5's order; her order fails and "Try again" works. Before
     2026-12-03 that one request took the whole program down.
@@ -319,14 +322,14 @@ warning. Why: otherwise the PC with the worst clock would say "no internet" and 
 
 On an installed PC (the launcher `shop-pc/installer/run.mjs` names its install folder and version), `updates.ts` checks
 the signed `releases.json` every hour, downloads and unpacks a new version beside the running one (`releases.ts`: the
-signature, the package's SHA-256, never an older version unless its own is withdrawn), and installs it at 4 am in the
-business's time zone (a check running over 4:00, or failing then, keeps that time; a PC asleep or off at 4 am waits for
-the next one, never installing in the middle of the day; going back from a withdrawn version is at once) or at the owner's Update now: it writes `versions/next` and stops with code 75, and the launcher
+signature, the package's SHA-256, never an older version unless its own is withdrawn), and installs it only at the owner's
+Update now, never by itself (owner, 2026-12-03; going back from a withdrawn version too). `GET /setup/v1/status` names it as
+`update` once it is downloaded, which the staff app shows the owner on every screen. Update now: it writes `versions/next` and stops with code 75, and the launcher
 starts that version, going back if it stops before it said it works (`versions/works`, 2 minutes after it fully started). The staff app reads it at `GET /setup/v1/updates` (any staff
 login) and installs at `POST /setup/v1/update-now` (the owner only: OWNER_ONLY, or CLOUD_UNREACHABLE in cloud mode without internet; NO_UPDATE when none is ready); Settings →
 Business shows it as "This shop PC". Each version brings the Node.js it runs on and, on Windows, PostgreSQL's program
-files, which it moves the database to when it starts (`postgres-windows.ts`); on Linux it asks for PostgreSQL's fixes at
-4:30. The whole flow: shop-pc/installer/README.md (Node.js and PostgreSQL updates). `FASOLYA_PLATFORM` (e.g. linux-x64)
+files, which it moves the database to when it starts (`postgres-windows.ts`); on Linux it asks for PostgreSQL's fixes
+2 minutes after an update. The whole flow: shop-pc/installer/README.md (Node.js and PostgreSQL updates). `FASOLYA_PLATFORM` (e.g. linux-x64)
 lets a developer's computer, which no package is built for, try it.
 
 ## Tests

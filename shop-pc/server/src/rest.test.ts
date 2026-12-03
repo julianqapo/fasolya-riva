@@ -2,7 +2,7 @@
 // anything else, above all a name that is not in the catalog, is refused before it reaches SQL.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildRead, overCap, parseSelect, READ_CAP, RequestError } from "./rest.ts";
+import { buildRead, joinedOverCap, overCap, parseSelect, READ_CAP, RequestError } from "./rest.ts";
 import type { Catalog } from "./schema.ts";
 
 const catalog: Catalog = {
@@ -35,7 +35,25 @@ test("columns, aliases and a joined row by its two-column foreign key", () => {
 
 test("a joined list (one bill's lines) and a join without a hint when only one key fits", () => {
   const r = read("reservation", "select=id,lines:reservation_order(id,quantity)");
-  assert.match(r.sql, /COALESCE\(pg_catalog\.json_agg\(e\), '\[\]'::json\) FROM \(SELECT .* FROM public\."reservation_order" t1 WHERE t1\."id_business" = t0\."id_business" AND t1\."id_reservation" = t0\."id"\) e\) AS "lines"/);
+  assert.match(r.sql, /COALESCE\(pg_catalog\.json_agg\(e\), '\[\]'::json\) FROM \(SELECT .* FROM public\."reservation_order" t1 WHERE t1\."id_business" = t0\."id_business" AND t1\."id_reservation" = t0\."id" LIMIT 101\) e\) AS "lines"/);
+  assert.deepEqual(r.lists, [["lines"]]);
+});
+
+test("the rows joined to a read are held too: 100 in a list, no list inside a list, two lists, 50 things in all", () => {
+  // the business is one row: before, this built every bill and every line of a year as one text in memory
+  refused(() => read("place", "select=*,reservation(*,reservation_order(*))"), "PGRST100");
+  refused(() => read("menu", "select=id,product(id,menu(id,product(id)))"), "PGRST100");   // back and forth, through a single row
+  refused(() => read("reservation", "select=a:reservation_order(id),b:reservation_order(id),c:reservation_order(id)"), "PGRST100");
+  refused(() => read("place", `select=${Array.from({ length: 51 }, (_, i) => `a${i}:id`).join()}`), "PGRST100");
+  refused(() => read("place", `select=${Array.from({ length: 30 }, (_, i) => `a${i}:id`).join()},reservation(${Array.from({ length: 30 }, (_, i) => `a${i}:id`).join()})`), "PGRST100");
+  // what screens ask for: rows through single rows, and a list beside one
+  assert.deepEqual(read("reservation_order", "select=id,bill:reservation(id,place(number))").lists, []);
+  const deep = read("reservation_order", "select=id,bill:reservation(id,place(number),lines:reservation_order(id))").lists;
+  assert.deepEqual(deep, [["bill", "lines"]]);
+  const rows = (n: number) => [{ bill: null }, { bill: { lines: Array.from({ length: n }, (_, i) => ({ id: i })) } }];
+  assert.equal(joinedOverCap(rows(100), deep), false, "100 come back whole");
+  assert.equal(joinedOverCap(rows(101), deep), true, "more are refused, never shortened");
+  assert.equal(joinedOverCap([{ details: Array(500) }], deep), false, "a column that holds a list is not a joined list");
 });
 
 test("filters become parameters, never SQL text", () => {

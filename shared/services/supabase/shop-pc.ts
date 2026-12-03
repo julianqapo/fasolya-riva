@@ -9,14 +9,14 @@ import { caller } from "./rpc.ts";
 type SetupAnswer = { stage: SetupStatus["stage"]; slug: string | null; asked_by: string | null; asked_at: string | null;
   progress: { tablesDone: number; tables: number; rows: number; total?: number | null } | null; problem: string | null;
   move?: SetupStatus["move"]; start_again?: { unsent: number | null } | null; emergency?: SetupStatus["emergency"]; photos?: PhotoAnswer | null;
-  network?: SetupStatus["network"]; clock_wrong?: boolean };
+  network?: SetupStatus["network"]; clock_wrong?: boolean; update?: SetupStatus["update"] };
 type PhotoAnswer = { fetched: number; to_fetch: number; sent: number; to_send: number };
 const photoMoves = (p: PhotoAnswer | null | undefined): PhotoMoves | null => (p
   ? { fetched: Number(p.fetched), toFetch: Number(p.to_fetch), sent: Number(p.sent), toSend: Number(p.to_send) } : null);
 const setup = (a: SetupAnswer): SetupStatus => ({ stage: a.stage, slug: a.slug, askedBy: a.asked_by, askedAt: a.asked_at ? new Date(a.asked_at) : null,
   progress: a.progress ? { tablesDone: a.progress.tablesDone, tables: a.progress.tables, rows: a.progress.rows, total: a.progress.total ?? null } : null, problem: a.problem,
   move: a.move ?? null, startAgain: a.start_again ?? null, emergency: a.emergency ?? null, photos: photoMoves(a.photos),
-  network: a.network ?? null, clockWrong: a.clock_wrong ?? false });
+  network: a.network ?? null, clockWrong: a.clock_wrong ?? false, update: a.update ?? null });
 
 /** `shopPc`: the shop PC's address and the staff login's token when the app runs on the PC; none on the cloud. */
 export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone: (code: string) => void,
@@ -79,8 +79,7 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     },
     async pcVersion() {
       if (!shopPc) return null;
-      const v = await versionCall<{ version: string; available: PcVersion["available"]; installAt: string | null; problem: string | null } | null>("updates", false);
-      return v ? { version: v.version, available: v.available, installAt: v.installAt ? new Date(v.installAt) : null, problem: v.problem } : null;
+      return versionCall<PcVersion | null>("updates", false);
     },
     async updateNow() {
       if (!shopPc) throw new DbError("CLOUD_ONLY");

@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, 
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { gzipSync } from "node:zlib";
-import { chooseVersion, compareVersions, readSignedList, runtimeOf, sha256, untarGz, type ReleaseList } from "./releases.ts";
+import { chooseVersion, compareVersions, readSignedList, runtimeOf, sha256, sha256Aside, untarGz, type ReleaseList } from "./releases.ts";
 
 const keys = generateKeyPairSync("ed25519");
 const pub = keys.publicKey.export({ type: "spki", format: "pem" }).toString();
@@ -62,7 +62,7 @@ function entry(name: string, body: string, type = "0") {
   return Buffer.concat([h, data]);
 }
 
-test("a package unpacks only inside its folder, files and folders only", () => {
+test("a package unpacks only inside its folder, files and folders only", async () => {
   const dir = mkdtempSync(join(tmpdir(), "fasolya-untar-"));
   try {
     // a real package as the build makes it (long paths need pax), unpacked whole
@@ -72,15 +72,27 @@ test("a package unpacks only inside its folder, files and folders only", () => {
     writeFileSync(join(src, "run.sh"), "#!/bin/sh\n", { mode: 0o755 });
     execFileSync("tar", ["--format=pax", "-czf", join(dir, "p.tar.gz"), "-C", src, "."]);
     const out = join(dir, "out");
-    assert.ok(untarGz(readFileSync(join(dir, "p.tar.gz")), out) >= 2);
+    assert.ok(await untarGz(readFileSync(join(dir, "p.tar.gz")), out) >= 2);
     assert.equal(readFileSync(join(out, deep, "index.js"), "utf8"), "ok", "a path over 100 characters");
     if (process.platform !== "win32") assert.ok(statSync(join(out, "run.sh")).mode & 0o100, "the execute bit kept");
     // made by hand: a path out of the folder, an absolute path, a link
     for (const [name, type] of [["../evil.txt", "0"], ["a/../../evil.txt", "0"], ["/tmp/evil.txt", "0"], ["link", "2"]]) {
       const pkg = gzipSync(Buffer.concat([entry(name, "x", type), Buffer.alloc(1024)]));
-      assert.throws(() => untarGz(pkg, join(dir, "bad")), /outside|not a file/, `refused: ${name}`);
+      await assert.rejects(untarGz(pkg, join(dir, "bad")), /outside|not a file/, `refused: ${name}`);
     }
     assert.equal(existsSync(join(dir, "evil.txt")), false, "nothing written outside");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("unpacking a big package never holds the program up: it goes on answering meanwhile", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-untar-"));
+  try {
+    const gz = gzipSync(Buffer.concat([...Array.from({ length: 1500 }, (_, i) => entry(`d${i % 40}/f${i}.js`, "x".repeat(20_000), "0")), Buffer.alloc(1024)]));
+    let answered = 0;
+    const others = setInterval(() => { answered++; }, 1);
+    try { assert.equal(await untarGz(gz, join(dir, "out")), 1500); assert.equal(await sha256Aside(gz), sha256(gz)); }
+    finally { clearInterval(others); }
+    assert.ok(answered > 10, `the program worked ${answered} times while it unpacked`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

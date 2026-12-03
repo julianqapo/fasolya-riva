@@ -301,13 +301,12 @@ const when = (d: Date, language: Language) => formatDateTime(d, language, busine
  *  change is in a window or at once. */
 function ShopPcCard({ t, language, s, touch }: P) {
   const pc = s.pc;
-  // on the shop PC's own address: this PC's version, the next one and when it installs, and Update now (the owner)
+  // on the shop PC's own address: this PC's version, the next one, and Update now (the owner; nothing installs by itself)
   if (!pc && s.pcVer) {
     const v = s.pcVer, a = v.available;
     const next = !a ? t("shoppc.ver_latest")
-      : a.back ? t("shoppc.ver_back", { v: a.version })
       : !a.ready ? t("shoppc.ver_downloading", { v: a.version })
-      : v.installAt ? t("shoppc.ver_ready", { v: a.version, time: when(v.installAt, language) }) : t("shoppc.ver_downloading", { v: a.version });
+      : t(a.back ? "shoppc.ver_back" : "shoppc.ver_ready", { v: a.version });
     return (
       <Card icon={Server} title={t("shoppc.this_pc")} lines={[[t("shoppc.version"), v.version], [t("shoppc.next"), next]]}
         extra={<Reveal show={!!v.problem} gap={8}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} size={18} />

@@ -51,7 +51,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `AppLogo` — Fasolya's logo inside a page (both logins, the customer app's top bar, the install window): always the
   app's own `/icon.svg`, so the customer app shows the brand and each staff type its own logo ([brand.md](brand.md)).
   Why one component: three pages once typed a letter "F", and a new logo never reached them (guard: `AppLogo.test.ts`).
-- `Icon` — Lucide icons at a 1.8px stroke; decorative unless given a label.
+- `Icon` — Lucide icons at a 1.8px stroke; decorative unless given a label; never squashed by the words beside it.
 - `Button` — Apple's style, `10px` corners, `34px` high (`48px` touch), as wide as its words (CLAUDE.md rule 17): primary (orange), subtle (a grey fill with orange words) or danger; `loading`
   keeps its size, shows a spinner and blocks a second tap (one tap = one request, CLAUDE.md section 9); `touch` makes it
   48px tall.

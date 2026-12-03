@@ -1,5 +1,5 @@
 // /etc/apt/apt.conf.d/51fasolya-postgres (shop-pc/installer/deb) — apt's automatic updates leave PostgreSQL alone: the shop PC
-// installs its fixes at 4:30 in the business's time zone instead (postgres-fixes.sh). Why: an automatic update restarts
+// installs its fixes right after the owner's Update now instead (postgres-fixes.sh). Why: an automatic update restarts
 // PostgreSQL at the hour apt picks, maybe in the middle of dinner service. Removed with the package.
 Unattended-Upgrade::Package-Blacklist {
   "postgresql";

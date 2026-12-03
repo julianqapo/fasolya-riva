@@ -184,7 +184,7 @@ function linuxDeb(platform: Platform, version: string, folder: string, work: str
   mkdirSync(join(root, "DEBIAN"), { recursive: true });
   mkdirSync(join(root, "lib", "systemd", "system"), { recursive: true });
   for (const unit of ["fasolya.service", "fasolya-postgres-fixes.service", "fasolya-postgres-fixes.path"]) cpSync(join(deb, unit), join(root, "lib", "systemd", "system", unit));
-  // PostgreSQL's fixes at 4:30 (postgres-fixes.sh), and apt's automatic updates kept away from it (51fasolya-postgres: a
+  // PostgreSQL's fixes after an update (postgres-fixes.sh), and apt's automatic updates kept away from it (51fasolya-postgres: a
   // plain file, not a conffile, so removing the package gives PostgreSQL back to apt)
   cpSync(join(deb, "postgres-fixes.sh"), join(lib, "postgres-fixes.sh"));
   chmodSync(join(lib, "postgres-fixes.sh"), 0o755);

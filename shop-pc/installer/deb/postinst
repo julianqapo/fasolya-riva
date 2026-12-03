@@ -3,7 +3,7 @@
 # system user (in the "lp" group, for USB printers), its data folder /var/lib/fasolya (readable by it alone: its passwords
 # and keys are there), this version's folder, the first-run setup (first-run.ts: the database, every migration, config.env)
 # and the systemd service, started now and with the computer; and the root helper that installs PostgreSQL's fixes when the
-# program asks at 4:30 (fasolya-postgres-fixes.path); automatic time turned on. Then the setup page: http://localhost:3400/setup/
+# program asks, after an update (fasolya-postgres-fixes.path); automatic time turned on. Then the setup page: http://localhost:3400/setup/
 set -e
 V=@VERSION@
 DATA=/var/lib/fasolya

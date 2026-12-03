@@ -8,6 +8,9 @@
 // Why pass through instead of a copy: a cloud-mode business has no local database copy; the PC is there only to print and to
 // give the tablets one address on the shop's network.
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream as WebStream } from "node:stream/web";
 import { CloudError } from "./cloud.ts";
 import type { Claims } from "./jwt.ts";
 
@@ -15,7 +18,7 @@ const PASSED = /^\/(rest|auth|storage|functions)\/v1\//;
 const REQUEST_HEADERS = ["authorization", "content-type", "accept", "prefer", "range", "range-unit", "accept-profile", "content-profile",
   "x-client-info", "x-upsert", "cache-control"];
 const RESPONSE_HEADERS = ["content-type", "content-range", "cache-control", "etag", "last-modified", "preference-applied", "location"];
-const MAX_BODY = 20 * 1024 * 1024;   // a product photo is the largest thing sent
+const MAX_BODY = 2 * 1024 * 1024;   // a product photo (1 MB, photos.ts) with the form around it is the largest thing sent
 
 /** Whether the path is one the PC passes on in cloud mode. */
 export const passedOn = (path: string) => PASSED.test(path);
@@ -62,7 +65,10 @@ export async function passOn(req: IncomingMessage, res: ServerResponse, opts: { 
   const out: Record<string, string> = {};
   for (const h of RESPONSE_HEADERS) { const v = r.headers.get(h); if (v) out[h] = v; }
   res.writeHead(r.status, out);
-  res.end(Buffer.from(await r.arrayBuffer()));
+  // passed on as it arrives, never gathered here: however long the cloud's answer is, it does not fill this PC's memory.
+  // Cut off halfway, the tablet's connection is cut too, so it never takes half an answer for a whole one
+  if (r.body) await pipeline(Readable.fromWeb(r.body as WebStream), res).catch(() => res.destroy());
+  else res.end();
 }
 
 /** Cloud mode: whether this login is the business's owner, asked of the cloud with the person's own login, so its read

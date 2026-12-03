@@ -14,7 +14,7 @@ import { signJwt } from "./jwt.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { createPrinters, readModel, readNeighbourTable, usbPrinters, writeDevice } from "./printers.ts";
 import { execFileSync } from "node:child_process";
-import { closeSync, constants, mkdirSync, mkdtempSync, openSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, Socket, type Server } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -260,7 +260,34 @@ test("USB printers on Linux: known by maker, model and serial number, whichever 
     plug("lp0", "1-1.2", { idVendor: "04b8", idProduct: "0202", serial: "X5 ZK/001", manufacturer: "EPSON", product: "TM-T20II" });
     plug("lp1", "1-1.3", { idVendor: "0416", idProduct: "5011" });   // a cheap one: no serial, no name
     const found = usbPrinters(join(dir, "usbmisc"), "/dev/usb");
-    assert.deepEqual(found.map((p) => [p.id, p.model, p.device]), [["usb:04b8:0202:X5ZK001", "EPSON TM-T20II", "/dev/usb/lp0"], ["usb:0416:5011", null, "/dev/usb/lp1"]]);
+    assert.deepEqual(found.map((p) => [p.id, p.model, p.device]), [["usb:04b8:0202:X5ZK001", "EPSON TM-T20II", "/dev/usb/lp0"], ["usb:0416:5011-1-1.3", null, "/dev/usb/lp1"]]);
+    for (const p of found) assert.match(p.id, /^(net|usb):[A-Za-z0-9._:-]{1,96}$/, "an id the database takes (printer_hardware_check)");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("an identical USB printer plugged in later: the first one, already named, keeps getting its tickets, and only its own", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-sys-"));
+  try {
+    const plug = (lp: string, port: string) => {
+      mkdirSync(join(dir, "devices", port, `${port}:1.0`), { recursive: true });
+      for (const [f, v] of [["idVendor", "0416"], ["idProduct", "5011"]]) writeFileSync(join(dir, "devices", port, f), `${v}\n`);
+      mkdirSync(join(dir, "usbmisc", lp), { recursive: true }); mkdirSync(join(dir, "dev"), { recursive: true });
+      symlinkSync(join(dir, "devices", port, `${port}:1.0`), join(dir, "usbmisc", lp, "device"));
+      writeFileSync(join(dir, "dev", lp), "");
+    };
+    const printers = createPrinters({ addresses: () => [], usb: () => usbPrinters(join(dir, "usbmisc"), join(dir, "dev")) });
+    const paper = (lp: string) => readFileSync(join(dir, "dev", lp), "utf8");
+    plug("lp0", "1-1.2");
+    const kitchen = (await printers.found())[0].id;      // named "Kitchen" today
+    plug("lp1", "1-1.3");                                // weeks later, the bar's
+    const bar = (await printers.found()).map((p) => p.id).find((id) => id !== kitchen)!;
+    assert.equal((await printers.found()).length, 2);
+    await printers.send(kitchen, Buffer.from("grill"));
+    await printers.send(bar, Buffer.from("cola"));
+    assert.deepEqual([paper("lp0"), paper("lp1")], ["grill", "cola"]);
+    rmSync(join(dir, "usbmisc", "lp0"), { recursive: true });   // the kitchen's is off
+    await assert.rejects(printers.send(kitchen, Buffer.from("lost?")), /not plugged into this PC/);
+    assert.equal(paper("lp1"), "cola", "never printed at the bar");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

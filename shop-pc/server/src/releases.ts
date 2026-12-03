@@ -5,7 +5,7 @@
 //     update can replace it) and refuses a list whose signature does not match. Each package's checksum is inside the
 //     signed list, so a checked package is a signed package: whoever changes a package must change the list, and cannot
 //     sign it. Why: the PC runs the package with full power over the shop's database (example: a leaked Storage key
-//     uploads a fake "1.9"; without the signature every shop would install it at 4 am).
+//     uploads a fake "1.9"; without the signature every shop would install it).
 //   - which version to run: the newest one not withdrawn and newer than this one; never an older one, unless this one was
 //     withdrawn (then the newest not withdrawn below it: going back). Why: an old version with a known bug must not be
 //     pushed onto a shop.
@@ -14,12 +14,14 @@
 //     system's own), each a file of its own in the list, named by its version and fetched only when a version needs one
 //     the PC does not have yet. Each version folder says in runtime.json which ones it runs on. Why apart from the
 //     version: they are 35-45 MB each, and the same for many releases; inside every package they would also pass the
-//     bucket's 50 MB limit. Why at all: a security fix to either reaches the shops with a normal release, installed at
-//     4 am, instead of waiting for someone to run Setup again (shop-pc/installer/README.md).
+//     bucket's 50 MB limit. Why at all: a security fix to either reaches the shops with a normal release, installed
+//     with it, instead of waiting for someone to run Setup again (shop-pc/installer/README.md).
 import { createHash, createPublicKey, verify } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 
 /** The platforms a package is built for (Node's own names). */
 export type Platform = "win32-x64" | "linux-x64" | "linux-arm64";
@@ -80,10 +82,15 @@ export function chooseVersion(list: ReleaseList, current: string, platform: Plat
 
 export const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
+/** The same number, worked out beside the program (see untarGz for why). */
+export const sha256Aside = async (b: Buffer) => Buffer.from(await crypto.subtle.digest("SHA-256", new Uint8Array(b.buffer as ArrayBuffer, b.byteOffset, b.length))).toString("hex");
+
 /** Unpacks a .tar.gz into `target` (which must not exist yet or be empty): files keep their execute bit; links, devices and
- *  any path outside `target` are refused. */
-export function untarGz(gz: Buffer, target: string): number {
-  const tar = gunzipSync(gz);
+ *  any path outside `target` are refused. Nothing here holds the program up: the unpacking and the writing happen beside it.
+ *  Why: it unpacks a release whenever one is published. Example: 8 pm on a Friday; on a cheap PC no order was saved and no
+ *  ticket printed until the thousands of files were written. */
+export async function untarGz(gz: Buffer, target: string): Promise<number> {
+  const tar = await promisify(gunzip)(gz);
   const root = resolve(target) + sep;
   let at = 0, count = 0, longName: string | null = null;
   while (at + 512 <= tar.length) {
@@ -107,11 +114,11 @@ export function untarGz(gz: Buffer, target: string): number {
     if (type !== "0" && type !== "5") throw new Error(`the package holds something that is not a file or a folder: ${name}`);
     const path = resolve(target, name);
     if (!path.startsWith(root) && path + sep !== root) throw new Error(`the package reaches outside its folder: ${name}`);
-    if (type === "5") { mkdirSync(path, { recursive: true }); continue; }
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, body);
+    if (type === "5") { await mkdir(path, { recursive: true }); continue; }
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, body);
     const mode = parseInt(text(100, 8).trim() || "644", 8);
-    if (process.platform !== "win32") chmodSync(path, mode & 0o111 ? 0o755 : 0o644);
+    if (process.platform !== "win32") await chmod(path, mode & 0o111 ? 0o755 : 0o644);
     count++;
   }
   return count;

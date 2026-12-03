@@ -201,7 +201,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
   }
 
   /** Takes the business's sync lock on a connection of its own; false: another worker holds it. Why again and again: the
-   *  lock lives only as long as its connection. Example: PostgreSQL restarts for its fixes at 4:30 (or crashes); the old
+   *  lock lives only as long as its connection. Example: PostgreSQL restarts for its fixes (or crashes); the old
    *  connection's loss stopped the whole program, and a worker without its lock could meet a second one. */
   let lockLost = true;
   async function takeLock(): Promise<boolean> {

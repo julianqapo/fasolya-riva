@@ -2,7 +2,7 @@
 
 Built 2026-12-01 (CLAUDE.md section 2, Installation and pairing; Releases and updates). One file per system puts
 PostgreSQL and the shop PC program (`shop-pc/server/`) on the shop's computer as services that start with it; after that,
-new versions arrive by themselves, signed, and install at 4 am.
+new versions arrive by themselves, signed, and install when the owner taps Update now.
 
 **Not tried yet on a real Windows PC or a real Linux mini-PC.** The parts were tested on a Mac (below); the first install
 on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows and Linux first).
@@ -13,7 +13,7 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 |---|---|---|
 | Program files | `C:\Program Files\Fasolya`: Node.js, PostgreSQL 17, the launcher `run.mjs`, `release-key.pub`, `install.env`, WinSW (`FasolyaService.exe`) | `/usr/lib/fasolya`: Node.js, `run.mjs`, `release-key.pub`, `install.env` |
 | Data | `C:\ProgramData\Fasolya`: `versions\`, `config.env`, `pgdata\`, `logs\`; only SYSTEM and administrators may open it | `/var/lib/fasolya`: `versions/`, `config.env`, `logs/`; only the `fasolya` user may open it |
-| PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only | the system's PostgreSQL (a dependency; its fixes at 4:30, below) |
+| PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only | the system's PostgreSQL (a dependency; its fixes after an update, below) |
 | The program | the Windows service `Fasolya` (WinSW), after PostgreSQL, restarted on failure; firewall rules for its ports (TCP 80, 443; UDP 5353). Port 3400 is the setup page on this computer only and is not opened | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
 | Never sleeps | the program sets Windows' power settings at every start (`shop-pc/server/src/awake.ts`) | `/lib/systemd/sleep.conf.d/fasolya.conf` |
 | Right time | the program turns automatic time on at every start (`shop-pc/server/src/clock.ts`) | `systemd-timesyncd` (a dependency), turned on by the package |
@@ -66,15 +66,17 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
    refuses a list not signed with the key in `release-key.pub` (UPDATE_BAD_SIGNATURE) and a package whose SHA-256 is not
    the listed one (UPDATE_BAD_PACKAGE). It never takes a version older than its own, unless its own is withdrawn
    (`shop-pc/server/src/releases.ts: chooseVersion`).
-3. It downloads and unpacks the package beside the running version (`versions/<v>`), then waits for 4 am in the
-   business's time zone (a PC asleep or off then waits for the next 4 am, never installing at 9 am), or the owner's **Update now** (Settings → Business, on the shop PC's own address). The card
-   shows this PC's version, the next one and when it installs.
+3. It downloads and unpacks the package beside the running version (`versions/<v>`), beside the program's own work, so orders and
+   printing go on meanwhile. It then waits for the owner's **Update now** (Settings → Business, on the shop PC's own address), at
+   any hour and for as long as it takes: nothing installs by itself (owner, 2026-12-03). A line on every screen tells the owner
+   it is downloaded (`apps/staff/app/update-notice.tsx`); the card shows this PC's version and the next one. A newer version
+   replaces one nobody installed, so downloads never pile up. (Replaced 2026-12-03: it installed by itself at 4 am.)
 4. To install, it writes `versions/next` and stops with exit code 75. The launcher starts the new version; the new
    version runs its migrations at start. Fully started and 2 minutes on, the program writes its number in `versions/works`
    (`updates.ts: markWorks`). If it stops before that (a failed migration, a crash), the launcher goes back to the version
    before and writes it into `versions/bad.json`; the updater skips that version for 20 hours.
    Why the program says it, in a file: the launcher once took 2 minutes of running for working and remembered it only in
-   memory. Example: the database took 2.5 minutes to answer at 4 am, then the migration failed; the PC started the broken
+   memory. Example: the database took 2.5 minutes to answer, then the migration failed; the PC started the broken
    version again all morning instead of going back.
    When the next version starts, every older one but the one before it is deleted, only if that one said it works.
    Why keep the one before: going back must never need a download.
@@ -82,11 +84,11 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
    beside the old one, forced to the disk and swapped in; a `current` that still cannot be read, or names a folder that is
    gone, is put right with the last version that worked, else the one before, else the newest here; power lost in the middle
    of a switch keeps the version to go back to; and a version whose own Node.js is damaged goes back like one that crashes.
-   Why: `current` was written over the old one. Example: the power goes out at 4 am in that moment; the note is empty, and in
-   the morning every tablet says "server offline" although both versions are on the disk.
+   Why: `current` was written over the old one. Example: the power goes out in that moment; the note is empty, and
+   every tablet says "server offline" although both versions are on the disk.
 5. **Going back** (CLAUDE.md, Going back): the workflow's "withdraw" marks a version in `releases.json` and signs it
-   again; every PC on that version goes back to the newest one not withdrawn at once, without waiting for 4 am.
-   Why at once: a version withdrawn is one known to break something.
+   again; every PC on that version downloads the newest one not withdrawn and tells the owner in red "This version has a problem. Go
+   back…"; their Update now takes it back. Why not by itself: the PC stops for seconds, and only the owner knows when it may.
 
 ## Where a shop downloads the installer (owner, 2026-12-01)
 
@@ -122,7 +124,7 @@ variables `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KE
 
 CLAUDE.md section 2, Upgrading PostgreSQL itself. Why: a shop PC that never gets their security fixes stays open to a known
 hole; one that gets them at a random hour restarts the database in the middle of dinner. Example: PostgreSQL 17.13 fixes a
-security hole; release 1.4 is built on it, and every Windows shop moves to it at its next 4 am, in a few seconds.
+security hole; release 1.4 is built on it, and every Windows shop moves to it with its next Update now, in a few seconds.
 
 - **Runtime pieces.** `build.ts` also makes, per platform, a package of the pinned Node.js (`fasolya-node-<v>-<platform>`)
   and, for Windows, of PostgreSQL's program files (`fasolya-postgres-<v>-win32-x64`, without pgAdmin, StackBuilder and the
@@ -137,15 +139,16 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it at
   (`run.mjs: nodeFor`). The launcher itself stays on the installer's Node.js; it changes only with Setup or the `.deb`.
   Why: the launcher is what goes back from a broken version, so it never changes with one.
 - **PostgreSQL on Windows** (`shop-pc/server/src/postgres-windows.ts`): a version that names another PostgreSQL than the
-  one running, when it starts (so at 4 am or Update now), stops PostgreSQL, points the service `FasolyaPostgreSQL` at the
+  one running, when it starts (so at Update now), stops PostgreSQL, points the service `FasolyaPostgreSQL` at the
   new program files (the data folder stays), starts it and waits for it. If it does not start, the old files are put back
   and the shop keeps working on them; that PostgreSQL is not tried again for 20 hours and Settings shows
   UPDATE_POSTGRES_FAILED. A big version (17 → 18) is never switched here.
-- **PostgreSQL on Linux:** apt's automatic updates leave it alone (`/etc/apt/apt.conf.d/51fasolya-postgres`). Every night
-  at 4:30 in the business's time zone the program writes a request file; a root helper watching it
+- **PostgreSQL on Linux:** apt's automatic updates leave it alone (`/etc/apt/apt.conf.d/51fasolya-postgres`). Once a
+  new version works, 2 minutes after the owner's Update now (`main.ts`), the program writes a request file; a root helper watching it
   (`fasolya-postgres-fixes.path`) runs `postgres-fixes.sh`, which installs the fixes of the PostgreSQL packages on the PC and
-  reports back; a failure shows UPDATE_POSTGRES_FAILED for two days. Why 4:30: a version install at 4:00 is done by then.
-  No internet at 4:30: nothing is reported, the next night tries again. Removing the package gives PostgreSQL back to apt.
+  reports back; a failure shows UPDATE_POSTGRES_FAILED for two days. Why then: PostgreSQL
+  restarts for a few seconds, so it belongs to the moment the owner chose, and the new version's migrations are done by then.
+  No internet then: nothing is reported, the next update tries again. (Replaced 2026-12-03: every night at 4:30.) Removing the package gives PostgreSQL back to apt.
 - **Cleaning up:** a runtime piece is deleted once no kept version names it, never the PostgreSQL the Windows service runs
   now, and never a folder fetched in the last 10 minutes (the updater may be writing it).
 
@@ -169,9 +172,9 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it at
 `run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, ending with the program when the computer shuts down, a power cut at every step of an update, a full disk, each version's Node.js,
 cleaning up runtime pieces),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; needs `FASOLYA_TEST_ADMIN_URL`),
-`shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, 4 am, a 4 am kept through a
-slow or failed check, a missed 4 am waiting for the next, Update now, withdrawn, a bad version skipped, the Node.js a version names, PostgreSQL's fixes at 4:30), `postgres-windows.test.ts` (switched, put back,
+`shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, a week in which nothing installs by itself,
+Update now, withdrawn, a bad version skipped, downloads not piling up, the Node.js a version names, unpacking without holding the program up), `postgres-windows.test.ts` (switched, put back,
 skipped for 20 hours, never a big version), `scripts/release/publish.test.ts`, `inputs-kept.test.ts`.
 Tried by hand on a Mac (2026-12-02): an installed layout with the launcher running 0.9.0, a signed list with 0.9.1 served
-locally; the updater downloaded and unpacked 0.9.1, the Settings card showed it with its 4 am time, Update now started
+locally; the updater downloaded and unpacked 0.9.1, the Settings card showed it, Update now started
 it, and since it was a Linux package it failed at once, so the launcher went back to 0.9.0 and set 0.9.1 aside.
