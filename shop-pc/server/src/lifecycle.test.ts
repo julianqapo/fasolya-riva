@@ -143,3 +143,31 @@ test("the PC's login to the cloud ran out and the internet is down at the start:
   await life.stop();
   rmSync(dir, { recursive: true, force: true });
 });
+
+// before, the end of the login was judged once with the wrong time: a PC that started in 2020 kept a login that had run out
+test("the PC's clock was years behind and is set right: its run-out login to the cloud is renewed at once", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-life-"));
+  const real = 1_800_000_000;
+  let now = real - 6 * 365 * 86400, asked = 0;
+  writeFileSync(join(dir, "pairing.json"), JSON.stringify({ id_local_server: "pc", slug: "riva", paired: true, id_business: 1, type: "restaurant",
+    sync_type: "hybrid", local_ready: true, expires_at: real - 3600 }));
+  const pairing = createPairing({ dataDir: dir, cloudUrl: "http://cloud.test", cloudKey: "k", now: () => now, fetch: async () => {
+    asked++;
+    return new Response(JSON.stringify({ server_token: "new.login.1", sync_token: "new.sync.1", expires_at: real + 86400, id_business: 1, type: "restaurant",
+      sync_type: "hybrid", switch_requested_to: null }), { status: 200 });
+  } });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = () => new Promise((r) => setImmediate(() => setImmediate(r)));
+  const { db, cloud } = pretend(0);
+  const life = startLifecycle({ db, dbUrl: "postgres://nobody@127.0.0.1:1/none", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud,
+    onReady: () => undefined, log: () => undefined, zone: async () => null });
+  await settled();
+  assert.equal(asked, 0, "in 2020 the login looks good for years");
+  now = real;
+  life.clockChanged();
+  await settled();
+  assert.equal(readFileSync(join(dir, "cloud-token"), "utf8"), "new.login.1", "the clock is right: renewed without waiting half an hour");
+  t.mock.timers.reset();
+  await life.stop();
+  rmSync(dir, { recursive: true, force: true });
+});

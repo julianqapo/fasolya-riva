@@ -263,6 +263,7 @@
   "unsent.opened": "ܐܬܦܬܚ {time}",
   "field.source": "ܡܒܘܥܐ",
   "unsent.start_again": "ܫܪܝ ܡܚܫܒܢܐ ܗܢܐ ܡܢ ܪܫ",
+  "clock_problem.line": "ܫܥܬܐ ܕܡܚܫܒܢܐ ܕܚܢܘܬܐ ܠܐ ܬܪܝܨܐ، ܘܦܬ̈ܩܐ ܢܣܒܢ ܣܝܩܘܡܐ ܛܥܝܐ. ܬܪܨ ܣܝܩܘܡܐ ܘܥܕܢܐ ܒܗ.",
   "print_problem.line": "ܩܛܪܐ ܒܡܛܒܥܢܝܬܐ: ܦܘܩܕܢܐ ܕ{where} ܠܐ ܐܬܛܒܥ. ܒܨܝ ܟܪܛܝܣܐ ܘܚܝܠܐ ܕܡܛܒܥܢܝܬܐ.",
   "print_problem.table": "ܦܬܘܪܐ {n}",
   "print_problem.more": "(ܘ{n} ܐܚܪ̈ܢܐ)",

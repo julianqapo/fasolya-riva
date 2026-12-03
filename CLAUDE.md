@@ -718,6 +718,12 @@ owner row, and her sign-up fails.
   Linux: a file in the package (`shop-pc/installer/deb/fasolya-sleep.conf`).
   Why: everyone works on tablets, so the PC looks unused and goes to sleep, and then no tablet is answered and nothing
   prints. Example: Riva closes the lid of her laptop under the counter at 17:00, and every tablet shows "server offline".
+- **A shop PC's clock is right, or the owner is told (owner, 2026-12-02; LOCAL CLOCK RULE in the design notes):** the PC sets
+  its time by itself (Windows: `shop-pc/server/src/clock.ts` at every start; Linux: the package) and compares it with the
+  cloud's; more than 5 minutes apart, the owner sees a line on every screen on the shop PC's address until it is right, and
+  the developer's log gets SYNC_CLOCK_DRIFT. It never blocks work. Why: every bill,
+  payment and expense gets its time from that clock. Example: the power goes out at night and Riva's PC wakes up on
+  1 January 2020; she sells all day, and the evening's report of "today" shows 0.
 - **Pairing:**
   1. Any staff member (or the owner) logs in on the setup page with their normal login. The PC
      only waits for approval: it is not the server yet, and the current one keeps working

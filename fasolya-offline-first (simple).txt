@@ -148,11 +148,19 @@ MODE A — HYBRID (local server is source of truth)
        change-history screens work offline once it is done.
 
   LOCAL CLOCK RULE:
-    - The install turns on automatic time sync (NTP) in the operating system.
-    - When the local server starts, and on every sync push, it compares its
-      clock with the cloud's. If they differ by more than 5 minutes, it writes
+    Built 2026-12-02 (shop-pc/server/src/clock.ts; owner's line: apps/staff/app/clock-problem.tsx).
+    - The operating system sets the time by itself (NTP): on Windows our program turns it on at
+      every start, also for a clock years off, which Windows alone leaves wrong; on Linux the
+      package does.
+    - The PC compares its clock with the cloud's at every start, every 10 minutes, and every
+      minute while it is wrong. If they differ by more than 5 minutes, it writes
       SYNC_CLOCK_DRIFT to system_error_log (severity 'warning', both times in
-      error_details) and shows the owner a warning. It never blocks work.
+      error_details, once a day while it lasts) and the owner sees a line at the top of every
+      screen on the shop PC's address until the clock is right. It never blocks work.
+      (Replaced: compared on every sync push. Why: a PC years off is refused by the cloud's
+      certificate and never gets to push, so the worst case was the one nobody was told about.)
+    - Bills already saved with a wrong date are not changed: nobody can know their real time.
+      A PC with no internet since its start cannot compare, so it says nothing.
     Why: every created_at, every expiry check and every report uses the local
     clock. Cheap PCs often lose the time, and nothing else would notice. Work
     is not blocked because the restaurant must keep running offline, where the

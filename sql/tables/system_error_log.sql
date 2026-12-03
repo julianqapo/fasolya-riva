@@ -55,7 +55,8 @@
 --       SYNC_BARRIER_TIMEOUT     (is_lockdown_mode auto-unlocked after
 --                                 5 min of no progress)
 --       SYNC_CLOCK_DRIFT         (local server clock differs from the cloud
---                                 by more than 5 minutes)
+--                                 by more than 5 minutes; once a day while it lasts,
+--                                 'warning'; LOCAL CLOCK RULE, shop-pc/server/src/clock.ts)
 --       SYNC_TABLE_REFUSED       (a sync push row for a table outside group 1
 --                                 was dropped; severity 'critical': a forged
 --                                 request or a bug, SYNC PUSH CHECK)

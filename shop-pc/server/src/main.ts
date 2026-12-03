@@ -7,7 +7,8 @@
 // certificate once paired (https.ts), and, for a hybrid PC at work, on the emergency door (emergency.ts).
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { keepAwake } from "./awake.ts";
+import { keepAwake, runCommand } from "./awake.ts";
+import { autoTime, startClock } from "./clock.ts";
 import { readConfig } from "./config.ts";
 import { openClient, openDatabase } from "./db.ts";
 import { createBusinessZone } from "./zone.ts";
@@ -25,7 +26,7 @@ import { createPairing } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { findPrinters, type FoundPrinter } from "./printers.ts";
 import { startHttps, type Https } from "./https.ts";
-import { logCertificateNotRenewed } from "./errorlog.ts";
+import { logCertificateNotRenewed, logClockDrift } from "./errorlog.ts";
 import { createNetwork } from "./network.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
 import { createPhotoLinks, createPhotoStore } from "./photos.ts";
@@ -38,7 +39,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const config = readConfig();
 const installed = !!(config.installDir && config.version);
 const runtimeDir = installed ? runtimeRoot(config.installDir, config.dataDir) : "";
-if (installed) void keepAwake();   // only a shop's PC, never a developer's (awake.ts)
+if (installed) { void keepAwake(); void autoTime(); }   // only a shop's PC, never a developer's (awake.ts, clock.ts)
 
 /** Waits until the database answers, at most `seconds`. Why: a database still starting (the computer just switched on,
  *  PostgreSQL restarting for its fixes) is not a broken version, and the launcher goes back from a version that stops
@@ -154,7 +155,11 @@ let emergency: Emergency | null = null;
 const network = createNetwork({ file: join(config.dataDir, "network.json") });
 void network.refresh();
 setInterval(() => void network.refresh(), 60_000).unref();
-const handlerDeps: Parameters<typeof createHandler>[0] = { db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push,
+// the PC's clock against the cloud's (clock.ts, LOCAL CLOCK RULE)
+const clock = config.cloudUrl ? startClock({ cloudUrl: config.cloudUrl, onChange: () => lifecycle?.clockChanged(),
+  correct: installed && process.platform === "win32" ? () => runCommand("w32tm.exe", ["/resync", "/rediscover"]) : undefined,
+  warn: async (here, real) => { const id = pairing?.identity(); if (id) await logClockDrift(db, id.id_business, here, real); return !!id; } }) : null;
+const handlerDeps: Parameters<typeof createHandler>[0] = { clockWrong: () => clock?.wrong() ?? false, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n) } : undefined,
   emergency: () => emergency?.status() ?? null,
   // a new choice points the name at once, not at the next 5 minutes

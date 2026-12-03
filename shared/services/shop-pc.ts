@@ -81,6 +81,9 @@ export type SetupStatus = {
    *  chosen card (null: none chosen, or gone), the one that leads to the router (recommended), the address in use, and ask:
    *  several cards and none chosen; null from a PC that does not say */
   network: { cards: { name: string; address: string }[]; chosen: string | null; recommended: string | null; address: string | null; ask: boolean } | null;
+  /** this PC's clock is more than 5 minutes off the cloud's (LOCAL CLOCK RULE): what is saved gets a wrong date. `problem` is
+   *  then CLOCK_WRONG, unless it already names something else than the internet */
+  clockWrong: boolean;
 };
 
 /** UNSENT CHANGES (a switched-off shop PC): one action never sent to the cloud, as the change history holds it, with its

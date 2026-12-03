@@ -56,6 +56,8 @@ export type Deps = { db: Database; catalog: Catalog; key: string; identity: () =
   emergency?: () => EmergencyStatus | null;
   /** the PC's network cards and the one tablets reach it on (network.ts); choose: false when that card is not there now */
   network?: { status(): NetworkStatus; choose(card: string): boolean };
+  /** the PC's clock is more than 5 minutes off the cloud's (clock.ts, LOCAL CLOCK RULE) */
+  clockWrong?: () => boolean;
   /** a hybrid business's product photos, kept on this PC (photos.ts, IMAGE SYNC RULE) */
   photos?: { store: PhotoStore; links: PhotoLinks };
   /** a hybrid tablet's push sign-up, passed on to the cloud for the staff member this PC checked (push.ts) */
@@ -318,6 +320,15 @@ export function createHandler(deps: Deps) {
     json(res, 404, appError("CLOUD_ONLY", "not on the shop PC"));
   }
 
+  /** What this PC says about itself to the setup page and every staff screen. A wrong clock is named as the reason when the
+   *  cloud cannot be reached: a clock years off breaks the secure connection, and "check the internet" would send people to
+   *  the router. */
+  function setupStatus() {
+    const s = deps.setup!.status(), clockWrong = deps.clockWrong?.() ?? false;
+    return { ...s, problem: clockWrong && (!s.problem || s.problem === "CLOUD_UNREACHABLE") ? "CLOCK_WRONG" : s.problem,
+      emergency: deps.emergency?.() ?? null, network: deps.network?.status() ?? null, clock_wrong: clockWrong };
+  }
+
   /** The setup page's three calls (pairing): what stage the PC is in, a staff member asking for it, and asking again after
    *  the owner said no. No login: asking carries the person's own username and password, which the cloud checks. */
   async function setupCall(req: IncomingMessage, res: ServerResponse, path: string) {
@@ -340,7 +351,7 @@ export function createHandler(deps: Deps) {
     }
     if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
     if (path === "/setup/v1/status" && req.method === "GET") {
-      json(res, 200, { ...deps.setup.status(), emergency: deps.emergency?.() ?? null, network: deps.network?.status() ?? null }); return;
+      json(res, 200, setupStatus()); return;
     }
     // the network card tablets reach this PC on: whoever sits at this PC (the installer opens the page at localhost, where
     // the app holds no login of this PC), or any staff login of this PC's business from another device. Why not anyone: a
@@ -354,17 +365,17 @@ export function createHandler(deps: Deps) {
       if (typeof card !== "string" || !card || card.length > 200 || !deps.network.choose(card)) {
         json(res, 400, appError("INVALID_VALUE", "no such network card on this PC now")); return;
       }
-      json(res, 200, { ...deps.setup.status(), emergency: deps.emergency?.() ?? null, network: deps.network.status() });
+      json(res, 200, setupStatus());
       return;
     }
     if (path === "/setup/v1/ask" && req.method === "POST") {
       const input = readInput(await readBody(req));
       if (!input) { json(res, 400, appError("INVALID_VALUE", "link name, username and password")); return; }
       await deps.setup.ask(input.slug, input.username, input.password);
-      json(res, 200, deps.setup.status());
+      json(res, 200, setupStatus());
       return;
     }
-    if (path === "/setup/v1/start-over" && req.method === "POST") { deps.setup.startOver(); json(res, 200, deps.setup.status()); return; }
+    if (path === "/setup/v1/start-over" && req.method === "POST") { deps.setup.startOver(); json(res, 200, setupStatus()); return; }
     // TRYING HYBRID AGAIN: the owner's own username and password (checked by the cloud) empty this PC; `confirm` once the
     // owner was told what never reached the cloud
     if (path === "/setup/v1/start-again" && req.method === "POST") {
@@ -375,7 +386,7 @@ export function createHandler(deps: Deps) {
         json(res, 400, appError("INVALID_VALUE", "username and password")); return;
       }
       await deps.setup.startAgain(b.username, b.password, b.confirm === true);
-      json(res, 200, deps.setup.status());
+      json(res, 200, setupStatus());
       return;
     }
     json(res, 404, appError("NOT_FOUND", "no such setup call"));

@@ -249,6 +249,15 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 | `FASOLYA_ACME` | `staging`: Let's Encrypt's test service (its certificates are not trusted by browsers) |
 | `FASOLYA_EMERGENCY_PORT` | emergency mode's plain door, 80 by default; `0` turns emergency mode off (developing) |
 
+## The clock (built 2026-12-02)
+
+`clock.ts` (LOCAL CLOCK RULE, design notes): turns Windows' automatic time on at every start, and compares this PC's clock with
+the `Date` line of the cloud's answer: at start, every 10 minutes, every minute while it is wrong. More than 5 minutes apart:
+`GET /setup/v1/status` says `clock_wrong` (the owner's line on every screen, CLOCK_WRONG on the setup page), and
+SYNC_CLOCK_DRIFT goes to the developer's log once a day. When the clock jumps, the PC looks at its cloud logins at once.
+A clock years off refuses the cloud's certificate by its dates; only then is the same address asked without it, and only its time is read, for the
+warning. Why: otherwise the PC with the worst clock would say "no internet" and nobody would look at its date.
+
 ## Updates (built 2026-12-01)
 
 On an installed PC (the launcher `shop-pc/installer/run.mjs` names its install folder and version), `updates.ts` checks

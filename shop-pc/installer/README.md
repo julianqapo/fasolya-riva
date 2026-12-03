@@ -16,6 +16,7 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 | PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only | the system's PostgreSQL (a dependency; its fixes at 4:30, below) |
 | The program | the Windows service `Fasolya` (WinSW), after PostgreSQL, restarted on failure; firewall rules for its ports (TCP 80, 443, 3400; UDP 5353) | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
 | Never sleeps | the program sets Windows' power settings at every start (`shop-pc/server/src/awake.ts`) | `/lib/systemd/sleep.conf.d/fasolya.conf` |
+| Right time | the program turns automatic time on at every start (`shop-pc/server/src/clock.ts`) | `systemd-timesyncd` (a dependency), turned on by the package |
 | Runtime pieces (below) | `C:\Program Files\Fasolya\runtime` | `/var/lib/fasolya/runtime` |
 
 - **PostgreSQL is always installed, also for a business on the cloud (owner, 2026-12-01).** Why: the shop PC then keeps
@@ -27,6 +28,10 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
   it answers no tablet and prints nothing. Example: Riva closes her laptop's lid under the counter at 17:00, and every tablet
   shows "server offline". Why Windows at every start: a power tool or a person may change it back. The cost: in a power cut
   a laptop works until its battery is nearly empty. On Windows the settings stay after uninstalling.
+- **The PC sets its own time (owner, 2026-12-02; LOCAL CLOCK RULE, design notes):** also when it is years wrong, which Windows
+  alone does not correct past 15 hours. Why: every bill gets its time from this clock. Example: a PC with an empty clock
+  battery wakes up in 2020 after a power cut, and "today" shows no sales. When it stays wrong (no internet time allowed on
+  that Wi-Fi), the owner sees a line in the app. On Windows the settings stay after uninstalling.
 - **Why the passwords are in `config.env`, not on the service's command line:** anyone on the PC can list a running
   program's command line; only the program's own user (or administrators) can open its data folder.
 - **The installer checks the PC first** (4 GB of memory, 64 GB on an SSD) and warns "This PC is too weak"; the person may
@@ -140,6 +145,7 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it at
   manager, the Linux helper only for its shell syntax.
 - Never sleeping was not tried on a real PC: leave a Windows laptop alone for an hour, then close its lid, and see that a
   tablet still works; the same on the Linux mini-PC.
+- The clock was not tried on a real PC: set its date to 2020, restart it, and see that it corrects itself within minutes.
 - Until the owner has a code-signing certificate, Windows shows "unknown publisher" for Setup.exe.
 - Stopping the Windows service (Setup run again, uninstall) stops the program at once; an update's own restart finishes
   the tickets being printed first.

@@ -1,0 +1,132 @@
+// shop-pc/server/src/clock.test.ts — LOCAL CLOCK RULE (clock.ts): a shop PC's clock against the cloud's. The cloud is an answer
+// with a Date line (what the real one sends, over https and http); the PC's clock and its steady counter are moved by hand.
+// The log row and the owner's status on a real database: shoppc.int.test.ts.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Readable } from "node:stream";
+import { createHandler } from "./server.ts";
+import { readFileSync } from "node:fs";
+import { autoTime, startClock } from "./clock.ts";
+
+const MIN = 60_000, REAL = Date.parse("2026-12-02T12:00:00Z"), Y2020 = Date.parse("2020-01-01T00:00:00Z");
+
+/** A PC whose clock shows `clock`; `pass` lets real time go by on both. */
+function pc(clock: number, o: { internet?: boolean; warnOk?: () => boolean } = {}) {
+  const s = { clock, real: REAL, steady: 1000, internet: o.internet ?? true, asked: [] as string[], warned: [] as { here: Date; cloud: Date }[], changed: 0, corrected: 0 };
+  const c = startClock({ cloudUrl: "https://cloud.test", now: () => s.clock, steady: () => s.steady, log: () => undefined,
+    warn: async (here, cloud) => { if (!(o.warnOk?.() ?? true)) return false; s.warned.push({ here, cloud }); return true; },
+    onChange: () => { s.changed++; }, correct: async () => { s.corrected++; },
+    fetch: (async (u: string) => {
+      s.asked.push(u);
+      if (!s.internet) throw new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } });
+      // a clock years off: the cloud's certificate is not valid yet, or no more
+      if (u.startsWith("https:") && Math.abs(s.clock - s.real) > 60 * 24 * 60 * MIN) {
+        throw new TypeError("fetch failed", { cause: { code: s.clock < s.real ? "CERT_NOT_YET_VALID" : "CERT_HAS_EXPIRED" } });
+      }
+      return new Response(null, { status: 404, headers: { date: new Date(s.real).toUTCString() } });
+    }) as unknown as typeof fetch });
+  c.stop();   // the minutes are passed by hand
+  const settle = () => new Promise((r) => setImmediate(r));
+  return { s, wrong: c.wrong, settle, async pass(ms: number) { s.clock += ms; s.real += ms; s.steady += ms; await c.check(); } };
+}
+
+test("a right clock: nobody is told, and the cloud is asked every 10 minutes, not every minute", async () => {
+  const p = pc(REAL + 4 * MIN);   // 4 minutes off is still right
+  await p.settle();
+  assert.equal(p.wrong(), false);
+  for (let i = 0; i < 9; i++) await p.pass(MIN);
+  assert.equal(p.s.asked.length, 1);
+  await p.pass(MIN);
+  assert.equal(p.s.asked.length, 2);
+  assert.deepEqual([p.s.warned.length, p.s.corrected, p.s.changed], [0, 0, 0]);
+});
+
+test("6 minutes off, ahead or behind: wrong, the developer told once a day, Windows asked to correct it every minute", async () => {
+  for (const off of [6 * MIN, -6 * MIN]) {
+    const p = pc(REAL + off);
+    await p.settle();
+    assert.equal(p.wrong(), true);
+    for (let i = 0; i < 30; i++) await p.pass(MIN);
+    assert.equal(p.s.warned.length, 1);
+    assert.equal(p.s.warned[0].here.getTime() - p.s.warned[0].cloud.getTime(), off);
+    assert.equal(p.s.corrected, 31);
+    await p.pass(24 * 60 * MIN);
+    assert.equal(p.s.warned.length, 2, "still wrong the next day: told again");
+  }
+});
+
+test("woken up in 2020: the secure address refuses, the time is read without it, and the line goes once the clock is right", async () => {
+  const p = pc(Y2020);
+  await p.settle();
+  assert.deepEqual(p.s.asked, ["https://cloud.test", "http://cloud.test"]);
+  assert.equal(p.wrong(), true);
+  p.s.clock = p.s.real;   // someone (or Windows) sets it right
+  assert.equal(p.wrong(), false, "at once, before the cloud is asked again");
+  await p.pass(MIN);
+  assert.equal(p.s.changed, 1, "the PC looks at its cloud logins again now");
+  await p.pass(MIN);
+  assert.equal(p.s.changed, 1, "once");
+});
+
+test("no internet: an unknown clock is never called wrong; a known one is still watched, and nothing waits for the cloud", async () => {
+  const never = pc(Y2020, { internet: false });
+  await never.settle();
+  assert.equal(never.wrong(), false, "nothing to compare with");
+  assert.deepEqual(never.s.asked, ["https://cloud.test"], "no internet is not a wrong date: the plain address is not asked");
+  const p = pc(REAL);
+  await p.settle();
+  p.s.internet = false;
+  await p.pass(60 * MIN);
+  assert.equal(p.wrong(), false);
+  p.s.clock -= 3 * 60 * MIN;   // a person sets it 3 hours back during the outage
+  await p.pass(MIN);
+  assert.equal(p.wrong(), true, "seen without the internet");
+});
+
+test("a PC with no business yet (or a database that refuses): the log row is tried again the next minute, not a day later", async () => {
+  let paired = false;
+  const p = pc(Y2020, { warnOk: () => paired });
+  await p.settle();
+  assert.equal(p.s.warned.length, 0);
+  paired = true;
+  await p.pass(MIN);
+  assert.equal(p.s.warned.length, 1);
+});
+
+test("Windows: time set by itself, for any size of error, the service started with the PC; other systems: no command", async () => {
+  const sent: string[] = [];
+  const run = async (cmd: string, args: string[]) => { sent.push([cmd, ...args].join(" ")); if (cmd === "sc.exe") throw new Error("already running"); };
+  await autoTime(run, "win32");
+  const k = "HKLM\\SYSTEM\\CurrentControlSet\\Services\\W32Time";
+  assert.deepEqual(sent, [`reg.exe add ${k}\\Parameters /v Type /t REG_SZ /d NTP /f`,
+    `reg.exe add ${k}\\Config /v MaxPosPhaseCorrection /t REG_DWORD /d 0xffffffff /f`, `reg.exe add ${k}\\Config /v MaxNegPhaseCorrection /t REG_DWORD /d 0xffffffff /f`,
+    "sc.exe config w32time start= auto", "sc.exe start w32time", "w32tm.exe /config /update"]);
+  sent.length = 0;
+  await autoTime(run, "linux");
+  assert.deepEqual(sent, []);
+});
+
+test("GUARD: an installed PC turns automatic time on, and the Linux package brings it", () => {
+  const read = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
+  assert.match(read("shop-pc/server/src/main.ts"), /if \(installed\) \{ void keepAwake\(\); void autoTime\(\); \}/);
+  assert.match(read("shop-pc/installer/deb/postinst"), /^\s*timedatectl set-ntp true/m);
+  assert.match(read("shop-pc/installer/deb/control"), /^Depends:.*systemd-timesyncd \| time-daemon/m, "a PC without any time service gets one");
+});
+
+test("the setup page is told: a wrong clock explains a cloud that cannot be reached, and never hides another problem", async () => {
+  const ask = async (clockWrong: boolean, problem: string | null) => {
+    const handler = createHandler({ db: {} as never, catalog: {} as never, key: "k", appDir: "/nonexistent",
+      setup: { status: () => ({ stage: "ready", slug: "riva", problem }) } as never, clockWrong: () => clockWrong,
+      identity: () => ({ slug: "riva", type: "restaurant", ready: true }) });
+    return new Promise<unknown[]>((resolve) => {
+      const req = Object.assign(Readable.from([]), { method: "GET", url: "/setup/v1/status", headers: { host: "riva.local.fasolya.com" }, socket: { remoteAddress: "192.168.1.50" } });
+      const res = { writeHead: () => res, setHeader: () => res, end: (b: string) => { const j = JSON.parse(b); resolve([j.clock_wrong, j.problem]); } };
+      void handler(req as never, res as never);
+    });
+  };
+  assert.deepEqual(await ask(true, null), [true, "CLOCK_WRONG"]);
+  assert.deepEqual(await ask(true, "CLOUD_UNREACHABLE"), [true, "CLOCK_WRONG"], "what to do first: set the clock");
+  assert.deepEqual(await ask(true, "LOCAL_NOT_EMPTY"), [true, "LOCAL_NOT_EMPTY"]);
+  assert.deepEqual(await ask(false, "CLOUD_UNREACHABLE"), [false, "CLOUD_UNREACHABLE"]);
+  assert.deepEqual(await ask(false, null), [false, null]);
+});

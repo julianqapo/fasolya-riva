@@ -10,7 +10,7 @@ import { execFile } from "node:child_process";
 
 /** Runs one command; rejects when it fails. */
 export type RunAsync = (cmd: string, args: string[]) => Promise<unknown>;
-const runIt: RunAsync = (cmd, args) => new Promise((resolve, reject) => {
+export const runCommand: RunAsync = (cmd, args) => new Promise((resolve, reject) => {
   execFile(cmd, args, { timeout: 30_000, windowsHide: true }, (e) => (e ? reject(e) : resolve(null)));
 });
 
@@ -22,7 +22,7 @@ export const NEVER_SLEEP: string[][] = [
 ];
 
 /** Each on its own: a PC without a battery, a lid or hibernation may refuse that one, and the others still count. */
-export async function keepAwake(run: RunAsync = runIt, platform: string = process.platform, log = (m: string) => console.log(`power: ${m}`)) {
+export async function keepAwake(run: RunAsync = runCommand, platform: string = process.platform, log = (m: string) => console.log(`power: ${m}`)) {
   if (platform !== "win32") return;
   for (const args of NEVER_SLEEP) {
     try { await run("powercfg.exe", args); } catch (e) { log(`${args.join(" ")} was refused: ${(e as Error).message.trim()}`); }

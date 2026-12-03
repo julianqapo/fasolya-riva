@@ -33,7 +33,7 @@ test("other systems: no Windows command is run", async () => {
 });
 
 test("GUARD: an installed PC does it at every start, and the Linux package carries its own setting", () => {
-  assert.match(read("shop-pc/server/src/main.ts"), /if \(installed\) void keepAwake\(\);/);
+  assert.match(read("shop-pc/server/src/main.ts"), /if \(installed\) \{ void keepAwake\(\);/);
   const conf = read("shop-pc/installer/deb/fasolya-sleep.conf");
   for (const x of ["AllowSuspend", "AllowHibernation", "AllowHybridSleep", "AllowSuspendThenHibernate"]) assert.match(conf, new RegExp(`^${x}=no$`, "m"));
   assert.match(conf, /^\[Sleep\]$/m);

@@ -19,6 +19,8 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   at `/setup/v1/` (never a database). `setupStatus().move` is the move back to the cloud on this PC (moving, locked, moved,
   refused, with changes sent of the total), which the staff app shows on every screen (apps/staff/app/shop-pc-move.tsx);
   moved: a tablet that saw the move is asked to log in again, one opened later is told nothing (the PC serves as before).
+  `setupStatus().clockWrong`: this PC's clock is more than 5 minutes off the cloud's (LOCAL CLOCK RULE), which the staff app
+  shows the owner on every screen (apps/staff/app/clock-problem.tsx); a waiter sees nothing, since only the owner sets the PC.
   `unsentChanges()` (list_unsent_changes): on a switched-off PC, what never reached the cloud, a bill's actions on one card
   (the UNSENT CHANGES screen, apps/staff/app/shop-pc-unsent.tsx). Its refusals carry their code like the database's, LOGIN_BLOCKED with its time.
 - On the shop PC's own address, Settings' **This shop PC** card (built 2026-12-01): `pcVersion()` (`GET /setup/v1/updates`,

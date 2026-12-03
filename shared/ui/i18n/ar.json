@@ -263,6 +263,7 @@
   "unsent.opened": "فُتحت {time}",
   "field.source": "المصدر",
   "unsent.start_again": "بدء هذا الحاسوب من جديد",
+  "clock_problem.line": "ساعة حاسوب المحل غير صحيحة، فتأخذ الفواتير تاريخاً خاطئاً. اضبط التاريخ والوقت عليه.",
   "print_problem.line": "مشكلة في الطابعة: لم يُطبع طلب {where}. تحقق من ورق الطابعة وتشغيلها.",
   "print_problem.table": "الطاولة {n}",
   "print_problem.more": "(و{n} غيره)",

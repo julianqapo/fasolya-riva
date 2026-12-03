@@ -65,7 +65,9 @@ WRONG_LOGIN, LOGIN_BLOCKED (with the minutes left), STAFF_INACTIVE, BUSINESS_CLO
 INVALID_VALUE (the PC is already the server); ALREADY_PAIRED; SERVER_REPLACED; LOCAL_NOT_EMPTY (this PC's database holds
 another business, or an older copy: the owner empties it with "Start again on this PC"; a copy cut off halfway is not this
 error, it goes on where it stopped); CLOUD_UNREACHABLE (the page tries again by itself); CLOUD_LOGIN_REFUSED (its login ran
-out; it asks for a new one every minute); OFFLINE (the PC's
+out; it asks for a new one every minute); CLOCK_WRONG (this PC's clock is more than 5 minutes off the cloud's: "Set the date and
+time on it"; shown instead of CLOUD_UNREACHABLE, since a wrong date is what keeps the cloud from answering, and gone once the
+clock is right); OFFLINE (the PC's
 program does not answer) and TIMEOUT with **Try again**.
 Choosing a network: LOGIN_AGAIN (a tablet with no staff login of this PC: "Log in on this PC first", with **Log in to choose**);
 INVALID_VALUE (that card is gone, unplugged meanwhile: the list is read again).

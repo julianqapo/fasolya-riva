@@ -40,6 +40,15 @@ export async function logCertificateNotRenewed(db: Database, idBusiness: number,
     [idBusiness, left, JSON.stringify({ days_left: days, reason: reason.slice(0, 500) }), days === null || days < 7 ? "critical" : "warning"]));
 }
 
+/** LOCAL CLOCK RULE (clock.ts): this PC's clock is more than 5 minutes off the cloud's. */
+export async function logClockDrift(db: Database, idBusiness: number, here: Date, cloud: Date): Promise<void> {
+  const minutes = Math.round((here.getTime() - cloud.getTime()) / 60_000);
+  await db.asLogin("fasolya_local_server", {}, (query) => query(
+    "SELECT public.log_system_error($1, 'sync', 'SYNC_CLOCK_DRIFT', $2, $3::jsonb, 'warning')",
+    [idBusiness, `the shop PC's clock is ${Math.abs(minutes)} minutes ${minutes > 0 ? "ahead of" : "behind"} the cloud's`,
+      JSON.stringify({ here: here.toISOString(), cloud: cloud.toISOString(), minutes })]));
+}
+
 /** Writes the row; a failure to log is reported on the console and never changes the answer the tablet gets. */
 export async function logFailedCall(db: Database, fn: string, inputs: unknown, claims: Claims, err: DbFailure): Promise<void> {
   try {

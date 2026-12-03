@@ -103,6 +103,13 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-02 (staff app, "This shop PC's clock is wrong"): the real PC program with the built app and a test database, signed in
+as the owner, a stand-in cloud 90 minutes ahead. The owner's line on the Dashboard: all 13 sizes of section 3, Arabic and
+English, plus Kurdish and Syriac at 360×600, 820×1180 and 1280×800; the setup page's message: 360×600, 390×844, 820×1180,
+1280×800, 1366×600 in the four languages; dark. `scripts/ui-sweep.js` found nothing but the appearance switch's segments,
+which touch as built. The clock put right: the line left by itself. Not checked: light, the other pages (the same line in
+the shared shell), a real PC with a wrong date.
+
 2026-12-02 (staff app, the shop PC after the move back to the cloud): the PC program with the built app, the cloud and the
 move's answers set for the check. The "Log in again" card: the four languages at 360×600, 820×1180 and 1280×800, dark. The
 setup page with Start again open, in its worst state (old copy refused, two networks): 375×667, 390×844, 820×1180, 1024×768,

@@ -3,7 +3,7 @@ Version: @VERSION@
 Architecture: @ARCH@
 Maintainer: Fasolya <support@fasolya.com>
 Installed-Size: @SIZE@
-Depends: postgresql (>= 15), adduser, util-linux
+Depends: postgresql (>= 15), adduser, util-linux, systemd-timesyncd | time-daemon
 Section: misc
 Priority: optional
 Homepage: https://fasolya.com

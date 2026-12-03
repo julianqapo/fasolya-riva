@@ -236,6 +236,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       if (timer) clearTimeout(timer);
       await tick();
     },
+    /** The PC's clock jumped (clock.ts): its cloud logins' end is looked at again now, not in half an hour. */
+    clockChanged() { if (timer) clearTimeout(timer); void tick(); },
     ready: () => p.stage() === "ready",
     wake: () => { sync?.wake(); printing?.wake(); photoWork?.wake(); },
     /** cloud: the PC passes every request on (proxy.ts); local: it answers from its own database */

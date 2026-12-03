@@ -63,7 +63,7 @@ export function Stage({ t, language, s, touch }: P) {
         : <Lines icon={ServerOff} tone="danger" title={t("closed.title")} lines={[t("closed.line")]} />}
       {/* what went wrong while it works on its own (no internet, a copy that must be tried again) */}
       {/* the open Start again form is the answer to LOCAL_NOT_EMPTY, so that message makes room for it */}
-      <Problem t={t} error={st.problem && st.stage !== "unpaired" && !(s.againOpen && st.problem === "LOCAL_NOT_EMPTY") ? setupErrorKey(st.problem) : null} />
+      <Problem t={t} error={st.problem && (st.stage !== "unpaired" || st.problem === "CLOCK_WRONG") && !(s.againOpen && st.problem === "LOCAL_NOT_EMPTY") ? setupErrorKey(st.problem) : null} />
     </m.div>
   );
 }
