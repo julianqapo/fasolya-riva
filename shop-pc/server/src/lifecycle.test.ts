@@ -1,21 +1,18 @@
 // shop-pc/server/src/lifecycle.test.ts — TRYING HYBRID AGAIN's guard on the PC (lifecycle.ts): only a PC switched off (or
 // whose business moved back to the cloud, or whose copy was refused as LOCAL_NOT_EMPTY) may start again, and changes that never reached the cloud are erased only once
-// the owner confirmed it (UNSENT_CHANGES until then). A pretend pairing and database: nothing is emptied here. Also: a finished copy ends the cloud's switch (hybrid_started) before the PC is ready.
+// the owner confirmed it (UNSENT_CHANGES until then). A pretend pairing and database: nothing is emptied here. Also: a finished copy ends the cloud's switch (hybrid_started) before the PC is ready; a login to the cloud it could not renew is asked for again within a minute.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startLifecycle } from "./lifecycle.ts";
-import { PairingError, type Pairing } from "./pairing.ts";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createPairing, PairingError, type Pairing } from "./pairing.ts";
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
 
-function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }> } = {}) {
-  const calls: string[] = [];
-  const pairing = {
-    stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc" }),
-    identity: () => ({ slug: "riva", type: "restaurant", id_business: 1 }),
-    renew: async () => false, markReady: () => { calls.push("ready"); stage = "ready"; }, markReplaced: () => undefined,
-    startAgain: async (u: string) => { calls.push(u); },
-  } as unknown as Pairing;
+/** A pretend database and cloud: nothing is emptied, printed or sent. */
+function pretend(unsent: number) {
   // one error row of this PC waits to be sent (next_system_errors) until it is marked sent
   let waiting = [{ id: 1, error_code: "CERTIFICATE_NOT_RENEWED" }];
   const db = { asLogin: async (_r: string, _c: object, run: (q: (s: string, p: unknown[]) => Promise<{ rows: object[] }>) => unknown) =>
@@ -27,6 +24,18 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
   const watched: string[] = [], rpcs: string[] = [];
   const cloud = { rpc: async (name: string, body?: { p_step?: string }) => { rpcs.push(body?.p_step ?? name); return name === "list_print_jobs_cloud" ? [] : {}; },
     watch: (table: string) => { watched.push(table); return () => undefined; } } as unknown as Cloud;
+  return { db, cloud, watched, rpcs };
+}
+
+function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }> } = {}) {
+  const calls: string[] = [];
+  const pairing = {
+    stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc" }),
+    identity: () => ({ slug: "riva", type: "restaurant", id_business: 1 }),
+    renew: async () => false, markReady: () => { calls.push("ready"); stage = "ready"; }, markReplaced: () => undefined,
+    startAgain: async (u: string) => { calls.push(u); },
+  } as unknown as Pairing;
+  const { db, cloud, watched, rpcs } = pretend(unsent);
   const life = startLifecycle({ db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
     zone: async () => "Asia/Baghdad",
     download: more.download as never });
@@ -100,4 +109,37 @@ test("the move: a PC holding another business's data may be emptied by the owner
   assert.equal(await code(life.startAgain("owner", "Right#2026", false)), "ok");
   assert.ok(calls.includes("owner"), "emptied with the owner's login");
   await life.stop();
+});
+
+// before, a PC whose login ran out waited 30 minutes after one try that failed (a PC ready before the router after a day
+// off), and app orders reached no tablet until then
+test("the PC's login to the cloud ran out and the internet is down at the start: renewed within a minute of its return", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-life-"));
+  const now = 1_800_000_000;
+  writeFileSync(join(dir, "pairing.json"), JSON.stringify({ id_local_server: "pc", slug: "riva", paired: true, id_business: 1, type: "restaurant",
+    sync_type: "hybrid", local_ready: true, expires_at: now - 3600 }));
+  let online = false, asked = 0;
+  const pairing = createPairing({ dataDir: dir, cloudUrl: "http://cloud.test", cloudKey: "k", now: () => now, fetch: async () => {
+    asked++;
+    if (!online) throw new TypeError("fetch failed");
+    return new Response(JSON.stringify({ server_token: "new.login.1", sync_token: "new.sync.1", expires_at: now + 86400, id_business: 1, type: "restaurant",
+      sync_type: "hybrid", switch_requested_to: null }), { status: 200 });
+  } });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pass = async (ms: number) => { t.mock.timers.tick(ms); await new Promise((r) => setImmediate(() => setImmediate(r))); };
+  const { db, cloud } = pretend(0);
+  const life = startLifecycle({ db, dbUrl: "postgres://nobody@127.0.0.1:1/none", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud,
+    onReady: () => undefined, log: () => undefined, zone: async () => null });
+  await pass(0);
+  assert.equal(asked, 1, "asked at the start, no answer");
+  assert.equal(life.status().problem, "CLOUD_UNREACHABLE");
+  online = true;
+  await pass(60_000);
+  assert.equal(readFileSync(join(dir, "cloud-token"), "utf8"), "new.login.1", "a minute later it has its new login");
+  assert.equal(life.status().problem, null);
+  await pass(60_000);
+  assert.equal(asked, 2, "then it is back to its half hour");
+  t.mock.timers.reset();
+  await life.stop();
+  rmSync(dir, { recursive: true, force: true });
 });

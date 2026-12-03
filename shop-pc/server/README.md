@@ -36,7 +36,10 @@ granted to staff logins.
 2. **A staff member asks** on the setup page. The PC only waits; the business's current PC keeps working (SERVER APPROVAL RULE).
 3. **The owner approves** it from anywhere: Settings → Business → Shop PC. From then on the cloud's signing function gives the
    PC its device token (reads and answers on the cloud) and its sync token (sends its changes), each for 24 hours; the PC
-   asks again when fewer than 12 are left (`pairing.ts`, `check_local_server`). A PC switched off gets nothing more.
+   asks again when fewer than 12 are left (`pairing.ts`, `check_local_server`). A try that fails is made again within a
+   minute (`lifecycle.ts`); until then the cloud answers CLOUD_LOGIN_REFUSED ("reconnecting"). Why: after Monday off, Riva's
+   PC was ready before her router; it waited 30 minutes, and Sara's 11:05 takeaway reached no tablet until 11:30. A PC
+   switched off gets nothing more.
 4. **The owner switches to the shop PC** (Settings → Shop PC), or the business is already hybrid (a replaced PC). The PC
    freezes the cloud, copies the whole business into its database with the triggers off, each page of 1000 rows saved on its
    own, moves every id counter past the copied rows, records itself as the server, tells the cloud, and only then takes logins

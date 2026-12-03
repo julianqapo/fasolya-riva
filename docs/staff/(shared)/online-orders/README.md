@@ -81,8 +81,8 @@ even when the shop is offline; nothing touches money or stock until someone insi
   cancel items (CUSTOMER_CANCELLED_ON_BILL, with the number); the table's bill is already closed (BILL_CLOSED).
   Example: the internet drops as Ali approves Sara's pizza; Huda, still seeing it waiting, taps Reject and reads
   "Already approved: it is on bill #412".
-- The shop PC cannot reach the cloud (CLOUD_UNREACHABLE), is not connected to it yet (CLOUD_NOT_PAIRED), the cloud no
-  longer accepts it (CLOUD_LOGIN_REFUSED) or another computer became the server (SERVER_REPLACED): the shared messages,
+- The shop PC cannot reach the cloud (CLOUD_UNREACHABLE), is not connected to it yet (CLOUD_NOT_PAIRED), its
+  login to the cloud ran out and it is getting a new one, a minute at most (CLOUD_LOGIN_REFUSED), or another computer became the server (SERVER_REPLACED): the shared messages,
   with "Try again" for the list.
 - No permission, account switched off, paid time ended: the shared messages.
 - No answer in 10 seconds (TIMEOUT): the message and the buttons work again; what was typed and unticked stays.

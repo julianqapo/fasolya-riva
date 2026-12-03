@@ -8,7 +8,8 @@
 // A business that works on the cloud (approved, no switch asked): the PC passes every request on to the cloud (proxy.ts),
 // prints from the cloud, and shares one cloud subscription of the bills with every tablet (cloud mode with a shop PC).
 // It asks the cloud every 5 seconds while it waits for the owner, every 15 while approved or preparing, and every
-// 30 minutes once ready (fresh logins each day: pairing.ts). The setup page shows status().
+// 30 minutes once ready (fresh logins each day: pairing.ts); a try that failed is made again within a minute. The setup
+// page shows status().
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
 import { PairingError, type Pairing } from "./pairing.ts";
@@ -169,10 +170,12 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   // each round schedules the next; a round started by ask() makes an older one in flight stop there (one loop only)
   async function tick(mine = ++round) {
     if (stopped) return;
+    let failed = false;
     try {
       await p.renew(p.stage() === "approved" || p.stage() === "preparing");
-      problem = problem === "CLOUD_UNREACHABLE" ? null : problem;
+      problem = problem === "CLOUD_UNREACHABLE" || problem === "LOGIN_UNAVAILABLE" ? null : problem;
     } catch (e) {
+      failed = true;
       problem = e instanceof PairingError ? e.code : "CLOUD_UNREACHABLE";
     }
     const stage = p.stage();
@@ -190,7 +193,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (stage === "replaced" && printing) { await printing.stop(); printing = null; }
     if (stage === "replaced" && photoWork) { await photoWork.stop(); photoWork = null; }
     if (mine !== round || stopped) return;
-    const next = stage === "waiting" ? 5_000 : stage === "approved" || stage === "preparing" ? 15_000 : stage === "ready" ? 30 * 60_000 : 60_000;
+    // a renewal that failed: again in a minute. Why: after a day off the login has run out, and a PC ready before the router
+    // waited the half hour, with app orders reaching no tablet
+    const next = stage === "waiting" ? 5_000 : stage === "approved" || stage === "preparing" ? 15_000 : stage === "ready" && !failed ? 30 * 60_000 : 60_000;
     timer = setTimeout(() => void tick(), next);
   }
   void tick();

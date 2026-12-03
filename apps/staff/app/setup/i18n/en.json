@@ -48,7 +48,7 @@
   "error.SERVER_REPLACED": "This PC was switched off. Reinstall it to use it again.",
   "error.LOCAL_NOT_EMPTY": "This PC holds another business, or an older copy. The owner can empty it: Start again on this PC.",
   "error.CLOUD_UNREACHABLE": "The cloud can't be reached. Check the internet; this page tries again by itself.",
-  "error.CLOUD_LOGIN_REFUSED": "The cloud no longer accepts this PC. The owner approves it again.",
+  "error.CLOUD_LOGIN_REFUSED": "This PC is reconnecting to the cloud. It tries again by itself every minute.",
   "error.FIELDS_REQUIRED": "Fill in the link name, username and password.",
   "error.OFFLINE": "This PC's program does not answer. Check that it is running.",
   "error.TIMEOUT": "No answer in time. Try again.",

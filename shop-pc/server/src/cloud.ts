@@ -9,8 +9,8 @@ import { readFileSync } from "node:fs";
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 
 /** Why a cloud call failed, as a code the staff app has words for (CLEAR ERRORS): the cloud's own code (from its
- *  `details`, ERROR LAYERS RULE), or one of the PC's: CLOUD_NOT_PAIRED (no device token yet), CLOUD_LOGIN_REFUSED (the
- *  cloud no longer accepts it), CLOUD_UNREACHABLE (no answer: the internet is down or too slow). */
+ *  `details`, ERROR LAYERS RULE), or one of the PC's: CLOUD_NOT_PAIRED (no device token yet), CLOUD_LOGIN_REFUSED (it ran
+ *  out; the PC gets a new one within a minute), CLOUD_UNREACHABLE (no answer: the internet is down or too slow). */
 /** Its status is 502 for the PC's own codes (this PC is the tablet's gateway to the cloud), never 503 or 520, which
  *  Supabase's client retries by itself for a minute while the screen waits. */
 export class CloudError extends Error {
@@ -73,7 +73,8 @@ function failure(cloudStatus: number, text: string): CloudError {
       return err;
     }
   } catch { /* a detail that is not ours */ }
-  // the device token expired, was replaced or is not the cloud's: the owner approves this PC again (ONE ACTIVE SERVER RULE)
+  // the device token ran out, e.g. after a day off: lifecycle.ts asks for a new one every minute, nobody approves anything
+  // (a PC that was replaced hears SERVER_REPLACED instead, ONE ACTIVE SERVER RULE)
   if (cloudStatus === 401 || body.code === "PGRST301" || body.code === "PGRST303") return new CloudError("CLOUD_LOGIN_REFUSED", 502, body.message);
   if (cloudStatus >= 500) return new CloudError("CLOUD_UNREACHABLE", 502, body.message);
   return new CloudError("UNKNOWN", status, body.message ?? text.slice(0, 200));
