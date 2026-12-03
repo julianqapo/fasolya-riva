@@ -9,11 +9,12 @@
 //     the PC now passes everything on to the cloud and prints from it (shop-pc/server/src/lifecycle.ts: cloud mode);
 //   - refused (the copies differ): nothing here; the business keeps working on the PC, the owner's card says it.
 // It asks the PC itself (/setup/v1/status: shop-pc/server/src/lifecycle.ts) every 3 seconds during a move, every 15
-// otherwise, and only on a shop PC's address (local-address.ts). One question for both parts (one shared poll).
+// otherwise, and only on a shop PC's address (local-address.ts), with the staff login when there is one. One question for both parts (one shared poll).
 import { useEffect, useState } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { CircleCheck, CloudUpload, Lock, LogIn, Power } from "lucide-react";
 import { useServices } from "@fasolya/services/services";
+import { errorCode } from "@fasolya/services/errors";
 import type { SetupStatus } from "@fasolya/services/shop-pc";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -50,7 +51,10 @@ export function useShopPcStatus(): SetupStatus | null {
         shared = await shopPc.setupStatus(); if (underWay(shared)) sawMove = true; listeners.forEach((l) => l(shared));
         fails = 0;
         if (shared.emergency && window.location.protocol === "https:") localStorage.setItem(EMERGENCY_LINK, JSON.stringify({ name: shared.emergency.name, address: shared.emergency.address }));
-      } catch { fails++; }   // the PC cannot be reached: shop-pc-emergency.tsx says so
+      } catch (e) {
+        // not logged in yet: the PC answered, so this is not "server offline". A real miss (no answer) counts.
+        if (errorCode(e) === "LOGIN_AGAIN") fails = 0; else fails++;
+      }
       failListeners.forEach((l) => l(fails));
       if (listeners.size) timer = setTimeout(ask, underWay(shared) ? 3_000 : 15_000);
     };

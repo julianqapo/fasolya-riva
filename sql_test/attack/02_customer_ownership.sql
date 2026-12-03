@@ -75,6 +75,14 @@ SELECT atk.allowed(atk.cust(atk.c(5)), $$SELECT public.checkout_order(gen_random
 SELECT (SELECT order_group FROM public.reservation_order_pending WHERE id_customer = atk.c(5) ORDER BY id DESC LIMIT 1) AS grp \gset
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.cancel_pending_order(901, %L)', :'grp'), 'ORDER_NOT_PENDING',
   'B02 c1 cancels c5''s order (same answer as "no such order": nothing leaks)');
+SELECT atk.allowed(atk.cust(atk.c(5)), format('SELECT public.cancel_pending_order(901, %L)', :'grp'), 'B02 allowed: c5 cancels their own order');
+SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.restore_cancelled_order(901, %L)', :'grp'), 'NO_PERMISSION',
+  'B02 staff cannot send a cancelled order again');
+SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.restore_cancelled_order(901, %L)', :'grp'), 'ORDER_NOT_PENDING',
+  'B02 c1 cannot send c5''s cancelled order again');
+SELECT atk.allowed(atk.cust(atk.c(5)), format('SELECT public.restore_cancelled_order(901, %L)', :'grp'), 'B02 allowed: c5 sends their cancelled order again');
+SELECT is(atk.q(atk.cust(atk.c(5)), format('SELECT status FROM public.reservation_order_pending WHERE order_group = %L LIMIT 1', :'grp')), 'pending',
+  'B02 it waits again');
 
 -- B06 (JOIN CODE RULE, a feature): a shared code works for anyone while the bill is open, the same code all along,
 -- and never after the bill closes

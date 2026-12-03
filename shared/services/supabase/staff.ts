@@ -4,17 +4,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StaffDb } from "../staff.ts";
 import type { LocalText } from "../text.ts";
 import { caller } from "./rpc.ts";
+import { allPages, PAGE } from "./pages.ts";
 
 export function supabaseStaff(client: SupabaseClient, onLoginGone: (code: string) => void): StaffDb {
   const { call, rows } = caller(client, onLoginGone);
   return {
     async load() {
       const [staff, list, held] = await Promise.all([
-        rows<{ id: number; username: string; is_admin: boolean; is_active: boolean }[]>(client.from("staff")
-          .select("id, username, is_admin, is_active").eq("is_deleted", false).order("id")),
-        rows<{ id: number; code: string; name: LocalText }[]>(client.from("access_list").select("id, code, name").order("id")),
-        rows<{ id_staff: number; id_access_list: number; is_active: boolean }[]>(client.from("access_permission")
-          .select("id_staff, id_access_list, is_active").eq("is_active", true)),
+        allPages((from) => rows<{ id: number; username: string; is_admin: boolean; is_active: boolean }[]>(client.from("staff")
+          .select("id, username, is_admin, is_active").eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<{ id: number; code: string; name: LocalText }[]>(client.from("access_list").select("id, code, name").order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<{ id_staff: number; id_access_list: number; is_active: boolean }[]>(client.from("access_permission")
+          .select("id_staff, id_access_list, is_active").eq("is_active", true).order("id").range(from, from + PAGE - 1))),
       ]);
       return {
         permissions: list,

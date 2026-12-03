@@ -48,9 +48,10 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   the router marked "recommended", used until someone chooses). Chosen: one line, "Tablets reach this PC on Wi-Fi ·
   192.168.1.20", with **Change**. While the cards are open the emergency address steps aside, and on Approved its last two
   lines slide away, so the card fits; on screens up to 800px tall the Ready (Approved) lines step aside for it too. Who may
-  choose: anyone at the PC itself (the installer opens this page on localhost, where there is no PC login), or anyone
-  signed in with a staff login of this PC from a tablet; a tablet without one sees **Log in to choose** in the cards' place. Why: a
-  stranger on the Wi-Fi must not point the tablets elsewhere. Why the card and not its address: the router may give the PC
+  choose: anyone at the PC itself (the installer opens this page on localhost, where there is no PC login), or the owner
+  signed in on a tablet; a waiter gets "only the owner" and nothing changes; a tablet without a login sees **Log in to choose**
+  in the cards' place. Why not a waiter: one tap on the laptop's virtual card points the shop's name at an address no
+  tablet can reach, and the kitchen tickets stop. Why the card and not its address: the router may give the PC
   a new address any day, and the PC follows its card. Example: Riva's laptop listed its Linux tools' 172.20.48.1 first, and
   every tablet showed "server offline"; now the page asks, recommending Wi-Fi.
 - **Switched off** (a newer PC was approved, or the owner went back to the cloud before the switch was done): the PC takes no more orders, and
@@ -73,10 +74,14 @@ another business, or an older copy: the owner empties it with "Start again on th
 error, it goes on where it stopped); CLOUD_UNREACHABLE (the page tries again by itself); CLOUD_LOGIN_REFUSED (its login ran
 out; it asks for a new one every minute); CLOCK_WRONG (this PC's clock is more than 5 minutes off the cloud's: "Set the date and
 time on it"; shown instead of CLOUD_UNREACHABLE, since a wrong date is what keeps the cloud from answering, and gone once the
-clock is right); OFFLINE (the PC's
+clock is right); PC_OLDER (the cloud has a field this PC's program does not: update this PC, then switch again; the copy
+saves nothing of that page); OFFLINE (the PC's
 program does not answer) and TIMEOUT with **Try again**.
+The status from another device needs a staff login of this PC (LOGIN_AGAIN); on this computer it stays open, so the
+installer page works before anyone has logged in. The staff screens send that login with the poll. The plain emergency
+door, while it is open, still answers with no login: staff see whose PC it is before they log in again.
 Choosing a network: LOGIN_AGAIN (a tablet with no staff login of this PC: "Log in on this PC first", with **Log in to choose**);
-INVALID_VALUE (that card is gone, unplugged meanwhile: the list is read again).
+OWNER_ONLY (a waiter: "Only the owner can choose the network"); INVALID_VALUE (that card is gone, unplugged meanwhile: the list is read again).
 
 ## Layouts
 As the login: one centred column, Fasolya's mark above the card and the appearance bar under it: 400px on a large screen,

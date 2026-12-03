@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BookingsDb, BookingStatus } from "../bookings.ts";
 import { caller } from "./rpc.ts";
+import { allPages, PAGE } from "./pages.ts";
 
 const args = (b: { idPlace: number | null; at: Date; people: number; name: string; phone: string; note: string }) => ({
   p_id_place: b.idPlace, p_booked_for: b.at.toISOString(), p_people_count: b.people, p_booker_name: b.name.trim() || null,
@@ -23,8 +24,8 @@ export function supabaseBookings(client: SupabaseClient, onLoginGone: (code: str
     },
     async setup() {
       const [places, cur] = await Promise.all([
-        rows<{ id: number; number: number; characters: string | null; status: string }[]>(client.from("place").select("id, number, characters, status")
-          .eq("is_deleted", false).order("number")),
+        allPages((from) => rows<{ id: number; number: number; characters: string | null; status: string }[]>(client.from("place").select("id, number, characters, status")
+          .eq("is_deleted", false).order("number").order("id").range(from, from + PAGE - 1))),
         rows<{ id: number; code: string; symbol: string; decimal_places: number }[]>(client.from("currency").select("id, code, symbol, decimal_places")
           .eq("is_base", true).limit(1)),
       ]);

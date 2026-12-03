@@ -37,6 +37,7 @@
 --   trg_order_status_push                 AFTER INSERT ('done' or 'cancelled'), cloud only, sync pushes included →
 --                                         triggers/fn_order_status_push.sql: queues its notifications (PUSH RULE, 0150)
 -- FUNCTIONS:     rpc/set_order_status.sql, rpc/cancel_online_order.sql, rpc/approve_online_order.sql,
+--                rpc/remove_app_line_after_cancel.sql,
 --                rpc/close_bill.sql, rpc/push_batch.sql (reads the step for the notification)
 -- RULES:
 --   RLS: the customer reads the steps of their own deliveries opened since their account started (ONE LOGIN TWO APPS RULE

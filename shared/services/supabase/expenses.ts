@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Currency, PaymentMethod } from "../bills.ts";
 import type { ExpensesDb } from "../expenses.ts";
+import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
 
 type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
@@ -14,12 +15,12 @@ export function supabaseExpenses(client: SupabaseClient, onLoginGone: (code: str
   return {
     async load() {
       const [cur, types, summary, moves] = await Promise.all([
-        rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id")),
-        rows<{ id: number; name: string }[]>(client.from("expenditure_type").select("id, name").eq("is_deleted", false).order("name")),
-        rows<{ id_currency: number; balance: number | string; tips: number | string }[]>(client.from("business_summary").select("id_currency, balance, tips")),
-        rows<{ id: number; id_currency: number; amount: number | string; is_tip_payout: boolean; note: string | null; id_reversed_transaction: number | null;
+        allPages((from) => rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<{ id: number; name: string }[]>(client.from("expenditure_type").select("id, name").eq("is_deleted", false).order("name").order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<{ id_currency: number; balance: number | string; tips: number | string }[]>(client.from("business_summary").select("id_currency, balance, tips").order("id_currency").range(from, from + PAGE - 1))),
+        allPages((from) => rows<{ id: number; id_currency: number; amount: number | string; is_tip_payout: boolean; note: string | null; id_reversed_transaction: number | null;
           created_at: string }[]>(client.from("add_take_money").select("id, id_currency, amount, is_tip_payout, note, id_reversed_transaction, created_at")
-          .order("created_at", { ascending: false }).limit(400)),
+          .order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + PAGE - 1)), 400),
       ]);
       const currencies = cur.map(currency);
       const base = currencies.find((c) => c.isBase) ?? currencies[0];
@@ -37,7 +38,7 @@ export function supabaseExpenses(client: SupabaseClient, onLoginGone: (code: str
     },
     async page(q) {
       const [cur, r] = await Promise.all([
-        rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").order("id")),
+        allPages((from) => rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").order("id").range(from, from + PAGE - 1))),
         call<{ rows: { id: number; id_type: number; kind: string; amount: number | string; id_currency: number; method: PaymentMethod; recipient: string | null;
           note: string | null; cancelled: boolean; created_at: string }[]; total: number; month: number | string }>("list_expenses",
           { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset }),

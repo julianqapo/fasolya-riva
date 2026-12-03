@@ -20,6 +20,7 @@ she could not tell whether the note was lost. The same dish with and without a n
 |---|---|
 | An order | Shows its steps and dishes. |
 | Cancel order | Only while it waits (`cancel_pending_order`). |
+| I still want it | Sends an order the customer cancelled back to waiting (`restore_cancelled_order`). The place has to accept it again. |
 | Order again | Opens that place's menu. |
 | History | Opens History. |
 

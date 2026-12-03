@@ -9,7 +9,7 @@
 //                                    the developer's error log afterwards (errorlog.ts); approving an app order is done by
 //                                    this PC itself, step by step (orders.ts)
 //   GET/POST /setup/v1/…             pairing: the setup page's status, a staff member asking, asking again (lifecycle.ts);
-//                                    the network card tablets reach the PC on, chosen by a staff login (network.ts)
+//                                    the network card tablets reach the PC on, chosen by the owner (network.ts)
 //   everything else                  the staff app's files (static.ts); a page before the PC is ready → the setup page
 // Every answer that is not a file is JSON shaped like Supabase's, so the app's error codes stay the same (ERROR LAYERS
 // RULE: a database error's detail carries {"code": …}).
@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import type { Database } from "./db.ts";
 import type { Catalog } from "./schema.ts";
 import { fitsDoor, signJwt, verifyJwt, type Claims, type Door } from "./jwt.ts";
-import { buildRead, RequestError } from "./rest.ts";
+import { buildRead, overCap, READ_CAP, RequestError } from "./rest.ts";
 import { buildCall, pickFunction } from "./rpc.ts";
 import { CLOUD_ONLY_FUNCTIONS } from "./cloud-calls.ts";
 import { CLOUD_TABLES, OrderError, type Orders } from "./orders.ts";
@@ -180,6 +180,9 @@ export function createHandler(deps: Deps) {
       total: r.countSql ? Number((await query(r.countSql, r.params)).rows[0].n) : null,
     }));
     const rows = JSON.parse(body) as unknown[];
+    if (overCap(r.open, req.method ?? "GET", rows.length)) {
+      throw new RequestError(400, "PGRST100", `ask for at most ${READ_CAP} rows`);
+    }
     const range = rows.length ? `${r.offset}-${r.offset + rows.length - 1}` : "*";
     const headers = { "Content-Range": `${range}/${total ?? "*"}` };
     // .single(): exactly one row, as one object (PGRST116 otherwise, like Supabase)
@@ -329,8 +332,17 @@ export function createHandler(deps: Deps) {
       emergency: deps.emergency?.() ?? null, network: deps.network?.status() ?? null, clock_wrong: clockWrong };
   }
 
-  /** The setup page's three calls (pairing): what stage the PC is in, a staff member asking for it, and asking again after
-   *  the owner said no. No login: asking carries the person's own username and password, which the cloud checks. */
+  /** The setup page's calls (pairing): what stage the PC is in, a staff member asking for it, and asking again after the
+   *  owner said no. Asking carries the person's own username and password, which the cloud checks. The status, from another
+   *  device, needs a staff login this PC signed: it names who asked, the network cards and how many changes never reached
+   *  the cloud. On this computer (the installer page at localhost) it stays open, since nobody has a login yet. On the plain
+   *  emergency door, while that door is open, it stays open too: staff see whose PC it is before they log in again. */
+  async function ownerLogin(claims: Claims): Promise<boolean> {
+    return deps.db.asLogin("authenticated", claims, async (q) => (await q(
+      "SELECT s.is_admin AND public.fn_rls_staff_business() = s.id_business AS r FROM public.staff s WHERE s.id_business = $1 AND s.id = $2",
+      [claims.id_business, claims.id_staff])).rows[0]?.r === true);
+  }
+
   async function setupCall(req: IncomingMessage, res: ServerResponse, path: string) {
     // this PC's version: any staff login reads it (Settings shows it); Update now is the owner's (CLAUDE.md section 2)
     if (path === "/setup/v1/updates" || path === "/setup/v1/update-now") {
@@ -339,27 +351,32 @@ export function createHandler(deps: Deps) {
       if (!deps.updates) { json(res, 200, null); return; }
       if (path === "/setup/v1/updates" && req.method === "GET") { json(res, 200, deps.updates.status()); return; }
       if (path === "/setup/v1/update-now" && req.method === "POST") {
-        const owner = await deps.db.asLogin("authenticated", claims, async (q) => (await q(
-          "SELECT s.is_admin AND public.fn_rls_staff_business() = s.id_business AS r FROM public.staff s WHERE s.id_business = $1 AND s.id = $2",
-          [claims.id_business, claims.id_staff])).rows[0]?.r === true);
-        if (!owner) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
+        if (!(await ownerLogin(claims))) { json(res, 403, appError("OWNER_ONLY", "only the owner updates the shop PC")); return; }
         const started = await deps.updates.updateNow();
         if (!started) { json(res, 409, appError("NO_UPDATE", "no new version is ready")); return; }
         json(res, 200, { updating: true });
         return;
       }
     }
-    if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
     if (path === "/setup/v1/status" && req.method === "GET") {
+      const here = ["127.0.0.1", "::1"].includes(tabletAddress(req));
+      if (!here && !deps.door && !login(req)) { json(res, 401, appError("LOGIN_AGAIN", "log in to see this PC")); return; }
+      if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
       json(res, 200, setupStatus()); return;
     }
+    if (!deps.setup) { json(res, 200, { stage: deps.identity().ready ? "ready" : "unpaired", slug: deps.identity().slug }); return; }
     // the network card tablets reach this PC on: whoever sits at this PC (the installer opens the page at localhost, where
-    // the app holds no login of this PC), or any staff login of this PC's business from another device. Why not anyone: a
-    // stranger on the Wi-Fi could point the tablets away from the PC. Only a card the PC has now.
+    // the app holds no login of this PC), or the owner from another device. Why not a waiter: Sara picks the laptop's
+    // virtual card, the shop's name points at an address no tablet can reach, and the kitchen tickets stop. Only a card
+    // the PC has now.
     if (path === "/setup/v1/network" && req.method === "POST") {
       if (!deps.network) { json(res, 404, appError("NOT_FOUND", "no such setup call")); return; }
       const here = ["127.0.0.1", "::1"].includes(tabletAddress(req));
-      if (!here && !login(req)) { json(res, 401, appError("LOGIN_AGAIN", "log in to choose the network")); return; }
+      const claims = login(req);
+      if (!here) {
+        if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in to choose the network")); return; }
+        if (!(await ownerLogin(claims))) { json(res, 403, appError("OWNER_ONLY", "only the owner chooses the network")); return; }
+      }
       const raw = await readBody(req);
       const card = raw && typeof raw === "object" ? (raw as Record<string, unknown>).card : undefined;
       if (typeof card !== "string" || !card || card.length > 200 || !deps.network.choose(card)) {
@@ -428,18 +445,13 @@ export function createHandler(deps: Deps) {
         json(res, 200, deps.printers ? await deps.printers.found() : []);
         return;
       }
-      // the Online orders page's cards: app orders the customer cancelled after this PC put them on a bill (APPROVAL CHECK),
-      // and Keep on bill (orders.ts); a staff login only
-      if (path === "/orders/v1/conflicts" || path === "/orders/v1/conflicts/keep") {
+      // the Online orders page's messages: app orders the customer cancelled after this PC put them on a bill, now taken
+      // off (APPROVAL CHECK, orders.ts); a staff login only
+      if (path === "/orders/v1/conflicts") {
         const claims = login(req);
         if (!claims) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
         if (!deps.orders) { json(res, 200, []); return; }
-        if (path === "/orders/v1/conflicts" && req.method === "GET") { json(res, 200, await deps.orders.conflicts(claims)); return; }
-        if (path === "/orders/v1/conflicts/keep" && req.method === "POST") {
-          const b = await readBody(req) as { id_pending?: unknown };
-          json(res, 200, await deps.orders.keep(claims, b?.id_pending));
-          return;
-        }
+        if (req.method === "GET") { json(res, 200, await deps.orders.conflicts(claims)); return; }
         json(res, 405, appError("INVALID_VALUE", "not this way"));
         return;
       }

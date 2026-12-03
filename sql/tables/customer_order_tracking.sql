@@ -52,6 +52,7 @@
 --                               copy of a hybrid business is read-only, SYNC LOCK GUARD)
 --   trg_customer_order_tracking_block_on_lockdown  BEFORE INSERT/UPDATE/DELETE → triggers/fn_block_on_lockdown.sql
 -- FUNCTIONS:     rpc/approve_online_order.sql (creates it), rpc/set_order_status.sql,
+--                rpc/remove_app_line_after_cancel.sql,
 --                rpc/cancel_online_order.sql, rpc/close_bill.sql, rpc/erase_customer_delivery_data.sql,
 --                rpc/list_my_orders.sql, rpc/list_app_orders.sql (reads)
 -- RULES:

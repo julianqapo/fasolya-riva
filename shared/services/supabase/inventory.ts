@@ -7,6 +7,7 @@ import type { Unit } from "../menu.ts";
 import { summary, type InventoryDb, type LossKind, type Movement, type StockItem } from "../inventory.ts";
 import type { LocalText } from "../text.ts";
 import { errorCode } from "../errors.ts";
+import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
 
 type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
@@ -21,17 +22,17 @@ const FN: Record<LossKind, string> = { damaged: "record_damage", write_off: "rec
 
 export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: string) => void): InventoryDb {
   const { call, rows } = caller(client, onLoginGone);
-  const currencies = async () => (await rows<CurrencyRow[]>(client.from("currency")
-    .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id"))).map(currency);
+  const currencies = async () => (await allPages((from) => rows<CurrencyRow[]>(client.from("currency")
+    .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
   return {
     async load() {
       const [items, live, cur] = await Promise.all([
-        rows<{ id: number; name: LocalText; unit: Unit; is_active: boolean; item_left: number | string; menu: { name: LocalText } | { name: LocalText }[] | null }[]>(
+        allPages((from) => rows<{ id: number; name: LocalText; unit: Unit; is_active: boolean; item_left: number | string; menu: { name: LocalText } | { name: LocalText }[] | null }[]>(
           client.from("product").select("id, name, unit, is_active, item_left, menu:menu!product_menu_fkey(name)")
-            .eq("is_prepared", false).eq("is_deleted", false).order("id")),
+            .eq("is_prepared", false).eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
         // the batches that still hold some: the bar, the soonest expiry, the value
-        rows<{ id: number; id_product: number; quantity: number | string; item_left: number | string; expiry_date: string | null }[]>(
-          client.from("product_finish").select("id, id_product, quantity, item_left, expiry_date").gt("item_left", 0)),
+        allPages((from) => rows<{ id: number; id_product: number; quantity: number | string; item_left: number | string; expiry_date: string | null }[]>(
+          client.from("product_finish").select("id, id_product, quantity, item_left, expiry_date").gt("item_left", 0).order("id").range(from, from + PAGE - 1))),
         currencies(),
       ]);
       const ids = live.map((b) => b.id);
@@ -58,18 +59,18 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
     },
     async product(idProduct) {
       const [batches, cur] = await Promise.all([
-        rows<{ id: number; source: "purchase" | "production"; id_invoice: number | null; quantity: number | string; item_left: number | string;
+        allPages((from) => rows<{ id: number; source: "purchase" | "production"; id_invoice: number | null; quantity: number | string; item_left: number | string;
           expiry_date: string | null; created_at: string; invoice: Inv | Inv[] | null }[]>(
           client.from("product_finish").select("id, source, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency, inv_num, supplier:supplier!invoice_supplier_fkey(name))")
-            .eq("id_product", idProduct).order("created_at", { ascending: false }).limit(200)),
+            .eq("id_product", idProduct).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + PAGE - 1)), 200),
         currencies(),
       ]);
       const ids = batches.map((b) => b.id);
       const [moves, costs] = await Promise.all([
-        ids.length ? rows<{ id: number; id_product_finish: number; type: Movement["type"]; quantity: number | string; note: string | null;
+        ids.length ? allPages((from) => rows<{ id: number; id_product_finish: number; type: Movement["type"]; quantity: number | string; note: string | null;
           id_reversed_movement: number | null; created_at: string }[]>(client.from("product_finish_movement")
           .select("id, id_product_finish, type, quantity, note, id_reversed_movement, created_at").in("id_product_finish", ids)
-          .neq("type", "sold").order("created_at", { ascending: false })) : Promise.resolve([]),
+          .neq("type", "sold").order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + PAGE - 1))) : Promise.resolve([]),
         // costs only through read_costs; a login without the right sees none (the stock still shows)
         ids.length ? call<{ id: number; cost: number | string; cost_base: number | string; total_cost: number | string | null }[]>(
           "read_costs", { p_kind: "batch", p_ids: ids }).catch((e) => { if (errorCode(e) === "NO_PERMISSION") return []; throw e; })

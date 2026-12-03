@@ -31,8 +31,6 @@ export const onlineOrdersHelp: PageHelp = {
     { id: "call", title: "help.call.title", summary: "help.call.summary", steps: ["help.call.step.1"] },
     { id: "retry", title: "try_again", summary: "help.retry.summary", steps: ["help.retry.step.1"] },
     { id: "conflict-open", title: "conflict.open", summary: "help.conflict_open.summary", steps: ["help.conflict_open.step.1"] },
-    { id: "conflict-keep", title: "conflict.keep", summary: "help.conflict_keep.summary", steps: ["help.conflict_keep.step.1"],
-      warnings: ["help.conflict_keep.warning"] },
     tableHelp,
     installHelp,
     sidebarHelp,

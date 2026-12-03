@@ -355,6 +355,19 @@ SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.list_closed_bills('today'
 SELECT atk.refused(atk.owner(901), format('SELECT public.list_closed_bills(%s)', a), 'INVALID_VALUE', 'N25 list_closed_bills(' || a || ')')
   FROM unnest(ARRAY[$$'year', NULL, 'closed', true, 0$$, $$NULL, NULL, 'closed', true, 0$$, $$'today', NULL, 'colour', true, 0$$, $$'today', NULL, NULL, true, 0$$,
     $$'today', NULL, 'closed', NULL, 0$$, $$'today', NULL, 'closed', true, -1$$, $$'today', NULL, 'closed', true, 100001$$]) a;
+-- N26 report_period_sales (0205): the evening report's three numbers, counted here. Only view_reports. An empty bill is not a sale.
+SELECT atk.refused(atk.staff(901, 5001), $$SELECT public.report_period_sales('-infinity')$$, 'NO_PERMISSION', 'N26 the waiter reads the sales');
+SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.report_period_sales('-infinity')$$) ->> 'bills')::bigint,
+  (SELECT count(*) FROM public.reservation WHERE id_business = 901 AND is_discharged AND total > 0),
+  'N26 allowed: view_reports reads 901''s sales, and only 901''s');
+SELECT is((atk.val(atk.staff(901, 5003), $$SELECT public.report_period_sales('-infinity')$$) ->> 'total')::numeric,
+  (SELECT COALESCE(sum(final_total), 0) FROM public.reservation WHERE id_business = 901 AND is_discharged AND total > 0),
+  'N26 ... the total is the sum of those bills');
+SELECT is((atk.val(atk.owner(901), $$SELECT public.report_period_sales('infinity')$$) ->> 'bills')::bigint, 0::bigint,
+  'N26 a period that has not started counts nothing');
+SELECT atk.refused(atk.staff(901, 5004), $$SELECT public.report_period_sales(now())$$, 'STAFF_INACTIVE', 'N26 a suspended login reads the sales');
+SELECT atk.refused(atk.cust(atk.c(1)), $$SELECT public.report_period_sales(now())$$, 'NO_PERMISSION', 'N26 a customer reads the sales');
+SELECT atk.refused(atk.owner(901), $$SELECT public.report_period_sales(NULL)$$, 'INVALID_VALUE', 'N26 report_period_sales(NULL)');
 -- GUARD: a column named like a cost or a profit that a login can read sits only on a table whose read policies all need
 -- a money permission, so a new cost column cannot be left open to every staff member
 SELECT is((SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) FROM information_schema.columns c

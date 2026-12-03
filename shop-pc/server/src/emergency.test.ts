@@ -25,6 +25,21 @@ test("the name works only when the router answers this PC's own address", async 
   assert.equal(await nameWorks("riva.local.fasolya.com", null, async () => ["192.168.1.20"]), false);
 });
 
+test("no address yet: the door stays shut, and opens once the card is known and the name fails", async () => {
+  let ip: string | null = null;
+  let looked = 0;
+  const e = startEmergency({ slug: "riva", port: 0, mdns: false, address: () => ip, log: () => undefined, everyMs: 60_000,
+    works: async () => { looked++; return false; }, handler: (_req, res) => res.end("app"), upgrade: () => undefined });
+  await e.look();
+  assert.equal(looked, 0, "the route is not known yet: not an outage");
+  assert.equal(e.open(), false);
+  ip = "192.168.1.20";
+  await e.look();
+  assert.equal(looked, 1);
+  assert.equal(e.open(), true);
+  await e.stop();
+});
+
 test("shut, the door sends pages to the normal address and refuses calls; open, it is the staff app", async () => {
   let works = true;
   const port = 20080 + Math.floor(Math.random() * 1000);

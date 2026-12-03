@@ -51,6 +51,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('cancel_online_order', 'p_id_customer_order_tracking:row p_reason:text p_is_wasted:choice', NULL),
   ('cancel_order_line', 'p_id_reservation_order:row p_is_wasted:choice', NULL),
   ('cancel_pending_order', 'p_id_business:row p_order_group:row', NULL),
+  ('restore_cancelled_order', 'p_id_business:row p_order_group:row', NULL),
   ('cancel_transaction', 'p_id_transaction:row p_note:text', NULL),
   ('checkout_order', 'p_request_key:key p_id_business:row p_lines:json p_order_type:choice p_id_contact:row p_id_customer_location:row', '{id_product,quantity,note}'),
   ('close_bill', 'p_request_key:key p_id_reservation:row p_settle_way:choice p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_id_business_customer:row p_refund_method:method p_note:text', NULL),
@@ -172,6 +173,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('switch_step', 'p_step:server', NULL),
   ('download_rows', 'p_table:server p_offset:server', NULL),   -- the shop PC copies its business, table by table (0160)
   ('report_local_server', 'p_copied:server p_to_copy:server p_unsent:server p_photos_fetched:server p_photos_to_fetch:server p_photos_sent:server p_photos_to_send:server', NULL),   -- the shop PC's progress and queue (0164), its photos (0183)
+  ('report_period_sales', 'p_from:choice', NULL),   -- the period the person picked (0205)
   ('get_sync_checksum', 'p_table:server p_columns:server', NULL),
   ('request_owner_pos_password', 'p_password:text', NULL),   -- the owner's new shop PC password, from the cloud (0174)
   ('confirm_owner_pos_password', 'p_requested_at:server', NULL),   -- the shop PC took it (0174)   -- the daily comparison, one synced table (0168)

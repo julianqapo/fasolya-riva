@@ -3,6 +3,10 @@
 // address changes). It understands exactly what the staff app sends: columns and aliases, joined tables by their foreign
 // key (`place:place!reservation_place_fkey(id, number)`), the filters eq, neq, gt, gte, lt, lte, like, ilike, is, in,
 // not and or, order, limit, offset, a count and a single row. Anything else is refused with PGRST100, never guessed.
+// One answer holds at most READ_CAP rows. A limit above that is refused before any SQL. A read with no limit is asked
+// for one past the cap: if that many exist, the caller refuses and sends nothing, so a dish list is never shortened in
+// silence. Why: a staff login can ask for a whole table. Example: a year of the Log, with no limit, fills a 4 GB PC
+// until the tablets show "server offline" and the kitchen tickets stop.
 // Safety: every table and column name is checked against the catalog (schema.ts) before it is written into SQL, and every
 // value is a query parameter. The query runs as the staff member's login role (db.ts), so RLS limits it to their business
 // exactly as on the cloud, and a table they may not read is refused by the database itself.
@@ -15,6 +19,12 @@ export class RequestError extends Error {
   constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code; }
 }
 const bad = (message: string) => new RequestError(400, "PGRST100", message);
+
+/** The most rows one table answer may hold. shared/services/supabase/pages.ts PAGE is the same number. */
+export const READ_CAP = 100;
+
+/** A read that asked for no limit and would have returned more than the cap. A HEAD count is not one: it sends no rows. */
+export const overCap = (open: boolean, method: string, count: number) => open && method !== "HEAD" && count > READ_CAP;
 
 const NAME = /^[a-z_][a-z0-9_]*$/;
 const q = (name: string) => `"${name}"`;   // only ever called on a name that passed NAME and the catalog
@@ -134,7 +144,7 @@ class Builder {
   }
 }
 
-export type Read = { sql: string; countSql: string | null; params: unknown[]; offset: number };
+export type Read = { sql: string; countSql: string | null; params: unknown[]; offset: number; open: boolean };
 
 const RESERVED = new Set(["select", "order", "limit", "offset", "or"]);
 
@@ -172,13 +182,16 @@ export function buildRead(catalog: Catalog, table: string, search: URLSearchPara
     return Number(v);
   };
   const limit = whole("limit"), offset = whole("offset") ?? 0;
+  if (limit !== null && limit > READ_CAP) throw bad(`limit is at most ${READ_CAP}`);
+  const take = limit ?? READ_CAP + 1;   // no limit: one past the cap, so the caller can refuse instead of shortening
   const from = `FROM public.${q(table)} ${alias}${where.length ? ` WHERE ${where.join(" AND ")}` : ""}`;
   const rows = `SELECT ${list} ${from}${order.length ? ` ORDER BY ${order.join(", ")}` : ""}` +
-    `${limit !== null ? ` LIMIT ${limit}` : ""}${offset ? ` OFFSET ${offset}` : ""}`;
+    ` LIMIT ${take}${offset ? ` OFFSET ${offset}` : ""}`;
   return {
     sql: `SELECT COALESCE(pg_catalog.json_agg(r), '[]'::json)::text AS body FROM (${rows}) r`,
     countSql: withCount ? `SELECT pg_catalog.count(*) AS n ${from}` : null,
     params: b.params,
     offset,
+    open: limit === null,
   };
 }

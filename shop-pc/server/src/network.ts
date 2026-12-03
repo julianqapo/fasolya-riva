@@ -3,8 +3,11 @@
 // opens (emergency.ts).
 //   - One card with a shop-network address: that one, nothing asked.
 //   - More than one (Windows' Linux tools, VirtualBox, Docker and some VPNs add hidden cards with addresses of their own,
-//     which lead only inside the PC): the setup page lists them and a staff member chooses. The card that leads to the
-//     router is shown as recommended, and is used until someone chooses, so tablets work meanwhile.
+//     which lead only inside the PC): the setup page lists them and the owner chooses. The card that leads to the
+//     router is shown as recommended, and is used until someone chooses, so tablets work meanwhile. Until that route is
+//     known (a restart, before the first look finishes), no card is used: the first card in the list is often a hidden
+//     one, and the name would point there until the next look. Once the route is known the name is pointed at once
+//     (main.ts), not at the next 5 minutes.
 //   - The CARD is remembered, never its address: the router (DHCP) may give the PC a new address any day, and the PC
 //     follows its card to it.
 //   - The chosen card gone (cable out, card swapped): one card left is used; several, and the question comes back.
@@ -56,10 +59,11 @@ export function createNetwork(opts: { file: string; list?: () => Card[]; route?:
 
   function status(): NetworkStatus {
     const list = cards();
-    const recommended = list.find((c) => c.address === routeIp)?.name ?? list[0]?.name ?? null;
+    // several cards and the route not known yet: recommend nothing. The first card is often a hidden one (172.20.48.1).
+    const recommended = routeIp ? list.find((c) => c.address === routeIp)?.name ?? null : (list.length === 1 ? list[0]?.name ?? null : null);
     const mine = list.find((c) => c.name === chosen);
     // one card: that one; the chosen card while it is there; else the recommended one, asked about when there are several
-    const use = list.length === 1 ? list[0] : mine ?? list.find((c) => c.name === recommended) ?? null;
+    const use = list.length === 1 ? list[0] : mine ?? (recommended ? list.find((c) => c.name === recommended) ?? null : null);
     return { cards: list, chosen: mine ? chosen : null, recommended, address: use?.address ?? null, ask: list.length > 1 && !mine };
   }
 

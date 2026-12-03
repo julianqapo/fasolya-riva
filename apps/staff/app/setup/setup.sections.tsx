@@ -215,7 +215,7 @@ function Approved({ t, language, s, touch }: P) {
 
 /** The network card tablets reach this PC on, shown only when it has several (Windows' Linux tools, VirtualBox, a VPN add
  *  hidden ones); the recommended one leads to the router. Asked: the cards to pick from; chosen: one line with Change, so
- *  the card stays short. Choosing needs a staff login, except at the PC itself. */
+ *  the card stays short. Choosing needs the owner, except at the PC itself. */
 /** The network question or its cards are open (several cards, none chosen, Change tapped, or a failed choice shown). */
 function networkOpen(s: SetupState): boolean {
   const n = s.status?.network;

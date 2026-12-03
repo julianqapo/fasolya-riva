@@ -156,6 +156,22 @@ SELECT test.eq((SELECT count(*) FROM public.customer_chat), 0::bigint, 'block de
 SELECT test.expect_error($$SELECT public.request_chat(1, $$ || :omar_join || $$)$$, 'CHAT_UNAVAILABLE');
 RESET ROLE;
 
+-- Sara cancelled while the phone still said waiting. Only she can send it again (0206).
+SELECT test.customer('bbbbbbbb-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+SELECT public.checkout_order(gen_random_uuid(), 1, '[{"id_product": 1001, "quantity": 1}]', 'on_site') ->> 'order_group' AS grp3 \gset
+SELECT public.cancel_pending_order(1, :'grp3');
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '', false);
+SELECT test.expect_error($$UPDATE public.reservation_order_pending SET status = 'approved' WHERE order_group = '$$ || :'grp3' || $$'$$, 'ORDER_NOT_PENDING');
+SELECT test.expect_error($$UPDATE public.reservation_order_pending SET status = 'pending' WHERE order_group = '$$ || :'grp3' || $$'$$, 'NO_PERMISSION');
+SELECT test.customer('bbbbbbbb-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+SELECT public.restore_cancelled_order(1, :'grp3');
+SELECT test.eq((SELECT status FROM public.reservation_order_pending WHERE order_group = :'grp3'), 'pending', 'Sara sent her cancelled order again');
+SELECT test.expect_error($$SELECT public.restore_cancelled_order(1, '$$ || :'grp3' || $$')$$, 'ORDER_NOT_PENDING');
+RESET ROLE;
+
 -- Omar leaves early: his wish (gifted, not approved) is expired; Sara deletes her account
 SELECT test.customer('bbbbbbbb-0000-0000-0000-00000000000b');
 SET ROLE authenticated;

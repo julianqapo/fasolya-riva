@@ -1,0 +1,46 @@
+-- restore_cancelled_order(p_id_business bigint, p_order_group uuid) RETURNS jsonb
+--
+-- RUNS ON:   cloud only
+-- PURPOSE:   The customer sends a cancelled order back to waiting, because they still want it. Staff cannot do this:
+--            the cancel happened while the shop's internet was down, so the phone still said waiting, and the customer
+--            is the one who decides. The shop PC has already taken the old bill line off. Staff accept this order again
+--            onto the bill the same way as any waiting order.
+-- INPUTS:    the business; the order's group
+-- OUTPUT:    {"restored": number of lines}
+-- TABLES:    reservation_order_pending (update)
+-- LOCKS:     the order's rows FOR UPDATE (LOCK BEFORE READ)
+-- CHECKS:    a customer login; their own cancelled order (ORDER_NOT_PENDING); a gifted wish stays (the same
+--            id_customer_gifter condition as cancel)
+-- CALLED BY: the customer app
+-- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
+--            staff / customer from the login, never from inputs (RPC ONLY RULE). The customer is auth.uid().
+-- ERRORS:    NO_PERMISSION, CUSTOMER_INACTIVE, ORDER_NOT_PENDING
+
+CREATE FUNCTION public.restore_cancelled_order(p_id_business bigint, p_order_group uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE v_me uuid; v_n bigint;
+BEGIN
+  v_me := public.fn_customer_login();
+
+  PERFORM 1 FROM public.reservation_order_pending
+   WHERE id_business = p_id_business AND order_group = p_order_group AND id_customer = v_me
+   FOR UPDATE;
+
+  UPDATE public.reservation_order_pending
+     SET status = 'pending', id_staff_approved = NULL, approved_at = NULL, rejected_reason = NULL, updated_at = pg_catalog.now()
+   WHERE id_business = p_id_business AND order_group = p_order_group AND id_customer = v_me AND status = 'cancelled'
+     AND id_customer_gifter IS NULL;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  IF v_n = 0 THEN
+    PERFORM public.fn_raise('ORDER_NOT_PENDING', 'This order can no longer be sent again', 'reservation_order_pending', NULL);
+  END IF;
+  RETURN pg_catalog.jsonb_build_object('restored', v_n);
+END
+$$;
+ALTER FUNCTION public.restore_cancelled_order(bigint, uuid) OWNER TO fasolya_api;
+REVOKE ALL ON FUNCTION public.restore_cancelled_order(bigint, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.restore_cancelled_order(bigint, uuid) TO authenticated;

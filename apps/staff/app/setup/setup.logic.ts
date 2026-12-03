@@ -3,7 +3,8 @@
 // business); a staff member asking for it with their own login; asking again after the owner said no; and, once ready,
 // the way to the login; on a PC switched off (or whose business moved back to the cloud), starting it again with the owner's
 // login (TRYING HYBRID AGAIN), after being told what never reached the cloud; and, on a PC with several network cards, which
-// one the tablets reach it on (a staff login of this PC chooses: shop-pc/server/src/network.ts). Data only through useServices(). No JSX.
+// one the tablets reach it on (the owner chooses, from a tablet; at the PC itself no login is needed:
+// shop-pc/server/src/network.ts). Data only through useServices(). No JSX.
 "use client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useServices } from "@fasolya/services/services";
@@ -14,7 +15,7 @@ import { useStored } from "@fasolya/ui/stored";
 /** Codes this page has its own words for; anything else shows error.UNKNOWN. */
 const KNOWN = ["WRONG_LOGIN", "LOGIN_BLOCKED", "STAFF_INACTIVE", "BUSINESS_CLOSED", "LOGIN_UNAVAILABLE", "INVALID_VALUE", "ALREADY_PAIRED",
   "SERVER_REPLACED", "LOCAL_NOT_EMPTY", "CLOUD_UNREACHABLE", "CLOCK_WRONG", "CLOUD_LOGIN_REFUSED", "FIELDS_REQUIRED", "OFFLINE", "TIMEOUT", "OWNER_ONLY",
-  "UNSENT_CHANGES"];
+  "UNSENT_CHANGES", "PC_OLDER", "LOGIN_AGAIN"];
 export const setupErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 /** While one of these, the page reads the PC again every 3 seconds: something is on its way. */
 const MOVING: SetupStatus["stage"][] = ["waiting", "approved", "preparing"];
@@ -89,14 +90,15 @@ export function useSetup() {
     }
   }, [db, username, password]);
 
-  /** The network card tablets reach this PC on. Needs a staff login on this PC (LOGIN_AGAIN: the page offers Log in). */
+  /** The network card tablets reach this PC on. At the PC itself no login is needed; from a tablet, the owner
+   *  (OWNER_ONLY: the page says so; LOGIN_AGAIN: the page offers Log in). */
   const chooseNetwork = useCallback(async (card: string) => {
     if (sending.current) return;
     sending.current = true; setNetBusy(true); setNetError(null);
     try { setStatus(await withTimeout(db.shopPc.chooseNetwork(card))); setNetOpen(false); }
     catch (x) {
       const code = errorCode(x);
-      setNetError(code === "LOGIN_AGAIN" || code === "INVALID_VALUE" ? `network.error.${code}` : setupErrorKey(code));
+      setNetError(code === "LOGIN_AGAIN" || code === "INVALID_VALUE" || code === "OWNER_ONLY" ? `network.error.${code}` : setupErrorKey(code));
       if (code === "INVALID_VALUE") void load();   // the card went away: show the cards there are now
     } finally { sending.current = false; setNetBusy(false); }
   }, [db, load]);

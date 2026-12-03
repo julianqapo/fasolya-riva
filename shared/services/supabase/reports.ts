@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Currency } from "../bills.ts";
 import type { ReportsDb } from "../reports.ts";
+import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
 
 type CurrencyRow = { id: number; code: string; symbol: string; decimal_places: number; is_base: boolean };
@@ -12,21 +13,21 @@ const currency = (c: CurrencyRow): Currency => ({ id: c.id, code: c.code, symbol
 export function supabaseReports(client: SupabaseClient, onLoginGone: (code: string) => void): ReportsDb {
   const { call, rows } = caller(client, onLoginGone);
   const currencies = async () => {
-    const list = (await rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").order("id"))).map(currency);
+    const list = (await allPages((from) => rows<CurrencyRow[]>(client.from("currency").select("id, code, symbol, decimal_places, is_base").order("id").range(from, from + PAGE - 1)))).map(currency);
     const base = list.find((c) => c.isBase) ?? list[0];
     return { list, base, of: (id: number) => list.find((c) => c.id === id) ?? base };
   };
   return {
     async load(from) {
-      const [{ base, of }, bills, summary, owed, owing] = await Promise.all([
+      const [{ base, of }, sales, summary, owed, owing] = await Promise.all([
         currencies(),
-        // shortcut: sums at most 5,000 bills in the browser; upgrade to a database report function when a period holds more
-        rows<{ total: number | string; final_total: number | string }[]>(client.from("reservation").select("total, final_total")
-          .eq("is_discharged", true).gt("total", 0).gte("discharged_at", from.toISOString()).limit(5000)),   // an empty bill is not a sale; a bill counts when it is paid
-        rows<{ id_currency: number; balance: number | string; tips: number | string; debt: number | string; customer_debt: number | string }[]>(
-          client.from("business_summary").select("id_currency, balance, tips, debt, customer_debt")),
+        // counted in the database (report_period_sales): the bills stay there. An empty bill is not a sale; a bill counts when it is paid.
+        call<{ bills: number | string; total: number | string; discounts: number | string }>("report_period_sales", { p_from: from.toISOString() }),
+        allPages((from) => rows<{ id_currency: number; balance: number | string; tips: number | string; debt: number | string; customer_debt: number | string }[]>(
+          client.from("business_summary").select("id_currency, balance, tips, debt, customer_debt").order("id_currency").range(from, from + PAGE - 1))),
         // how many suppliers are owed: their summaries with something due (a supplier has one per currency)
-        rows<{ id_supplier: number }[]>(client.from("business_supplier_summary").select("id_supplier").gt("total_due", 0)).catch(() => null),
+        allPages((from) => rows<{ id_supplier: number }[]>(client.from("business_supplier_summary").select("id_supplier").gt("total_due", 0)
+          .order("id_supplier").order("id_currency").range(from, from + PAGE - 1))).catch(() => null),
         // how many customers owe: counted by the database. shortcut: a login whose read policy hides the customer list
         // (view_reports without take_payment, manage_customers or corrections) counts 0; upgrade with a count function
         client.from("business_customer").select("id", { count: "exact", head: true }).eq("is_deleted", false).gt("debt", 0)
@@ -34,8 +35,7 @@ export function supabaseReports(client: SupabaseClient, onLoginGone: (code: stri
       ]);
       return {
         base,
-        sales: { bills: bills.length, total: bills.reduce((s, b) => s + Number(b.final_total), 0),
-          discounts: bills.reduce((s, b) => s + Number(b.total) - Number(b.final_total), 0) },
+        sales: { bills: Number(sales.bills), total: Number(sales.total), discounts: Number(sales.discounts) },
         totals: summary.map((t) => ({ currency: of(t.id_currency), balance: Number(t.balance), tips: Number(t.tips), debt: Number(t.debt),
           customerDebt: Number(t.customer_debt) })).sort((a, b) => Number(b.currency.isBase) - Number(a.currency.isBase)),
         suppliersOwed: owed === null ? null : new Set(owed.map((x) => x.id_supplier)).size, customersOwing: owing,

@@ -9,7 +9,8 @@
 //   4. on start, and whenever its address on the shop's network changes (looked at every 5 minutes), it asks the cloud to
 //      point its name to that address.
 // It serves the same app and answers on HTTPS (FASOLYA_HTTPS_PORT, 443 by default), which browsers require to install the
-// app, show notifications and work offline. The plain http port stays for the setup page on this PC (localhost).
+// app, show notifications and work offline. The plain http port stays for the setup page on this PC, and only there
+// (127.0.0.1, port.ts).
 // Why a real certificate: a self-made one shows "Not secure" on every tablet until someone installs it by hand.
 import { createServer as createHttpsServer, type Server } from "node:https";
 import { createSecureContext } from "node:tls";

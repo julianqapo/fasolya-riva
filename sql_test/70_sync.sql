@@ -134,13 +134,27 @@ SELECT test.eq((public.list_app_order_lines(2, ARRAY[9100001]::bigint[]) -> 0 ->
   'by its pending id, with the staff member who approved it');
 SELECT test.eq(public.list_app_order_lines(1, NULL), '[]'::jsonb, 'Riva sees none of Adam''s lines (BUSINESS ISOLATION RULE)');
 SELECT test.eq(public.list_app_order_lines(1, ARRAY[9100001]::bigint[]), '[]'::jsonb, 'not even by its id');
--- a cancelled line is on no bill any more
-UPDATE public.reservation_order SET is_deleted = true, deleted_at = now() WHERE id_business = 2 AND id_reservation_order_pending = 9100001;
+-- the customer cancelled after the line was on the bill: the shop PC takes it off (0207)
+SELECT (public.list_app_order_lines(2, ARRAY[9100001]::bigint[]) -> 0 ->> 'id_line')::bigint AS app_line \gset
+SELECT test.eq(public.remove_app_line_after_cancel(1, :app_line) ->> 'removed', 'false', 'another business removes nothing');
+SELECT test.eq(public.remove_app_line_after_cancel(2, :app_line) ->> 'removed', 'true', 'the shop PC takes the cancelled line off');
+SELECT test.eq((SELECT is_deleted AND NOT is_wasted FROM public.reservation_order WHERE id_business = 2 AND id = :app_line), true,
+  'off the bill, and nothing was cooked so the stock goes back');
 SELECT test.eq(public.list_app_order_lines(2, ARRAY[9100001]::bigint[]), '[]'::jsonb, 'a cancelled line is left out');
--- only the shop PC program's own role may call it: it takes the business as an input
+SELECT test.eq((public.list_removed_app_order_lines(2) -> 0 ->> 'id_pending')::bigint, 9100001::bigint, 'the page still shows it');
+SELECT test.eq(public.list_removed_app_order_lines(1), '[]'::jsonb, 'Riva sees none of Adam''s removed lines');
+SELECT test.eq(public.remove_app_line_after_cancel(2, :app_line) ->> 'removed', 'false', 'already off: nothing more is written');
+SELECT test.eq((SELECT status = 'cancelled' FROM public.customer_order_tracking WHERE id_business = 2 AND id_reservation =
+  (SELECT id_reservation FROM public.reservation_order WHERE id_business = 2 AND id = :app_line)), true,
+  'the phone stops saying the takeaway is being prepared');
+-- only the shop PC program's own role may call them: they take the business as an input
 SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r
-                 WHERE has_function_privilege(r, 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE')), 0::bigint, 'no login may call it');
-SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE'), true,
+                 WHERE has_function_privilege(r, 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE')
+                    OR has_function_privilege(r, 'public.remove_app_line_after_cancel(bigint,bigint)', 'EXECUTE')
+                    OR has_function_privilege(r, 'public.list_removed_app_order_lines(bigint)', 'EXECUTE')), 0::bigint, 'no login may call them');
+SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE')
+           AND has_function_privilege('fasolya_local_server', 'public.remove_app_line_after_cancel(bigint,bigint)', 'EXECUTE')
+           AND has_function_privilege('fasolya_local_server', 'public.list_removed_app_order_lines(bigint)', 'EXECUTE'), true,
   'the shop PC program may');
 \endif
 

@@ -4,8 +4,9 @@ What it is for: how the business is doing: the sales of a period, the money now 
 Every business type uses it. Reads only: nothing here changes data, so it has no windows.
 
 - Who sees it: staff with `view_reports` (the read policies give the others nothing).
-- Data: `shared/services/reports.ts` (`load`, `months`): reads `reservation` (closed bills: totals and final totals, never
-  profit: COST READ RULE), `business_summary`, `business_supplier_summary` and `business_customer` (how many are owed),
+- Data: `shared/services/reports.ts` (`load`, `months`): sales through report_period_sales (closed bills that had
+  something on them: how many, the total and the discounts, counted in the database; never profit: COST READ RULE),
+  `business_summary`, `business_supplier_summary` and `business_customer` (how many are owed),
   `currency`; the month-ends through list_month_ends (sorted, counted and paged by the database, TABLE READ RULE).
 
 ## What staff see

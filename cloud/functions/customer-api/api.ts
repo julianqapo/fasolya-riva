@@ -11,7 +11,7 @@ export const WRITES = new Set([
   "register_customer", "update_my_profile", "set_my_photo", "set_enable_chat", "set_my_customer_language", "delete_customer_account",
   "add_contact", "remove_contact", "add_location", "remove_location",
   "add_favourite_business", "remove_favourite_business",
-  "checkout_order", "cancel_pending_order",
+  "checkout_order", "cancel_pending_order", "restore_cancelled_order",
   "join_reservation", "leave_table", "ask_for_bill",
   "create_gift_wish", "gift_wish",
   "request_chat", "answer_chat", "send_chat_message", "block_customer", "unblock_customer",

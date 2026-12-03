@@ -8,6 +8,7 @@ import type { OnlineOrdersDb, OrderType, WaitingOrder } from "../online-orders.t
 import type { LocalText } from "../text.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { watchTables } from "./live.ts";
+import { allPages, PAGE } from "./pages.ts";
 import { toDbError } from "./errors.ts";
 
 const EXPIRES_AFTER_MS = 30 * 60_000;   // WAITING ORDER TIMEOUT RULE
@@ -48,44 +49,47 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
     if (err.code === "LOGIN_AGAIN" || err.code === "STAFF_INACTIVE") onLoginGone(err.code);
     return err;
   };
+  const nicknames = async (ids: string[]) => {
+    const names = new Map<string, string>();
+    for (let i = 0; i < ids.length; i += PAGE) {
+      const c = await client.from("customer").select("id, nickname").in("id", ids.slice(i, i + PAGE));
+      if (c.error) throw fail(c.error);
+      for (const x of c.data ?? []) names.set(x.id, x.nickname ?? "");
+    }
+    return names;
+  };
 
   return {
     async conflicts() {
       if (!shopPc) return null;
       const rows = await askPc<{ id_pending: number; id_reservation: number; status: "cancelled" | "rejected" | "expired"; product: LocalText;
-        quantity: number; order_type: OrderType; place: number | null }[]>("/orders/v1/conflicts");
+        quantity: number; order_type: OrderType; place: number | null; is_wasted: boolean }[]>("/orders/v1/conflicts");
       return rows.map((c) => ({ idPending: c.id_pending, idBill: c.id_reservation, status: c.status, product: c.product, quantity: Number(c.quantity),
-        orderType: c.order_type, place: c.place }));
-    },
-    async keepConflict(idPending) {
-      if (!shopPc) throw new DbError("NOT_FOUND");
-      await askPc("/orders/v1/conflicts/keep", { id_pending: idPending });
+        orderType: c.order_type, place: c.place, wasted: c.is_wasted }));
     },
     async listWaiting() {
-      const [rows, currency] = await Promise.all([
-        client.from("reservation_order_pending")
-          .select("id, order_group, order_type, quantity, price_shown, note, delivery_phone, delivery_address, created_at, id_customer," +
-            " id_reservation, id_reservation_gifter, is_gift_wish, id_customer_gifter, product:product!reservation_order_pending_product_fkey(name)," +
-            " bill:reservation!reservation_order_pending_bill_fkey(place(number))," +
-            " gifter_bill:reservation!reservation_order_pending_gifter_bill_fkey(place(number))")
-          // a wish waits for staff only once someone gifted it (GIFT WISH RULE, step 4); before that it is not an order
-          .eq("status", "pending").or("is_gift_wish.eq.false,id_customer_gifter.not.is.null").order("created_at").order("id"),
+      const [data, currency] = await Promise.all([
+        allPages(async (from) => {
+          const r = await client.from("reservation_order_pending")
+            .select("id, order_group, order_type, quantity, price_shown, note, delivery_phone, delivery_address, created_at, id_customer," +
+              " id_reservation, id_reservation_gifter, is_gift_wish, id_customer_gifter, product:product!reservation_order_pending_product_fkey(name)," +
+              " bill:reservation!reservation_order_pending_bill_fkey(place(number))," +
+              " gifter_bill:reservation!reservation_order_pending_gifter_bill_fkey(place(number))")
+            // a wish waits for staff only once someone gifted it (GIFT WISH RULE, step 4); before that it is not an order
+            .eq("status", "pending").or("is_gift_wish.eq.false,id_customer_gifter.not.is.null").order("created_at").order("id")
+            .range(from, from + PAGE - 1);
+          if (r.error) throw fail(r.error);
+          return (r.data ?? []) as unknown as Row[];
+        }),
         client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle(),
       ]);
-      if (rows.error) throw fail(rows.error);
       if (currency.error) throw fail(currency.error);
-      const data = rows.data as unknown as Row[];
 
       // the customers' nicknames, never their names (CUSTOMER NAME READ RULE: staff may read only id, nickname, …; 0054),
       // for the customers with an order waiting at their business (customer_staff_read). No nickname: the page says "App customer"
       // (a gift's giver too: they sit here, customer_staff_read's join rule)
       const ids = [...new Set(data.flatMap((r) => [r.id_customer, r.id_customer_gifter]).filter((x): x is string => !!x))];
-      const names = new Map<string, string>();
-      if (ids.length) {
-        const c = await client.from("customer").select("id, nickname").in("id", ids);
-        if (c.error) throw fail(c.error);
-        for (const x of c.data) names.set(x.id, x.nickname ?? "");
-      }
+      const names = await nicknames(ids);
 
       const orders = new Map<string, WaitingOrder>();
       for (const r of data) {
@@ -122,12 +126,7 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
         id_customer: string | null; delivery_phone: string | null; delivery_address: string | null; final_total: number | string; paid: number | string }[]; total: number };
       // the customers' nicknames, as for the waiting orders (CUSTOMER NAME READ RULE; customer_staff_read)
       const ids = [...new Set(d.rows.map((x) => x.id_customer).filter((x): x is string => !!x))];
-      const names = new Map<string, string>();
-      if (ids.length) {
-        const c = await client.from("customer").select("id, nickname").in("id", ids);
-        if (c.error) throw fail(c.error);
-        for (const x of c.data) names.set(x.id, x.nickname ?? "");
-      }
+      const names = await nicknames(ids);
       return { total: d.total, rows: d.rows.map((x) => ({ id: x.id, idBill: x.id_reservation, orderType: x.order_type, step: x.status, since: new Date(x.since),
         customer: (x.id_customer && names.get(x.id_customer)) || null, phone: x.delivery_phone, address: x.delivery_address,
         total: Number(x.final_total), paid: Number(x.paid) })) };

@@ -119,7 +119,7 @@ test("the setup page is told: a wrong clock explains a cloud that cannot be reac
       setup: { status: () => ({ stage: "ready", slug: "riva", problem }) } as never, clockWrong: () => clockWrong,
       identity: () => ({ slug: "riva", type: "restaurant", ready: true }) });
     return new Promise<unknown[]>((resolve) => {
-      const req = Object.assign(Readable.from([]), { method: "GET", url: "/setup/v1/status", headers: { host: "riva.local.fasolya.com" }, socket: { remoteAddress: "192.168.1.50" } });
+      const req = Object.assign(Readable.from([]), { method: "GET", url: "/setup/v1/status", headers: { host: "riva.local.fasolya.com" }, socket: { remoteAddress: "127.0.0.1" } });
       const res = { writeHead: () => res, setHeader: () => res, end: (b: string) => { const j = JSON.parse(b); resolve([j.clock_wrong, j.problem]); } };
       void handler(req as never, res as never);
     });

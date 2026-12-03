@@ -17,13 +17,13 @@ filter on the Bills screen works on both at once, with no second adapter to forg
 | Path | What it does | File |
 |---|---|---|
 | `POST /functions/v1/staff-login` | The POS login. `check_staff_password` runs as `fasolya_login` with the tablet's own address (LOGIN TRY LIMIT RULE). The answer is a 12-hour login signed with the local key (LOCAL LOGIN RULE, TOKEN SIGNING RULE). Only this PC's own business may log in. | `server.ts`, `key.ts` |
-| `GET /rest/v1/<table>` | A table read: columns, joined rows by foreign key, the filters `eq neq gt gte lt lte like ilike is in not or`, `order`, `limit`, `offset`, a count and a single row. It runs as the staff member's login, so RLS limits it to their business. | `rest.ts`, `schema.ts` |
+| `GET /rest/v1/<table>` | A table read: columns, joined rows by foreign key, the filters `eq neq gt gte lt lte like ilike is in not or`, `order`, `limit`, `offset`, a count and a single row. At most 100 rows. A limit above 100 is refused, and a read with no limit is refused when the table holds more, so nothing is shortened in silence. It runs as the staff member's login, so RLS limits it to their business. | `rest.ts`, `schema.ts` |
 | `POST /rest/v1/rpc/<function>` | A function call, for every function the database grants to staff logins (`authenticated`), run as the staff member's login. Inputs are named and cast to the catalog's types; the answer is shaped like Supabase's. A failed call is written to the developer's error log afterwards, in its own transaction, without passwords, tokens, chat text, phones or addresses (WHO LOGS A FAILED ACTION). | `rpc.ts`, `schema.ts`, `errorlog.ts` |
 | `/realtime/v1/websocket` | Live updates: Supabase Realtime's protocol (2.0.0), so the app's `postgres_changes` subscriptions work unchanged. One LISTEN connection hears the database's wake-up, which names the business, table and change of every write (`fn_sync_enqueue`, 0156). Each change goes only to tablets logged in to that business, and carries no row: the screen reads again through RLS. A channel may join before its login arrives; it hears nothing until then and is closed after 10 seconds without one. After the LISTEN connection is lost, every screen reads again. | `live.ts` |
 | `GET /rest/v1/reservation_order_pending`, `GET /rest/v1/customer` | The two tables the staff app reads that exist only on the cloud (the waiting app orders, the customers' nicknames). Passed on to the cloud with this PC's device token, for this business only, with the cloud staff policies' own limits: no `online_orders` permission → no rows; a wish nobody gifted stays hidden; only the dish, the bill and its table may be joined. | `orders.ts`, `cloud.ts` |
 | `POST /rest/v1/rpc/approve_online_order_cloud` | Approving or rejecting an app order, as the tablet asks in cloud mode. The PC does the hybrid steps itself (sql/RULES.md, Approval order): it reads the order from the cloud, puts the ticked lines on a bill here with `approve_online_order`, then tells the cloud with `set_pending_order_status`. An order the customer cancelled at that same second comes off the bill again. With no internet at step 2 the bill keeps the lines; the APPROVAL CHECK tells the cloud later. A reject is refused once the order is on a bill. One answer per order at a time. | `orders.ts` |
 | (no path) | One Realtime subscription on the cloud for the waiting orders: each change reaches this business's screens as a live update. After each reconnection the screens read again and the APPROVAL CHECK runs, as it does every 5 minutes. | `orders.ts` (`keepOrdersLive`) |
-| `GET /setup/v1/status`, `POST /setup/v1/ask`, `POST /setup/v1/start-over` | Pairing, for the staff app's setup page (`apps/staff/app/setup/`): where this PC stands, a staff member asking for it with their own login (checked by the cloud's signing function, then `request_local_server` as that person; the password is never kept), and asking again after the owner said no. | `lifecycle.ts`, `pairing.ts` |
+| `GET /setup/v1/status`, `POST /setup/v1/ask`, `POST /setup/v1/start-over` | Pairing, for the staff app's setup page (`apps/staff/app/setup/`): where this PC stands, a staff member asking for it with their own login (checked by the cloud's signing function, then `request_local_server` as that person; the password is never kept), and asking again after the owner said no. The status from another device needs a staff login this PC signed (LOGIN_AGAIN otherwise): it names who asked, the network cards and how many changes never reached the cloud. On this computer it stays open, so the installer page works before anyone has logged in. On the plain emergency door, while that door is open, it stays open too. | `lifecycle.ts`, `pairing.ts`, `server.ts` |
 | `POST /setup/v1/check` | **Check now** on the setup page: the PC asks the cloud whether the owner switched to it, and answers its status after that. No login: it changes nothing and the cloud decides; taps while one check runs share the next one. | `lifecycle.ts` (`check`) |
 | any other path | The staff app's built files. The PWA manifest and icons come from the business type's folder. Before the PC is ready, a page opens the setup page instead. | `static.ts` |
 
@@ -50,7 +50,9 @@ granted to staff logins.
    own, moves every id counter past the copied rows, records itself as the server, tells the cloud, and only then takes logins
    (`download.ts`, `download_rows`, LOCAL START RULE). The old change history follows in the background. The copy runs as the
    database's owner, the installer's login, the only one that may turn the triggers off; a copy cut off (internet, restart)
-   goes on where it stopped, asking each table only from the rows it already holds. A PC holding another business, or an
+   goes on where it stopped, asking each table only from the rows it already holds. A field the cloud has and this PC's table
+   does not stops the copy (PC_OLDER) and saves that page nothing: the insert would drop it and still say the copy worked,
+   so the owner updates this PC and switches again. A PC holding another business, or an
    older copy under another PC id, is refused (LOCAL_NOT_EMPTY): the owner empties it with "Start again on this PC". Its progress ("46% · 1,380 of 3,000 records") shows on the setup page and, through report_local_server every
    2 seconds, on the owner's Shop PC card on the cloud.
 5. **Ready.** Logins and orders on the PC; the sync worker sends every change to the cloud in order, 200 at a time, woken by
@@ -110,9 +112,10 @@ granted to staff logins.
 **Ask for the bill** (bill-requests.ts, 0184, 0185; hybrid): a customer's ask in the app is kept on their seat on the
    cloud; the PC takes the asks (list_bill_requests: on a seat change, after each reconnection and every minute), lights
    each bill here (apply_bill_request) and marks them taken (mark_bill_requests_sent).
-**Cancelled after approval** (orders.ts; hybrid): the APPROVAL CHECK's disagreements are the Online orders page's cards
-   (GET /orders/v1/conflicts, staff with online_orders); Keep on bill (POST /orders/v1/conflicts/keep) is remembered in
-   the data folder (`kept-orders.json`).
+**Cancelled after approval** (orders.ts; hybrid): the APPROVAL CHECK takes the dish off the bill
+   (remove_app_line_after_cancel) when the cloud row is cancelled, rejected or expired. The Online orders page shows
+   that (GET /orders/v1/conflicts, staff with online_orders) from list_removed_app_order_lines. Staff cannot undo a
+   customer cancel. The customer sends the order back to waiting (restore_cancelled_order) and staff accept it again.
 **Photos** (photos.ts, IMAGE SYNC RULE; hybrid): the tablets send a new photo's file to the PC as they would to Supabase
    Storage, and see the PC's own copy (links signed by the PC), so photos work without internet. The PC keeps a file only
    for a login that may add photos, where the database put its row (check_photo_upload), and only a WebP of 1 MB at most,
@@ -136,22 +139,28 @@ granted to staff logins.
    ends (tried every hour; the one it holds is served first and meanwhile; still failing with fewer than 20 days left, or with
    no certificate at all, it writes CERTIFICATE_NOT_RENEWED to the developer's error log once a day, critical in the last week:
    `errorlog.ts`), points its name to the address of the network card the tablets are on (Which network, below; on start, when it
-   changes, looked at every 5 minutes, and at once when a card is chosen), and serves the app and live updates over HTTPS on FASOLYA_HTTPS_PORT (443; 0 turns it off, as while
+   changes, looked at every 5 minutes, and at once when a card is chosen or the route is known). With several cards and no
+   saved choice, nothing is published until the route is known: the first card is often a hidden one. It serves the app and live updates over HTTPS on FASOLYA_HTTPS_PORT (443; 0 turns it off, as while
    developing; FASOLYA_ACME=staging tries Let's Encrypt's test service). A port another program holds (an old IIS, a VPN
    tool) is tried again every minute until it is free, with the reason in the PC's log; before, one failed start left the
-   secure address off until a restart. The plain http port stays for the setup page on this PC.
+   secure address off until a restart. The plain http port stays for the setup page on this PC, and only there (127.0.0.1, port.ts).
 **Which network** (network.ts; owner, 2026-12-02): the PC's cards with a shop-network address (private IPv4). One: that one,
    nothing asked. Several (Windows' Linux tools, VirtualBox, Docker, a VPN add hidden ones that lead only inside the PC): the
-   setup page lists them and a staff member chooses; the card that leads to the router (the system's route toward the
+   setup page lists them and the owner chooses; the card that leads to the router (the system's route toward the
    internet, looked at every minute, nothing sent) is shown as recommended and used until then, so tablets work meanwhile.
+   Until that route is known, no card is used and the name is not pointed: a restart would otherwise publish the first
+   card (often a hidden one) for up to five minutes. When the route arrives, the name is pointed at once.
    The card's name is saved in `<data>/network.json`, never its address, so a new address from the router is followed; the
    chosen card gone, one card left is used, several and the question comes back. Choosing (`POST /setup/v1/network`) needs
-   the PC itself (the installer's localhost page, no login) or a staff login this PC signed (LOGIN_AGAIN otherwise); a card
-   the PC does not have is INVALID_VALUE. Why: before, the first private address was taken; Riva's laptop listed its Linux
-   tools' 172.20.48.1 before its Wi-Fi's 192.168.1.20, so the name, the announced name and the QR code all led nowhere.
+   the PC itself (the installer's localhost page, no login) or the owner's login this PC signed (OWNER_ONLY for a waiter,
+   LOGIN_AGAIN with no login); a card the PC does not have is INVALID_VALUE. Why not a waiter: Sara picks the laptop's
+   virtual card, the name points at an address no tablet can reach, and the kitchen tickets stop. Why the card and not its
+   address: the router may give the PC a new address any day, and the PC follows its card. Example: Riva's laptop listed
+   its Linux tools' 172.20.48.1 first, and every tablet showed "server offline"; now the page asks, recommending Wi-Fi.
 **Emergency mode** (emergency.ts; hybrid PCs at work only; CLAUDE.md section 2, Local address and HTTPS, step 5): the PC
    announces `<slug>-fasolya.local` on the Wi-Fi (multicast DNS; the next free `-2`, `-3` when taken; if another program holds the name port, it logs it and tries again every minute, never stopping the program) and asks the router
-   for its own normal name every minute. While that name cannot be found (or points elsewhere), its plain door on
+   for its own normal name every minute. A missing address (several cards, the route not known yet) is not that failure:
+   the door stays shut until a card is known. While that name cannot be found (or points elsewhere), its plain door on
    FASOLYA_EMERGENCY_PORT (80; 0 turns emergency mode off, as while developing; a port another program holds is tried again
    every minute) serves the staff app at the announced name
    and at its address; logins made there carry `door: "emergency"` and work only there, and only while it is open
@@ -243,7 +252,7 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 | `FASOLYA_SLUG`, `FASOLYA_TYPE` | a PC set up by hand: its one business and type (no pairing, no cloud). Empty on a real PC: pairing learns them |
 | `FASOLYA_ADMIN_DB_URL` | the database owner's login: missing migrations run at start, and pairing copies the business with it (required to pair) |
 | `FASOLYA_DATA_DIR` | the PC's own files: its id and pairing, its local key, its cloud logins; default `shop-pc/server/.data` (never in the repo) |
-| `FASOLYA_PORT` | default 3400. Held by another program: tablets, printing and sync work on, it is tried again every minute and the developer's log gets PORT_BUSY; only the setup page does not open on the PC itself meanwhile (a tablet opens it at the secure address). Held by another Fasolya: this copy stops, or every ticket would print twice (port.ts) |
+| `FASOLYA_PORT` | default 3400, the setup page on this computer only (`127.0.0.1`; the Wi-Fi cannot open it). Tablets use port 443, and port 80 when the internet is down. Held by another program: tablets, printing and sync work on, it is tried again every minute and the developer's log gets PORT_BUSY; only the setup page does not open on the PC itself meanwhile. Held by another Fasolya: this copy stops, or every ticket would print twice (port.ts) |
 | `FASOLYA_APP_DIR` | the staff app's built files; default `apps/staff/out` |
 | `FASOLYA_KEY_FILE` | the local key; default `<data>/local-key` (made on first start) |
 | `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY` | the Supabase project's address and publishable key (required to pair); empty: not connected, app orders answer CLOUD_NOT_PAIRED |
@@ -258,7 +267,8 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 
 `clock.ts` (LOCAL CLOCK RULE, design notes): turns Windows' automatic time on at every start, and compares this PC's clock with
 the `Date` line of the cloud's answer: at start, every 10 minutes, every minute while it is wrong. More than 5 minutes apart:
-`GET /setup/v1/status` says `clock_wrong` (the owner's line on every screen, CLOCK_WRONG on the setup page), and
+`GET /setup/v1/status` says `clock_wrong` (the owner's line on every screen, CLOCK_WRONG on the setup page; from another
+device the poll sends the staff login), and
 SYNC_CLOCK_DRIFT goes to the developer's log once a day. When the clock jumps, the PC looks at its cloud logins at once.
 A clock years off refuses the cloud's certificate by its dates; only then is the same address asked without it, and only its time is read, for the
 warning. Why: otherwise the PC with the worst clock would say "no internet" and nobody would look at its date.

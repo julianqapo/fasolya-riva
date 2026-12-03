@@ -142,6 +142,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
   const orders: OrdersService = {
     async mine() { return myOrdersFrom(await call<Record<string, unknown>>("list_my_orders")); },
     async cancel(idBusiness, group) { await api("cancel_pending_order", { p_id_business: idBusiness, p_order_group: group }); },
+    async restore(idBusiness, group) { await api("restore_cancelled_order", { p_id_business: idBusiness, p_order_group: group }); },
     async visits(offset) {
       const r = await call<{ visits: Record<string, unknown>[]; has_more: boolean }>("list_my_visits", { p_offset: offset });
       return { visits: (r?.visits ?? []).map(visitFrom), hasMore: !!r?.has_more };

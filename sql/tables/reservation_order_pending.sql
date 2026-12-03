@@ -112,6 +112,7 @@
 --     (GIFT WISH RULE), or its customer left that table first (Leave table, another table, account deletion) and it
 --     was not on the bill yet (LEAVING RULE, 0098).
 --     'cancelled' = the CUSTOMER cancelled while it was still waiting (cancel_pending_order).
+--     That customer may set it back to 'pending' (restore_cancelled_order). Staff cannot.
 --     'rejected' stays for staff.
 --   -id_staff_approved (nullable. who approved or rejected)
 --     Type: bigint.
@@ -136,13 +137,13 @@
 --                trg_reservation_order_pending_subscription  BEFORE INSERT → triggers/fn_require_subscription_row.sql: only for a business with
 --                paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0114)
 --                trg_reservation_order_pending_guard  BEFORE UPDATE → triggers/fn_reservation_order_pending_guard.sql: a
---                final status never changes; a gifter is never replaced (DATABASE IS THE GATE RULE, 0069)
+--                final status never changes, except the customer who cancelled may set cancelled back to pending; a gifter is never replaced (DATABASE IS THE GATE RULE, 0069)
 --                trg_reservation_order_pending_price  BEFORE INSERT OR UPDATE → triggers/fn_reservation_order_pending_price.sql:
 --                fills price_shown with the current price when the row is made and when a wish is gifted; keeps it
 --                otherwise (SHOWN PRICE RULE, 0073)
 --                trg_reservation_order_pending_push  AFTER INSERT (a waiting order, not a gift wish) →
 --                triggers/fn_reservation_order_pending_push.sql: queues "new online order" for staff (PUSH RULE, 0150)
--- FUNCTIONS:     rpc/checkout_order.sql, rpc/cancel_pending_order.sql, rpc/create_gift_wish.sql,
+-- FUNCTIONS:     rpc/checkout_order.sql, rpc/cancel_pending_order.sql, rpc/restore_cancelled_order.sql, rpc/create_gift_wish.sql,
 --                rpc/list_gift_wishes.sql, rpc/gift_wish.sql, rpc/approve_online_order_cloud.sql,
 --                rpc/set_pending_order_status.sql, rpc/switch_step.sql, rpc/fn_discharge_join_tables.sql,
 --                rpc/delete_customer_account.sql, rpc/push_batch.sql (reads the order's kind for the notification)

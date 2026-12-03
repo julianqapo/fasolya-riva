@@ -32,6 +32,8 @@ SELECT is(atk.q(:'pc', format('SELECT count(*) FROM public.customer WHERE id = %
 SELECT is(atk.run(:'pc', format('UPDATE public.customer SET nickname = %L WHERE id = %L', 'x', atk.c(5))), '42501', 'O07 no direct write');
 -- O08 the function of 0158 is not on the cloud: it takes the business as an input
 SELECT is(to_regprocedure('public.list_app_order_lines(bigint,bigint[])'), NULL, 'O08 list_app_order_lines exists only on the shop PC');
+SELECT is(to_regprocedure('public.remove_app_line_after_cancel(bigint,bigint)'), NULL, 'O08 remove_app_line_after_cancel exists only on the shop PC');
+SELECT is(to_regprocedure('public.list_removed_app_order_lines(bigint)'), NULL, 'O08 list_removed_app_order_lines exists only on the shop PC');
 
 SELECT * FROM finish();
 ROLLBACK;

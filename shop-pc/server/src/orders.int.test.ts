@@ -7,9 +7,6 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
 import pg from "pg";
 import { openDatabase, type Database } from "./db.ts";
 import { readCatalog } from "./schema.ts";
@@ -17,7 +14,7 @@ import { createHandler } from "./server.ts";
 import { createOrders, keepOrdersLive, type Orders } from "./orders.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
 import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
-import { signJwt, type Claims } from "./jwt.ts";
+import { signJwt } from "./jwt.ts";
 
 const DB_URL = process.env.FASOLYA_DEV_DB_URL, ADMIN_URL = process.env.FASOLYA_DEV_ADMIN_URL;
 const skip = !DB_URL || !ADMIN_URL ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL (scripts/dev-setup.sh)" : false;
@@ -204,7 +201,7 @@ test("the customer cancels at the same second: the line comes off the bill again
   assert.equal(moved.net, 0, "the cola is back in stock");
 });
 
-test("APPROVAL CHECK: an order cancelled on the cloud after it went on a bill is shown to staff, never taken off by itself", { skip }, async () => {
+test("APPROVAL CHECK: an order cancelled on the cloud after it went on a bill comes off the bill", { skip }, async () => {
   reset();
   const o = order();
   cloudState.downOnSet = true;
@@ -212,44 +209,25 @@ test("APPROVAL CHECK: an order cancelled on the cloud after it went on a bill is
   cloudState.downOnSet = false;
   o.rows[0].status = "cancelled";   // the customer still saw "waiting" and cancelled it
   await orders.check();
-  assert.ok(orders.disagreements().some((d) => d.id_pending === o.rows[0].id && d.id_reservation === bill && d.status === "cancelled"));
-  assert.equal((await linesOn([o.rows[0].id]))[0].is_deleted, false, "the kitchen may be cooking it: staff decide");
-  // the Online orders page's card: the dish, how many, the bill; for staff who handle app orders only
+  const [line] = (await admin.query("SELECT is_deleted, is_wasted FROM public.reservation_order WHERE id_business = 1 AND id_reservation_order_pending = $1", [o.rows[0].id])).rows;
+  assert.equal(line.is_deleted, true, "the customer's cancel takes the dish off the bill");
+  assert.equal(line.is_wasted, false, "nothing was cooked: the stock goes back");
+  assert.ok(orders.disagreements().some((d) => d.id_pending === o.rows[0].id && d.id_reservation === bill && d.status === "cancelled" && !d.wasted));
+  // the Online orders page's message: the dish, how many, the bill; for staff who handle app orders only
   const cards = async (token = owner) => fetch(`${base}/orders/v1/conflicts`, { headers: { authorization: `Bearer ${token}` } });
   const mine = (await (await cards()).json() as { id_pending: number }[]).find((c) => c.id_pending === o.rows[0].id) as Record<string, unknown>;
   assert.deepEqual({ ...mine, product: (mine.product as { en: string }).en }, { id_pending: o.rows[0].id, id_reservation: bill, status: "cancelled",
-    quantity: 1, product: "Cola", order_type: "takeaway", place: null });
+    quantity: 1, product: "Cola", order_type: "takeaway", place: null, is_wasted: false });
   assert.equal(await codeOf(await cards(waiter)), "NO_PERMISSION", "a waiter without online_orders");
   assert.equal(await codeOf(await cards(adam)), "NO_PERMISSION", "this PC serves Riva only");
   assert.equal((await fetch(`${base}/orders/v1/conflicts`)).status, 401, "no login");
-  // Keep on bill: staff called the customer; the card goes for good, also after a restart
-  const keep = (id: unknown, token = owner) => post("/orders/v1/conflicts/keep", { id_pending: id }, token);
-  assert.equal(await codeOf(await keep(o.rows[0].id, waiter)), "NO_PERMISSION");
-  assert.equal(await codeOf(await keep(999999999)), "NOT_FOUND", "not an order in disagreement");
-  assert.equal(await codeOf(await keep("1; drop")), "NOT_FOUND");
-  assert.deepEqual(await (await keep(o.rows[0].id)).json(), { kept: true });
-  assert.equal((await (await cards()).json() as { id_pending: number }[]).some((c) => c.id_pending === o.rows[0].id), false, "kept: no card");
-  await orders.check();
-  assert.equal(orders.disagreements().some((d) => d.id_pending === o.rows[0].id), false, "the next check does not bring it back");
-  const file = join(mkdtempSync(join(tmpdir(), "fasolya-kept-")), "kept.json");
-  const ownerClaims = JSON.parse(Buffer.from(owner.split(".")[1], "base64url").toString()) as Claims;
-  const first = createOrders({ db, cloud: fakeCloud, keptFile: file });
-  await first.check();
-  await first.keep(ownerClaims, o.rows[0].id);
-  const restarted = createOrders({ db, cloud: fakeCloud, keptFile: file });
+  assert.equal((await post("/orders/v1/conflicts/keep", { id_pending: o.rows[0].id }, owner)).status, 405, "staff cannot keep a cancelled order");
+  // the customer sends it back to waiting: the message goes, the old line stays off the bill
+  o.rows[0].status = "pending";
+  const restarted = createOrders({ db, cloud: fakeCloud });
   await restarted.check();
-  assert.equal(restarted.disagreements().some((d) => d.id_pending === o.rows[0].id), false, "a restart remembers what staff kept");
-  // another one: staff take it off the bill instead, and its card goes at once
-  const o2 = order();
-  cloudState.downOnSet = true;
-  await approve(o2.group);
-  cloudState.downOnSet = false;
-  o2.rows[0].status = "cancelled";
-  await orders.check();
-  assert.ok((await (await cards()).json() as { id_pending: number }[]).some((c) => c.id_pending === o2.rows[0].id), "its card");
-  const [line2] = await linesOn([o2.rows[0].id]);
-  assert.equal((await post("/rest/v1/rpc/cancel_order_line", { p_id_reservation_order: Number(line2.id), p_is_wasted: false }, owner)).status, 200);
-  assert.equal((await (await cards()).json() as { id_pending: number }[]).some((c) => c.id_pending === o2.rows[0].id), false, "taken off: no card");
+  assert.equal(restarted.disagreements().some((d) => d.id_pending === o.rows[0].id), false, "a restart reads the cloud, not a file");
+  assert.equal((await linesOn([o.rows[0].id]))[0].is_deleted, true, "the old line stays off the bill");
   cloudState.down = true;
   await assert.rejects(orders.check(), /CLOUD_UNREACHABLE/, "no internet: the check waits for the next reconnection");
 });

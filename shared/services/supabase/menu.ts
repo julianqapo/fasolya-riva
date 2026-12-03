@@ -6,6 +6,7 @@ import { fullName, type MenuDb, type Unit } from "../menu.ts";
 import type { LocalText } from "../text.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
+import { allPages, PAGE } from "./pages.ts";
 
 type ProductRow = {
   id: number; id_menu: number; name: LocalText; description: LocalText | null; unit: Unit; is_prepared: boolean; is_active: boolean; item_left: number | string;
@@ -31,18 +32,23 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
 
   return {
     async load() {
-      const [sections, products, currency] = await withTimeout(Promise.all([
-        client.from("menu").select("id, name").eq("is_deleted", false).order("id"),
-        client.from("product").select("id, id_menu, name, description, unit, is_prepared, is_active, item_left," +
+      const read = async <T,>(q: PromiseLike<{ data: T[] | null; error: { message: string } | null }>) => {
+        const r = await withTimeout(Promise.resolve(q));
+        if (r.error) throw fail(r.error);
+        return r.data ?? [];
+      };
+      const [sections, products, currency] = await Promise.all([
+        allPages((from) => read(client.from("menu").select("id, name").eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
+        allPages((from) => read(client.from("product").select("id, id_menu, name, description, unit, is_prepared, is_active, item_left," +
           " product_price!product_price_product_fkey(price), product_prep!product_prep_product_fkey(cost)")
-          .eq("is_deleted", false).order("id"),
-        client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle(),
-      ]));
-      for (const r of [sections, products, currency]) if (r.error) throw fail(r.error);
+          .eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
+        withTimeout(Promise.resolve(client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle())),
+      ]);
+      if (currency.error) throw fail(currency.error);
       return {
         currency: { code: currency.data?.code ?? "IQD", decimals: currency.data?.decimal_places ?? 0 },
-        sections: (sections.data ?? []).map((s) => ({ id: s.id, name: s.name as LocalText })),
-        products: (products.data as unknown as ProductRow[]).map((p) => {
+        sections: sections.map((s) => ({ id: s.id, name: s.name as LocalText })),
+        products: (products as unknown as ProductRow[]).map((p) => {
           const price = one(p.product_price)?.price;
           const cost = one(p.product_prep)?.cost;
           const stock = Number(p.item_left);
@@ -55,16 +61,21 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
       };
     },
     async sections() {
-      const [sections, currency, held] = await withTimeout(Promise.all([
-        client.from("menu").select("id, name").eq("is_deleted", false).order("id"),
-        client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle(),
+      const read = async <T,>(q: PromiseLike<{ data: T[] | null; error: { message: string } | null }>) => {
+        const r = await withTimeout(Promise.resolve(q));
+        if (r.error) throw fail(r.error);
+        return r.data ?? [];
+      };
+      const [sections, currency, held] = await Promise.all([
+        allPages((from) => read(client.from("menu").select("id, name").eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
+        withTimeout(Promise.resolve(client.from("currency").select("code, decimal_places").eq("is_base", true).maybeSingle())),
         // only each product's section: how many each one holds (SECTION EMPTY RULE)
-        client.from("product").select("id_menu").eq("is_deleted", false),
-      ]));
-      for (const r of [sections, currency, held]) if (r.error) throw fail(r.error);
-      const count = (id: number) => (held.data ?? []).filter((p) => p.id_menu === id).length;
+        allPages((from) => read(client.from("product").select("id_menu").eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
+      ]);
+      if (currency.error) throw fail(currency.error);
+      const count = (id: number) => held.filter((p) => p.id_menu === id).length;
       return { currency: { code: currency.data?.code ?? "IQD", decimals: currency.data?.decimal_places ?? 0 },
-        sections: (sections.data ?? []).map((s) => ({ id: s.id, name: s.name as LocalText, count: count(s.id) })) };
+        sections: sections.map((s) => ({ id: s.id, name: s.name as LocalText, count: count(s.id) })) };
     },
     // the Menu table: one page sorted, searched and counted by the database (list_menu_products, TABLE READ RULE)
     async list(q) {
@@ -99,9 +110,12 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
     async photos(idProduct) {
       // IMAGE SYNC RULE: a photo shows where its file is: in the cloud once uploaded; on a hybrid shop PC also while it waits
       // to go (local_path; the PC links only the files it has). Neither (local_path NULL, never uploaded): lost.
-      const { data, error } = await withTimeout(Promise.resolve(client.from("product_img").select("id, cloud_path, is_main, is_uploaded, local_path")
-        .eq("id_product", idProduct).order("is_main", { ascending: false }).order("id")));
-      if (error) throw fail(error);
+      const data = await allPages(async (from) => {
+        const r = await withTimeout(Promise.resolve(client.from("product_img").select("id, cloud_path, is_main, is_uploaded, local_path")
+          .eq("id_product", idProduct).order("is_main", { ascending: false }).order("id").range(from, from + PAGE - 1)));
+        if (r.error) throw fail(r.error);
+        return r.data ?? [];
+      });
       if (!data?.length) return [];
       const lost = (r: { is_uploaded: boolean; local_path: string | null }) => !r.is_uploaded && !r.local_path;
       const paths = data.filter((r) => !lost(r)).map((r) => r.cloud_path);

@@ -112,7 +112,8 @@ export interface ShopPcDb {
    *  view_reports see everyone's, others their own). Errors: INVALID_VALUE (this PC is not switched off), LOGIN_AGAIN,
    *  STAFF_INACTIVE, NO_PERMISSION. */
   unsentChanges(): Promise<{ total: number; cards: UnsentCard[] }>;
-  /** The setup page, on the shop PC. */
+  /** The setup page, on the shop PC. From another device the PC asks for a staff login (LOGIN_AGAIN); on this computer
+   *  it answers with none, so the installer page works before anyone has logged in. */
   setupStatus(): Promise<SetupStatus>;
   /** A staff member asks for this PC. Errors: WRONG_LOGIN, LOGIN_BLOCKED, STAFF_INACTIVE, BUSINESS_CLOSED,
    *  CLOUD_UNREACHABLE, ALREADY_PAIRED. */
@@ -127,8 +128,9 @@ export interface ShopPcDb {
   /** Update now (the owner, on the shop PC's address): the PC finishes its printing and starts the new version; tablets
    *  show "server offline" for a few seconds. Errors: OWNER_ONLY, NO_UPDATE (none is ready), CLOUD_ONLY (on the cloud). */
   updateNow(): Promise<void>;
-  /** On the shop PC's setup page: the network card tablets reach it on (no login at the PC itself; from another device a
-   *  staff login of this PC). Errors: LOGIN_AGAIN (log in on this PC first), INVALID_VALUE (that card is not on the PC now). */
+  /** On the shop PC's setup page: the network card tablets reach it on (no login at the PC itself; from a tablet the
+   *  owner's login). Errors: LOGIN_AGAIN (log in on this PC first), OWNER_ONLY (a waiter), INVALID_VALUE (that card is not
+   *  on the PC now). */
   chooseNetwork(card: string): Promise<SetupStatus>;
   /** Check now, on the shop PC's setup page: the PC asks the cloud at once whether the owner switched to it, and answers where
    *  it stands then (`problem` CLOUD_UNREACHABLE when the cloud did not answer). */

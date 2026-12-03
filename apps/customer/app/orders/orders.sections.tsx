@@ -69,6 +69,7 @@ export function OrderDetail({ t, lang, s }: Omit<ViewProps, "rtl">) {
       <div className={ui.tot}><div className={ui.big}><span>{t("total")}</span><span className={ui.amt}>{money(i.total, c, lang)}</span></div></div>
       <div className={ui.acts}>
         {i.cancel ? <Button variant="quietDanger" data-help="cancel-order" loading={s.busy} onClick={() => void s.cancel()}>{t("cancel_order")}</Button>
+          : i.restore ? <Button data-help="restore-order" loading={s.busy} onClick={() => void s.restore()}>{t("still_want")}</Button>
           : i.place && <Button data-help="order-again" onClick={() => s.again(i.place!.slug)}>{t("order_again")}</Button>}
       </div>
     </>

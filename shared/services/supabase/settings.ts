@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { City, SettingsDb } from "../settings.ts";
 import { caller } from "./rpc.ts";
+import { allPages, PAGE } from "./pages.ts";
 
 type CityRow = { id: number; name_en: string; name_ar: string | null; name_syr: string | null; name_ku: string | null; province_en: string | null };
 const city = (c: CityRow): City => ({ id: c.id, name: { en: c.name_en, ar: c.name_ar, syr: c.name_syr, ku: c.name_ku }, province: c.province_en });
@@ -11,13 +12,14 @@ const CITY = "id, name_en, name_ar, name_syr, name_ku, province_en";
 export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: string) => void): SettingsDb {
   const { call, rows } = caller(client, onLoginGone);
   const notes = async () =>
-    (await rows<{ id: number; shortcut: string }[]>(client.from("shortcut_order").select("id, shortcut").order("shortcut"))).map((n) => ({ id: n.id, text: n.shortcut }));
+    (await allPages((from) => rows<{ id: number; shortcut: string }[]>(client.from("shortcut_order").select("id, shortcut").order("shortcut").order("id").range(from, from + PAGE - 1)))).map((n) => ({ id: n.id, text: n.shortcut }));
   return {
     async currencies() {
       const [cur, rates] = await Promise.all([
-        rows<{ id: number; code: string; symbol: string; decimal_places: number; is_base: boolean; is_active: boolean }[]>(client.from("currency")
-          .select("id, code, symbol, decimal_places, is_base, is_active").order("id")),
-        rows<{ id_currency_from: number; rate: number | string }[]>(client.from("exchange_rate").select("id_currency_from, rate")),
+        allPages((from) => rows<{ id: number; code: string; symbol: string; decimal_places: number; is_base: boolean; is_active: boolean }[]>(client.from("currency")
+          .select("id, code, symbol, decimal_places, is_base, is_active").order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<{ id_currency_from: number; rate: number | string }[]>(client.from("exchange_rate").select("id_currency_from, rate")
+          .order("id_currency_from").order("id_currency_to").range(from, from + PAGE - 1))),
       ]);
       return cur.map((c) => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base, isActive: c.is_active,
         rate: c.is_base ? null : ((r) => (r ? Number(r.rate) : null))(rates.find((r) => r.id_currency_from === c.id)) }));

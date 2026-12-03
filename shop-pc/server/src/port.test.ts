@@ -10,7 +10,7 @@ import { keepPort } from "./port.ts";
 
 const hold = (answer: string) => new Promise<{ s: Server; port: number }>((resolve) => {
   const s = createServer((_q, r) => r.end(answer));
-  s.listen(0, () => resolve({ s, port: (s.address() as AddressInfo).port }));
+  s.listen(0, "127.0.0.1", () => resolve({ s, port: (s.address() as AddressInfo).port }));
 });
 const free = (s: Server) => new Promise((r) => { s.close(r); s.closeAllConnections(); });
 const until = async (ok: () => boolean) => { for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); };
@@ -31,6 +31,7 @@ test("another program holds the port: the program works on, says so once, and ta
   assert.equal(twin, false, "not another Fasolya");
   await free(other);
   await until(() => mine.listening);
+  assert.equal((mine.address() as AddressInfo).address, "127.0.0.1", "the setup page answers only on this computer");
   assert.equal(await (await fetch(`http://127.0.0.1:${port}/`)).text(), "fasolya", "the port is free: the setup page opens");
   p.stop();
   await free(mine);

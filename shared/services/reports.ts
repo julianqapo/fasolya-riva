@@ -1,6 +1,6 @@
-// shared/services/reports.ts — what the Reports page needs from the database: sales from the closed bills of a period
-// that had something on them (an empty bill opened by mistake is not a sale)
-// (reservation: final totals in the base currency), the running totals per currency (business_summary: cash in the
+// shared/services/reports.ts — what the Reports page needs from the database: sales of a period, counted by
+// report_period_sales (how many closed bills had something on them, their total and their discounts; an empty bill
+// opened by mistake is not a sale), the running totals per currency (business_summary: cash in the
 // drawer, tips, owed to suppliers, owed by customers), how many suppliers and customers are owed, and the month-end
 // snapshots (list_month_ends).
 // Reads only. The page knows only this interface.

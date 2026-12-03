@@ -10,7 +10,8 @@
 //      install.env), readable by the program alone. Why a file: no password on a service's command line.
 //   4. The first version's folder (versions/<version>) and versions/current: the launcher (run.mjs) runs it.
 //   5. Windows only: the program as the Windows service "Fasolya" (WinSW), after PostgreSQL, restarted on failure; and a
-//      firewall rule letting the shop's tablets reach the program (ports 80, 443, 3400 and the Wi-Fi name, mDNS).
+//      firewall rule letting the shop's tablets reach the program (ports 80 and 443, and the Wi-Fi name, mDNS).
+//      Port 3400 is the setup page on this computer only (port.ts); the firewall does not open it.
 //      (Linux: the .deb's systemd unit and its postinst do these.)
 // Why a program and not the installer's own script: the same steps on both systems, written once and tested.
 import { execFileSync } from "node:child_process";
@@ -125,11 +126,13 @@ function windowsService(installDir: string, dataDir: string) {
   try { run(exe, ["stop"]); } catch { /* not running */ }
   try { run(exe, ["install"]); } catch { /* installed already (a repair) */ }
   run(exe, ["start"]);
-  // the tablets reach the program on the shop's network: its ports (80, 443, 3400, and the announced name's mDNS), not one
+  // the tablets reach the program on the shop's network: ports 80 and 443, and the announced name's mDNS, not one
   // program file, since each version may run on its own Node.js (runtime\node-<v>, CLAUDE.md: Upgrading PostgreSQL itself);
   // any network kind, since a shop's Wi-Fi is often marked "public". Both rules are named Fasolya, so one delete removes both.
+  // 3400 is not here: the setup page answers only on this computer (port.ts). Deleting the old rule first drops a 3400
+  // allowance left by an earlier install.
   try { run("netsh", ["advfirewall", "firewall", "delete", "rule", "name=Fasolya"]); } catch { /* none yet */ }
-  run("netsh", ["advfirewall", "firewall", "add", "rule", "name=Fasolya", "dir=in", "action=allow", "protocol=TCP", "localport=80,443,3400",
+  run("netsh", ["advfirewall", "firewall", "add", "rule", "name=Fasolya", "dir=in", "action=allow", "protocol=TCP", "localport=80,443",
     "enable=yes", "profile=any"]);
   run("netsh", ["advfirewall", "firewall", "add", "rule", "name=Fasolya", "dir=in", "action=allow", "protocol=UDP", "localport=5353",
     "enable=yes", "profile=any"]);

@@ -124,6 +124,8 @@ export interface OrdersService {
   mine(): Promise<MyOrders>;
   /** Only while the place has not answered (cancel_pending_order). Errors: ORDER_NOT_PENDING, NOT_FOUND. */
   cancel(idBusiness: number, group: string): Promise<void>;
+  /** Send a cancelled order back to waiting (restore_cancelled_order). Only the customer who cancelled. Errors: ORDER_NOT_PENDING. */
+  restore(idBusiness: number, group: string): Promise<void>;
   /** 20 a page, newest first (list_my_visits). */
   visits(offset: number): Promise<{ visits: Visit[]; hasMore: boolean }>;
 }

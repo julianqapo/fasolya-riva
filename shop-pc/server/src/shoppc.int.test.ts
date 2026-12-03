@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { migrate } from "./migrate.ts";
 import { openDatabase, type Database } from "./db.ts";
-import { downloadBusiness, downloadLog, type Progress } from "./download.ts";
+import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./download.ts";
 import { startSync } from "./sync.ts";
 import { logCertificateNotRenewed, logClockDrift, logPortBusy } from "./errorlog.ts";
 import { startLogPush } from "./logs.ts";
@@ -137,6 +137,21 @@ const count = async (c: pg.Client, table: string) =>
   Number((await c.query(`SELECT count(*) AS n FROM public.${table} WHERE ${table === "business" ? "id" : "id_business"} = 1`)).rows[0].n);
 
 test("the first copy: every row of Riva, nothing of Adam, the counters past them, and the waiter logs in without the cloud", { skip }, async () => {
+  // a field the cloud has and this PC does not: the copy stops and saves nothing. Before, the insert dropped the field
+  // and the copy still said it worked.
+  const extra: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
+    if (name === "download_rows" && body.p_table === "business") {
+      const rows = await sourceRows("business", 0) as Record<string, unknown>[];
+      if (!rows.length) throw new Error("the dev database has no business 1");
+      return { rows: rows.map((r) => ({ ...r, brand_new: true })) } as T;
+    }
+    return fakeCloud.rpc(name, body);
+  } };
+  await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: extra, idBusiness: 1, idLocalServer: PC, freeze: false }),
+    (e: unknown) => e instanceof DownloadError && e.code === "PC_OLDER" && /business\.brand_new/.test((e as Error).message));
+  assert.equal(await count(shop, "business"), 0, "a refused copy saves nothing");
+  cloudState.pages.length = 0;
+  cloudState.steps.length = 0;
   // the internet drops at the 6th page: what was copied stays, and the next try goes on after it (owner, 2026-12-02).
   // Before, the whole copy was undone and every try after a finished copy was refused (LOCAL_NOT_EMPTY)
   cloudState.loseAtPage = 6;
@@ -181,6 +196,18 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
     /already holds another business/, "never over another business");
   await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, idLocalServer: randomUUID(), freeze: false }),
     /already holds another business, or an older copy/, "never over an older copy of another PC id");
+  if (await count(source, "log") > 0) {
+    const logExtra: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
+      if (name === "download_rows" && body.p_table === "log") {
+        const rows = await sourceRows("log", Number(body.p_offset)) as Record<string, unknown>[];
+        return { rows: rows.map((r) => ({ ...r, brand_new: true })) } as T;
+      }
+      return fakeCloud.rpc(name, body);
+    } };
+    await assert.rejects(downloadLog({ adminUrl: shopAdmin, cloud: logExtra, idBusiness: 1, logMaxId: await logMaxId() }),
+      (e: unknown) => e instanceof DownloadError && e.code === "PC_OLDER" && /log\.brand_new/.test((e as Error).message));
+    assert.equal(await count(shop, "log"), 0, "a refused Log page saves nothing");
+  }
   assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }) !== null, true, "then the old Log rows");
   assert.equal(await count(shop, "log"), await count(source, "log"));
   assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }), null, "once only");

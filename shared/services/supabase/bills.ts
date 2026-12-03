@@ -8,6 +8,7 @@ import type { BillMoney, BillsDb, Currency, KitchenLine, Place } from "../bills.
 import type { OrderType } from "../online-orders.ts";
 import type { LocalText } from "../text.ts";
 import { watchTables } from "./live.ts";
+import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
 
 type StaffName = { username: string | null; is_admin: boolean };
@@ -22,22 +23,22 @@ const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? nul
 
 export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string) => void): BillsDb {
   const { call, rows } = caller(client, onLoginGone);
-  const currencies = async () => (await rows<CurrencyRow[]>(client.from("currency")
-    .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id"))).map(currency);
+  const currencies = async () => (await allPages((from) => rows<CurrencyRow[]>(client.from("currency")
+    .select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)))).map(currency);
 
   return {
     async floor() {
       const end = startOfDay(new Date(), businessZone(), 1);   // the end of today on the business's own clock (zone.ts)
       const [places, bills, cur, bookings] = await Promise.all([
-        rows<PlaceRow[]>(client.from("place").select("id, number, characters, status").eq("is_deleted", false).order("number")),
-        rows<(BillRow & { bill_requested_at: string | null })[]>(client.from("reservation")
+        allPages((from) => rows<PlaceRow[]>(client.from("place").select("id, number, characters, status").eq("is_deleted", false).order("number").order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<(BillRow & { bill_requested_at: string | null })[]>(client.from("reservation")
           .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, bill_requested_at")
-          .eq("is_discharged", false).order("created_at")),
+          .eq("is_discharged", false).order("created_at").order("id").range(from, from + PAGE - 1))),
         currencies(),
         // each table's bookings still waiting from now to the end of today: the Floor shows the first as "Reserved 21:00"
-        rows<{ id_place: number; booked_for: string; people_count: number | null }[]>(client.from("booking")
+        allPages((from) => rows<{ id_place: number; booked_for: string; people_count: number | null }[]>(client.from("booking")
           .select("id_place, booked_for, people_count").eq("status", "pending").gte("booked_for", new Date().toISOString())
-          .lt("booked_for", end.toISOString()).order("booked_for")),
+          .lt("booked_for", end.toISOString()).order("booked_for").order("id").range(from, from + PAGE - 1))),
       ]);
       return {
         base: cur.find((c) => c.isBase) ?? cur[0],
@@ -64,13 +65,13 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         rows<(BillRow & { bill_requested_at: string | null; join_token: string; place: PlaceRow | PlaceRow[] | null })>(client.from("reservation")
           .select("id, id_place, order_type, total, final_total, paid, is_discharged, created_at, bill_requested_at, join_token, place:place!reservation_place_fkey(id, number, characters, status)")
           .eq("id", id).single()),
-        rows<{ id: number; id_product: number; quantity: number | string; price_sell: number | string; note: string | null; is_done: boolean;
+        allPages((from) => rows<{ id: number; id_product: number; quantity: number | string; price_sell: number | string; note: string | null; is_done: boolean;
           created_at: string; product: { name: LocalText } | { name: LocalText }[] | null; staff: StaffName | StaffName[] | null }[]>(client.from("reservation_order")
           .select("id, id_product, quantity, price_sell, note, is_done, created_at, product:product!reservation_order_product_fkey(name), staff:staff!reservation_order_staff_fkey(username, is_admin)")
-          .eq("id_reservation", id).is("parent_order_id", null).eq("is_deleted", false).order("id")),
-        rows<{ id: number; type: string; payment_method: string | null; amount: number | string; id_currency: number; is_change: boolean;
+          .eq("id_reservation", id).is("parent_order_id", null).eq("is_deleted", false).order("id").range(from, from + PAGE - 1))),
+        allPages((from) => rows<{ id: number; type: string; payment_method: string | null; amount: number | string; id_currency: number; is_change: boolean;
           id_reversed_transaction: number | null; created_at: string }[]>(client.from("reservation_transaction")
-          .select("id, type, payment_method, amount, id_currency, is_change, id_reversed_transaction, created_at").eq("id_reservation", id).order("id")),
+          .select("id, type, payment_method, amount, id_currency, is_change, id_reversed_transaction, created_at").eq("id_reservation", id).order("id").range(from, from + PAGE - 1))),
         rows<{ type: "amount" | "percent"; value: number | string } | null>(client.from("reservation_discount")
           .select("type, value").eq("id_reservation", id).maybeSingle()),
         currencies(),
@@ -116,13 +117,13 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         p_id_business_customer: args.p_id_business_customer ?? null, p_note: args.p_note ?? null });
     },
     async kitchen() {
-      const data = await rows<{ id: number; id_reservation: number; quantity: number | string; note: string | null; created_at: string;
+      const data = await allPages((from) => rows<{ id: number; id_reservation: number; quantity: number | string; note: string | null; created_at: string;
         product: { name: LocalText } | { name: LocalText }[] | null;
         bill: { order_type: OrderType; is_discharged: boolean; place: { number: number } | { number: number }[] | null } | null }[]>(
         client.from("reservation_order")
           .select("id, id_reservation, quantity, note, created_at, product:product!reservation_order_product_fkey(name)," +
             " bill:reservation!reservation_order_bill_fkey(order_type, is_discharged, place:place!reservation_place_fkey(number))")
-          .eq("is_done", false).eq("is_deleted", false).is("parent_order_id", null).order("created_at"));
+          .eq("is_done", false).eq("is_deleted", false).is("parent_order_id", null).order("created_at").order("id").range(from, from + PAGE - 1)));
       return data.filter((l) => l.bill && !l.bill.is_discharged).map((l): KitchenLine => ({ id: l.id, idBill: l.id_reservation,
         placeNumber: one(l.bill!.place)?.number ?? null, orderType: l.bill!.order_type, name: one(l.product)?.name ?? {},
         quantity: Number(l.quantity), note: l.note, createdAt: new Date(l.created_at) }));

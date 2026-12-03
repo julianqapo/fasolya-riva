@@ -1,8 +1,8 @@
 // apps/staff/app/(shared)/online-orders/online-orders.logic.ts — the Online orders page's state and actions: Waiting or
 // Approved (the switch in the top bar); the app orders waiting for staff, which one is open, the lines staff unticked with
 // their reasons, approving and rejecting; the approved orders on their way (online-orders.approved.ts). On a hybrid shop's
-// PC also the app orders the customer cancelled after they went on a bill (its APPROVAL CHECK): one card each, with Open
-// bill and Keep on bill, until staff decide.
+// PC also the app orders the customer cancelled after they went on a bill (its APPROVAL CHECK): the line is already off
+// the bill, and the page says only the customer can send it again.
 // Data only through useServices() (CLAUDE.md section 5). No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -34,7 +34,6 @@ export function useOnlineOrders(t: T) {
   const [data, setData] = useState<WaitingOrders | null>(null);
   // a hybrid shop's PC: the app orders cancelled after they went on a bill here (none on the cloud)
   const [conflicts, setConflicts] = useState<OrderConflict[]>([]);
-  const [keeping, setKeeping] = useState<number | null>(null);         // one tap = one request
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   // Waiting or Approved, as designed in parked/apple-design/studio.html
@@ -149,21 +148,7 @@ export function useOnlineOrders(t: T) {
     void answer(o, o.lines.map((l) => ({ id: l.id, reason: rejectReason.trim() })));
   }, [orders, rejecting, rejectReason, answer]);
 
-  /** Keep on bill: staff called the customer, or the kitchen cooked it already; its card goes. */
-  const keepConflict = useCallback(async (c: OrderConflict, dish: string) => {
-    setKeeping(c.idPending);
-    try {
-      await withTimeout(db.onlineOrders.keepConflict(c.idPending));
-      setConflicts((all) => all.filter((x) => x.idPending !== c.idPending));
-      toast(t("toast.kept", { dish, bill: c.idBill }));
-    } catch (e) {
-      const code = errorCode(e);
-      // gone already (taken off on another tablet, or its bill closed): the card goes; anything else says why
-      if (code === "NOT_FOUND") setConflicts((all) => all.filter((x) => x.idPending !== c.idPending));
-      else toast(t(errorKey(code)), "danger");
-    } finally { setKeeping(null); }
-  }, [db, toast, t]);
-  /** Open bill: the bill it is on, to take it off there (cancel the item) or check it. */
+  /** Open bill: the bill the dish was on, so staff can stop the kitchen if the ticket already printed. */
   const openBill = useCallback((id: number) => router.push(`/bill/?id=${id}`), [router]);
 
   const pick = useCallback((group: string | null) => {
@@ -176,7 +161,7 @@ export function useOnlineOrders(t: T) {
     currency: data?.currency ?? { code: "IQD", decimals: 0 }, orders, shown, counts, filter, setFilter, selected, selectedOrder, pick, fresh,
     minutesWaiting, minutesLeft, usedShare, isTicked, totalOf, countOf, allUnticked, linesOf, toggleLine, setLineReason,
     busy, problem, approve, openReject, closeReject, rejecting, rejectReason, setRejectReason, rejectAll,
-    view, setView, approved: approvedPart, conflicts, keeping, keepConflict: (c: OrderConflict, dish: string) => void keepConflict(c, dish), openBill,
+    view, setView, approved: approvedPart, conflicts, openBill,
   };
 }
 export type OnlineOrdersState = ReturnType<typeof useOnlineOrders>;

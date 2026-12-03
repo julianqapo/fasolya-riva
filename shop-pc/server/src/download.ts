@@ -9,6 +9,10 @@
 //      first rows of the table. Business and business_sync come first, together, with this PC's id, so a half copy is
 //      always known as this PC's own. (Replaced: one transaction, refused with LOCAL_NOT_EMPTY on any retry; when the
 //      cloud's answer to 'hybrid_started' was lost, the PC refused its own copy for good while the cloud stayed frozen.)
+//      A field the cloud's row has and this PC's table does not stops the copy (PC_OLDER) and saves that page nothing:
+//      the insert would otherwise drop the field and still say the copy worked. Why: the cloud is updated first, so a PC
+//      still on the older program meets a new column. Example: a switch before this PC's update drops a new stock column,
+//      the copy says it worked, and the kitchen's count is wrong from the first day.
 //   2. every id counter moved past the copied rows (the Log's past the cloud's highest Log id), so a new row here never
 //      takes an id a copied row has;
 //   3. this PC recorded as the server in its own business_sync; then the cloud is told (switch_step 'hybrid_started') and
@@ -26,6 +30,22 @@ import type { Cloud } from "./cloud.ts";
 export type Progress = { table: string; tablesDone: number; tables: number; rows: number; total: number | null };
 const PAGE = 1000;   // download_rows answers at most 1000 rows a page
 const NAME = /^[a-z_][a-z0-9_]*$/;
+
+/** The first `table.field` a cloud row has that this PC's table does not, or null. The insert
+ *  (`jsonb_populate_recordset`) drops such a field and still succeeds, so the copy must refuse it first. */
+export function fieldThisPcLacks(table: string, rows: readonly unknown[], columns: ReadonlySet<string>): string | null {
+  for (const row of rows) {
+    if (row === null || typeof row !== "object") continue;
+    for (const key of Object.keys(row)) if (!columns.has(key)) return `${table}.${key}`;
+  }
+  return null;
+}
+
+async function columnsOf(client: { query: (sql: string, params: unknown[]) => Promise<{ rows: { n: string }[] }> }, table: string): Promise<Set<string>> {
+  const r = await client.query(`SELECT a.attname AS n FROM pg_catalog.pg_attribute a
+     WHERE a.attrelid = $1::regclass AND a.attnum > 0 AND NOT a.attisdropped`, [`public.${table}`]);
+  return new Set(r.rows.map((row) => row.n));
+}
 
 /** The copy refused before it began, with the setup page's code. */
 export class DownloadError extends Error {
@@ -57,10 +77,16 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
       throw e;
     }
   };
-  /** One page of a table from `offset`, saved; a row already here is skipped. Returns how many rows the page had. */
+  const known = new Map<string, Set<string>>();
+  /** One page of a table from `offset`, saved; a row already here is skipped. Returns how many rows the page had.
+   *  A field this PC's table does not have refuses the page before the insert (PC_OLDER): nothing of it is saved. */
   const page = async (table: string, offset: number) => {
     const got = await opts.cloud.rpc<{ rows: unknown[] }>("download_rows", { p_table: table, p_offset: offset }, {});
     if (got.rows.length) {
+      let cols = known.get(table);
+      if (!cols) { cols = await columnsOf(client, table); known.set(table, cols); }
+      const extra = fieldThisPcLacks(table, got.rows, cols);
+      if (extra) throw new DownloadError("PC_OLDER", `the cloud has ${extra}, which this PC's program does not: update this PC, then switch again`);
       await client.query(`INSERT INTO public.${table} SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.${table}, $1) ON CONFLICT DO NOTHING`,
         [JSON.stringify(got.rows)]);
     }
@@ -132,9 +158,12 @@ export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusi
   try {
     // done once already (null): nothing to do
     if ((await client.query("SELECT is_log_download_done AS d FROM public.business_sync WHERE id_business = $1", [opts.idBusiness])).rows[0]?.d !== false) return null;
+    const logColumns = await columnsOf(client, "log");
     for (let offset = 0; ; offset += PAGE) {
       const page = await opts.cloud.rpc<{ rows: { id: number }[] }>("download_rows", { p_table: "log", p_offset: offset }, {});
       if (page.rows.length) {
+        const extra = fieldThisPcLacks("log", page.rows, logColumns);
+        if (extra) throw new DownloadError("PC_OLDER", `the cloud has ${extra}, which this PC's program does not: update this PC, then switch again`);
         await client.query("BEGIN");
         await client.query("SET LOCAL session_replication_role = replica");
         await client.query(`INSERT INTO public.log SELECT * FROM pg_catalog.jsonb_populate_recordset(NULL::public.log, $1) ON CONFLICT DO NOTHING`,

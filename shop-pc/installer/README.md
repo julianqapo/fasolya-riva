@@ -14,7 +14,7 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 | Program files | `C:\Program Files\Fasolya`: Node.js, PostgreSQL 17, the launcher `run.mjs`, `release-key.pub`, `install.env`, WinSW (`FasolyaService.exe`) | `/usr/lib/fasolya`: Node.js, `run.mjs`, `release-key.pub`, `install.env` |
 | Data | `C:\ProgramData\Fasolya`: `versions\`, `config.env`, `pgdata\`, `logs\`; only SYSTEM and administrators may open it | `/var/lib/fasolya`: `versions/`, `config.env`, `logs/`; only the `fasolya` user may open it |
 | PostgreSQL | its own service `FasolyaPostgreSQL`, port 54320, this computer only | the system's PostgreSQL (a dependency; its fixes at 4:30, below) |
-| The program | the Windows service `Fasolya` (WinSW), after PostgreSQL, restarted on failure; firewall rules for its ports (TCP 80, 443, 3400; UDP 5353) | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
+| The program | the Windows service `Fasolya` (WinSW), after PostgreSQL, restarted on failure; firewall rules for its ports (TCP 80, 443; UDP 5353). Port 3400 is the setup page on this computer only and is not opened | the systemd service `fasolya`, its own user (in `lp` for USB printers), allowed ports 80 and 443 |
 | Never sleeps | the program sets Windows' power settings at every start (`shop-pc/server/src/awake.ts`) | `/lib/systemd/sleep.conf.d/fasolya.conf` |
 | Right time | the program turns automatic time on at every start (`shop-pc/server/src/clock.ts`) | `systemd-timesyncd` (a dependency), turned on by the package |
 | Runtime pieces (below) | `C:\Program Files\Fasolya\runtime` | `/var/lib/fasolya/runtime` |

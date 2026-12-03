@@ -107,7 +107,7 @@ const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 const cloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: config.cloudTokenFile }) : null;
 const syncCloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: join(config.dataDir, "sync-token") }) : null;
 const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets and the 4 am update
-const orders = cloud ? createOrders({ db, cloud, keptFile: join(config.dataDir, "kept-orders.json") }) : undefined;
+const orders = cloud ? createOrders({ db, cloud }) : undefined;
 // a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
 let stopOrders: (() => void) | null = null;
@@ -152,10 +152,10 @@ const printers = { found: () => {
   return found.list;
 } };
 let emergency: Emergency | null = null;
-// the network card tablets reach this PC on (network.ts): the router's card is looked for at start and every minute
+// the network card tablets reach this PC on (network.ts). The route is looked up below, once the name and the emergency
+// door exist, and again every minute: with several cards and no saved choice, nothing is published until the route is
+// known, and then the name is pointed at once (not at the next 5 minutes).
 const network = createNetwork({ file: join(config.dataDir, "network.json") });
-void network.refresh();
-setInterval(() => void network.refresh(), 60_000).unref();
 // the PC's clock against the cloud's (clock.ts, LOCAL CLOCK RULE)
 const clock = config.cloudUrl ? startClock({ cloudUrl: config.cloudUrl, onChange: () => lifecycle?.clockChanged(),
   correct: installed && process.platform === "win32" ? () => runCommand("w32tm.exe", ["/resync", "/rediscover"]) : undefined,
@@ -163,8 +163,8 @@ const clock = config.cloudUrl ? startClock({ cloudUrl: config.cloudUrl, onChange
 const handlerDeps: Parameters<typeof createHandler>[0] = { clockWrong: () => clock?.wrong() ?? false, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n) } : undefined,
   emergency: () => emergency?.status() ?? null,
-  // a new choice points the name at once, not at the next 5 minutes
-  network: { status: () => network.status(), choose: (card: string) => { const ok = network.choose(card); if (ok) https?.point(); return ok; } } };
+  // a new choice points the name at once, and looks at the emergency door again (the address just became known)
+  network: { status: () => network.status(), choose: (card: string) => { const ok = network.choose(card); if (ok) followRoute(); return ok; } } };
 const handler = createHandler(handlerDeps);
 const server = createServer(handler);
 server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
@@ -203,6 +203,11 @@ if (pairing && cloud && config.httpsPort > 0) {
   startWhenNamed();
   setInterval(startWhenNamed, 60_000).unref();
 }
+/** Points the public name at the card in use, and looks at the emergency door again. Called when the route is known
+ *  and when the owner chooses a card: not at the next 5 minutes, and not while the card is still unknown. */
+function followRoute() { https?.point(); void emergency?.look(); }
+void network.refresh().then(followRoute);
+setInterval(() => void network.refresh().then(followRoute), 60_000).unref();
 // updates (updates.ts): only on an installed PC, which the launcher names (run.mjs); the release key comes from the install
 let updates: Updates | null = null;
 // FASOLYA_PLATFORM: to try the updates on a developer's computer, which no package is built for (the updater then fetches

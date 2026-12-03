@@ -2,7 +2,7 @@
 // anything else, above all a name that is not in the catalog, is refused before it reaches SQL.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildRead, parseSelect, RequestError } from "./rest.ts";
+import { buildRead, overCap, parseSelect, READ_CAP, RequestError } from "./rest.ts";
 import type { Catalog } from "./schema.ts";
 
 const catalog: Catalog = {
@@ -70,6 +70,22 @@ test("refused: unknown tables, columns and keys, bad names, unknown operators an
   refused(() => read("reservation", "select=id,menu(id)"), "PGRST200");
   refused(() => read("reservation", "select=id,place!wrong_fkey(id)"), "PGRST200");
   refused(() => read("place", "select=id,(select 1)"), "PGRST100");
+});
+
+test("one answer holds at most 100 rows, and a read with no limit is not shortened", () => {
+  assert.equal(READ_CAP, 100);
+  const open = read("place", "select=id");
+  assert.equal(open.open, true);
+  assert.match(open.sql, /LIMIT 101/);
+  const page = read("place", "select=id&limit=100&offset=100");
+  assert.equal(page.open, false);
+  assert.match(page.sql, /LIMIT 100 OFFSET 100/);
+  refused(() => read("reservation", "select=id&limit=5000"), "PGRST100");
+  refused(() => read("place", "select=id&limit=101"), "PGRST100");
+  assert.equal(overCap(true, "GET", 101), true);
+  assert.equal(overCap(true, "GET", 100), false, "a table of 100 comes back whole");
+  assert.equal(overCap(false, "GET", 101), false, "a page that asked for 100 is not this check");
+  assert.equal(overCap(true, "HEAD", 101), false, "a count sends no rows");
 });
 
 test("the select list reader", () => {

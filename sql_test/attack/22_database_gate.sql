@@ -114,13 +114,17 @@ SELECT is(pg_temp.direct($$INSERT INTO public.staff (id, id_business, username, 
   'T11 a username with capitals');
 SELECT is(pg_temp.direct($$UPDATE public.business SET email = 'Owner902@ATK.test' WHERE id = 902$$), '23514', 'T11 a business email with capitals');
 -- T12 (cloud): an app order's final status, a gifter, and answers stay as they are
-SELECT CASE WHEN to_regclass('public.reservation_order_pending') IS NULL THEN skip('T12 cloud only', 4) ELSE
+SELECT CASE WHEN to_regclass('public.reservation_order_pending') IS NULL THEN skip('T12 cloud only', 5) ELSE
   is(pg_temp.direct($$INSERT INTO public.reservation_order_pending (id, id_business, order_group, order_type, id_product, quantity, id_customer, status)
        VALUES (7000, 902, gen_random_uuid(), 'takeaway', 5000, 1, '00000000-0000-4000-8000-0000000000c3', 'cancelled')$$), 'saved', 'T12 setup: a cancelled app order')
   || E'\n' || is(pg_temp.direct($$INSERT INTO public.reservation_order_pending (id, id_business, order_group, order_type, id_product, quantity, id_customer, status)
        VALUES (7000, 902, gen_random_uuid(), 'takeaway', 5000, 1, '00000000-0000-4000-8000-0000000000c3', 'cancelled');
-       UPDATE public.reservation_order_pending SET status = 'pending' WHERE id_business = 902 AND id = 7000$$), 'ORDER_NOT_PENDING',
-       'T12 a cancelled app order set back to waiting')
+       UPDATE public.reservation_order_pending SET status = 'pending' WHERE id_business = 902 AND id = 7000$$), 'NO_PERMISSION',
+       'T12 a direct write sends a cancelled order back to waiting')
+  || E'\n' || is(pg_temp.direct($$INSERT INTO public.reservation_order_pending (id, id_business, order_group, order_type, id_product, quantity, id_customer, status)
+       VALUES (7000, 902, gen_random_uuid(), 'takeaway', 5000, 1, '00000000-0000-4000-8000-0000000000c3', 'cancelled');
+       UPDATE public.reservation_order_pending SET status = 'approved' WHERE id_business = 902 AND id = 7000$$), 'ORDER_NOT_PENDING',
+       'T12 a cancelled app order set to approved')
   || E'\n' || is(pg_temp.direct($$INSERT INTO public.reservation_order_pending (id, id_business, order_group, order_type, id_product, quantity, id_customer,
          is_gift_wish, id_reservation, id_customer_gifter, id_reservation_gifter)
        VALUES (7001, 902, gen_random_uuid(), 'on_site', 5000, 1, '00000000-0000-4000-8000-0000000000c3', true, 5000, '00000000-0000-4000-8000-0000000000c4', 5001);

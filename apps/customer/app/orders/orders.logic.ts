@@ -44,7 +44,16 @@ export function useOrders(t: (k: string) => string) {
     finally { setBusy(false); }
   }, [item, busy, orders, toast, t, load]);
 
-  return { loading: !data && !error, error, retry: load, items, item, busy, cancel,
+  /** The customer still wants an order they cancelled. Staff accept it again. Staff cannot do this themselves. */
+  const restore = useCallback(async () => {
+    if (!item?.restore || busy) return;
+    setBusy(true);
+    try { await orders.restore(item.restore.idBusiness, item.restore.group); toast(t("still_want_done")); await load(); }
+    catch (e) { toast(t(errorCode(e) === "ORDER_NOT_PENDING" ? "error.restore" : ordersErrorKey(errorCode(e))), "danger"); await load(); }
+    finally { setBusy(false); }
+  }, [item, busy, orders, toast, t, load]);
+
+  return { loading: !data && !error, error, retry: load, items, item, busy, cancel, restore,
     choose: (k: string) => { setChosen(k); setOpen(true); }, open, close: () => setOpen(false), again: (slug: string) => router.push(`/${slug}`) };
 }
 export type OrdersState = ReturnType<typeof useOrders>;

@@ -104,12 +104,16 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
   }
 
   async function look() {
+    const ip = opts.address();
+    // several cards and the route not known yet: this is not an outage. nameWorks is false with no address, and that
+    // would open the plain door, then leave it open for 5 minutes after the real card is found, on a normal morning.
+    if (!ip) return;
     openDoor();
     if (mdFailed && opts.mdns !== false) {   // try the name again: the other program may have let the port go
       mdFailed = false; md?.destroy(); md = null;
       void announce().catch((e) => say(`the name cannot be announced: ${(e as Error).message}`));
     }
-    const ok = await (opts.works ?? nameWorks)(host, opts.address());
+    const ok = await (opts.works ?? nameWorks)(host, ip);
     const next = nextState(state, ok, backSince, now());
     if (next.state !== state) say(next.state === "open" ? `${host} cannot be found: the door is open at http://${name}` :
       next.state === "back" ? "the name works again: the door shuts in 5 minutes" : "the door is shut");

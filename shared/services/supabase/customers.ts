@@ -4,18 +4,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CustomersDb } from "../customers.ts";
 import { caller } from "./rpc.ts";
+import { allPages, PAGE } from "./pages.ts";
 
 export function supabaseCustomers(client: SupabaseClient, onLoginGone: (code: string) => void): CustomersDb {
   const { call, rows } = caller(client, onLoginGone);
   return {
     async currencies() {
-      const data = await rows<{ id: number; code: string; symbol: string; decimal_places: number; is_base: boolean }[]>(
-        client.from("currency").select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id"));
+      const data = await allPages((from) => rows<{ id: number; code: string; symbol: string; decimal_places: number; is_base: boolean }[]>(
+        client.from("currency").select("id, code, symbol, decimal_places, is_base").eq("is_active", true).order("id").range(from, from + PAGE - 1)));
       return data.map((c) => ({ id: c.id, code: c.code, symbol: c.symbol, decimals: c.decimal_places, isBase: c.is_base }));
     },
     async list() {
-      const data = await rows<{ id: number; name: string; phone_number: string | null; note: string | null; debt: number | string; is_active: boolean }[]>(
-        client.from("business_customer").select("id, name, phone_number, note, debt, is_active").eq("is_deleted", false).order("name"));
+      const data = await allPages((from) => rows<{ id: number; name: string; phone_number: string | null; note: string | null; debt: number | string; is_active: boolean }[]>(
+        client.from("business_customer").select("id, name, phone_number, note, debt, is_active").eq("is_deleted", false).order("name").order("id").range(from, from + PAGE - 1)));
       return data.map((c) => ({ id: c.id, name: c.name, phone: c.phone_number, note: c.note, debt: Number(c.debt), isActive: c.is_active }))
         .sort((a, b) => Number(b.debt > 0) - Number(a.debt > 0));
     },
@@ -35,10 +36,10 @@ export function supabaseCustomers(client: SupabaseClient, onLoginGone: (code: st
         p_is_active: n.isActive, p_is_deleted: n.removed });
     },
     async debts(idCustomer) {
-      const data = await rows<{ id: number; id_reservation: number; type: string; amount_in_base_currency: number | string;
+      const data = await allPages((from) => rows<{ id: number; id_reservation: number; type: string; amount_in_base_currency: number | string;
         id_reversed_transaction: number | null; created_at: string }[]>(client.from("reservation_transaction")
         .select("id, id_reservation, type, amount_in_base_currency, id_reversed_transaction, created_at")
-        .eq("id_business_customer", idCustomer).in("type", ["debt", "debt_payment", "debt_write_off"]).order("created_at"));
+        .eq("id_business_customer", idCustomer).in("type", ["debt", "debt_payment", "debt_write_off"]).order("created_at").order("id").range(from, from + PAGE - 1)));
       // a reversal row undoes its original (REVERSAL RULE): both leave the sum
       const reversed = new Set(data.map((r) => r.id_reversed_transaction).filter((x): x is number => x !== null));
       const byBill = new Map<number, { owed: number; since: Date }>();

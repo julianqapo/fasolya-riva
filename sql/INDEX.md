@@ -301,6 +301,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_expenses](rpc/list_expenses.sql) — the Expenses table: expenses sorted, counted and paged by the database, 50 a page, cancelled ones marked, this month's total, for those expenditure's read policy lets in (TABLE READ RULE)
 - [list_logs](rpc/list_logs.sql) — the Change history table: log rows of today, 7 or 30 days, everyone's or one person's, sorted, counted and paged by the database, 50 a page, as the LOG READ RULE allows (TABLE READ RULE)
 - [list_month_ends](rpc/list_month_ends.sql) — the Reports month-end table: one row per month and currency, sorted, counted and paged by the database, 50 a page, for the owner and view_reports (TABLE READ RULE)
+- [report_period_sales](rpc/report_period_sales.sql) — the Reports sales of a period: how many closed bills, their total and their discounts, counted in the database, for the owner and view_reports
 - [list_currencies](rpc/list_currencies.sql) — the Settings currency table: currencies with their rate to the base, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
 - [list_printers](rpc/list_printers.sql) — the Printers table: each printer the business set with the sections it prints, sorted, counted and paged by the database, 50 a page, and the sections no printer prints (TABLE READ RULE)
 - [list_bookings](rpc/list_bookings.sql) — the Bookings table: one day's bookings (today, tomorrow, later) with their place and deposit bill, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
@@ -391,6 +392,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [ask_for_bill](rpc/ask_for_bill.sql) — (cloud) a customer seated at a table asks for the bill; for a hybrid business saved on the cloud copy only (SYNC LOCK GUARD exception)
 - [checkout_order](rpc/checkout_order.sql) — (cloud) a customer places an order (CHECKOUT RULE): every line of the checkout in one call, sharing one order_group the function makes; at most 1,000 different items (0143)
 - [cancel_pending_order](rpc/cancel_pending_order.sql) — (cloud) the customer cancels their order while it still waits for staff: every line of that checkout together, in one statement
+- [restore_cancelled_order](rpc/restore_cancelled_order.sql) — (cloud) that customer sends a cancelled order back to waiting; staff and a direct write cannot
 - [create_gift_wish](rpc/create_gift_wish.sql) — (cloud) a seated customer wishes for one item others here can gift (GIFT WISH RULE, restaurants only): one open wish at a time, and not when a gift was already received here this month (business time zone)
 - [list_gift_wishes](rpc/list_gift_wishes.sql) — (cloud) the open wishes in the restaurant a seated customer may gift: only the wish, the wisher's nickname, the item and the table number, never anyone's id (customers stay anonymous)
 - [gift_wish](rpc/gift_wish.sql) — (cloud) a seated customer at another table gifts a wish: the item will be billed to their bill once staff approve it
@@ -501,6 +503,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [apply_bill_request](rpc/apply_bill_request.sql) — (local) the shop PC lights a bill "Wants bill" for a customer's ask; never a closed bill or an ask the waiter already answered (0185)
 - [list_orphan_product_images](rpc/list_orphan_product_images.sql) — (cloud) the shop PC learns which files in its business's photo folder no photo row points to any more, and removes them
 - [list_app_order_lines](rpc/list_app_order_lines.sql) — local only, the shop PC program's own: the app orders already on one of its bills, for the APPROVAL CHECK (open bills) and the reject check (by pending id)
+- [remove_app_line_after_cancel](rpc/remove_app_line_after_cancel.sql) — local only, the shop PC program's own: takes an app line off an open bill when the cloud row is cancelled, rejected or expired; stock goes back unless the kitchen already had it
+- [list_removed_app_order_lines](rpc/list_removed_app_order_lines.sql) — local only, the shop PC program's own: those removed lines on open bills, so the Online orders page can show them after a restart
 - [mark_lines_printed_cloud](rpc/mark_lines_printed_cloud.sql) — (cloud) the same for the printer server in cloud mode
 - [cleanup_sync_queue](rpc/cleanup_sync_queue.sql) — (local) deletes sent sync_queue rows older than 30 days and keeps the highest deleted id (SYNC POSITION RULE)
 - [run_cloud_hourly_jobs](rpc/run_cloud_hourly_jobs.sql) — (cloud) the hourly procedure: cloud-mode businesses erase deleted customers' delivery records; the owner's paid-time reminders are queued and sent notifications older than 7 days deleted
@@ -816,3 +820,6 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0202_push_system_errors_clash](migrations/0202_push_system_errors_clash.sql) — cloud: push_system_errors never skips a new shop PC's error because the old PC had its number
 - [0203_carry_on_system_errors](migrations/0203_carry_on_system_errors.sql) — local: carry_on_system_errors (a new shop PC's error numbers carry on after the old PC's)
 - [0204_switch_live](migrations/0204_switch_live.sql) — cloud: the shop PC hears live that the owner asked to switch to it (business_sync: two columns, only its own active PC)
+- [0205_report_period_sales](migrations/0205_report_period_sales.sql) — both: report_period_sales, the Reports sales of a period counted in the database
+- [0206_customer_restores_cancelled_order](migrations/0206_customer_restores_cancelled_order.sql) — cloud: the customer who cancelled may set that order back to pending; staff and a direct write cannot
+- [0207_remove_app_line_after_cancel](migrations/0207_remove_app_line_after_cancel.sql) — local: the shop PC takes that dish off the bill and the page reads the removed lines from the database

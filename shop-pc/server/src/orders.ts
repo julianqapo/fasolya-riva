@@ -16,19 +16,17 @@ import type { Claims } from "./jwt.ts";
 import { CloudError, type Cloud, type CloudRead } from "./cloud.ts";
 import { parseSelect, RequestError } from "./rest.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
-import { readFileSync, writeFileSync } from "node:fs";
-
 /** A waiting row as step 0 reads it from the cloud. */
 type Pending = { id: number; status: string; id_product: number; quantity: number | string; note: string | null; price_shown: number | string;
   order_type: "on_site" | "takeaway" | "delivery"; id_customer: string | null; id_reservation: number | null; delivery_phone: string | null;
   delivery_address: string | null; is_gift_wish: boolean; id_customer_gifter: string | null; id_reservation_gifter: number | null };
 type Line = { id_pending: number; id_line: number; id_reservation: number; id_staff: number | null; created_at: string; is_open: boolean };
-/** An app order the customer cancelled (or that was rejected or expired) after this PC put it on a bill: staff decide
- *  whether to take it off or call the customer (APPROVAL CHECK). */
-export type Disagreement = { id_pending: number; id_line: number; id_reservation: number; status: string };
-/** One of them as the Online orders page shows it (its card): the dish and how many, the bill and its table. */
+/** An app order the cloud says is cancelled, rejected or expired after this PC put it on a bill. The line is taken off.
+ *  wasted: the kitchen ticket had printed, or the line was done, so the stock stays out. */
+export type Disagreement = { id_pending: number; id_line: number; id_reservation: number; status: string; wasted: boolean };
+/** One of them as the Online orders page shows it: the dish, the bill, and that it was taken off. */
 export type Conflict = { id_pending: number; id_reservation: number; status: string; quantity: number; product: Record<string, string>;
-  order_type: string; place: number | null };
+  order_type: string; place: number | null; is_wasted: boolean };
 
 const PENDING_COLUMNS = "id,status,id_product,quantity,note,price_shown,order_type,id_customer,id_reservation,delivery_phone," +
   "delivery_address,is_gift_wish,id_customer_gifter,id_reservation_gifter";
@@ -49,15 +47,10 @@ export class OrderError extends Error {
   }
 }
 
-export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date;
-  /** where the orders staff chose to keep on their bill are remembered, so a restart does not show them again */
-  keptFile?: string }) {
+export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date }) {
   const now = deps.now ?? (() => new Date());
   const busy = new Map<string, Promise<unknown>>();   // one answer per order at a time on this PC (two tablets, a retry)
   let disagreements: Disagreement[] = [];
-  // the app lines staff saw and chose to keep on the bill (Keep on bill): never shown again
-  const kept = new Set<number>(readKept(deps.keptFile));
-  const saveKept = () => { if (deps.keptFile) writeFileSync(deps.keptFile, JSON.stringify([...kept]), { mode: 0o600 }); };
 
   /** The device token's business, which must be the tablet's. */
   const business = (claims: Claims) => {
@@ -219,46 +212,65 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
 
     /** The APPROVAL CHECK: every app line on an open bill here, against its row on the cloud. Still waiting there → tell
      *  the cloud now, as approved by the staff member who approved it, at that time. Cancelled, rejected or expired
-     *  there → staff must decide: kept in disagreements(), never taken off by itself (the kitchen may be cooking it). */
+     *  there → the line comes off the bill (remove_app_line_after_cancel). Staff cannot change the cloud row. The
+     *  customer can send a cancelled order back to waiting. The page shows what was taken off while the cloud row
+     *  is still cancelled, rejected or expired (list_removed_app_order_lines). */
     async check() {
       const biz = deps.cloud.businessId();
       if (biz === null) return;
-      const lines = await linesOf(biz, null);
-      const found: Disagreement[] = [];
-      for (let i = 0; i < lines.length; i += 100) {
-        const part = lines.slice(i, i + 100);
-        const search = new URLSearchParams({ select: "id,status", id_business: `eq.${biz}`, id: `in.(${part.map((l) => l.id_pending).join(",")})` });
-        const cloud = new Map((JSON.parse((await deps.cloud.read("reservation_order_pending", search)).body) as { id: number; status: string }[])
-          .map((r) => [r.id, r.status]));
-        const waiting = part.filter((l) => cloud.get(l.id_pending) === "pending");
-        if (waiting.length) {
-          const after = await setStatus(waiting.map((l) => ({ id: l.id_pending, status: "approved", id_staff: l.id_staff, approved_at: l.created_at })));
-          for (const a of after) cloud.set(a.id, a.status);
+      const cloudStatus = async (ids: number[]) => {
+        const cloud = new Map<number, string>();
+        if (!ids.length) return cloud;
+        for (let i = 0; i < ids.length; i += 100) {
+          const part = ids.slice(i, i + 100);
+          const search = new URLSearchParams({ select: "id,status", id_business: `eq.${biz}`, id: `in.(${part.join(",")})` });
+          for (const r of JSON.parse((await deps.cloud.read("reservation_order_pending", search)).body) as { id: number; status: string }[]) {
+            cloud.set(r.id, r.status);
+          }
         }
-        for (const l of part) {
-          const s = cloud.get(l.id_pending);
-          if (s === "cancelled" || s === "rejected" || s === "expired") found.push({ id_pending: l.id_pending, id_line: l.id_line, id_reservation: l.id_reservation, status: s });
+        return cloud;
+      };
+      const lines = await linesOf(biz, null);
+      const cloud = await cloudStatus(lines.map((l) => l.id_pending));
+      const waiting = lines.filter((l) => cloud.get(l.id_pending) === "pending");
+      for (let i = 0; i < waiting.length; i += 100) {
+        const part = waiting.slice(i, i + 100);
+        const after = await setStatus(part.map((l) => ({ id: l.id_pending, status: "approved", id_staff: l.id_staff, approved_at: l.created_at })));
+        for (const a of after) cloud.set(a.id, a.status);
+      }
+      for (const l of lines) {
+        const s = cloud.get(l.id_pending);
+        if (s !== "cancelled" && s !== "rejected" && s !== "expired") continue;
+        try {
+          await asPc({}, "SELECT public.remove_app_line_after_cancel($1, $2) AS r", [biz, l.id_line]);
+        } catch (e) {
+          console.error(`app order ${l.id_pending} is ${s} on the cloud and stayed on bill #${l.id_reservation}:`, (e as Error).message);
+        }
+      }
+      const off = await asPc<{ id_pending: number; id_line: number; id_reservation: number; is_wasted: boolean }[]>(
+        {}, "SELECT public.list_removed_app_order_lines($1) AS r", [biz]) ?? [];
+      const offCloud = await cloudStatus(off.map((l) => l.id_pending));
+      const found: Disagreement[] = [];
+      for (const l of off) {
+        const s = offCloud.get(l.id_pending);
+        if (s === "cancelled" || s === "rejected" || s === "expired") {
+          found.push({ id_pending: l.id_pending, id_line: l.id_line, id_reservation: l.id_reservation, status: s, wasted: l.is_wasted });
         }
       }
       for (const d of found) if (!disagreements.some((x) => x.id_pending === d.id_pending)) {
-        console.warn(`app order ${d.id_pending} is ${d.status} on the cloud but on bill #${d.id_reservation}`);
+        console.warn(`app order ${d.id_pending} is ${d.status} on the cloud: taken off bill #${d.id_reservation}`);
       }
       disagreements = found;
-      // a kept line no longer in disagreement (taken off, or its bill closed) is forgotten
-      for (const id of [...kept]) if (!found.some((d) => d.id_pending === id)) kept.delete(id);
-      saveKept();
     },
-    disagreements: () => disagreements.filter((d) => !kept.has(d.id_pending)),
+    disagreements: () => disagreements,
 
-    /** The Online orders page's cards: each app order cancelled (or rejected, or expired) on the cloud after this PC put it
-     *  on a bill, still on that bill and not kept by staff, with its dish, how many and its table. Staff who may handle app
-     *  orders only (the page's own permission). */
+    /** The Online orders page's messages: each app order the cloud says is cancelled, rejected or expired after this PC
+     *  put it on a bill. The line is already off the bill. Staff who may handle app orders only. */
     async conflicts(claims: Claims): Promise<Conflict[]> {
       const biz = business(claims);
       if (!(await mayHandleOrders(claims))) throw new OrderError(403, "NO_PERMISSION", "permission online_orders needed");
-      const open = disagreements.filter((d) => !kept.has(d.id_pending));
-      if (!open.length) return [];
-      // read now: a line staff took off, or a bill closed since the last check, leaves at once
+      if (!disagreements.length) return [];
+      // a bill closed since the last check leaves at once
       const lines = await asTablet<{ id: number; quantity: string; name: Record<string, string>; order_type: string; place: number | null }[] | null>(claims,
         `SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', o.id, 'quantity', o.quantity, 'name', p.name, 'order_type', r.order_type,
            'place', pl.number)) AS r
@@ -266,35 +278,16 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
            JOIN public.product p ON p.id_business = o.id_business AND p.id = o.id_product
            JOIN public.reservation r ON r.id_business = o.id_business AND r.id = o.id_reservation
            LEFT JOIN public.place pl ON pl.id_business = r.id_business AND pl.id = r.id_place
-          WHERE o.id_business = $1 AND o.id = ANY ($2::bigint[]) AND NOT o.is_deleted AND NOT r.is_discharged`,
-        [biz, open.map((d) => d.id_line)]) ?? [];
+          WHERE o.id_business = $1 AND o.id = ANY ($2::bigint[]) AND NOT r.is_discharged`,
+        [biz, disagreements.map((d) => d.id_line)]) ?? [];
       const byLine = new Map(lines.map((l) => [l.id, l]));
-      return open.filter((d) => byLine.has(d.id_line)).map((d) => {
+      return disagreements.filter((d) => byLine.has(d.id_line)).map((d) => {
         const l = byLine.get(d.id_line)!;
         return { id_pending: d.id_pending, id_reservation: d.id_reservation, status: d.status, quantity: Number(l.quantity), product: l.name,
-          order_type: l.order_type, place: l.place };
+          order_type: l.order_type, place: l.place, is_wasted: d.wasted };
       });
     },
-
-    /** Keep on bill: staff called the customer (or the kitchen already cooked it) and keep it; its card goes for good. */
-    async keep(claims: Claims, idPending: unknown) {
-      business(claims);
-      if (!(await mayHandleOrders(claims))) throw new OrderError(403, "NO_PERMISSION", "permission online_orders needed");
-      if (!Number.isSafeInteger(idPending) || !disagreements.some((d) => d.id_pending === idPending)) {
-        throw new OrderError(404, "NOT_FOUND", "this order is not in disagreement with the cloud");
-      }
-      kept.add(idPending as number);
-      saveKept();
-      return { kept: true };
-    },
   };
-}
-
-/** The lines kept before a restart; none when the file is missing or unreadable (they show once more: staff keep them again). */
-function readKept(file: string | undefined): number[] {
-  if (!file) return [];
-  try { const v = JSON.parse(readFileSync(file, "utf8")) as unknown; return Array.isArray(v) ? v.filter((x) => Number.isSafeInteger(x)) as number[] : []; }
-  catch { return []; }
 }
 
 function codeOf(e: unknown): string | null {

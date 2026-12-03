@@ -34,19 +34,26 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     if (!r.ok) throw new DbError(answer?.code ?? "UNKNOWN");
     return answer as T;
   }
-  /** One of the shop PC's own setup calls; its refusals carry {code} like the database's. */
+  /** One of the shop PC's own setup calls; its refusals carry {code} like the database's. `token` is this PC's staff
+   *  login when the page was opened away from the PC itself (the status and the network choice). A refused login signs
+   *  the person out; a call that sent no login does not, so the setup page on this computer stays open before anyone
+   *  has logged in. */
   async function pc(path: string, body?: object, ms = 15_000, token?: string | null): Promise<SetupStatus> {
     let r: Response;
     try {
       // the setup calls exist only on the PC itself, so they go to the address the page was opened on (the installer opens
       // it at http://localhost:<port>/setup/, before the PC has any name of its own)
       const origin = typeof window !== "undefined" ? window.location.origin : base;
-      r = await withTimeout(fetch(`${origin}/setup/v1/${path}`, body ? { method: "POST", headers: { "content-type": "application/json",
-        ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) } : {}), ms);
+      const headers: Record<string, string> = {};
+      if (body) headers["content-type"] = "application/json";
+      if (token) headers.authorization = `Bearer ${token}`;
+      r = await withTimeout(fetch(`${origin}/setup/v1/${path}`, { method: body ? "POST" : "GET",
+        ...(Object.keys(headers).length ? { headers } : {}), ...(body ? { body: JSON.stringify(body) } : {}) }), ms);
     } catch (e) {
       throw e instanceof DbError ? e : new DbError("OFFLINE");
     }
     const answer = await r.json().catch(() => ({})) as SetupAnswer & { code?: string; retry_after?: string | null };
+    if (r.status === 401 && token) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }
     if (!r.ok) {
       const err = new DbError(answer.code ?? "UNKNOWN");
       if (answer.retry_after) err.retryAt = new Date(answer.retry_after);
@@ -94,7 +101,7 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
           who: { id: e.id_staff, name: e.username, isOwner: e.is_owner }, at: new Date(e.created_at), product: e.product, currency: e.currency })) }));
       return { total: Number(r.total), cards };
     },
-    setupStatus: () => pc("status"),
+    setupStatus: () => pc("status", undefined, 15_000, shopPc?.token() ?? null),
     ask: (slug, username, password) => pc("ask", { slug, username, password }),
     check: () => pc("check", {}),
     startOver: () => pc("start-over", {}),

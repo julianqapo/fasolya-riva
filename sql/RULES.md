@@ -2200,16 +2200,17 @@ Approval order (Mode A):
                        conditional UPDATE as step 2), with id_staff_approved = the line's
                        id_staff (the approver, fn_place_order_line) and approved_at = the
                        line's created_at.
-       - 'cancelled', 'rejected' or 'expired' → the cloud and the bill disagree. It does NOT cancel the
-                       line by itself (the kitchen may already be cooking it); it shows staff
-                       a card at the top of the Online orders page (built 2026-12-01: the shop PC
-                       answers /orders/v1/conflicts, nothing is written to the database): "The
-                       customer cancelled it after it went on a bill", the dish, how many, the
-                       bill and its table, with Open bill and Keep on bill. Staff decide: cancel
-                       the line on the bill (cancel_order_line, put back or wasted: the card goes
-                       at once), or call the customer and Keep on bill (the card goes for good;
-                       the PC remembers it in its data folder, so a restart does not bring it
-                       back). Only staff who handle app orders (online_orders) see the cards.
+       - 'cancelled', 'rejected' or 'expired' → the cloud and the bill disagree. The shop PC takes
+                       the line off the bill (remove_app_line_after_cancel). Stock goes back, unless
+                       the kitchen ticket already printed or the line is done, in which case it is
+                       wasted. Staff cannot change the cloud row. The Online orders page shows what
+                       happened (GET /orders/v1/conflicts, staff with online_orders): for a customer
+                       cancel it says only the customer can change it, so call them if they still
+                       want the order. The customer sets that row back to pending
+                       (restore_cancelled_order). Staff accept it again onto the bill. The old line
+                       stays deleted. The message stays while the bill is open and the cloud row is
+                       still cancelled, rejected or expired, and it is read from the database, so a
+                       restart does not need a file.
      Why: while step 2 has not reached the cloud, the customer still sees "waiting" and may
      cancel, and the cloud accepts it. Once cancelled, the order is no longer in the waiting
      list, so nothing else would ever notice. Example: at 20:01 the waiter approves Sara's
@@ -2245,8 +2246,8 @@ How the shop PC does it (built 2026-11-30, shop-pc/server/src/orders.ts). The ta
     that bill arrives by sync (GIFT WISH RULE step 5).
   - One answer per order at a time on the PC (two tablets, a "Try again"); step 2 failing for no internet returns the
     bill anyway, and the APPROVAL CHECK finishes it after the next reconnection (Realtime subscribed again) and every 5
-    minutes. Its disagreements are kept by the PC; the screen that shows them to staff is not built yet
-    (pending-issues.md).
+    minutes. A cancelled, rejected or expired row takes its line off the bill
+    (remove_app_line_after_cancel); the page shows that from list_removed_app_order_lines.
   - The Online orders page's reads (the waiting rows, the customers' nicknames) are passed on to the cloud for the PC's
     business only, with the staff policies' own limits: no online_orders → no rows; a wish nobody gifted stays hidden;
     only the dish, the bill and its table may be joined.

@@ -1,7 +1,11 @@
-// shop-pc/server/src/port.ts — the program's own port (3400: the setup page on the PC itself). Another program holding it never
-// stops Fasolya: tablets, printing and sync work on, the port is tried again every minute, and the developer's log gets
-// PORT_BUSY once. Why: this port is the one tablets do not need (https.ts 443 and emergency.ts 80 already wait like this), and
-// it stopped all of it. Example: an accounting program took 3400 at start; every tablet showed "server offline" all morning.
+// shop-pc/server/src/port.ts — the program's own port (3400: the setup page on the PC itself). It answers only on this
+// computer (127.0.0.1). Tablets use the secure address (https.ts, port 443) and, when the internet is down, the emergency
+// door (emergency.ts, port 80). Why not the shop's Wi-Fi: this port has no padlock, and a login made here would work on the
+// secure address for 12 hours. Example: a phone on the guest Wi-Fi opened http://192.168.1.20:3400, read the waiter's
+// password, and sent orders as that waiter.
+// Another program holding it never stops Fasolya: tablets, printing and sync work on, the port is tried again every minute,
+// and the developer's log gets PORT_BUSY once. Why: a taken port used to stop the whole program. Example: an accounting
+// program took 3400 at start; every tablet showed "server offline" all morning.
 // Held by another Fasolya, the program stops, as it always did. Why: two copies would print every kitchen ticket twice.
 import type { Server } from "node:http";
 
@@ -21,7 +25,7 @@ export function keepPort(opts: { server: Server; port: number;
   retryMs?: number; log?: (m: string) => void }) {
   const say = opts.log ?? ((m: string) => console.log(m));
   let timer: NodeJS.Timeout | null = null, stopped = false, told = false, warned = false;
-  const open = () => { if (!stopped) opts.server.listen(opts.port); };
+  const open = () => { if (!stopped) opts.server.listen(opts.port, "127.0.0.1"); };
   opts.server.on("listening", () => say(`shop PC server on port ${opts.port}`));
   opts.server.on("error", (e: NodeJS.ErrnoException) => void (async () => {
     if (opts.server.listening) { say(`port ${opts.port}: ${e.message}`); return; }
