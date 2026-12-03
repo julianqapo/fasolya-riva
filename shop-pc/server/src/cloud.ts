@@ -7,6 +7,7 @@
 // Pairing writes the token file once the owner approves this PC, and renews it every day (pairing.ts).
 import { readFileSync } from "node:fs";
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
+import { failed, guarded } from "./guard.ts";
 
 /** Why a cloud call failed, as a code the staff app has words for (CLEAR ERRORS): the cloud's own code (from its
  *  `details`, ERROR LAYERS RULE), or one of the PC's: CLOUD_NOT_PAIRED (no device token yet), CLOUD_LOGIN_REFUSED (it ran
@@ -162,12 +163,16 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
       let channel: RealtimeChannel | null = null, stopped = false;
       // the login first, then the join. Why: joined in the same instant, the join goes out without it, and the cloud keeps the
       // PC as a stranger: an empty "something changed" for every business's orders, instead of its own (owner, 2026-12-02)
-      void client.realtime.setAuth().then(() => {
+      const join = () => void client.realtime.setAuth().then(() => {
         if (stopped) return;
         channel = client.channel(`shop-pc-${table}`)
-          .on("postgres_changes", { event: "*", schema: "public", table }, (p) => onChange(p.eventType))
-          .subscribe((status) => { if (status === "SUBSCRIBED") onConnected(); });
+          .on("postgres_changes", { event: "*", schema: "public", table }, guarded("a change from the cloud", (p: { eventType: "INSERT" | "UPDATE" | "DELETE" }) => onChange(p.eventType)))
+          .subscribe(guarded("a live connection to the cloud", (status) => { if (status === "SUBSCRIBED") onConnected(); }));
+      }).catch((e) => {   // without it the PC would hear nothing more from the cloud: tried again in a minute
+        failed("a live connection to the cloud", e);
+        if (!stopped) setTimeout(join, 60_000).unref();
       });
+      join();
       return () => { stopped = true; if (channel) void client.removeChannel(channel); client.realtime.disconnect(); };
     },
   };

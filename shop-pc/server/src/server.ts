@@ -30,6 +30,7 @@ import type { EmergencyStatus } from "./emergency.ts";
 import type { NetworkStatus } from "./network.ts";
 import type { Lifecycle } from "./lifecycle.ts";
 import { serveApp } from "./static.ts";
+import { pathOf } from "./guard.ts";
 import { logFailedCall, type DbFailure } from "./errorlog.ts";
 import { isWebp, MAX_PHOTO, type PhotoLinks, type PhotoStore } from "./photos.ts";
 import type { PushRelay } from "./push.ts";
@@ -109,9 +110,9 @@ function readRaw(req: IncomingMessage, limit: number): Promise<Buffer> {
   });
 }
 
-/** Supabase Storage's error shape (the app's storage client reads `message`; any failure is UPLOAD_FAILED to the screen). */
 /** Whether every %-code of the address is whole (decodeURIComponent throws URIError otherwise). */
 const decodable = (path: string) => { try { decodeURIComponent(path); return true; } catch { return false; } };
+/** Supabase Storage's error shape (the app's storage client reads `message`; any failure is UPLOAD_FAILED to the screen). */
 const storageError = (res: ServerResponse, status: number, error: string, message: string) =>
   json(res, status, { statusCode: String(status), error, message });
 
@@ -413,8 +414,9 @@ export function createHandler(deps: Deps) {
 
   return async function handle(req: IncomingMessage, res: ServerResponse) {
     try {
+      const path = pathOf(req);
+      if (path === null) { json(res, 400, { code: "PGRST100", message: "this is not an address", details: null, hint: null }); return; }
       const url = new URL(req.url ?? "/", "http://shop-pc");
-      const path = url.pathname;
       // an address whose %-codes are broken ("%E0%A4%A") is refused with its own code, never "Something went wrong"
       // (CLEAR ERRORS): every table, function and photo path read below is decoded from it, so one check here covers
       // them all (a page or file address is the static files' own business: static.ts answers it as not found)

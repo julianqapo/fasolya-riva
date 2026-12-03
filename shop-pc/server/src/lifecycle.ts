@@ -23,6 +23,7 @@ import { startPhotoWorker, type PhotoProgress, type PhotoStore, type PhotoWorker
 import { emptyDatabase } from "./fresh.ts";
 import { migrate } from "./migrate.ts";
 import { CloudError } from "./cloud.ts";
+import { failed } from "./guard.ts";
 
 export type SetupStatus = { stage: string; slug: string | null; asked_by: string | null; asked_at: string | null;
   progress: Progress | null; problem: string | null; move: MoveState;
@@ -56,7 +57,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     sync = startSync({ db: opts.db, dbUrl: opts.dbUrl, cloud: opts.syncCloud, idBusiness: id.id_business,
       onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; void printing?.stop(); printing = null;
         void photoWork?.stop(); photoWork = null; },
-      onMoved: () => void carryOnForTheCloud() });
+      onMoved: moveOn });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
     logs = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     // the kitchen and bar tickets, from this PC's own database (print.ts, PRINT TICKET RULE)
@@ -71,6 +72,11 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
         p_photos_to_fetch: x.to_fetch, p_photos_sent: x.sent, p_photos_to_send: x.to_send }) });
     void copyLog(id.id_business);
     opts.onReady();
+  }
+
+  /** The step below, until it is done: a disk that is full for a moment must not leave the kitchen without tickets. */
+  function moveOn() {
+    void carryOnForTheCloud().catch((e) => { failed("the move to the cloud", e); if (!stopped) setTimeout(moveOn, 60_000).unref(); });
   }
 
   /** Moved back to the cloud (SYNC BARRIER): the work on this PC's own copy ends, then cloud mode begins at once, so tickets
@@ -174,12 +180,20 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   // each round schedules the next; a round started by ask() makes an older one in flight stop there (one loop only)
   async function tick(mine = ++round) {
     if (stopped) return;
-    let failed = false;
+    // a look that fails halfway still has its next one, in a minute: the loop never ends by itself
+    let next: number | null = 60_000;
+    try { next = await lookOnce(mine); } catch (e) { failed("the PC's look at the cloud", e); }
+    if (next === null || mine !== round || stopped) return;
+    timer = setTimeout(() => void tick(), next);
+  }
+  /** One look: the logins renewed, the work of this stage started or stopped; how long until the next (null: a newer look took over). */
+  async function lookOnce(mine: number): Promise<number | null> {
+    let offline = false;
     try {
       await p.renew(p.stage() === "approved" || p.stage() === "preparing");
       problem = problem === "CLOUD_UNREACHABLE" || problem === "LOGIN_UNAVAILABLE" ? null : problem;
     } catch (e) {
-      failed = true;
+      offline = true;
       problem = e instanceof PairingError ? e.code : "CLOUD_UNREACHABLE";
     }
     const stage = p.stage();
@@ -196,11 +210,10 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (stage === "replaced" && logs) { await logs.stop(); logs = null; }
     if (stage === "replaced" && printing) { await printing.stop(); printing = null; }
     if (stage === "replaced" && photoWork) { await photoWork.stop(); photoWork = null; }
-    if (mine !== round || stopped) return;
+    if (mine !== round || stopped) return null;
     // a renewal that failed: again in a minute. Why: after a day off the login has run out, and a PC ready before the router
     // waited the half hour, with app orders reaching no tablet
-    const next = stage === "waiting" ? 5_000 : stage === "preparing" ? 15_000 : (stage === "approved" || stage === "ready") && !failed ? 30 * 60_000 : 60_000;
-    timer = setTimeout(() => void tick(), next);
+    return stage === "waiting" ? 5_000 : stage === "preparing" ? 15_000 : (stage === "approved" || stage === "ready") && !offline ? 30 * 60_000 : 60_000;
   }
   /** Asks the cloud now. One at a time; asked again meanwhile, once more after it. Why once more: an answer already under way
    *  may be from before the owner's tap, and the next look is 30 minutes away. */

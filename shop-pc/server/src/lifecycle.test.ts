@@ -174,6 +174,24 @@ test("the PC's clock was years behind and is set right: its run-out login to the
   rmSync(dir, { recursive: true, force: true });
 });
 
+// before, a look that failed halfway ended the whole program; caught only, it would have ended the loop instead
+test("a look at the cloud that fails halfway is made again in a minute", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
+  let looks = 0;
+  const pairing = { stage: () => "waiting", identity: () => null, renew: async () => false,
+    state: () => { if (++looks === 1) throw new Error("ENOSPC: no space left on device"); return { sync_type: "cloud", moved: false }; } } as unknown as Pairing;
+  const { db, cloud } = pretend(0);
+  const life = startLifecycle({ db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined, zone: async () => null });
+  await settled();
+  assert.equal(looks, 1, "failed");
+  t.mock.timers.tick(60_000);
+  await settled();
+  assert.ok(looks > 1, "looked again");
+  t.mock.timers.reset();
+  await life.stop();
+});
+
 // the owner's switch (owner, 2026-12-02): heard live, never asked for every 15 seconds. The cloud's answers come from `answer`,
 // so each test says what the owner did; `asked` counts the requests the PC made
 async function cloudPc(t: { mock: { timers: { enable(o: { apis: "setTimeout"[] }): void; tick(ms: number): void; reset(): void } } }) {

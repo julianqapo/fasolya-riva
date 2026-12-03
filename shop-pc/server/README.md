@@ -181,6 +181,15 @@ granted to staff logins.
   the login's claims set as Supabase sets them (`db.ts`, the JWT claims shim).
   - Why: a mistake in this program can never act with more than the logged-in person's rights.
   - Example: a bug that read the wrong table still meets RLS and the column grants, so it cannot read a password hash.
+- **Nothing stops the program** (NOTHING STOPS THE PROGRAM, CLAUDE.md section 9; `guard.ts`). Every door (requests, live
+  connections and their messages, the emergency door, names on the Wi-Fi, changes from the cloud) goes through `guarded()`:
+  a failure nobody foresaw refuses that one caller, is logged for the developer (PROGRAM_ERROR, once an hour per cause), and
+  everyone else goes on. A background job that fails is logged too, and its next round still comes.
+  - Why: in Node one failure nobody catches ends the whole program.
+  - Example: a login whose first part was empty, or the address `//`, sent by any phone on the Wi-Fi without a login, took
+    every tablet down until 2026-12-03.
+  - `guard.test.ts` sends garbage to every door and then logs a real tablet in, and refuses a door opened without
+    `guarded()`.
 - **A lost database connection never stops the program.** Every connection is opened by `db.ts` (`openClient`,
   `openDatabase`), which listens for its loss for as long as it lives, also while a request uses it (the pool itself
   listens only to the ones waiting); `connections.test.ts` refuses one opened anywhere else. The sync worker's

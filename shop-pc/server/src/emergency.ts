@@ -22,6 +22,7 @@ import { createServer, type IncomingMessage, type ServerResponse, type Server } 
 import type { Duplex } from "node:stream";
 import { promises as dns } from "node:dns";
 import multicastDns from "multicast-dns";
+import { dropRequest, dropSocket, guarded, pathOf } from "./guard.ts";
 
 export type EmergencyState = "closed" | "open" | "back";
 export type EmergencyStatus = { name: string; address: string | null; state: EmergencyState };
@@ -64,28 +65,28 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
     for (let n = 1; n < 10; n++) {
       const candidate = n === 1 ? `${opts.slug}-fasolya.local` : `${opts.slug}-fasolya-${n}.local`;
       const taken = await new Promise<boolean>((resolve) => {
-        const onAnswer = (r: { answers: { name: string; type: string }[] }) => {
+        const onAnswer = guarded("a name answer", (r: { answers: { name: string; type: string }[] }) => {
           if (r.answers.some((a) => a.type === "A" && a.name.toLowerCase() === candidate)) { md!.removeListener("response", onAnswer); resolve(true); }
-        };
+        });
         md!.on("response", onAnswer);
         md!.query({ questions: [{ name: candidate, type: "A" }] });
         setTimeout(() => { md!.removeListener("response", onAnswer); resolve(false); }, 1500);
       });
       if (!taken) { name = candidate; break; }
     }
-    md.on("query", (q: { questions: { name: string; type: string }[] }) => {
+    md.on("query", guarded("a name question", (q: { questions: { name: string; type: string }[] }) => {
       const ip = opts.address();
       if (!ip || !q.questions.some((x) => x.name.toLowerCase() === name && (x.type === "A" || x.type === "ANY"))) return;
       md!.respond({ answers: [{ name, type: "A", ttl: 120, data: ip }] });
-    });
+    }));
     if (!mdFailed) { mdTold = false; say(`announced as ${name}`); }
   }
 
   // the door: open (the app), back (still the app, for 5 minutes), closed (a page sends staff to the normal address)
   const door = (req: IncomingMessage, res: ServerResponse) => {
     if (state !== "closed") { opts.handler(req, res); return; }
-    const path = new URL(req.url ?? "/", "http://pc").pathname;
-    if (req.method === "GET" && !/^\/(rest|auth|storage|functions|setup|printers|realtime)\//.test(path)) {
+    const path = pathOf(req);   // null: not an address at all, refused below
+    if (path !== null && req.method === "GET" && !/^\/(rest|auth|storage|functions|setup|printers|realtime)\//.test(path)) {
       res.writeHead(302, { Location: `https://${host}/`, "Cache-Control": "no-store" }).end();
       return;
     }
@@ -97,9 +98,12 @@ export function startEmergency(opts: { slug: string; port: number; address: () =
   function openDoor() {
     if (server || opening || opts.port <= 0) return;
     opening = true;
-    const s = createServer(door);
-    s.on("upgrade", (req, socket, head) => { if (state === "closed") socket.destroy(); else opts.upgrade(req, socket, head); });
-    s.once("error", (e) => { opening = false; s.close(); say(`the door cannot open on port ${opts.port} (tried again in a minute): ${e.message}`); });
+    const s = createServer(guarded("a request at the emergency door", door, dropRequest));
+    s.on("upgrade", guarded("a live connection at the emergency door", (req, socket, head) => { if (state === "closed") socket.destroy(); else opts.upgrade(req, socket, head); }, dropSocket));
+    s.on("error", (e) => {
+      if (s.listening) { say(`port ${opts.port}: ${e.message}`); return; }   // open already: only this one connection failed
+      opening = false; s.close(); say(`the door cannot open on port ${opts.port} (tried again in a minute): ${e.message}`);
+    });
     s.listen(opts.port, () => { opening = false; if (stopped) { s.close(); return; } server = s; });
   }
 

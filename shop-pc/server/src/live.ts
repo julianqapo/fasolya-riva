@@ -6,11 +6,12 @@
 // the change of every write (fn_sync_enqueue, 0156). Each change goes only to the channels of tablets logged in to that
 // business (BUSINESS ISOLATION RULE), and carries no row: the screen reads again through RLS (REALTIME RULE).
 // Why no row: the app only uses a change to re-read, and sending rows would mean checking RLS per tablet per change.
-import { WebSocketServer, type WebSocket } from "ws";
+import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import type pg from "pg";
 import { openClient } from "./db.ts";
+import { guarded, pathOf } from "./guard.ts";
 import { fitsDoor, verifyJwt, type Claims, type Door } from "./jwt.ts";
 
 export type Change = { id_business: number; table: string | null; op: "INSERT" | "UPDATE" | "DELETE" };
@@ -117,20 +118,21 @@ export function createLive(opts: { key: string; now?: () => number; verify?: (to
     }
   }
 
-  wss.on("connection", (ws: WebSocket, _req: IncomingMessage, door?: Door) => {
+  wss.on("connection", guarded("a live connection", (ws: WebSocket, _req: IncomingMessage, door?: Door) => {
     const c: Client = { ws, channels: new Map(), door };
     clients.add(c);
-    ws.on("message", (data, isBinary) => { if (!isBinary) onMessage(c, data.toString()); });
+    // a message that fails in a way nobody foresaw ends only its own connection (guard.ts); a real tablet connects again
+    ws.on("message", guarded("a live message", (data: RawData, isBinary: boolean) => { if (!isBinary) onMessage(c, data.toString()); }, () => ws.terminate()));
     ws.on("close", () => clients.delete(c));
     ws.on("error", () => clients.delete(c));
-  });
+  }, (ws) => ws.terminate()));
 
   return {
     deliver,
     /** The HTTP server's upgrade: only the realtime address becomes a WebSocket. door: the emergency door's own upgrade
      *  passes it, so its tablets' logins follow the door's rule (fitsDoor). */
     upgrade(req: IncomingMessage, socket: Duplex, head: Buffer, door?: Door) {
-      if (new URL(req.url ?? "/", "http://shop-pc").pathname !== "/realtime/v1/websocket") { socket.destroy(); return; }
+      if (pathOf(req) !== "/realtime/v1/websocket") { socket.destroy(); return; }
       wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req, door));
     },
     /** After the database connection was lost, any table may have changed: every screen reads again (Resync). */
@@ -151,7 +153,7 @@ export function listen(dbUrl: string, live: ReturnType<typeof createLive>, onQue
   const connect = async () => {
     const c: pg.Client = openClient(dbUrl, () => retry());
     // every wake-up is a queued change: the screens of its business, and the sync worker (sync.ts)
-    c.on("notification", (n) => { const change = n.payload ? readChange(n.payload) : null; if (change) { live.deliver(change); onQueued?.(); } });
+    c.on("notification", guarded("a database wake-up", (n) => { const change = n.payload ? readChange(n.payload) : null; if (change) { live.deliver(change); onQueued?.(); } }));
     const retry = () => {
       if (stopped || client !== c) return;
       client = null; lost = true;

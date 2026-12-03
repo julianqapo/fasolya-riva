@@ -56,6 +56,13 @@ export async function logPortBusy(db: Database, idBusiness: number, port: number
     [idBusiness, `another program on the shop PC uses port ${port}: its setup page does not open on the PC itself`, JSON.stringify({ port, reason })]));
 }
 
+/** A failure nobody foresaw, caught by the net under every door and background job (guard.ts); at most once an hour per cause. */
+export async function logProgramError(db: Database, idBusiness: number, what: string, e: Error): Promise<void> {
+  await db.asLogin("fasolya_local_server", {}, (query) => query(
+    "SELECT public.log_system_error($1, 'cron_job', 'PROGRAM_ERROR', $2, $3::jsonb, 'critical')",
+    [idBusiness, `${what} failed on the shop PC; the program went on`, JSON.stringify({ reason: e.message.slice(0, 500), where: (e.stack ?? "").split("\n").slice(1, 4).map((l) => l.trim()) })]));
+}
+
 /** Writes the row; a failure to log is reported on the console and never changes the answer the tablet gets. */
 export async function logFailedCall(db: Database, fn: string, inputs: unknown, claims: Claims, err: DbFailure): Promise<void> {
   try {

@@ -32,12 +32,12 @@ export function verifyJwt(token: string, key: string, nowSeconds: number): Claim
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [head, body, sig] = parts;
-  let header: { alg?: unknown }, claims: Record<string, unknown>;
+  let header: { alg?: unknown } | null, claims: Record<string, unknown>;   // null: a part that says only "null" is valid JSON
   try {
     header = JSON.parse(Buffer.from(head, "base64url").toString("utf8"));
     claims = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
   } catch { return null; }
-  if (header.alg !== "HS256") return null;
+  if (header?.alg !== "HS256") return null;
   const expected = createHmac("sha256", key).update(`${head}.${body}`).digest();
   const given = Buffer.from(sig, "base64url");
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
@@ -81,13 +81,13 @@ export function createCloudVerifier(cloudUrl: string, business: () => number | n
     verify(token: string, nowSeconds: number): Claims | null {
       const parts = token.split(".");
       if (parts.length !== 3) return null;
-      let header: { alg?: unknown; kid?: unknown }, claims: Record<string, unknown>;
+      let header: { alg?: unknown; kid?: unknown } | null, claims: Record<string, unknown>;
       try {
         header = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
         claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
       } catch { return null; }
-      const key = typeof header.kid === "string" ? keys.get(header.kid) : undefined;
-      if (header.alg !== "ES256") return null;
+      const key = typeof header?.kid === "string" ? keys.get(header.kid) : undefined;
+      if (header?.alg !== "ES256") return null;
       // a key not known yet: the cloud may have changed its keys; read them again, at most once a minute (a forged login
       // naming made-up keys must never flood the cloud). This login is refused; the app's next request finds the key.
       if (!key) { if (clockMs() - lastTry >= 60_000) tryNow(); return null; }

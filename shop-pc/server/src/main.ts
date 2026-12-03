@@ -26,7 +26,8 @@ import { createPairing } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { findPrinters, type FoundPrinter } from "./printers.ts";
 import { startHttps, type Https } from "./https.ts";
-import { logCertificateNotRenewed, logClockDrift, logPortBusy } from "./errorlog.ts";
+import { logCertificateNotRenewed, logClockDrift, logPortBusy, logProgramError } from "./errorlog.ts";
+import { dropRequest, dropSocket, failed, guarded, reportTo } from "./guard.ts";
 import { keepPort } from "./port.ts";
 import { createNetwork } from "./network.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
@@ -89,6 +90,12 @@ const db = openDatabase(config.dbUrl);
 const catalog = await readCatalog(db.catalog);
 const key = loadLocalKey(config.keyFile);
 
+// NOTHING STOPS THE PROGRAM (guard.ts): from here on a background job that fails is logged for the developer and the rest
+// goes on; every loop has its own next round. A failure before this line (no database, a failed migration) does end it: the
+// launcher then starts it again or goes back to the version before
+reportTo(async (what, e) => { const id = pairing?.identity(); if (id) await logProgramError(db, id.id_business, what, e); });
+process.on("unhandledRejection", (e) => failed("a background job", e));
+
 // live updates: the tablets' WebSocket on the same address, fed by one LISTEN connection (live.ts); the same wake-up tells
 // the sync worker a change was queued
 let lifecycle: Lifecycle | null = null;
@@ -98,7 +105,7 @@ let lifecycle: Lifecycle | null = null;
 const cloudVerifier = config.cloudUrl ? createCloudVerifier(config.cloudUrl, () => pairing?.state().id_business ?? null) : null;
 if (cloudVerifier) {
   cloudVerifier.tick();
-  setInterval(() => cloudVerifier.tick(), 60_000).unref();
+  setInterval(guarded("the cloud's public keys", () => cloudVerifier.tick()), 60_000).unref();
 }
 const live = createLive({ key, verify: cloudVerifier ? (t, n) => cloudVerifier.verify(t, n) : undefined });
 const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
@@ -166,8 +173,8 @@ const handlerDeps: Parameters<typeof createHandler>[0] = { clockWrong: () => clo
   // a new choice points the name at once, and looks at the emergency door again (the address just became known)
   network: { status: () => network.status(), choose: (card: string) => { const ok = network.choose(card); if (ok) followRoute(); return ok; } } };
 const handler = createHandler(handlerDeps);
-const server = createServer(handler);
-server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
+const server = createServer(guarded("a request", handler, dropRequest));
+server.on("upgrade", guarded("a live connection", (req, socket, head) => live.upgrade(req, socket, head), dropSocket));
 // held by another program: everything else works on (port.ts); by another Fasolya: this copy stops
 const ownPort = keepPort({ server, port: config.port, onTwin: () => void stop(1),
   warn: async (reason) => { const id = pairing?.identity(); if (id) await logPortBusy(db, id.id_business, config.port, reason); return !!id; } });
@@ -177,13 +184,13 @@ const ownPort = keepPort({ server, port: config.port, onTwin: () => void stop(1)
 if (pairing && config.emergencyPort > 0) {
   const door = { open: () => emergency?.open() ?? false };
   const doorHandler = createHandler({ ...handlerDeps, door });
-  const startWhenWorking = () => {
+  const startWhenWorking = guarded("emergency mode", () => {
     const id = pairing.identity(), s = pairing.state();
     const working = !!id && s.local_ready && !s.replaced && s.sync_type === "hybrid" && lifecycle?.mode() === "local";
     if (working && !emergency) emergency = startEmergency({ slug: id.slug, port: config.emergencyPort, address: () => network.address(),
       handler: doorHandler, upgrade: (req, socket, head) => live.upgrade(req, socket, head, door) });
     if (!working && emergency) { void emergency.stop(); emergency = null; }
-  };
+  });
   startWhenWorking();
   setInterval(startWhenWorking, 60_000).unref();
 }
@@ -192,14 +199,14 @@ if (pairing && config.emergencyPort > 0) {
 // FASOLYA_HTTPS_PORT=0 (developing). A PC switched off keeps it: staff still read what never reached the cloud there.
 let https: Https | null = null;
 if (pairing && cloud && config.httpsPort > 0) {
-  const startWhenNamed = () => {
+  const startWhenNamed = guarded("the secure address", () => {
     const id = pairing.identity();
     if (https || !id) return;
     https = startHttps({ dataDir: config.dataDir, slug: id.slug, port: config.httpsPort, handler, upgrade: (req, socket, head) => live.upgrade(req, socket, head),
       dns: (body) => cloud.fn("shop-pc-dns", body), staging: config.acmeStaging, address: () => network.address(),
       // a PC switched off gets no new certificate, and need not: nobody is told
       warn: async (days, reason) => { if (!pairing.state().replaced) await logCertificateNotRenewed(db, id.id_business, days, reason); } });
-  };
+  });
   startWhenNamed();
   setInterval(startWhenNamed, 60_000).unref();
 }

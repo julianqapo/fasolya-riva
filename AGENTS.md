@@ -13,6 +13,9 @@ report (CLAUDE.md section 0, step 10).
 Never use dummy data: screens and tests use real rows from a database, made through the real functions as a real
 business would (CLAUDE.md section 0, NO DUMMY DATA RULE).
 
+Everything from outside is checked before it is used, and everything that can fail is handled: nothing may stop a program
+(CLAUDE.md section 9, NOTHING STOPS THE PROGRAM).
+
 Every commit runs `scripts/check-consistency.py`. Never skip it (`--no-verify`).
 
 (This file only points to CLAUDE.md so the rules live in one place and never drift.)

@@ -70,6 +70,9 @@
 --                                 shop-pc/server/src/errorlog.ts)
 --       PORT_BUSY                (another program holds the port of its setup page; once per start,
 --                                 'warning'; the rest works on; shop-pc/server/src/port.ts)
+--       PROGRAM_ERROR            (a failure nobody foresaw, in a request, a live message or a background job:
+--                                 that one was refused and the program went on; once an hour per cause,
+--                                 'critical'; shop-pc/server/src/guard.ts)
 --   -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 --     The DETAIL code (e.g. OVERPAY) of a guard error, else the SQLSTATE.
 --   -error_message (text, human-readable description)

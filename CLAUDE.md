@@ -1659,6 +1659,25 @@ know without watching the screen.
   its words in en, ar, syr and ku.
   Why: a wrong or vague message sends a person to do the wrong thing, or to call support. Example: Riva
   waited a minute five times for a code that could not come for an hour.
+- **NOTHING STOPS THE PROGRAM — strict, non-negotiable, followed literally (owner, 2026-12-03).** Everything that comes
+  from outside is checked before it is used, and everything that can fail is handled, in every program and app, with no
+  exception: one bad request, message, file or job never stops anybody else's work.
+  - **Every door:** a request, a live connection and each message on it, a name looked up on the Wi-Fi, a change the cloud
+    sends, an uploaded file. Each expects anything: empty, broken, the wrong type, far too long, sent a thousand times.
+    What is wrong is refused with its own code (CLEAR ERRORS); nothing is read out of it before it is checked.
+  - **Every background job** (a timer, a worker, a listener): a round that fails is logged and the next round comes; a job
+    never ends by itself, and never ends the program.
+  - **A net under all of it:** what nobody foresaw refuses only that one caller, the program goes on for everyone else, and
+    the developer hears it (PROGRAM_ERROR in `system_error_log`, once an hour per cause), so it gets its own check. The net
+    never replaces the checks. On the shop PC it is `guarded()` (shop-pc/server/src/guard.ts); in the apps, each page's error
+    boundary (below). Only a failure while the program starts may end it: the launcher then starts it again or goes back.
+  - **Tested with garbage:** every new door gets a test that sends it what no real app sends, then checks that a real
+    person is still answered. Checked before every commit (`shop-pc/server/src/guard.test.ts`): a door of the shop PC
+    opened without `guarded()` refuses the commit.
+  Why: in Node one failure nobody catches ends the whole program, so the one door somebody forgot takes the whole shop
+  down. Example: the live connection read a login before checking that its first part was there; anyone on Riva's Wi-Fi,
+  without a login, could send one empty part on a Friday night and every tablet showed "server offline", again and again.
+  All its tests had sent only fakes that look real.
 - Every service call in a logic hook handles failure. The user sees a short, translated,
   plain-language message that says what happened and what to do next — never raw error text,
   stack traces or SQL errors.
@@ -1762,6 +1781,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
       `business-types/<type>.ts`; type-specific words use type keys in all four languages.
 - [ ] Every failure shows a clear message and a way out; nothing can spin forever or lose input. Each
       cause has its own code and message (CLEAR ERRORS).
+- [ ] Everything from outside is checked before it is used, every door and background job handles its failures, and a
+      new door has a test that sends it garbage (NOTHING STOPS THE PROGRAM, section 9).
 - [ ] Docs README for the page, `docs/INDEX.md` and `sql/INDEX.md` updated.
 - [ ] Comments match what the code does now.
 - [ ] Walked through every state, every connected flow and the real-world situations (two

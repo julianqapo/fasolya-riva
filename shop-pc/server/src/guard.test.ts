@@ -1,0 +1,122 @@
+// shop-pc/server/src/guard.test.ts — NOTHING STOPS THE PROGRAM (CLAUDE.md section 9): garbage sent to every door of the shop
+// PC (requests, opening a live connection, its messages, the shut emergency door, a login with empty parts) is refused and
+// the program still answers the next tablet. Guard: every door opened anywhere in the program goes through guarded().
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, get, type Server } from "node:http";
+import { connect, type AddressInfo } from "node:net";
+import { readdirSync, readFileSync } from "node:fs";
+import WebSocket from "ws";
+import { dropRequest, dropSocket, failed, guarded, pathOf, reportTo } from "./guard.ts";
+import { createHandler } from "./server.ts";
+import { createLive } from "./live.ts";
+import { startEmergency } from "./emergency.ts";
+import { createCloudVerifier, signJwt, verifyJwt } from "./jwt.ts";
+import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
+
+const KEY = "guard-test-key-".padEnd(48, "g");
+const b64 = (v: string) => Buffer.from(v).toString("base64url");
+/** Logins no real tablet sends: parts that are empty, not an object, or not even text. */
+const PASSES = ["", ".", "..", "x.y.z", ...["null", "1", '"x"', "[]", "true", "{}", '{"alg":"HS256"}', '{"alg":"ES256","kid":"k"}', '{"alg":null}']
+  .flatMap((h) => ["null", "1", "[]", "{}"].map((b) => `${b64(h)}.${b64(b)}.y`))];
+const ADDRESSES = ["//", "///", "http://", "//[", "/%", "/%00", "/rest/v1/%E0%A4%A", "/rest/v1/", "/rest/v1/rpc/", "/storage/v1/object/sign/products/%", "*", "/setup/v1/x", "/functions/v1/staff-login", "/realtime/v1/websocket"];
+
+const port = async (s: Server) => { await new Promise<void>((r) => s.listen(0, "127.0.0.1", r)); return (s.address() as AddressInfo).port; };
+/** Sends these bytes as they are; what came back, or "" when the PC just closed. */
+const raw = (p: number, text: string) => new Promise<string>((resolve) => {
+  let got = "";
+  const s = connect(p, "127.0.0.1", () => s.write(text));
+  s.setTimeout(300, () => s.destroy());
+  s.on("data", (d) => { got += d; }).on("error", () => undefined).on("close", () => resolve(got));
+});
+const status = (p: number, path: string) => new Promise<number>((resolve, reject) => {
+  get({ host: "127.0.0.1", port: p, path }, (r) => { r.resume(); resolve(r.statusCode!); }).on("error", reject);
+});
+
+test("a login with empty or odd parts is only refused, at both checks", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const cloud = createCloudVerifier("http://cloud.test", () => 1, async () => ({ keys: [] }));
+  for (const p of PASSES) {
+    assert.equal(verifyJwt(p, KEY, now), null, p);
+    assert.equal(cloud.verify(p, now), null, p);
+  }
+  assert.ok(verifyJwt(await signJwt(claimsFor(1, 1000, now, "s"), KEY), KEY, now), "a real one is taken");
+});
+
+test("garbage at every door: each is refused, and the program still answers a real tablet", async () => {
+  const live = createLive({ key: KEY, verify: (t, n) => createCloudVerifier("http://cloud.test", () => 1, async () => ({ keys: [] })).verify(t, n) });
+  const handler = createHandler({ db: {} as never, catalog: {} as never, key: KEY, appDir: "/nonexistent", identity: () => ({ slug: "riva", type: "restaurant", ready: true }) });
+  const server = createServer(guarded("a request", handler, dropRequest));
+  server.on("upgrade", guarded("a live connection", live.upgrade, dropSocket));
+  const p = await port(server);
+  // a port for the door, so it can be opened by startEmergency itself, as in the shop
+  const spare = createServer(); const doorPort = await port(spare); await new Promise((r) => spare.close(r));
+  const door = startEmergency({ slug: "riva", port: doorPort, mdns: false, address: () => "127.0.0.1", log: () => undefined, works: async () => true,
+    handler, upgrade: live.upgrade });
+  await door.look();
+  for (let i = 0; i < 50 && !(await status(doorPort, "/").catch(() => 0)); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(await status(doorPort, "/"), 302, "a normal day: the door is shut");
+
+  const upgrade = "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n";
+  for (const at of [p, doorPort]) for (const path of ADDRESSES) for (const method of ["GET", "POST", "PUT"])
+    for (const extra of ["", "Authorization: Bearer bnVsbA.bnVsbA.y\r\n", upgrade])
+      void raw(at, `${method} ${path} HTTP/1.1\r\nHost: x\r\n${extra}Content-Length: 1\r\n\r\n{`);
+  await raw(p, "\x00\x01garbage\r\n\r\n");
+  assert.match(await raw(p, "GET // HTTP/1.1\r\nHost: x\r\n\r\n"), /^HTTP\/1.1 400 [\s\S]*PGRST100/, "a broken address has its own code, never UNKNOWN");
+
+  const url = `ws://127.0.0.1:${p}/realtime/v1/websocket?vsn=2.0.0`;
+  const bad = new WebSocket(url);
+  await new Promise((r) => bad.on("open", r));
+  bad.on("error", () => undefined);
+  for (const m of ["", "null", "1", "[]", "{}", "[1,2,3,4,5]", '[null,null,null,null,null]', '["1","1","t","phx_join",null]', '["1","1","t","phx_join",[]]',
+    '["1","1","t","phx_join",{"config":1}]', '["1","1","t","phx_join",{"config":{"postgres_changes":[null,1,{}]}}]', '["1","1","__proto__","phx_leave",{}]',
+    ...PASSES.flatMap((t) => [JSON.stringify(["1", "1", "t", "phx_join", { access_token: t }]), JSON.stringify(["1", "1", "t", "access_token", { access_token: t }])])]) bad.send(m);
+  bad.send(Buffer.from([0, 255, 1]));
+  await new Promise((r) => setTimeout(r, 400));
+
+  const tablet = new WebSocket(url);
+  await new Promise((r) => tablet.on("open", r));
+  const answer = new Promise<string>((r) => tablet.once("message", (d) => r(d.toString())));
+  tablet.send(JSON.stringify(["1", "1", "realtime:bills", "phx_join", { access_token: await signJwt(claimsFor(1, 1000, Math.floor(Date.now() / 1000), "s"), KEY),
+    config: { postgres_changes: [{ event: "*", schema: "public", table: "reservation" }] } }]));
+  assert.match(await answer, /"status":"ok"/, "a real tablet still joins");
+  assert.equal(await status(doorPort, "/"), 302, "the shut door still sends staff to the normal address");
+  bad.terminate(); tablet.terminate(); live.close(); await door.stop();
+  server.close(); server.closeAllConnections();
+});
+
+test("a failure nobody foresaw: only that caller is refused, and the developer is told once, not once per try", async () => {
+  const told: string[] = [];
+  reportTo(async (what, e) => { told.push(`${what}: ${e.message}`); });
+  const refused: number[] = [];
+  const f = guarded("a test door", (n: number) => { if (n === 1) throw new Error("now"); return Promise.reject(new Error("later")); }, (n) => { refused.push(n); throw new Error("already gone"); });
+  f(1); f(1); f(2);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(refused, [1, 1, 2]);
+  assert.deepEqual(told, ["a test door: now", "a test door: later"]);
+  reportTo(async () => { throw new Error("the database is away"); });
+  failed("a test job", "not even an Error");
+  await new Promise((r) => setTimeout(r, 10));
+  reportTo(null);
+  assert.equal(pathOf({ url: "//" } as never), null);
+  assert.equal(pathOf({ url: "/a?b" } as never), "/a");
+});
+
+// the rule that keeps itself: a door opened without guarded() refuses the commit
+test("every door of the program goes through guarded()", () => {
+  const dir = new URL(".", import.meta.url);
+  const SAFE = new Set(["error", "close", "end", "data", "connect", "listening", "SIGINT", "SIGTERM", "unhandledRejection"]);   // nothing from outside is read there, or it is inside a promise
+  const bad: string[] = [];
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts") && !x.endsWith(".test.ts"))) {
+    const src = readFileSync(new URL(f, dir), "utf8");
+    src.split("\n").forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*|import )/.test(line) || line.includes("guarded(")) return;
+      const named = (name?: string) => !!name && src.includes(`const ${name} = guarded(`);
+      const event = /\.(?:on|once)\("([^"]+)",\s*(\w+)?/.exec(line);
+      if (event && !SAFE.has(event[1]) && !named(event[2])) bad.push(`${f}:${i + 1} ${event[1]}`);
+      if (/\bcreate(Https)?Server\(/.test(line)) bad.push(`${f}:${i + 1} a server`);
+    });
+  }
+  assert.deepEqual(bad, [], "open it with guarded() (guard.ts)");
+  assert.match(readFileSync(new URL("main.ts", dir), "utf8"), /process\.on\("unhandledRejection"/, "a background job that fails is logged, never the end of the program");
+});

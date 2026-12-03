@@ -4,6 +4,7 @@
 // (public/types/<type>/), as Vercel does by address: without them the tab and every page's logo would be empty.
 import { createReadStream, statSync } from "node:fs";
 import { extname, join, normalize, sep } from "node:path";
+import { pipeline } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 const TYPES: Record<string, string> = {
@@ -44,5 +45,7 @@ export function serveApp(appDir: string, type: string, req: IncomingMessage, res
   };
   res.writeHead(notFound ? 404 : 200, headers);
   if (req.method === "HEAD") { res.end(); return; }
-  createReadStream(send).pipe(res);
+  // a file that cannot be read now (an update replacing it, a broken disk) cuts off this one answer, and a tablet gone
+  // halfway lets the file go; with pipe() the first ended the whole program
+  pipeline(createReadStream(send), res, () => undefined);
 }
