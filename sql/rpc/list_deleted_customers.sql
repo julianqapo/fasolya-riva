@@ -8,7 +8,7 @@
 -- TABLES:    customer, customer_order_tracking (read)
 -- LOCKS:     none (a read)
 -- CHECKS:    the business's active local server, and p_id_business is its own (NOT_FOUND)
--- CALLED BY: the local server program (hourly)
+-- CALLED BY: the local server program every hour (shop-pc/server/src/hourly.ts)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). Granted to authenticated; refuses every login that is not the active local server.
 -- ERRORS:    NO_PERMISSION, SERVER_REPLACED, NOT_FOUND

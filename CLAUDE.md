@@ -519,7 +519,8 @@ owner row, and her sign-up fails.
 | JWT claims shim, so RLS works the same as on Supabase | yes | no |
 | Staff login (TOKEN SIGNING RULE in the design notes) | checks it and signs with its own local key | passes it on to the cloud's signing function; signs nothing |
 | Sync worker and SYNC BARRIER | yes | no |
-| Erase deleted customers' delivery data (sql/RULES.md: CUSTOMER ACCOUNT DELETION RULE) | yes | no (the cloud erases its own) |
+| The nightly recount, the monthly figures and the sync queue's cleanup, every hour and at every start (`hourly.ts`; sql/RULES.md: MISSED NIGHT RULE, SYNC HEALTH RULE). Why: the cloud skips a hybrid business, so without it October's figures are never saved | yes | no (the cloud does its own) |
+| Erase deleted customers' delivery data, every hour (`hourly.ts`; sql/RULES.md: CUSTOMER ACCOUNT DELETION RULE) | yes | no (the cloud erases its own) |
 
 - **Cloud mode with a shop PC (built 2026-12-01, shop-pc/server/src/proxy.ts, lifecycle.ts):** a PC approved for a business
   that works on the cloud serves at once: every database read and call, the owner's email login, photos and the staff login

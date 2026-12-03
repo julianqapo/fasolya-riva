@@ -94,6 +94,15 @@ granted to staff logins.
    minute later), and takes no more writes (ONE ACTIVE SERVER RULE). It still takes staff logins and serves the app (`main.ts`: identity), only so staff read the UNSENT CHANGES
    screen: what people did here that never reached the cloud (list_unsent_changes), one card per bill, with Print list.
    Every save is refused by the database (SERVER_REPLACED).
+**The hourly jobs** (hourly.ts; hybrid only, the cloud does its own): at every start and then every hour, as the cloud's own
+   timer does for its businesses: `run_daily_jobs` (the nightly recount, the monthly figures, closed bills' tickets marked
+   printed after 7 am; it knows what is due, so a night the PC was off is made up: MISSED NIGHT RULE), `cleanup_sync_queue`
+   (changes the cloud has had for 30 days), then the customers who deleted their account (`list_deleted_customers` from the
+   cloud, `erase_customer_delivery_data` here: CUSTOMER ACCOUNT DELETION RULE). Each step fails alone: without internet only
+   the last one waits for the next hour. Why: the functions were written and nothing called them. Example: Riva works in
+   hybrid all October; on 1 November October's figures were never saved, so her year misses October. `hourly.test.ts`
+   refuses a database function whose header says the local server calls it and that this program never calls.
+
 **Printing** (print.ts, PRINT TICKET RULE): every 5 seconds, and at once when an order line changes, the worker reads
    what waits (list_print_jobs: only dishes a printer prints, so a section with no printer never holds the others back;
    a closed bill's dishes are marked printed after 7 am, PRINTED BY 7 AM, 0201), draws one ticket per bill and per printer as a picture (ticket.ts: Arabic words, each dish's
@@ -319,7 +328,8 @@ nothing of Adam, the id counters, the waiter's own login offline; then the sync 
 row waits while the rows before it go, and a switched-off PC takes no more writes; the sync lock is taken again after its
 connection is cut, and a database that does not answer yet is waited for; the log worker sends the error rows; the
 daily comparison flags only the tables that really differ, once a day; the move back to the cloud is refused while the
-copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own; the owner's
+copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own; the hourly jobs
+put a wrong stock number right, save the missed months and erase a deleted customer's address, also after an outage; the owner's
 new password from the cloud reaches the owner's row once and nobody else's. `errorlog.int.test.ts` builds a cloud and a PC
 database and checks that a new, an emptied and a print-only PC's errors reach the cloud after the old PC's. These run when `FASOLYA_DEV_DB_URL` and
 `FASOLYA_DEV_ADMIN_URL` (the database owner's login) are set, and are skipped otherwise. `pairing.test.ts` and

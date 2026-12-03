@@ -24,7 +24,7 @@ function pretend(unsent: number) {
       return { rows: [{ n: unsent }] };
     }) } as unknown as Database;
   const watched: string[] = [], rpcs: string[] = [];
-  const cloud = { rpc: async (name: string, body?: { p_step?: string }) => { rpcs.push(body?.p_step ?? name); return name === "list_print_jobs_cloud" ? [] : {}; },
+  const cloud = { rpc: async (name: string, body?: { p_step?: string }) => { rpcs.push(body?.p_step ?? name); return name === "list_print_jobs_cloud" || name === "list_deleted_customers" ? [] : {}; },
     watch: (table: string) => { watched.push(table); return () => undefined; } } as unknown as Cloud;
   return { db, cloud, watched, rpcs };
 }
@@ -38,7 +38,7 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
     startAgain: async (u: string) => { calls.push(u); },
   } as unknown as Pairing;
   const { db, cloud, watched, rpcs } = pretend(unsent);
-  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
+  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
     zone: async () => "Asia/Baghdad",
     download: more.download as never });
   return { life, calls, watched, rpcs };
@@ -75,6 +75,7 @@ test("cloud mode with a shop PC: approved for a cloud business, it prints from t
   assert.equal(life.mode(), "cloud", "every request is passed on");
   assert.ok(rpcs.includes("list_print_jobs_cloud"), "it prints from the cloud");
   assert.ok(rpcs.includes("push_system_errors"), "its own error rows reach the developer (its certificate not renewed)");
+  assert.ok(!rpcs.includes("list_deleted_customers"), "the cloud does its own hourly jobs (hourly.ts)");
   assert.deepEqual(watched.sort(), ["business_sync", "reservation", "reservation_order", "reservation_order_pending"], "one subscription per table, for the whole PC");
   await life.stop();
   const hybrid = setup("approved", 0, "hybrid");
@@ -90,6 +91,7 @@ test("the move: copied, then the cloud is told, then the PC opens", async () => 
   const { life, calls, rpcs } = setup("preparing", 0, "hybrid", { switchTo: "hybrid", download: copied });
   await settle();
   assert.ok(rpcs.includes("hybrid_started"), "the cloud is told");
+  assert.ok(rpcs.includes("list_deleted_customers"), "from then on the hourly jobs are this PC's (hourly.ts)");
   assert.ok(calls.includes("ready"), "and the PC opens");
   await life.stop();
 });
@@ -130,7 +132,7 @@ test("the PC's login to the cloud ran out and the internet is down at the start:
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const pass = async (ms: number) => { t.mock.timers.tick(ms); await new Promise((r) => setImmediate(() => setImmediate(r))); };
   const { db, cloud } = pretend(0);
-  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "postgres://nobody@127.0.0.1:1/none", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud,
+  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "postgres://nobody@127.0.0.1:1/none", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud,
     onReady: () => undefined, log: () => undefined, zone: async () => null });
   await pass(0);
   assert.equal(asked, 1, "asked at the start, no answer");
@@ -161,7 +163,7 @@ test("the PC's clock was years behind and is set right: its run-out login to the
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const settled = () => new Promise((r) => setImmediate(() => setImmediate(r)));
   const { db, cloud } = pretend(0);
-  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "postgres://nobody@127.0.0.1:1/none", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud,
+  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "postgres://nobody@127.0.0.1:1/none", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud,
     onReady: () => undefined, log: () => undefined, zone: async () => null });
   await settled();
   assert.equal(asked, 0, "in 2020 the login looks good for years");
@@ -182,7 +184,7 @@ test("a look at the cloud that fails halfway is made again in a minute", async (
   const pairing = { stage: () => "waiting", identity: () => null, renew: async () => false,
     state: () => { if (++looks === 1) throw new Error("ENOSPC: no space left on device"); return { sync_type: "cloud", moved: false }; } } as unknown as Pairing;
   const { db, cloud } = pretend(0);
-  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined, zone: async () => null });
+  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined, zone: async () => null });
   await settled();
   assert.equal(looks, 1, "failed");
   t.mock.timers.tick(60_000);
@@ -217,7 +219,7 @@ async function cloudPc(t: { mock: { timers: { enable(o: { apis: "setTimeout"[] }
   } } as unknown as Cloud;
   const settled = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
   // the copy never ends here: the test is over once it begins
-  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud: live, syncCloud: live, onReady: () => undefined,
+  const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud: live, syncCloud: live, onReady: () => undefined,
     log: () => undefined, zone: async () => null, download: (() => new Promise(() => undefined)) as never });
   await settled();
   return { st, life, settled, tell: () => tell(), reconnect: () => reconnect(), pass: async (ms: number) => { t.mock.timers.tick(ms); await settled(); },

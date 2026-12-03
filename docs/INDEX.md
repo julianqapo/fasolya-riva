@@ -110,7 +110,7 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 
 ## Shop PC (`shop-pc/`)
 
-- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and function calls against the local database as the staff member's login, the POS login signed with the local key, live updates from LISTEN/NOTIFY, app orders in hybrid (read and answered on the cloud with the PC's device token, the bill here), pairing, the first copy of the business, the sync worker, the daily comparison, the move back to the cloud, migrations at start, the updates (checked every hour, installed at 4 am or on Update now)
+- [Server program](../shop-pc/server/README.md) — the local server: the staff app's files, its table reads and function calls against the local database as the staff member's login, the POS login signed with the local key, live updates from LISTEN/NOTIFY, app orders in hybrid (read and answered on the cloud with the PC's device token, the bill here), pairing, the first copy of the business, the sync worker, the daily comparison, the hourly jobs (the nightly recount, the monthly figures, the clean-ups), the move back to the cloud, migrations at start, the updates (checked every hour, installed at 4 am or on Update now)
 - [Installer and updates](../shop-pc/installer/README.md) — Setup.exe for Windows and a .deb for Linux (PostgreSQL and the program as services), the launcher that swaps versions and goes back from one that will not start, the signed release list, the release workflow (`.github/workflows/release.yml`, `scripts/release/`), the release key
 
 ## Database

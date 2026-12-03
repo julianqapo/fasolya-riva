@@ -2765,8 +2765,8 @@ their personal data erased everywhere; the money history stays correct.
      customer's own request never changes them (BUSINESS ISOLATION RULE, point 5). Each
      business erases them itself, at least once an hour, one business at a time:
        - HYBRID: the rows live on the local server (the cloud copy is read-only, SYNC LOCK
-         GUARD). On its regular check of the cloud (at least every hour, and after every
-         reconnect), the local server calls the cloud function
+         GUARD). Every hour (shop-pc/server/src/hourly.ts; after an outage, at the next hour
+         with internet), the local server calls the cloud function
          list_deleted_customers(p_id_business), where p_id_business must be the server's own
          business: the ids of deleted customers who still have a finished (FINISHED ORDER, step 0) delivery record at
          this business whose phone or address is not '[erased]' (read from the synced cloud
@@ -3252,7 +3252,7 @@ ERROR LAYERS RULE (closed decision):
     2. recounts that one row from its source rows again, inside the lock;
     3. writes, with its Log and system_error_log rows, only if the stored value still differs from this new count.
   Why: the grouped count can take seconds to minutes, and with the MISSED NIGHT RULE it can run during service. A sale or payment saved between the count and the fix would be overwritten with the older number and reported as a "correction". Example: the mini-PC comes on at 09:00; the count reads table 3's bill at 50,000; at 09:00:20 a 15,000 breakfast tray is added (bill 65,000, correct); at 09:00:40 the fix wrote 50,000 back, the customer paid 50,000 and 15,000 was lost. Under the lock, the fix recounts 65,000, finds no difference and changes nothing. Cost: only the rows the count found are recounted, normally none or a handful, and each fix holds the business for a few milliseconds.
-- Execution Frequency: Runs once a night per business, after its local midnight (Business.timezone, fn_business_today). The pg_cron job runs every hour; it runs a business whose daily_job_run.last_day is before yesterday (MISSED NIGHT RULE). One step runs every hour for each business, whatever its last_day: closed bills' lines are marked printed after 7:00 (PRINT TICKET RULE, PRINTED BY 7 AM).
+- Execution Frequency: Runs once a night per business, after its local midnight (Business.timezone, fn_business_today). The pg_cron job (cloud) or the shop PC's hourly job (hybrid, shop-pc/server/src/hourly.ts, also at every start of the program) runs every hour; it runs a business whose daily_job_run.last_day is before yesterday (MISSED NIGHT RULE). One step runs every hour for each business, whatever its last_day: closed bills' lines are marked printed after 7:00 (PRINT TICKET RULE, PRINTED BY 7 AM).
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
 - MISSED NIGHT RULE (closed decision): a night the server was off is made up as soon as it is back; no day and no month is ever skipped.
   - Each hourly run, per business: lock its daily_job_run row FOR UPDATE SKIP LOCKED (another run still busy with this business → skip it this hour), read last_day (LOCK BEFORE READ). If it is before yesterday: run the full check once (sections 1–4 below, FULL RECOUNT RULE), then set last_day = yesterday. One run covers any number of missed nights, because it recounts everything. A run that fails keeps last_day where it was, is logged (error_source 'cron_job'), and is tried again the next hour.
@@ -3935,7 +3935,7 @@ RULE 5 — THE ONLY REASONS A SYNC PUSH CAN PERSISTENTLY FAIL.
       checks that nothing moved since the start, and writes one SYNC_CHECKSUM_MISMATCH row per table that differs, severity
       'critical' (a difference means one copy lost or changed data), which the log worker sends to the cloud.
       Why: the cloud is normally a few seconds behind, and hours behind after an outage. Comparing then reports a mismatch every day although nothing is wrong; after a week nobody reads the alert, and a REAL mismatch, which this check exists for, is ignored too. Comparing only when both sides are still makes every alert a real one.
-    - Cleanup: 'completed' sync_queue rows older than 30 days are deleted by a daily job. The queue's id keeps increasing and is never reused. The highest deleted id is kept in business_sync.last_cleaned_queue_id (SYNC POSITION RULE).
+    - Cleanup: 'completed' sync_queue rows older than 30 days are deleted every hour by the shop PC (shop-pc/server/src/hourly.ts). The queue's id keeps increasing and is never reused. The highest deleted id is kept in business_sync.last_cleaned_queue_id (SYNC POSITION RULE).
 
   SYNC POSITION RULE (closed decision, 2026-11-23): the cloud remembers how far it got, so a cloud that was restored to an
   earlier time is filled in again by the local server by itself.

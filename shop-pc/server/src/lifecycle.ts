@@ -2,7 +2,7 @@
 // Installation and pairing; design notes LOCAL START RULE; sql/RULES.md SWITCH FROM CLOUD TO HYBRID):
 //   unpaired → (a staff member asks on the setup page) → waiting → (the owner approves) → approved
 //   → (the owner switches to the shop PC; or the business is already hybrid) → preparing: the copy (download.ts)
-//   → ready: logins and orders, the sync worker (sync.ts) and the old Log rows in the background
+//   → ready: logins and orders, the sync worker (sync.ts), the hourly jobs (hourly.ts) and the old Log rows in the background
 //   → replaced: a newer PC was approved, or the owner went back to the cloud during the switch; it stops for good.
 //   The move back to the cloud (SYNC BARRIER) is different: the PC goes from ready to approved and carries on in cloud mode.
 // A business that works on the cloud (approved, no switch asked): the PC passes every request on to the cloud (proxy.ts),
@@ -19,6 +19,7 @@ import { downloadBusiness, downloadLog, DownloadError, type Progress } from "./d
 import { startSync, type MoveState, type Sync } from "./sync.ts";
 import { startLogPush, type LogPush } from "./logs.ts";
 import { startPrinting, type Printing } from "./print.ts";
+import { startHourly, type Hourly } from "./hourly.ts";
 import { startPhotoWorker, type PhotoProgress, type PhotoStore, type PhotoWorker } from "./photos.ts";
 import { emptyDatabase } from "./fresh.ts";
 import { migrate } from "./migrate.ts";
@@ -49,7 +50,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
-  let logs: LogPush | null = null, printing: Printing | null = null, photoWork: PhotoWorker | null = null;
+  let logs: LogPush | null = null, printing: Printing | null = null, photoWork: PhotoWorker | null = null, hourly: Hourly | null = null;
   const took = new Map<number, Set<string>>();   // the tickets already printed, shared by both print workers (print.ts)
   let timer: NodeJS.Timeout | null = null, round = 0;
 
@@ -58,7 +59,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (!id || sync || p.stage() !== "ready") return;
     sync = startSync({ db: opts.db, dbUrl: opts.dbUrl, cloud: opts.syncCloud, idBusiness: id.id_business,
       onReplaced: () => { p.markReplaced(); void sync?.stop(); sync = null; void logs?.stop(); logs = null; void printing?.stop(); printing = null;
-        void photoWork?.stop(); photoWork = null; },
+        void photoWork?.stop(); photoWork = null; void hourly?.stop(); hourly = null; },
       onMoved: moveOn });
     // the developer's error rows of this PC go to the cloud on their own loop (SYSTEM ERROR LOG SYNC RULE)
     logs = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
@@ -72,6 +73,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (opts.photos) photoWork = startPhotoWorker({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business, store: opts.photos,
       report: (x) => opts.cloud.rpc("report_local_server", { p_copied: null, p_to_copy: null, p_unsent: null, p_photos_fetched: x.fetched,
         p_photos_to_fetch: x.to_fetch, p_photos_sent: x.sent, p_photos_to_send: x.to_send }) });
+    // the nightly recount, the monthly figures, the clean-ups (hourly.ts): for a hybrid business only this PC does them
+    hourly = startHourly({ adminUrl: opts.adminUrl, db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     void copyLog(id.id_business);
     opts.onReady();
   }
@@ -85,8 +88,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
    *  keep printing and tablets keep their address. The local print worker is waited for first: two at once could both print
    *  a ticket. A crash before markMoved: the next start's sync worker says "moved" again. */
   async function carryOnForTheCloud() {
-    await printing?.stop(); await logs?.stop(); await photoWork?.stop();
-    printing = null; logs = null; photoWork = null; sync = null;
+    await printing?.stop(); await logs?.stop(); await photoWork?.stop(); await hourly?.stop();
+    printing = null; logs = null; photoWork = null; hourly = null; sync = null;
     p.markMoved();
     opts.onMoved?.();
     say("the business works on the cloud now; this PC prints from it and passes the tablets' requests on");
@@ -219,6 +222,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (stage === "replaced" && logs) { await logs.stop(); logs = null; }
     if (stage === "replaced" && printing) { await printing.stop(); printing = null; }
     if (stage === "replaced" && photoWork) { await photoWork.stop(); photoWork = null; }
+    if (stage === "replaced" && hourly) { await hourly.stop(); hourly = null; }
     if (mine !== round || stopped) return null;
     // a renewal that failed: again in a minute. Why: after a day off the login has run out, and a PC ready before the router
     // waited the half hour, with app orders reaching no tablet
@@ -262,7 +266,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       if (n > 0 && !confirm) throw new PairingError(409, "UNSENT_CHANGES");
       await p.startAgain(username, password, async () => {
         await sync?.stop(); sync = null; await logs?.stop(); logs = null; await printing?.stop(); printing = null;
-        await photoWork?.stop(); photoWork = null; await cloudWork?.stop(); cloudWork = null;
+        await photoWork?.stop(); photoWork = null; await hourly?.stop(); hourly = null; await cloudWork?.stop(); cloudWork = null;
         await emptyDatabase(opts.adminUrl);
         opts.photos?.clear();   // the new copy fetches its photos again
         await migrate(opts.adminUrl, opts.migrationsDir);
@@ -280,7 +284,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     wake: () => { sync?.wake(); printing?.wake(); photoWork?.wake(); },
     /** cloud: the PC passes every request on (proxy.ts); local: it answers from its own database */
     mode: (): "local" | "cloud" => (cloudMode() ? "cloud" : "local"),
-    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); await logs?.stop(); await printing?.stop(); await photoWork?.stop(); await cloudWork?.stop(); },
+    async stop() { stopped = true; if (timer) clearTimeout(timer); await sync?.stop(); await logs?.stop(); await printing?.stop(); await photoWork?.stop(); await hourly?.stop(); await cloudWork?.stop(); },
   };
 }
 

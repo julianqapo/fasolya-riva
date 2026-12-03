@@ -11,7 +11,7 @@
 -- LOCKS:     per business: the business lock, then its business_sync row FOR UPDATE (requeue_after_cloud_restore reads
 --            last_cleaned_queue_id and the rows under the same lock, so a row is never deleted while it is being sent again)
 -- CHECKS:    only 'completed' rows
--- CALLED BY: the local server's daily job
+-- CALLED BY: the local server's hourly job (shop-pc/server/src/hourly.ts)
 -- ACCESS:    internal, never granted. SET search_path = ''. Granted to fasolya_local_server.
 -- ERRORS:    none
 

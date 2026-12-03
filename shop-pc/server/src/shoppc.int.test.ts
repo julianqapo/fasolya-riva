@@ -4,7 +4,8 @@
 // FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL are set (this computer's development databases only).
 // It checks the LOCAL START RULE (every row of Riva and nothing of Adam, the id counters past them, the waiters' logins
 // working without the cloud), the sync worker (SYNC BATCH RULE, FAILING ROW, RETRY RULE, ONE ACTIVE SERVER RULE), the log
-// worker and the daily comparison (SYNC HEALTH RULE), and the move back to the cloud, after which the PC prints from it.
+// worker and the daily comparison (SYNC HEALTH RULE), the hourly jobs (hourly.ts), and the move back to the cloud, after which
+// the PC prints from it.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -16,6 +17,7 @@ import { startSync } from "./sync.ts";
 import { logCertificateNotRenewed, logClockDrift, logPortBusy, logProgramError } from "./errorlog.ts";
 import { startLogPush } from "./logs.ts";
 import { startPrinting } from "./print.ts";
+import { startHourly } from "./hourly.ts";
 import { createPrinters } from "./printers.ts";
 import { createBusinessZone } from "./zone.ts";
 import { createServer as createTcp } from "node:net";
@@ -54,6 +56,8 @@ const checksumAsked: string[] = [];
 const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[],
   syncType: "hybrid", switchTo: null as string | null, switchAt: null as string | null, checksumsFrom: "cloud" as "cloud" | "shop",
   posReset: null as { hash: string; requested_at: string } | null, confirmed: [] as string[],
+  // the customers who deleted their account, as the cloud lists them for this business
+  deleted: [] as string[],
   // the first copy: every page asked, and the internet lost at the n-th page (null: never)
   pages: [] as { table: string; offset: number }[], loseAtPage: null as number | null };
 const fakeCloud: Cloud = {
@@ -89,6 +93,7 @@ const fakeCloud: Cloud = {
     // cloud mode: the dev database is the cloud's side, with its own orders to print
     if (name === "list_print_jobs_cloud") return (await source.query("SELECT public.fn_print_jobs(1) AS r")).rows[0].r as T;
     if (name === "mark_lines_printed_cloud") return (await source.query("SELECT public.mark_lines_printed(1, $1::bigint[]) AS r", [body.p_ids])).rows[0].r as T;
+    if (name === "list_deleted_customers") return cloudState.deleted as T;
     if (name === "report_local_server") { reports.push(body as (typeof reports)[number]); return { ok: true } as T; }
     if (name === "get_sync_position") return { last_applied_queue_id: cloudState.position, sync_type: cloudState.syncType,
       switch_requested_to: cloudState.switchTo, switch_requested_at: cloudState.switchAt, pos_reset: cloudState.posReset } as T;
@@ -420,6 +425,84 @@ test("printing: a waiter's send prints one ticket on a pretend network printer, 
   assert.equal(tickets[0].readUInt16LE(6), 48, "as wide as this printer's own 58 mm paper");
   await shop.query("DELETE FROM public.menu_printer WHERE id_business = 1");
   await shop.query("DELETE FROM public.printer WHERE id_business = 1");
+});
+
+test("every hour: the recount, October's figures, old tickets, the old queue and a deleted customer's address; an outage stops only what needs the cloud", { skip }, async () => {
+  cloudState.replaced = false;
+  await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false WHERE id_business = 1");
+  const one = async (sql: string, params: unknown[] = []) => (await shop.query(sql, params)).rows[0];
+  const owner = Number((await one("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).id);
+  const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
+  const staff = (sql: string, params: unknown[]) => db.asLogin("authenticated", claims, async (q) => (await q(sql, params)).rows[0]);
+  const SARA = randomUUID();
+  // Sara's delivery, as a real day runs: her app order approved, cooked, sent, delivered, paid and closed. `pending` is its id on the cloud
+  const deliver = async (pending: number, close: boolean) => {
+    const price = Number((await one("SELECT price FROM public.product_price WHERE id_business = 1 AND id_product = 1001 ORDER BY id DESC LIMIT 1")).price);
+    const bill = (await db.asLogin("fasolya_local_server", {}, async (q) => (await q("SELECT public.approve_online_order(1, $1, $2::jsonb, 'delivery', $3, NULL, '07701234567', 'Ainkawa 12', NULL) AS r",
+      [owner, JSON.stringify([{ id_pending: pending, id_product: 1001, quantity: 1, note: null, price_shown: price }]), SARA])).rows[0])).r.id_reservation as number;
+    const order = Number((await one("SELECT id FROM public.customer_order_tracking WHERE id_business = 1 AND id_reservation = $1", [bill])).id);
+    for (const s of ["done", "shipping", "delivered"]) await staff("SELECT public.set_order_status($1, $2::public.order_step)", [order, s]);
+    if (close) await staff("SELECT public.close_bill(gen_random_uuid(), $1, 'payment', $2, 1000, 'cash')", [bill, price]);
+    return bill;
+  };
+  await shop.query("INSERT INTO public.access_permission (id_business, id_staff, id_access_list) SELECT 1, 1000, id FROM public.access_list WHERE code = 'online_orders' ON CONFLICT DO NOTHING");
+  const paid = await deliver(990001, true), unpaid = await deliver(990002, false);
+  const address = async (bill: number) => (await one("SELECT delivery_phone || ', ' || delivery_address AS a FROM public.customer_order_tracking WHERE id_business = 1 AND id_reservation = $1", [bill])).a;
+  const printed = async (bill: number) => (await one("SELECT is_printed AS p FROM public.reservation_order WHERE id_business = 1 AND id_reservation = $1", [bill])).p;
+  assert.equal(await printed(paid), false, "its ticket never printed (no printer then)");
+  // only time is moved by hand: Riva opened two months ago, the paid bill closed two days ago, a change was sent 31 days ago; and a wrong stock number
+  await shop.query("SET session_replication_role = replica");
+  await shop.query("UPDATE public.business SET created_at = created_at - interval '2 months' WHERE id = 1");
+  await shop.query("UPDATE public.reservation SET discharged_at = discharged_at - interval '2 days' WHERE id_business = 1 AND id = $1", [paid]);
+  await shop.query("UPDATE public.product SET item_left = 999 WHERE id_business = 1 AND id = 1000");
+  const old = Number((await one("SELECT min(id) AS id FROM public.sync_queue WHERE id_business = 1 AND status = 'completed'")).id);
+  await shop.query("UPDATE public.sync_queue SET completed_at = now() - interval '31 days' WHERE id = $1", [old]);
+  await shop.query("SET session_replication_role = origin");
+  const stock = () => one("SELECT item_left::int AS n FROM public.product WHERE id_business = 1 AND id = 1000");
+  const right = (await one("SELECT sum(item_left)::int AS n FROM public.product_finish WHERE id_business = 1 AND id_product = 1000")).n;
+  const months = async () => Number((await one("SELECT count(DISTINCT period_month) AS n FROM public.monthly_business_summary_snapshot WHERE id_business = 1")).n);
+  assert.equal(await months(), 0);
+  const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 200 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 25)); };
+
+  // the internet is away: everything on this PC is done, the cloud's list waits for the next hour
+  cloudState.deleted = [SARA];
+  let online = false;
+  const said: string[] = [];
+  const cloud: Cloud = { ...fakeCloud, rpc: <T>(name: string, body: Record<string, unknown>) => online ? fakeCloud.rpc<T>(name, body) : Promise.reject<T>(new CloudError("CLOUD_UNREACHABLE", 502)) };
+  const hourly = startHourly({ adminUrl: shopAdmin, db, cloud, idBusiness: 1, log: (m) => said.push(m), everyMs: 100 });
+  try {
+    await until(() => said.length > 0);
+    assert.match(said[0], /deleted customers waits for the next hour: CLOUD_UNREACHABLE/);
+    assert.equal((await stock()).n, right, "the wrong stock number is right again");
+    assert.equal(await months(), 2, "both finished months have their figures");
+    assert.equal(await printed(paid), true, "the closed bill's old ticket never prints");
+    assert.equal(await printed(unpaid), false, "an open bill's ticket still does");
+    assert.equal((await one("SELECT count(*)::int AS n FROM public.sync_queue WHERE id = $1", [old])).n, 0, "the change sent a month ago is gone");
+    assert.equal(await address(paid), "07701234567, Ainkawa 12", "nothing erased without the cloud's answer");
+    online = true;   // the next hour
+    await until(async () => (await address(paid)) === "[erased], [erased]");
+    assert.equal(await address(paid), "[erased], [erased]", "the deleted customer's phone and address are gone");
+    assert.equal(await address(unpaid), "07701234567, Ainkawa 12", "an unpaid delivery keeps them until it is paid");
+    assert.ok(Number((await one("SELECT count(*) AS n FROM public.sync_queue WHERE table_name = 'customer_order_tracking' AND status = 'pending' AND payload ->> 'delivery_phone' = '[erased]'")).n) > 0,
+      "and the cloud's copy gets it through the normal sync");
+  } finally { await hourly.stop(); }
+  cloudState.deleted = [];
+
+  // stopped in the middle of the recount: at once, and nothing is told as a failure
+  await shop.query("UPDATE public.daily_job_run SET last_day = last_day - 1 WHERE id_business = 1");
+  const holder = new pg.Client({ connectionString: shopAdmin }); await holder.connect();
+  await holder.query("SELECT pg_catalog.pg_advisory_lock(1)");   // another action holds the business's lock, so the recount waits
+  const errors = async () => Number((await one("SELECT count(*) AS n FROM public.system_error_log WHERE error_code = 'PROGRAM_ERROR'")).n);
+  const before = await errors();
+  const busy = startHourly({ adminUrl: shopAdmin, db, cloud: fakeCloud, idBusiness: 1, log: () => undefined });
+  const waits = async () => Number((await one("SELECT count(*) AS n FROM pg_catalog.pg_stat_activity WHERE query LIKE 'CALL public.run_daily_jobs%' AND wait_event_type = 'Lock'")).n) > 0;
+  await until(waits);
+  assert.equal(await waits(), true, "the recount is under way");
+  const t0 = Date.now();
+  await busy.stop();
+  assert.ok(Date.now() - t0 < 1_000, "a restart or a move never waits for it");
+  await holder.end();
+  assert.equal(await errors(), before);
 });
 
 test("the owner's new password set on the cloud: on the owner's row here, once, then the cloud forgets it", { skip }, async () => {

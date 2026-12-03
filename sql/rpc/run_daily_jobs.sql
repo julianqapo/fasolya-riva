@@ -24,9 +24,9 @@
 -- LOCKS:     the business's daily_job_run row FOR UPDATE SKIP LOCKED (a second runner skips the business); each fix
 --            takes the business lock and its row lock in its own short transaction
 -- CHECKS:    none
--- CALLED BY: pg_cron every hour (cloud, as the database owner); the local server's job runner every hour, as the owner.
+-- CALLED BY: pg_cron every hour (cloud, as the database owner); the local server's hourly job (shop-pc/server/src/hourly.ts), as the owner.
 -- ACCESS:    a PROCEDURE with COMMIT between steps, so it cannot be SECURITY DEFINER: it runs only as the database owner
---            (cloud: pg_cron; local: the server program's job runner, with the owner login it already uses to install and
+--            (cloud: pg_cron; local: the server program's hourly job, with the owner login it already uses to install and
 --            update the database). Never granted to logins or to fasolya_local_server (0128: as that role it was refused,
 --            since the role writes no table itself). It logs its own failures (error_source 'cron_job').
 -- ERRORS:    none of its own; it raises nothing, every failure is logged instead.

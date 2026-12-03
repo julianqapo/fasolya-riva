@@ -8,7 +8,7 @@
 -- TABLES:    customer_order_tracking (lock, update), log
 -- LOCKS:     the business lock (fn_block_on_lockdown); each tracking row FOR UPDATE
 -- CHECKS:    only finished orders: delivered, picked up or cancelled, and their bill closed (0101)
--- CALLED BY: the local server program (hybrid) or the cloud's hourly job (cloud mode), after list_deleted_customers
+-- CALLED BY: the local server program (hybrid, shop-pc/server/src/hourly.ts) or the cloud's hourly job (cloud mode), after list_deleted_customers
 -- ACCESS:    SECURITY DEFINER (0128), granted only to fasolya_local_server, never to logins. SET search_path = ''.
 --            Why its own rights: the shop PC's role may not write any table itself (WRITE-FLOW RULE); with the caller's
 --            rights every call from it was refused (permission denied).
