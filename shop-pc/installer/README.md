@@ -70,9 +70,13 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
    business's time zone (a PC asleep or off then waits for the next 4 am, never installing at 9 am), or the owner's **Update now** (Settings → Business, on the shop PC's own address). The card
    shows this PC's version, the next one and when it installs.
 4. To install, it writes `versions/next` and stops with exit code 75. The launcher starts the new version; the new
-   version runs its migrations at start. If it stops within 2 minutes (a failed migration, a crash), the launcher goes
-   back to the version before and writes it into `versions/bad.json`; the updater skips that version for 20 hours.
-   Once it has run 2 minutes, the launcher deletes every older version but the one before.
+   version runs its migrations at start. Fully started and 2 minutes on, the program writes its number in `versions/works`
+   (`updates.ts: markWorks`). If it stops before that (a failed migration, a crash), the launcher goes back to the version
+   before and writes it into `versions/bad.json`; the updater skips that version for 20 hours.
+   Why the program says it, in a file: the launcher once took 2 minutes of running for working and remembered it only in
+   memory. Example: the database took 2.5 minutes to answer at 4 am, then the migration failed; the PC started the broken
+   version again all morning instead of going back.
+   When the next version starts, every older one but the one before it is deleted, only if that one said it works.
    Why keep the one before: going back must never need a download.
 5. **Going back** (CLAUDE.md, Going back): the workflow's "withdraw" marks a version in `releases.json` and signs it
    again; every PC on that version goes back to the newest one not withdrawn at once, without waiting for 4 am.

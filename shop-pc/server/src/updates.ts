@@ -34,6 +34,15 @@ const HOUR = 60 * 60_000;
 /** A version that would not start is skipped this long: the next 4 am tries it again (SCHEMA DEPLOYMENT RULE). */
 const BAD_FOR = 20 * HOUR;
 
+/** Tells the launcher (run.mjs) that this version works: until its number is in versions/works, a stop sends the PC back to
+ *  the version before. Why the program says it: the launcher once took 2 minutes of running for working. Example: a slow
+ *  database kept 1.9 waiting 2.5 minutes, then its migration failed; 1.9 was started again all morning while 1.8 lay on
+ *  the disk. Written whole, then renamed: the power going out never leaves half a number. */
+export function markWorks(versionsDir: string, version: string) {
+  writeFileSync(join(versionsDir, "works.new"), version);
+  renameSync(join(versionsDir, "works.new"), join(versionsDir, "works"));
+}
+
 /** The hour (0-23) at `when` in a time zone; the computer's own when the zone is unknown. */
 export function hourIn(when: Date, zone: string | null): number {
   try { return Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: zone ?? undefined }).format(when)); }

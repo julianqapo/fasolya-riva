@@ -1,6 +1,6 @@
 // shop-pc/installer/run.test.ts — the launcher (run.mjs): it starts the version asked for next, goes back to the one before
-// when a new one stops at once (and sets it aside), deletes older versions only once the new one works, and starts a
-// stopped program again. Each version runs on the Node.js its runtime.json names, and a runtime piece goes once no kept
+// when a new one stops before it said it works (and sets it aside), however slow its start, also after the computer restarted;
+// deletes older versions only when the one to go back to works; and starts a stopped program again. Each version runs on the Node.js its runtime.json names, and a runtime piece goes once no kept
 // version names it; a folder fetched in the last minutes is never deleted (the updater may be writing it).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +8,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { launch, launcherState, nodeFor, readEnvFile, runtimeRoot, SWAP } from "./run.mjs";
+import { markWorks } from "../server/src/updates.ts";
 
 const anHourAgo = () => new Date(Date.now() - 60 * 60_000);
 
@@ -22,21 +23,23 @@ test("config.env: KEY=VALUE lines, comments skipped, values kept whole", () => {
   assert.deepEqual(readEnvFile("# the shop PC\nFASOLYA_DB_URL=postgres://a:b=c@h/d\n\nX=\n  lower=no\n"), { FASOLYA_DB_URL: "postgres://a:b=c@h/d", X: "" });
 });
 
-test("an update: the next version starts; once it works, the older ones go, the one before stays", async () => {
-  const dir = folder(["1.0.0", "1.1.0", "1.2.0"], "1.1.0");
-  try {
-    writeFileSync(join(dir, "next"), "1.2.0");
-    let t = 0;
-    const ran: string[] = [];
-    await launch({ versionsDir: dir, rounds: 2, log: () => undefined, wait: async () => undefined, now: () => t,
-      start: async (v: string) => { ran.push(v); t += ran.length === 1 ? 3 * 60_000 : 10; return ran.length === 1 ? 0 : SWAP; } });
-    assert.deepEqual(ran, ["1.2.0", "1.2.0"]);
-    assert.equal(readFileSync(join(dir, "current"), "utf8"), "1.2.0");
-    assert.equal(readFileSync(join(dir, "previous"), "utf8"), "1.1.0");
-    assert.equal(existsSync(join(dir, "1.0.0")), false, "the oldest deleted once the new one ran 2 minutes");
-    assert.ok(existsSync(join(dir, "1.1.0")), "the one before kept, to go back to");
-    assert.equal(existsSync(join(dir, "next")), false);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+test("an update: the next version starts and the one before stays; older ones go, unless the one before never said it works", async () => {
+  for (const proven of [true, false]) {
+    const dir = folder(["1.0.0", "1.1.0", "1.2.0"], "1.1.0");
+    try {
+      if (proven) markWorks(dir, "1.1.0");
+      writeFileSync(join(dir, "next"), "1.2.0");
+      const ran: string[] = [];
+      await launch({ versionsDir: dir, rounds: 1, log: () => undefined, wait: async () => undefined,
+        start: async (v: string) => { ran.push(v); return SWAP; } });
+      assert.deepEqual(ran, ["1.2.0"]);
+      assert.equal(readFileSync(join(dir, "current"), "utf8"), "1.2.0");
+      assert.equal(readFileSync(join(dir, "previous"), "utf8"), "1.1.0");
+      assert.equal(existsSync(join(dir, "1.0.0")), !proven, "the oldest goes only when the one to go back to works");
+      assert.ok(existsSync(join(dir, "1.1.0")) && existsSync(join(dir, "1.2.0")), "the new one and the one before it stay");
+      assert.equal(existsSync(join(dir, "next")), false);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
 });
 
 test("a new version that stops at once (a failed migration): back to the one before, set aside, nothing deleted", async () => {
@@ -51,6 +54,46 @@ test("a new version that stops at once (a failed migration): back to the one bef
     assert.equal(readFileSync(join(dir, "current"), "utf8"), "1.0.0");
     assert.ok(JSON.parse(readFileSync(join(dir, "bad.json"), "utf8"))["1.1.0"] > 0, "1.1.0 set aside (the updater skips it for a day)");
     assert.ok(existsSync(join(dir, "1.1.0")) && existsSync(join(dir, "1.0.0")), "nothing deleted");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a slow start is not a working one: it stops after 3 minutes, before it said it works, and the one before runs again", async () => {
+  const dir = folder(["1.0.0", "1.1.0", "1.2.0"], "1.1.0");
+  try {
+    writeFileSync(join(dir, "next"), "1.2.0");
+    let t = 0;
+    const ran: string[] = [];
+    await launch({ versionsDir: dir, rounds: 2, log: () => undefined, wait: async () => undefined, now: () => t,
+      start: async (v: string) => { ran.push(v); t += 3 * 60_000; return ran.length === 1 ? 1 : SWAP; } });
+    assert.deepEqual(ran, ["1.2.0", "1.1.0"], "it went back");
+    assert.ok(JSON.parse(readFileSync(join(dir, "bad.json"), "utf8"))["1.2.0"] > 0, "set aside");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the computer restarts while a new version is still tried: it fails then, and the one before runs again", async () => {
+  const dir = folder(["1.0.0", "1.1.0"], "1.0.0");
+  try {
+    markWorks(dir, "1.0.0");
+    writeFileSync(join(dir, "next"), "1.1.0");
+    // the power goes: this launcher never sees the program stop
+    void launch({ versionsDir: dir, log: () => undefined, start: () => new Promise<number>(() => undefined) });
+    assert.equal(readFileSync(join(dir, "current"), "utf8"), "1.1.0");
+    const ran: string[] = [];
+    await launch({ versionsDir: dir, rounds: 2, log: () => undefined, wait: async () => undefined,
+      start: async (v: string) => { ran.push(v); return 1; } });
+    assert.deepEqual(ran, ["1.1.0", "1.0.0"], "the new launcher still knew it was new");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a version that said it works and stops weeks later is started again, never left for the one before", async () => {
+  const dir = folder(["1.0.0", "1.1.0"], "1.0.0");
+  try {
+    writeFileSync(join(dir, "next"), "1.1.0");
+    const ran: string[] = [];
+    await launch({ versionsDir: dir, rounds: 3, log: () => undefined, wait: async () => undefined,
+      start: async (v: string) => { ran.push(v); markWorks(dir, v); return 1; } });
+    assert.deepEqual(ran, ["1.1.0", "1.1.0", "1.1.0"]);
+    assert.equal(existsSync(join(dir, "bad.json")), false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

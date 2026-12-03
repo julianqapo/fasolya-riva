@@ -136,7 +136,11 @@ after(async () => { if (skip) return; await db.close(); await shop.end(); await 
 const count = async (c: pg.Client, table: string) =>
   Number((await c.query(`SELECT count(*) AS n FROM public.${table} WHERE ${table === "business" ? "id" : "id_business"} = 1`)).rows[0].n);
 
-test("the first copy: every row of Riva, nothing of Adam, the counters past them, and the waiter logs in without the cloud", { skip }, async () => {
+test("the first copy: every row of Riva, nothing of Adam, the counters past them, and the waiter logs in without the cloud", { skip }, async (t) => {
+  // the real cloud is frozen during the copy (freeze_for_hybrid); the dev database is not: other test files save to it at the
+  // same time. Example: one more Log row in the middle made "nothing added" fail, and three tests after it
+  await source.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+  t.after(() => source.query("COMMIT"));
   // a field the cloud has and this PC does not: the copy stops and saves nothing. Before, the insert dropped the field
   // and the copy still said it worked.
   const extra: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {

@@ -3,15 +3,17 @@
 // program of the version named in versions/current (CLAUDE.md section 2, Releases and updates):
 //   - the program asks for the next version by writing versions/next and stopping with code 75 (updates.ts); the launcher
 //     then starts that one, keeping the one before in versions/previous;
-//   - a new version that stops within 2 minutes (a migration that failed, a crash at start) is set aside in bad.json and
-//     the launcher goes back to the one before, so a failed update never stops the business (SCHEMA DEPLOYMENT RULE);
-//   - once the new one has run 2 minutes, every older version but the one before is deleted (never before: a broken
-//     download that already deleted the old version would leave the shop with no server);
+//   - the program says itself that it works: fully started and 2 minutes on, it writes its version in versions/works
+//     (updates.ts: markWorks). A new version that stops before that (a migration that failed, a crash at start), however slow
+//     its start, also after the computer restarted, is set aside in bad.json and the launcher goes back to the one before, so
+//     a failed update never stops the business (SCHEMA DEPLOYMENT RULE);
+//   - when the next version starts, every older one but the one before it is deleted, and only if that one said it works (a
+//     broken download that already deleted the old version would leave the shop with no server);
 //   - any other stop starts it again, after 1, 2, 4 … at most 30 seconds;
 //   - each version runs on the Node.js its runtime.json names (runtime/node-<v>, fetched by the updater), else on the
 //     launcher's own (the installer's). Why: a security fix to Node.js then reaches the program, which faces the shop's
 //     network, with a normal update; the launcher itself only starts programs and keeps the installer's Node.js.
-//     Once a new version works, runtime pieces no version folder names any more are deleted too.
+//     With the older versions go the runtime pieces no version folder names any more.
 // Its settings come from config.env in the data folder (written once by the first-run setup, first-run.ts), so no password
 // is ever on the service's command line.
 import { spawn } from "node:child_process";
@@ -20,7 +22,6 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SWAP = 75;            // the program's "start the next version" exit code
-const TRIAL_MS = 2 * 60_000;       // a new version that runs this long works
 const FRESH_MS = 10 * 60_000;      // a folder younger than this may be the updater's download in progress: never deleted
 const RUNTIME_VERSION = /^\d{1,4}(\.\d{1,4}){1,2}(-\d{1,3})?$/;   // as releases.ts
 
@@ -55,7 +56,8 @@ export function readEnvFile(text) {
   return out;
 }
 
-/** The launcher's own state files in versions/: what to run, the one before, the one asked for next, the bad ones.
+/** The launcher's own state files in versions/: what to run, the one before, the one asked for next, the last one that said it
+ *  works (written by the program), the bad ones.
  *  @param {string} versionsDir @param {string | null} [runtimeDir] */
 export function launcherState(versionsDir, runtimeDir = null) {
   const read = (n) => { try { return readFileSync(join(versionsDir, n), "utf8").trim() || null; } catch { return null; } };
@@ -64,6 +66,7 @@ export function launcherState(versionsDir, runtimeDir = null) {
     get current() { return read("current"); }, set current(v) { write("current", v); },
     get previous() { return read("previous"); }, set previous(v) { write("previous", v); },
     get next() { return read("next"); }, set next(v) { write("next", v); },
+    get works() { return read("works"); },
     markBad(v, at) {
       let bad = {};
       try { bad = JSON.parse(readFileSync(join(versionsDir, "bad.json"), "utf8")); } catch { /* none yet */ }
@@ -94,33 +97,28 @@ export function launcherState(versionsDir, runtimeDir = null) {
 /** The launcher's loop. `start(version)` runs one version and resolves with its exit code (tests pass their own). */
 export async function launch({ versionsDir, runtimeDir = null, start, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log, rounds = Infinity }) {
   const s = launcherState(versionsDir, runtimeDir);
-  let trial = false, backoff = 1_000;
+  let backoff = 1_000;
   for (let i = 0; i < rounds; i++) {
     const next = s.next;
     if (next && existsSync(join(versionsDir, next))) {
-      s.previous = s.current; s.current = next; trial = true;
+      // a folder that cannot be deleted now (a file in use on Windows) waits for the next update
+      if (s.works === s.current) try { s.keepOnly(next, s.current); } catch (e) { log(`older versions not deleted: ${e.message}`); }
+      s.previous = s.current; s.current = next;
       log(`starting ${next} (the one before: ${s.previous ?? "none"})`);
     }
     s.next = null;
     const version = s.current;
     if (!version || !existsSync(join(versionsDir, version))) throw new Error(`no version to run in ${versionsDir}`);
     const began = now();
-    let settled = false;
-    // the new version proved itself: older ones go (the one before stays, to go back to)
-    const proof = setTimeout(() => { if (trial && !settled) { trial = false; s.keepOnly(s.current, s.previous); log(`${version} works`); } }, TRIAL_MS);
-    proof.unref?.();
     const code = await start(version);
-    settled = true;
-    clearTimeout(proof);
     const ran = now() - began;
     if (code === SWAP) { backoff = 1_000; continue; }
-    if (trial && ran < TRIAL_MS && s.previous) {
-      log(`${version} stopped after ${Math.round(ran / 1000)} s: going back to ${s.previous}`);
+    if (s.previous && s.works !== version) {
+      log(`${version} stopped after ${Math.round(ran / 1000)} s, before it worked: going back to ${s.previous}`);
       s.markBad(version, now());
-      s.current = s.previous; s.previous = null; trial = false;
+      s.current = s.previous; s.previous = null;
       continue;
     }
-    if (trial && ran >= TRIAL_MS) { trial = false; s.keepOnly(s.current, s.previous); }
     log(`${version} stopped (${code}); starting it again in ${backoff / 1000} s`);
     await wait(backoff);
     backoff = ran > 60_000 ? 1_000 : Math.min(backoff * 2, 30_000);

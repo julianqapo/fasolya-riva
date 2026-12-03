@@ -32,7 +32,7 @@ import { keepPort } from "./port.ts";
 import { createNetwork } from "./network.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
 import { createPhotoLinks, createPhotoStore } from "./photos.ts";
-import { startUpdates, type Updates } from "./updates.ts";
+import { markWorks, startUpdates, type Updates } from "./updates.ts";
 import { runtimeOf, runtimeRoot, thisPlatform, type Platform } from "./releases.ts";
 import { postgresFailed, usePostgres } from "./postgres-windows.ts";
 import { spawnSync } from "node:child_process";
@@ -44,8 +44,8 @@ const runtimeDir = installed ? runtimeRoot(config.installDir, config.dataDir) : 
 if (installed) { void keepAwake(); void autoTime(); }   // only a shop's PC, never a developer's (awake.ts, clock.ts)
 
 /** Waits until the database answers, at most `seconds`. Why: a database still starting (the computer just switched on,
- *  PostgreSQL restarting for its fixes) is not a broken version, and the launcher goes back from a version that stops
- *  within 2 minutes (run.mjs). */
+ *  PostgreSQL restarting for its fixes) is not a broken version, and the launcher goes back from a new version
+ *  that stops before it said it works (run.mjs). */
 async function answers(url: string, seconds: number) {
   for (let i = 0; ; i++) {
     const c = openClient(url);
@@ -215,6 +215,10 @@ if (pairing && cloud && config.httpsPort > 0) {
 function followRoute() { https?.point(); void emergency?.look(); }
 void network.refresh().then(followRoute);
 setInterval(() => void network.refresh().then(followRoute), 60_000).unref();
+// everything above started: 2 minutes on, the launcher may count on this version (run.mjs). Why 2 minutes more: a version that
+// starts and crashes at once does not work either
+if (installed) setTimeout(guarded("telling the launcher this version works", () => markWorks(join(config.dataDir, "versions"), config.version)), 2 * 60_000).unref();
+
 // updates (updates.ts): only on an installed PC, which the launcher names (run.mjs); the release key comes from the install
 let updates: Updates | null = null;
 // FASOLYA_PLATFORM: to try the updates on a developer's computer, which no package is built for (the updater then fetches

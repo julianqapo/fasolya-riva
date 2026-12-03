@@ -294,7 +294,7 @@ the signed `releases.json` every hour, downloads and unpacks a new version besid
 signature, the package's SHA-256, never an older version unless its own is withdrawn), and installs it at 4 am in the
 business's time zone (a check running over 4:00, or failing then, keeps that time; a PC asleep or off at 4 am waits for
 the next one, never installing in the middle of the day; going back from a withdrawn version is at once) or at the owner's Update now: it writes `versions/next` and stops with code 75, and the launcher
-starts that version, going back if it stops within 2 minutes. The staff app reads it at `GET /setup/v1/updates` (any staff
+starts that version, going back if it stops before it said it works (`versions/works`, 2 minutes after it fully started). The staff app reads it at `GET /setup/v1/updates` (any staff
 login) and installs at `POST /setup/v1/update-now` (the owner only: OWNER_ONLY; NO_UPDATE when none is ready); Settings →
 Business shows it as "This shop PC". Each version brings the Node.js it runs on and, on Windows, PostgreSQL's program
 files, which it moves the database to when it starts (`postgres-windows.ts`); on Linux it asks for PostgreSQL's fixes at
