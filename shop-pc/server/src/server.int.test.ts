@@ -263,3 +263,19 @@ test("emergency mode: a login through the plain door works only there and only w
   assert.equal((await read(doorBase, doorLogin.token)).status, 401, "the door shut: its logins end");
   door.close();
 });
+
+// before, the pool stopped listening to a connection while a request used it: PostgreSQL restarting in the middle of an
+// order (its fixes at 4:30, a crash) ended the whole program, and every tablet showed "server offline"
+test("the database connection is cut in the middle of a request: that request fails, the program and the next one go on", { skip }, async () => {
+  const own = openDatabase(DB_URL!);   // its own, so a connection lost unheard fails this test and no other
+  const cut = own.asLogin("authenticated", {}, async (q) => {
+    const pid = (await q("SELECT pg_catalog.pg_backend_pid() AS pid")).rows[0].pid;
+    const running = q("SELECT pg_catalog.pg_sleep(5)");
+    await Promise.all([running, admin.query("SELECT pg_catalog.pg_terminate_backend($1)", [pid])]);
+  });
+  await assert.rejects(cut, /terminat/i, "the request fails as usual");
+  await new Promise((r) => setTimeout(r, 200));   // the lost connection's own 'error' event comes a moment later
+  const next = await own.asLogin("authenticated", {}, async (q) => (await q("SELECT 1 AS ok")).rows[0].ok);
+  assert.equal(next, 1, "the next request gets a fresh connection");
+  await own.close();
+});

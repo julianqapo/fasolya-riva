@@ -182,12 +182,15 @@ granted to staff logins.
   - Why: a mistake in this program can never act with more than the logged-in person's rights.
   - Example: a bug that read the wrong table still meets RLS and the column grants, so it cannot read a password hash.
 - **A lost database connection never stops the program.** Every connection is opened by `db.ts` (`openClient`,
-  `openDatabase`), which listens for its loss; `connections.test.ts` refuses one opened anywhere else. The sync worker's
+  `openDatabase`), which listens for its loss for as long as it lives, also while a request uses it (the pool itself
+  listens only to the ones waiting); `connections.test.ts` refuses one opened anywhere else. The sync worker's
   lock lives only as long as its connection, so it takes it again every 2 seconds until PostgreSQL answers (SYNC RULES,
   ONE WORKER).
   - Why: pg reports a lost connection as an 'error' event, and with no listener Node stops the whole program.
   - Example: PostgreSQL restarts for its fixes at 4:30; before, the sync lock's connection took the program down with it,
     and every tablet showed "server offline" until the service restarted it.
+  - Example: PostgreSQL crashes and restarts while Sara sends table 5's order; her order fails and "Try again" works. Before
+    2026-12-03 that one request took the whole program down.
 - **Every name a request uses is checked against the catalog first, and every value is a query parameter** (`rest.ts`,
   `rpc.ts`).
   - Why: names cannot be parameters in SQL, so an unchecked name is the one way to inject SQL.

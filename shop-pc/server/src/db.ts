@@ -33,8 +33,11 @@ export function openClient(url: string, onLost?: (e: Error) => void): pg.Client 
 
 export function openDatabase(url: string): Database {
   const pool = new pg.Pool({ connectionString: url, max: 8, idleTimeoutMillis: 30_000 });
-  // a broken idle connection must not stop the program; the next request gets a fresh one
-  pool.on("error", (e) => console.error("database connection lost:", e.message));
+  // each connection listens for its own loss from the moment it is made, waiting or in use: the pool stops listening to the
+  // ones a request is using, and PostgreSQL restarting in the middle of one order then stopped the whole program. The
+  // request in flight fails as usual, and the next one gets a fresh connection
+  pool.on("connect", (c) => c.on("error", (e) => console.error("database connection lost:", e.message)));
+  pool.on("error", () => undefined);   // the pool repeats the loss of a waiting one: already said above
   return {
     async asLogin(role, claims, run) {
       const client = await pool.connect();
