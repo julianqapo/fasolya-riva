@@ -31,8 +31,8 @@ PC (CLAUDE.md section 5).
 - No pretend versions (removed 2026-12-01): every service is tested on real rows as above. Why: moving Settings to real
   rows found the pretend one wrong three times (a first POS login without a password, a rate on the base currency, the
   owner's login ending when they set a new POS password).
-- The staff app's `services.container.ts` always uses Supabase, from the environment (`apps/staff/.env.local`, the
-  development project only; `.env.example` lists the two values); without them it stops with a clear message. Nothing
+- The staff app's `services.container.ts` always uses Supabase, from the environment (the repo's one `.env`, the
+  development project only; its comments say what each value is); without them it stops with a clear message. Nothing
   runs on pretend data (owner, 2026-11-27: "no more dummy data, use data from the database"; NO DUMMY DATA RULE).
   Why: a screen tried on pretend data hides what the real database answers (a missing function, a permission, empty
   tables). The local server's adapter comes with the local server (`shortcut:` comment there).

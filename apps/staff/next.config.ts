@@ -3,7 +3,12 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { execSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
+
+// the repo's one settings file. On Vercel and in the release workflow there is none: they set the values, and a
+// value already set always wins.
+const env = new URL("../../.env", import.meta.url);
+if (existsSync(env)) process.loadEnvFile(env);
 
 const commit = () => { try { return execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim(); } catch { return "local"; } };
 

@@ -1,6 +1,6 @@
 // apps/customer/app/[slug]/[slug].preview.test.ts — a shared link's preview names the place (go.fasolya.com/<slug> on
 // WhatsApp), read for real from the development project as a visitor who is not signed in, the way the server reads it
-// (NO DUMMY DATA RULE). Why: before, every link's card said only "Fasolya". Skipped when apps/customer/.env.local is
+// (NO DUMMY DATA RULE). Why: before, every link's card said only "Fasolya". Skipped when the repo's .env is
 // missing (no development project to read).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { readPlace } from "@fasolya/services/supabase/customer";
 import { previewOf } from "./[slug].preview.ts";
 
-const ENV = "apps/customer/.env.local";
+const ENV = ".env";
 if (existsSync(ENV)) process.loadEnvFile(ENV);
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL, KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const skip = !URL || !KEY ? `no development project in ${ENV}` : false;

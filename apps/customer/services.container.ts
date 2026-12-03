@@ -8,7 +8,7 @@ import { readPlace, supabaseCustomerServices } from "@fasolya/services/supabase/
 function project() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) throw new Error("No database set: copy apps/customer/.env.example to apps/customer/.env.local and fill in the development project");
+  if (!url || !key) throw new Error("No database set: put the development project's NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env (the repo's top folder)");
   return { url, key };
 }
 

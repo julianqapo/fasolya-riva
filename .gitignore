@@ -1,8 +1,7 @@
 # Environment files hold keys and database passwords (DEVELOPMENT DATABASE RULE, CLAUDE.md section 4): never committed.
-# An example file without real values may be committed as .env.example.
+# One file only, .env in the top folder (owner, 2026-12-03): no .env.example and none inside the apps.
 .env
 .env.*
-!.env.example
 
 # Installed packages and build output: made by npm and the builds, never committed.
 node_modules/
