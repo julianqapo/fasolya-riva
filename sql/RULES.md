@@ -4069,6 +4069,12 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
      b. On the local server: Business.sync_type = 'cloud', switch_requested_to = NULL, consecutive_failed_lockdowns = 0. is_lockdown_mode stays true. The local database now rejects every write for good, and the same PC carries on as the cloud business's shop PC (AFTER THE MOVE, below).
    If the worker stops between a and b, it repeats b on its next run: the cloud already says 'cloud', so it only has to finish the local side.
 5. If there is no progress for 5 minutes, the barrier unlocks automatically (is_lockdown_mode = false; sync_type was never changed, so the business is back to normal hybrid work), consecutive_failed_lockdowns is increased, and SYNC_BARRIER_TIMEOUT is logged. After 2 failures in a row, the barrier does not engage again for 1 hour. The switch request stays in place and is retried later.
+   The 5 minutes also count while the cloud cannot be reached (2026-12-03), but only while changes still wait. Why: the worker
+   asks the cloud before each step, so an outage in the middle of the move kept the business locked until the internet was
+   back. Example: it drops on a Friday at 21:00 with 40 changes left; no table could order for 3 hours.
+   Nothing left to send: it stays locked until the cloud answers, however long, and the local server then finishes (b) or goes
+   on. Why: the cloud may have taken over with only its answer lost; unlocked, the shop would save orders in two places.
+   For the same reason finishing b after the cloud took over never runs the 5-minute unlock.
 BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings → Shop PC, request_mode_switch('cloud'),
   the owner's fresh email login; enabled on the view-only cloud address, it exists only there). The shop PC's sync worker
   learns of the request from get_sync_position (before every batch, so within 30 seconds) and runs the steps one a round:

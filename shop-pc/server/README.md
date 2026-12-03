@@ -78,7 +78,8 @@ granted to staff logins.
    (sync_barrier_lock; the staff app shows "Orders pause…"), sends the rest, compares every table with the cloud
    (sync_barrier_compare, get_sync_checksum), sends a table that differs again once (sync_barrier_requeue), and only then
    lets the cloud take over (switch_step 'finish_to_cloud') and locks this PC's own copy for good (sync_barrier_end); still different,
-   it unlocks and refuses (SYNC_CHECKSUM_MISMATCH); no progress for 5 minutes unlocks too (sync_barrier_progress). Its
+   it unlocks and refuses (SYNC_CHECKSUM_MISMATCH); no progress for 5 minutes unlocks too (sync_barrier_progress), also without
+   internet while changes still wait (with none left it stays locked: the cloud may already have taken over). Its
    progress goes to the owner's card (report_local_server) and to the staff screens here (the setup status's `move`).
    Moved, the PC carries on by itself in cloud mode (`lifecycle.ts`: carryOnForTheCloud; `pairing.json`: `moved`): the work
    on its own copy stops first, then it prints from the cloud and passes requests on, at the same address. A ticket the

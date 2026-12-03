@@ -22,7 +22,7 @@
 //     waits while the restaurant keeps working, locks the business once at most 100 changes wait (sync_barrier_lock), sends
 //     the rest, compares every table with the cloud, repairs a table that differs once, and only then lets the cloud take
 //     over (switch_step 'finish_to_cloud') and locks this PC's copy for good (sync_barrier_end). No progress for 5 minutes unlocks
-//     (sync_barrier_progress); still different after the repair refuses the move. Its progress (sent of to send) goes to
+//     (sync_barrier_progress), also without internet while changes still wait; still different after the repair refuses the move. Its progress (sent of to send) goes to
 //     the owner's card (report_local_server) and to the staff screens on this PC (move(), the setup status).
 //   - The owner's new shop PC password set on the cloud (OWNER PASSWORD FROM THE CLOUD RULE): read with the position, put on
 //     the owner's row here (apply_owner_pos_password), then the cloud is told (confirm_owner_pos_password). A failure
@@ -118,6 +118,18 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     await opts.cloud.rpc("report_local_server", { p_copied: moveTotal - left, p_to_copy: moveTotal, p_unsent: left }).catch(() => undefined);
   }
 
+  const timedOut = () => { say("the move to the cloud made no progress for 5 minutes: unlocked, tried again later"); move = null; };
+
+  /** The 5 minutes also count while the cloud cannot be reached. Why: the steps below start by asking the cloud, so an
+   *  outage in the middle of the move kept the restaurant locked until the internet was back. Example: it drops on a Friday
+   *  at 21:00 with 40 changes left; no table could order for 3 hours. Only while changes wait: with none left the cloud may
+   *  have taken over and only its answer was lost, and unlocking then would save orders in two places. */
+  async function unlockWhileOffline() {
+    if (!await asPc<number>("SELECT public.count_unsent_sync_rows($1) AS r", [opts.idBusiness])) return;
+    const p = await asPc<Barrier>("SELECT public.sync_barrier_progress($1, false) AS r", [opts.idBusiness]);
+    if (p.state === "timeout") timedOut();
+  }
+
   /** SYNC BARRIER, one step a round: 'idle' (nothing to do now), 'busy' (look again in a second), 'moved' (done for good). */
   async function barrier(): Promise<"idle" | "busy" | "moved"> {
     const pos = position;
@@ -126,7 +138,9 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     if (pos.sync_type === "cloud") {
       // the cloud took over and this PC stopped before its own last step (a crash, a restart): finish it here. A PC that
       // was never locked (the owner went back to cloud during a switch) is switched off by SERVER_REPLACED instead.
-      const p = await asPc<Barrier>("SELECT public.sync_barrier_progress($1, false) AS r", [id]);
+      // true: never the 5-minute unlock here. Example: the internet was away an hour when the cloud took over; unlocked on its
+      // return, this PC would take orders the cloud never gets.
+      const p = await asPc<Barrier>("SELECT public.sync_barrier_progress($1, true) AS r", [id]);
       if (p.state === "unlocked") return "idle";
       await asPc("SELECT public.sync_barrier_end($1, true, NULL) AS r", [id]);
       move = { stage: "moved", sent: moveTotal, total: moveTotal };
@@ -137,7 +151,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
     if (l.state === "refused") { move = { stage: "refused", sent: 0, total: 0 }; return "idle"; }
     if (l.state !== "locked") { await reportMove(l.pending ?? 0); return "idle"; }
     const p = await asPc<Barrier>("SELECT public.sync_barrier_progress($1, false) AS r", [id]);
-    if (p.state === "timeout") { say("the move to the cloud made no progress for 5 minutes: unlocked, tried again later"); move = null; return "idle"; }
+    if (p.state === "timeout") { timedOut(); return "idle"; }
     if (p.state === "unlocked") return "idle";
     moveTotal = Math.max(moveTotal, p.total ?? 0);
     move = { stage: "locked", sent: 0, total: 0 };
@@ -237,6 +251,7 @@ export function startSync(opts: { db: Database; dbUrl: string; cloud: Cloud; idB
           break;
         }
         say(`waiting: ${(e as Error).message}`);
+        await unlockWhileOffline().catch(() => undefined);   // the database away too: the next round looks again
       }
       if (!busy && !stopped && !lockLost) await sleep(opts.sleepMs ?? SLEEP_MS);
     }

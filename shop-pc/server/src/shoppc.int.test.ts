@@ -483,6 +483,73 @@ test("moving back to the cloud: sent, locked, compared; refused while the copies
   assert.equal((await shop.query("SELECT sync_type FROM public.business WHERE id = 1")).rows[0].sync_type, "cloud", "the PC's own step done after a restart");
 });
 
+test("the internet drops in the middle of the move: orders go on after 5 minutes; once everything was sent it stays locked and finishes", { skip }, async (t) => {
+  const ready = async () => {
+    await shop.query("UPDATE public.business SET sync_type = 'hybrid' WHERE id = 1");
+    await shop.query(`UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, consecutive_failed_lockdowns = 0,
+      last_lockdown_failure_at = NULL, last_lockdown_failure_pending = NULL WHERE id_business = 1`);
+    Object.assign(cloudState, { replaced: false, failOn: null, syncType: "hybrid", switchTo: "cloud", switchAt: new Date().toISOString(), checksumsFrom: "shop" });
+  };
+  const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
+  const open = () => db.asLogin("authenticated", claims, async (q) => (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r);
+  const locked = async () => (await shop.query("SELECT is_lockdown_mode AS l FROM public.business_sync WHERE id_business = 1")).rows[0].l as boolean;
+  const sixMinutes = () => shop.query("UPDATE public.business_sync SET lockdown_last_progress_at = now() - interval '6 minutes' WHERE id_business = 1");
+  const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 400 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 50)); };
+  // the internet, and the one call it drops at: a batch (changes left), or the last step's answer (the cloud already took over)
+  let online = true, dropAt = "", offlineAsked = 0;
+  const lost = () => new CloudError("CLOUD_UNREACHABLE", 0, "the internet dropped");
+  const cloud: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
+    if (!online) { if (name === "get_sync_position") offlineAsked++; throw lost(); }
+    if (name === dropAt) { online = false; if (name === "switch_step") await fakeCloud.rpc(name, body); throw lost(); }
+    return fakeCloud.rpc<T>(name, body);
+  } };
+  const start = (onMoved: () => void, log: (m: string) => void) => startSync({ db, dbUrl: shopUrl, cloud, idBusiness: 1, onReplaced: () => undefined, onMoved, log,
+    sleepMs: 50, reportMs: 3_600_000, compareMs: 3_600_000, barrierMs: 20 });
+
+  // 1. changes still wait when it drops: the business is locked, then works again although the cloud stays unreachable
+  await ready();
+  await open();
+  assert.equal((await shop.query("SELECT public.sync_barrier_lock(1, now()) ->> 'state' AS s")).rows[0].s, "locked");
+  dropAt = "apply_sync_batch";
+  let moved = false;
+  const said: string[] = [];
+  let sync = start(() => { moved = true; }, (m) => said.push(m));
+  t.after(() => sync.stop());   // a failed check must not leave the worker running
+  await until(() => offlineAsked > 2);
+  assert.equal(await locked(), true, "under 5 minutes: still locked");
+  await sixMinutes();
+  await until(async () => !(await locked()));
+  assert.equal(await locked(), false, "5 minutes without progress and without internet: unlocked");
+  assert.ok(said.some((m) => m.includes("no progress for 5 minutes")));
+  assert.ok(await open(), "the restaurant takes orders again");
+  assert.equal(moved, false);
+  // the internet is back: the move is tried again by itself and finishes
+  Object.assign(cloudState, { switchAt: new Date().toISOString() });
+  dropAt = ""; online = true;
+  await until(() => moved);
+  await sync.stop();
+  assert.equal(moved, true, "tried again when the internet is back");
+
+  // 2. everything was sent and the cloud took over, but its answer never came: unlocking would save orders in two places
+  await ready();
+  dropAt = "switch_step"; offlineAsked = 0; moved = false;
+  sync = start(() => { moved = true; }, () => undefined);
+  await until(() => offlineAsked > 2);
+  assert.equal(cloudState.syncType, "cloud", "the cloud took over");
+  await sixMinutes();
+  offlineAsked = 0;
+  await until(() => offlineAsked > 4);
+  assert.equal(await locked(), true, "nothing waits: stays locked, however long the internet is gone");
+  await assert.rejects(open(), (e: { detail?: string }) => (e.detail ?? "").includes("SYNC_LOCKDOWN"));
+  online = true; dropAt = "";
+  await until(() => moved);
+  await sync.stop();
+  assert.equal(moved, true, "the internet is back: finished");
+  assert.deepEqual((await shop.query("SELECT b.sync_type, s.is_lockdown_mode FROM public.business b JOIN public.business_sync s ON s.id_business = b.id WHERE b.id = 1")).rows[0],
+    { sync_type: "cloud", is_lockdown_mode: true }, "locked for good, also after more than 5 minutes");
+  await shop.query("DELETE FROM public.system_error_log WHERE error_code = 'SYNC_BARRIER_TIMEOUT'");
+});
+
 test("after the move back to the cloud the kitchen still gets its tickets, from the cloud, also after a restart; the old copy is never used again", { skip }, async () => {
   Object.assign(cloudState, { replaced: false, failOn: null, syncType: "hybrid", switchTo: "cloud", switchAt: new Date(Date.now() + 2000).toISOString(), checksumsFrom: "shop" });
   await shop.query("UPDATE public.business SET sync_type = 'hybrid' WHERE id = 1");
