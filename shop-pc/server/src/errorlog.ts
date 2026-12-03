@@ -49,6 +49,13 @@ export async function logClockDrift(db: Database, idBusiness: number, here: Date
       JSON.stringify({ here: here.toISOString(), cloud: cloud.toISOString(), minutes })]));
 }
 
+/** The setup page's port is held by another program on the PC (port.ts). */
+export async function logPortBusy(db: Database, idBusiness: number, port: number, reason: string): Promise<void> {
+  await db.asLogin("fasolya_local_server", {}, (query) => query(
+    "SELECT public.log_system_error($1, 'cron_job', 'PORT_BUSY', $2, $3::jsonb, 'warning')",
+    [idBusiness, `another program on the shop PC uses port ${port}: its setup page does not open on the PC itself`, JSON.stringify({ port, reason })]));
+}
+
 /** Writes the row; a failure to log is reported on the console and never changes the answer the tablet gets. */
 export async function logFailedCall(db: Database, fn: string, inputs: unknown, claims: Claims, err: DbFailure): Promise<void> {
   try {

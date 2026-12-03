@@ -68,6 +68,8 @@
 --       CERTIFICATE_NOT_RENEWED  (its certificate has fewer than 20 days left, or it has none, and
 --                                 renewing fails; once a day, 'critical' in the last 7 days;
 --                                 shop-pc/server/src/errorlog.ts)
+--       PORT_BUSY                (another program holds the port of its setup page; once per start,
+--                                 'warning'; the rest works on; shop-pc/server/src/port.ts)
 --   -error_code (varchar(50), e.g., SQLSTATE or custom error code)
 --     The DETAIL code (e.g. OVERPAY) of a guard error, else the SQLSTATE.
 --   -error_message (text, human-readable description)

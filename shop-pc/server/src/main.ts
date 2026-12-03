@@ -26,7 +26,8 @@ import { createPairing } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { findPrinters, type FoundPrinter } from "./printers.ts";
 import { startHttps, type Https } from "./https.ts";
-import { logCertificateNotRenewed, logClockDrift } from "./errorlog.ts";
+import { logCertificateNotRenewed, logClockDrift, logPortBusy } from "./errorlog.ts";
+import { keepPort } from "./port.ts";
 import { createNetwork } from "./network.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
 import { createPhotoLinks, createPhotoStore } from "./photos.ts";
@@ -167,7 +168,9 @@ const handlerDeps: Parameters<typeof createHandler>[0] = { clockWrong: () => clo
 const handler = createHandler(handlerDeps);
 const server = createServer(handler);
 server.on("upgrade", (req, socket, head) => live.upgrade(req, socket, head));
-server.listen(config.port, () => console.log(`shop PC server on port ${config.port}`));
+// held by another program: everything else works on (port.ts); by another Fasolya: this copy stops
+const ownPort = keepPort({ server, port: config.port, onTwin: () => void stop(1),
+  warn: async (reason) => { const id = pairing?.identity(); if (id) await logPortBusy(db, id.id_business, config.port, reason); return !!id; } });
 
 // emergency mode (emergency.ts): only a hybrid PC at work announces itself and keeps the plain door; the door's handler
 // takes only its own logins, and only while it is open. Off with FASOLYA_EMERGENCY_PORT=0 (developing).
@@ -241,6 +244,7 @@ async function stop(code = 0) {
   stopOrders?.();
   live.close();
   await lifecycle?.stop().catch(() => undefined);
+  ownPort.stop();
   server.close();
   server.closeAllConnections();
   await Promise.all([listener.close(), db.close()]).catch(() => undefined);

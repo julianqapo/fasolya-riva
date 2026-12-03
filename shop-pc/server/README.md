@@ -238,7 +238,7 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 | `FASOLYA_SLUG`, `FASOLYA_TYPE` | a PC set up by hand: its one business and type (no pairing, no cloud). Empty on a real PC: pairing learns them |
 | `FASOLYA_ADMIN_DB_URL` | the database owner's login: missing migrations run at start, and pairing copies the business with it (required to pair) |
 | `FASOLYA_DATA_DIR` | the PC's own files: its id and pairing, its local key, its cloud logins; default `shop-pc/server/.data` (never in the repo) |
-| `FASOLYA_PORT` | default 3400 |
+| `FASOLYA_PORT` | default 3400. Held by another program: tablets, printing and sync work on, it is tried again every minute and the developer's log gets PORT_BUSY; only the setup page does not open on the PC itself meanwhile (a tablet opens it at the secure address). Held by another Fasolya: this copy stops, or every ticket would print twice (port.ts) |
 | `FASOLYA_APP_DIR` | the staff app's built files; default `apps/staff/out` |
 | `FASOLYA_KEY_FILE` | the local key; default `<data>/local-key` (made on first start) |
 | `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY` | the Supabase project's address and publishable key (required to pair); empty: not connected, app orders answer CLOUD_NOT_PAIRED |

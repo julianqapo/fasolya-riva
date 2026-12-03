@@ -13,7 +13,7 @@ import { migrate } from "./migrate.ts";
 import { openDatabase, type Database } from "./db.ts";
 import { downloadBusiness, downloadLog, type Progress } from "./download.ts";
 import { startSync } from "./sync.ts";
-import { logCertificateNotRenewed, logClockDrift } from "./errorlog.ts";
+import { logCertificateNotRenewed, logClockDrift, logPortBusy } from "./errorlog.ts";
 import { startLogPush } from "./logs.ts";
 import { startPrinting } from "./print.ts";
 import { createBusinessZone } from "./zone.ts";
@@ -249,12 +249,16 @@ test("the log worker sends this PC's error rows to the cloud, oldest first, and 
   const drift = (await shop.query("SELECT severity, error_message AS m, error_details AS d FROM public.system_error_log WHERE id_business = 1 AND error_code = 'SYNC_CLOCK_DRIFT'")).rows;
   assert.deepEqual(drift, [{ severity: "warning", m: "the shop PC's clock is 90 minutes behind the cloud's",
     d: { here: "2020-01-01T00:00:00.000Z", cloud: "2020-01-01T01:30:00.000Z", minutes: -90 } }]);
-  assert.ok((await unsent()) >= 5);
+  // the setup page's port held by another program (port.ts)
+  await logPortBusy(db, 1, 3400, "EADDRINUSE");
+  assert.deepEqual((await shop.query("SELECT severity, error_details AS d FROM public.system_error_log WHERE id_business = 1 AND error_code = 'PORT_BUSY'")).rows,
+    [{ severity: "warning", d: { port: 3400, reason: "EADDRINUSE" } }]);
+  assert.ok((await unsent()) >= 6);
   const logs = startLogPush({ db, cloud: fakeCloud, idBusiness: 1, log: () => undefined, sleepMs: 100 });
   for (let i = 0; i < 100 && (await unsent()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
   await logs.stop();
   assert.equal(await unsent(), 0, "every row marked sent");
-  assert.deepEqual(pushedErrors.slice(-5).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN", "CERTIFICATE_NOT_RENEWED", "CERTIFICATE_NOT_RENEWED", "SYNC_CLOCK_DRIFT"], "in the order they were written");
+  assert.deepEqual(pushedErrors.slice(-6).map((r) => r.error_code), ["SYNC_STUCK_ROWS", "UNKNOWN", "CERTIFICATE_NOT_RENEWED", "CERTIFICATE_NOT_RENEWED", "SYNC_CLOCK_DRIFT", "PORT_BUSY"], "in the order they were written");
 });
 
 test("the daily comparison: once the queue is empty, each synced table against the cloud; a table that differs is logged once", { skip }, async () => {

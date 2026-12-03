@@ -141,6 +141,8 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it at
 
 ## Known gaps
 
+- On a new install, another program holding port 3400 keeps the setup page from opening until that program is closed (a PC
+  already paired works on: shop-pc/server/README.md, `FASOLYA_PORT`).
 - Not tried on a real Windows PC or Linux mini-PC: the PostgreSQL switch was tested with a stand-in for the Windows service
   manager, the Linux helper only for its shell syntax.
 - Never sleeping was not tried on a real PC: leave a Windows laptop alone for an hour, then close its lid, and see that a
