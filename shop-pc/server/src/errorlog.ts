@@ -1,12 +1,15 @@
 // shop-pc/server/src/errorlog.ts — WHO LOGS A FAILED ACTION (sql/RULES.md): after a staff call failed and the database
 // undid it, the server writes it to the developer's error log in a new transaction, as its own role
 // (fasolya_local_server, 0155). The business and the staff member come from the login, never from the request. The
-// inputs are kept so the developer can see what was sent, without passwords, hashes, tokens, chat text, phones or
-// addresses.
+// inputs are kept so the developer can see what was sent, without passwords, hashes, tokens, chat text, phones, emails
+// or addresses, and without what was typed in a search.
 import type { Database } from "./db.ts";
 import type { Claims } from "./jwt.ts";
 
-const SECRET = /password|token|hash|^p_body$|delivery_phone|delivery_address/i;
+/** Hidden by what it is, under any name. Why not exact names: only delivery_phone was listed, so a refused booking sent the
+ *  guest's p_booker_phone to the developer's log on the cloud. A search too: staff find a customer by typing their phone.
+ *  errorlog.test.ts refuses a new text input that is neither hidden here nor on its list of what may be read. */
+const SECRET = /password|token|hash|^p_body$|phone|email|address|street|unit_number|search|endpoint|p256dh|secret/i;
 
 /** The inputs with every secret or private value replaced, at any depth. */
 export function redact(value: unknown): unknown {
