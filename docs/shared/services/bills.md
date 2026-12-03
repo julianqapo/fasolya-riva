@@ -4,6 +4,9 @@ What it is for: what the Floor, Bill and Kitchen pages need from the database, a
 
 - Reads: the places and open bills (`floor`), one bill with its items, discount and money rows (`bill`), the items
   still to cook (`kitchen`), and live changes (`watch`, Realtime on reservation and reservation_order).
+  Every live connection of the staff app goes through `supabase/live.ts` (`watchTables`), which sends the login first and only
+  then listens. Why: opened right after the login, the cloud kept the tablet as a stranger and told it about every business's
+  changes. Example: Adam's restaurant sold a burger and Sara's tablet at Riva read its bills again (`live.test.ts`).
 - Writes, only through the database functions: `addPlace`/`updatePlace` (create_place, update_place), `openBill`
   (open_bill), `send` (send_order: product, quantity, note; never a price), `cancelLine` (cancel_order_line),
   `setDiscount`/`removeDiscount`, `pay` (record_payment: what was handed over, change in the same currency, cash only),

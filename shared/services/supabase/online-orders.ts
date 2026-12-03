@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OnlineOrdersDb, OrderType, WaitingOrder } from "../online-orders.ts";
 import type { LocalText } from "../text.ts";
 import { DbError, withTimeout } from "../errors.ts";
+import { watchTables } from "./live.ts";
 import { toDbError } from "./errors.ts";
 
 const EXPIRES_AFTER_MS = 30 * 60_000;   // WAITING ORDER TIMEOUT RULE
@@ -140,12 +141,7 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
         p_is_wasted: wasted })));
       if (error) throw fail(error);
     },
-    watch(onChange) {
-      // one channel per page: any insert or change of this business's waiting orders (RLS limits what Realtime sends)
-      const channel = client.channel(`online-orders-${Math.random().toString(36).slice(2)}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "reservation_order_pending" }, () => onChange())
-        .subscribe();
-      return () => { void client.removeChannel(channel); };
-    },
+    // any insert or change of this business's waiting orders (RLS limits what Realtime sends)
+    watch: (onChange) => watchTables(client, "online-orders", ["reservation_order_pending"], onChange),
   };
 }

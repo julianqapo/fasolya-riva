@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BillMoney, BillsDb, Currency, KitchenLine, Place } from "../bills.ts";
 import type { OrderType } from "../online-orders.ts";
 import type { LocalText } from "../text.ts";
+import { watchTables } from "./live.ts";
 import { caller } from "./rpc.ts";
 
 type StaffName = { username: string | null; is_admin: boolean };
@@ -127,12 +128,6 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         quantity: Number(l.quantity), note: l.note, createdAt: new Date(l.created_at) }));
     },
     async setDone(idLine, done) { await call("set_line_done", { p_id_reservation_order: idLine, p_is_done: done }); },
-    watch(onChange) {
-      const channel = client.channel(`bills-${Math.random().toString(36).slice(2)}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "reservation" }, () => onChange())
-        .on("postgres_changes", { event: "*", schema: "public", table: "reservation_order" }, () => onChange())
-        .subscribe();
-      return () => { void client.removeChannel(channel); };
-    },
+    watch: (onChange) => watchTables(client, "bills", ["reservation", "reservation_order"], onChange),
   };
 }
