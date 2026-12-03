@@ -27,6 +27,7 @@ INSERT INTO gate (fn, g) VALUES
   ('create_menu','manage_menu'), ('update_menu','manage_menu'), ('add_shortcut_order','manage_menu'), ('remove_shortcut_order','manage_menu'),
   ('add_product_image','manage_menu'), ('delete_product_image','manage_menu'), ('mark_product_image_uploaded','manage_menu'),
   ('set_menu_printer','manage_printers'), ('remove_menu_printer','manage_printers'),
+  ('set_printer','manage_printers'), ('remove_printer','manage_printers'),
   ('create_place','manage_places'), ('update_place','manage_places'),
   ('create_expenditure_type','expenses'), ('update_expenditure_type','expenses'), ('record_expenditure','expenses'),
   ('cancel_expenditure','cancel_expense'),

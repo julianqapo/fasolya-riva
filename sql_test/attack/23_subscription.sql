@@ -282,7 +282,7 @@ SELECT is((SELECT name::text FROM public.supplier WHERE id_business = 902 AND id
 --   finishing what is open (a bill's dishes, payments, discounts, statuses, cooking, printing; an invoice's payments and stock):
 --     reservation_order, reservation_transaction, reservation_discount, order_status, customer_order_tracking, invoice_transaction,
 --     invoice_discount, product_finish, product_finish_movement, add_take_money, expenditure
---   settings the owner did not ask to block: menu, menu_printer, place, product_price, product_prep, product_img, shortcut_order,
+--   settings the owner did not ask to block: menu, menu_printer, printer, place, product_price, product_prep, product_img, shortcut_order,
 --     currency, exchange_rate, expenditure_type, staff, access_permission, business_customer
 --   written only by triggers or jobs as a result of other rows: log, product_price_history, exchange_rate_history,
 --     business_summary, business_supplier_summary, business_invoice_counter, monthly_business_summary_snapshot, daily_job_run,
@@ -301,7 +301,7 @@ SELECT is((SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c
                                 AND t.tgfoid = 'public.fn_require_subscription_row'::regproc)
               AND c.relname <> ALL (ARRAY['reservation_order', 'reservation_transaction', 'reservation_discount', 'order_status',
                 'customer_order_tracking', 'invoice_transaction', 'invoice_discount', 'product_finish', 'product_finish_movement', 'add_take_money',
-                'expenditure', 'menu', 'menu_printer', 'place', 'product_price', 'product_prep', 'product_img', 'shortcut_order', 'currency',
+                'expenditure', 'menu', 'menu_printer', 'printer', 'place', 'product_price', 'product_prep', 'product_img', 'shortcut_order', 'currency',
                 'exchange_rate', 'expenditure_type', 'staff', 'access_permission', 'business_customer', 'log', 'product_price_history',
                 'exchange_rate_history', 'business_summary', 'business_supplier_summary', 'business_invoice_counter',
                 'monthly_business_summary_snapshot', 'daily_job_run', 'push_outbox', 'business', 'business_type', 'access_list', 'business_sync',

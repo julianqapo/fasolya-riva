@@ -1,18 +1,18 @@
 -- list_printers(p_sort text, p_descending boolean, p_offset integer) RETURNS jsonb
 --
 -- RUNS ON:   both
--- PURPOSE:   The Printers table (TABLE READ RULE): every printer the business has set to print a menu section (menu_printer,
---            one row per printer name), with the sections it prints, sorted, counted and paged here, 50 a page; and the
---            sections no printer prints, so the page can warn that their tickets print nowhere. Every staff member reads
---            it, as menu_printer's read policy allows; changing it needs manage_printers (set_menu_printer,
---            remove_menu_printer). The printers the shop computer finds come from the local server, not from here.
+-- PURPOSE:   The Printers table (TABLE READ RULE): every printer the business named (PRINTER RULE), with its paper and the menu
+--            sections it prints, sorted, counted and paged here, 50 a page; and the sections no printer prints, so the page
+--            can warn that their tickets print nowhere. Every staff member reads it; changing it needs manage_printers
+--            (set_printer, remove_printer, set_menu_printer, remove_menu_printer). The printers the shop computer finds come
+--            from the local server, not from here; the page puts the two together by hardware_id.
 -- INPUTS:    p_sort        the column: 'name' or 'sections' (how many sections it prints)
 --            p_descending  true = the last letter or the most sections first
 --            p_offset      how many rows the screen already has (0 for the first page)
--- OUTPUT:    {"rows": [{printer_name, sections: [{id, id_menu, name}]}], "total": every printer,
+-- OUTPUT:    {"rows": [{id, hardware_id, name, paper_mm, sections: [{id, id_menu, name}]}], "total": every printer,
 --             "unprinted": [{id, name}] the sections still in use that no printer prints}
 --            sections[].id is the menu_printer row (what remove_menu_printer takes); names are the section's jsonb
--- TABLES:    menu_printer, menu (read)
+-- TABLES:    printer, menu_printer, menu (read)
 -- LOCKS:     none of its own (a read); fn_staff_login takes the business lock and the caller's staff row FOR SHARE
 -- CHECKS:    a staff login (fn_staff_login); a known sort and an offset of 0 to 100,000 (INVALID_VALUE)
 -- CALLED BY: staff app: Printers (shared/services/supabase/printers.ts, page)
@@ -33,24 +33,27 @@ BEGIN
     PERFORM public.fn_raise('INVALID_VALUE', 'a known sort and an offset of 0 to 100,000', NULL, NULL);
   END IF;
 
-  WITH shown AS (   -- one row per printer, with the sections still in use that it prints
-    SELECT p.printer_name::text AS printer_name,
-           pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', p.id, 'id_menu', p.id_menu, 'name', m.name) ORDER BY m.id) AS sections,
-           pg_catalog.count(*) AS n_sections
-      FROM public.menu_printer p
-      JOIN public.menu m ON m.id_business = p.id_business AND m.id = p.id_menu AND NOT m.is_deleted
+  WITH shown AS (   -- one row per printer, with the sections still in use that it prints (none yet: an empty list)
+    SELECT p.id, p.hardware_id, p.name, p.paper_mm,
+           COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', mp.id, 'id_menu', mp.id_menu, 'name', m.name) ORDER BY m.id)
+             FILTER (WHERE m.id IS NOT NULL), '[]'::jsonb) AS sections,
+           pg_catalog.count(m.id) AS n_sections
+      FROM public.printer p
+      LEFT JOIN public.menu_printer mp ON mp.id_business = p.id_business AND mp.id_printer = p.id
+      LEFT JOIN public.menu m ON m.id_business = mp.id_business AND m.id = mp.id_menu AND NOT m.is_deleted
      WHERE p.id_business = l.o_id_business
-     GROUP BY p.printer_name
+     GROUP BY p.id_business, p.id
   ), ranked AS (   -- the chosen column, then the name, so two pages never share or skip a row
     SELECT shown.*, pg_catalog.row_number() OVER (ORDER BY
              CASE WHEN NOT p_descending AND p_sort = 'sections' THEN n_sections END ASC,
              CASE WHEN p_descending AND p_sort = 'sections' THEN n_sections END DESC,
-             CASE WHEN p_descending AND p_sort = 'name' THEN printer_name END DESC,
-             printer_name) AS n
+             CASE WHEN p_descending AND p_sort = 'name' THEN pg_catalog.lower(name) END DESC,
+             pg_catalog.lower(name)) AS n
       FROM shown
   )
   SELECT pg_catalog.jsonb_build_object(
-    'rows', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('printer_name', printer_name, 'sections', sections) ORDER BY n)
+    'rows', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', id, 'hardware_id', hardware_id, 'name', name,
+                'paper_mm', paper_mm, 'sections', sections) ORDER BY n)
               FROM ranked WHERE n > p_offset AND n <= p_offset + 50), '[]'::jsonb),
     'total', (SELECT pg_catalog.count(*) FROM shown),
     'unprinted', COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', m.id, 'name', m.name) ORDER BY m.id)

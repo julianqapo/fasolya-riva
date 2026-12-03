@@ -97,16 +97,21 @@ granted to staff logins.
 **Printing** (print.ts, PRINT TICKET RULE): every 5 seconds, and at once when an order line changes, the worker reads
    what waits (list_print_jobs: only dishes a printer prints, so a section with no printer never holds the others back;
    a closed bill's dishes are marked printed after 7 am, PRINTED BY 7 AM, 0201), draws one ticket per bill and per printer as a picture (ticket.ts: Arabic words, each dish's
-   Arabic name, notes, customer numbers, gifts; 80 mm, or 58 mm with FASOLYA_PRINT_WIDTH=384), as tall as its dishes need
+   Arabic name, notes, customer numbers, gifts; as wide as that printer's paper, 80 or 58 mm, PRINTER RULE), as tall as its dishes need
    (drawn a band at a time, so a table's 80 dishes all print), and sends it as ESC/POS raster blocks of at most 256 rows,
-   which every receipt printer takes (printers.ts: a network printer's address, port 9100 unless named, or a Linux USB device), then marks the
+   which every receipt printer takes (printers.ts: a network printer on port 9100, or a Linux USB device), then marks the
    lines. The time on a ticket, like the 4 am update, is in the business's own time zone (`zone.ts`: this PC's copy of the
    business, else the cloud), never the computer's setting: a mini-PC set to US time printed 09:05 on an order sent at 20:05.
    Each printer has 10 seconds to take a ticket (a USB device is written without blocking: a printer out of paper
    once held a write forever), and each works through its own tickets at the same time as the others; one that fails is
    not tried again until the next round. Why: one after another, the kitchen's tickets waited behind a broken bar
-   printer's, 10 seconds a ticket. The Printers page asks this PC which printers it reaches (/printers/v1/found, a staff login only): its own
-   networks scanned on port 9100, the ones in FASOLYA_PRINTERS, and /dev/usb/lp0-9 on Linux.
+   printer's, 10 seconds a ticket. A printer is known by its factory number (`net:00:11:62:aa:bb:cc`, `usb:04b8:0202:X5ZK001`), never by its address: the
+   number is checked at the address before every ticket, and a printer that moved is looked for on the whole network again, at
+   most every 30 seconds. The Printers page (a staff login only) asks this PC which printers it reaches (`GET
+   /printers/v1/found`: its own networks scanned on port 9100, /dev/usb/lp0-9 on Linux, with the brand and model a printer
+   tells) and makes one print its name in big letters (`POST /printers/v1/test` with `id`, `name`, `text`, `paper_mm`;
+   PRINTER_NOT_REACHED, 502, when it does not take it). Their names, paper and sections are in the database, so nothing of it
+   is on this PC.
 **Push on the tablets** (push.ts, PUSH RULE point 8; hybrid): a tablet's "Notifications on this device" asks this PC
    save_push_subscription / remove_push_subscription as it would ask the cloud; the PC checks the login on its own
    database and passes it on for that staff member (save_push_subscription_server). The tablets get the push key too
@@ -274,8 +279,6 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 | `FASOLYA_KEY_FILE` | the local key; default `<data>/local-key` (made on first start) |
 | `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY` | the Supabase project's address and publishable key (required to pair); empty: not connected, app orders answer CLOUD_NOT_PAIRED |
 | `FASOLYA_CLOUD_TOKEN_FILE` | this PC's device token; default `<data>/cloud-token`, written by pairing (the sync token beside it, `sync-token`) |
-| `FASOLYA_PRINTERS` | printers the network scan cannot see: `10.0.5.20,10.0.5.21:9101` (printers.ts) |
-| `FASOLYA_PRINT_WIDTH` | `384` for 58 mm paper; 80 mm (576 dots) otherwise |
 | `FASOLYA_HTTPS_PORT` | the secure address's port, 443 by default; `0` turns it off (developing) |
 | `FASOLYA_ACME` | `staging`: Let's Encrypt's test service (its certificates are not trusted by browsers) |
 | `FASOLYA_EMERGENCY_PORT` | emergency mode's plain door, 80 by default; `0` turns emergency mode off (developing) |

@@ -1,6 +1,7 @@
 "use client";
-// apps/staff/app/(shared)/printers/page.tsx — Printers: which printer prints which menu section (sql: menu_printer, menu;
-// list_printers, set_menu_printer, remove_menu_printer), and the printers the shop computer finds. Entry only.
+// apps/staff/app/(shared)/printers/page.tsx — Printers: the shop's printers by name, their paper and the menu sections each
+// prints (sql: printer, menu_printer, menu; list_printers, set_printer, remove_printer, set_menu_printer,
+// remove_menu_printer), and the printers the shop computer finds. Entry only.
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { useLanguage, useT } from "@fasolya/ui/language";
 import { LANGUAGES } from "@fasolya/ui/i18n";

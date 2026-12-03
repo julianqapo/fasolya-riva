@@ -1,20 +1,26 @@
 // shop-pc/server/src/print.test.ts — the print worker (print.ts, PRINT TICKET RULE) with pretend printers: one ticket per
 // bill and per printer; lines marked only after every printer of their section took the ticket; a failed printer prints
 // again later and never twice on the printer that already took it; a cancelled line is only marked; a line with no printer
-// is never marked; the ticket's time is the business's, whatever this computer is set to.
+// is never marked; the ticket's time is the business's, whatever this computer is set to. And the printers themselves
+// (printers.ts, PRINTER RULE): each ticket on its own printer and as wide as its paper, also after the printers changed or
+// swapped their addresses; never on another one; garbage on the network is never a printer.
 import { test } from "node:test";
+import { createServer as createHttp } from "node:http";
 import assert from "node:assert/strict";
 import { startPrinting } from "./print.ts";
 import { drawTicket, escpos } from "./ticket.ts";
-import { writeDevice } from "./printers.ts";
+import { createHandler } from "./server.ts";
+import { signJwt } from "./jwt.ts";
+import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
+import { createPrinters, readModel, readNeighbourTable, usbPrinters, writeDevice } from "./printers.ts";
 import { execFileSync } from "node:child_process";
-import { closeSync, constants, mkdtempSync, openSync, rmSync } from "node:fs";
-import { Socket } from "node:net";
+import { closeSync, constants, mkdirSync, mkdtempSync, openSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer, Socket, type Server } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-const line = (id: number, printers: string[], over: object = {}) => ({ id, product: { ar: "شاورما" }, quantity: 1, note: null, customer_number: null,
-  gift_place: null, waiter: "sara", cancelled: false, created_at: "2026-12-01T19:30:00Z", printers, ...over });
+const line = (id: number, names: string[], over: object = {}) => ({ id, product: { ar: "شاورما" }, quantity: 1, note: null, customer_number: null,
+  gift_place: null, waiter: "sara", cancelled: false, created_at: "2026-12-01T19:30:00Z", printers: names.map((n) => ({ hardware_id: n, name: n, paper_mm: 80 })), ...over });
 
 test("one ticket a printer; marked once every printer took it; a failed printer retries alone", async () => {
   let waiting = [{ id_reservation: 412, place: 5, order_type: "on_site",
@@ -108,4 +114,150 @@ test("a USB printer that takes nothing fails within its time, instead of waiting
     reader.destroy(); closeSync(holder);
     assert.equal(got, bytes.length, "a working printer takes it all");
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("each printer gets its ticket as wide as its own paper", async () => {
+  const job = { id_reservation: 412, place: 5, order_type: "on_site", lines: [line(1, [], { printers: [
+    { hardware_id: "net:kitchen", name: "Kitchen", paper_mm: 80 }, { hardware_id: "usb:cashier", name: "Cashier", paper_mm: 58 }] })] };
+  const sent = new Map<string, Buffer>();
+  const p = startPrinting({ zone: async () => "Asia/Baghdad", sleepMs: 10_000, log: () => undefined, source: { jobs: async () => [job], mark: async () => undefined },
+    send: async (id, b) => { sent.set(id, b); } });
+  for (let i = 0; i < 100 && sent.size < 2; i++) await new Promise((r) => setTimeout(r, 10));
+  await p.stop();
+  const bytesAcross = (b?: Buffer) => b!.readUInt16LE(6);   // ESC @, GS v 0 m, then the bytes in one row
+  assert.equal(bytesAcross(sent.get("net:kitchen")), 72, "80 mm: 576 dots");
+  assert.equal(bytesAcross(sent.get("usb:cashier")), 48, "58 mm: 384 dots");
+});
+
+/** Pretend printers on this computer: each on a port of its own (its "address"), with the factory number the shop's network
+ *  would show there. `move` gives them other addresses, as a router does. */
+async function shop(n: number) {
+  const got = new Map<number, string[]>(), servers: Server[] = [], ports: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const s = createServer((sock) => { let text = ""; sock.on("data", (d) => { text += d; }); sock.on("error", () => undefined); sock.on("end", () => { if (text) got.get(port)!.push(text); }); });
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+    const port = (s.address() as { port: number }).port;
+    got.set(port, []); servers.push(s); ports.push(port);
+  }
+  const macs = new Map<number, string>();
+  let looks = 0;
+  const printers = createPrinters({ usb: () => [], lookAgainMs: 0, model: async () => "EPSON TM-T20III",
+    addresses: () => { looks++; return ports.map((port) => ({ host: "127.0.0.1", port })); }, numberAt: async (_h, port) => macs.get(port) ?? null });
+  return { ports, got, macs, printers, looks: () => looks, close: () => Promise.all(servers.map((s) => new Promise((r) => s.close(r)))) };
+}
+
+test("a printer whose address changed still gets its tickets; two that swapped addresses each still get their own", async () => {
+  const s = await shop(3), [a, b, c] = s.ports, KITCHEN = "00:11:62:aa:bb:01", BAR = "00:11:62:aa:bb:02";
+  const arrived = async (port: number, n: number) => { for (let i = 0; i < 100 && s.got.get(port)!.length < n; i++) await new Promise((r) => setTimeout(r, 10)); return s.got.get(port); };
+  try {
+    s.macs.set(a, KITCHEN).set(b, BAR);   // c answers too, but its number is not known: never a printer of ours
+    assert.deepEqual((await s.printers.found()).sort((x, y) => x.id.localeCompare(y.id)), [
+      { id: `net:${KITCHEN}`, connection: "network", model: "EPSON TM-T20III" }, { id: `net:${BAR}`, connection: "network", model: "EPSON TM-T20III" }]);
+    await s.printers.send(`net:${KITCHEN}`, Buffer.from("grill"));
+    assert.deepEqual(await arrived(a, 1), ["grill"]);
+    // the router gives the kitchen's printer another address, and the bar's printer the kitchen's old one
+    s.macs.clear(); s.macs.set(c, KITCHEN).set(a, BAR);
+    await s.printers.send(`net:${KITCHEN}`, Buffer.from("grill 2"));
+    await s.printers.send(`net:${BAR}`, Buffer.from("cola"));
+    assert.deepEqual(await arrived(c, 1), ["grill 2"], "found again at its new address");
+    assert.deepEqual(await arrived(a, 2), ["grill", "cola"], "the bar's printer got only the bar's ticket");
+    assert.deepEqual(s.got.get(b), [], "nobody is there now");
+    // the kitchen's printer is off: its ticket goes nowhere else
+    s.macs.delete(c);
+    await assert.rejects(s.printers.send(`net:${KITCHEN}`, Buffer.from("lost?")), /not found on the network/);
+    assert.deepEqual([...s.got.values()].flat().sort(), ["cola", "grill", "grill 2"], "never printed by another printer");
+  } finally { await s.close(); }
+});
+
+test("a printer that is off is looked for at most once in its time, not once a ticket", async () => {
+  const s = await shop(1);
+  try {
+    const slow = createPrinters({ usb: () => [], lookAgainMs: 60_000, model: async () => null, addresses: () => { looks++; return []; }, numberAt: async () => null });
+    let looks = 0;
+    for (let i = 0; i < 5; i++) await assert.rejects(slow.send("net:00:11:62:aa:bb:01", Buffer.from("x")));
+    assert.equal(looks, 1);
+  } finally { await s.close(); }
+});
+
+test("two printers behind one number (a Wi-Fi repeater) are told apart by their place, also when one of them is off", async () => {
+  const s = await shop(2), [a, b] = s.ports, SAME = "00:11:62:aa:bb:01";
+  try {
+    s.macs.set(a, SAME).set(b, SAME);
+    const ids = (await s.printers.found()).map((p) => p.id);
+    assert.equal(new Set(ids).size, 2, "two printers, not one");
+    const idB = ids.find((i) => i.endsWith(String(b)))!;
+    s.macs.delete(a);   // off
+    await s.printers.send(idB, Buffer.from("cola"));
+    for (let i = 0; i < 100 && !s.got.get(b)!.length; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual([s.got.get(a), s.got.get(b)], [[], ["cola"]]);
+    assert.match(idB, /^(net|usb):[A-Za-z0-9._:-]{1,96}$/, "an id the database takes (printer_hardware_check)");
+  } finally { await s.close(); }
+});
+
+test("the system's address list, as each system writes it", () => {
+  const linux = "IP address       HW type     Flags       HW address            Mask     Device\n192.168.1.50     0x1         0x2         00:11:62:AA:bb:cc     *        eth0\n192.168.1.51     0x1         0x0         00:00:00:00:00:00     *        eth0\n";
+  const windows = "\r\nInterface: 192.168.1.20 --- 0x8\r\n  Internet Address      Physical Address      Type\r\n  192.168.1.50          00-11-62-aa-bb-cc     dynamic   \r\n  192.168.1.255         ff-ff-ff-ff-ff-ff     static    \r\n";
+  const mac = "? (192.168.1.50) at 0:11:62:aa:bb:cc on en0 ifscope [ethernet]\n? (192.168.1.51) at (incomplete) on en0 ifscope [ethernet]\n";
+  for (const t of [linux, windows, mac]) assert.deepEqual([...readNeighbourTable(t)], [["192.168.1.50", "00:11:62:aa:bb:cc"]]);
+  assert.equal(readNeighbourTable("garbage\n\u0000 1.2.3.4 at").size, 0);
+});
+
+test("a printer's model: the real answer, and anything else the network may send", () => {
+  const answer = (value: number[]) => Buffer.concat([Buffer.from("302602010004067075626c6963a219020101020100020100300e300c06082b06010201010100", "hex"), Buffer.from(value)]);
+  assert.equal(readModel(answer([0x04, 9, ...Buffer.from("EPSON T20")])), "EPSON T20");
+  assert.equal(readModel(answer([0x04, 0x81, 200, ...Buffer.from("x".repeat(200))]))?.length, 60, "a long one is cut");
+  assert.equal(readModel(answer([0x04, 6, 0, 1, 2, 0xff, 10, 13])), null, "nothing printable");
+  for (const bad of [[], [0x04], [0x05, 0], [0x04, 0x84, 255, 255, 255, 255], [0x04, 200, 65]]) assert.doesNotThrow(() => readModel(answer(bad)));
+  assert.equal(readModel(Buffer.from("garbage")), null);
+});
+
+test("USB printers on Linux: known by maker, model and serial number, whichever port or order they come in", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-sys-"));
+  try {
+    const plug = (lp: string, port: string, about: Record<string, string>) => {
+      mkdirSync(join(dir, "devices", port, `${port}:1.0`), { recursive: true });
+      for (const [f, v] of Object.entries(about)) writeFileSync(join(dir, "devices", port, f), `${v}\n`);
+      mkdirSync(join(dir, "usbmisc", lp), { recursive: true });
+      symlinkSync(join(dir, "devices", port, `${port}:1.0`), join(dir, "usbmisc", lp, "device"));
+    };
+    assert.deepEqual(usbPrinters(join(dir, "usbmisc")), [], "none ever plugged in");
+    plug("lp0", "1-1.2", { idVendor: "04b8", idProduct: "0202", serial: "X5 ZK/001", manufacturer: "EPSON", product: "TM-T20II" });
+    plug("lp1", "1-1.3", { idVendor: "0416", idProduct: "5011" });   // a cheap one: no serial, no name
+    const found = usbPrinters(join(dir, "usbmisc"), "/dev/usb");
+    assert.deepEqual(found.map((p) => [p.id, p.model, p.device]), [["usb:04b8:0202:X5ZK001", "EPSON TM-T20II", "/dev/usb/lp0"], ["usb:0416:5011", null, "/dev/usb/lp1"]]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("Print test: prints the name on the printer picked, with a staff login only; garbage is refused and prints nothing", async () => {
+  const KEY = "print-test-key-".padEnd(48, "p"), sent: [string, Buffer][] = [];
+  let works = true;
+  const server = createHttp(createHandler({ db: {} as never, catalog: {} as never, key: KEY, appDir: "/nonexistent", identity: () => ({ slug: "riva", type: "restaurant", ready: true }),
+    printers: { found: async () => [], send: async (id, b) => { if (!works) throw new Error("off"); sent.push([id, b]); } } }));
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/printers/v1/test`;
+  const pass = await signJwt(claimsFor(1, 1000, Math.floor(Date.now() / 1000), "s"), KEY);
+  const post = async (body: string, auth: string | null = pass, method = "POST") => {
+    const r = await fetch(url, { method, body: method === "GET" ? undefined : body, headers: { "content-type": "application/json", ...(auth ? { authorization: `Bearer ${auth}` } : {}) } });
+    return { status: r.status, text: await r.text() };
+  };
+  const good = { id: "net:00:11:62:aa:bb:01", name: "Printer 2", text: "Choose 58 mm if the frame is cut", paper_mm: 58 };
+  try {
+    assert.equal((await post(JSON.stringify(good))).status, 200);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0][0], good.id);
+    assert.equal(sent[0][1].readUInt16LE(6), 48, "as wide as the paper picked");
+    assert.equal((await post(JSON.stringify(good), null)).status, 401, "no login");
+    assert.equal((await post(JSON.stringify(good), "bnVsbA.bnVsbA.y")).status, 401, "not a login");
+    assert.equal((await post("", pass, "GET")).status, 405);
+    for (const bad of ["", "{", "null", "1", "[]", '"x"', ...[{ id: "" }, { id: 5 }, { id: "x".repeat(101) }, { name: " " }, { name: "x".repeat(61) }, { name: null }, { text: "" },
+      { text: "x".repeat(201) }, { text: {} }, { paper_mm: "58" }, { paper_mm: 1e9 }, { paper_mm: null }].map((x) => JSON.stringify({ ...good, ...x }))])
+      assert.equal((await post(bad)).status, 400, bad.slice(0, 60));
+    assert.equal(sent.length, 1, "nothing else was printed");
+    works = false;
+    const off = await post(JSON.stringify(good));
+    assert.equal(off.status, 502);
+    assert.match(off.text, /PRINTER_NOT_REACHED/, "a printer that is off has its own code");
+    works = true;
+    assert.equal((await post(JSON.stringify(good))).status, 200, "and the program still prints");
+  } finally { server.close(); server.closeAllConnections(); }
 });

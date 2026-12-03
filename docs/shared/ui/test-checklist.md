@@ -103,6 +103,14 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-03 (staff app, Printers: names, paper, Print test): the real PC program with the built app and the development database,
+signed in as the owner, three stand-in printers. The list, a printer with no name, a named one and the name window with its
+error: all 13 sizes of section 3, Arabic and English, plus Kurdish and Syriac in dark at 360×600, 820×1180, 1280×800 and
+1366×600; a printer switched off, the forget window, "could not look" and the cloud address's page: 360×600, 390×844, 820×1180,
+1280×800 and 1366×600 in the four languages. `scripts/ui-sweep.js` found nothing. Naming, a name taken, a section on and off,
+Print test on a printer that is on and one that is off, Look again and Forget it were done on screen. Not checked: a real
+printer, the cloud address itself (its page was shown on the PC), a hybrid business on it (view only).
+
 2026-12-02 (staff app, "Check now" on the setup page): the real PC program with the built app and a test database, a stand-in
 cloud whose owner had not switched, had switched, or did not answer. The "not yet" line shown: all 13 sizes of section 3,
 Arabic and English, plus Kurdish and Syriac at 360×600, 390×844, 820×1180, 1280×800 and 1366×600; `scripts/ui-sweep.js` found

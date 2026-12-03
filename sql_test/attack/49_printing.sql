@@ -12,13 +12,14 @@ SELECT atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901') AS pc \
 SELECT min(id) AS bill FROM public.reservation WHERE id_business = 901 AND NOT is_discharged \gset
 SELECT atk.allowed(atk.owner(901), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5000,"quantity":2,"note":"no onion"}]'')', :bill),
   'P01 setup: an order is sent');
-INSERT INTO public.menu_printer (id_business, id_menu, printer_name) VALUES (901, 5000, 'Kitchen printer') ON CONFLICT DO NOTHING;
+SELECT (atk.val(atk.owner(901), $$SELECT public.set_printer('net:00:11:62:aa:bb:01', 'Kitchen printer', 58)$$) ->> 'id')::bigint AS kitchen_printer \gset
+SELECT atk.allowed(atk.owner(901), format('SELECT public.set_menu_printer(5000, %s)', :kitchen_printer), 'P01 setup: the kitchen prints on it');
 SELECT array_agg(id) AS lines FROM public.reservation_order WHERE id_business = 901 AND NOT is_printed AND parent_order_id IS NULL \gset
 
 -- P01 the PC reads the bill to print, each line with its printers, note and quantity
 SELECT ok(EXISTS (SELECT 1 FROM jsonb_array_elements(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()')) b, jsonb_array_elements(b -> 'lines') l
-                   WHERE (b ->> 'id_reservation')::bigint = :bill AND l -> 'printers' ? 'Kitchen printer' AND l ->> 'note' = 'no onion'
-                     AND (l ->> 'quantity')::numeric > 0 AND l -> 'product' ? 'en'), 'P01 the ticket''s lines, with their printer');
+                   WHERE (b ->> 'id_reservation')::bigint = :bill AND l -> 'printers' = '[{"hardware_id":"net:00:11:62:aa:bb:01","name":"Kitchen printer","paper_mm":58}]'::jsonb AND l ->> 'note' = 'no onion'
+                     AND (l ->> 'quantity')::numeric > 0 AND l -> 'product' ? 'en'), 'P01 the ticket''s lines, with their printer, its number and its paper');
 SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()')) b, jsonb_array_elements(b -> 'lines') l
             WHERE NOT EXISTS (SELECT 1 FROM public.reservation_order o WHERE o.id_business = 901 AND o.id = (l ->> 'id')::bigint)), 0::bigint,
   'P01 only 901''s lines');
@@ -43,7 +44,7 @@ SELECT is(atk.run(r, 'SELECT public.list_print_problems()'), c, 'P03 refused: ' 
 DELETE FROM public.menu_printer WHERE id_business = 901 AND id_menu = 5000;
 SELECT is((atk.val(atk.staff(901, 5003), 'SELECT public.list_print_problems()') -> 'bills') @> jsonb_build_array(jsonb_build_object('id_reservation', :bill)),
   false, 'P04 no printer for its section: not a problem (the Printers page says so)');
-INSERT INTO public.menu_printer (id_business, id_menu, printer_name) VALUES (901, 5000, 'Kitchen printer');
+INSERT INTO public.menu_printer (id_business, id_menu, id_printer) VALUES (901, 5000, :kitchen_printer);
 -- P05 printed: it leaves the jobs and the problems
 SELECT atk.allowed(:'pc', format('SELECT public.mark_lines_printed_cloud(%L::bigint[])', :'lines'), 'P05 the PC marks them after the printer took them');
 SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()')) b WHERE (b ->> 'id_reservation')::bigint = :bill),
@@ -81,7 +82,7 @@ SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(:'pc', 'SELECT publ
 -- P08 (0201) a printer removed while a dish waits: that dish leaves the list, the others still print
 DELETE FROM public.menu_printer WHERE id_business = 901 AND id_menu = 5000;
 SELECT is(atk.val(:'pc', 'SELECT public.list_print_jobs_cloud()'), '[]'::jsonb, 'P08 no printer left: nothing to print, nothing stuck');
-INSERT INTO public.menu_printer (id_business, id_menu, printer_name) VALUES (901, 5000, 'Kitchen printer');
+INSERT INTO public.menu_printer (id_business, id_menu, id_printer) VALUES (901, 5000, :kitchen_printer);
 -- P09 (0201) the 7 am step that marks closed bills' lines printed is never a login's
 SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_local_server']) r
             WHERE has_function_privilege(r, 'public.fn_mark_closed_bills_printed(bigint)', 'EXECUTE')), 0::bigint,

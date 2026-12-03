@@ -35,7 +35,9 @@ export type SetupStatus = { stage: string; slug: string | null; asked_by: string
 
 export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: string; migrationsDir: string; pairing: Pairing; cloud: Cloud; syncCloud: Cloud;
   /** ready: the work on this PC's own copy began; moved: it ended, the business works on the cloud again */
-  onReady: () => void; onMoved?: () => void; log?: (m: string) => void; printWidth?: number;
+  onReady: () => void; onMoved?: () => void; log?: (m: string) => void;
+  /** prints on the printer with this hardware id (printers.ts) */
+  send: (hardwareId: string, bytes: Buffer) => Promise<void>;
   /** the business's time zone, for the tickets (zone.ts) */
   zone: () => Promise<string | null>;
   /** the PC's photo folder: a hybrid business's photos are kept here and sent to the cloud (photos.ts) */
@@ -62,7 +64,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     logs = startLogPush({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
     // the kitchen and bar tickets, from this PC's own database (print.ts, PRINT TICKET RULE)
     const asPc = <T>(sql: string, params: unknown[]) => opts.db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
-    printing = startPrinting({ width: opts.printWidth, zone: opts.zone, took, source: {
+    printing = startPrinting({ send: opts.send, zone: opts.zone, took, source: {
       jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [id.id_business]),
       mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [id.id_business, ids]) } });
     // the photos: sent to the cloud after their rows, fetched from it when this PC lacks them (photos.ts, IMAGE SYNC RULE)
@@ -148,7 +150,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   function startCloudWork() {
     const id = p.identity();
     if (!id || cloudWork) return;
-    const work = startPrinting({ width: opts.printWidth, zone: opts.zone, took, source: {
+    const work = startPrinting({ send: opts.send, zone: opts.zone, took, source: {
       jobs: () => opts.cloud.rpc("list_print_jobs_cloud", {}),
       mark: (ids) => opts.cloud.rpc("mark_lines_printed_cloud", { p_ids: ids }) } });
     // the tables the staff app follows live (bills.ts, online-orders.ts); a reconnect makes every screen read again

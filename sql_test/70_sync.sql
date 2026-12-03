@@ -125,6 +125,15 @@ SELECT test.eq((SELECT prosrc ~ 'pg_notify\(''sync_queue'', pg_catalog\.jsonb_bu
   'the sync wake-up names only the business, the table and the change, never the row');
 \endif
 
+-- GUARD, local: every table the cloud keeps a read-only copy of has the sync trigger, so a new one (printer, 0208) never stays
+-- on the shop PC only: without it a new PC would know no printer
+\if :is_local
+SELECT test.eq((SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+   AND EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'trg_' || c.relname || '_mirror_guard')
+   AND NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'a_sync_enqueue')), NULL::text,
+  'every synced table has its sync trigger');
+\endif
+
 -- HYBRID ONLINE ORDERS (0158), local: the shop PC learns which app orders are already on one of its bills
 -- (Approval order: APPROVAL CHECK, On reject). Adam's takeaway above put waiting order 9100001 on a new open bill.
 \if :is_local

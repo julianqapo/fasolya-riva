@@ -1,26 +1,31 @@
 // apps/staff/app/(shared)/printers/printers.logic.ts — the Printers page's state and actions, as designed in
-// parked/apple-design/studio.html: the printers the business set (with the sections each prints) as a table sorted by the
-// column tapped (the database does it: list_printers, TABLE READ RULE), the printers the shop computer finds (how each is
-// connected, whether it finds it now; none when this device does not reach a shop computer), the printer picked (the
-// first until one is tapped) with a switch per menu section saved at once, and forgetting a printer the shop computer no
-// longer finds. Data only through useServices(). No JSX.
+// parked/apple-design/studio.html (sql/RULES.md: PRINTER RULE): the printers the business named (their paper and the
+// sections each prints) as a table sorted by the column tapped (the database does it: list_printers, TABLE READ RULE); the
+// printers the shop computer finds (looked for when the page opens and on "Look again"; none on the cloud address), one
+// with no name yet shown as "Printer 2"; a test print, so staff see which one it is; naming it and choosing its paper in a
+// window; a switch per menu section saved at once; and forgetting one the shop computer no longer finds. Data only through
+// useServices(). No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { MenuSection } from "@fasolya/services/menu";
-import type { FoundPrinter, PrinterPage, PrinterSection, PrinterSort } from "@fasolya/services/printers";
+import type { FoundPrinter, PaperMm, PrinterConnection, PrinterPage, PrinterSection, PrinterSort } from "@fasolya/services/printers";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
+const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "PRINTER_NAME_TAKEN", "PRINTER_NOT_REACHED", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
-/** A row of the table: the printer, its sections, and what the shop computer says of it (null: no shop computer here). */
-export type PrinterRow = { name: string; sections: PrinterSection[]; connection: FoundPrinter["connection"] | null; found: boolean | null };
+/** A row of the table: a printer the business named, or one only found (no id yet: `name` is "Printer 2"); `found` null: the
+ *  shop computer has not said (the cloud address, or still looking). */
+export type PrinterRow = { hardwareId: string; id: number | null; name: string; paperMm: PaperMm; sections: PrinterSection[];
+  connection: PrinterConnection; model: string | null; found: boolean | null };
+/** The window that names a printer: its name and paper as typed so far. */
+type Naming = { row: PrinterRow; name: string; paperMm: PaperMm; from: DOMRect | null };
 
 export function usePrinters(t: T) {
   const { db } = useServices();
@@ -32,10 +37,15 @@ export function usePrinters(t: T) {
   const [sort, setSort] = useState<Sort>({ by: "name", descending: false });   // its arrow from the first load
   const asked = useRef(0);
   const [found, setFound] = useState<FoundPrinter[] | null>(null);
+  const [seen, setSeen] = useState<string[]>([]);   // the printers in the order this page met them: "Printer 2" is the second
+  const [looking, setLooking] = useState(true);
+  const [lookFailed, setLookFailed] = useState(false);
   const [sections, setSections] = useState<MenuSection[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [forgetting, setForgetting] = useState<{ name: string; from: DOMRect | null } | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const [forgetting, setForgetting] = useState<{ row: PrinterRow; from: DOMRect | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -65,56 +75,98 @@ export function usePrinters(t: T) {
     catch (e) { setMoreError(errorKey(errorCode(e))); }
     finally { setLoadingMore(false); }
   }, [page, loadingMore, ask]);
-  // the sections for the switches, and what the shop computer finds (a failure there leaves the printers as set)
+  // what the shop computer finds: it takes a few seconds, and a failure leaves the printers as they were
+  const look = useCallback(async () => {
+    setLooking(true); setLookFailed(false);
+    // a printer keeps its number while the page is open, though another was switched off: "Printer 2" is already on paper
+    try {
+      const f = await db.printers.found(); setFound(f);
+      setSeen((ids) => [...ids, ...(f ?? []).map((x) => x.id).filter((id) => !ids.includes(id)).sort()]);
+    }
+    catch { setLookFailed(true); }
+    finally { setLooking(false); }
+  }, [db]);
   useEffect(() => {
     void withTimeout(db.menu.sections()).then((r) => setSections(r.sections), () => setSections([]));
-    void withTimeout(db.printers.found()).then(setFound, () => setFound(null));
-  }, [db]);
+    void look();
+  }, [db, look]);
 
   const rows = useMemo((): PrinterRow[] => {
-    const set = (page?.rows ?? []).map((p) => {
-      const f = found?.find((x) => x.name === p.name);
-      return { ...p, connection: f?.connection ?? null, found: found === null ? null : !!f };
+    const set = (page?.rows ?? []).map((p): PrinterRow => {
+      const f = found?.find((x) => x.id === p.hardwareId);
+      return { ...p, model: f?.model ?? null, found: found === null ? null : !!f };
     });
-    // shortcut: the printers the shop computer finds that print nothing yet come after the table's pages, unsorted;
-    // a shop has a few printers, so they are always in view. Upgrade if a shop ever has more than 50.
+    // shortcut: the printers found that have no name yet come after the table's pages, unsorted; a shop has a few
+    // printers, so they are always in view. Upgrade if a shop ever has more than 50.
     const extra = page && page.rows.length >= page.total
-      ? (found ?? []).filter((f) => !set.some((p) => p.name === f.name)).map((f) => ({ name: f.name, sections: [], connection: f.connection, found: true }))
+      ? (found ?? []).map((f): PrinterRow => ({ hardwareId: f.id, id: null, name: t("unnamed", { n: seen.indexOf(f.id) + 1 }), paperMm: 80, sections: [],
+        connection: f.connection, model: f.model, found: true })).filter((f) => !set.some((p) => p.hardwareId === f.hardwareId))
+        .sort((a, b) => seen.indexOf(a.hardwareId) - seen.indexOf(b.hardwareId))
       : [];
     return [...set, ...extra];
-  }, [page, found]);
-  const current = rows.find((r) => r.name === picked) ?? rows[0] ?? null;
+  }, [page, found, seen, t]);
+  const current = rows.find((r) => r.hardwareId === picked) ?? rows[0] ?? null;
+
+  // the printer prints its name in big letters, so staff see which one it is and whether its paper fits
+  const test = useCallback(async (p: PrinterRow) => {
+    if (testing) return;
+    setTesting(true); setPicked(p.hardwareId);
+    try {
+      await db.printers.test({ hardwareId: p.hardwareId, name: p.name, text: t(p.id === null ? "test_text_unnamed" : "test_text"), paperMm: p.paperMm });
+      toast(t("toast.tested", { printer: p.name }));
+    } catch (e) { toast(t(errorKey(errorCode(e)))); }
+    finally { setTesting(false); }
+  }, [testing, db, toast, t]);
+
+  // a name and the paper: the first time it makes the printer the business's own; a refusal keeps what was typed
+  const saveName = useCallback(async () => {
+    if (!naming) return;
+    setBusy(true); setProblem(null);
+    try {
+      await withTimeout(db.printers.save(naming.row.hardwareId, naming.name, naming.paperMm));
+      setPicked(naming.row.hardwareId); await load(true);
+      toast(t("toast.named", { printer: naming.name.trim() })); setNaming(null);
+    } catch (e) { setProblem(errorCode(e)); }
+    finally { setBusy(false); }
+  }, [naming, db, toast, t, load]);
 
   // a switch is saved the moment it is turned; one at a time, so a double tap is one change; a refusal says why
   const toggle = useCallback(async (p: PrinterRow, s: MenuSection, name: string, on: boolean) => {
-    if (saving) return;
-    setSaving(true); setPicked(p.name);
+    if (saving || p.id === null) return;
+    setSaving(true); setPicked(p.hardwareId);
     try {
       const row = p.sections.find((x) => x.idMenu === s.id);
-      if (on) await withTimeout(db.printers.addSection(p.name, s.id));
+      if (on) await withTimeout(db.printers.addSection(p.id, s.id));
       else if (row) await withTimeout(db.printers.removeSection(row));
       toast(t(on ? "toast.on" : "toast.off", { section: name, printer: p.name }));
     } catch (e) { toast(t(errorKey(errorCode(e)))); }
     finally { await load(true); setSaving(false); }
   }, [saving, db, toast, t, load]);
 
-  // forgetting a printer the shop computer no longer finds stops every section it prints
+  // forgetting a printer takes its name and every section it prints, in one step
   const forget = useCallback(async () => {
-    const p = rows.find((r) => r.name === forgetting?.name);
-    if (!p) return setForgetting(null);
+    const p = forgetting?.row;
+    if (!p || p.id === null) return setForgetting(null);
     setBusy(true); setProblem(null);
     try {
-      for (const s of p.sections) await withTimeout(db.printers.removeSection(s));
+      await withTimeout(db.printers.forget(p.id));
       toast(t("toast.forgot", { printer: p.name })); setForgetting(null); setPicked(null);
     } catch (e) { setProblem(errorCode(e)); }
     finally { await load(true); setBusy(false); }
-  }, [rows, forgetting, db, toast, t, load]);
+  }, [forgetting, db, toast, t, load]);
 
+  // the printers found with no name yet are in the list, so they are in its count too
+  const unnamed = rows.length - (page?.rows.length ?? 0);
   return {
     loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
-    sections, unprinted: page?.unprinted ?? [], shopComputer: found !== null,
-    sort, setSort, paging: { loaded: page?.rows.length ?? 0, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
-    saving, toggle, forgetting, askForget: (name: string, from: DOMRect | null) => { setProblem(null); setForgetting({ name, from }); },
+    sections, unprinted: page?.unprinted ?? [],
+    cloud: found === null && !looking && !lookFailed, looking, lookFailed, look: () => void look(),
+    sort, setSort, paging: { loaded: rows.length, total: (page?.total ?? 0) + unnamed, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
+    saving, toggle, testing, test: (p: PrinterRow) => void test(p),
+    naming, askName: (row: PrinterRow, from: DOMRect | null) => { setProblem(null); setNaming({ row, name: row.id === null ? "" : row.name, paperMm: row.paperMm, from }); },
+    setName: (change: Partial<Pick<Naming, "name" | "paperMm">>) => setNaming((x) => x && { ...x, ...change }),
+    closeName: () => setNaming(null), saveName,
+    forgetting, askForget: (row: PrinterRow, from: DOMRect | null) => { setProblem(null); setForgetting({ row, from }); },
     closeForget: () => setForgetting(null), forget, busy, problem,
   };
 }

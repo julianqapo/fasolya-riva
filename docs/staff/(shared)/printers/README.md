@@ -1,38 +1,46 @@
 # Printers (`apps/staff/app/(shared)/printers/`)
 
-What it is for: which printer prints which menu section's tickets (the kitchen, the bar), and the printers the shop
-computer finds. Every business type uses it.
+What it is for: the shop's printers by name, and which menu section's tickets (the kitchen, the bar) each one prints. Nobody
+reads or types an address, and nothing is set on the router (sql/RULES.md: PRINTER RULE). Every business type uses it.
 
-- Who sees it: every staff member reads it (menu_printer's read policy); switching a section on or off needs
-  `manage_printers` (the database refuses others: NO_PERMISSION, shown as a toast).
+- Who sees it: every staff member reads it (list_printers); naming a printer, its sections and forgetting it need
+  `manage_printers` (the database refuses others: NO_PERMISSION). Print test and Look again need only a staff login.
 - Data: `shared/services/printers.ts` (`page`: list_printers, sorted, counted and paged by the database, TABLE READ RULE,
-  with the sections no printer prints; `found`: the printers the shop computer finds; `addSection`: set_menu_printer;
-  `removeSection`: remove_menu_printer) and `menu.sections` for the switches.
+  with the sections no printer prints; `found` and `test`: the shop computer's own answers; `save`: set_printer; `forget`:
+  remove_printer; `addSection`: set_menu_printer; `removeSection`: remove_menu_printer) and `menu.sections` for the switches.
 
 ## What staff see and do
-As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
-- **Printers:** the shared Table (Printer, Connected: Network or USB, Prints: its sections, and "Not found" at the end),
-  sorted by Printer or by how many sections it prints, 50 at a time. A printer the shop computer no longer finds is faded.
-  Under it: "2 of 2 printers · found by the shop computer" and, in red, the sections no printer prints ("Desserts: no
+As designed in `parked/apple-design/studio.html` (owner, 2026-11-27; names, paper and Print test: 2026-12-03).
+- **Printers:** the shared Table (Printer, Connected: Network or USB with the brand and model when the printer tells them,
+  Prints: its sections, and "Not found" or "No name yet" at the end), sorted by Printer or by how many sections it prints, 50
+  at a time. A printer the shop computer no longer finds is faded. One found for the first time is listed as "Printer 2", after
+  the named ones. Why a number: every new printer looks the same until it prints.
+- **Under it:** "2 of 2 printers · found by the shop computer", **Look again** (after a printer is plugged in; looking takes
+  a few seconds and starts by itself when the page opens) and, in red, the sections no printer prints ("Desserts: no
   printer"). Why: a section added after the printers were set prints nowhere, and nothing else would say so.
-- **The printer picked** (the detail column; the first until one is tapped): Network or USB printer, found or not found
-  now; a switch per menu section, saved the moment it is turned (one at a time, so a double tap is one change). A printer
-  with no section left leaves the list, unless the shop computer still finds it. A section may print on two printers.
-- **Forget it** (only for a printer the shop computer no longer finds), in its own window: its sections stop printing
-  on it; if it is found again it comes back with no sections.
+- **The printer picked** (the detail column; the first until one is tapped): Network or USB printer, its model, its paper,
+  found or not found now. One with no name yet shows the three steps (print a test, name it, choose its sections); a named one
+  shows a switch per menu section, saved the moment it is turned (one at a time, so a double tap is one change). A section may
+  print on two printers.
+- **Print test** (only where the shop computer finds it): the printer prints its name in big letters. Why: it is the only way
+  to see which of two identical printers is "Printer 2", and whether its paper's width is right.
+- **Name it**, later **Name and paper**, in a window: the name (up to 60 letters, two printers never share one) and 80 or
+  58 mm paper (80 unless chosen).
+- **Forget it** (only for a printer the shop computer no longer finds), in its own window: its name goes and its sections stop
+  printing on it, in one step; if it is found again it has no name.
 
 ## Each device
 Large screen: the table beside the printer picked (340px column). Tablet: the printers as one list with its sort picker
 beside it. Phone: the list and its legend, then the printer with Back, sliding in.
 
 ## Answers
-INVALID_VALUE, NOT_FOUND, NO_PERMISSION and the shared ones; anything else UNKNOWN.
+INVALID_VALUE (no name), PRINTER_NAME_TAKEN, PRINTER_NOT_REACHED (off, no paper, gone), NOT_FOUND, NO_PERMISSION and the
+shared ones; anything else UNKNOWN.
 
 ## Known limits
-Only the shop computer can find printers: network printers on its own networks (port 9100), the ones named in its
-FASOLYA_PRINTERS setting, and USB printers on a Linux PC (shop-pc/server/src/printers.ts); a printer's name is its address
-("192.168.1.50"), so give each one a fixed address on the router. USB on Windows and macOS comes later (owner,
-2026-12-01). On the cloud address the page shows
-the printers already set, without Connected or Not found, and says to open it on the shop computer; a new printer can be
-set only there (`found` answers null on the cloud: shortcut comment in `shared/services/supabase/printers.ts`). The
-printers it finds that print nothing yet come after the table's pages (a shop has a few printers; shortcut comment).
+Only the shop computer can find and test printers: network printers on its own networks (port 9100) and USB printers on a
+Linux PC (shop-pc/server/src/printers.ts; USB on Windows and macOS comes later, owner, 2026-12-01). On the cloud address the
+page shows the printers already named, without Not found, Print test or Look again, and says to open it on the shop computer;
+their names, paper and sections can still be changed there. A printer replaced, or moved from cable to Wi-Fi, has another
+factory number and is set up again. The printers found with no name come after the table's pages (a shop has a few printers;
+shortcut comment). Not yet tried on real printers.

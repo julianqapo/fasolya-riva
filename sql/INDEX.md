@@ -47,7 +47,7 @@ WHERE EACH TABLE EXISTS — the ONE list (closed decision)
        add_take_money, expenditure,
        product_finish, product_finish_movement,
        business_customer, Log,
-       supplier, menu, menu_printer,
+       supplier, menu, menu_printer, printer,
        currency, exchange_rate, exchange_rate_history,
        product, product_prep, product_price, product_price_history,
        product_img, expenditure_type, shortcut_order,
@@ -188,6 +188,7 @@ says which ones it uses.
 - [booking](tables/booking.sql) — future visits (a calendar; a deposit goes on a bill)
 - [menu](tables/menu.sql) — sections that print their own tickets (kitchen, bar)
 - [menu_printer](tables/menu_printer.sql) — which printer prints which section
+- [printer](tables/printer.sql) — the business's receipt printers: the factory number the shop PC knows each by, its name and its paper's width (PRINTER RULE)
 - [product](tables/product.sql) — everything sold or kept in stock; stock count cache
 - [product_price](tables/product_price.sql) — the current price of each product
 - [product_price_history](tables/product_price_history.sql) — every price a product had (append-only)
@@ -303,7 +304,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_month_ends](rpc/list_month_ends.sql) — the Reports month-end table: one row per month and currency, sorted, counted and paged by the database, 50 a page, for the owner and view_reports (TABLE READ RULE)
 - [report_period_sales](rpc/report_period_sales.sql) — the Reports sales of a period: how many closed bills, their total and their discounts, counted in the database, for the owner and view_reports
 - [list_currencies](rpc/list_currencies.sql) — the Settings currency table: currencies with their rate to the base, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
-- [list_printers](rpc/list_printers.sql) — the Printers table: each printer the business set with the sections it prints, sorted, counted and paged by the database, 50 a page, and the sections no printer prints (TABLE READ RULE)
+- [list_printers](rpc/list_printers.sql) — the Printers table: each printer the business named, its paper and the sections it prints, sorted, counted and paged by the database, 50 a page, and the sections no printer prints (TABLE READ RULE)
 - [list_bookings](rpc/list_bookings.sql) — the Bookings table: one day's bookings (today, tomorrow, later) with their place and deposit bill, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
 - [list_closed_bills](rpc/list_closed_bills.sql) — the Corrections table: the bills closed in a period or the bill of a number, sorted, counted and paged by the database, 50 a page, for corrections (TABLE READ RULE)
 - [list_app_orders](rpc/list_app_orders.sql) — the Online orders page's Approved table: the app's takeaway and delivery orders still on their way, with their step, sorted, counted and paged by the database, 50 a page (TABLE READ RULE)
@@ -329,6 +330,8 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [set_product_prep_cost](rpc/set_product_prep_cost.sql) — sets the cost of one unit of a product made in the kitchen (base currency), used as the line cost
 - [create_menu](rpc/create_menu.sql) — [K] adds a menu section that prints its own tickets (kitchen, bar)
 - [update_menu](rpc/update_menu.sql) — renames or removes a menu section (soft delete: products and old lines still point to it)
+- [set_printer](rpc/set_printer.sql) — names a printer the shop PC found, or changes its name and paper (PRINTER RULE)
+- [remove_printer](rpc/remove_printer.sql) — forgets a printer and every section it prints (a hard delete on the SOFT-DELETE RULE's list)
 - [set_menu_printer](rpc/set_menu_printer.sql) — makes a printer print a menu section's tickets
 - [remove_menu_printer](rpc/remove_menu_printer.sql) — stops a printer printing a section (a hard delete on the SOFT-DELETE RULE's list)
 - [add_shortcut_order](rpc/add_shortcut_order.sql) — saves a quick note for order lines ("no onion")
@@ -486,7 +489,7 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [switch_step](rpc/switch_step.sql) — (cloud) the local server's freeze / started / finish steps of a mode switch; the finish approves waiting orders already on a bill (0078); the finish first moves the cloud id counters past the business's ids (0142)
 - [fn_move_cloud_counters](rpc/fn_move_cloud_counters.sql) — (cloud) moves every synced table's shared id counter past one business's highest id, each table locked for a moment, before the cloud writes for it again (SYNC BARRIER step 4a, GO BACK TO CLOUD)
 - [mark_lines_printed](rpc/mark_lines_printed.sql) — marks lines printed after the printer accepted them (print worker)
-- [fn_print_jobs](rpc/fn_print_jobs.sql) — (internal) what the print worker prints next: bills with unprinted lines a printer prints, each line with its printers
+- [fn_print_jobs](rpc/fn_print_jobs.sql) — (internal) what the print worker prints next: bills with unprinted lines a printer prints, each line with its printers (their factory number, name and paper)
 - [fn_mark_closed_bills_printed](rpc/fn_mark_closed_bills_printed.sql) — (internal) every hour from run_daily_jobs: lines of bills closed before 7:00 today are marked printed (PRINTED BY 7 AM)
 - [list_print_jobs](rpc/list_print_jobs.sql) — the shop PC's own role reads what to print next (hybrid)
 - [list_print_jobs_cloud](rpc/list_print_jobs_cloud.sql) — (cloud) a cloud-mode business's shop PC reads what to print next
@@ -823,3 +826,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0205_report_period_sales](migrations/0205_report_period_sales.sql) — both: report_period_sales, the Reports sales of a period counted in the database
 - [0206_customer_restores_cancelled_order](migrations/0206_customer_restores_cancelled_order.sql) — cloud: the customer who cancelled may set that order back to pending; staff and a direct write cannot
 - [0207_remove_app_line_after_cancel](migrations/0207_remove_app_line_after_cancel.sql) — local: the shop PC takes that dish off the bill and the page reads the removed lines from the database
+- [0208_printers](migrations/0208_printers.sql) — both: printer (a shop's printers by their factory number, with a name and paper width), set_printer, remove_printer; set_menu_printer, list_printers and fn_print_jobs use it; sections set on an address are set again (PRINTER RULE)
+- [0209_printer_sync_enqueue](migrations/0209_printer_sync_enqueue.sql) — local: printer rows reach the cloud like every synced table's

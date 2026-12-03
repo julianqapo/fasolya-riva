@@ -24,7 +24,7 @@ import { createPushRelay } from "./push.ts";
 import { keepBillRequests } from "./bill-requests.ts";
 import { createPairing } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
-import { findPrinters, type FoundPrinter } from "./printers.ts";
+import { createPrinters } from "./printers.ts";
 import { startHttps, type Https } from "./https.ts";
 import { logCertificateNotRenewed, logClockDrift, logPortBusy, logProgramError } from "./errorlog.ts";
 import { dropRequest, dropSocket, failed, guarded, reportTo } from "./guard.ts";
@@ -123,11 +123,14 @@ let stopOrders: (() => void) | null = null;
 const photoStore = createPhotoStore(join(config.dataDir, "photos"));
 const photos = { store: photoStore, links: createPhotoLinks() };
 
+// the receipt printers this PC reaches (printers.ts): for the tickets and for the Printers page
+const printers = createPrinters();
+
 // pairing, the first copy and the sync worker, one after the other (lifecycle.ts); a PC set up by hand skips them
 const pairing = config.slug ? null : createPairing({ dataDir: config.dataDir, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey });
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
-    printWidth: config.printWidth, zone, photos: photoStore, onCloudChange: (c) => live.deliver(c),
+    send: printers.send, zone, photos: photoStore, onCloudChange: (c) => live.deliver(c),
     onReady: () => { if (!stopOrders && orders) stopOrders = keepHybridWork(); },
     // moved back to the cloud: the cloud approves the app orders itself now
     onMoved: () => { stopOrders?.(); stopOrders = null; } });
@@ -152,12 +155,6 @@ const identity = (): Identity => {
   return { slug: s.paired ? s.slug : null, type: s.type, ready: pairing.stage() === "ready" || (pairing.stage() === "replaced" && s.local_ready) };
 };
 
-// the printers this PC reaches, for the Printers page: looked for again when asked a minute after the last look
-let found: { at: number; list: Promise<FoundPrinter[]> } | null = null;
-const printers = { found: () => {
-  if (!found || Date.now() - found.at > 60_000) found = { at: Date.now(), list: findPrinters(config.extraPrinters).catch(() => []) };
-  return found.list;
-} };
 let emergency: Emergency | null = null;
 // the network card tablets reach this PC on (network.ts). The route is looked up below, once the name and the emergency
 // door exist, and again every minute: with several cards and no saved choice, nothing is published until the route is

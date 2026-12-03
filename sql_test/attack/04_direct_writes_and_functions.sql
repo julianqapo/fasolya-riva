@@ -49,7 +49,7 @@ SELECT is(atk.run(atk.owner(901), 'SET LOCAL session_replication_role = replica'
 -- E04: the functions' owner may hard-delete only the tables on the SOFT-DELETE RULE's list
 SELECT is(has_table_privilege('fasolya_api', c.oid, 'DELETE'),
           c.relname = ANY (ARRAY['currency', 'customer_block', 'customer_chat', 'customer_chat_message', 'customer_contact', 'customer_location',
-            'customer_favourite_business', 'customer_push_subscription', 'invoice_discount', 'login_attempt', 'menu_printer', 'product_finish', 'product_img', 'request_key',
+            'customer_favourite_business', 'customer_push_subscription', 'invoice_discount', 'login_attempt', 'menu_printer', 'printer', 'product_finish', 'product_img', 'request_key',
             'reservation_discount', 'shortcut_order', 'staff_push_subscription', 'sync_queue']),
           'E04 fasolya_api DELETE on ' || c.relname || ' only if it is on the may-be-hard-deleted list')
   FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' ORDER BY c.relname;

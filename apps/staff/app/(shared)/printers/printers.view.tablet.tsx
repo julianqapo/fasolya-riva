@@ -5,7 +5,7 @@ import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { printersHelp } from "./printers.help.ts";
-import { ForgetWindow, Legend, PrinterDetail, PrinterList } from "./printers.sections.tsx";
+import { ForgetWindow, Legend, NameWindow, PrinterDetail, PrinterList } from "./printers.sections.tsx";
 import type { ViewProps } from "./printers.view.shared.ts";
 import styles from "./printers.module.css";
 
@@ -17,10 +17,11 @@ export function PrintersTablet({ t, language, rtl, s }: ViewProps) {
       <div className={`${styles.page} ${styles.touchPage}`}>
         <section className={styles.main}>
           <div className={styles.listArea}><PrinterList t={t} language={language} s={s} rtl={rtl} /></div>
-          <Legend t={t} language={language} s={s} />
+          <Legend {...p} />
         </section>
         <PrinterDetail {...p} />
       </div>
+      <NameWindow {...p} />
       <ForgetWindow {...p} />
     </StaffShell>
   );

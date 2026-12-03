@@ -5,12 +5,15 @@
 // Layout: where (Table 5 / Takeaway / Delivery) big, the time and who sent it, then each line "2 × name" with its note,
 // customer number and, for a gift, where to serve it; a cancelled line never prints (the worker only marks it). The
 // ticket is as long as its order: a big table's 80 dishes all print, one after the other, on one ticket.
+// Also the test print of the Printers page (drawTest): the printer's name, big, in a frame as wide as its paper.
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
 export type TicketLine = { id: number; product: Record<string, string> | null; quantity: number | string; note: string | null;
   customer_number: number | null; gift_place: number | null; waiter: string | null; cancelled: boolean; created_at: string };
+/** Dots across a printer's paper (PRINTER RULE: printer.paper_mm): 80 mm or 58 mm. */
+export const dotsOf = (paperMm: number) => (paperMm === 58 ? 384 : 576);
 export type Ticket = { place: number | null; order_type: string; lines: TicketLine[] };
 
 const WORDS = { table: "طاولة", takeaway: "سفري", delivery: "توصيل", note: "ملاحظة", customer: "زبون", gift: "هدية لطاولة", by: "من" };
@@ -61,7 +64,7 @@ export function drawTicket(t: Ticket, opts: { width?: number; zone?: string } = 
   fonts();
   const width = opts.width ?? 576, pad = 12, inner = width - pad * 2, zone = opts.zone;   // none (not known yet): this PC's own time zone
   const lines = t.lines.filter((l) => !l.cancelled);
-  // 1. lay it out (measuring needs only a context, not a tall canvas): where each line goes, and the real height
+  // lay it out (measuring needs only a context, not a tall canvas): where each line goes, and the real height
   const measure = createCanvas(width, 1).getContext("2d");
   const marks: Mark[] = [];
   let y = pad;
@@ -81,8 +84,31 @@ export function drawTicket(t: Ticket, opts: { width?: number; zone?: string } = 
     if (l.note?.trim()) put(`${WORDS.note}: ${l.note.trim()}`, 28, false);
     y += 8;
   }
-  const height = Math.ceil(y + pad);
-  // 2. draw it a band at a time, each band shifted up to its own rows (a line across two bands is drawn in both halves)
+  return paint(width, Math.ceil(y + pad), marks);
+}
+
+/** The test print (Printers page): a frame around the whole width with the printer's name big and one line of text. Why the
+ *  frame: on paper narrower than chosen its side is cut off, and staff see at once that the other width is right. */
+export function drawTest(t: { name: string; text: string }, width: number): { width: number; height: number; dots: Uint8Array } {
+  fonts();
+  const measure = createCanvas(width, 1).getContext("2d"), marks: Mark[] = [];
+  let y = 24;
+  for (const [text, font, size] of [[t.name, "bold 56px Ticket", 56], [t.text, "26px Ticket", 26]] as const) {
+    measure.font = font;
+    for (const part of wrap(measure, text, width - 56)) { y += size * 1.25; marks.push({ text: part, font, y }); }
+    y += 12;
+  }
+  const img = paint(width, Math.ceil(y + 24), marks, 28);
+  for (let row = 0; row < img.height; row++) for (let x = 0; x < width; x++) {
+    if (row < 4 || row >= img.height - 4 || x < 4 || x >= width - 4) img.dots[row * width + x] = 1;
+  }
+  return img;
+}
+
+/** The marks as dots, drawn a band at a time. */
+function paint(width: number, height: number, marks: Mark[], pad = 12): { width: number; height: number; dots: Uint8Array } {
+  const inner = width - pad * 2;
+  // each band shifted up to its own rows (a line across two bands is drawn in both halves)
   const dots = new Uint8Array(width * height);
   const g = createCanvas(width, DRAW_ROWS).getContext("2d");
   for (let top = 0; top < height; top += DRAW_ROWS) {

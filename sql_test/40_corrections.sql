@@ -88,18 +88,24 @@ SELECT test.eq((public.list_currencies('rate', true, 0) -> 'rows' -> -1 ->> 'is_
 SELECT test.expect_error($$SELECT public.list_currencies('colour', false, 0)$$, 'INVALID_VALUE');
 -- list_printers: the Printers table, sorted, counted and paged by the database (TABLE READ RULE, 0137)
 SELECT (public.create_menu(gen_random_uuid(), '{"en":"Bar","ar":"البار","syr":"-","ku":"-"}') ->> 'id')::bigint AS bar \gset
-SELECT public.set_menu_printer(1000, 'Kitchen printer');
-SELECT public.set_menu_printer(:bar, 'Kitchen printer');
-SELECT public.set_menu_printer(:bar, 'Bar printer');
+-- PRINTER RULE (0208): the printers the shop PC found are named, then given their sections
+SELECT (public.set_printer('net:00:11:62:aa:bb:01', 'Kitchen printer', 80) ->> 'id')::bigint AS kitchen_printer \gset
+SELECT (public.set_printer('net:00:11:62:aa:bb:02', ' Bar printer ', 58) ->> 'id')::bigint AS bar_printer \gset
+SELECT public.set_menu_printer(1000, :kitchen_printer);
+SELECT public.set_menu_printer(:bar, :kitchen_printer);
+SELECT public.set_menu_printer(:bar, :bar_printer);
 SELECT public.list_printers('sections', true, 0) AS lp \gset
-SELECT test.eq((:'lp'::jsonb ->> 'total')::bigint, (SELECT count(DISTINCT printer_name) FROM public.menu_printer WHERE id_business = 1), 'list_printers counts every printer once');
-SELECT test.eq(:'lp'::jsonb -> 'rows' -> 0 ->> 'printer_name', 'Kitchen printer', 'sorted by how many sections it prints, most first');
+SELECT test.eq((:'lp'::jsonb ->> 'total')::bigint, 2::bigint, 'list_printers counts every printer once');
+SELECT test.eq(:'lp'::jsonb -> 'rows' -> 0 ->> 'name', 'Kitchen printer', 'sorted by how many sections it prints, most first');
 SELECT test.eq(jsonb_array_length(:'lp'::jsonb -> 'rows' -> 0 -> 'sections')::bigint, 2::bigint, 'a printer carries the sections it prints');
 SELECT test.eq((SELECT count(*) FROM jsonb_array_elements(:'lp'::jsonb -> 'unprinted')),
   (SELECT count(*) FROM public.menu m WHERE m.id_business = 1 AND NOT m.is_deleted AND NOT EXISTS (SELECT 1 FROM public.menu_printer p WHERE p.id_business = 1 AND p.id_menu = m.id)),
   'the sections no printer prints');
-SELECT public.remove_menu_printer((SELECT id FROM public.menu_printer WHERE id_business = 1 AND printer_name = 'Bar printer'));
-SELECT test.eq((public.list_printers('name', false, 0) ->> 'total')::bigint, 1::bigint, 'a printer with no section left is no longer listed');
+SELECT test.eq((:'lp'::jsonb -> 'rows' -> 1) - 'sections' - 'id', '{"hardware_id":"net:00:11:62:aa:bb:02","name":"Bar printer","paper_mm":58}'::jsonb, 'each printer with its own paper');
+SELECT public.remove_menu_printer((SELECT id FROM public.menu_printer WHERE id_business = 1 AND id_printer = :bar_printer));
+SELECT test.eq(public.list_printers('name', false, 0) -> 'rows' -> 0 -> 'sections', '[]'::jsonb, 'a printer with no section left keeps its name and is still listed');
+SELECT public.remove_printer(:bar_printer);
+SELECT test.eq((public.list_printers('name', false, 0) ->> 'total')::bigint, 1::bigint, 'a forgotten printer is gone');
 SELECT test.expect_error($$SELECT public.list_printers('colour', false, 0)$$, 'INVALID_VALUE');
 
 -- a booking with a 10,000 deposit: it cannot be cancelled while the deposit bill is open

@@ -901,7 +901,7 @@ WRITE-FLOW RULE:
         money rows)
       create_product / update_product, set_product_prep_cost, add_product_image /
         mark_product_image_uploaded / delete_product_image, create_menu / update_menu,
-        set_menu_printer / remove_menu_printer, create_place / update_place,
+        set_printer / remove_printer (0208, PRINTER RULE), set_menu_printer / remove_menu_printer, create_place / update_place,
         create_booking / update_booking, create_supplier / update_supplier,
         add_currency / update_currency / delete_currency, create_expenditure_type /
         update_expenditure_type, add_shortcut_order / remove_shortcut_order,
@@ -3107,6 +3107,9 @@ ERROR LAYERS RULE (closed decision):
                                points to it.
         menu_printer           any time. Why safe: only says which printer prints a section;
                                nothing points to it.
+        printer                any time, its menu_printer rows with it ("Forget it", PRINTER
+                               RULE). Why safe: a setting; no bill or ticket points to it, and
+                               the shop PC finds the printer again.
         customer_chat, customer_chat_message
                                when either person's join ends (CUSTOMER CHAT RULE step 6) or
                                one blocks the other. Why: the chat must not outlive the evening.
@@ -5269,11 +5272,41 @@ that sells (guard test C16, 03_privilege_escalation.sql).
 
 
 #############################################################################
+        PRINTER RULE (closed decision, owner, 2026-12-03)
+#############################################################################
+A shop's printers are set up once, on the Printers page, with nothing to set on the router and no address to read or type:
+  - A printer is known by the number it has from the factory (printer.hardware_id), never by its address: a network printer's
+    MAC address, a USB printer's maker, model and serial number. The shop PC finds the printers on its own network and its USB
+    ports, and before every ticket checks that number at the address, so a ticket is never printed by another printer.
+    Why: the router gives a printer another address whenever it likes. Example: the power goes out at Riva's; the kitchen's
+    printer comes back with the bar's old address, and the grills would print at the bar.
+  - Staff know it by its name: one found for the first time is listed as "Printer 2" (with its brand and model when it tells);
+    "Print test" makes it print "Printer 2" in big letters, so they see which one it is; they name it ("Kitchen"), choose its
+    paper (80 mm, or 58 mm for the small ones) and switch on its sections (set_printer, set_menu_printer). Two printers never
+    share a name, capitals ignored (PRINTER_NAME_TAKEN).
+  - The paper is the printer's, not the shop PC's: each ticket is drawn as wide as the printer it goes to. Why: a ticket for
+    80 mm on 58 mm paper loses a third of every line, and a shop may have both (80 mm in the kitchen, a small one at the bar).
+  - All of it is in the database and synced (printer, menu_printer), nothing on the shop PC. Why: when the PC breaks, the new
+    one prints as soon as the owner approves it: it finds the same printers by their numbers, with their names, paper and
+    sections.
+  - "Forget it" (remove_printer) takes the name and every section in one transaction; a printer found again has no name.
+    Why: a loop of one call per section stopped halfway would leave a printer half forgotten.
+  - The limits (told to the owner): the printer is on the shop PC's own network; a printer replaced, or moved from cable to
+    Wi-Fi (another factory number), is set up again; a Wi-Fi repeater that hides the printer's number makes it look like another
+    one; two identical cheap USB printers without a serial number are told apart by the port they are in. USB on a Linux PC
+    now, on Windows and macOS later (owner, 2026-12-01).
+  (Replaced, 0208: menu_printer.printer_name held the printer's IP address, which had to be fixed on the router; printers the
+  scan missed and the paper's width were settings on the shop PC, FASOLYA_PRINTERS and FASOLYA_PRINT_WIDTH.)
+#############################################################################
+
+
+
+#############################################################################
         PRINT TICKET RULE (closed decision, owner, 2026-11-25)
 #############################################################################
 The print worker (the local server, CLAUDE.md section 2, Printing) prints ONE ticket per bill and per printer:
   - It reads every parent line of that bill that is not printed yet (is_printed = false, parent_order_id IS
-    NULL) and goes to that printer (the line's id_menu → menu_printer), and prints them together, each with its
+    NULL) and goes to that printer (the line's id_menu → menu_printer → printer, PRINTER RULE), and prints them together, each with its
     full quantity (SPLIT-PRINTING RULE), its note, and for a gift where to serve it.
   - When the printer accepts the ticket, it marks all of them printed with ONE mark_lines_printed call (print
     first, mark second). If the print fails, none is marked, and the whole ticket prints again later.

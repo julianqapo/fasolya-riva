@@ -7,14 +7,16 @@
 .tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
 .listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 14px 14px; background: var(--bg-canvas); }
 .phoneArea { padding: 8px 16px 10px; }
-.legend { flex: none; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 14px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface);
+.legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface);
   font-size: 12px; color: var(--text-secondary); }
 /* the table's cells (the table itself is the shared Table) */
 .cellName { font-weight: 600; }
 .subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
+tr[aria-selected="true"] .subCell { color: var(--on-accent-primary); }   /* grey on the chosen row's orange cannot be read */
 .r { text-align: end; }
-.faded { opacity: 0.55; }
-.badgeOff { flex: none; display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.faded:not([aria-selected="true"]) { opacity: 0.55; }
+.badgeOff, .badge { flex: none; display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.badge { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .badgeOff { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 /* the list on the tablet and the phone */
 .listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 2px 8px; }
@@ -27,6 +29,7 @@
 .insetRow:active { transform: scale(0.99); }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.sel { background: var(--accent-primary-tint); }
+.insetRow.sel .badge { background: var(--bg-surface); }
 .rowText { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .chev { display: grid; color: var(--text-muted); }
 /* the phone: one level at a time, sliding in */
@@ -44,6 +47,8 @@
 .sec { padding: 14px 16px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 2px 12px 2px 16px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
+/* a printer with no name yet: what to do, numbered */
+.steps { margin: 0; padding: 14px 16px; padding-inline-start: 36px; display: grid; gap: 12px; font-size: 14px; }
 .warnText { color: var(--danger-text); font-size: 13px; padding: 8px 0; }
 .switchRow { flex: 1; min-width: 0; }
 .switchRow > :first-child { flex: 1; }
@@ -55,4 +60,5 @@
 .form { container-type: inline-size; display: grid; gap: clamp(10px, 1.4dvh, 14px); }
 .warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 14px; }
+.hint { margin: 0; font-size: 13px; color: var(--text-secondary); }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }

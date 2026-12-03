@@ -512,7 +512,7 @@ owner row, and her sign-up fails.
 | Job | Hybrid | Cloud (only if installed) |
 |---|---|---|
 | Serve the staff PWA on the LAN: hands out the staff app's plain files and the business type's PWA manifest and icons (see How each app is served) | yes | yes |
-| Detect printers, route print jobs by section (the line's `id_menu` → `menu_printer`) | yes | yes |
+| Detect printers, route print jobs by section (the line's `id_menu` → `menu_printer` → `printer`) | yes | yes |
 | Print, then mark printed (see Printing below) | yes | yes |
 | Broadcast live changes to staff devices (WebSocket or SSE) | from `LISTEN/NOTIFY` | from **one** Supabase Realtime subscription per business, not one per device |
 | Answer the staff app at a Supabase project's paths (shop-pc/server/README.md): table reads `GET /rest/v1/<table>` as the staff member's login, and function calls `POST /rest/v1/rpc/<fn>` as the same login, for every function the database grants to staff logins (owner, 2026-12-01: no hand-written list; the database's grants and checks decide, as on the cloud). Why: the staff app's one adapter then works unchanged on the shop PC, and a new function works there the day it is released. Example: a hand-written list missed the four stock-loss functions, so a dropped bag of rice could not be recorded at the restaurant | against local Postgres | forwards to Supabase |
@@ -532,8 +532,14 @@ owner row, and her sign-up fails.
 - **Which printers (owner's decision, 2026-11-25):** receipt printers that speak ESC/POS, connected
   either way: network printers (cable or Wi-Fi to the router, so the kitchen and the bar can be far
   from the PC) first, then USB printers plugged into the shop PC (e.g. the cashier's). No Bluetooth:
-  it drops the connection and reaches only a few metres. Both kinds appear in the printer list at
-  pairing (step 4) and are assigned to a section the same way.
+  it drops the connection and reaches only a few metres. Both kinds appear on the Printers page and are
+  given a name and their sections the same way.
+- **Printers are known by name, never by address (owner, 2026-12-03; sql/RULES.md: PRINTER RULE):** nothing is set on the
+  router and nobody types an address. The shop PC knows each printer by its factory number; staff tap Print test to see which
+  one it is, name it ("Kitchen"), choose its paper (80 or 58 mm, each printer its own) and its sections. All of it is in the
+  database, so a new shop PC prints as soon as it is approved.
+  Why: the router changes a printer's address. Example: after a power cut the kitchen's printer gets the bar's old address;
+  it still gets the kitchen's tickets.
 - **Printing:** print first, then set `is_printed = true` only after the printer accepts the
   ticket. Why: marking it first loses the ticket when the print fails (paper out, printer
   off), so the dish is billed but never cooked.
@@ -737,7 +743,8 @@ owner row, and her sign-up fails.
      function: no app, browser or shop PC holds it (TOKEN SIGNING RULE in the design notes).
      Why: it can sign a login for any business; copied from one shop PC, it would open every
      business on the cloud.
-  4. The server lists detected printers; staff assign each one to a section (`menu_printer`).
+  4. The server lists the printers it finds (Printers page); staff name each one and choose its sections (PRINTER RULE). A
+     new PC for the same business finds them already named.
 - Tablets and phones open `https://<organization_slug>.local.fasolya.com` and install the staff
   PWA. A small Linux mini-PC is recommended for low-RAM sites.
 

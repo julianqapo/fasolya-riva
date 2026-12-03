@@ -1,35 +1,55 @@
-// shared/services/supabase/printers.ts — the Printers service on the cloud: the printers and their sections through
-// list_printers (sorted and paged by the database), changed only through set_menu_printer and remove_menu_printer (RPC
-// ONLY RULE). The cloud cannot see a shop's printers: only the shop PC finds them, so `found` asks the PC itself
-// (/printers/v1/found, with the staff login) when the app was opened on its address, and answers null on the cloud.
+// shared/services/supabase/printers.ts — the Printers service: the printers the business named and their sections through
+// list_printers (sorted and paged by the database), changed only through set_printer, remove_printer, set_menu_printer and
+// remove_menu_printer (RPC ONLY RULE). The cloud cannot see a shop's printers: only the shop PC finds them and prints a
+// test, so `found` and `test` ask the PC itself (/printers/v1/…, with the staff login) when the app was opened on its
+// address; on the cloud `found` answers null.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { FoundPrinter, PrintersDb } from "../printers.ts";
+import type { FoundPrinter, PaperMm, PrintersDb } from "../printers.ts";
 import { DbError, withTimeout } from "../errors.ts";
 import type { LocalText } from "../text.ts";
 import { caller } from "./rpc.ts";
+
+/** The codes the shop PC answers for a test print; any other failure is UNKNOWN. */
+const TEST_CODES = ["INVALID_VALUE", "PRINTER_NOT_REACHED"];
 
 /** `shopPc`: the shop PC's address and the staff login's token, when the app runs on the PC; none on the cloud. */
 export function supabasePrinters(client: SupabaseClient, onLoginGone: (code: string) => void,
   shopPc?: { base: string; token: () => string | null }): PrintersDb {
   const { call } = caller(client, onLoginGone);
+  // one question to the shop PC, with the staff login; 20 s, since looking through the network takes a few
+  const ask = async (pc: NonNullable<typeof shopPc>, path: string, body?: unknown): Promise<Response> => {
+    let r: Response;
+    try {
+      r = await withTimeout(fetch(`${pc.base}/printers/v1/${path}`, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined,
+        headers: { authorization: `Bearer ${pc.token() ?? ""}`, ...(body ? { "content-type": "application/json" } : {}) } }), 20_000);
+    } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+    if (r.status === 401) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }
+    return r;
+  };
   return {
     async page(q) {
-      const r = await call<{ rows: { printer_name: string; sections: { id: number; id_menu: number; name: LocalText }[] }[]; total: number;
-        unprinted: { id: number; name: LocalText }[] }>("list_printers", { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });
+      const r = await call<{ rows: { id: number; hardware_id: string; name: string; paper_mm: PaperMm; sections: { id: number; id_menu: number; name: LocalText }[] }[];
+        total: number; unprinted: { id: number; name: LocalText }[] }>("list_printers", { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });
       return { total: r.total, unprinted: r.unprinted,
-        rows: r.rows.map((p) => ({ name: p.printer_name, sections: p.sections.map((x) => ({ id: x.id, idMenu: x.id_menu, name: x.name })) })) };
+        rows: r.rows.map((p) => ({ id: p.id, hardwareId: p.hardware_id, connection: p.hardware_id.startsWith("usb:") ? "usb" : "network", name: p.name,
+          paperMm: p.paper_mm, sections: p.sections.map((x) => ({ id: x.id, idMenu: x.id_menu, name: x.name })) })) };
     },
     async found() {
       if (!shopPc) return null;
-      let r: Response;
-      try {
-        r = await withTimeout(fetch(`${shopPc.base}/printers/v1/found`, { headers: { authorization: `Bearer ${shopPc.token() ?? ""}` } }), 20_000);
-      } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
-      if (r.status === 401) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }
+      const r = await ask(shopPc, "found");
       if (!r.ok) throw new DbError("UNKNOWN");
       return await r.json() as FoundPrinter[];
     },
-    async addSection(printer, idMenu) { await call("set_menu_printer", { p_id_menu: idMenu, p_printer_name: printer }); },
+    async test(p) {
+      if (!shopPc) throw new DbError("PRINTER_NOT_REACHED");   // the page offers it only where found() is not null
+      const r = await ask(shopPc, "test", { id: p.hardwareId, name: p.name, text: p.text, paper_mm: p.paperMm });
+      if (r.ok) return;
+      const code = await r.json().then((x: { code?: string }) => x.code ?? "", () => "");
+      throw new DbError(TEST_CODES.includes(code) ? code : "UNKNOWN");
+    },
+    async save(hardwareId, name, paperMm) { await call("set_printer", { p_hardware_id: hardwareId, p_name: name, p_paper_mm: paperMm }); },
+    async forget(id) { await call("remove_printer", { p_id_printer: id }); },
+    async addSection(idPrinter, idMenu) { await call("set_menu_printer", { p_id_menu: idMenu, p_id_printer: idPrinter }); },
     async removeSection(section) { await call("remove_menu_printer", { p_id_menu_printer: section.id }); },
     async problems() {
       const r = await call<{ total: number; bills: { id_reservation: number; place: number | null; order_type: string; since: string }[] }>("list_print_problems", {});

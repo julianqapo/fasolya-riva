@@ -7,14 +7,14 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { staffNav } from "../../../business-types/nav.ts";
 import { printersHelp } from "./printers.help.ts";
-import { ForgetWindow, Legend, PrinterDetail, PrinterList } from "./printers.sections.tsx";
+import { ForgetWindow, Legend, NameWindow, PrinterDetail, PrinterList } from "./printers.sections.tsx";
 import type { ViewProps } from "./printers.view.shared.ts";
 import styles from "./printers.module.css";
 
 export function PrintersPhone({ t, language, rtl, s }: ViewProps) {
   const reduce = useReduceMotion();
   const p = { t, language, s, touch: true };
-  const level = s.picked !== null && s.rows.some((r) => r.name === s.picked) ? 1 : 0;
+  const level = s.picked !== null && s.rows.some((r) => r.hardwareId === s.picked) ? 1 : 0;
   return (
     <StaffShell nav={staffNav(t, "/printers/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={printersHelp} t={t} rtl={rtl} />}>
@@ -23,9 +23,10 @@ export function PrintersPhone({ t, language, rtl, s }: ViewProps) {
         transition={{ duration: 0.22 }}>
         {level === 0
           ? <><div className={`${styles.listArea} ${styles.phoneArea}`}><PrinterList t={t} language={language} s={s} rtl={rtl} chosen={false} /></div>
-            <Legend t={t} language={language} s={s} /></>
+            <Legend {...p} /></>
           : <PrinterDetail {...p} back={{ rtl }} />}
       </m.div>
+      <NameWindow {...p} />
       <ForgetWindow {...p} />
     </StaffShell>
   );

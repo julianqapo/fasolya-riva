@@ -1,15 +1,20 @@
-// shared/services/printers.ts — what the Printers page needs: the printers the business has set to print a menu section
-// (menu_printer, read through list_printers), the sections no printer prints, and the functions that change them
-// (set_menu_printer, remove_menu_printer; permission manage_printers). The printers the shop computer finds (their
-// connection and whether it finds them now) come from the local server, not the database. The page knows only this.
+// shared/services/printers.ts — what the Printers page needs (sql/RULES.md: PRINTER RULE): the printers the business named
+// (printer: its name and paper width) with the sections each prints (menu_printer), the sections no printer prints, and
+// the functions that change them (set_printer, remove_printer, set_menu_printer, remove_menu_printer; permission
+// manage_printers). The printers the shop computer finds, and a test print on one, come from the shop computer, not the
+// database. Why a hardware id and never an address: the router gives a printer a new address, its factory number stays.
 import type { LocalText } from "./text.ts";
 
+/** How a printer is connected: network (cable or Wi-Fi to the router), usb (plugged into the shop computer). */
+export type PrinterConnection = "network" | "usb";
+/** The paper's width in millimetres. */
+export type PaperMm = 58 | 80;
 /** A section a printer prints: `id` is the menu_printer row (what removing it takes). */
 export type PrinterSection = { id: number; idMenu: number; name: LocalText };
-/** A printer: its name as the shop computer lists it, and the sections it prints. */
-export type Printer = { name: string; sections: PrinterSection[] };
-/** A printer the shop computer finds: how it is connected (network: cable or Wi-Fi; usb: plugged into the shop computer). */
-export type FoundPrinter = { name: string; connection: "network" | "usb" };
+/** A printer the business named. */
+export type Printer = { id: number; hardwareId: string; connection: PrinterConnection; name: string; paperMm: PaperMm; sections: PrinterSection[] };
+/** A printer the shop computer finds: its hardware id, how it is connected, and its brand and model when it says them. */
+export type FoundPrinter = { id: string; connection: PrinterConnection; model: string | null };
 
 export type PrinterSort = "name" | "sections";
 export type PrinterQuery = { sort: PrinterSort; descending: boolean; offset: number };
@@ -20,10 +25,18 @@ export interface PrintersDb {
   /** One page of the Printers table, sorted and counted by the database (list_printers, TABLE READ RULE). Errors: INVALID_VALUE. */
   page(q: PrinterQuery): Promise<PrinterPage>;
   /** The printers the shop computer finds now, or null when this device does not reach a shop computer (the cloud
-   *  address: only the local server can look for printers). */
+   *  address: only the local server can look for printers). Takes a few seconds. */
   found(): Promise<FoundPrinter[] | null>;
-  /** The printer prints this section from now on. Errors: NO_PERMISSION, NOT_FOUND (a section removed), INVALID_VALUE. */
-  addSection(printer: string, idMenu: number): Promise<void>;
+  /** The printer prints `name` in big letters with `text` under it, so staff see which one it is. Only where found() is
+   *  not null. Errors: PRINTER_NOT_REACHED (off, no paper, gone), INVALID_VALUE, LOGIN_AGAIN, TIMEOUT, OFFLINE. */
+  test(printer: { hardwareId: string; name: string; text: string; paperMm: PaperMm }): Promise<void>;
+  /** Names a printer found, or changes the name and paper of one already named. Errors: NO_PERMISSION, INVALID_VALUE,
+   *  PRINTER_NAME_TAKEN. */
+  save(hardwareId: string, name: string, paperMm: PaperMm): Promise<void>;
+  /** Forgets a printer: its name and every section it prints, in one step. Errors: NO_PERMISSION, NOT_FOUND. */
+  forget(id: number): Promise<void>;
+  /** The printer prints this section from now on. Errors: NO_PERMISSION, NOT_FOUND (a section or printer removed). */
+  addSection(idPrinter: number, idMenu: number): Promise<void>;
   /** The printer stops printing this section. Errors: NO_PERMISSION, NOT_FOUND (already stopped on another device). */
   removeSection(section: PrinterSection): Promise<void>;
   /** "Printer problem": the bills with a line not printed a minute after it was sent, whose section has a printer

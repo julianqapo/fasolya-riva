@@ -24,7 +24,8 @@ import { CLOUD_ONLY_FUNCTIONS } from "./cloud-calls.ts";
 import { CLOUD_TABLES, OrderError, type Orders } from "./orders.ts";
 import { CloudError } from "./cloud.ts";
 import { PairingError } from "./pairing.ts";
-import type { FoundPrinter } from "./printers.ts";
+import type { Printers } from "./printers.ts";
+import { dotsOf, drawTest, escpos } from "./ticket.ts";
 import { ownerOnCloud, passOn, passedOn } from "./proxy.ts";
 import type { EmergencyStatus } from "./emergency.ts";
 import type { NetworkStatus } from "./network.ts";
@@ -47,7 +48,7 @@ export type Identity = { slug: string | null; type: string | null; ready: boolea
 export type Deps = { db: Database; catalog: Catalog; key: string; identity: () => Identity; appDir: string; orders?: Orders;
   setup?: Pick<Lifecycle, "status" | "ask" | "check" | "startOver" | "startAgain">; now?: () => number;
   /** the printers this PC reaches (printers.ts), for the Printers page */
-  printers?: { found(): Promise<FoundPrinter[]> };
+  printers?: Printers;
   /** cloud mode: where requests are passed on, and the cloud's check of its own logins (jwt.ts) */
   cloud?: { url: string; key: string; verify: (token: string, now: number) => Claims | null };
   /** emergency mode (emergency.ts): set on the plain door's handler only. Its logins carry door "emergency" and work only
@@ -133,6 +134,14 @@ function dbError(res: ServerResponse, e: unknown) {
     return;
   }
   json(res, err.code === "42501" ? 403 : 400, { code: err.code, message: err.message ?? "", details: err.detail ?? null, hint: err.hint ?? null });
+}
+
+/** The test print's request, or null when it is not one: nothing in it is used before it is checked. */
+function readTest(raw: unknown): { id: string; name: string; text: string; paper_mm: number } | null {
+  const b = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const short = (v: unknown, max: number): v is string => typeof v === "string" && v.trim() !== "" && v.length <= max;
+  return short(b.id, 100) && short(b.name, 60) && short(b.text, 200) && (b.paper_mm === 58 || b.paper_mm === 80)
+    ? { id: b.id, name: b.name, text: b.text, paper_mm: b.paper_mm } : null;
 }
 
 export function createHandler(deps: Deps) {
@@ -446,10 +455,26 @@ export function createHandler(deps: Deps) {
         return;
       }
       if (path.startsWith("/setup/v1/")) { await setupCall(req, res, path); return; }
-      // the printers this PC reaches (Printers page): a staff login only, since it tells the shop's network addresses
+      // the printers this PC reaches (Printers page): a staff login only (it names the shop's machines)
       if (path === "/printers/v1/found" && req.method === "GET") {
         if (!login(req)) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
         json(res, 200, deps.printers ? await deps.printers.found() : []);
+        return;
+      }
+      // "Print test" (Printers page): the printer picked prints its name, so staff see which one it is; a staff login only
+      if (path === "/printers/v1/test") {
+        if (!login(req)) { json(res, 401, appError("LOGIN_AGAIN", "log in again")); return; }
+        if (req.method !== "POST") { json(res, 405, appError("INVALID_VALUE", "not this way")); return; }
+        const test = readTest(await readBody(req));
+        if (!test) { json(res, 400, appError("INVALID_VALUE", "a printer of this PC, a name, a line of text and 58 or 80 mm paper")); return; }
+        try {
+          if (!deps.printers) throw new Error("no printers");
+          await deps.printers.send(test.id, escpos(drawTest(test, dotsOf(test.paper_mm))));
+        } catch (e) {
+          console.log(`print: the test on ${test.id} failed: ${(e as Error).message}`);
+          json(res, 502, appError("PRINTER_NOT_REACHED", "the printer did not take the test")); return;
+        }
+        json(res, 200, {});
         return;
       }
       // the Online orders page's messages: app orders the customer cancelled after this PC put them on a bill, now taken

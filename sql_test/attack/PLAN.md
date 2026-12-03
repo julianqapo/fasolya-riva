@@ -69,7 +69,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | photos | add_product_image, mark_product_image_uploaded (cloud), delete_product_image | manage_menu | max 3, path built by the DB, file must exist | PHOTO PATH RULE |
 | | quick notes | add_shortcut_order, remove_shortcut_order | manage_menu | | |
 | Place | create / update | create_place [K], update_place | manage_places | | |
-| Printer | set / remove section printer | set_menu_printer, remove_menu_printer | manage_printers | | |
+| Printer | name, change, forget a printer; set / remove its sections | set_printer, remove_printer, set_menu_printer, remove_menu_printer | manage_printers | | |
 | Supplier | create / update | create_supplier [K], update_supplier | receive_stock | email free | |
 | Invoice (purchase) | create | create_invoice [K] | receive_stock | number by trigger only | INVOICE NUMBER RULE |
 | | discount | set_discount / remove_discount (invoice) | receive_stock | overpay still checked | DISCOUNT |

@@ -16,6 +16,7 @@ import { startSync } from "./sync.ts";
 import { logCertificateNotRenewed, logClockDrift, logPortBusy, logProgramError } from "./errorlog.ts";
 import { startLogPush } from "./logs.ts";
 import { startPrinting } from "./print.ts";
+import { createPrinters } from "./printers.ts";
 import { createBusinessZone } from "./zone.ts";
 import { createServer as createTcp } from "node:net";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -394,19 +395,20 @@ test("printing: a waiter's send prints one ticket on a pretend network printer, 
   await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false WHERE id_business = 1");
   // a pretend ESC/POS printer on this computer: it keeps every ticket it is sent
   const tickets: Buffer[] = [];
-  const printer = createTcp((sock) => { const parts: Buffer[] = []; sock.on("data", (d) => parts.push(d)); sock.on("end", () => { tickets.push(Buffer.concat(parts)); sock.end(); }); });
+  const printer = createTcp((sock) => { const parts: Buffer[] = []; sock.on("data", (d) => parts.push(d)); sock.on("end", () => { if (parts.length) tickets.push(Buffer.concat(parts)); sock.end(); }); });
   await new Promise<void>((r) => printer.listen(0, "127.0.0.1", r));
-  const name = `127.0.0.1:${(printer.address() as { port: number }).port}`;
+  const port = (printer.address() as { port: number }).port, HW = "net:00:11:62:aa:bb:01";
+  const printers = createPrinters({ usb: () => [], model: async () => null, addresses: () => [{ host: "127.0.0.1", port }], numberAt: async () => HW.slice(4) });
   const product = (await shop.query("SELECT id, id_menu FROM public.product WHERE id_business = 1 AND is_active AND NOT is_deleted ORDER BY id LIMIT 1")).rows[0];
   await shop.query("SET app.origin = 'local'");
-  await shop.query("INSERT INTO public.menu_printer (id_business, id_menu, printer_name) VALUES (1, $1, $2)", [product.id_menu, name]);
+  await shop.query("WITH p AS (INSERT INTO public.printer (id_business, hardware_id, name, paper_mm) VALUES (1, $2, 'Kitchen', 58) RETURNING id) INSERT INTO public.menu_printer (id_business, id_menu, id_printer) SELECT 1, $1, id FROM p", [product.id_menu, HW]);
   await shop.query("UPDATE public.reservation_order SET is_printed = true WHERE id_business = 1 AND NOT is_printed");   // only this test's lines
   const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
   const bill = await db.asLogin("authenticated", claims, async (q) => (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r.id_reservation);
   await db.asLogin("authenticated", claims, async (q) => q("SELECT public.send_order(gen_random_uuid(), $1, $2::jsonb)",
     [bill, JSON.stringify([{ id_product: product.id, quantity: 1, note: "بدون بصل" }])]));
   const asPc = <T>(sql: string, params: unknown[]) => db.asLogin("fasolya_local_server", {}, async (q) => (await q(sql, params)).rows[0]?.r as T);
-  const p = startPrinting({ zone, sleepMs: 50, log: () => undefined, source: {
+  const p = startPrinting({ send: printers.send, zone, sleepMs: 50, log: () => undefined, source: {
     jobs: () => asPc("SELECT public.list_print_jobs($1) AS r", [1]), mark: (ids) => asPc("SELECT public.mark_lines_printed($1, $2::bigint[]) AS r", [1, ids]) } });
   const unprinted = async () => Number((await shop.query("SELECT count(*) AS n FROM public.reservation_order WHERE id_business = 1 AND id_reservation = $1 AND NOT is_printed AND parent_order_id IS NULL", [bill])).rows[0].n);
   for (let i = 0; i < 100 && (await unprinted()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
@@ -415,7 +417,9 @@ test("printing: a waiter's send prints one ticket on a pretend network printer, 
   assert.equal(await unprinted(), 0, "the lines are marked printed");
   assert.equal(tickets.length, 1, "one ticket for the bill");
   assert.deepEqual([...tickets[0].subarray(0, 6)], [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00], "an ESC/POS picture ticket");
-  await shop.query("DELETE FROM public.menu_printer WHERE id_business = 1 AND printer_name = $1", [name]);
+  assert.equal(tickets[0].readUInt16LE(6), 48, "as wide as this printer's own 58 mm paper");
+  await shop.query("DELETE FROM public.menu_printer WHERE id_business = 1");
+  await shop.query("DELETE FROM public.printer WHERE id_business = 1");
 });
 
 test("the owner's new password set on the cloud: on the owner's row here, once, then the cloud forgets it", { skip }, async () => {
@@ -449,7 +453,7 @@ test("a PC switched on again after a newer one was approved: told so at its logi
   // the database is not up yet at the first look: the next look closes it
   let away = true;
   const waking: Database = { ...db, asLogin: (role, claims, run) => (away ? Promise.reject(new Error("the database is starting")) : db.asLogin(role, claims, run)) };
-  const start = () => startLifecycle({ db: waking, dbUrl: shopUrl, adminUrl: shopAdmin, migrationsDir: "", cloud: fakeCloud, syncCloud: fakeCloud, zone: async () => "Asia/Baghdad",
+  const start = () => startLifecycle({ send: async () => undefined, db: waking, dbUrl: shopUrl, adminUrl: shopAdmin, migrationsDir: "", cloud: fakeCloud, syncCloud: fakeCloud, zone: async () => "Asia/Baghdad",
     pairing: createPairing({ dataDir, cloudUrl: "http://cloud", cloudKey: "k", fetch: async () => Response.json({ code: "SERVER_NOT_ACTIVE" }, { status: 403 }) }),
     onReady: () => undefined, log: () => undefined });
   const refused = (e: { detail?: string }) => (e.detail ?? "").includes("SERVER_REPLACED");
@@ -592,14 +596,15 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
   await shop.query("UPDATE public.business SET sync_type = 'hybrid' WHERE id = 1");
   await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, consecutive_failed_lockdowns = 0 WHERE id_business = 1");
   const tickets: Buffer[] = [];
-  const printer = createTcp((sock) => { const parts: Buffer[] = []; sock.on("data", (d) => parts.push(d)); sock.on("end", () => { tickets.push(Buffer.concat(parts)); sock.end(); }); });
+  const printer = createTcp((sock) => { const parts: Buffer[] = []; sock.on("data", (d) => parts.push(d)); sock.on("end", () => { if (parts.length) tickets.push(Buffer.concat(parts)); sock.end(); }); });
   await new Promise<void>((r) => printer.listen(0, "127.0.0.1", r));
-  const name = `127.0.0.1:${(printer.address() as { port: number }).port}`;
+  const port = (printer.address() as { port: number }).port, HW = "net:00:11:62:aa:bb:01";
+  const printers = createPrinters({ usb: () => [], model: async () => null, addresses: () => [{ host: "127.0.0.1", port }], numberAt: async () => HW.slice(4) });
   // the cloud's side: the kitchen's printer, and a waiter who sends one dish there
   const onCloud = openDatabase(DEV_URL!);
   const product = (await source.query("SELECT id, id_menu FROM public.product WHERE id_business = 1 AND is_active AND NOT is_deleted ORDER BY id LIMIT 1")).rows[0];
   await source.query("UPDATE public.reservation_order SET is_printed = true WHERE id_business = 1 AND NOT is_printed");
-  await source.query("INSERT INTO public.menu_printer (id_business, id_menu, printer_name) VALUES (1, $1, $2)", [product.id_menu, name]);
+  await source.query("WITH p AS (INSERT INTO public.printer (id_business, hardware_id, name) VALUES (1, $2, 'Kitchen') RETURNING id) INSERT INTO public.menu_printer (id_business, id_menu, id_printer) SELECT 1, $1, id FROM p", [product.id_menu, HW]);
   const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
   const order = () => onCloud.asLogin("authenticated", claims, async (q) => {
     const bill = (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r.id_reservation;
@@ -614,7 +619,7 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
     // the cloud's signing function: this PC is still the business's server
     const pairing = createPairing({ dataDir, cloudUrl: "http://cloud", cloudKey: "k", fetch: async () => Response.json({ server_token: "s", sync_token: "y",
       expires_at: Math.floor(Date.now() / 1000) + 86400, id_business: 1, type: "restaurant", sync_type: cloudState.syncType, switch_requested_to: cloudState.switchTo }) });
-    return { pairing, life: startLifecycle({ db, dbUrl: shopUrl, adminUrl: shopAdmin, migrationsDir: "", pairing, cloud: fakeCloud, syncCloud: fakeCloud, zone: async () => "Asia/Baghdad",
+    return { pairing, life: startLifecycle({ send: printers.send, db, dbUrl: shopUrl, adminUrl: shopAdmin, migrationsDir: "", pairing, cloud: fakeCloud, syncCloud: fakeCloud, zone: async () => "Asia/Baghdad",
       onReady: () => undefined, onMoved: () => { hybridWorkEnded++; }, log: () => undefined, download: async () => { copies++; return { rows: 0, logMaxId: 0 }; } }) };
   };
   let pc = start();
@@ -648,7 +653,8 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
   } finally {
     await pc.life.stop();
     Object.assign(cloudState, { switchTo: null });
-    await source.query("DELETE FROM public.menu_printer WHERE id_business = 1 AND printer_name = $1", [name]);
+    await source.query("DELETE FROM public.menu_printer WHERE id_business = 1 AND id_printer = (SELECT id FROM public.printer WHERE id_business = 1 AND hardware_id = $1)", [HW]);
+    await source.query("DELETE FROM public.printer WHERE id_business = 1 AND hardware_id = $1", [HW]);
     await onCloud.close();
     await new Promise<void>((r) => printer.close(() => r()));
     rmSync(dataDir, { recursive: true, force: true });

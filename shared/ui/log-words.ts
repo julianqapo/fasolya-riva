@@ -10,10 +10,11 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 export const TABLES = ["reservation", "reservation_order", "reservation_transaction", "reservation_discount", "place", "menu", "product", "product_price",
   "product_prep", "product_finish", "product_finish_movement", "supplier", "invoice", "invoice_transaction", "invoice_discount", "expenditure",
   "expenditure_type", "add_take_money", "business_customer", "staff", "access_permission", "currency", "exchange_rate", "business", "booking",
-  "business_summary", "order_status", "customer_order_tracking", "product_img", "shortcut_order", "menu_printer", "business_sync",
+  "business_summary", "order_status", "customer_order_tracking", "product_img", "shortcut_order", "printer", "menu_printer", "business_sync",
   "business_email_change"];
 export const FIELDS = ["amount", "price", "total", "total_cost", "quantity", "note", "type", "method", "name", "username", "is_active", "is_deleted", "status",
-  "permission", "rate", "code", "balance", "id_currency", "id_product", "id_invoice", "reason", "source"];
+  "permission", "rate", "code", "balance", "id_currency", "id_product", "id_invoice", "reason", "source",
+  "printer", "paper_mm"];
 /** Internal row numbers, whole rows and file paths are left out of a change's detail (the currency is shown by its code). */
 export const HIDDEN_FIELD = (k: string) => k === "old_value" || k === "new_value" || k === "reversed_by" || k === "cloud_path" || k === "local_path"
   || (k.startsWith("id_") && k !== "id_currency");

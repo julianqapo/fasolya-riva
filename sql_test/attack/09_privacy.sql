@@ -323,8 +323,7 @@ SELECT atk.refused(atk.owner(901), format('SELECT public.list_currencies(%s)', a
   FROM unnest(ARRAY[$$'colour', true, 0$$, $$NULL, true, 0$$, $$'code', NULL, 0$$, $$'code', true, -1$$, $$'code', true, 100001$$]) a;
 -- N23 list_printers (TABLE READ RULE, 0137): every staff member reads the business's own printers
 SELECT is((atk.val(atk.staff(901, 5001), $$SELECT public.list_printers('name', false, 0)$$) ->> 'total')::bigint,
-  (SELECT count(DISTINCT p.printer_name) FROM public.menu_printer p JOIN public.menu m ON m.id_business = p.id_business AND m.id = p.id_menu AND NOT m.is_deleted
-    WHERE p.id_business = 901), 'N23 allowed: the waiter reads 901''s printers, and only 901''s');
+  (SELECT count(*) FROM public.printer p WHERE p.id_business = 901), 'N23 allowed: the waiter reads 901''s printers, and only 901''s');
 SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.staff(901, 5001), $$SELECT public.list_printers('name', false, 0)$$) -> 'rows') r,
   jsonb_array_elements(r -> 'sections') x WHERE NOT EXISTS (SELECT 1 FROM public.menu_printer p WHERE p.id_business = 901 AND p.id = (x ->> 'id')::bigint)),
   0::bigint, 'N23 ... never another business''s');

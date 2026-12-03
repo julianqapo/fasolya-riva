@@ -151,7 +151,7 @@ const D={
  months:[['Nov 2026',3842000,312000,66000,212000],['Oct 2026',3510500,245000,48500,198000],['Sep 2026',3102000,190000,52000,176500],['Aug 2026',2875000,220500,31000,150000]],
  notes:['No onion','Extra spicy','Well done','No ice','Sauce on the side'],
  currencies:[['IQD','د.ع',0,null,1,1],['USD','$',2,1310,0,1],['EUR','€',2,1420,0,0]],
- // printers: name, how it is connected, the sections it prints (menu_printer), whether the shop computer finds it now
+ // printers: name ('' = found, no name yet), how it is connected, the sections it prints (menu_printer), whether the shop computer finds it now, its brand and model, its paper in mm
  // bookings: day (0 today, 1 tomorrow, 2 later), time, name, phone, people, table, status, deposit paid, note (booking + its deposit bill)
  bookings:[[0,'19:30','Shilan Rasul','0750 214 8890',4,6,'arrived',0,''],[0,'21:00','Aram Kareem','0770 118 4402',6,7,'pending',20000,'Birthday, a cake at 22:00'],
   [0,'21:30','Noor Jalal',null,2,15,'pending',0,'Terrace'],[0,'13:00','Hevi Omar','0751 330 1177',3,4,'no_show',0,''],
@@ -166,7 +166,7 @@ const D={
  // approved app orders on their way: bill, customer, type, step, since, total, phone, address
  approved:[[5122,'Zainab Kareem','delivery','shipping','14:02',16000,'0750 412 3388','Ankawa, Street 40, house 12'],[5124,'Huda Aziz','takeaway','done','14:10',26000,'0770 220 1914',null],
   [5125,'Omar Saleh','delivery','preparing','14:18',12500,'0751 330 1177','Gulan Street, block 3']],
- printers:[['Kitchen printer','network',[0,2],1],['Bar printer','network',[3],1],['Cashier printer','usb',[],1],['Old grill printer','network',[0],0]]
+ printers:[['Kitchen','network',[0,2],1,'EPSON TM-T20III',80],['Bar','network',[3],1,'',58],['Cashier','usb',[],1,'XP-58',58],['Old grill','network',[0],0,'',80],['','network',[],1,'',80]]
 };
 const OT={delivery:['Delivery','truck'],on_site:['At a table','grid'],takeaway:['Takeaway','bag']};
 const onl=o=>o.lines.filter((l,j)=>!(o.off||[]).includes(j)).reduce((a,[q,,p])=>a+q*p,0);
@@ -210,7 +210,8 @@ const WINS={
  'items-back':()=>fwin('undo','Items back — Bill #'+sel(D.closed)[0],'Corrections',sel(D.closed)[3].map(([q,n],j)=>`<div class="row">${n}<span class="sub" style="margin-inline-start:auto">of ${q}</span><span class="mseg"><span>−</span><span class="on">${j?0:1}</span><span>+</span></span></div>`).join('')+`<div class="row">Can be sold again<span class="sw on" style="margin-inline-start:auto"></span></div><div class="sub">Money given back by</div>`+seg(['Cash','Card','Transfer'],0,'x')+fi('Why','Wrong dish',1),'Take back'),
  'fix-pay':()=>fwin('wallet','Fix a payment — Bill #'+sel(D.closed)[0],'Corrections',fnote('Cash 50,000 IQD, saved at 13:58')+`<div class="sub">Paid by</div>`+seg(['Cash','Card','Transfer'],1,'x')+fpad('Amount',f(50000))+fi('Why','Paid by card, not cash',1)+fnote('The old row is cancelled and a right one saved; the drawer follows.'),'Fix it'),
  'order-cancel':()=>fwin('minus','Cancel order #'+sel(D.approved)[0],'Online orders',fi('Reason the customer sees','Sorry, we ran out of dough',1)+`<div class="row" style="border:0">The food was already made<span class="sw" style="margin-inline-start:auto"></span></div>`+fwarn('Any payment goes back first; the customer is told at once.'),'Cancel order',1),
- 'printer-forget':()=>fwin('minus','Forget '+sel(D.printers)[0],'Printers',fwarn('It stops printing its sections. If the shop computer finds it again, it is listed with no sections.'),'Forget it',1),
+ 'printer-forget':()=>fwin('minus','Forget '+sel(D.printers)[0],'Printers',fwarn('Its name goes and it stops printing its sections. If it is found again, it has no name.'),'Forget it',1),
+ 'printer-name':()=>{const p=sel(D.printers);return fwin('printer',p[0]?'Name and paper':'Name the printer','Printers',fi('Name',p[0],!p[0])+`<div class="sub">Paper width</div>`+seg(['80 mm','58 mm'],p[5]===58?1:0,'x')+fnote('Most printers use 80 mm. If the test is cut at the side, choose 58 mm.'),'Save')},
  'staff-remove':()=>fwin('minus','Remove '+sel(D.staff)[0],'Staff',fwarn('They can no longer log in. What they did stays in the history.'),'Remove',1),
  cur:()=>fwin('wallet','New currency','Settings',fp(fi('Code','EUR',1),fi('Symbol','€',1))+fi('Decimals','2',1),'Add currency'),
  'cur-edit':()=>fwin('wallet','Edit '+sel(D.currencies)[0],'Settings',fp(fi('Code',sel(D.currencies)[0]),fi('Symbol',sel(D.currencies)[1]))+fi('Decimals',sel(D.currencies)[2]),'Save'),
@@ -464,19 +465,20 @@ const PAGES={
      <div class="sec">Money</div>${mo.map(([k,h,a])=>`<div class="row" ${k==='Change'?'':'data-a="fw:fix-pay"'}>${k}<span class="sub">${h}</span><span class="amt" style="margin-inline-start:auto">${a<0?'−':''}${f(Math.abs(a))}</span><span class="sub" ${k==='Change'?'style="visibility:hidden"':''}>${ic('next','flip')}</span></div>`).join('')}</div>
      <div class="acts"><button class="btn btn-s" data-a="fw:items-back">Items back</button><button class="btn btn-p" data-a="fw:money-back">Money back</button></div>`};
   }},
- printers:{title:'Printers',sub:'Which printer prints which section',help:{what:'The printers the shop computer found, and the sections each one prints.',steps:['Tap a printer to see its sections.','Switch a section on or off; it works at once.','A section with no printer prints nowhere.']},
+ printers:{title:'Printers',sub:'Which printer prints which section',help:{what:'The printers the shop computer found, and the sections each one prints.',steps:['Tap a printer, then Print test to see which one it is.','Give it a name, then switch on the sections it prints.','A section with no printer prints nowhere.']},
   render(v){
    const S=SECS.slice(1),cols=[['n','Printer'],['h','Connected'],['p','Prints'],['f','',0,false]];
-   const rows=D.printers.map(([n,h,p,f],i)=>({i,cls:f?'':'faded',v:{n,h,p:p.length},c:{n:`<b style="font-weight:600">${n}</b>`,h:h==='usb'?'USB':'Network',
-     p:p.length?p.map(j=>S[j]).join(', '):'<span class="sub">Nothing</span>',f:f?'':'<span class="badge b-r">Not found</span>'}}));
-   const [n,h,p,f]=sel(D.printers),none=S.filter((x,j)=>!D.printers.some(q=>q[2].includes(j)));
+   const rows=D.printers.map(([n,h,p,f,m],i)=>({i,cls:f?'':'faded',v:{n:n||'Printer '+(i+1),h,p:p.length},c:{n:`<b style="font-weight:600">${n||'Printer '+(i+1)}</b>`,h:(h==='usb'?'USB':'Network')+(m?' · '+m:''),
+     p:p.length?p.map(j=>S[j]).join(', '):'<span class="sub">Nothing</span>',f:!f?'<span class="badge b-r">Not found</span>':n?'':'<span class="badge b-o">No name yet</span>'}}));
+   const [n0,h,p,f,m,mm]=sel(D.printers),n=n0||'Printer '+(D.printers.indexOf(sel(D.printers))+1),none=S.filter((x,j)=>!D.printers.some(q=>q[2].includes(j)));
    return {body:table('printers',cols,rows,v,{main:'n',sub:['h','p'],end:'f'}),
-    legend:`<span>${loaded(D.printers.length)} printers · found by the shop computer</span>${none.length?`<span class="danger" style="margin-inline-start:auto">${none.join(', ')}: no printer</span>`:''}`,dtitle:n,
-    detail:`<div class="head"><div class="sub">${h==='usb'?'USB printer':'Network printer'} · ${f?'found':'not found now'}</div><b>${n}</b></div>
+    legend:`<span>${loaded(D.printers.length)} printers · found by the shop computer</span><button class="btn btn-s" data-a="toast:Looking for printers…">Look again</button>${none.length?`<span class="danger" style="margin-inline-start:auto">${none.join(', ')}: no printer</span>`:''}`,dtitle:n,
+    detail:`<div class="head"><div class="sub">${h==='usb'?'USB printer':'Network printer'}${m?' · '+m:''}${n0?' · '+mm+' mm paper':''} · ${f?'found':'not found now'}</div><b>${n}</b></div>
      <div class="lines">${f?'':'<div class="row"><span class="danger">The shop computer cannot find it. Its tickets wait until it is back.</span></div>'}
-     <div class="sec">Prints these sections</div>
-     ${S.map((x,j)=>`<div class="row" data-a="psec:${j}">${x}<span class="sw ${p.includes(j)?'on':''}" style="margin-inline-start:auto"></span></div>`).join('')}</div>
-     ${f?'':'<div class="acts"><button class="btn btn-d" data-a="fw:printer-forget">Forget it</button></div>'}`};
+     ${n0?`<div class="sec">Prints these sections</div>
+     ${S.map((x,j)=>`<div class="row" data-a="psec:${j}">${x}<span class="sw ${p.includes(j)?'on':''}" style="margin-inline-start:auto"></span></div>`).join('')}`
+      :['Tap Print test. The printer that prints this name is the one.','Tap Name it and write a name, like Kitchen.','Switch on the sections it prints.'].map((x,i)=>`<div class="row">${i+1}. ${x}</div>`).join('')}</div>
+     <div class="acts">${f?`<button class="btn btn-s" data-a="toast:${n} printed. Look for the paper.">Print test</button>`:'<button class="btn btn-d" data-a="fw:printer-forget">Forget it</button>'}<button class="btn ${n0?'btn-s':'btn-p'}" data-a="fw:printer-name">${n0?'Name and paper':'Name it'}</button></div>`};
   }},
  settings:{title:'Settings',sub:'Your currencies and your business',help:{what:'The money you take, where the business is, your POS login and saved notes.',steps:['Currencies: tap one to change it or its rate.','Business: where you are, so customers find you; your POS login.','Notes: quick notes waiters tap on a dish.']},
   render(v){
