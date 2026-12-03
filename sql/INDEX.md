@@ -465,10 +465,11 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [list_unsent_changes](rpc/list_unsent_changes.sql) — (local) on a switched-off shop PC, what people did there that never reached the cloud, a bill's actions on one card (UNSENT CHANGES screen)
 - [next_system_errors](rpc/next_system_errors.sql) — (local) the shop PC's error rows not yet on the cloud, oldest first, for the log worker
 - [mark_system_errors_synced](rpc/mark_system_errors_synced.sql) — (local) marks the error rows the cloud accepted as sent
+- [carry_on_system_errors](rpc/carry_on_system_errors.sql) — (local) a new or emptied shop PC's unsent error rows are numbered after the highest the cloud holds
 - [finish_sync_rows](rpc/finish_sync_rows.sql) — (local) the rows the cloud saved are done
 - [fail_sync_row](rpc/fail_sync_row.sql) — (local) a refused row waits 10 s, 30 s, 1 min, 2 min, then every 5 minutes; the rest of its batch waits as it was (RETRY RULE)
 - [mark_server_replaced](rpc/mark_server_replaced.sql) — (local) the cloud said SERVER_REPLACED: this PC takes no more writes (ONE ACTIVE SERVER RULE)
-- [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows
+- [push_system_errors](rpc/push_system_errors.sql) — (cloud) the local server pushes its own error rows; a number another row has is answered with the highest held, never skipped
 - [fn_sync_checksum](rpc/fn_sync_checksum.sql) — the same checksum text on both servers for a business's rows of a synced table
 - [fn_jsonb_trim_scale](rpc/fn_jsonb_trim_scale.sql) — (internal) a JSON value with every number written without trailing zeros, for the checksum
 - [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner approves the PC waiting to become the business's one active local server (SERVER APPROVAL RULE)
@@ -812,3 +813,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0199_customer_language](migrations/0199_customer_language.sql) — cloud: customer.language and set_my_customer_language; get_my_profile answers it, a reopened account starts with none
 - [0200_staff_language_readable](migrations/0200_staff_language_readable.sql) — both: logins may read staff.language (the column grant 0198 missed)
 - [0201_print_skip_no_printer](migrations/0201_print_skip_no_printer.sql) — both: the print list skips lines no printer prints; closed bills' lines are marked printed after 7:00 (PRINT TICKET RULE)
+- [0202_push_system_errors_clash](migrations/0202_push_system_errors_clash.sql) — cloud: push_system_errors never skips a new shop PC's error because the old PC had its number
+- [0203_carry_on_system_errors](migrations/0203_carry_on_system_errors.sql) — local: carry_on_system_errors (a new shop PC's error numbers carry on after the old PC's)

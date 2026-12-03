@@ -3,6 +3,8 @@
 // to the cloud, oldest first, 200 at a time, through push_system_errors, and marked sent only once the cloud confirms them.
 // Why its own loop, not the sync worker's: a stuck sync must never stop the very rows that say why it is stuck.
 // No internet: the rows wait here and go when it is back (a row sent twice is harmless: the cloud keeps one).
+// THE NUMBERS CARRY ON: a new or emptied PC numbers its errors from 1, where the cloud holds the PC before it; the cloud then
+// answers the highest it has ("last"), the unsent rows are numbered after it, and they go at the next round.
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
 
@@ -25,8 +27,13 @@ export function startLogPush(opts: { db: Database; cloud: Cloud; idBusiness: num
   async function once(): Promise<boolean> {
     const rows = await asPc<LogRow[]>("SELECT public.next_system_errors($1, $2) AS r", [opts.idBusiness, BATCH]);
     if (!rows.length) return false;
-    const answer = await opts.cloud.rpc<{ accepted: number[] | null }>("push_system_errors", { p_rows: rows }, { quit: quit.signal });
+    const answer = await opts.cloud.rpc<{ accepted: number[] | null; last?: { id: number; counter: number } }>("push_system_errors", { p_rows: rows }, { quit: quit.signal });
     await asPc("SELECT public.mark_system_errors_synced($1, $2::bigint[]) AS r", [opts.idBusiness, answer.accepted ?? []]);
+    if (answer.last) {
+      const n = await asPc<number>("SELECT public.carry_on_system_errors($1, $2, $3) AS r", [opts.idBusiness, answer.last.id, answer.last.counter]);
+      say(`${n} rows numbered after the ${answer.last.counter} the cloud has from the PC before this one`);
+      return false;
+    }
     return rows.length === BATCH;
   }
 

@@ -185,7 +185,8 @@ SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'faso
                  unnest(ARRAY['public.next_sync_batch(bigint,integer)', 'public.finish_sync_rows(bigint,bigint[])',
                               'public.fail_sync_row(bigint,bigint,text)', 'public.mark_server_replaced(bigint)',
                               'public.count_unsent_sync_rows(bigint)', 'public.check_stale_sync_queue(bigint)',
-                              'public.next_system_errors(bigint,integer)', 'public.mark_system_errors_synced(bigint,bigint[])']) f
+                              'public.next_system_errors(bigint,integer)', 'public.mark_system_errors_synced(bigint,bigint[])',
+                              'public.carry_on_system_errors(bigint,bigint,bigint)']) f
                  WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'no login may run the sync worker''s functions');
 -- the changes waiting, for the owner's card (0165): this business's unfinished rows, never another's
 SELECT test.eq(public.count_unsent_sync_rows(1), (SELECT count(*)::integer FROM public.sync_queue WHERE id_business = 1 AND status <> 'completed'),
@@ -236,6 +237,21 @@ SELECT test.eq(public.mark_system_errors_synced(1, ARRAY(SELECT (x ->> 'id')::bi
 SELECT test.eq(public.next_system_errors(1, 200), '[]'::jsonb, 'and are not sent again');
 SELECT test.eq(public.mark_system_errors_synced(2, ARRAY(SELECT id FROM public.system_error_log WHERE id_business = 1)), 0,
   'another business''s ids mark nothing');
+
+-- THE NUMBERS CARRY ON (0203): a new PC's unsent rows are numbered after the cloud's highest, in order, no gap; sent rows and
+-- another business's rows keep theirs; the next error goes on after them
+SELECT test.expect_error($$SELECT public.carry_on_system_errors(1, 0, 5)$$, 'INVALID_VALUE');
+SELECT test.expect_error($$SELECT public.carry_on_system_errors(1, 5, NULL)$$, 'INVALID_VALUE');
+CREATE TEMP TABLE kept AS SELECT id_business, id, counter FROM public.system_error_log WHERE is_synced OR id_business <> 1;
+SELECT public.log_system_error(2, 'api', 'CARRY', 'another business', '{}', 'info');
+SELECT public.log_system_error(1, 'api', 'CARRY', m, '{}', 'info') FROM unnest(ARRAY['first', 'second']) WITH ORDINALITY u(m, o) ORDER BY o;
+SELECT test.eq(public.carry_on_system_errors(1, 90000, 80000), 2, 'the two unsent rows');
+SELECT public.log_system_error(1, 'api', 'CARRY', 'third', '{}', 'info');
+SELECT test.eq((SELECT jsonb_agg(jsonb_build_array(error_message, id, counter) ORDER BY counter) FROM public.system_error_log WHERE id_business = 1 AND error_code = 'CARRY'),
+  '[["first", 90001, 80001], ["second", 90002, 80002], ["third", 90003, 80003]]'::jsonb, 'numbered after the cloud''s, and the next one after them');
+SELECT test.eq((SELECT count(*) FROM kept k WHERE NOT EXISTS (SELECT 1 FROM public.system_error_log e
+  WHERE e.origin = 'local' AND (e.id_business, e.id, e.counter) = (k.id_business, k.id, k.counter))), 0::bigint, 'no other row changed its number');
+SELECT test.eq((SELECT max(counter) < 80000 FROM public.system_error_log WHERE id_business = 2), true, 'another business''s unsent row neither');
 
 -- THE DAILY COMPARISON (0169, SYNC HEALTH RULE): once a day, only when nothing is in flight; each table that differs from
 -- the cloud writes one SYNC_CHECKSUM_MISMATCH row; a change saved meanwhile throws the result away

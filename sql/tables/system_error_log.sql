@@ -33,7 +33,7 @@
 --                 app. 0 = no business: an error on a customer's own account (adding an address,
 --                 editing their profile), which belongs to no business.)
 --     Why 0 and not NULL: id_business is part of the primary key, so it cannot be NULL.
---   -id (bigint, auto-increment. Numbered by the server that wrote the row. Pushed rows keep the same id on the cloud. Part of the primary key.)
+--   -id (bigint, auto-increment. Numbered by the server that wrote the row. Pushed rows keep the same id on the cloud. A new shop PC carries on after the old one's: carry_on_system_errors. Part of the primary key.)
 --   -table_name  (varchar(60), nullable. The table the error is about, e.g. 'reservation'. Taken
 --                 from the "table" key of the guard's DETAIL JSON (ERROR LAYERS RULE). NULL for
 --                 errors that are not raised by a guard, e.g. a real bug.)
@@ -91,7 +91,8 @@
 -- FUNCTIONS:     rpc/log_system_error.sql (internal; the only writer besides the log push),
 --                rpc/push_system_errors.sql (cloud: the active local server pushes its rows),
 --                rpc/next_system_errors.sql and rpc/mark_system_errors_synced.sql (local: the log worker reads the
---                rows to push and marks them sent, 0166), rpc/check_stale_sync_queue.sql (local: reads it so each
+--                rows to push and marks them sent, 0166), rpc/carry_on_system_errors.sql (local: a new PC's unsent rows numbered
+                after the cloud's highest, 0203), rpc/check_stale_sync_queue.sql (local: reads it so each
 --                SYNC_STUCK_ROWS row is written once), rpc/finish_sync_comparison.sql (local: SYNC_CHECKSUM_MISMATCH, through
 --                log_system_error), rpc/sync_barrier_progress.sql and rpc/sync_barrier_end.sql (local:
 --                SYNC_BARRIER_TIMEOUT, SYNC_CHECKSUM_MISMATCH with "switch": true), rpc/sync_barrier_lock.sql (local: reads

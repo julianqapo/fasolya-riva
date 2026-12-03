@@ -56,7 +56,9 @@ granted to staff logins.
    each. A separate log worker (`logs.ts`) sends this PC's error rows to the cloud, oldest first, 200 at a time
    (next_system_errors, push_system_errors, mark_system_errors_synced: SYSTEM ERROR LOG SYNC RULE), so the developer sees
    them without logging into the PC; its own loop, so a stuck sync never holds back the rows that say why. It runs on
-   a cloud business's shop PC too (owner, 2026-12-02), which has no sync but the same certificate.
+   a cloud business's shop PC too (owner, 2026-12-02), which has no sync but the same certificate. A new or emptied PC's error
+   numbers carry on after the old PC's (carry_on_system_errors, `errorlog.int.test.ts`), else the cloud would take its first
+   errors for the old PC's.
    Once a day, after the business's midnight and only when nothing waits to be sent, the sync worker compares each synced
    table with the cloud's copy (start_sync_comparison, get_sync_checksum one table a call, finish_sync_comparison: SYNC
    HEALTH RULE); a table that differs writes the developer's SYNC_CHECKSUM_MISMATCH row. A change saved meanwhile throws
@@ -261,7 +263,8 @@ row waits while the rows before it go, and a switched-off PC takes no more write
 connection is cut, and a database that does not answer yet is waited for; the log worker sends the error rows; the
 daily comparison flags only the tables that really differ, once a day; the move back to the cloud is refused while the
 copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own; the owner's
-new password from the cloud reaches the owner's row once and nobody else's. These run when `FASOLYA_DEV_DB_URL` and
+new password from the cloud reaches the owner's row once and nobody else's. `errorlog.int.test.ts` builds a cloud and a PC
+database and checks that a new, an emptied and a print-only PC's errors reach the cloud after the old PC's. These run when `FASOLYA_DEV_DB_URL` and
 `FASOLYA_DEV_ADMIN_URL` (the database owner's login) are set, and are skipped otherwise. `pairing.test.ts` and
 `cloud.test.ts` use a pretend cloud on this computer and always run.
 

@@ -3539,9 +3539,11 @@ ERROR LAYERS RULE (closed decision):
 -----------------------------------------------------------------------------
 - No second queue table. The rows with is_synced = false and origin = 'local' ARE the queue.
 - A separate log worker (its own session, not the sync_queue worker) pushes them in counter order, 200 rows per call, so a stuck business sync never blocks the logs.
-- The cloud inserts them, inside a cloud function that only the business's active local server may call (RPC ONLY RULE, ONE ACTIVE SERVER RULE), with ON CONFLICT (origin, id_business, id) DO NOTHING, so a repeated push is harmless. After the cloud confirms, the local worker sets is_synced = true. This table has no enqueue trigger, so that UPDATE queues nothing.
+- The cloud inserts them, inside a cloud function that only the business's active local server may call (RPC ONLY RULE, ONE ACTIVE SERVER RULE), with ON CONFLICT DO NOTHING, so a repeated push is harmless. After the cloud confirms, the local worker sets is_synced = true. This table has no enqueue trigger, so that UPDATE queues nothing.
 - Rows with origin = 'cloud' are never pushed anywhere (the cloud never writes back).
 - Gaps are checked per (id_business, origin) using counter.
+- THE NUMBERS CARRY ON (owner, 2026-12-02; 0202, 0203): the first copy does not bring this table, so a new or emptied shop PC (or one that only prints for a cloud business) numbers its errors from 1. When a row's id or counter is already another row's, the cloud saves nothing of that push and answers the highest id and counter it holds ("last"); the PC numbers its unsent rows after them (carry_on_system_errors), every later one too, and sends again. The same row sent twice (same id, counter, code and moment) is still only confirmed.
+  Why: the cloud skipped such rows and answered "saved". Example: Riva's old PC had sent 300 errors; the new PC's first 300, its certificate warning among them, were never seen by the developer.
 - Built (0166): the shop PC's log worker (shop-pc/server/src/logs.ts) with next_system_errors and mark_system_errors_synced,
   its own loop beside the sync worker, and on a cloud business's shop PC too (owner, 2026-12-02: its certificate not renewed,
   CERTIFICATE_NOT_RENEWED, must reach the developer there as well). Rows of no business (id_business 0) stay on the PC: the cloud takes only the business's own.
@@ -4017,7 +4019,7 @@ Because fn_block_on_lockdown is the first thing every write runs, every transact
 LOCK NAMES (closed decision): every advisory lock has its own name. Two locks with the same name are one lock in Postgres, so a lock reused for a second purpose blocks the first.
   - (id_business)              one number. THE business lock. Taken by fn_block_on_lockdown and the enqueue trigger, held until the transaction ends (milliseconds). Makes the writes of one business run one at a time.
   - (1, id_business::integer)  two numbers. The sync worker lock. Held by the sync worker for as long as it runs. Makes sure only one sync worker runs per business.
-  - (2, id_business::integer)  two numbers. The error log counter lock. Held by log_system_error until its transaction ends, so two errors of one business at the same moment never get the same counter (system_error_log.counter).
+  - (2, id_business::integer)  two numbers. The error log counter lock. Held by log_system_error until its transaction ends, so two errors of one business at the same moment never get the same counter (system_error_log.counter). carry_on_system_errors takes it too, for the business and then for 0 (THE NUMBERS CARRY ON), so no row gets a number while they change.
   A new advisory lock gets the next free first number (2, 3, ...) and is added to this list in the same change.
   Why: the sync worker once used (id_business) too, which would have made every staff write wait for the worker and frozen the business.
   Limit: the two-number form takes 32-bit numbers, so business ids must stay below 2,147,483,647.
