@@ -9,6 +9,10 @@
 //     a failed update never stops the business (SCHEMA DEPLOYMENT RULE);
 //   - when the next version starts, every older one but the one before it is deleted, and only if that one said it works (a
 //     broken download that already deleted the old version would leave the shop with no server);
+//   - a power cut during an update never leaves it with nothing to run: each note here is written beside the old one, forced
+//     to the disk and then swapped in; a note that still cannot be read names nothing, and the last version that worked
+//     runs, else the one before, else the newest on the disk. Why: `current` was written over the old one; the power going
+//     out at that moment left it empty, and in the morning every tablet said "server offline" with two good versions here;
 //   - any other stop starts it again, after 1, 2, 4 … at most 30 seconds;
 //   - told to stop itself (the computer shuts down, the service is stopped), it lets the program finish its tickets and ends
 //     with it: never starting it again, never calling a new version bad. Why: the program ends by itself with code 0 then,
@@ -21,12 +25,13 @@
 // Its settings come from config.env in the data folder (written once by the first-run setup, first-run.ts), so no password
 // is ever on the service's command line.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SWAP = 75;            // the program's "start the next version" exit code
 const FRESH_MS = 10 * 60_000;      // a folder younger than this may be the updater's download in progress: never deleted
+const VERSION = /^\d+\.\d+\.\d+$/;
 const RUNTIME_VERSION = /^\d{1,4}(\.\d{1,4}){1,2}(-\d{1,3})?$/;   // as releases.ts
 
 /** Where the runtime pieces live (as releases.ts: runtimeRoot): beside the program files on Windows, else the data folder. */
@@ -64,25 +69,38 @@ export function readEnvFile(text) {
  *  works (written by the program), the bad ones.
  *  @param {string} versionsDir @param {string | null} [runtimeDir] */
 export function launcherState(versionsDir, runtimeDir = null) {
-  const read = (n) => { try { return readFileSync(join(versionsDir, n), "utf8").trim() || null; } catch { return null; } };
-  const write = (n, v) => { if (v === null) rmSync(join(versionsDir, n), { force: true }); else writeFileSync(join(versionsDir, n), v); };
+  // a note that is not a version number (cut off by a power cut) names nothing
+  const read = (n) => { try { const v = readFileSync(join(versionsDir, n), "utf8").trim(); return VERSION.test(v) ? v : null; } catch { return null; } };
+  const write = (n, v) => {
+    const f = join(versionsDir, n);
+    if (v === null) { rmSync(f, { force: true }); return; }
+    writeFileSync(`${f}.new`, v, { flush: true });
+    renameSync(`${f}.new`, f);
+  };
+  const here = (v) => !!v && existsSync(join(versionsDir, v));
   return {
     get current() { return read("current"); }, set current(v) { write("current", v); },
     get previous() { return read("previous"); }, set previous(v) { write("previous", v); },
     get next() { return read("next"); }, set next(v) { write("next", v); },
     get works() { return read("works"); },
+    here,
+    /** What to run when `current` cannot be read or its folder is gone. */
+    fallback() {
+      return [read("works"), read("previous")].find(here)
+        ?? readdirSync(versionsDir).filter((d) => VERSION.test(d)).sort((a, b) => b.localeCompare(a, "en", { numeric: true }))[0] ?? null;
+    },
     markBad(v, at) {
       let bad = {};
       try { bad = JSON.parse(readFileSync(join(versionsDir, "bad.json"), "utf8")); } catch { /* none yet */ }
       bad[v] = at;
-      writeFileSync(join(versionsDir, "bad.json"), JSON.stringify(bad));
+      write("bad.json", JSON.stringify(bad));
     },
     /** Deletes every version folder but these two (and any the updater fetched in the last minutes), then every runtime
      *  piece no remaining version folder names (a file in use, on Windows, simply stays until next time). */
     keepOnly(a, b, now = Date.now()) {
       for (const d of readdirSync(versionsDir, { withFileTypes: true })) {
         const path = join(versionsDir, d.name);
-        if (d.isDirectory() && d.name !== a && d.name !== b && /^\d+\.\d+\.\d+$/.test(d.name) && !fresh(path, now)) rmSync(path, { recursive: true, force: true });
+        if (d.isDirectory() && d.name !== a && d.name !== b && VERSION.test(d.name) && !fresh(path, now)) rmSync(path, { recursive: true, force: true });
       }
       if (!runtimeDir || !existsSync(runtimeDir)) return;
       const named = new Set(readdirSync(versionsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).flatMap((d) => piecesOf(join(versionsDir, d.name))));
@@ -103,18 +121,28 @@ export async function launch({ versionsDir, runtimeDir = null, start, now = Date
   const s = launcherState(versionsDir, runtimeDir);
   let backoff = 1_000;
   for (let i = 0; i < rounds; i++) {
+    if (!s.here(s.current)) {
+      const found = s.fallback();
+      if (!found) throw new Error(`no version to run in ${versionsDir}`);
+      log(`the note of what to run cannot be read: running ${found}`);
+      s.current = found;
+    }
     const next = s.next;
-    if (next && existsSync(join(versionsDir, next))) {
+    // the same one: the power went after it was named and before its request was removed. Taken again, it would become its
+    // own "one before", with nothing to go back to
+    if (next !== s.current && s.here(next)) {
       // a folder that cannot be deleted now (a file in use on Windows) waits for the next update
       if (s.works === s.current) try { s.keepOnly(next, s.current); } catch (e) { log(`older versions not deleted: ${e.message}`); }
-      s.previous = s.current; s.current = next;
-      log(`starting ${next} (the one before: ${s.previous ?? "none"})`);
+      try {
+        s.previous = s.current; s.current = next;
+        log(`starting ${next} (the one before: ${s.previous ?? "none"})`);
+      } catch (e) { log(`${next} not started, its note cannot be written: ${e.message}`); }
     }
     s.next = null;
     const version = s.current;
-    if (!version || !existsSync(join(versionsDir, version))) throw new Error(`no version to run in ${versionsDir}`);
     const began = now();
-    const code = await start(version);
+    // a damaged Node.js cannot even begin: the same as a program that stopped at once
+    const code = await start(version).catch((e) => { log(`${version} cannot start: ${e.message}`); return 1; });
     const ran = now() - began;
     if (code === SWAP) { backoff = 1_000; continue; }
     if (s.previous && s.works !== version) {
@@ -147,7 +175,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   };
   process.on("SIGTERM", () => stop("SIGTERM"));
   process.on("SIGINT", () => stop("SIGINT"));
-  await launch({ versionsDir, runtimeDir, start: (version) => new Promise((resolve) => {
+  await launch({ versionsDir, runtimeDir, start: (version) => new Promise((resolve, reject) => {
     const dir = join(versionsDir, version);
     const node = nodeFor(dir, runtimeDir);
     if (node !== process.execPath) console.log(`${version} runs on ${node}`);
@@ -155,6 +183,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       cwd: dir, stdio: "inherit",
       env: { ...env, FASOLYA_VERSION: version, FASOLYA_APP_DIR: join(dir, "apps", "staff", "out"), FASOLYA_MIGRATIONS_DIR: join(dir, "sql", "migrations") },
     });
+    child.on("error", (e) => { child = null; reject(e); });
     child.on("exit", (code, signal) => { child = null; if (stopping || signal === "SIGTERM" || signal === "SIGINT") process.exit(0); resolve(code ?? 1); });
   }) });
 }

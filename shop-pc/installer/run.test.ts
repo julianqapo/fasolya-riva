@@ -1,7 +1,7 @@
 // shop-pc/installer/run.test.ts — the launcher (run.mjs): it starts the version asked for next, goes back to the one before
 // when a new one stops before it said it works (and sets it aside), however slow its start, also after the computer restarted;
 // deletes older versions only when the one to go back to works; starts a stopped program again, but not when the launcher itself
-// was told to stop (the computer shuts down). Each version runs on the Node.js its runtime.json names, and a runtime piece goes
+// was told to stop (the computer shuts down); and a power cut during an update never leaves it with nothing to run. Each version runs on the Node.js its runtime.json names, and a runtime piece goes
 // once no kept version names it; a folder fetched in the last minutes is never deleted (the updater may be writing it).
 import { test } from "node:test";
 import { spawn } from "node:child_process";
@@ -110,6 +110,62 @@ test("a program that stops on a normal day starts again, waiting a little longer
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("a power cut damaged the note of what to run: the last version that worked runs, else the one before, else the newest here", async () => {
+  // what a power cut leaves: nothing, half a number, zeros, or no file at all
+  for (const damaged of ["", "1.", "\0\0\0\0\0", "9.9.9", null]) {
+    for (const [works, previous, runs] of [["1.9.0", "1.8.0", "1.9.0"], [null, "1.9.0", "1.9.0"], ["\0\0\0", "", "1.10.0"]] as const) {
+      const dir = folder(["1.8.0", "1.9.0", "1.10.0"], "");
+      try {
+        mkdirSync(join(dir, "1.11.0.part"));   // a download in progress is never run
+        if (damaged === null) rmSync(join(dir, "current")); else writeFileSync(join(dir, "current"), damaged);
+        if (works !== null) writeFileSync(join(dir, "works"), works);
+        writeFileSync(join(dir, "previous"), previous);
+        const ran: string[] = [];
+        await launch({ versionsDir: dir, rounds: 1, log: () => undefined, wait: async () => undefined, start: async (v: string) => { ran.push(v); return SWAP; } });
+        assert.deepEqual(ran, [runs], JSON.stringify({ damaged, works, previous }));
+        assert.equal(readFileSync(join(dir, "current"), "utf8"), runs, "the note is right again");
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }
+  }
+});
+
+test("the power goes in the middle of a switch: the new version runs, and can still go back", async () => {
+  // 1.1.0 was already named as current, its request not yet removed
+  const dir = folder(["1.0.0", "1.1.0"], "1.1.0");
+  try {
+    writeFileSync(join(dir, "previous"), "1.0.0"); writeFileSync(join(dir, "next"), "1.1.0"); markWorks(dir, "1.0.0");
+    const ran: string[] = [];
+    await launch({ versionsDir: dir, rounds: 2, log: () => undefined, wait: async () => undefined, start: async (v: string) => { ran.push(v); return 1; } });
+    assert.deepEqual(ran, ["1.1.0", "1.0.0"]);
+    assert.ok(existsSync(join(dir, "1.0.0")));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a new version that cannot even begin (its files were damaged): back to the one before", async () => {
+  const dir = folder(["1.0.0", "1.1.0"], "1.0.0");
+  try {
+    writeFileSync(join(dir, "next"), "1.1.0");
+    const ran: string[] = [];
+    await launch({ versionsDir: dir, rounds: 2, log: () => undefined, wait: async () => undefined,
+      start: async (v: string) => { ran.push(v); if (v === "1.1.0") throw new Error("spawn EACCES"); return SWAP; } });
+    assert.deepEqual(ran, ["1.1.0", "1.0.0"]);
+    assert.ok(JSON.parse(readFileSync(join(dir, "bad.json"), "utf8"))["1.1.0"] > 0, "set aside");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a note that cannot be written (the disk is full): the old one stays whole and its version runs", async () => {
+  const dir = folder(["1.0.0", "1.1.0"], "1.0.0");
+  try {
+    writeFileSync(join(dir, "next"), "1.1.0");
+    mkdirSync(join(dir, "current.new"));   // a note is written beside the old one first: here that write fails
+    const ran: string[] = [];
+    await launch({ versionsDir: dir, rounds: 1, log: () => undefined, wait: async () => undefined, start: async (v: string) => { ran.push(v); return SWAP; } });
+    assert.deepEqual(ran, ["1.0.0"]);
+    assert.equal(readFileSync(join(dir, "current"), "utf8"), "1.0.0");
+    assert.equal(existsSync(join(dir, "next")), false, "asked for again at the next 4 am, not in a loop");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 /** The real launcher as the service starts it, running 1.1.0 (an update from 1.0.0 that has not said it works yet): a small
  *  program that writes a line to `starts` each time it starts. Returns once it started. */
 async function realLauncher(dir: string, program: string) {
@@ -156,6 +212,17 @@ test("a program that ends by itself is still started again by the real launcher"
   await until(3);
   assert.deepEqual(started().slice(0, 3), ["1.1.0", "1.0.0", "1.0.0"], "a new version that crashes goes back, and the old one is started again");
   assert.ok(existsSync(join(versions, "bad.json")));
+});
+
+test("the real launcher goes back when the new version's own Node.js is damaged", { timeout: 20_000, skip: process.platform === "win32" && "a file that cannot run is made otherwise there" }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-run-")), node = join(dir, "runtime", "node-24.30.0");
+  mkdirSync(node, { recursive: true }); writeFileSync(join(node, "node"), "", { mode: 0o600 });   // half unpacked: it cannot run
+  mkdirSync(join(dir, "versions", "1.1.0"), { recursive: true });
+  writeFileSync(join(dir, "versions", "1.1.0", "runtime.json"), JSON.stringify({ node: "24.30.0" }));
+  const { launcher, started, versions } = await realLauncher(dir, STARTED + "setInterval(() => undefined, 1000);");
+  t.after(() => { launcher.kill("SIGTERM"); rmSync(dir, { recursive: true, force: true }); });
+  assert.deepEqual(started(), ["1.0.0"]);
+  assert.equal(readFileSync(join(versions, "current"), "utf8"), "1.0.0");
 });
 
 test("each version runs on the Node.js it names, when this PC has it; else the launcher's own", () => {

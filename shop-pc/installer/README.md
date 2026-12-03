@@ -78,6 +78,12 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
    version again all morning instead of going back.
    When the next version starts, every older one but the one before it is deleted, only if that one said it works.
    Why keep the one before: going back must never need a download.
+   **A power cut during an update** never leaves the PC with nothing to run (`run.mjs`): each note in `versions/` is written
+   beside the old one, forced to the disk and swapped in; a `current` that still cannot be read, or names a folder that is
+   gone, is put right with the last version that worked, else the one before, else the newest here; power lost in the middle
+   of a switch keeps the version to go back to; and a version whose own Node.js is damaged goes back like one that crashes.
+   Why: `current` was written over the old one. Example: the power goes out at 4 am in that moment; the note is empty, and in
+   the morning every tablet says "server offline" although both versions are on the disk.
 5. **Going back** (CLAUDE.md, Going back): the workflow's "withdraw" marks a version in `releases.json` and signs it
    again; every PC on that version goes back to the newest one not withdrawn at once, without waiting for 4 am.
    Why at once: a version withdrawn is one known to break something.
@@ -160,7 +166,7 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it at
 
 ## Tests
 
-`run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, ending with the program when the computer shuts down, each version's Node.js,
+`run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, ending with the program when the computer shuts down, a power cut at every step of an update, a full disk, each version's Node.js,
 cleaning up runtime pieces),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; needs `FASOLYA_TEST_ADMIN_URL`),
 `shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, 4 am, a 4 am kept through a

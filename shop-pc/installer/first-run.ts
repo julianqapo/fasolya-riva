@@ -22,7 +22,7 @@ import pg from "pg";
 import { migrate } from "../server/src/migrate.ts";
 import { createServerLogin } from "../server/src/setup.ts";
 import { compareVersions } from "../server/src/releases.ts";
-import { readEnvFile } from "./run.mjs";
+import { launcherState, readEnvFile } from "./run.mjs";
 
 /** A password nobody types: 32 letters and digits (no quote or symbol a connection address would have to escape). */
 export const secret = () => randomBytes(32).toString("base64").replace(/[^A-Za-z0-9]/g, "").slice(0, 32).padEnd(32, "x");
@@ -159,11 +159,11 @@ export async function firstRun(system: "windows" | "linux", installDir: string, 
   });
   // the launcher runs this version from now on (an update later moves it on); installing a newer installer moves it on too,
   // keeping the one before to go back to; a repair with an older installer keeps the newer one already running
-  const current = join(dataDir, "versions", "current");
-  const running = existsSync(current) ? readFileSync(current, "utf8").trim() : null;
+  const notes = launcherState(join(dataDir, "versions"));
+  const running = notes.current;
   if (!running || compareVersions(version, running) > 0) {
-    if (running) writeFileSync(join(dataDir, "versions", "previous"), running);
-    writeFileSync(current, version);
+    if (running) notes.previous = running;
+    notes.current = version;
   }
   if (system === "windows") windowsService(installDir, dataDir);
 }

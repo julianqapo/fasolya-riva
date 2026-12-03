@@ -37,9 +37,9 @@ const BAD_FOR = 20 * HOUR;
 /** Tells the launcher (run.mjs) that this version works: until its number is in versions/works, a stop sends the PC back to
  *  the version before. Why the program says it: the launcher once took 2 minutes of running for working. Example: a slow
  *  database kept 1.9 waiting 2.5 minutes, then its migration failed; 1.9 was started again all morning while 1.8 lay on
- *  the disk. Written whole, then renamed: the power going out never leaves half a number. */
+ *  the disk. Written whole, forced to the disk, then renamed: the power going out never leaves half a number. */
 export function markWorks(versionsDir: string, version: string) {
-  writeFileSync(join(versionsDir, "works.new"), version);
+  writeFileSync(join(versionsDir, "works.new"), version, { flush: true });
   renameSync(join(versionsDir, "works.new"), join(versionsDir, "works"));
 }
 

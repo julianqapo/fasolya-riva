@@ -13,7 +13,7 @@
 // and is never done here: it is its own release (CLAUDE.md, Upgrading PostgreSQL itself).
 // Example: PostgreSQL 17.13 fixes a security hole; release 1.4 names it; at 4 am Riva's PC starts 1.4, which moves
 // PostgreSQL to 17.13 in a few seconds before the tablets reconnect.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const SERVICE = "FasolyaPostgreSQL";
@@ -92,7 +92,9 @@ export async function usePostgres(o: {
     await swap(target, cur.dir);   // throws only when even the old one does not start: the launcher then goes back too
     return "failed";
   }
-  writeFileSync(join(o.dataDir, "postgres-current.json"), JSON.stringify({ version: o.want, dir: target }));
+  const note = join(o.dataDir, "postgres-current.json");
+  writeFileSync(`${note}.new`, JSON.stringify({ version: o.want, dir: target }), { flush: true });   // whole, as the launcher's notes (run.mjs)
+  renameSync(`${note}.new`, note);
   log(`now on ${o.want}`);
   return "switched";
 }
