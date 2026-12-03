@@ -4079,8 +4079,9 @@ BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings â†
   what the PC reports (report_local_server: changes sent of those to send, in the copy fields while the request is in
   place), and the staff on the PC from its own status: a line under the top bar while the restaurant still works, a screen
   over the app while it is locked ("Orders pauseâ€¦"), then one that sends staff to the cloud address.
-  Not built: after the move the PC stays the business's active server but takes nothing (printing in cloud mode is not
-  built, shop-pc/server/README.md); switching to hybrid again needs TRYING HYBRID AGAIN (an empty database first), not built.
+  After the move the PC stays the business's active server but takes nothing and prints nothing, until the owner taps "Start
+  again on this PC" on its setup page and approves it again (TRYING HYBRID AGAIN, below); it then prints from the cloud, or the
+  owner switches to it again.
 
 OWNER PASSWORD FROM THE CLOUD RULE (owner, 2026-12-01): the owner of a business working on its shop PC sets a new shop PC
 password from the cloud address, with the email code, e.g. after forgetting it.
