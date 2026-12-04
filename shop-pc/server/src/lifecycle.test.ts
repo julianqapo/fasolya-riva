@@ -303,10 +303,12 @@ async function cloudPc(t: { mock: { timers: { enable(o: { apis: "setTimeout"[] }
     return new Response(answer, { status: 200 });
   } });
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const { db, cloud } = pretend(0);
+  const { db, cloud, rpcs } = pretend(0);
   let tell = () => {}, reconnect = () => {};
+  const orders = { change: () => {}, reconnect: () => {} };
   const live = { ...cloud, watch: (table: string, onChange: () => void, onConnected: () => void) => {
     if (table === "business_sync") { tell = onChange; reconnect = onConnected; }
+    if (table === "reservation_order") { orders.change = onChange; orders.reconnect = onConnected; }
     return () => undefined;
   } } as unknown as Cloud;
   const settled = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
@@ -314,7 +316,7 @@ async function cloudPc(t: { mock: { timers: { enable(o: { apis: "setTimeout"[] }
   const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud: live, syncCloud: live, onReady: () => undefined,
     log: () => undefined, zone: async () => null, download: (() => new Promise(() => undefined)) as never });
   await settled();
-  return { st, life, settled, tell: () => tell(), reconnect: () => reconnect(), pass: async (ms: number) => { t.mock.timers.tick(ms); await settled(); },
+  return { st, life, settled, orders, looks: () => rpcs.filter((n) => n === "list_print_jobs_cloud").length, tell: () => tell(), reconnect: () => reconnect(), pass: async (ms: number) => { t.mock.timers.tick(ms); await settled(); },
     end: async () => { t.mock.timers.reset(); await life.stop(); } };
 }
 
@@ -325,6 +327,18 @@ test("a PC that only prints asks the cloud every 30 minutes, not every 15 second
   assert.equal(pc.st.asked, 1, "nothing asked for 25 minutes");
   await pc.pass(5 * 60_000);
   assert.equal(pc.st.asked, 2);
+  await pc.end();
+});
+
+test("cloud printing: asked at once when an order changes or the live connection comes back, else once a minute, not every 5 seconds", async (t) => {
+  const pc = await cloudPc(t);
+  assert.equal(pc.looks(), 1, "at the start");
+  for (let i = 0; i < 12; i++) await pc.pass(5_000);
+  assert.equal(pc.looks(), 2, "one request in a minute, not twelve");
+  pc.orders.change(); await pc.settled();
+  assert.equal(pc.looks(), 3, "an order was sent: at once");
+  pc.orders.reconnect(); await pc.settled();
+  assert.equal(pc.looks(), 4, "the connection was down, an order may have been missed: at once");
   await pc.end();
 });
 

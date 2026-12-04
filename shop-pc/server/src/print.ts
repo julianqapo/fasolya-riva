@@ -9,7 +9,10 @@
 //     "Printer problem" after a minute (list_print_problems). A line cancelled before it printed is only marked.
 //   - The only duplicate possible: a crash between "printer took it" and "marked" prints that ticket once more after the
 //     restart, which is better than a lost ticket.
-//   - It runs every 5 seconds and at once when the database says an order line changed (live.ts wake-up).
+//   - It looks at once when an order line changed (live.ts, or the cloud's live message), also one that came during a round, and
+//     again after a pause in case a message was lost: 5 seconds on a hybrid PC, a minute when it asks the cloud (lifecycle.ts);
+//     never more than 5 seconds after a look that found something, since a ticket may have failed and the cloud gives only 20
+//     bills at a time. Why a minute: every 5 seconds was 518,000 requests a month per shop.
 import { dotsOf, drawTicket, escpos, type Ticket, type TicketLine } from "./ticket.ts";
 
 type JobPrinter = { hardware_id: string; name: string; paper_mm: number };
@@ -17,7 +20,11 @@ type JobLine = TicketLine & { printers: JobPrinter[] };
 type Job = Omit<Ticket, "lines"> & { id_reservation: number; lines: JobLine[] };
 export type PrintSource = { jobs(): Promise<Job[]>; mark(ids: number[]): Promise<unknown> };
 
-export function startPrinting(opts: { source: PrintSource; sleepMs?: number; log?: (m: string) => void;
+const BUSY_MS = 5_000;   // the pause while something waited to print, and always on a PC that asks its own database
+
+export function startPrinting(opts: { source: PrintSource; log?: (m: string) => void;
+  /** the pause while nothing waits to print */
+  sleepMs?: number;
   /** the business's time zone for the ticket's time (zone.ts); required, so no caller prints the computer's own hour by mistake */
   zone: () => Promise<string | null>;
   /** prints the bytes on the printer with this hardware id (printers.ts) */
@@ -27,17 +34,16 @@ export function startPrinting(opts: { source: PrintSource; sleepMs?: number; log
   took?: Map<number, Set<string>> }) {
   const say = opts.log ?? ((m: string) => console.log(`print: ${m}`));
   const tookIt = opts.took ?? new Map<number, Set<string>>();   // this run only
-  let stopped = false, wakeUp: (() => void) | null = null;
+  let stopped = false, asked = false, wakeUp: (() => void) | null = null;
   const sleep = (ms: number) => new Promise<void>((resolve) => {
     const t = setTimeout(() => { wakeUp = null; resolve(); }, ms);
     wakeUp = () => { clearTimeout(t); wakeUp = null; resolve(); };
   });
 
-  /** One round: every waiting bill, every printer; returns how many tickets failed. Each printer works through its own
+  /** One round: every waiting bill, every printer; returns how many bills waited. Each printer works through its own
    *  tickets at the same time as the others, and one that fails is not tried again this round. Why: a printer out of paper
    *  takes 10 seconds to fail each ticket; one after another, the kitchen's tickets would wait behind the bar's. */
   async function round(): Promise<number> {
-    let failed = 0;
     const jobs = await opts.source.jobs();
     const queue = new Map<string, { printer: JobPrinter; tickets: { job: Job; lines: JobLine[] }[] }>();   // printer → its tickets, oldest bill first
     for (const job of jobs) {
@@ -53,7 +59,6 @@ export function startPrinting(opts: { source: PrintSource; sleepMs?: number; log
           await opts.send(id, escpos(drawTicket({ place: job.place, order_type: job.order_type, lines }, { width: dotsOf(printer.paper_mm), zone })));
           for (const l of lines) tookIt.set(l.id, (tookIt.get(l.id) ?? new Set()).add(id));
         } catch (e) {
-          failed += tickets.length - i;
           say(`${printer.name} did not take the ticket of bill ${job.id_reservation}: ${(e as Error).message}; its other ${tickets.length - i - 1} wait for the next round`);
           return;
         }
@@ -69,19 +74,23 @@ export function startPrinting(opts: { source: PrintSource; sleepMs?: number; log
         for (const id of done) tookIt.delete(id);
       }
     }
-    return failed;
+    return jobs.length;
   }
 
   const done = (async () => {
     while (!stopped) {
-      try { await round(); } catch (e) { say(`waiting: ${(e as Error).message}`); }
-      if (!stopped) await sleep(opts.sleepMs ?? 5_000);
+      asked = false;
+      let waited = 1;   // a round that did not finish counts as one that found something
+      try { waited = await round(); } catch (e) { say(`waiting: ${(e as Error).message}`); }
+      // woken during the round: its order came after this round read what waits, so look again at once
+      const pause = opts.sleepMs ?? BUSY_MS;
+      if (!stopped && !asked) await sleep(waited ? Math.min(pause, BUSY_MS) : pause);
     }
   })();
 
   return {
-    /** An order line changed (the database's wake-up): print now instead of at the next round. */
-    wake() { wakeUp?.(); },
+    /** An order line changed: look now, or right after the round under way. */
+    wake() { asked = true; wakeUp?.(); },
     async stop() { stopped = true; wakeUp?.(); await done; },
   };
 }

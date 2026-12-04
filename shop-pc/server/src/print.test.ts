@@ -1,6 +1,6 @@
 // shop-pc/server/src/print.test.ts — the print worker (print.ts, PRINT TICKET RULE) with pretend printers: one ticket per
 // bill and per printer; lines marked only after every printer of their section took the ticket; a failed printer prints
-// again later and never twice on the printer that already took it; a cancelled line is only marked; a line with no printer
+// again later and never twice on the printer that already took it; a minute's pause asks nothing in between and loses no order; a cancelled line is only marked; a line with no printer
 // is never marked; the ticket's time is the business's, whatever this computer is set to. And the printers themselves
 // (printers.ts, PRINTER RULE): each ticket on its own printer and as wide as its paper, also after the printers changed or
 // swapped their addresses; never on another one; garbage on the network is never a printer.
@@ -39,6 +39,53 @@ test("one ticket a printer; marked once every printer took it; a failed printer 
   assert.deepEqual(marked.flat().sort(), [1, 2, 3, 5], "the bar took it: its lines marked");
   assert.equal(sent.filter((s) => s === "kitchen").length, 1, "the kitchen never printed twice");
   assert.ok(!marked.flat().includes(4), "a line with no printer is never marked");
+});
+
+// a PC that asks the cloud pauses a minute (lifecycle.ts); time is moved by the test, and `looks` counts the requests
+test("a long pause: no request while all is well; a failed ticket, a lost answer or a long list goes on after 5 seconds; a wake is never missed", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+  const pass = async (ms: number) => { t.mock.timers.tick(ms); await settled(); };
+  const job = (id: number) => ({ id_reservation: id, place: 5, order_type: "on_site", lines: [line(id, ["kitchen"])] });
+  let waiting: ReturnType<typeof job>[] = [], looks = 0, printed = 0, works = true, online = true, hold: Promise<void> | null = null;
+  const p = startPrinting({ zone: async () => null, sleepMs: 60_000, log: () => undefined,
+    source: { jobs: async () => { looks++; if (!online) throw new Error("fetch failed"); return [...waiting]; },
+      mark: async (ids) => { waiting = waiting.filter((j) => !ids.includes(j.id_reservation)); } },
+    send: async () => { if (!works) throw new Error("paper out"); if (hold) await hold; printed++; } });
+  await settled();
+  assert.equal(looks, 1, "at the start");
+  await pass(59_000);
+  assert.equal(looks, 1, "nothing asked for almost a minute");
+  await pass(1_000);
+  assert.equal(looks, 2, "once a minute, in case a message was lost");
+
+  works = false; waiting = [job(1)]; p.wake(); await settled();
+  assert.deepEqual([looks, printed], [3, 0], "woken: at once, and the paper is out");
+  await pass(5_000);
+  assert.equal(looks, 4, "tried again after 5 seconds, not a minute");
+  works = true; await pass(5_000);
+  assert.deepEqual([looks, printed, waiting.length], [5, 1, 0], "paper in: printed within 5 seconds");
+  await pass(5_000);
+  assert.equal(looks, 6, "one more look: the cloud gives only 20 bills at a time");
+  await pass(50_000);
+  assert.equal(looks, 6, "and quiet again");
+
+  online = false; p.wake(); await settled();
+  online = true; waiting = [job(2)]; await pass(5_000);
+  assert.deepEqual([looks, printed], [8, 2], "no answer: asked again after 5 seconds");
+
+  let release = () => {};
+  hold = new Promise((r) => { release = r; });
+  waiting = [job(3)]; p.wake(); await settled();
+  waiting.push(job(4)); p.wake();                 // ordered while the kitchen's ticket is printing
+  hold = null; release(); await settled();
+  assert.deepEqual([printed, waiting.length], [4, 0], "printed right after it, not a minute later");
+  await pass(5_000);
+  const before = looks;
+  await pass(59_000);
+  assert.equal(looks, before, "then quiet again, never an endless loop");
+  t.mock.timers.reset();
+  await p.stop();
 });
 
 test("the move back to the cloud: a ticket printed while the business was locked is only marked on the cloud, never printed again", async () => {

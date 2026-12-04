@@ -172,13 +172,13 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   function startCloudWork() {
     const id = p.identity();
     if (!id || cloudWork) return;
-    const work = startPrinting({ send: opts.send, zone: opts.zone, took, source: {
+    const work = startPrinting({ send: opts.send, zone: opts.zone, took, sleepMs: 60_000, source: {   // the cloud says when an order changed (below)
       jobs: () => opts.cloud.rpc("list_print_jobs_cloud", {}),
       mark: (ids) => opts.cloud.rpc("mark_lines_printed_cloud", { p_ids: ids }) } });
     // the tables the staff app follows live (bills.ts, online-orders.ts); a reconnect makes every screen read again
     const stops = ["reservation", "reservation_order", "reservation_order_pending"].map((table) => opts.cloud.watch(table,
       (op) => { opts.onCloudChange?.({ id_business: id.id_business, table, op }); if (table === "reservation_order") work.wake(); },
-      () => opts.onCloudChange?.({ id_business: id.id_business, table: null, op: "UPDATE" })));
+      () => { opts.onCloudChange?.({ id_business: id.id_business, table: null, op: "UPDATE" }); if (table === "reservation_order") work.wake(); }));
     // the owner asked to switch to this PC: heard live, and looked at again whenever the connection comes back
     stops.push(opts.cloud.watch("business_sync", () => void look(), () => void look()));
     // this PC's own error rows reach the developer here too (its certificate not renewed: errorlog.ts)

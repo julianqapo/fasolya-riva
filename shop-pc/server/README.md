@@ -111,7 +111,8 @@ granted to staff logins.
    hybrid all October; on 1 November October's figures were never saved, so her year misses October. `hourly.test.ts`
    refuses a database function whose header says the local server calls it and that this program never calls.
 
-**Printing** (print.ts, PRINT TICKET RULE): every 5 seconds, and at once when an order line changes, the worker reads
+**Printing** (print.ts, PRINT TICKET RULE): at once when an order line changes (also one that changes during a round), and every
+   5 seconds (a PC that asks the cloud: every minute, and 5 seconds after a look that found something), the worker reads
    what waits (list_print_jobs: only dishes a printer prints, so a section with no printer never holds the others back;
    a closed bill's dishes are marked printed after 7 am, PRINTED BY 7 AM, 0201), draws one ticket per bill and per printer as a picture (ticket.ts: Arabic words, each dish's
    Arabic name, notes, customer numbers, gifts; as wide as that printer's paper, 80 or 58 mm, PRINTER RULE), as tall as its dishes need
@@ -159,7 +160,9 @@ granted to staff logins.
    The PC checks the cloud's staff logins with the cloud's public keys (jwt.ts: createCloudVerifier) for its live updates
    and pages (keys read at start, every minute while it has none, every hour, and on a login with a key it does not know), and takes only its own business's: the cloud signs every business's staff logins, so a waiter of another
    business on the shop's Wi-Fi is refused (a PC not paired yet takes none); one cloud subscription per table (bills, order lines, app orders) feeds every tablet, each joined with the PC's own login (cloud.ts: `watch` gives the login before it subscribes; joined in the same instant, the cloud kept the PC as a stranger and sent it an empty message for every business's change); the print worker reads
-   list_print_jobs_cloud and marks with mark_lines_printed_cloud. What only the owner may do on the PC (Update now, the
+   list_print_jobs_cloud when the cloud says an order line changed, when that live connection comes back, and once a minute in
+   case a message was lost (every 5 seconds only while something waits to print: a ticket that failed, or more than the 20 bills it gets at a time), and marks with mark_lines_printed_cloud. Why not every 5
+   seconds always: a shop closed all night still sent 518,000 requests a month for nothing. What only the owner may do on the PC (Update now, the
    network card from a tablet) asks the cloud, with the person's own login, whether they are the owner (proxy.ts:
    ownerOnCloud): LOGIN_AGAIN when the cloud does not take the login, CLOUD_UNREACHABLE without internet. Why not this PC's
    staff table: it is empty for a business on the cloud, so Riva, the owner, was told "only the owner can do this". When the owner switches to the shop PC, this stops and the

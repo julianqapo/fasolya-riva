@@ -59,13 +59,15 @@ const cloudState = { failOn: null as number | null, replaced: false, position: 0
   deleted: [] as string[],
   // the first copy: every page asked, and the internet lost at the n-th page (null: never)
   pages: [] as { table: string; offset: number }[], loseAtPage: null as number | null };
+let ordered = () => {};
 const fakeCloud: Cloud = {
   businessId: () => 1,
   putPhoto: async () => { throw new Error("no photos in this test"); },
   getPhoto: async () => null,
   removePhotos: async () => undefined,
   read: async () => ({ status: 200, contentRange: null, body: "[]" }),
-  watch: () => () => undefined,
+  // the cloud's live messages: `ordered()` says an order line changed, as Supabase does after a waiter's send
+  watch: (table, onChange) => { if (table === "reservation_order") ordered = () => onChange("INSERT"); return () => { ordered = () => undefined; }; },
   fn: async () => { throw new Error("no cloud functions in this test"); },
   async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
     if (cloudState.replaced) throw new CloudError("SERVER_REPLACED", 400);
@@ -735,7 +737,7 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
   const order = () => onCloud.asLogin("authenticated", claims, async (q) => {
     const bill = (await q("SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway') AS r")).rows[0].r.id_reservation;
     await q("SELECT public.send_order(gen_random_uuid(), $1, $2::jsonb)", [bill, JSON.stringify([{ id_product: product.id, quantity: 1 }])]);
-  });
+  }).then(() => ordered());
   const until = async (ok: () => boolean) => { for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); };
   let copies = 0, hybridWorkEnded = 0;
   const start = async () => {
