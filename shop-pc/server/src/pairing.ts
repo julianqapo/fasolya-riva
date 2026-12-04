@@ -221,7 +221,7 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
     },
 
     /** TRYING HYBRID AGAIN (sql/RULES.md): the owner's own login, checked by the cloud, empties this PC (`empty`: its
-     *  database dropped and built again), which makes it a new PC (a new secret, no cloud logins), which asks at once, as the
+     *  database built again, empty), which makes it a new PC (a new secret, no cloud logins), which asks at once, as the
      *  owner, to become the business's server again; the owner approves it and switches, and the business is copied
      *  fresh. Only the owner: it erases what this PC holds (OWNER_ONLY for anyone else); a wrong password erases nothing. */
     async startAgain(username: string, password: string, empty: () => Promise<void>) {

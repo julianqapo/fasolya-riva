@@ -11,6 +11,7 @@ import { keepAwake, runCommand } from "./awake.ts";
 import { autoTime, startClock } from "./clock.ts";
 import { readConfig } from "./config.ts";
 import { openClient, openDatabase } from "./db.ts";
+import { dropLeftovers } from "./fresh.ts";
 import { createBusinessZone } from "./zone.ts";
 import { loadLocalKey } from "./key.ts";
 import { migrate } from "./migrate.ts";
@@ -77,6 +78,8 @@ const databaseWatch = process.platform === "win32" && installed && config.adminD
   : null;
 if (config.adminDbUrl) {
   await answers(config.adminDbUrl, 180).catch(() => undefined);
+  // the old copy a "Start again on this PC" could not delete, e.g. the power went out (fresh.ts)
+  await dropLeftovers(config.adminDbUrl).catch((e) => console.error("the old database is not deleted yet:", (e as Error).message));
   try {
     const applied = await migrate(config.adminDbUrl, config.migrationsDir);
     if (applied.length) console.log(`migrations applied: ${applied.join(", ")}`);
