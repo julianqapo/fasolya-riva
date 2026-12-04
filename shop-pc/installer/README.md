@@ -67,7 +67,9 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
    the listed one (UPDATE_BAD_PACKAGE). It never takes a version older than its own, unless its own is withdrawn
    (`shop-pc/server/src/releases.ts: chooseVersion`).
 3. It downloads and unpacks the package beside the running version (`versions/<v>`), beside the program's own work, so orders and
-   printing go on meanwhile. It then waits for the owner's **Update now** (Settings → Business, on the shop PC's own address), at
+   printing go on meanwhile. A download may take as long as it needs: it is given up only when nothing arrives for a minute
+   (CLOUD_UNREACHABLE on the card), and tried again from the start at the next hour's check. Why: with 10 minutes in all, a shop whose
+   internet needed 15 was cut off every hour and never got a new version. It then waits for the owner's **Update now** (Settings → Business, on the shop PC's own address), at
    any hour and for as long as it takes: nothing installs by itself (owner, 2026-12-03). A line on every screen tells the owner
    it is downloaded (`apps/staff/app/update-notice.tsx`); the card shows this PC's version and the next one. A newer version
    replaces one nobody installed, so downloads never pile up. A new PC whose program is too old to copy the business (PC_OLDER) has no
@@ -174,7 +176,7 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 `run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, ending with the program when the computer shuts down, a power cut at every step of an update, a full disk, each version's Node.js,
 cleaning up runtime pieces),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; needs `FASOLYA_TEST_ADMIN_URL`),
-`shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, a week in which nothing installs by itself,
+`shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, slow internet, a week in which nothing installs by itself,
 Update now, also on a PC that does not work yet, withdrawn, a bad version skipped, downloads not piling up, the Node.js a version names, unpacking without holding the program up), `postgres-windows.test.ts` (switched, put back,
 skipped for 20 hours, never a big version), `scripts/release/publish.test.ts`, `inputs-kept.test.ts`.
 Tried by hand on a Mac (2026-12-02): an installed layout with the launcher running 0.9.0, a signed list with 0.9.1 served

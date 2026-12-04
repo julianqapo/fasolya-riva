@@ -20,6 +20,7 @@
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { chooseVersion, compareVersions, readSignedList, runtimeOf, sha256Aside, untarGz, type Platform, type Release, type ReleaseFile } from "./releases.ts";
 
 export type UpdateStatus = {
@@ -33,6 +34,10 @@ export type UpdateStatus = {
 };
 
 const HOUR = 60 * 60_000;
+/** A download is given up when nothing arrives for this long. */
+const QUIET_MS = 60_000;
+/** The list is a few KB a release; far more is not the list. */
+const LIST_MAX = 10 * 1024 * 1024;
 /** A version that would not start is skipped this long, then offered again (SCHEMA DEPLOYMENT RULE). */
 const BAD_FOR = 20 * HOUR;
 
@@ -80,12 +85,30 @@ export function startUpdates(opts: {
   const badFile = join(versions, "bad.json");
   const bad = (): Record<string, number> => { try { return JSON.parse(readFileSync(badFile, "utf8")) as Record<string, number>; } catch { return {}; } };
 
-  async function get(path: string): Promise<Buffer> {
-    let r: Response;
-    try { r = await doFetch(`${base}/${path}`, { signal: AbortSignal.timeout(10 * 60_000), cache: "no-store" }); }
-    catch { throw Object.assign(new Error("the releases cannot be reached"), { code: "CLOUD_UNREACHABLE" }); }
-    if (!r.ok) throw Object.assign(new Error(`${path}: ${r.status}`), { code: r.status === 404 ? "UPDATE_NOT_FOUND" : "CLOUD_UNREACHABLE" });
-    return Buffer.from(await r.arrayBuffer());
+  /** One file, at most `max` bytes. Given up only when nothing arrives for a minute, however long the whole takes. Why: with 10
+   *  minutes in all, a shop whose internet needed 15 was cut off every hour and never got a new version. */
+  async function get(path: string, max: number): Promise<Buffer> {
+    const cut = new AbortController();
+    const wait = () => setTimeout(() => cut.abort(), QUIET_MS);
+    let quiet = wait();
+    try {
+      const r = await doFetch(`${base}/${path}`, { signal: cut.signal, cache: "no-store" });
+      if (!r.ok) throw Object.assign(new Error(`answer ${r.status}`), r.status === 404 ? { code: "UPDATE_NOT_FOUND" } : {});
+      const parts: Buffer[] = [];
+      let size = 0;
+      for await (const part of Readable.fromWeb(r.body as never) as AsyncIterable<Buffer>) {
+        clearTimeout(quiet);
+        quiet = wait();
+        parts.push(part);
+        // longer than the signed list says: not the listed file, and it might never end
+        if ((size += part.length) > max) throw Object.assign(new Error("longer than it should be"), { code: "UPDATE_BAD_PACKAGE" });
+      }
+      return Buffer.concat(parts);
+    } catch (e) {
+      // anything not named above is the internet: no connection, or cut off halfway
+      const { code, message } = e as Error & { code?: unknown };
+      throw Object.assign(new Error(`${path}: ${message}`), { code: String(code).startsWith("UPDATE_") ? code : "CLOUD_UNREACHABLE" });
+    } finally { clearTimeout(quiet); cut.abort(); }
   }
 
   /** One look: the signed list, the version to run, and its package downloaded and unpacked if it is not yet. */
@@ -93,7 +116,7 @@ export function startUpdates(opts: {
     if (busy || stopped) return;
     busy = true;
     try {
-      const [list, sig] = await Promise.all([get("releases.json"), get("releases.json.sig")]);
+      const [list, sig] = await Promise.all([get("releases.json", LIST_MAX), get("releases.json.sig", LIST_MAX)]);
       let parsed;
       try { parsed = readSignedList(list, sig, opts.publicKey); }
       catch (e) { throw Object.assign(e as Error, { code: "UPDATE_BAD_SIGNATURE" }); }
@@ -145,7 +168,7 @@ export function startUpdates(opts: {
   /** One listed file, checked against the signed list, unpacked beside `dir` and then renamed to it: a crash halfway never
    *  leaves half a version (or half a Node.js) under its name. */
   async function fetchInto(file: ReleaseFile, dir: string) {
-    const gz = await get(file.name);
+    const gz = await get(file.name, file.size);
     if (gz.length !== file.size || await sha256Aside(gz) !== file.sha256) throw Object.assign(new Error(`${file.name} is not the one the list names`), { code: "UPDATE_BAD_PACKAGE" });
     const part = `${dir}.part`;
     await rm(part, { recursive: true, force: true });

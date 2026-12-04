@@ -2,7 +2,7 @@
 // downloaded, checked and unpacked beside the running one, and then waits for a person at any hour (owner, 2026-12-03); Update
 // now installs it; a list that is not signed, or a package that is not the listed one, installs nothing; a withdrawn version is
 // told and goes back with the same tap; a version that would not start is skipped for a day; downloads nobody installed do not
-// pile up. The Node.js a version names is fetched with it, once, and checked like the package.
+// pile up; a slow download goes on while anything arrives. The Node.js a version names is fetched with it, once, and checked like the package.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
@@ -10,6 +10,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { createServer as createHttp, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { createHandler } from "./server.ts";
 import { sha256, type ReleaseList } from "./releases.ts";
@@ -102,6 +104,51 @@ test("refused: a list signed with another key, a package that is not the listed 
       assert.equal(t.u.updateNow(), false, "Update now installs nothing");
       assert.equal(t.restarted(), 0);
     } finally { t.u.stop(); rmSync(t.dir, { recursive: true, force: true }); }
+  }
+});
+
+// a real HTTP server sends the package piece by piece; the clock is moved by the test
+test("slow internet: a download that keeps moving may take as long as it needs; silent for a minute, cut off or endless, it is given up with a reason", async (tt) => {
+  const t = setup();
+  let pkg: ServerResponse | null = null;
+  const server = createHttp((req, res) => void (async () => {
+    const r = await t.site.fakeFetch(`https://cloud${req.url}`);
+    if (req.url!.includes("shop-pc")) { res.writeHead(200); res.flushHeaders(); pkg = res; return; }
+    res.end(Buffer.from(await r.arrayBuffer()));
+  })());
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const settled = async () => { const end = Date.now() + 40; while (Date.now() < end) await new Promise((r) => setImmediate(r)); };
+  const u = startUpdates({ dataDir: t.dir, version: "1.0.0", platform: "linux-x64", publicKey: pub, runtimeDir: join(t.dir, "runtime"), restart: () => undefined,
+    log: () => undefined, releasesUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/releases` });
+  const begin = async () => { pkg = null; const done = u.check(); for (let i = 0; i < 50 && !pkg; i++) await settled(); assert.ok(pkg, "the download began"); return { done, res: pkg as ServerResponse }; };
+  const bytes = readFileSync(join(t.dir, "p.tgz"));
+  const version = join(t.dir, "versions", "1.1.0");
+  tt.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    for (const [what, how, code] of [
+      ["silent for a minute", (res: ServerResponse) => { res.write(bytes.subarray(0, 50)); }, "CLOUD_UNREACHABLE"],
+      ["cut off halfway", (res: ServerResponse) => { res.write(bytes.subarray(0, 50)); setImmediate(() => res.destroy()); }, "CLOUD_UNREACHABLE"],
+      ["longer than the list says", (res: ServerResponse) => { res.write(Buffer.concat([bytes, bytes])); }, "UPDATE_BAD_PACKAGE"],
+    ] as const) {
+      const { done, res } = await begin();
+      how(res); await settled();
+      tt.mock.timers.tick(60_000);
+      await done;
+      assert.equal(u.status().problem, code, what);
+      assert.equal(u.status().available?.ready, false, what);
+      assert.equal(existsSync(version), false, `${what}: nothing unpacked`);
+      res.destroy();
+    }
+    const { done, res } = await begin();
+    const step = Math.ceil(bytes.length / 20);
+    for (let i = 0; i < 20; i++) { res.write(bytes.subarray(i * step, (i + 1) * step)); await settled(); tt.mock.timers.tick(50_000); await settled(); }   // almost 17 minutes
+    res.end();
+    await done;
+    assert.deepEqual([u.status().problem, u.status().available?.ready], [null, true], "17 minutes, always moving: it is ready");
+    assert.ok(existsSync(version));
+  } finally {
+    tt.mock.timers.reset();
+    u.stop(); t.u.stop(); server.closeAllConnections(); server.close(); rmSync(t.dir, { recursive: true, force: true });
   }
 });
 
