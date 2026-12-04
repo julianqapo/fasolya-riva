@@ -36,6 +36,12 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
   program's command line; only the program's own user (or administrators) can open its data folder.
 - **The installer checks the PC first** (4 GB of memory, 64 GB on an SSD) and warns "This PC is too weak"; the person may
   still go on. Windows checks memory, the disk's size and whether it is an old hard disk.
+- **Setup brings Microsoft's Visual C++ files (owner, 2026-12-03):** Windows' PostgreSQL cannot start without them, and a clean
+  Windows does not have them. Setup runs Microsoft's own installer (`vc_redist.x64.exe`, inside Setup.exe, so no internet is
+  needed) silently before it touches anything else; on a PC that has them nothing changes. Windows refusing them shows its own
+  message with Windows' code, and a shop PC that already works was not stopped. Why: Example: Riva runs Setup on a new mini-PC;
+  `VCRUNTIME140.dll` is missing, the database cannot be made, and Setup fails every time she runs it. Uninstalling Fasolya
+  leaves them: other programs use them too.
 - Running Setup again repairs: the database, its passwords and the business's data stay. Uninstalling removes the program
   and its services and asks before deleting the data (changes that never reached the cloud would be lost).
 
@@ -45,7 +51,7 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
   the program, its packages for that system, the staff app's files, the migrations, the first-run setup), `Setup.exe`
   (makensis, `fasolya.nsi`), the two `.deb`s (dpkg-deb, `deb/`), and `files.json` (each file's size and SHA-256).
   Node.js, PostgreSQL and WinSW are pinned to one version and checked against a known SHA-256 before use (`pins.json`;
-  Node.js against nodejs.org's own list). Why: a changed download must never reach every shop's PC.
+  Node.js against nodejs.org's own list; the Visual C++ files against the SHA-256 in Microsoft's own address). Why: a changed download must never reach every shop's PC.
   `FASOLYA_CLOUD_URL=… FASOLYA_CLOUD_KEY=… node shop-pc/installer/build.ts <version> [outDir]`, after
   `npm run build:staff`.
 - `first-run.ts`: the first setup, run by the installer as administrator: PostgreSQL (Windows: its own folder and
@@ -103,7 +109,7 @@ them. Setup.exe is code-signed before it is uploaded, and its SHA-256 is taken a
 Why Supabase and not a GitHub release: the repo is private, so a shop could not download from GitHub. Example: Riva's
 restaurant opens the link and gets GitHub's "page not found".
 **The owner sets once:** the project on Supabase Pro, and in the dashboard, Storage → Settings, the upload size limit
-raised above the installers' size (about 75 MB now; 200 MB leaves room). Without it the upload of Setup.exe is refused and
+raised above the installers' size (about 95 MB now; 200 MB leaves room). Without it the upload of Setup.exe is refused and
 the release stops before the list names the version, so no shop PC sees a half-published release.
 (Replaced: the installers on the version's GitHub release, while Storage refused files over 50 MB.)
 
@@ -160,6 +166,7 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 
 - On a new install, another program holding port 3400 keeps the setup page from opening until that program is closed (a PC
   already paired works on: shop-pc/server/README.md, `FASOLYA_PORT`).
+- Setup on a clean Windows (no Visual C++ files yet) was built on a Mac and not run: the first install on a new PC shows it.
 - Not tried on a real Windows PC or Linux mini-PC: the PostgreSQL switch was tested with a stand-in for the Windows service
   manager, the Linux helper only for its shell syntax.
 - Never sleeping was not tried on a real PC: leave a Windows laptop alone for an hour, then close its lid, and see that a
@@ -175,6 +182,7 @@ security hole; release 1.4 is built on it, and every Windows shop moves to it wi
 
 `run.test.ts` (the launcher: swap, going back, deleting only once the new one works, restarts, ending with the program when the computer shuts down, a power cut at every step of an update, a full disk, each version's Node.js,
 cleaning up runtime pieces),
+`setup.test.ts` (Setup's script: the Visual C++ files before everything else, its words in Arabic and English),
 `first-run.int.test.ts` (the database, its login and config.env, run twice; needs `FASOLYA_TEST_ADMIN_URL`),
 `shop-pc/server/src/releases.test.ts`, `updates.test.ts` (signature, package check, slow internet, a week in which nothing installs by itself,
 Update now, also on a PC that does not work yet, withdrawn, a bad version skipped, downloads not piling up, the Node.js a version names, unpacking without holding the program up), `postgres-windows.test.ts` (switched, put back,

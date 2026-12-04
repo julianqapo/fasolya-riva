@@ -2,7 +2,8 @@
 // and pairing; Releases and updates), on a developer's Mac or the release workflow's Linux machine:
 //   - one update package per platform: fasolya-shop-pc-<version>-<platform>.tar.gz, the version folder the launcher runs
 //     (the program, its packages for that system, the staff app's files, the migrations, the first-run setup);
-//   - Setup.exe for Windows (makensis, fasolya.nsi): the version folder, Node.js, PostgreSQL 17, WinSW and the launcher;
+//   - Setup.exe for Windows (makensis, fasolya.nsi): the version folder, Node.js, PostgreSQL 17 and Microsoft's Visual C++ files
+//     it needs, WinSW and the launcher;
 //   - a .deb for Linux, x64 and arm64 (dpkg-deb): the same, with the system's PostgreSQL as a dependency (apt keeps it
 //     updated) and a systemd service;
 //   - the runtime pieces, each its own file, fetched by a shop PC only when it does not have that one yet (releases.ts):
@@ -12,7 +13,8 @@
 //   - files.json: each file's name, size and SHA-256, which the release workflow puts into releases.json and signs.
 // Every file a shop PC downloads stays under the bucket's 50 MB limit, or the build stops.
 // The outside files are pinned to one version and checked against a known SHA-256 before use (Node.js: nodejs.org's own
-// list; PostgreSQL and WinSW: the values below, taken from their first download).
+// list; PostgreSQL and WinSW: pins.json, taken from their first download; the Visual C++ files: the SHA-256 in Microsoft's
+// own address).
 // Usage: FASOLYA_CLOUD_URL=… FASOLYA_CLOUD_KEY=… node shop-pc/installer/build.ts <version> [outDir]
 // Needs: the staff app built (npm run build:staff), the release key's public half (shop-pc/installer/release-key.pub,
 // release-key.ts), makensis and dpkg-deb.
@@ -26,6 +28,11 @@ import { fileURLToPath } from "node:url";
 const NODE = "24.23.0";
 const POSTGRES = "17.12-2";   // PostgreSQL for Windows (EnterpriseDB's server files); Linux uses the system's own
 const WINSW = "2.12.0";       // the Windows service helper (github.com/winsw/winsw, MIT)
+/** Microsoft's own installer of the Visual C++ files (VCRUNTIME140.dll, MSVCP140.dll) PostgreSQL cannot start without; the address
+ *  (aka.ms/vs/17/release/vc_redist.x64.exe leads to the newest) carries the file's SHA-256. Why: a clean Windows does not have them.
+ *  Example: Riva ran Setup on a new mini-PC; the database could not be made, and Setup failed every time she ran it. */
+export const VC_REDIST = { version: "14.44.35211", sha256: "cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b",
+  folder: "https://download.visualstudio.microsoft.com/download/pr/e9604e21-4b79-4096-a4b3-1b63d4b55b4d" };
 
 export type Platform = "win32-x64" | "linux-x64" | "linux-arm64";
 const repo = fileURLToPath(new URL("../../", import.meta.url));
@@ -162,6 +169,8 @@ function windowsSetup(version: string, folder: string, work: string, out: string
   cpSync(postgresWindows(work), join(stage, "pgsql"), { recursive: true });
   cpSync(download(`https://github.com/winsw/winsw/releases/download/v${WINSW}/WinSW-x64.exe`, `WinSW-${WINSW}-x64.exe`, null),
     join(stage, "FasolyaService.exe"));
+  cpSync(download(`${VC_REDIST.folder}/${VC_REDIST.sha256.toUpperCase()}/VC_redist.x64.exe`, `vc_redist-${VC_REDIST.version}-x64.exe`, VC_REDIST.sha256),
+    join(stage, "vc_redist.x64.exe"));
   cpSync(folder, join(stage, "version"), { recursive: true });
   // makensis reads the script (Arabic words in it) as UTF-8 only under a UTF-8 locale
   execFileSync("makensis", ["-INPUTCHARSET", "UTF8", "-V2", `-DVERSION=${version}`, `-DSTAGE=${stage}`, `-DOUT=${out}`, join(repo, "shop-pc/installer/fasolya.nsi")],

@@ -717,6 +717,8 @@ owner row, and her sign-up fails.
   Why PostgreSQL also for a cloud business: the PC keeps its own database ready, so "Switch to the shop PC" never needs a
   second install. Example: a cloud restaurant with a printer PC decides to work offline; without PostgreSQL there,
   someone would have to reinstall the PC on that day. (Replaced: "Cloud with printers: install only the Node service".)
+  On Windows, Setup also brings Microsoft's Visual C++ files, which PostgreSQL cannot start without (owner, 2026-12-03). Why: a
+  clean Windows does not have them. Example: on Riva's new mini-PC the database could not be made, and Setup failed every time.
   Built (2026-12-01, shop-pc/installer/README.md): Setup.exe for Windows and a .deb for Linux (x64 and arm64), with the
   launcher that swaps versions and goes back from a version that will not start. Not yet tried on a real Windows PC or
   Linux mini-PC; the macOS .pkg is later.

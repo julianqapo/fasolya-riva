@@ -2,6 +2,7 @@
 ; with makensis: -DVERSION=1.0.0 -DSTAGE=<staging folder> -DOUT=<Setup.exe>. It:
 ;   - checks the PC first (64-bit Windows; the minimum shop PC: 4 GB of memory, 64 GB on an SSD) and warns "This PC is too
 ;     weak" before installing (the person may still go on);
+;   - installs Microsoft's Visual C++ files PostgreSQL needs (a clean Windows does not have them), before anything else changes;
 ;   - puts Node.js, PostgreSQL, the launcher and WinSW in Program Files\Fasolya, and this version in
 ;     ProgramData\Fasolya\versions\<version>; the data folder answers SYSTEM and administrators only (config.env holds the
 ;     database passwords);
@@ -61,6 +62,8 @@ LangString SettingUp ${LANG_ENGLISH} "Setting up the database and the Fasolya se
 LangString SettingUp ${LANG_ARABIC} "جارٍ إعداد قاعدة البيانات وخدمة فاصوليا. يستغرق ذلك دقيقة..."
 LangString SetupFailed ${LANG_ENGLISH} "Fasolya could not finish setting up this PC (code $0). Run Setup again; if it fails again, contact support@fasolya.com with the file:$\r$\n${DATA}\logs\first-run.log"
 LangString SetupFailed ${LANG_ARABIC} "لم يستطع فاصوليا إكمال إعداد هذا الحاسوب (الرمز $0). شغّل التثبيت مرة أخرى، وإن فشل تواصل مع support@fasolya.com وأرسل الملف:$\r$\n${DATA}\logs\first-run.log"
+LangString VcFailed ${LANG_ENGLISH} "Windows could not install a Microsoft component the database needs (code $0). Restart this PC and run Setup again; if it fails again, contact support@fasolya.com with this code."
+LangString VcFailed ${LANG_ARABIC} "لم يستطع ويندوز تثبيت مكوّن من مايكروسوفت تحتاجه قاعدة البيانات (الرمز $0). أعد تشغيل الحاسوب وشغّل التثبيت مرة أخرى، وإن فشل تواصل مع support@fasolya.com وأرسل هذا الرمز."
 LangString OpenSetup ${LANG_ENGLISH} "Open the setup page to connect this PC to your business"
 LangString OpenSetup ${LANG_ARABIC} "افتح صفحة الإعداد لربط هذا الحاسوب بعملك"
 LangString DeleteData ${LANG_ENGLISH} "Also delete this PC's data (its copy of the business, its passwords and photos)?$\r$\n$\r$\nChanges that never reached the cloud are lost for good."
@@ -105,6 +108,19 @@ FunctionEnd
 Section "Fasolya"
   SetShellVarContext all
   SetRegView 64
+  ; Microsoft's Visual C++ files, first: when Windows refuses them, a shop PC that already works was not touched yet.
+  ; 1638: a newer one is here already; 3010: installed, a restart finishes it. Files already here: nothing changes
+  DetailPrint "$(SettingUp)"
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\vc_redist.x64.exe" "${STAGE}\vc_redist.x64.exe"
+  StrCpy $0 "not started"
+  ExecWait '"$PLUGINSDIR\vc_redist.x64.exe" /install /quiet /norestart' $0
+  ${If} $0 != 0
+  ${AndIf} $0 != 1638
+  ${AndIf} $0 != 3010
+    MessageBox MB_ICONSTOP "$(VcFailed)"
+    Abort
+  ${EndIf}
   ; a repair or a newer Setup: the running program stops first (it finishes the tickets it is printing)
   IfFileExists "$INSTDIR\FasolyaService.exe" 0 +2
     nsExec::Exec '"$INSTDIR\FasolyaService.exe" stop'
@@ -112,7 +128,7 @@ Section "Fasolya"
   ; starts it again
   nsExec::Exec 'net stop FasolyaPostgreSQL'
   SetOutPath "$INSTDIR"
-  File /r /x version "${STAGE}\*.*"
+  File /r /x version /x vc_redist.x64.exe "${STAGE}\*.*"
   ; the data folder: SYSTEM and administrators only (its config.env holds the database passwords)
   CreateDirectory "${DATA}\versions\${VERSION}"
   CreateDirectory "${DATA}\logs"
