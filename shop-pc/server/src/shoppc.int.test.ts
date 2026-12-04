@@ -5,7 +5,7 @@
 // It checks the LOCAL START RULE (every row of Riva and nothing of Adam, the id counters past them, the waiters' logins
 // working without the cloud), the sync worker (SYNC BATCH RULE, FAILING ROW, RETRY RULE, ONE ACTIVE SERVER RULE), the log
 // worker and the daily comparison (SYNC HEALTH RULE), the hourly jobs (hourly.ts), and the move back to the cloud, after which
-// the PC prints from it.
+// the PC prints from it. Last, the whole program (main.ts) as it runs on a shop's PC: its emergency page against its normal address.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -21,10 +21,15 @@ import { startHourly } from "./hourly.ts";
 import { createPrinters } from "./printers.ts";
 import { createBusinessZone } from "./zone.ts";
 import { createServer as createTcp } from "node:net";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPairing, ownDatabase, pcId, pcSecret } from "./pairing.ts";
 import { startLifecycle } from "./lifecycle.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
+import { signJwt } from "./jwt.ts";
+import { claimsFor } from "../../../cloud/functions/staff-login/login.ts";
 
 const DEV_URL = process.env.FASOLYA_DEV_DB_URL, DEV_ADMIN = process.env.FASOLYA_DEV_ADMIN_URL;
 const skip = !DEV_URL || !DEV_ADMIN ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_ADMIN_URL (scripts/dev-setup.sh)" : false;
@@ -783,4 +788,56 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
     await onCloud.close();
     await new Promise<void>((r) => printer.close(() => r()));
   }
+});
+
+// the whole program (main.ts), started as the launcher starts it on an installed PC. Before: the emergency page got its copy of
+// everything before the updates were added, so the owner was never told of a new version there and Update now had none
+test("the emergency page has everything the normal address has: this PC's version too, and Update now is the owner's", { skip }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fasolya-main-")), key = "the key of a whole shop PC, long enough to be taken";
+  const free = async () => { const s = createTcp(); await new Promise<void>((r) => s.listen(0, r)); const p = (s.address() as { port: number }).port; await new Promise((r) => s.close(r)); return p; };
+  const normal = await free(), door = await free();
+  writeFileSync(join(dir, "local-key"), key);
+  writeFileSync(join(dir, "release-key.pub"), "only read when a release list arrives");
+  // the copy of the tests above, at work for its business again, as this PC's own; its name is one nobody has, so it is never found
+  const built = (await ownDatabase(shopAdmin).read()).built;
+  const owner = Number((await shop.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id);
+  await shop.query("BEGIN");
+  await shop.query("SET LOCAL session_replication_role = replica");
+  await shop.query("UPDATE public.business SET sync_type = 'hybrid', organization_slug = 'the-door-test' WHERE id = 1");
+  await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false, id_local_server = $1 WHERE id_business = 1", [pcId(pcSecret(key, built))]);
+  await shop.query("COMMIT");
+  const said: string[] = [];
+  const pc = spawn(process.execPath, [join(import.meta.dirname, "main.ts")], { env: { PATH: process.env.PATH, FASOLYA_DB_URL: shopUrl, FASOLYA_ADMIN_DB_URL: shopAdmin,
+    FASOLYA_DATA_DIR: dir, FASOLYA_INSTALL_DIR: dir, FASOLYA_VERSION: "1.0.0", FASOLYA_PLATFORM: "linux-x64", FASOLYA_PORT: String(normal), FASOLYA_EMERGENCY_PORT: String(door),
+    FASOLYA_HTTPS_PORT: "0", FASOLYA_CLOUD_URL: "http://127.0.0.1:1", FASOLYA_CLOUD_KEY: "k" } });   // no internet
+  for (const out of [pc.stdout, pc.stderr]) out.on("data", (d) => said.push(String(d)));
+  const ended = new Promise((r) => pc.on("exit", r));
+  try {
+    const ask = async (port: number, path: string, staff: number, method = "GET") => {
+      const login = await signJwt({ ...claimsFor(1, staff, Math.floor(Date.now() / 1000), randomUUID()), ...(port === door ? { door: "emergency" } : {}) }, key);
+      const r = await fetch(`http://127.0.0.1:${port}/setup/v1/${path}`, { method, redirect: "manual", headers: { authorization: `Bearer ${login}` } });
+      return { status: r.status, body: r.status === 302 ? null : await r.json() as { version?: string; code?: string } };
+    };
+    let open = false;
+    for (let i = 0; i < 120 && !open && pc.exitCode === null; i++) {
+      open = await ask(door, "updates", owner).then((a) => a.status === 200, () => false);
+      if (!open) await new Promise((r) => setTimeout(r, 250));
+    }
+    assert.ok(open, `the emergency page opened: ${said.join("")}`);
+    const there = await ask(door, "updates", owner);
+    assert.equal(there.body?.version, "1.0.0", "the owner sees this PC's version on the emergency page");
+    assert.deepEqual(there, await ask(normal, "updates", owner), "the same as at the normal address");
+    assert.equal((await ask(door, "update-now", 1000, "POST")).body?.code, "OWNER_ONLY", "a waiter never updates it");
+    assert.equal((await ask(door, "update-now", owner, "POST")).body?.code, "NO_UPDATE", "the owner's tap arrives; nothing is downloaded yet");
+  } finally {
+    pc.kill("SIGTERM");
+    await ended;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("GUARD: what the ways in get is whole before the first is made: nothing is added to it later", () => {
+  const main = readFileSync(join(import.meta.dirname, "main.ts"), "utf8");
+  assert.match(main, /const handlerDeps: Readonly<Parameters<typeof createHandler>\[0\]> = \{/);
+  assert.doesNotMatch(main, /handlerDeps\.\w+\s*=[^=]|Object\.assign\(handlerDeps/);
 });

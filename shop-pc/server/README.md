@@ -202,6 +202,9 @@ granted to staff logins.
    (jwt.ts: fitsDoor, for the web handler and the live updates alike: once the door shuts, an emergency login's live
    channel closes too). Once the name works again the door stays open 5 minutes ("Internet is back"), then shuts and sends pages
    to the https address. The setup page shows the address and a QR code; tablets keep the link while the PC answers.
+   The door has everything the normal address has, the owner's Update now too (main.ts makes both from one whole list; nothing is
+   added to it later). Why: the updates were added after the door took its copy. Example: Adam's router always blocks the normal name,
+   so his shop works on the emergency page every day; he was never told of version 1.9, and Update now said there was none.
 7. **Started again** (TRYING HYBRID AGAIN, a PC switched off, or whose business moved back to the cloud and wants to work
    without internet again): the setup page's
    "Start again on this PC" takes the owner's own username and password (checked by the cloud; OWNER_ONLY otherwise),
@@ -375,7 +378,8 @@ connection is cut, and a database that does not answer yet is waited for; the lo
 daily comparison flags only the tables that really differ, once a day; the move back to the cloud is refused while the
 copies differ and finishes once they match, also after a restart between the cloud's step and the PC's own; the hourly jobs
 put a wrong stock number right, save the missed months and erase a deleted customer's address, also after an outage; the owner's
-new password from the cloud reaches the owner's row once and nobody else's. `errorlog.int.test.ts` builds a cloud and a PC
+new password from the cloud reaches the owner's row once and nobody else's; last, the whole program (main.ts) runs on that
+database with no internet, and its emergency page answers the owner as the normal address does. `errorlog.int.test.ts` builds a cloud and a PC
 database and checks that a new, an emptied and a print-only PC's errors reach the cloud after the old PC's. These run when `FASOLYA_DEV_DB_URL` and
 `FASOLYA_DEV_ADMIN_URL` (the database owner's login) are set, and are skipped otherwise. `pairing.test.ts` and
 `cloud.test.ts` use a pretend cloud on this computer and always run.

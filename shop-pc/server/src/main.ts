@@ -33,7 +33,7 @@ import { keepPort } from "./port.ts";
 import { createNetwork } from "./network.ts";
 import { startEmergency, type Emergency } from "./emergency.ts";
 import { createPhotoLinks, createPhotoStore } from "./photos.ts";
-import { markWorks, startUpdates, type Updates } from "./updates.ts";
+import { markWorks, startUpdates } from "./updates.ts";
 import { runtimeOf, runtimeRoot, thisPlatform, type Platform } from "./releases.ts";
 import { postgresFailed, usePostgres } from "./postgres-windows.ts";
 import { spawnSync } from "node:child_process";
@@ -174,7 +174,22 @@ const network = createNetwork({ file: join(config.dataDir, "network.json") });
 const clock = config.cloudUrl ? startClock({ cloudUrl: config.cloudUrl, onChange: () => lifecycle?.clockChanged(),
   correct: installed && process.platform === "win32" ? () => runCommand("w32tm.exe", ["/resync", "/rediscover"]) : undefined,
   warn: async (here, real) => { const id = pairing?.identity(); if (id) await logClockDrift(db, id.id_business, here, real); return !!id; } }) : null;
-const handlerDeps: Parameters<typeof createHandler>[0] = { clockWrong: () => clock?.wrong() ?? false, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push, staffNow,
+// updates (updates.ts): only on an installed PC, which the launcher names (run.mjs); the release key comes from the install.
+// FASOLYA_PLATFORM: to try the updates on a developer's computer, which no package is built for (the updater then fetches
+// that platform's package, unpacks it and asks the launcher for it, exactly as on a shop PC)
+const platform = (process.env.FASOLYA_PLATFORM?.trim() as Platform | undefined) || thisPlatform();
+const updates = config.installDir && config.version && config.releasesUrl && platform
+  ? startUpdates({ dataDir: config.dataDir, version: config.version, platform, releasesUrl: config.releasesUrl,
+    publicKey: readFileSync(join(config.installDir, "release-key.pub"), "utf8"), runtimeDir,
+    postgresFixes: postgresFixes(),
+    // a second's wait: Update now's answer reaches the owner's screen before stop() closes every connection (without it they
+    // saw "No internet connection" while the update was in fact starting)
+    restart: () => { setTimeout(() => void stop(SWAP), 1000); } })
+  : null;
+// what every way in gets, whole before the first one is made: the emergency door takes a copy, so a part added later would be
+// missing there (Readonly: nothing is). Example: the updates came later; a shop that always works on the emergency page was
+// never told of a new version, and Update now said there was none
+const handlerDeps: Readonly<Parameters<typeof createHandler>[0]> = { updates: updates ?? undefined, clockWrong: () => clock?.wrong() ?? false, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push, staffNow,
   joins: cloud ? (idBill) => cloud.rpc<string[]>("read_bill_joins", { p_id_reservation: idBill }) : undefined,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => cloudVerifier.verify(t, n) } : undefined,
   emergency: () => emergency?.status() ?? null,
@@ -230,21 +245,6 @@ if (installed) setTimeout(guarded("telling the launcher this version works", () 
   // just installed by the owner: PostgreSQL's waiting fixes belong to this moment too (Linux; updates.ts)
   if (markWorks(join(config.dataDir, "versions"), config.version)) postgresFixes()?.request?.();
 }), 2 * 60_000).unref();
-
-// updates (updates.ts): only on an installed PC, which the launcher names (run.mjs); the release key comes from the install
-let updates: Updates | null = null;
-// FASOLYA_PLATFORM: to try the updates on a developer's computer, which no package is built for (the updater then fetches
-// that platform's package, unpacks it and asks the launcher for it, exactly as on a shop PC)
-const platform = (process.env.FASOLYA_PLATFORM?.trim() as Platform | undefined) || thisPlatform();
-if (config.installDir && config.version && config.releasesUrl && platform) {
-  updates = startUpdates({ dataDir: config.dataDir, version: config.version, platform, releasesUrl: config.releasesUrl,
-    publicKey: readFileSync(join(config.installDir, "release-key.pub"), "utf8"), runtimeDir,
-    postgresFixes: postgresFixes(),
-    // a second's wait: Update now's answer reaches the owner's screen before stop() closes every connection (without it they
-    // saw "No internet connection" while the update was in fact starting)
-    restart: () => { setTimeout(() => void stop(SWAP), 1000); } });
-  handlerDeps.updates = updates;
-}
 
 /** PostgreSQL's fixes. Linux: a request file the root helper watches (shop-pc/installer/deb: fasolya-postgres-fixes.path),
  *  and the result it writes back. Windows: the release carries them (postgres-windows.ts); only a failed switch is told. */
