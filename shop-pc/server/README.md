@@ -53,7 +53,8 @@ granted to staff logins.
    once. Example: the owner taps Switch and the copy starts seconds later, as before, with nothing asked in between. The PC
    freezes the cloud, copies the whole business into its database with the triggers off, each page of 1000 rows saved on its
    own, moves every id counter past the copied rows, records itself as the server, tells the cloud, and only then takes logins
-   (`download.ts`, `download_rows`, LOCAL START RULE). The old change history follows in the background. The copy runs as the
+   (`download.ts`, `download_rows`, LOCAL START RULE). The old change history follows in the background, tried again every 5 minutes, from where
+   it stopped, until it is done: the business cannot move back to the cloud before. The copy runs as the
    database's owner, the installer's login, the only one that may turn the triggers off; a copy cut off (internet, restart)
    goes on where it stopped, asking each table only from the rows it already holds. A field the cloud has and this PC's table
    does not, or a whole table it lacks, stops the copy (PC_OLDER) and saves that page nothing: the insert would drop it and still

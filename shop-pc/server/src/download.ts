@@ -152,9 +152,11 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
 }
 
 /** LOCAL START RULE step 5: the old Log rows, oldest first, after the PC has started. A restart simply goes on (a row
- *  already here is skipped). Rows past the cloud's highest Log id at the start are this PC's own, sent up meanwhile.
+ *  already here is skipped). `from`: the row to go on from after a try that failed, as `onPage` told it (Log rows are never deleted,
+ *  so a row keeps its place). Why: on slow internet a long history that began again at each try would never end. Rows past the cloud's highest Log id at the start are this PC's own, sent up meanwhile.
  *  Returns how many rows came, or null when it was done already. */
-export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusiness: number; logMaxId: number }): Promise<number | null> {
+export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusiness: number; logMaxId: number;
+  from?: number; onPage?: (next: number) => void }): Promise<number | null> {
   const client = openClient(opts.adminUrl);
   await client.connect();
   let total = 0;
@@ -162,7 +164,8 @@ export async function downloadLog(opts: { adminUrl: string; cloud: Cloud; idBusi
     // done once already (null): nothing to do
     if ((await client.query("SELECT is_log_download_done AS d FROM public.business_sync WHERE id_business = $1", [opts.idBusiness])).rows[0]?.d !== false) return null;
     const logColumns = await columnsOf(client, "log");
-    for (let offset = 0; ; offset += PAGE) {
+    for (let offset = opts.from ?? 0; ; offset += PAGE) {
+      opts.onPage?.(offset);
       const page = await opts.cloud.rpc<{ rows: { id: number }[] }>("download_rows", { p_table: "log", p_offset: offset }, {});
       if (page.rows.length) {
         const extra = fieldThisPcLacks("log", page.rows, logColumns);

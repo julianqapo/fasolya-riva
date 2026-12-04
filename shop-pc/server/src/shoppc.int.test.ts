@@ -232,6 +232,32 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
       (e: unknown) => e instanceof DownloadError && e.code === "PC_OLDER" && /log\.brand_new/.test((e as Error).message));
     assert.equal(await count(shop, "log"), 0, "a refused Log page saves nothing");
   }
+  // the internet drops at the second page of a long history (Riva's own rows again and again, taken back afterwards): the next
+  // try goes on from that page, and every row is here once
+  const realMax = await logMaxId(), logPages: number[] = [];
+  await source.query("SAVEPOINT long_history");
+  await source.query("SET LOCAL session_replication_role = replica");
+  await source.query(`INSERT INTO public.log SELECT (jsonb_populate_record(l, jsonb_build_object('id', $1 + row_number() OVER (ORDER BY g, l.id)))).*
+    FROM public.log l, generate_series(1, 1500) g WHERE l.id_business = 1 AND l.id <= $1 ORDER BY g, l.id LIMIT 1500`, [realMax]);
+  let from = 0, drop = true;
+  const dropping: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
+    if (name === "download_rows" && body.p_table === "log") {
+      logPages.push(Number(body.p_offset));
+      if (drop && Number(body.p_offset) > 0) { drop = false; throw new CloudError("CLOUD_UNREACHABLE", 0, "the internet dropped"); }
+    }
+    return fakeCloud.rpc(name, body);
+  } };
+  const old = async () => downloadLog({ adminUrl: shopAdmin, cloud: dropping, idBusiness: 1, logMaxId: await logMaxId(), from, onPage: (next) => { from = next; } });
+  await assert.rejects(old(), /internet dropped/);
+  assert.ok(await old() !== null);
+  assert.deepEqual(logPages.slice(0, 3), [0, 1000, 1000], "not from the start again");
+  assert.equal(await count(shop, "log"), await count(source, "log"), "every row, once");
+  await source.query("ROLLBACK TO SAVEPOINT long_history");
+  await shop.query("BEGIN");
+  await shop.query("SET LOCAL session_replication_role = replica");
+  await shop.query("DELETE FROM public.log WHERE id_business = 1");
+  await shop.query("UPDATE public.business_sync SET is_log_download_done = false WHERE id_business = 1");
+  await shop.query("COMMIT");
   assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }) !== null, true, "then the old Log rows");
   assert.equal(await count(shop, "log"), await count(source, "log"));
   assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }), null, "once only");

@@ -9,7 +9,7 @@ import { Readable } from "node:stream";
 import { createHandler } from "./server.ts";
 import { createPairing, PairingError, pcId, pcSecret, type OwnCopy, type Pairing } from "./pairing.ts";
 import type { Database } from "./db.ts";
-import type { Cloud } from "./cloud.ts";
+import { CloudError, type Cloud } from "./cloud.ts";
 
 /** A pretend database and cloud: nothing is emptied, printed or sent. */
 function pretend(unsent: number) {
@@ -27,7 +27,7 @@ function pretend(unsent: number) {
   return { db, cloud, watched, rpcs };
 }
 
-function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void } = {}) {
+function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { from?: number; onPage?: (next: number) => void }) => Promise<number | null> } = {}) {
   const calls: string[] = [];
   const pairing = {
     stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc" }),
@@ -38,7 +38,7 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
   const { db, cloud, watched, rpcs } = pretend(unsent);
   const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
     zone: async () => "Asia/Baghdad",
-    onOlder: more.onOlder, download: more.download as never });
+    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never });
   return { life, calls, watched, rpcs };
 }
 /** This PC's own database: it holds Riva's copy at that stage, or nothing. */
@@ -114,6 +114,45 @@ test("the move: a PC holding another business's data may be emptied by the owner
   assert.equal(await code(life.startAgain("owner", "Right#2026", false)), "ok");
   assert.ok(calls.includes("owner"), "emptied with the owner's login");
   await life.stop();
+});
+
+// before, it was tried once at each start: one lost connection on the first evening, and the business could not move back to
+// the cloud (sync_barrier_lock: LOG) until the PC was restarted
+test("the old change history: a try that fails is made again every 5 minutes, from where it stopped, until it is done", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+  const tries: (number | undefined)[] = [];
+  const { life } = setup("ready", 0, "hybrid", { downloadLog: async (o) => {
+    tries.push(o.from);
+    if (tries.length === 1) { o.onPage?.(3000); throw new CloudError("CLOUD_UNREACHABLE", 0, "the internet dropped"); }
+    if (tries.length === 2) throw new Error("the database is restarting");
+    return 500;
+  } });
+  const pass = async (ms: number) => { t.mock.timers.tick(ms); await settled(); };
+  await settled();
+  assert.deepEqual(tries, [0]);
+  await pass(4 * 60_000);
+  assert.equal(tries.length, 1, "not at once again");
+  await pass(60_000); await pass(5 * 60_000);
+  assert.deepEqual(tries, [0, 3000, 3000], "on from the page it stopped at");
+  await pass(60 * 60_000);
+  assert.equal(tries.length, 3, "done: never again");
+  t.mock.timers.reset();
+  await life.stop();
+});
+
+test("the old change history: a PC that stopped its work meanwhile asks for no more", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+  let tries = 0;
+  const { life } = setup("ready", 0, "hybrid", { downloadLog: async () => { tries++; throw new CloudError("SERVER_REPLACED", 400); } });
+  await settled();
+  assert.equal(tries, 1);
+  const end = life.stop();
+  t.mock.timers.tick(10 * 60_000); await settled();
+  assert.equal(tries, 1);
+  t.mock.timers.reset();
+  await end;
 });
 
 test("the program is older than the cloud: the new version is looked for at once, and once, not at every try", async (t) => {

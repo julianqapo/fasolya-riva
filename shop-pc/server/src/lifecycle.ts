@@ -48,7 +48,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   /** the copy just stopped because this PC's program is older than the cloud: the new version is looked for now, not at the next hour */
   onOlder?: () => void;
   /** the first copy (download.ts); a test passes its own so the steps around it can be tried without a database */
-  download?: typeof downloadBusiness }) {
+  download?: typeof downloadBusiness;
+  /** the old Log rows after it (download.ts); a test passes its own, for the same reason */
+  downloadLog?: typeof downloadLog }) {
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
@@ -77,7 +79,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
         p_photos_to_fetch: x.to_fetch, p_photos_sent: x.sent, p_photos_to_send: x.to_send }) });
     // the nightly recount, the monthly figures, the clean-ups (hourly.ts): for a hybrid business only this PC does them
     hourly = startHourly({ adminUrl: opts.adminUrl, db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
-    void copyLog(id.id_business);
+    void copyLog(id.id_business, sync);
     opts.onReady();
   }
 
@@ -99,15 +101,23 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     await tick();
   }
 
-  /** LOCAL START RULE step 5, in the background, until it is done (business_sync.is_log_download_done): a failure or a
-   *  restart goes on at the next start, skipping the rows already here. */
-  async function copyLog(idBusiness: number) {
+  /** LOCAL START RULE step 5, in the background, until it is done (business_sync.is_log_download_done): a try that fails is made
+   *  again in 5 minutes, from the page it stopped at (`from`), as long as this PC works on its own copy (`work`); a restart
+   *  goes on too, skipping the rows already here. Why: until it is done the business cannot move back to the cloud (SYNC
+   *  BARRIER). Example: the internet dropped for a minute on the first evening, and three weeks later Riva's move was
+   *  refused, until someone happened to restart the PC. */
+  async function copyLog(idBusiness: number, work: Sync, from = 0) {
+    if (stopped || sync !== work) return;
     try {
       const list = await opts.cloud.rpc<{ log_max_id: number }>("download_rows", { p_table: null, p_offset: 0 }, {});
-      const n = await downloadLog({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness, logMaxId: list.log_max_id });
+      const n = await (opts.downloadLog ?? downloadLog)({ adminUrl: opts.adminUrl, cloud: opts.cloud, idBusiness, logMaxId: list.log_max_id,
+        from, onPage: (next) => { from = next; } });
       if (n !== null) say(`old change history copied (${n} rows)`);
     } catch (e) {
-      say(`change history copy waits for the next start: ${(e as Error).message}`);
+      if (stopped || sync !== work) return;
+      if (!(e instanceof DownloadError || e instanceof CloudError)) failed("copying the old change history", e);
+      say(`change history copy: again in 5 minutes: ${(e as Error).message}`);
+      setTimeout(() => void copyLog(idBusiness, work, from), 5 * 60_000).unref();
     }
   }
 

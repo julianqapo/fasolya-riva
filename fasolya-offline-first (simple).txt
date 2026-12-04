@@ -137,7 +137,12 @@ MODE A — HYBRID (local server is source of truth)
     5. In the background, after the server has started: download the old Log
        rows from the cloud, oldest first, with triggers off (so they are NOT
        queued back to the cloud, which already has them). Inserts use
-       ON CONFLICT DO NOTHING, so after a restart it simply continues. When
+       ON CONFLICT DO NOTHING, so after a restart it simply continues. A try
+       that fails (the internet drops) is made again every 5 minutes, from the
+       page it stopped at, until it is done. Why: until then the business cannot
+       move back to the cloud (SYNC BARRIER, reason LOG). Example: one minute
+       without internet on the first evening blocked Riva's move three weeks
+       later, until someone happened to restart the PC. When
        every Log row up to the cloud's highest id at start is present, set
        business_sync.is_log_download_done = true.
        Why Log last: after a year Log is usually by far the biggest table, and

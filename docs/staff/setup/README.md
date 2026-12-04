@@ -39,7 +39,7 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   total_rows, 0162), and the PC counts each page it writes. Why: a bar that moved only between tables sat still for
   minutes on a business with thousands of bills, and the owner could not tell a slow copy from a stuck one. The cloud
   takes no orders meanwhile (SWITCH FROM CLOUD TO HYBRID). A business already in hybrid (a replaced PC) is copied at once.
-  The old change history comes afterwards in the background and is not in the percentage.
+  The old change history comes afterwards in the background, tried again by itself until it is done, and is not in the percentage.
 - **Ready:** **Open the app** goes to the login on this PC. While photos still move (owner, 2026-12-01: the tables first,
   then the photos), a bar under it with the percentage, "138 of 300 photos copied" (or "sent to the cloud") and the time
   left; the page asks the PC again every 3 seconds. A hybrid PC also shows its emergency address on the Wi-Fi
