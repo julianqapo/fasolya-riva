@@ -66,8 +66,8 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = (f: string) => join(dir, f);
   const read = (f: string) => { try { return readFileSync(file(f), "utf8"); } catch { return null; } };
-  // written whole then renamed, owner-only: the key never sits half-written, and other users of the PC cannot read it
-  const write = (f: string, text: string) => { writeFileSync(file(`${f}.new`), text, { mode: 0o600 }); renameSync(file(`${f}.new`), file(f)); };
+  // written whole, forced to the disk, then renamed, owner-only: the key never sits half-written, also after a power cut, and other users of the PC cannot read it
+  const write = (f: string, text: string) => { writeFileSync(file(`${f}.new`), text, { mode: 0o600, flush: true }); renameSync(file(`${f}.new`), file(f)); };
   // server: set only once it really listens; busy: one attempt at a time (the hourly one and a port retry never overlap)
   let server: Server | null = null, stopped = false, lastAddress: string | null = null, busy = false;
   const timers: NodeJS.Timeout[] = [];

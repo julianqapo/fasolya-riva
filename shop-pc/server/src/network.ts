@@ -77,7 +77,7 @@ export function createNetwork(opts: { file: string; list?: () => Card[]; route?:
     /** A staff member's choice; false when no such card is there now (it was unplugged meanwhile). */
     choose(name: string): boolean {
       if (!cards().some((c) => c.name === name)) return false;
-      writeFileSync(`${opts.file}.new`, JSON.stringify({ card: name }), { mode: 0o600 });
+      writeFileSync(`${opts.file}.new`, JSON.stringify({ card: name }), { mode: 0o600, flush: true });
       renameSync(`${opts.file}.new`, opts.file);
       chosen = name;
       say(`tablets reach this PC on ${name} (${status().address})`);

@@ -152,3 +152,23 @@ test("every door of the program goes through guarded()", () => {
   assert.deepEqual(bad, [], "open it with guarded() (guard.ts)");
   assert.match(readFileSync(new URL("main.ts", dir), "utf8"), /process\.on\("unhandledRejection"/, "a background job that fails is logged, never the end of the program");
 });
+
+// renamed before its bytes are on the disk, a file can be empty under its real name after a power cut: an empty photo the PC
+// believes it has, an empty certificate key
+test("a file that is written and then renamed is forced to the disk first", () => {
+  const bad: string[] = [];
+  let seen = 0;
+  for (const dir of [new URL(".", import.meta.url), new URL("../../installer/", import.meta.url)]) {
+    for (const f of readdirSync(dir).filter((x) => /\.(ts|mjs)$/.test(x) && !x.includes(".test."))) {
+      const src = readFileSync(new URL(f, dir), "utf8");
+      for (const m of src.matchAll(/renameSync\(/g)) {
+        const write = src.lastIndexOf("writeFileSync(", m.index);
+        if (write < 0) continue;   // it names something unpacked, not a file it wrote
+        seen++;
+        if (!src.slice(write, m.index).includes("flush: true")) bad.push(f);
+      }
+    }
+  }
+  assert.ok(seen >= 6, `${seen} places looked at`);
+  assert.deepEqual(bad, [], "writeFileSync(…, { flush: true }) before renameSync");
+});

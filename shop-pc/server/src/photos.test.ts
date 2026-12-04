@@ -2,7 +2,7 @@
 // only paths the database builds reach the folder, a file is written whole, a link shows only its own photo until it ends.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createPhotoLinks, createPhotoStore, isWebp } from "./photos.ts";
@@ -24,6 +24,14 @@ test("the folder takes only the paths the database builds, written whole", () =>
       assert.equal(s.has(bad), false, bad);
       assert.throws(() => s.write(bad, webp), bad);
     }
+    // a half-saved photo (the power went out): found, and only such a name beside a photo is removed
+    const part = "products/1001/5.webp.0a1b2c3d.part", other = "products/1001/notes.txt";
+    for (const f of [part, other]) writeFileSync(join(dir, f), "half");
+    assert.ok(s.list().some((f) => f.local === part), "the clean-up finds it");
+    for (const bad of [`1/${other}`, "1/products/1001/../../x.0a1b2c3d.part", "1/products/1001/notes.txt.0a1b2c3d.part"]) s.remove(bad);
+    s.remove(`1/${part}`);
+    assert.deepEqual(readdirSync(join(dir, "products/1001")).sort(), ["5.webp", "notes.txt"], "the half one is gone, the photo and anything else stay");
+    rmSync(join(dir, other));
     s.remove("1/products/1001/5.webp");
     assert.equal(s.has("1/products/1001/5.webp"), false);
     s.write("1/products/7/8.webp", webp);

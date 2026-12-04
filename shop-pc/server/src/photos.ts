@@ -40,16 +40,21 @@ export function createPhotoStore(dir: string) {
     businessOf: (cloudPath: string): number | null => { const m = CLOUD_PATH.exec(cloudPath); return m ? Number(m[1]) : null; },
     has: (cloudPath: string) => { const f = file(cloudPath); return !!f && existsSync(f); },
     read: (cloudPath: string): Buffer | null => { const f = file(cloudPath); try { return f ? readFileSync(f) : null; } catch { return null; } },
-    /** Written whole or not at all: a crash halfway never leaves half a photo under its name. */
+    /** Written whole, forced to the disk, then named: a power cut never leaves half a photo, or an empty one, under its name. */
     write(cloudPath: string, bytes: Buffer) {
       const f = file(cloudPath);
       if (!f) throw new Error("not a photo path");
       mkdirSync(dirname(f), { recursive: true });
       const tmp = `${f}.${randomBytes(4).toString("hex")}.part`;
-      writeFileSync(tmp, bytes, { mode: 0o600 });
+      writeFileSync(tmp, bytes, { mode: 0o600, flush: true });
       renameSync(tmp, f);
     },
-    remove(cloudPath: string) { const f = file(cloudPath); if (f) rmSync(f, { force: true }); },
+    /** A photo, or the half-saved one (.part) a power cut or a full disk left beside it. */
+    remove(cloudPath: string) {
+      const part = /\.[0-9a-f]{8}\.part$/.exec(cloudPath)?.[0] ?? "";
+      const f = file(cloudPath.slice(0, cloudPath.length - part.length));
+      if (f) rmSync(f + part, { force: true });
+    },
     /** Every photo file here, as products/<product>/<id>.webp, with when it was last written. */
     list(): { local: string; at: number }[] {
       const out: { local: string; at: number }[] = [];
@@ -202,7 +207,7 @@ export function startPhotoWorker(opts: { db: Database; cloud: Cloud; idBusiness:
       await tell(true);
       fetching = null; sending = null;
     } else await tell();
-    // files whose photo was removed: here at once (after a while, so a photo being added is never taken)
+    // files whose photo was removed, and half-saved ones: here at once (after a while, so a photo being added is never taken)
     const kept = new Set(rows.map((r) => r.cloud_path.replace(/^\d+\//, "")));
     for (const f of opts.store.list())
       if (!kept.has(f.local) && now() - f.at > LEFT_MS) opts.store.remove(`${opts.idBusiness}/${f.local}`);
