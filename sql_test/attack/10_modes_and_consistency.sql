@@ -113,15 +113,15 @@ CREATE FUNCTION pg_temp.owner_logs(b bigint, t text, k text) RETURNS bigint LANG
 -- 901 made hybrid (a test setup step, as Q01 does): pairing a new PC still works (a dead PC is replaced), and is recorded on business_sync
 UPDATE public.business SET sync_type = 'hybrid' WHERE id = 901;
 SELECT pg_temp.owner_logs(901, 'business_sync', 'id_local_server') AS logs_901 \gset
-SELECT atk.allowed(atk.staff(901, 5001), $$SELECT public.request_local_server('dddddddd-0000-4000-8000-000000000901')$$, 'Q05 setup: a waiter asks from the new PC');
-SELECT atk.allowed(atk.owner_email(901), $$SELECT public.approve_local_server('dddddddd-0000-4000-8000-000000000901')$$, 'Q05 allowed: pair a new server on a hybrid business');
+SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.request_local_server(%L)', atk.secret('new 901')), 'Q05 setup: a waiter asks from the new PC');
+SELECT atk.allowed(atk.owner_email(901), format('SELECT public.approve_local_server(%L)', atk.pc('new 901')), 'Q05 allowed: pair a new server on a hybrid business');
 SELECT ok((SELECT server_approved_at IS NOT NULL FROM public.business_sync WHERE id_business = 901), 'Q05 hybrid: the pairing time is recorded');
 SELECT is(pg_temp.owner_logs(901, 'business_sync', 'id_local_server'), :logs_901::bigint, 'Q05 hybrid: no Log row on the read-only cloud copy');
 -- 902 is in cloud mode: every owner action writes a Log row
-SELECT atk.allowed(atk.staff(902, 5001), $$SELECT public.request_local_server('dddddddd-0000-4000-8000-000000000902')$$, 'Q05 setup: a waiter asks from the PC');
-SELECT atk.allowed(atk.owner_email(902), $$SELECT public.approve_local_server('dddddddd-0000-4000-8000-000000000902')$$, 'Q05 allowed: pair a server (cloud mode)');
+SELECT atk.allowed(atk.staff(902, 5001), format('SELECT public.request_local_server(%L)', atk.secret('new 902')), 'Q05 setup: a waiter asks from the PC');
+SELECT atk.allowed(atk.owner_email(902), format('SELECT public.approve_local_server(%L)', atk.pc('new 902')), 'Q05 allowed: pair a server (cloud mode)');
 SELECT is((SELECT details #>> '{id_local_server,new_value}' FROM public.log WHERE id_business = 902 AND table_name = 'business_sync' AND details ? 'id_local_server'),
-  'dddddddd-0000-4000-8000-000000000902', 'Q05 pairing writes a Log row with the new server');
+  atk.pc('new 902')::text, 'Q05 pairing writes a Log row with the new server');
 SELECT atk.allowed(atk.owner(902), $$SELECT public.set_owner_pos_login('boss2', 'Pass#1234')$$, 'Q05 allowed: the owner sets the POS login');
 SELECT ok((SELECT count(*) FROM public.log WHERE id_business = 902 AND table_name = 'staff' AND id_staff = (SELECT id FROM public.staff WHERE id_business = 902 AND is_admin)) >= 1,
   'Q05 the POS login change writes a Log row');
@@ -137,36 +137,38 @@ SELECT is(atk.drift(), '', 'M03 no cache differs from its rows');
 
 -- Q11 SERVER APPROVAL RULE (0094, 0095): any staff member asks from a new PC, it only waits, and only the owner approves
 -- it (with a fresh email login) or rejects it. The shop is 903 (cloud mode); PC A and PC B are two new mini-PCs.
-\set pcA '\'aaaaaaaa-0000-4000-8000-000000000903\''
-\set pcB '\'bbbbbbbb-0000-4000-8000-000000000903\''
 CREATE FUNCTION pg_temp.waiting(b bigint) RETURNS text LANGUAGE sql AS
   $f$ SELECT COALESCE(pending_local_server::text, '-') || '/' || COALESCE(pending_requested_by::text, '-') FROM public.business_sync WHERE id_business = b $f$;
-SELECT atk.refused(atk.cust(atk.c(5)), format('SELECT public.request_local_server(%L)', :pcA), 'NO_PERMISSION', 'Q11 a customer asks for a PC');
-SELECT atk.refused(atk.staff(903, 5004), format('SELECT public.request_local_server(%L)', :pcA), 'STAFF_INACTIVE', 'Q11 a suspended member asks');
-SELECT atk.refused(atk.staff(903, 5002), 'SELECT public.request_local_server(NULL)', 'INVALID_VALUE', 'Q11 a request with no PC id');
-SELECT atk.allowed(atk.staff(903, 5002), format('SELECT public.request_local_server(%L)', :pcA), 'Q11 allowed: a member with no permission asks for PC A');
-SELECT is(pg_temp.waiting(903), 'aaaaaaaa-0000-4000-8000-000000000903/5002', 'Q11 PC A waits, asked by member 5002');
-SELECT is(pg_temp.waiting(902) LIKE 'aaaaaaaa%', false, 'Q11 another business is not touched');
-SELECT is(atk.run(atk.server(903, 'sync', 'aaaaaaaa-0000-4000-8000-000000000903'), 'SELECT public.get_sync_position()'), 'SERVER_REPLACED',
+SELECT atk.refused(atk.cust(atk.c(5)), format('SELECT public.request_local_server(%L)', atk.secret('A')), 'NO_PERMISSION', 'Q11 a customer asks for a PC');
+SELECT atk.refused(atk.staff(903, 5004), format('SELECT public.request_local_server(%L)', atk.secret('A')), 'STAFF_INACTIVE', 'Q11 a suspended member asks');
+SELECT atk.refused(atk.staff(903, 5002), 'SELECT public.request_local_server(NULL)', 'INVALID_VALUE', 'Q11 a request with no secret');
+SELECT atk.allowed(atk.staff(903, 5002), format('SELECT public.request_local_server(%L)', atk.secret('A')), 'Q11 allowed: a member with no permission asks for PC A');
+SELECT is(pg_temp.waiting(903), atk.pc('A') || '/5002', 'Q11 PC A waits, asked by member 5002');
+SELECT is(pg_temp.waiting(902) LIKE atk.pc('A') || '%', false, 'Q11 another business is not touched');
+SELECT is(atk.run(atk.server(903, 'sync', atk.pc('A')), 'SELECT public.get_sync_position()'), 'SERVER_REPLACED',
   'Q11 the waiting PC is refused by the cloud: it is not the server yet');
-SELECT atk.refused(atk.staff(903, 5003), format('SELECT public.approve_local_server(%L)', :pcA), 'NO_PERMISSION', 'Q11 staff with every permission approve it');
-SELECT atk.refused(atk.owner(903), format('SELECT public.approve_local_server(%L)', :pcA), 'REAUTH_NEEDED', 'Q11 the owner''s POS login approves it');
+SELECT atk.refused(atk.staff(903, 5003), format('SELECT public.approve_local_server(%L)', atk.pc('A')), 'NO_PERMISSION', 'Q11 staff with every permission approve it');
+SELECT atk.refused(atk.owner(903), format('SELECT public.approve_local_server(%L)', atk.pc('A')), 'REAUTH_NEEDED', 'Q11 the owner''s POS login approves it');
 SELECT atk.refused(atk.owner_email(903), format('SELECT public.approve_local_server(%L)', gen_random_uuid()), 'SERVER_NOT_PENDING',
   'Q11 the owner approves a PC that is not waiting');
-SELECT atk.allowed(atk.staff(903, 5001), format('SELECT public.request_local_server(%L)', :pcB), 'Q11 allowed: a newer request (PC B) replaces A');
-SELECT atk.refused(atk.owner_email(903), format('SELECT public.approve_local_server(%L)', :pcA), 'SERVER_NOT_PENDING',
+SELECT atk.allowed(atk.staff(903, 5001), format('SELECT public.request_local_server(%L)', atk.secret('B')), 'Q11 allowed: a newer request (PC B) replaces A');
+SELECT atk.refused(atk.owner_email(903), format('SELECT public.approve_local_server(%L)', atk.pc('A')), 'SERVER_NOT_PENDING',
   'Q11 the owner approves PC A from an old screen after B replaced it');
 SELECT atk.refused(atk.staff(903, 5003), 'SELECT public.reject_local_server()', 'NO_PERMISSION', 'Q11 staff reject the waiting PC');
 SELECT atk.allowed(atk.owner(903), 'SELECT public.reject_local_server()', 'Q11 allowed: the owner rejects PC B (any owner login: it switches nothing off)');
 SELECT is(pg_temp.waiting(903), '-/-', 'Q11 nothing waits after the rejection');
 SELECT atk.refused(atk.owner(903), 'SELECT public.reject_local_server()', 'SERVER_NOT_PENDING', 'Q11 reject twice (two tablets)');
-SELECT atk.allowed(atk.staff(903, 5001), format('SELECT public.request_local_server(%L)', :pcB), 'Q11 setup: PC B asks again');
-SELECT atk.allowed(atk.owner_email(903, '0', 'otp'), format('SELECT public.approve_local_server(%L)', :pcB), 'Q11 allowed: the owner approves PC B');
+SELECT atk.allowed(atk.staff(903, 5001), format('SELECT public.request_local_server(%L)', atk.secret('B')), 'Q11 setup: PC B asks again');
+SELECT atk.allowed(atk.owner_email(903, '0', 'otp'), format('SELECT public.approve_local_server(%L)', atk.pc('B')), 'Q11 allowed: the owner approves PC B');
 SELECT is((SELECT id_local_server::text || '/' || pg_temp.waiting(903) FROM public.business_sync WHERE id_business = 903),
-  'bbbbbbbb-0000-4000-8000-000000000903/-/-', 'Q11 PC B is the server and the request is cleared');
-SELECT isnt(atk.run(atk.server(903, 'sync', 'bbbbbbbb-0000-4000-8000-000000000903'), 'SELECT public.get_sync_position()'), 'SERVER_REPLACED',
+  atk.pc('B') || '/-/-', 'Q11 PC B is the server and the request is cleared');
+SELECT isnt(atk.run(atk.server(903, 'sync', atk.pc('B')), 'SELECT public.get_sync_position()'), 'SERVER_REPLACED',
   'Q11 the approved PC is accepted by the cloud');
-SELECT atk.refused(atk.staff(903, 5001), format('SELECT public.request_local_server(%L)', :pcB), 'INVALID_VALUE', 'Q11 asking for the PC that is already the server');
+SELECT atk.refused(atk.staff(903, 5001), format('SELECT public.request_local_server(%L)', atk.secret('B')), 'INVALID_VALUE', 'Q11 asking for the PC that is already the server');
+-- SHOP PC SECRET RULE: one PC serves one business. PC B also asks for 902, whose owner says yes to it
+SELECT atk.allowed(atk.staff(902, 5001), format('SELECT public.request_local_server(%L)', atk.secret('B')), 'Q11 setup: PC B asks for 902 too');
+SELECT atk.refused(atk.owner_email(902), format('SELECT public.approve_local_server(%L)', atk.pc('B')), 'SERVER_ELSEWHERE',
+  'Q11 the owner of 902 approves the PC that is 903''s server');
 SELECT ok(pg_temp.owner_logs(903, 'business_sync', 'id_local_server') >= 1, 'Q11 the approval leaves a Log row (cloud mode)');
 
 -- M02 (0127): the nightly job is run only by the database owner (cloud) or the shop PC's job runner: no login may start

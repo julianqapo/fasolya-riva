@@ -7,7 +7,8 @@
 //      internet, a lost answer, a power cut) GOES ON WHERE IT STOPPED: each table starts from the rows it already has
 //      (owner, 2026-12-02). Why it can: the cloud is frozen and pages come in key order, so the rows here are always the
 //      first rows of the table. Business and business_sync come first, together, with this PC's id, so a half copy is
-//      always known as this PC's own. (Replaced: one transaction, refused with LOCAL_NOT_EMPTY on any retry; when the
+//      always known as this PC's own, and as 'cloud' until the PC opens (pairing.ts: markReady), so a restart never takes
+//      a half copy for a whole one. (Replaced: one transaction, refused with LOCAL_NOT_EMPTY on any retry; when the
 //      cloud's answer to 'hybrid_started' was lost, the PC refused its own copy for good while the cloud stayed frozen.)
 //      A field the cloud's row has and this PC's table does not stops the copy (PC_OLDER) and saves that page nothing:
 //      the insert would otherwise drop the field and still say the copy worked. Why: the cloud is updated first, so a PC
@@ -106,7 +107,8 @@ export async function downloadBusiness(opts: { adminUrl: string; cloud: Cloud; i
       await step(async () => {
         await page("business", 0);
         await page("business_sync", 0);
-        await client.query("UPDATE public.business_sync SET id_local_server = $2 WHERE id_business = $1", [opts.idBusiness, opts.idLocalServer]);
+        await client.query("UPDATE public.business_sync SET id_local_server = $2, is_replaced = false, is_lockdown_mode = false WHERE id_business = $1", [opts.idBusiness, opts.idLocalServer]);
+        await client.query("UPDATE public.business SET sync_type = 'cloud' WHERE id = $1", [opts.idBusiness]);   // not finished: pairing.ts reads it at a restart
       });
     }
     for (const [i, table] of tables.entries()) {

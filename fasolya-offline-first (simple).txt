@@ -228,15 +228,19 @@ MODE A — HYBRID (local server is source of truth)
        Signing Keys, then sets in the dashboard, never in the repo (cloud/functions/README.md; replaced
        2026-11-30: the legacy JWT secret, which Supabase is retiring); it reaches the database with the
        project's own database login and switches to the role fasolya_login for the check (that login is a
-       member of fasolya_login, 0061). Point b (pairing) is built (2026-11-30): the PC asks with its business's link name
-       and its own id (kind "server"); check_local_server (0159, as fasolya_login) says whether it is the active server;
+       member of fasolya_login, 0061). Point b (pairing) is built (2026-11-30): the PC asks with its secret, which it
+       makes from its local key (point 2; kind "server"; sql/RULES.md: SHOP PC SECRET RULE; replaced 2026-12-03: with its
+       business's link name and its id); check_local_server (0213, as fasolya_login) says whether it is the active server and of
+       which business;
        both tokens last 24 hours and the PC asks again each day, so a PC switched off gets none.
        If the cloud key ever leaks, a new one is made, imported and rotated to, and the old one revoked:
        every staff device then logs in again and every local server is
        approved again.
     2. THE LOCAL KEY: each local server makes its own key at install, on that
        PC. It signs only POS logins for that PC's own database (hybrid mode,
-       the JWT claims shim, LOCAL LOGIN RULE). The cloud never accepts it.
+       the JWT claims shim, LOCAL LOGIN RULE). The cloud never accepts a login
+       signed with it. The PC also makes its secret from it, which proves to
+       the cloud which PC it is (sql/RULES.md: SHOP PC SECRET RULE).
     3. Cloud mode with a local server (printers): the local server signs
        nothing. A tablet's login goes through the local server to the signing
        function, and the tablet gets the cloud's token back; the local server
@@ -258,9 +262,9 @@ MODE A — HYBRID (local server is source of truth)
   Riva's mini-PC, signs a login "business 42, the owner's staff row" at home,
   and the cloud treats him as the owner of Adam's café; with a Supabase admin
   login signed by the same key he could also change any owner's email. With
-  this rule the shop PC holds only its own local key, which opens nothing on
-  the cloud, and its device token, which opens only its own business and
-  stops working when the owner approves a new server.
+  this rule the shop PC holds only its own local key, which signs nothing the
+  cloud accepts and gets only this PC's own two logins there, and those open
+  only its own business and stop working when the owner approves a new server.
 
 -----------------------------------------------------------------------------
 MODE B — ONLINE (cloud Postgres is source of truth)

@@ -1,6 +1,7 @@
 // shop-pc/server/src/key.ts — THE LOCAL KEY (TOKEN SIGNING RULE, design notes): made once on this PC, kept in one file
 // only this program reads, never sent anywhere. It signs the staff logins of this PC's own database (hybrid mode); the
-// cloud never accepts it, so a copy opens nothing on the cloud.
+// cloud never accepts those. This PC's secret for the cloud is worked out from it too (pairing.ts, SHOP PC SECRET RULE): a
+// machine without this file is not this PC.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -16,7 +17,8 @@ export function loadLocalKey(file: string): string {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
     const key = randomBytes(32).toString("base64url");
-    writeFileSync(file, key + "\n", { mode: 0o600, flag: "wx" });
+    // forced to the disk: a power cut now must not leave an empty key, which would stop every later start
+    writeFileSync(file, key + "\n", { mode: 0o600, flag: "wx", flush: true });
     return key;
   }
 }

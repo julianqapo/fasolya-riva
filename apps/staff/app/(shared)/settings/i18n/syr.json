@@ -206,6 +206,7 @@
   "toast.pc_rejected": "ܒܥܘܬܐ ܐܣܬܠܝܬ",
   "toast.pc_switch": "ܫܢܐ: ܡܚܫܒܢܐ ܡܦܩ ܨܘܪܬܐ ܕܥܒܕܐ",
   "error.SERVER_NOT_PENDING": "ܡܚܫܒܢܐ ܐܚܪܢܐ ܒܥܐ ܡܢ ܗܝܕܝܢ. ܚܙܝ ܬܘܒ ܩܕܡ ܕܬܩܒܠ.",
+  "error.SERVER_ELSEWHERE": "ܡܚܫܒܢܐ ܗܢܐ ܡܢ ܟܕܘ ܦܠܚ ܠܥܒܕܐ ܐܚܪܢܐ. ܐܦܠܚ ܡܚܫܒܢܐ ܐܚܪܢܐ ܠܥܒܕܐ ܗܢܐ.",
   "help.pc_approve.summary": "ܥܒܕ ܠܡܚܫܒܢܐ ܕܒܥܐ ܚܕܡܐ ܕܥܒܕܐ ܗܢܐ.",
   "help.pc_approve.step.1": "ܚܙܝ ܡܢܘ ܒܥܐ ܘܐܡܬܝ، ܘܩܒܘܠ.",
   "help.pc_approve.warning": "ܡܚܫܒܢܐ ܥܬܝܩܐ ܫܠܐ ܠܓܡܪ؛ ܡܕܡ ܕܠܐ ܫܕܪ ܐܒܕ.",

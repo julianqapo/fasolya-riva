@@ -86,7 +86,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
 
   /** Moved back to the cloud (SYNC BARRIER): the work on this PC's own copy ends, then cloud mode begins at once, so tickets
    *  keep printing and tablets keep their address. The local print worker is waited for first: two at once could both print
-   *  a ticket. A crash before markMoved: the next start's sync worker says "moved" again. */
+   *  a ticket. A crash before this: the database says it moved (sync_barrier_end), so the next start begins in cloud mode. */
   async function carryOnForTheCloud() {
     await printing?.stop(); await logs?.stop(); await photoWork?.stop(); await hourly?.stop();
     printing = null; logs = null; photoWork = null; hourly = null; sync = null;
@@ -132,7 +132,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       // only now does the cloud stop waiting; refused when the owner went back to cloud meanwhile (SERVER_REPLACED). Once
       // the cloud has it, the next renewal shows no switch any more, so a retry after a lost answer only opens the PC
       if (switching) await opts.cloud.rpc("switch_step", { p_step: "hybrid_started" });
-      p.markReady();
+      await p.markReady();
       problem = null;
       say(`ready: ${done.rows} rows copied`);
       startWork();

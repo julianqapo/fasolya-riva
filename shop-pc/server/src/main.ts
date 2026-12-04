@@ -23,7 +23,7 @@ import { createCloud } from "./cloud.ts";
 import { createOrders, keepOrdersLive } from "./orders.ts";
 import { createPushRelay } from "./push.ts";
 import { keepBillRequests } from "./bill-requests.ts";
-import { createPairing } from "./pairing.ts";
+import { createPairing, ownDatabase } from "./pairing.ts";
 import { startLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { createPrinters } from "./printers.ts";
 import { startHttps, type Https } from "./https.ts";
@@ -37,7 +37,7 @@ import { markWorks, startUpdates, type Updates } from "./updates.ts";
 import { runtimeOf, runtimeRoot, thisPlatform, type Platform } from "./releases.ts";
 import { postgresFailed, usePostgres } from "./postgres-windows.ts";
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const config = readConfig();
 const installed = !!(config.installDir && config.version);
@@ -91,6 +91,11 @@ const db = openDatabase(config.dbUrl);
 const catalog = await readCatalog(db.catalog);
 const key = loadLocalKey(config.keyFile);
 
+// which business this PC serves: its own database or the cloud says it, no file (pairing.ts); a PC set up by hand skips it
+const pairing = config.slug ? null : await createPairing({ own: ownDatabase(config.adminDbUrl), key, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey });
+// the files older versions kept it in, cloud logins among them
+if (pairing) for (const f of ["pairing.json", "cloud-token", "sync-token"]) rmSync(join(config.dataDir, f), { force: true });
+
 // NOTHING STOPS THE PROGRAM (guard.ts): from here on a background job that fails is logged for the developer and the rest
 // goes on; every loop has its own next round. A failure before this line (no database, a failed migration) does end it: the
 // launcher then starts it again or goes back to the version before
@@ -114,8 +119,9 @@ const live = createLive({ key, verify: cloudVerifier ? (t, n) => cloudVerifier.v
 const listener = listen(config.dbUrl, live, () => lifecycle?.wake());
 
 // the cloud: app orders with this PC's device token (orders.ts), its changes with its sync token (sync.ts)
-const cloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: config.cloudTokenFile }) : null;
-const syncCloud = config.cloudUrl ? createCloud({ url: config.cloudUrl, key: config.cloudKey, tokenFile: join(config.dataDir, "sync-token") }) : null;
+const cloudAs = (kind: "server" | "sync") => (pairing ? createCloud({ url: config.cloudUrl, key: config.cloudKey,
+  token: () => pairing.login(kind), business: () => pairing.identity()?.id_business ?? null }) : null);
+const cloud = cloudAs("server"), syncCloud = cloudAs("sync");
 const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets
 const orders = cloud ? createOrders({ db, cloud }) : undefined;
 // a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
@@ -130,7 +136,6 @@ const photos = { store: photoStore, links: createPhotoLinks() };
 const printers = createPrinters();
 
 // pairing, the first copy and the sync worker, one after the other (lifecycle.ts); a PC set up by hand skips them
-const pairing = config.slug ? null : createPairing({ dataDir: config.dataDir, cloudUrl: config.cloudUrl, cloudKey: config.cloudKey });
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
     send: printers.send, zone, photos: photoStore, onCloudChange: (c) => live.deliver(c),
@@ -138,8 +143,6 @@ if (pairing && cloud && syncCloud) {
     // moved back to the cloud: the cloud approves the app orders itself now
     onMoved: () => { stopOrders?.(); stopOrders = null; } });
   console.log(`this PC's setup page: http://localhost:${config.port}/setup/`);
-} else if (cloud && orders) {
-  stopOrders = keepHybridWork();
 }
 /** What a hybrid PC at work keeps in step with the cloud: the waiting app orders (orders.ts) and the customers' "Ask for
  *  the bill" (bill-requests.ts). */
@@ -209,7 +212,8 @@ if (pairing && cloud && config.httpsPort > 0) {
       warn: async (days, reason) => { if (!pairing.state().replaced) await logCertificateNotRenewed(db, id.id_business, days, reason); } });
   });
   startWhenNamed();
-  setInterval(startWhenNamed, 60_000).unref();
+  // every 5 seconds: a PC that serves a cloud business knows its name only once the cloud answered, a moment after the start
+  setInterval(startWhenNamed, 5_000).unref();
 }
 /** Points the public name at the card in use, and looks at the emergency door again. Called when the route is known
  *  and when the owner chooses a card: not at the next 5 minutes, and not while the card is still unknown. */

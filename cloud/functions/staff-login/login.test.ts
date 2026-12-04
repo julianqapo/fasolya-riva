@@ -2,7 +2,7 @@
 // counts tries by the address the proxy saw, and refuses odd requests before they reach the database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowedOrigin, claimsFor, clientAddress, readInput, readServerInput, readSigningKey, serverClaimsFor, signJwt } from "./login.ts";
+import { allowedOrigin, claimsFor, clientAddress, readInput, readServerSecret, readSigningKey, serverClaimsFor, signJwt } from "./login.ts";
 
 const h = (o: Record<string, string>) => ({ get: (n: string) => o[n.toLowerCase()] ?? null });
 
@@ -44,12 +44,12 @@ test("only the staff app's addresses may read the answer", () => {
   for (const bad of ["https://fasolya.com.evil.example", "https://evilfasolya.com", "http://restaurant.fasolya.com", null]) assert.equal(allowedOrigin(bad), null);
 });
 
-test("a shop PC asks with its link name and its own id only; its logins last a day and are no person's", () => {
-  const id = "cccccccc-0000-4000-8000-000000000001";
-  assert.deepEqual(readServerInput({ kind: "server", slug: " Riva ", id_local_server: id }), { slug: "riva", idLocalServer: id });
-  for (const bad of [null, { slug: "riva", id_local_server: id }, { kind: "server", slug: "riva", id_local_server: "1" },
-    { kind: "server", slug: "", id_local_server: id }, { kind: "staff", slug: "riva", id_local_server: id }])
-    assert.equal(readServerInput(bad), null, JSON.stringify(bad));
+test("a shop PC asks with its own secret only, never with an id copied from a log; its logins last a day and are no person's", () => {
+  const id = "cccccccc-0000-4000-8000-000000000001", secret = "s".repeat(43);
+  assert.equal(readServerSecret({ kind: "server", secret }), secret);
+  for (const bad of [null, "server", { secret }, { kind: "server" }, { kind: "staff", secret }, { kind: "server", secret: id }, { kind: "server", secret: `${secret}s` },
+    { kind: "server", secret: [secret] }, { kind: "server", secret: `${secret.slice(1)}'` }, { kind: "server", slug: "riva", id_local_server: id }])
+    assert.equal(readServerSecret(bad), null, JSON.stringify(bad));
   const c = serverClaimsFor(37, id, "sync", 1000, "u");
   assert.equal(c.exp - c.iat, 24 * 3600);
   assert.deepEqual([c.id_business, c.login_kind, c.id_local_server, c.role], [37, "sync", id, "authenticated"]);

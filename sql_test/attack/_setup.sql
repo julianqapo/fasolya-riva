@@ -57,6 +57,12 @@ CREATE FUNCTION atk.cust(p_id uuid) RETURNS jsonb LANGUAGE sql AS
 CREATE FUNCTION atk.server(p_b bigint, p_kind text, p_server uuid) RETURNS jsonb LANGUAGE sql AS
   $$ SELECT jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated', 'id_business', p_b,
                                'login_kind', p_kind, 'id_local_server', p_server) $$;
+-- a shop PC called p_name: the secret it sends, and the id the cloud makes from it (SHOP PC SECRET RULE); written here on its
+-- own, not with fn_shop_pc_id, so a change there is found
+CREATE FUNCTION atk.secret(p_name text) RETURNS text LANGUAGE sql IMMUTABLE AS
+  $$ SELECT rtrim(translate(encode(sha256(('atk ' || p_name)::bytea), 'base64'), '+/', '-_'), '=') $$;
+CREATE FUNCTION atk.pc(p_name text) RETURNS uuid LANGUAGE sql IMMUTABLE AS
+  $$ SELECT left(encode(sha256(atk.secret(p_name)::bytea), 'hex'), 32)::uuid $$;
 CREATE FUNCTION atk.anon() RETURNS jsonb LANGUAGE sql AS $$ SELECT '{"role":"anon"}'::jsonb $$;
 
 -- The one place a statement runs as a login. Errors roll back only this statement (sub-transaction).

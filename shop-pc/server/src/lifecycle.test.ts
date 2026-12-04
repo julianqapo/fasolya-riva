@@ -4,12 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startLifecycle } from "./lifecycle.ts";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Readable } from "node:stream";
 import { createHandler } from "./server.ts";
-import { createPairing, PairingError, type Pairing } from "./pairing.ts";
+import { createPairing, PairingError, pcId, pcSecret, type OwnCopy, type Pairing } from "./pairing.ts";
 import type { Database } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
 
@@ -43,6 +40,9 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
     download: more.download as never });
   return { life, calls, watched, rpcs };
 }
+/** This PC's own database: it holds Riva's copy at that stage, or nothing. */
+const own = (stage: OwnCopy["stage"] | null) => ({ read: async () => ({ built: "1", copy: stage && { id_business: 1, slug: "riva", type: "restaurant",
+  pc: pcId(pcSecret("key", "1")), replaced: false, stage } }), open: async () => undefined });
 const code = async (p: Promise<unknown>) => { try { await p; return "ok"; } catch (e) { return e instanceof PairingError ? e.code : String(e); } };
 
 test("a PC still working may not start again", async () => {
@@ -117,16 +117,13 @@ test("the move: a PC holding another business's data may be emptied by the owner
 
 // before, a PC whose login ran out waited 30 minutes after one try that failed (a PC ready before the router after a day
 // off), and app orders reached no tablet until then
-test("the PC's login to the cloud ran out and the internet is down at the start: renewed within a minute of its return", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "fasolya-life-"));
+test("the internet is down when the PC starts, so it has no login to the cloud: it gets one within a minute of its return", async (t) => {
   const now = 1_800_000_000;
-  writeFileSync(join(dir, "pairing.json"), JSON.stringify({ id_local_server: "pc", slug: "riva", paired: true, id_business: 1, type: "restaurant",
-    sync_type: "hybrid", local_ready: true, expires_at: now - 3600 }));
   let online = false, asked = 0;
-  const pairing = createPairing({ dataDir: dir, cloudUrl: "http://cloud.test", cloudKey: "k", now: () => now, fetch: async () => {
+  const pairing = await createPairing({ own: own("ready"), key: "key", cloudUrl: "http://cloud.test", cloudKey: "k", now: () => now, fetch: async () => {
     asked++;
     if (!online) throw new TypeError("fetch failed");
-    return new Response(JSON.stringify({ server_token: "new.login.1", sync_token: "new.sync.1", expires_at: now + 86400, id_business: 1, type: "restaurant",
+    return new Response(JSON.stringify({ server_token: "new.login.1", sync_token: "new.sync.1", expires_at: now + 86400, id_business: 1, slug: "riva", type: "restaurant",
       sync_type: "hybrid", switch_requested_to: null }), { status: 200 });
   } });
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -139,25 +136,21 @@ test("the PC's login to the cloud ran out and the internet is down at the start:
   assert.equal(life.status().problem, "CLOUD_UNREACHABLE");
   online = true;
   await pass(60_000);
-  assert.equal(readFileSync(join(dir, "cloud-token"), "utf8"), "new.login.1", "a minute later it has its new login");
+  assert.equal(pairing.login("server"), "new.login.1", "a minute later it has its new login");
   assert.equal(life.status().problem, null);
   await pass(60_000);
   assert.equal(asked, 2, "then it is back to its half hour");
   t.mock.timers.reset();
   await life.stop();
-  rmSync(dir, { recursive: true, force: true });
 });
 
 // before, the end of the login was judged once with the wrong time: a PC that started in 2020 kept a login that had run out
 test("the PC's clock was years behind and is set right: its run-out login to the cloud is renewed at once", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "fasolya-life-"));
   const real = 1_800_000_000;
   let now = real - 6 * 365 * 86400, asked = 0;
-  writeFileSync(join(dir, "pairing.json"), JSON.stringify({ id_local_server: "pc", slug: "riva", paired: true, id_business: 1, type: "restaurant",
-    sync_type: "hybrid", local_ready: true, expires_at: real - 3600 }));
-  const pairing = createPairing({ dataDir: dir, cloudUrl: "http://cloud.test", cloudKey: "k", now: () => now, fetch: async () => {
+  const pairing = await createPairing({ own: own("ready"), key: "key", cloudUrl: "http://cloud.test", cloudKey: "k", now: () => now, fetch: async () => {
     asked++;
-    return new Response(JSON.stringify({ server_token: "new.login.1", sync_token: "new.sync.1", expires_at: real + 86400, id_business: 1, type: "restaurant",
+    return new Response(JSON.stringify({ server_token: `login.${asked}`, sync_token: "new.sync.1", expires_at: asked === 1 ? real - 3600 : real + 86400, id_business: 1, slug: "riva", type: "restaurant",
       sync_type: "hybrid", switch_requested_to: null }), { status: 200 });
   } });
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -166,14 +159,13 @@ test("the PC's clock was years behind and is set right: its run-out login to the
   const life = startLifecycle({ send: async () => undefined, db, dbUrl: "postgres://nobody@127.0.0.1:1/none", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud,
     onReady: () => undefined, log: () => undefined, zone: async () => null });
   await settled();
-  assert.equal(asked, 0, "in 2020 the login looks good for years");
+  assert.equal(asked, 1, "its login ran out meanwhile, but in 2020 it looks good for years");
   now = real;
   life.clockChanged();
   await settled();
-  assert.equal(readFileSync(join(dir, "cloud-token"), "utf8"), "new.login.1", "the clock is right: renewed without waiting half an hour");
+  assert.equal(pairing.login("server"), "login.2", "the clock is right: renewed without waiting half an hour");
   t.mock.timers.reset();
   await life.stop();
-  rmSync(dir, { recursive: true, force: true });
 });
 
 // before, a look that failed halfway ended the whole program; caught only, it would have ended the loop instead
@@ -197,15 +189,12 @@ test("a look at the cloud that fails halfway is made again in a minute", async (
 // the owner's switch (owner, 2026-12-02): heard live, never asked for every 15 seconds. The cloud's answers come from `answer`,
 // so each test says what the owner did; `asked` counts the requests the PC made
 async function cloudPc(t: { mock: { timers: { enable(o: { apis: "setTimeout"[] }): void; tick(ms: number): void; reset(): void } } }) {
-  const dir = mkdtempSync(join(tmpdir(), "fasolya-life-"));
   const now = 1_800_000_000;
-  writeFileSync(join(dir, "pairing.json"), JSON.stringify({ id_local_server: "pc", slug: "riva", paired: true, id_business: 1, type: "restaurant",
-    sync_type: "cloud", local_ready: false, expires_at: now + 86400 }));
   const st = { switched: false, online: true, asked: 0, hold: null as Promise<void> | null };
-  const pairing = createPairing({ dataDir: dir, cloudUrl: "http://cloud.test", cloudKey: "k", now: () => now, fetch: async () => {
+  const pairing = await createPairing({ own: own(null), key: "key", cloudUrl: "http://cloud.test", cloudKey: "k", now: () => now, fetch: async () => {
     st.asked++;
     if (!st.online) throw new TypeError("fetch failed");
-    const answer = JSON.stringify({ server_token: "a.1", sync_token: "a.2", expires_at: now + 86400, id_business: 1, type: "restaurant",
+    const answer = JSON.stringify({ server_token: "a.1", sync_token: "a.2", expires_at: now + 86400, id_business: 1, slug: "riva", type: "restaurant",
       sync_type: "cloud", switch_requested_to: st.switched ? "hybrid" : null });
     if (st.hold) await st.hold;
     return new Response(answer, { status: 200 });
@@ -223,7 +212,7 @@ async function cloudPc(t: { mock: { timers: { enable(o: { apis: "setTimeout"[] }
     log: () => undefined, zone: async () => null, download: (() => new Promise(() => undefined)) as never });
   await settled();
   return { st, life, settled, tell: () => tell(), reconnect: () => reconnect(), pass: async (ms: number) => { t.mock.timers.tick(ms); await settled(); },
-    end: async () => { t.mock.timers.reset(); await life.stop(); rmSync(dir, { recursive: true, force: true }); } };
+    end: async () => { t.mock.timers.reset(); await life.stop(); } };
 }
 
 test("a PC that only prints asks the cloud every 30 minutes, not every 15 seconds", async (t) => {

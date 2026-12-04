@@ -63,7 +63,9 @@ export function Stage({ t, language, s, touch }: P) {
         : <Lines icon={ServerOff} tone="danger" title={t("closed.title")} lines={[t("closed.line")]} />}
       {/* what went wrong while it works on its own (no internet, a copy that must be tried again) */}
       {/* the open Start again form is the answer to LOCAL_NOT_EMPTY, so that message makes room for it */}
-      <Problem t={t} error={st.problem && (st.stage !== "unpaired" || st.problem === "CLOCK_WRONG") && !(s.againOpen && st.problem === "LOCAL_NOT_EMPTY") ? setupErrorKey(st.problem) : null} />
+      {/* not asked yet: only what keeps this PC from knowing its business. Example: the router is slower than the PC after a power
+          cut, and without the line the login looks as if the PC had forgotten the shop */}
+      <Problem t={t} error={st.problem && (st.stage !== "unpaired" || st.problem === "CLOCK_WRONG" || (st.problem === "CLOUD_UNREACHABLE" && !s.error)) && !(s.againOpen && st.problem === "LOCAL_NOT_EMPTY") ? setupErrorKey(st.problem) : null} />
     </m.div>
   );
 }
@@ -87,7 +89,7 @@ function Lines({ icon, tone, title, lines, aside = false, more = [], showMore = 
 function AskForm({ t, s, touch }: Omit<P, "language">) {
   return (
     <form className={styles.form} onSubmit={s.ask} noValidate>
-      <p className={styles.hint}>{t("ask.hint")}</p>
+      <p className={`${styles.hint} ${styles.askHint}`}>{t("ask.hint")}</p>
       <Input label={t("slug")} autoComplete="organization" autoCapitalize="none" spellCheck={false} dir="ltr" touch={touch}
         value={s.slug} onChange={(e) => s.setSlug(e.target.value)} />
       <Input label={t("username")} autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" touch={touch}

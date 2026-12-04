@@ -220,6 +220,11 @@ SELECT is(pg_temp.direct($$UPDATE public.business_sync SET pending_local_server 
   pending_requested_at = now() WHERE id_business = 902$$), '23503', 'T26 asked by a staff member who does not exist in this business');
 SELECT is(pg_temp.direct($$UPDATE public.business_sync SET id_local_server = NULL WHERE id_business = 902$$), 'saved',
   'T26 allowed: no server at all (go_back_to_cloud)');
+-- (0212, SHOP PC SECRET RULE) one PC is one business's server: 901's, also waiting for 902, cannot become 902's in the table itself
+SELECT is(pg_temp.direct($$UPDATE public.business_sync SET pending_local_server = 'bbbbbbbb-0000-4000-8000-000000000901', pending_requested_by = 5001,
+  pending_requested_at = now() WHERE id_business = 902;
+  UPDATE public.business_sync SET id_local_server = pending_local_server, pending_local_server = NULL, pending_requested_by = NULL,
+  pending_requested_at = NULL WHERE id_business = 902$$), '23505', 'T26 another business''s PC');
 
 -- T27 (0096, CHANGE GIVEN BACK RULE): a change row whose payment is not cash is refused straight in the table. A change
 -- row saved before 0096 can still be cancelled with its payment.

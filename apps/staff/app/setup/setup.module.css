@@ -82,5 +82,7 @@
 /* a short screen with the photo bar and the emergency address both on Ready: Fasolya's mark above the card is smaller */
 @media (max-height: 960px) {
   .mark { width: clamp(44px, 6.4dvh, 56px); height: clamp(44px, 6.4dvh, 56px); border-radius: 16px; } .brandTitle { font-size: clamp(19px, 2.6dvh, 22px); } }
-@media (max-height: 560px) { .brand { grid-auto-flow: column; align-items: center; justify-content: center; gap: 10px; }
-  .mark { width: 40px; height: 40px; border-radius: 12px; } }
+/* a short screen: the mark beside its name, and the asking form's first line steps aside, so "no internet" under the button is
+   seen without scrolling (a laptop of 1366×600; it was below the fold) */
+@media (max-height: 680px) { .brand { grid-auto-flow: column; align-items: center; justify-content: center; gap: 10px; }
+  .mark { width: 32px; height: 32px; border-radius: 10px; } .askHint { display: none; } }

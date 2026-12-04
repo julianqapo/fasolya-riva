@@ -16,7 +16,8 @@ export type Config = {
    *  paired with a cloud (developing with the made-up businesses of scripts/dev-setup.sh). */
   slug: string;
   type: string;
-  /** The PC's own files: the local key, its id and pairing, its cloud logins (never in the repo). */
+  /** The PC's own files: the local key, its certificate, its photos and its versions (never in the repo). Nothing about the
+   *  business: which one it serves is in its database and on the cloud (pairing.ts). */
   dataDir: string;
   /** The staff app's built files (apps/staff/out, from `npm run build:staff`). */
   appDir: string;
@@ -24,11 +25,9 @@ export type Config = {
   keyFile: string;
   /** sql/migrations: run at start, the ones for this server only (SCHEMA DEPLOYMENT RULE). */
   migrationsDir: string;
-  /** The cloud (the Supabase project's address and its publishable key, which every app holds) and the file with this
-   *  PC's device token (cloud.ts). Empty address: the PC is not connected to the cloud; app orders answer CLOUD_NOT_PAIRED. */
+  /** The cloud (the Supabase project's address and its publishable key, which every app holds). Empty address: the PC is not connected to the cloud; app orders answer CLOUD_NOT_PAIRED. */
   cloudUrl: string;
   cloudKey: string;
-  cloudTokenFile: string;
   /** The secure address's port (https.ts): 443 on a shop PC; 0 turns it off (developing: no certificate is asked for). */
   httpsPort: number;
   /** Let's Encrypt's test service instead of the real one (FASOLYA_ACME=staging), to try the certificate steps. */
@@ -75,7 +74,6 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     migrationsDir: env.FASOLYA_MIGRATIONS_DIR?.trim() || join(repoRoot, "sql/migrations"),
     cloudUrl: env.FASOLYA_CLOUD_URL?.trim() ?? "",
     cloudKey: env.FASOLYA_CLOUD_KEY?.trim() ?? "",
-    cloudTokenFile: env.FASOLYA_CLOUD_TOKEN_FILE?.trim() || join(dataDir, "cloud-token"),
     installDir: env.FASOLYA_INSTALL_DIR?.trim() ?? "",
     version: env.FASOLYA_VERSION?.trim() ?? "",
     // the 'releases' bucket of the cloud this PC belongs to (public to read; the release workflow writes it)

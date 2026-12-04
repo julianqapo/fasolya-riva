@@ -206,6 +206,7 @@
   "toast.pc_rejected": "The request was rejected",
   "toast.pc_switch": "Switching: the shop PC is copying the business",
   "error.SERVER_NOT_PENDING": "Another PC asked since. Look at the card again before approving.",
+  "error.SERVER_ELSEWHERE": "This PC already works for another business. Use a different PC for this one.",
   "help.pc_approve.summary": "Makes the PC that asked this business's server.",
   "help.pc_approve.step.1": "Check who asked and when, then approve.",
   "help.pc_approve.warning": "An older shop PC stops for good; what it has not sent is lost.",

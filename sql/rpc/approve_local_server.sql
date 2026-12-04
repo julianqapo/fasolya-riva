@@ -6,19 +6,21 @@
 --            older one is switched off for good at its next call (SERVER_REPLACED). The app warns first that anything the old
 --            server has not sent is lost. The cloud's sync position starts again (last_applied_queue_id = NULL, SYNC POSITION
 --            RULE): the new server numbers its queue from 1.
--- INPUTS:    see the signature
+-- INPUTS:    p_id_local_server: the waiting PC's id, as the owner was shown it: the fingerprint of its secret (SHOP PC SECRET
+--            RULE). Only the owner, here, ever replaces the one the cloud keeps.
 -- OUTPUT:    {...}
 -- TABLES:    business_sync (update), business (read), log (insert, cloud mode)
 -- LOCKS:     the business lock (fn_staff_login), then the rows
 -- CHECKS:    owner only, from the owner's email login made in the last 10 minutes (an email code, 0186)
 --            (REAUTH_NEEDED, OWNER REAUTH RULE: a POS login is refused); p_id_local_server is the PC waiting right now, the
---            one the owner was shown (SERVER_NOT_PENDING: none waits, or a newer request replaced it)
+--            one the owner was shown (SERVER_NOT_PENDING: none waits, or a newer request replaced it); not a PC another
+--            business already has as its server (SERVER_ELSEWHERE, held by business_sync_id_local_server_key)
 -- RECORD:    a Log row with the old and new server in cloud mode; business_sync.server_approved_at always (0048: a
 --            hybrid business's Log on the cloud is read-only)
 -- CALLED BY: settings (owner)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, REAUTH_NEEDED, SERVER_NOT_PENDING
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, REAUTH_NEEDED, SERVER_NOT_PENDING, SERVER_ELSEWHERE
 
 CREATE FUNCTION public.approve_local_server(p_id_local_server uuid)
 RETURNS jsonb
@@ -36,9 +38,13 @@ BEGIN
   IF p_id_local_server IS NULL OR p_id_local_server IS DISTINCT FROM v_pending THEN
     PERFORM public.fn_raise('SERVER_NOT_PENDING', 'this PC is not the one waiting for approval', 'business_sync', l.o_id_business);
   END IF;
-  UPDATE public.business_sync SET id_local_server = p_id_local_server, server_approved_at = pg_catalog.now(), last_applied_queue_id = NULL,
-         pending_local_server = NULL, pending_requested_by = NULL, pending_requested_at = NULL, updated_at = pg_catalog.now()
-   WHERE id_business = l.o_id_business;
+  BEGIN
+    UPDATE public.business_sync SET id_local_server = p_id_local_server, server_approved_at = pg_catalog.now(), last_applied_queue_id = NULL,
+           pending_local_server = NULL, pending_requested_by = NULL, pending_requested_at = NULL, updated_at = pg_catalog.now()
+     WHERE id_business = l.o_id_business;
+  EXCEPTION WHEN unique_violation THEN
+    PERFORM public.fn_raise('SERVER_ELSEWHERE', 'this PC is already another business''s server', 'business_sync', l.o_id_business);
+  END;
   -- the record (0048): a Log row where the cloud's Log takes writes (cloud mode); server_approved_at always
   IF EXISTS (SELECT 1 FROM public.business WHERE id = l.o_id_business AND sync_type = 'cloud') THEN
     PERFORM public.fn_log(l.o_id_business, 'business_sync', l.o_id_business, 'update',

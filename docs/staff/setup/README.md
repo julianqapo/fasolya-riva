@@ -11,11 +11,14 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 
 ## What it shows (one card, its stage cross-fading into the next)
 - **Ask to use this PC:** the business's link name (kept on the device, as the login does), username and password. The PC
-  checks the login with the cloud's signing function and asks, as that person, to become the server (request_local_server).
+  checks the login with the cloud's signing function and asks, as that person, to become the server (request_local_server),
+  with the PC's own secret (sql/RULES.md: SHOP PC SECRET RULE).
   The password is never kept. Why one's own login: the owner sees who asked, and an outsider's laptop gets nothing.
+  A PC of a business that works on the cloud shows this stage too while it is started without internet, with "no internet"
+  under the form: it keeps no file about its business and the cloud tells it again as soon as it answers, with nothing to type.
 - **Waiting for the owner:** who asked, for which business and when, and where the owner answers (Settings → Business →
   Shop PC). The page reads the PC again every 3 seconds (every second while it copies).
-- **Not approved:** the owner said no, or another PC asked after this one. **Ask again** starts over (the PC keeps its id).
+- **Not approved:** the owner said no, or another PC asked after this one. **Ask again** starts over (it is still the same PC).
 - **Approved:** the PC holds its cloud logins. While the business works on the cloud, the PC already serves: tablets open
   the app on its address and it passes every request on to the cloud, and it prints (cloud mode with a shop PC), so the
   page offers **Open the app**; to work without internet too, the owner taps **Switch to the shop PC**.
@@ -88,7 +91,8 @@ itself the network can still be chosen).
 ## Layouts
 As the login: one centred column, Fasolya's mark above the card and the appearance bar under it: 400px on a large screen,
 520px on a tablet, the width of a phone (clear of the notch). The page never scrolls; the card scrolls inside itself as a last
-resort, and the line under Fasolya steps aside on short screens.
+resort, and the line under Fasolya steps aside on short screens. On a screen of 680px or less the mark also sits beside its name and the
+asking form's first line steps aside. Why: on a 1366×600 laptop "no internet" was below the fold, exactly where a shop PC shows it.
 
 ## Files and services
 `page.tsx`, `setup.logic.ts` (`useSetup`), `setup.sections.tsx`, the three views, `setup.module.css`, `setup.help.ts`, `i18n/`.

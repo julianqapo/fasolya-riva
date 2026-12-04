@@ -32,12 +32,17 @@ granted to staff logins.
 
 ## From install to work (`lifecycle.ts`)
 
-1. **Its own id.** Made once and kept in its data folder (`pairing.json`). It is the PC's credential with the cloud: sent
-   once when it asks, shown to nobody but the owner who approves it.
+1. **Its own secret.** Made from its key file and the moment its database was built, whenever it is needed, never saved; the
+   cloud keeps only its fingerprint, which is the PC's id (`pairing.ts`, sql/RULES.md: SHOP PC SECRET RULE). Another computer
+   with a staff login, with the id from the Log, or with a copy of the database, is another PC and gets nothing.
+   **No file about the business:** at every start the PC reads its own database (a whole copy: hybrid, ready, also without
+   internet; a half one; one that moved back to the cloud; one switched off), and the cloud says the rest. A cloud-mode PC
+   started without internet shows the login and "no internet" until the cloud answers. (Replaced 2026-12-03, owner:
+   `pairing.json`, `cloud-token` and `sync-token` in the data folder; left-over ones are deleted at start.)
 2. **A staff member asks** on the setup page. The PC only waits; the business's current PC keeps working (SERVER APPROVAL RULE).
 3. **The owner approves** it from anywhere: Settings → Business → Shop PC. From then on the cloud's signing function gives the
-   PC its device token (reads and answers on the cloud) and its sync token (sends its changes), each for 24 hours; the PC
-   asks again when fewer than 12 are left (`pairing.ts`, `check_local_server`). A try that fails is made again within a
+   PC its device token (reads and answers on the cloud) and its sync token (sends its changes), each for 24 hours, kept in
+   memory only; the PC asks at every start and when fewer than 12 are left (`pairing.ts`, `check_local_server`). A try that fails is made again within a
    minute (`lifecycle.ts`); until then the cloud answers CLOUD_LOGIN_REFUSED ("reconnecting"). Why: after Monday off, Riva's
    PC was ready before her router; it waited 30 minutes, and Sara's 11:05 takeaway reached no tablet until 11:30. A PC
    switched off gets nothing more.
@@ -81,7 +86,7 @@ granted to staff logins.
    it unlocks and refuses (SYNC_CHECKSUM_MISMATCH); no progress for 5 minutes unlocks too (sync_barrier_progress), also without
    internet while changes still wait (with none left it stays locked: the cloud may already have taken over). Its
    progress goes to the owner's card (report_local_server) and to the staff screens here (the setup status's `move`).
-   Moved, the PC carries on by itself in cloud mode (`lifecycle.ts`: carryOnForTheCloud; `pairing.json`: `moved`): the work
+   Moved, the PC carries on by itself in cloud mode (`lifecycle.ts`: carryOnForTheCloud; `pairing.ts`: `moved`): the work
    on its own copy stops first, then it prints from the cloud and passes requests on, at the same address. A ticket the
    printer took while the business was locked is remembered, so the cloud's worker only marks it, never prints it twice. A
    restart stays in cloud mode, and the old copy is never opened again, also when a new switch is asked for (then: step 7).
@@ -90,7 +95,7 @@ granted to staff logins.
    shop PC password the owner set on the cloud; the worker puts it on the owner's row (apply_owner_pos_password: that row
    only, once, every owner device logged out) and tells the cloud (confirm_owner_pos_password).
 6. **Switched off** (SERVER_REPLACED from any cloud call, or SERVER_NOT_ACTIVE when its login is renewed): the PC marks itself
-   replaced, in its file and in its database (mark_server_replaced, again at every look, so a database not up yet is closed a
+   replaced in its database (mark_server_replaced, again at every look, so a database not up yet is closed a
    minute later), and takes no more writes (ONE ACTIVE SERVER RULE). It still takes staff logins and serves the app (`main.ts`: identity), only so staff read the UNSENT CHANGES
    screen: what people did here that never reached the cloud (list_unsent_changes), one card per bill, with Print list.
    Every save is refused by the database (SERVER_REPLACED).
@@ -296,14 +301,13 @@ FASOLYA_DB_URL='postgres://fasolya_server:dev-only-server-login-password-2026@12
 | Setting | What it is |
 |---|---|
 | `FASOLYA_DB_URL` | the server's own database login (required) |
-| `FASOLYA_SLUG`, `FASOLYA_TYPE` | a PC set up by hand: its one business and type (no pairing, no cloud). Empty on a real PC: pairing learns them |
+| `FASOLYA_SLUG`, `FASOLYA_TYPE` | a PC set up by hand: its one business and type (no pairing, no cloud). Empty on a real PC: its own database or the cloud says them |
 | `FASOLYA_ADMIN_DB_URL` | the database owner's login: missing migrations run at start, and pairing copies the business with it (required to pair) |
-| `FASOLYA_DATA_DIR` | the PC's own files: its id and pairing, its local key, its cloud logins; default `shop-pc/server/.data` (never in the repo) |
+| `FASOLYA_DATA_DIR` | the PC's own files: its local key, its certificate, the network card chosen for it, its photos; default `shop-pc/server/.data` (never in the repo) |
 | `FASOLYA_PORT` | default 3400, the setup page on this computer only (`127.0.0.1`; the Wi-Fi cannot open it). Tablets use port 443, and port 80 when the internet is down. Held by another program: tablets, printing and sync work on, it is tried again every minute and the developer's log gets PORT_BUSY; only the setup page does not open on the PC itself meanwhile. Held by another Fasolya: this copy stops, or every ticket would print twice (port.ts) |
 | `FASOLYA_APP_DIR` | the staff app's built files; default `apps/staff/out` |
-| `FASOLYA_KEY_FILE` | the local key; default `<data>/local-key` (made on first start) |
+| `FASOLYA_KEY_FILE` | the local key; default `<data>/local-key` (made on first start). It signs the staff's logins here and makes the PC's secret: lost, the PC is a new one and the owner approves it again |
 | `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY` | the Supabase project's address and publishable key (required to pair); empty: not connected, app orders answer CLOUD_NOT_PAIRED |
-| `FASOLYA_CLOUD_TOKEN_FILE` | this PC's device token; default `<data>/cloud-token`, written by pairing (the sync token beside it, `sync-token`) |
 | `FASOLYA_HTTPS_PORT` | the secure address's port, 443 by default; `0` turns it off (developing) |
 | `FASOLYA_ACME` | `staging`: Let's Encrypt's test service (its certificates are not trusted by browsers) |
 | `FASOLYA_EMERGENCY_PORT` | emergency mode's plain door, 80 by default; `0` turns emergency mode off (developing) |

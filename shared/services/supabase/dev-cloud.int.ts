@@ -17,7 +17,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { readCatalog, type Catalog } from "../../../shop-pc/server/src/schema.ts";
 import { buildRead, RequestError } from "../../../shop-pc/server/src/rest.ts";
 import { buildCall, pickFunction } from "../../../shop-pc/server/src/rpc.ts";
-import { claimsFor, readInput } from "../../../cloud/functions/staff-login/login.ts";
+import { claimsFor, readInput, readServerSecret, serverClaimsFor } from "../../../cloud/functions/staff-login/login.ts";
 import { businessOf, codeOf, customerOf, loggableInputs, readCall, severityOf } from "../../../cloud/functions/customer-api/api.ts";
 
 const DB_URL = process.env.FASOLYA_DEV_CLOUD_URL;
@@ -161,7 +161,16 @@ export async function startDevCloud(): Promise<DevCloud> {
 
       // the staff login: cloud/functions/staff-login, step for step
       if (path === "/functions/v1/staff-login") {
-        const input = readInput(await readBody(req));
+        const body = await readBody(req), secret = readServerSecret(body);
+        if (secret) {   // a shop PC asks for its logins (SHOP PC SECRET RULE)
+          const pc = await asLogin("fasolya_login", {}, async (q) => (await q.query("SELECT public.check_local_server($1) AS r", [secret])).rows[0].r);
+          if (!pc.ok) { json(res, 403, { code: pc.code, slug: pc.slug, asked_by: pc.asked_by, asked_at: pc.asked_at }); return; }
+          const of = (kind: "server" | "sync") => serverClaimsFor(Number(pc.id_business), pc.id_local_server, kind, Math.floor(Date.now() / 1000), randomUUID());
+          json(res, 200, { server_token: sign(of("server")), sync_token: sign(of("sync")), expires_at: of("server").exp, id_business: pc.id_business, slug: pc.slug,
+            type: pc.type, sync_type: pc.sync_type, switch_requested_to: pc.switch_requested_to ?? null });
+          return;
+        }
+        const input = readInput(body);
         if (!input) { json(res, 400, { code: "INVALID_VALUE" }); return; }
         const answer = await asLogin("fasolya_login", {}, async (q) => (await q.query(
           "SELECT public.check_staff_password($1, $2, $3, '127.0.0.1'::inet) AS r", [input.slug, input.username, input.password])).rows[0].r);

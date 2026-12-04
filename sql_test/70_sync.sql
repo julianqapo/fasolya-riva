@@ -9,8 +9,8 @@ SELECT current_setting('app.origin') = 'cloud' AS is_cloud \gset
 SELECT id AS adam_owner FROM public.staff WHERE id_business = 2 AND is_admin \gset
 SELECT test.owner_email_login(2);
 SET ROLE authenticated;
-SELECT public.request_local_server('cccccccc-0000-0000-0000-000000000001');   -- SERVER APPROVAL RULE: asked from the PC
-SELECT public.approve_local_server('cccccccc-0000-0000-0000-000000000001');
+SELECT public.request_local_server('adams-shop-pc-secret-in-the-tests-000000001');   -- SERVER APPROVAL RULE: asked from the PC, with its secret
+SELECT public.approve_local_server('4a5fc7a7-c363-e50c-764f-bce8bb17dfac');   -- the id the cloud makes from it (SHOP PC SECRET RULE)
 RESET ROLE;
 UPDATE public.business SET sync_type = 'hybrid' WHERE id = 2;    -- as SWITCH FROM CLOUD TO HYBRID step 2 does
 SELECT test.login(2, :adam_owner);
@@ -19,7 +19,7 @@ SELECT test.expect_error($$SELECT public.open_bill(gen_random_uuid(), 1000, 'on_
 RESET ROLE;
 
 -- Adam's local server pushes: a new table (place 5000) and a change-history row
-SELECT set_config('request.jwt.claims', '{"login_kind": "sync", "id_business": 2, "id_local_server": "cccccccc-0000-0000-0000-000000000001", "sub": "cccccccc-0000-0000-0000-0000000000ff"}', false);
+SELECT set_config('request.jwt.claims', '{"login_kind": "sync", "id_business": 2, "id_local_server": "4a5fc7a7-c363-e50c-764f-bce8bb17dfac", "sub": "cccccccc-0000-0000-0000-0000000000ff"}', false);
 SET ROLE authenticated;
 SELECT public.apply_sync_batch('[
   {"queue_id": 1, "table_name": "place", "op": "upsert", "payload": {"id": 5000, "id_business": 2, "number": 77, "status": "available", "is_deleted": false}},

@@ -4,9 +4,10 @@
 // 12-hour login with the project's signing key, which lives only here (secret FASOLYA_JWT_PRIVATE_KEY). It never reads a password
 // hash and never signs claims the request sent. Called by the staff app's login page (and, later, by a shop PC in
 // cloud mode for its tablets). Kind "server": a shop PC the owner approved asks for its device and sync logins (TOKEN
-// SIGNING RULE b), checked by check_local_server; it asks again every day, and a PC switched off gets nothing.
+// SIGNING RULE b) with its own secret (SHOP PC SECRET RULE), checked by check_local_server; it asks again every day, and a
+// PC switched off gets nothing.
 import postgres from "npm:postgres@3.4.5";
-import { allowedOrigin, claimsFor, clientAddress, readInput, readServerInput, readSigningKey, serverClaimsFor, signJwt } from "./login.ts";
+import { allowedOrigin, claimsFor, clientAddress, readInput, readServerSecret, readSigningKey, serverClaimsFor, signJwt } from "./login.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
 const KEY = await readSigningKey(Deno.env.get("FASOLYA_JWT_PRIVATE_KEY"));
@@ -25,20 +26,22 @@ Deno.serve(async (req) => {
   if (!KEY) return reply(503, { code: "LOGIN_UNAVAILABLE" });   // the key was not set up (or is not an ES256 key): no login is signed
 
   const body = await req.json().catch(() => null);
-  const pc = readServerInput(body);
-  if (pc) {
+  const secret = readServerSecret(body);
+  if (secret) {
     try {
       const answer = await sql.begin(async (tx) => {
         await tx`SET LOCAL ROLE fasolya_login`;
-        const [row] = await tx`SELECT public.check_local_server(${pc.slug}, ${pc.idLocalServer}::uuid) AS r`;
-        return row.r as { ok: boolean; code?: string; id_business?: number; type?: string; sync_type?: string; switch_requested_to?: string | null };
+        const [row] = await tx`SELECT public.check_local_server(${secret}) AS r`;
+        return row.r as { ok: boolean; code?: string; id_business?: number; slug?: string; type?: string; sync_type?: string; switch_requested_to?: string | null;
+          id_local_server?: string; asked_by?: string; asked_at?: string };
       });
-      if (!answer.ok) return reply(403, { code: answer.code ?? "SERVER_NOT_ACTIVE" });
+      // waiting for the owner: the setup page shows which business was asked, by whom and when
+      if (!answer.ok) return reply(403, { code: answer.code ?? "SERVER_NOT_ACTIVE", slug: answer.slug, asked_by: answer.asked_by, asked_at: answer.asked_at });
       const now = Math.floor(Date.now() / 1000);
-      const server = serverClaimsFor(Number(answer.id_business), pc.idLocalServer, "server", now, crypto.randomUUID());
-      const sync = serverClaimsFor(Number(answer.id_business), pc.idLocalServer, "sync", now, crypto.randomUUID());
+      const server = serverClaimsFor(Number(answer.id_business), String(answer.id_local_server), "server", now, crypto.randomUUID());
+      const sync = serverClaimsFor(Number(answer.id_business), String(answer.id_local_server), "sync", now, crypto.randomUUID());
       return reply(200, { server_token: await signJwt(server, KEY), sync_token: await signJwt(sync, KEY), expires_at: server.exp,
-        id_business: answer.id_business, type: answer.type, sync_type: answer.sync_type, switch_requested_to: answer.switch_requested_to ?? null });
+        id_business: answer.id_business, slug: answer.slug, type: answer.type, sync_type: answer.sync_type, switch_requested_to: answer.switch_requested_to ?? null });
     } catch (e) {
       console.error("server login failed", e instanceof Error ? e.message : e);
       return reply(500, { code: "LOGIN_UNAVAILABLE" });

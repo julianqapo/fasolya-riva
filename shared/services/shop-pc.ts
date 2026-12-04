@@ -99,7 +99,8 @@ export interface ShopPcDb {
   /** The owner's Shop PC card. Errors: NO_PERMISSION (owner only), CLOUD_ONLY (on the shop PC's own address). */
   status(): Promise<ShopPcStatus>;
   /** Approves the waiting PC; any older one stops for good. Errors: REAUTH_NEEDED (sign in with the email code in the last
-   *  10 minutes), SERVER_NOT_PENDING (another PC asked since: look again), NO_PERMISSION. */
+   *  10 minutes), SERVER_NOT_PENDING (another PC asked since: look again), SERVER_ELSEWHERE (it is another business's server),
+   *  NO_PERMISSION. */
   approve(id: string): Promise<void>;
   /** Says no to the waiting PC. Errors: SERVER_NOT_PENDING, NO_PERMISSION. */
   reject(): Promise<void>;

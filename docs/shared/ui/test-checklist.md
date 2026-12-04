@@ -103,6 +103,11 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-03 (staff app, the setup page's asking form with "no internet"): the real PC program with the built app and no cloud to
+reach. All 13 sizes of section 3, Arabic and English, dark theme. `scripts/ui-sweep.js` found only the three parts of the theme
+switch, which touch by design. Fixed: at 1366×600 and on the two shortest phones the message was below the fold. At 360×600 in
+English its box still ends 21px lower inside the card's own scroll; every word is in view. Not checked: light theme, Kurdish, Syriac.
+
 2026-12-03 (staff app, a downloaded shop PC version waits for the owner): the real PC program with the built app and a test
 database, signed in as the owner, a stand-in release site with signed versions. The line "Version 1.4.0 is downloaded" on
 Settings, its Business part and the Update now window: all 13 sizes of section 3, Arabic and English. The red line of a withdrawn

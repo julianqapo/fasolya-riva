@@ -45,7 +45,7 @@ WebP only, 1 MB at most, its four policies (Supabase only: skipped on the local 
 `21_debt_confirmation.sql` the customer confirms or denies every debt on their account (DEBT CONFIRMATION RULE): who
 answers and reads, a no-app customer, a debt pushed from the shop's PC, a retry, a final answer, the books unchanged.
 `41_live_updates.sql` the local live-update wake-up (0156) names the table, never the row; it is the only NOTIFY.
-`43_pairing.sql` the signing function's PC check (0159): the active PC gets its business, the waiting one waits, anything else the same "not active"; only fasolya_login may ask; the owner's Shop PC card, owner only.
+`43_pairing.sql` the signing function's PC check (0159, 0213, SHOP PC SECRET RULE): the active PC gets its business from its secret alone, the waiting one waits, anything else the same "not active"; nobody can be that PC with its id from the Log, from another machine with a staff login, or for a second business; the secret is in no row; only fasolya_login may ask; the owner's Shop PC card, owner only.
 `44_download.sql` the first copy (0160): the active PC only, only while frozen, only its business, only tables of the list, the hashes to nobody else; the sync worker's functions (0161) absent on the cloud (tested locally in 70_sync.sql).
 `42_shop_pc_online_orders.sql` the shop PC's cloud login reads the nicknames of its own business's customers only, never a name or an email, nothing once replaced (0157); list_app_order_lines is not on the cloud (0158; its local test is in 70_sync.sql).
 `40_local_server_error_log.sql` who may write the developer's error log (WHO LOGS A FAILED ACTION, 0154–0155): the shop PC program's role on its own database only, never a login, with a catalog guard.

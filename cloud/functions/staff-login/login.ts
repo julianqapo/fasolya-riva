@@ -37,23 +37,17 @@ export function claimsFor(idBusiness: number, idStaff: number, nowSeconds: numbe
     iat: nowSeconds, exp: nowSeconds + HOURS * 3600 };
 }
 
-export type ServerInput = { slug: string; idLocalServer: string };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** A shop PC asking for its cloud logins (kind "server", TOKEN SIGNING RULE b): the business's link name and the PC's own
- *  id. Shape only; check_local_server decides. */
-export function readServerInput(body: unknown): ServerInput | null {
+/** A shop PC asking for its cloud logins (kind "server", TOKEN SIGNING RULE b): its own secret and nothing else (SHOP PC
+ *  SECRET RULE); which business it serves comes from the database. Shape only; check_local_server decides. */
+export function readServerSecret(body: unknown): string | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
-  if (b.kind !== "server") return null;
-  const slug = typeof b.slug === "string" ? b.slug.trim().toLowerCase() : "";
-  const id = typeof b.id_local_server === "string" ? b.id_local_server.trim().toLowerCase() : "";
-  return slug && slug.length <= 40 && UUID.test(id) ? { slug, idLocalServer: id } : null;
+  return b.kind === "server" && typeof b.secret === "string" && /^[A-Za-z0-9_-]{43}$/.test(b.secret) ? b.secret : null;
 }
 
 const SERVER_HOURS = 24;   // the PC asks again every day; a PC switched off gets no new one (ONE ACTIVE SERVER RULE)
 
-/** A shop PC's login: its business (from the database), its own id, and its kind: 'server' for reading and answering the
+/** A shop PC's login: its business and its id (both from the database), and its kind: 'server' for reading and answering the
  *  cloud (device token), 'sync' for sending its changes (sync token, SYNC CREDENTIAL RULE). No id_staff, no email: it is
  *  no person, and every staff or owner check refuses it. */
 export function serverClaimsFor(idBusiness: number, idLocalServer: string, kind: "server" | "sync", nowSeconds: number, sub: string) {

@@ -734,13 +734,17 @@ owner row, and her sign-up fails.
 - **Pairing:**
   1. Any staff member (or the owner) logs in on the setup page with their normal login. The PC
      only waits for approval: it is not the server yet, and the current one keeps working
-     (sql/RULES.md: SERVER APPROVAL RULE).
+     (sql/RULES.md: SERVER APPROVAL RULE). The PC sends its secret, made from its own key; the cloud keeps only its
+     fingerprint, and only the owner can change which one counts (sql/RULES.md: SHOP PC SECRET RULE; owner, 2026-12-03).
+     Why: no other computer can pretend to be the shop's PC. Example: Omar reads the PC's id in the Log and tries it from
+     his laptop at home; it opens nothing, and with his own login the laptop only waits for the owner.
   2. Only the owner approves it, from their own account, from anywhere, or rejects it.
      Approving a server makes it the business's one active server and switches an older one
      off for good; the approve screen first warns that anything the old one has not sent is
      lost (sql/RULES.md: ONE ACTIVE SERVER RULE).
   3. The cloud's signing function issues the server's device token and sync token; the server
-     stores them and connects. The key that signs cloud logins never leaves that one cloud
+     keeps them in memory, asks again at every start, and connects. It saves no file about its business: its own database says
+     which one it serves, or the cloud does. The key that signs cloud logins never leaves that one cloud
      function: no app, browser or shop PC holds it (TOKEN SIGNING RULE in the design notes).
      Why: it can sign a login for any business; copied from one shop PC, it would open every
      business on the cloud.

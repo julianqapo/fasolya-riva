@@ -109,14 +109,15 @@
 --     the local server on purpose. The daily comparison and the check before a switch
 --     to cloud read this flag so they do not report or refuse because of it.
 --   -id_local_server                  (uuid, nullable. The id of the business's ONE active local
---                                      server (ONE ACTIVE SERVER RULE). Written on the cloud copy
+--                                      server (ONE ACTIVE SERVER RULE): the fingerprint of that PC's
+--                                      secret, never the secret (SHOP PC SECRET RULE). Written on the cloud copy
 --                                      when the owner approves the waiting PC in pairing; the LOCAL
 --                                      START download copies it to the local server. NULL while
 --                                      no local server was ever paired.)
 --     Why: the cloud must know which server may push. A second server pushing rows with the
 --     same ids would overwrite the first one's bills on the cloud.
 --   -pending_local_server             (uuid, nullable. Cloud copy: a new PC waiting for the owner's approval
---                                      (SERVER APPROVAL RULE). Any staff member logged in on the new PC asks
+--                                      (SERVER APPROVAL RULE), as its secret's fingerprint. Any staff member logged in on the new PC asks
 --                                      (request_local_server); only the owner approves it (approve_local_server)
 --                                      or rejects it (reject_local_server). One at a time: a new request
 --                                      replaces the waiting one. NULL when nothing waits; always NULL locally.)
@@ -228,6 +229,7 @@
 --     Why no other login: the lockdown and the server id are the sync's own state; the apps learn "server offline /
 --     switching" from the local server.
 --   The FK's ON DELETE CASCADE is harmless: a business is never deleted.
+--   UNIQUE INDEX (id_local_server) (0212). Why: the cloud finds a shop PC's business by the PC alone (check_local_server).
 --   PRIMARY KEY (id_business)
 --   FOREIGN KEY (id_business) REFERENCES Business(id) ON DELETE CASCADE
 
@@ -302,3 +304,5 @@ CREATE TABLE public.business_sync (
     AND (photos_reported_at IS NULL) = (photos_sent IS NULL) AND (photos_reported_at IS NULL) = (photos_to_send IS NULL)
     AND (photos_reported_at IS NULL OR (photos_fetched BETWEEN 0 AND photos_to_fetch AND photos_sent BETWEEN 0 AND photos_to_send)))
 );
+-- one shop PC is the active server of at most one business (0212)
+CREATE UNIQUE INDEX business_sync_id_local_server_key ON public.business_sync (id_local_server);

@@ -479,8 +479,9 @@ Add one line per function: `- [function_name](rpc/function_name.sql) — what it
 - [fn_sync_checksum](rpc/fn_sync_checksum.sql) — the same checksum text on both servers for a business's rows of a synced table
 - [fn_jsonb_trim_scale](rpc/fn_jsonb_trim_scale.sql) — (internal) a JSON value with every number written without trailing zeros, for the checksum
 - [approve_local_server](rpc/approve_local_server.sql) — (cloud) the owner approves the PC waiting to become the business's one active local server (SERVER APPROVAL RULE)
-- [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC; it waits for the owner (SERVER APPROVAL RULE)
-- [check_local_server](rpc/check_local_server.sql) — (cloud) the signing function's check that a shop PC asking for its cloud logins is the business's active server (TOKEN SIGNING RULE b)
+- [request_local_server](rpc/request_local_server.sql) — (cloud) any staff member asks from a new shop PC, with the PC's secret; it waits for the owner (SERVER APPROVAL RULE, SHOP PC SECRET RULE)
+- [check_local_server](rpc/check_local_server.sql) — (cloud) the signing function's check that a shop PC asking for its cloud logins is a business's active server, and which one, from its secret alone (TOKEN SIGNING RULE b, SHOP PC SECRET RULE)
+- [fn_shop_pc_id](rpc/fn_shop_pc_id.sql) — (cloud) a shop PC's id, the fingerprint of its secret (SHOP PC SECRET RULE)
 - [get_local_server_status](rpc/get_local_server_status.sql) — (cloud) the owner's Shop PC card: the business's PC, the one waiting with who asked and when, the mode, the copy's progress, the photos' progress (0183), the changes waiting and OUT_OF_TOUCH / STUCK
 - [download_rows](rpc/download_rows.sql) — (cloud) the active shop PC copies its business page by page while the cloud is frozen, the staff's password hashes too, and learns first how many rows will come (LOCAL START RULE)
 - [report_local_server](rpc/report_local_server.sql) — (cloud) the active shop PC reports its copy's progress, its changes waiting and its photos fetched and sent (0183), for the owner's Shop PC card
@@ -832,3 +833,5 @@ Add one line per migration: `- [0001_what_changed](migrations/0001_what_changed.
 - [0209_printer_sync_enqueue](migrations/0209_printer_sync_enqueue.sql) — local: printer rows reach the cloud like every synced table's
 - [0210_debt_join_local](migrations/0210_debt_join_local.sql) — local: the shop PC too refuses a debt on an app customer who did not join the bill (DEBT FROM JOIN RULE)
 - [0211_server_login_closed_business](migrations/0211_server_login_closed_business.sql) — cloud: a closed business's shop PC is refused everywhere (CLOSED BUSINESS RULE)
+- [0212_one_business_per_shop_pc](migrations/0212_one_business_per_shop_pc.sql) — both: one shop PC is the active server of at most one business (SHOP PC SECRET RULE)
+- [0213_shop_pc_secret](migrations/0213_shop_pc_secret.sql) — cloud: fn_shop_pc_id; request_local_server and check_local_server take the PC's secret, never its id; approve_local_server: SERVER_ELSEWHERE (SHOP PC SECRET RULE)

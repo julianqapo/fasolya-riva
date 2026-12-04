@@ -46,7 +46,8 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     waiting ("Ali asked 30 Nov, 09:10", or "You asked"), and what the business works on (the cloud, the shop PC, or
     switching). **Reject** answers at once (reject_local_server: it switches nothing off). **Approve** opens its window: whose
     PC becomes the server, a red warning when an older PC is switched off for good (what it has not sent is lost), and the
-    fresh email sign-in it needs (approve_local_server, exactly the PC shown: SERVER_NOT_PENDING when another asked since).
+    fresh email sign-in it needs (approve_local_server, exactly the PC shown: SERVER_NOT_PENDING when another asked since, SERVER_ELSEWHERE
+    when that PC is already another business's server).
     Both stay open on a hybrid business's cloud address, which is otherwise view only: a dead PC is replaced from there.
     Once a PC is approved and the business is in cloud mode, **Switch to the shop PC** opens its window: the cloud stops taking
     orders while the PC copies the business, then staff work on the PC's address (request_mode_switch); off until the owner's
@@ -95,7 +96,7 @@ Measured with no page scroll at 390×844, 820×1180 and 1180×820, on each of th
 ## Answers
 INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, REAUTH_NEEDED, LOGIN_AGAIN, and the
 page's own RATE_REQUIRED, CODE_REQUIRED, CONFIRM_REQUIRED; for Business and Notes LOCATION_TOO_FAR, BUSINESS_CLOSED,
-WEAK_PASSWORD, USERNAME_TAKEN, SERVER_NOT_PENDING, CLOUD_ONLY and the page's own CITY_REQUIRED, STREET_REQUIRED, NAME_REQUIRED, PASSWORD_REQUIRED,
+WEAK_PASSWORD, USERNAME_TAKEN, SERVER_NOT_PENDING, SERVER_ELSEWHERE, CLOUD_ONLY and the page's own CITY_REQUIRED, STREET_REQUIRED, NAME_REQUIRED, PASSWORD_REQUIRED,
 NOTE_REQUIRED, GPS_DENIED, GPS_FAILED; plus the shared ones; anything else UNKNOWN.
 
 **2026-12-01:** the rate line ("1 USD = 1.39 CAD") and a currency's symbol ("CA$") are isolated, so they keep their order

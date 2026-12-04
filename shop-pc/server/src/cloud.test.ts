@@ -1,36 +1,29 @@
 // shop-pc/server/src/cloud.test.ts — the shop PC's cloud connection (cloud.ts) against a pretend cloud on this computer:
-// it sends the device token and the publishable key, reads the business from the token, and turns every way a call can
+// it sends the device token and the publishable key, and turns every way a call can
 // fail into its own code (CLEAR ERRORS): not paired, login refused, unreachable, and the cloud's own codes.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage } from "node:http";
-import { mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync } from "node:fs";
 import { WebSocketServer } from "ws";
 import { createCloud, CloudError } from "./cloud.ts";
 
-let server: Server, url = "", dir = "", seen: IncomingMessage[] = [];
+let server: Server, url = "", seen: IncomingMessage[] = [];
 let answer: (req: IncomingMessage) => [number, string] = () => [200, "[]"];
-const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const TOKEN = `${part({ alg: "HS256" })}.${part({ id_business: 7, login_kind: "server", id_local_server: "x" })}.sig`;
+const TOKEN = "header.claims.sig";
 
 before(async () => {
-  dir = mkdtempSync(join(tmpdir(), "fasolya-cloud-"));
   server = createServer((req, res) => { seen.push(req); const [s, b] = answer(req); res.writeHead(s, { "content-type": "application/json", "content-range": "0-0/1" }).end(b); });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 });
-after(() => { server.close(); rmSync(dir, { recursive: true, force: true }); });
+after(() => { server.close(); });
 
-const cloudWith = (token: string | null) => {
-  const file = join(dir, `t${Math.random()}`);
-  if (token !== null) writeFileSync(file, token);
-  return createCloud({ url, key: "publishable-key", tokenFile: file });
-};
+const cloudWith = (token: string | null, business: number | null = 7) =>
+  createCloud({ url, key: "publishable-key", token: () => token, business: () => business });
 const code = async (p: Promise<unknown>) => { try { await p; return "ok"; } catch (e) { return e instanceof CloudError ? e.code : String(e); } };
 
-test("reads and calls as the device token, with the publishable key; the business comes from the token", async () => {
+test("reads and calls as the device token, with the publishable key", async () => {
   const cloud = cloudWith(TOKEN);
   assert.equal(cloud.businessId(), 7);
   seen = [];
@@ -47,9 +40,9 @@ test("reads and calls as the device token, with the publishable key; the busines
 });
 
 test("every way it fails has its own code", async () => {
-  assert.equal(cloudWith(null).businessId(), null, "not paired: no business");
-  assert.equal(await code(cloudWith(null).rpc("x", {})), "CLOUD_NOT_PAIRED");
-  assert.equal(await code(cloudWith("not a token").read("customer", new URLSearchParams())), "CLOUD_NOT_PAIRED");
+  assert.equal(await code(cloudWith(null, null).rpc("x", {})), "CLOUD_NOT_PAIRED");
+  // a hybrid PC restarted while the internet is down knows its business and has no login yet: never "the owner approves it first"
+  assert.equal(await code(cloudWith(null).read("customer", new URLSearchParams())), "CLOUD_UNREACHABLE");
   const cloud = cloudWith(TOKEN);
   answer = () => [400, JSON.stringify({ code: "P0001", message: "replaced", details: JSON.stringify({ code: "SERVER_REPLACED" }) })];
   assert.equal(await code(cloud.rpc("set_pending_order_status", {})), "SERVER_REPLACED", "the cloud's own code");
@@ -59,8 +52,7 @@ test("every way it fails has its own code", async () => {
   await assert.rejects(cloud.rpc("x", {}), (e: CloudError) => e.code === "SERVER_REPLACED" && e.status === 502, "a cloud 503 reaches the tablet as 502");
   answer = () => [502, "<html>bad gateway</html>"];
   assert.equal(await code(cloud.read("customer", new URLSearchParams())), "CLOUD_UNREACHABLE");
-  const gone = createCloud({ url: "http://127.0.0.1:9", key: "k", tokenFile: join(dir, "none") });
-  writeFileSync(join(dir, "none"), TOKEN);
+  const gone = createCloud({ url: "http://127.0.0.1:9", key: "k", token: () => TOKEN, business: () => 7 });
   assert.equal(await code(gone.read("customer", new URLSearchParams())), "CLOUD_UNREACHABLE", "no answer at all");
 });
 
@@ -75,9 +67,7 @@ test("GUARD: the PC never answers 503 or 520, which Supabase's client retries wh
 const slowCloud = (t: { mock: { method: (o: object, m: "timeout", f: (ms: number) => AbortSignal) => unknown } }, ms: number) => {
   const real = AbortSignal.timeout.bind(AbortSignal);
   t.mock.method(AbortSignal, "timeout", (n: number) => real(n / 100));
-  const file = join(dir, `t${Math.random()}`);
-  writeFileSync(file, TOKEN);
-  return createCloud({ url, key: "k", tokenFile: file, fetch: ((u: string, init: RequestInit) => new Promise<Response>((resolve, reject) => {
+  return createCloud({ url, key: "k", token: () => TOKEN, business: () => 7, fetch: ((u: string, init: RequestInit) => new Promise<Response>((resolve, reject) => {
     const timer = setTimeout(() => resolve(new Response('{"applied":200}')), ms / 100);
     init.signal!.addEventListener("abort", () => { clearTimeout(timer); reject(init.signal!.reason); });
   })) as typeof fetch });
@@ -92,9 +82,7 @@ test("weak internet: a batch that needs 12 seconds arrives; a tablet's call stil
 
 test("stopping the PC drops a slow batch at once", async () => {
   const quit = new AbortController();
-  const file = join(dir, "quit");
-  writeFileSync(file, TOKEN);
-  const cloud = createCloud({ url, key: "k", tokenFile: file, fetch: ((u: string, init: RequestInit) => new Promise((_, reject) => {
+  const cloud = createCloud({ url, key: "k", token: () => TOKEN, business: () => 7, fetch: ((u: string, init: RequestInit) => new Promise((_, reject) => {
     init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
   })) as typeof fetch });
   const t0 = Date.now(), going = code(cloud.rpc("apply_sync_batch", {}, { quit: quit.signal }));
@@ -104,9 +92,7 @@ test("stopping the PC drops a slow batch at once", async () => {
 });
 
 test("the line dropping halfway through an answer is CLOUD_UNREACHABLE, not an unknown failure", async () => {
-  const file = join(dir, "half");
-  writeFileSync(file, TOKEN);
-  const cloud = createCloud({ url, key: "k", tokenFile: file, fetch: (async () => new Response(new ReadableStream({
+  const cloud = createCloud({ url, key: "k", token: () => TOKEN, business: () => 7, fetch: (async () => new Response(new ReadableStream({
     start(c) { c.enqueue(new TextEncoder().encode('{"rows":[')); c.error(new TypeError("terminated")); } }))) as typeof fetch });
   assert.equal(await code(cloud.rpc("download_rows", {}, {})), "CLOUD_UNREACHABLE");
 });
@@ -141,4 +127,27 @@ test("live: the PC joins with its own login from the first message, never as a s
   for (const c of wss.clients) c.terminate();
   wss.close();
   assert.deepEqual(joins.map((j) => j.access_token), [TOKEN]);
+});
+
+// the logins live in memory (pairing.ts), so a PC restarted while the internet is down has none when its work begins
+test("live: a PC without a login yet joins once it has one, and not before", async (t) => {
+  const joins: { access_token?: string }[] = [];
+  const wss = new WebSocketServer({ server });
+  wss.on("connection", (ws) => ws.on("message", (d) => {
+    const [, , , event, payload] = JSON.parse(String(d)) as [string, string, string, string, { access_token?: string }];
+    if (event === "phx_join") joins.push(payload);
+  }));
+  let token: string | null = null;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const stop = createCloud({ url, key: "k", token: () => token, business: () => 7 }).watch("reservation_order_pending", () => undefined, () => undefined);
+  t.mock.timers.tick(5_000);
+  token = TOKEN;
+  assert.equal(joins.length, 0);
+  t.mock.timers.tick(5_000);
+  t.mock.timers.reset();
+  for (let i = 0; i < 100 && !joins.length; i++) await new Promise((r) => setTimeout(r, 20));
+  stop();
+  for (const c of wss.clients) c.terminate();
+  wss.close();
+  assert.deepEqual(joins.map((j) => j.access_token), [TOKEN], "before: a PC with no login at the start heard nothing until its next restart");
 });

@@ -105,10 +105,10 @@ SELECT atk.refused(c, f, 'REAUTH_NEEDED', 'S07 ' || l || ': ' || f)
 SELECT atk.refused(atk.staff(902, 5003) || '{"email":"owner902@atk.test","amr":[{"method":"password","timestamp":9999999999}]}',
   'SELECT public.close_business()', 'NO_PERMISSION', 'S07 staff with every permission and a fresh password time are still not the owner');
 SELECT atk.refused(atk.owner_email(902) || '{"email":"old@atk.test"}', 'SELECT public.close_business()', 'LOGIN_AGAIN', 'S07 an email login with the old email');
-SELECT atk.allowed(atk.staff(902, 5001), $$SELECT public.request_local_server('eeeeeeee-0000-4000-8000-000000000071')$$, 'S07 setup: a PC waits');
-SELECT atk.allowed(atk.owner_email(902, '9 minutes'), $$SELECT public.approve_local_server('eeeeeeee-0000-4000-8000-000000000071')$$, 'S07 allowed: the owner typed the password 9 minutes ago');
-SELECT atk.allowed(atk.staff(902, 5001), $$SELECT public.request_local_server('eeeeeeee-0000-4000-8000-000000000072')$$, 'S07 setup: another PC waits');
-SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), $$SELECT public.approve_local_server('eeeeeeee-0000-4000-8000-000000000072')$$,
+SELECT atk.allowed(atk.staff(902, 5001), format('SELECT public.request_local_server(%L)', atk.secret('pc 1')), 'S07 setup: a PC waits');
+SELECT atk.allowed(atk.owner_email(902, '9 minutes'), format('SELECT public.approve_local_server(%L)', atk.pc('pc 1')), 'S07 allowed: the owner typed the password 9 minutes ago');
+SELECT atk.allowed(atk.staff(902, 5001), format('SELECT public.request_local_server(%L)', atk.secret('pc 2')), 'S07 setup: another PC waits');
+SELECT atk.allowed(atk.owner_email(902, '9 minutes', 'otp'), format('SELECT public.approve_local_server(%L)', atk.pc('pc 2')),
   'S07 allowed: the owner logged in with an email code 9 minutes ago (0093; refused before)');
 
 -- S08 GUARD: every owner-only function calls fn_owner_reauth, or is listed here with its reason, so a new dangerous

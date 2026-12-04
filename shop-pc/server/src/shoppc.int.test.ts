@@ -21,10 +21,8 @@ import { startHourly } from "./hourly.ts";
 import { createPrinters } from "./printers.ts";
 import { createBusinessZone } from "./zone.ts";
 import { createServer as createTcp } from "node:net";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createPairing } from "./pairing.ts";
+import { createPairing, ownDatabase, pcId, pcSecret } from "./pairing.ts";
 import { startLifecycle } from "./lifecycle.ts";
 import { CloudError, type Cloud } from "./cloud.ts";
 
@@ -33,7 +31,8 @@ const skip = !DEV_URL || !DEV_ADMIN ? "set FASOLYA_DEV_DB_URL and FASOLYA_DEV_AD
 const SHOP = "fasolya_shop_test";
 const swap = (url: string, db: string) => { const u = new URL(url); u.pathname = `/${db}`; return u.toString(); };
 let shopAdmin = "", shopUrl = "", source: pg.Client, shop: pg.Client, db: Database;
-const PC = randomUUID();
+const KEY = "the test shop PC's key";
+let PC = "";   // this PC's id, from its key and its database (SHOP PC SECRET RULE)
 
 /** The pretend cloud's copy: the dev database's rows of business 1, the way download_rows answers (0160). */
 async function sourceRows(table: string, offset: number) {
@@ -135,6 +134,9 @@ before(async () => {
   shopAdmin = swap(DEV_ADMIN!, SHOP); shopUrl = swap(DEV_URL!, SHOP);
   await migrate(shopAdmin, new URL("../../../sql/migrations/", import.meta.url).pathname);
   shop = new pg.Client({ connectionString: shopAdmin }); await shop.connect();
+  const own = await ownDatabase(shopAdmin).read();
+  assert.equal(own.copy, null, "a PC just installed holds no business");
+  PC = pcId(pcSecret(KEY, own.built));
   db = openDatabase(shopUrl);
 });
 after(async () => { if (skip) return; await db.close(); await shop.end(); await source.end(); });
@@ -170,6 +172,8 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   cloudState.loseAtPage = null;
   const before = cloudState.pages.slice(0, 5);
   assert.equal(await count(shop, "business"), 1, "the business copied before the drop is kept");
+  const own = ownDatabase(shopAdmin), half = await own.read();
+  assert.deepEqual(half.copy, { id_business: 1, slug: "riva", type: "restaurant", pc: PC, replaced: false, stage: "half" }, "a restart now knows its business and that the copy is not whole");
   const had = new Map<string, number>();
   for (const b of before) had.set(b.table, await count(shop, b.table));
   cloudState.pages.length = 0;
@@ -201,6 +205,10 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   for (const t of ["business", "business_sync", ...syncedTables.filter((x) => x !== "log")]) {
     assert.equal(await count(shop, t), await count(source, t), `${t}: still every row once`);
   }
+  assert.equal((await own.read()).copy?.stage, "half", "not opened before the cloud heard that the copy is done");
+  await own.open(1);
+  assert.deepEqual(await own.read(), { built: half.built, copy: { ...half.copy, stage: "ready" } }, "opened: this PC works for the business, and is still the same PC");
+  assert.equal(Number((await shop.query("SELECT count(*) AS n FROM public.sync_queue")).rows[0].n), 0, "nothing queued back to the cloud");
   // never over another business, nor over an older copy made under another PC id
   await assert.rejects(downloadBusiness({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 2, idLocalServer: PC, freeze: false }),
     /already holds another business/, "never over another business");
@@ -529,18 +537,15 @@ test("the owner's new password set on the cloud: on the owner's row here, once, 
 
 test("a PC switched on again after a newer one was approved: told so at its login's renewal, its own database refuses every save", { skip }, async () => {
   await shop.query("UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = false WHERE id_business = 1");
-  const dataDir = mkdtempSync(join(tmpdir(), "fasolya-replaced-"));
-  // two days off: its cloud login ran out, so the renewal is the first thing the cloud answers
-  writeFileSync(join(dataDir, "pairing.json"), JSON.stringify({ id_local_server: PC, slug: "riva", paired: true, id_business: 1, type: "restaurant", sync_type: "hybrid",
-    local_ready: true, expires_at: Math.floor(Date.now() / 1000) - 86400 }));
   // the database is not up yet at the first look: the next look closes it
   let away = true;
   const waking: Database = { ...db, asLogin: (role, claims, run) => (away ? Promise.reject(new Error("the database is starting")) : db.asLogin(role, claims, run)) };
-  const start = () => startLifecycle({ send: async () => undefined, db: waking, dbUrl: shopUrl, adminUrl: shopAdmin, migrationsDir: "", cloud: fakeCloud, syncCloud: fakeCloud, zone: async () => "Asia/Baghdad",
-    pairing: createPairing({ dataDir, cloudUrl: "http://cloud", cloudKey: "k", fetch: async () => Response.json({ code: "SERVER_NOT_ACTIVE" }, { status: 403 }) }),
+  // its first talk to the cloud after two days off is the renewal of its logins
+  const start = async () => startLifecycle({ send: async () => undefined, db: waking, dbUrl: shopUrl, adminUrl: shopAdmin, migrationsDir: "", cloud: fakeCloud, syncCloud: fakeCloud, zone: async () => "Asia/Baghdad",
+    pairing: await createPairing({ own: ownDatabase(shopAdmin), key: KEY, cloudUrl: "http://cloud", cloudKey: "k", fetch: async () => Response.json({ code: "SERVER_NOT_ACTIVE" }, { status: 403 }) }),
     onReady: () => undefined, log: () => undefined });
   const refused = (e: { detail?: string }) => (e.detail ?? "").includes("SERVER_REPLACED");
-  const life = start();
+  const life = await start();
   try {
     for (let i = 0; i < 100 && life.status().stage !== "replaced"; i++) await new Promise((r) => setTimeout(r, 50));
     assert.equal(life.status().stage, "replaced");
@@ -551,13 +556,14 @@ test("a PC switched on again after a newer one was approved: told so at its logi
     const list = await db.asLogin("authenticated", claims, async (q) => (await q("SELECT public.list_unsent_changes() AS r")).rows[0].r);
     assert.ok(Array.isArray(list.cards), "staff still read what never reached the cloud");
   } finally { await life.stop(); }
-  // a PC switched off before this was built: only its file says so; its next start closes the database
+  // the power went before its database was told: its next start asks the cloud again and closes it
   await shop.query("UPDATE public.business_sync SET is_replaced = false WHERE id_business = 1");
-  const again = start();
+  const again = await start();
   try {
+    for (let i = 0; i < 100 && again.status().stage !== "replaced"; i++) await new Promise((r) => setTimeout(r, 50));
     await again.check();
     await assert.rejects(open(), refused, "also after a restart");
-  } finally { await again.stop(); rmSync(dataDir, { recursive: true, force: true }); }
+  } finally { await again.stop(); }
 });
 
 test("moving back to the cloud: sent, locked, compared; refused while the copies differ, moved once they match", { skip }, async () => {
@@ -694,18 +700,15 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
     await q("SELECT public.send_order(gen_random_uuid(), $1, $2::jsonb)", [bill, JSON.stringify([{ id_product: product.id, quantity: 1 }])]);
   });
   const until = async (ok: () => boolean) => { for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); };
-  const dataDir = mkdtempSync(join(tmpdir(), "fasolya-moved-"));
-  writeFileSync(join(dataDir, "pairing.json"), JSON.stringify({ id_local_server: PC, slug: "riva", paired: true, id_business: 1, type: "restaurant", sync_type: "hybrid",
-    local_ready: true, expires_at: Math.floor(Date.now() / 1000) + 86400 }));
   let copies = 0, hybridWorkEnded = 0;
-  const start = () => {
+  const start = async () => {
     // the cloud's signing function: this PC is still the business's server
-    const pairing = createPairing({ dataDir, cloudUrl: "http://cloud", cloudKey: "k", fetch: async () => Response.json({ server_token: "s", sync_token: "y",
-      expires_at: Math.floor(Date.now() / 1000) + 86400, id_business: 1, type: "restaurant", sync_type: cloudState.syncType, switch_requested_to: cloudState.switchTo }) });
+    const pairing = await createPairing({ own: ownDatabase(shopAdmin), key: KEY, cloudUrl: "http://cloud", cloudKey: "k", fetch: async () => Response.json({ server_token: "s", sync_token: "y",
+      expires_at: Math.floor(Date.now() / 1000) + 86400, id_business: 1, slug: "riva", type: "restaurant", sync_type: cloudState.syncType, switch_requested_to: cloudState.switchTo }) });
     return { pairing, life: startLifecycle({ send: printers.send, db, dbUrl: shopUrl, adminUrl: shopAdmin, migrationsDir: "", pairing, cloud: fakeCloud, syncCloud: fakeCloud, zone: async () => "Asia/Baghdad",
       onReady: () => undefined, onMoved: () => { hybridWorkEnded++; }, log: () => undefined, download: async () => { copies++; return { rows: 0, logMaxId: 0 }; } }) };
   };
-  let pc = start();
+  let pc = await start();
   try {
     await until(() => pc.life.mode() === "cloud");
     assert.equal(pc.life.mode(), "cloud", "the PC carries on for the cloud, with nothing to tap");
@@ -716,7 +719,7 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
     await until(() => tickets.length === 1);
     assert.equal(tickets.length, 1, "the kitchen's ticket came out");
     await pc.life.stop();
-    pc = start();
+    pc = await start();
     assert.equal(pc.pairing.stage(), "approved", "a restart does not open the old copy");
     await order();
     await until(() => tickets.length === 2);
@@ -725,7 +728,7 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
     // PC keeps printing until the owner starts it again
     await pc.life.stop();
     cloudState.switchTo = "hybrid";
-    pc = start();
+    pc = await start();
     await until(() => pc.life.status().problem === "LOCAL_NOT_EMPTY");
     assert.equal(pc.life.status().problem, "LOCAL_NOT_EMPTY", "the setup page says the copy is old");
     assert.ok(pc.life.status().start_again, "and offers Start again on this PC");
@@ -740,6 +743,5 @@ test("after the move back to the cloud the kitchen still gets its tickets, from 
     await source.query("DELETE FROM public.printer WHERE id_business = 1 AND hardware_id = $1", [HW]);
     await onCloud.close();
     await new Promise<void>((r) => printer.close(() => r()));
-    rmSync(dataDir, { recursive: true, force: true });
   }
 });

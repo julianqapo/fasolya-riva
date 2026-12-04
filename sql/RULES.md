@@ -2996,7 +2996,8 @@ ERROR LAYERS RULE (closed decision):
   LOGIN_AGAIN (an owner's login whose email is no longer business.email; also a POS token from before the last
   password or username change, suspension or removal, or without a 12-hour lifetime, STAFF TOKEN RULE), CHANGE_NOT_PENDING (confirm_email_change on
   a request that expired or was replaced), both OWNER EMAIL CHANGE RULE, SERVER_NOT_PENDING (approve_local_server or
-  reject_local_server with no PC waiting, or for a PC a newer request replaced, SERVER APPROVAL RULE), SWITCH_BUSY
+  reject_local_server with no PC waiting, or for a PC a newer request replaced, SERVER APPROVAL RULE), SERVER_ELSEWHERE
+  (approve_local_server for a PC that is already another business's server, SHOP PC SECRET RULE), SWITCH_BUSY
   (switch_step('finish_to_cloud') or go_back_to_cloud while another business held a synced table: try again, 0142),
   TOO_MANY_ITEMS (checkout_order: more than 1,000 different items in one checkout, INPUT SIZE RULE, 0143),
   QUANTITY_DECIMALS and NUMBER_TOO_BIG (a quantity with more than 3 decimals or too big, an amount above 10^15: NUMBER
@@ -3601,7 +3602,8 @@ cannot exist. The cloud enforces it (ONE ACTIVE SERVER RULE, next).
 
 ONE ACTIVE SERVER RULE (closed decision): the cloud keeps exactly one active local server per
 business and refuses every other one.
-  1. At install, each local server creates a random id for itself. A staff member asks from it
+  1. Each local server has its own id, the fingerprint of a secret only it can make (SHOP PC
+     SECRET RULE, below; replaced 2026-12-03: a random id kept in a file). A staff member asks from it
      and it waits (SERVER APPROVAL RULE); when the owner approves it in pairing (CLAUDE.md
      section 2, Installation and pairing), the cloud stores that id in its
      business_sync.id_local_server, and the LOCAL START download copies it to
@@ -3644,9 +3646,33 @@ business and refuses every other one.
     (Replaced: only the owner could start pairing, logged in on the new PC itself.)
   Built 2026-11-30 (0159): the owner sees the waiting PC, who asked and when, in Settings → Shop PC
   (get_local_server_status) and approves exactly that one; the approved PC then asks the signing function for its device
-  and sync tokens with its link name and its own id (check_local_server, TOKEN SIGNING RULE b), every day, and a PC switched
-  off gets none (shop-pc/server/src/pairing.ts). Its own id is its credential: made once at install, sent once when it asks,
-  shown to nobody but the approving owner.
+  and sync tokens with its secret (check_local_server, TOKEN SIGNING RULE b), every day, and a PC switched
+  off gets none (shop-pc/server/src/pairing.ts).
+  SHOP PC SECRET RULE (closed decision, owner, 2026-12-03; 0212, 0213): a shop PC proves who it is with a secret that never
+  stays on the cloud and that no person ever sees.
+    1. THE SECRET is made by the PC from its own key (TOKEN SIGNING RULE, the local key) and the moment its database was
+       built, whenever it is needed; it is never written to a file. It goes to the cloud over https only, when the PC asks to
+       become the server (request_local_server) and when it gets its daily logins (check_local_server, at every start too).
+    2. THE CLOUD KEEPS ONLY ITS FINGERPRINT (fn_shop_pc_id: the first 16 bytes of its SHA-256): that is the PC's id, in
+       business_sync.id_local_server and pending_local_server, in the Log and on the owner's screen. Nobody gets from the id
+       back to the secret, so whoever reads the id can do nothing with it: not act as the PC, not ask for it.
+    3. ONLY THE OWNER changes which fingerprint counts (approve_local_server, OWNER REAUTH RULE; the table's own guard,
+       trg_business_sync_server_guard). Any other machine, with any staff login, only waits.
+    4. ONE PC SERVES ONE BUSINESS (UNIQUE INDEX business_sync_id_local_server_key): the cloud finds the business by the secret
+       alone. A PC that is already another business's server is refused when a second owner approves it (SERVER_ELSEWHERE).
+    5. THE PC SAVES NO FILE ABOUT ITS BUSINESS. Hybrid: its own database says which business, and whether its copy is whole,
+       half, moved back to the cloud or switched off (pairing.ts: ownDatabase). Cloud mode: it asks the cloud at every start.
+       Its cloud logins are only in memory. So a cloud-mode PC restarted without internet does not know its business until
+       the internet is back; it could do nothing without the cloud anyway.
+    6. A NEW PC is what it becomes when its database is built again (TRYING HYBRID AGAIN, a reinstall) or its key file is
+       lost: a new secret, and the owner approves it again. A copy of its database on another computer is not that PC
+       (the key is not in it): it shows as switched off and takes no orders.
+    Why: the id was the password. It stood in the Log, and the business's link name, the only other thing needed, is public.
+    Example: Omar, who may read reports, copies the id from the Log, gets the shop PC's logins from his laptop at home, and
+    sends made-up bills to the cloud as if they came from the restaurant. Now the id in the Log opens nothing.
+    Why no file: one more copy of what the database already says can be damaged. Example: the power goes out while the file is
+    being written; in the morning Riva's PC, with every bill in its database, says "Ask to use this PC".
+    (Replaced: the PC's random id and its business's link name were enough, both kept in pairing.json.)
   Every approval leaves a record (0048): business_sync.server_approved_at, and in cloud mode a Log row with the old and
   the new server id (a hybrid business's Log on the cloud is read-only, SYNC LOCK GUARD). Mode-switch requests, going
   back to cloud and closing the business are recorded the same way. Why: pairing switches the shop's PC off; if someone
@@ -4135,7 +4161,7 @@ SWITCH FROM CLOUD TO HYBRID (the other direction):
 2. Freeze the cloud. In one transaction: first take the business lock (pg_advisory_xact_lock(id_business), the lock every write takes first in fn_block_on_lockdown, LOCK BEFORE READ RULE), then set the cloud Business.sync_type = 'hybrid'. From the commit on, the SYNC LOCK GUARD blocks every cloud write for this business except sync pushes.
    Why: the local server is about to copy everything. If the cloud kept taking orders during the copy, the rows written meanwhile would exist only on the cloud and never reach the local server.
    Why the business lock: the guard only stops writes that START after the freeze. A payment that started a moment before could still be saving while the copy reads the payments table; it would be left out, the local server would later give its id to a new payment, and that push would stop the business's sync on an id collision. With the lock, the freeze waits for any write in progress to finish, and every later write sees 'hybrid' and is refused, so the copy never meets a half-saved row. (Replaced: "the existing guard is the lock; nothing new is needed".)
-3. Download. The local server runs the LOCAL START RULE: downloads every row (consistent, because the cloud is frozen; a download cut off goes on where it stopped, each page saved on its own), moves its id sequences past them, sets its own Business.sync_type = 'hybrid', and starts accepting writes. Sync pushes to the cloud begin. Then cloud switch_requested_to = NULL, through a local server call (so it is refused with SERVER_REPLACED if the owner pressed GO BACK TO CLOUD in the meantime; the local server then switches itself off, below).
+3. Download. The local server runs the LOCAL START RULE: downloads every row (consistent, because the cloud is frozen; a download cut off goes on where it stopped, each page saved on its own), moves its id sequences past them, sets its own Business.sync_type = 'hybrid' (last: until then its copy says 'cloud', so a restart in the middle never takes a half copy for a whole one; SHOP PC SECRET RULE, point 5), and starts accepting writes. Sync pushes to the cloud begin. Then cloud switch_requested_to = NULL, through a local server call (so it is refused with SERVER_REPLACED if the owner pressed GO BACK TO CLOUD in the meantime; the local server then switches itself off, below).
 4. Reconnect. Apps read sync_type = 'hybrid' and connect to the local server.
 GO BACK TO CLOUD (closed decision): while the switch is still in progress (cloud business_sync.switch_requested_to = 'hybrid'), for example the download fails (no internet, broken install) or looks stuck, the owner may press "Go back to cloud" on the cloud. The button exists only in that state; once the local server has finished step 3, going back is the normal SYNC BARRIER.
   1. The screen first warns: "Orders taken on the local server since the switch started will be lost and must be entered again here."

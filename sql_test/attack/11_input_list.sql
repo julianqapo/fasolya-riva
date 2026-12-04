@@ -40,7 +40,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('approve_local_server', 'p_id_local_server:row', NULL),
   ('get_local_server_status', '', NULL),
   ('reject_local_server', '', NULL),
-  ('request_local_server', 'p_id_local_server:device', NULL),   -- the new PC's own id, made by the PC at install
+  ('request_local_server', 'p_secret:device', NULL),   -- made by the PC from its own key (SHOP PC SECRET RULE); no login knows it
   ('approve_online_order_cloud', 'p_order_group:row p_rejected:json', '{id,reason}'),
   ('block_customer', 'p_id_business:row p_id_join_table:row p_id_customer_chat:row', NULL),
   ('cancel_add_take_money', 'p_id:row p_note:text', NULL),

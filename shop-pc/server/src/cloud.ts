@@ -1,17 +1,17 @@
 // shop-pc/server/src/cloud.ts — the shop PC's own connection to the cloud (CLAUDE.md section 2, Local server jobs), as the
-// business's active local server: its device token (login_kind 'server', TOKEN SIGNING RULE b), which pairing saves in a
-// file. With it the PC reads what exists only on the cloud (the waiting app orders, the customers' nicknames), calls the
+// business's active local server: its device token (login_kind 'server', TOKEN SIGNING RULE b), which pairing holds in
+// memory. With it the PC reads what exists only on the cloud (the waiting app orders, the customers' nicknames), calls the
 // cloud functions made for it (set_pending_order_status), and hears the waiting orders change (Realtime).
 // The token's business is the only one it ever asks for: the cloud's own policies give it nothing else
 // (fn_rls_server_business, fn_server_login). The PC never holds any other cloud key (SYNC CREDENTIAL RULE).
-// Pairing writes the token file once the owner approves this PC, and renews it every day (pairing.ts).
-import { readFileSync } from "node:fs";
+// Pairing gets the token once the owner approves this PC, and a new one at every start and every day (pairing.ts).
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 import { failed, guarded } from "./guard.ts";
 
 /** Why a cloud call failed, as a code the staff app has words for (CLEAR ERRORS): the cloud's own code (from its
- *  `details`, ERROR LAYERS RULE), or one of the PC's: CLOUD_NOT_PAIRED (no device token yet), CLOUD_LOGIN_REFUSED (it ran
- *  out; the PC gets a new one within a minute), CLOUD_UNREACHABLE (no answer: the internet is down or too slow). */
+ *  `details`, ERROR LAYERS RULE), or one of the PC's: CLOUD_NOT_PAIRED (it serves no business yet), CLOUD_LOGIN_REFUSED (its token ran
+ *  out; the PC gets a new one within a minute), CLOUD_UNREACHABLE (no answer: the internet is down or too slow; or, since
+ *  the PC started, the cloud could not be asked for a token yet). */
 /** Its status is 502 for the PC's own codes (this PC is the tablet's gateway to the cloud), never 503 or 520, which
  *  Supabase's client retries by itself for a minute while the screen waits. */
 export class CloudError extends Error {
@@ -24,7 +24,7 @@ export class CloudError extends Error {
 
 export type CloudRead = { status: number; contentRange: string | null; body: string };
 export type Cloud = {
-  /** The business of the device token; null while the PC is not paired. */
+  /** The business this PC serves; null while it is not paired. */
   businessId(): number | null;
   /** GET /rest/v1/<table>?<search> on the cloud as the server login. */
   read(table: string, search: URLSearchParams, headers?: { accept?: string; prefer?: string }): Promise<CloudRead>;
@@ -51,15 +51,6 @@ export type Cloud = {
 const BULK_MS = 60_000;
 const TIMEOUT_MS = 8_000;   // under the staff app's 10 seconds, so the tablet hears why instead of a bare TIMEOUT
 
-/** The device token's business, read from its middle part. The PC trusts its own file; the cloud checks the signature. */
-function businessOf(token: string): number | null {
-  try {
-    const claims = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { id_business?: unknown };
-    const id = Number(claims.id_business);
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
-  } catch { return null; }
-}
-
 /** The cloud's error answer turned into a CloudError: its own code when it sent one, otherwise the HTTP meaning. */
 function failure(cloudStatus: number, text: string): CloudError {
   // never 503 or 520 to the tablet: Supabase's client retries those by itself, and the screen would hang on "loading"
@@ -81,14 +72,15 @@ function failure(cloudStatus: number, text: string): CloudError {
   return new CloudError("UNKNOWN", status, body.message ?? text.slice(0, 200));
 }
 
-export function createCloud(opts: { url: string; key: string; tokenFile: string; fetch?: typeof fetch }): Cloud {
+/** `token`: this PC's login, asked each time, since pairing renews it; `business`: the business it serves (pairing.ts). */
+export function createCloud(opts: { url: string; key: string; token: () => string | null; business: () => number | null; fetch?: typeof fetch }): Cloud {
   const doFetch = opts.fetch ?? fetch;
   const base = opts.url.replace(/\/+$/, "");
-  // read each time: pairing (or a new approval) replaces the file without a restart
-  const token = (): string | null => {
-    try { const t = readFileSync(opts.tokenFile, "utf8").trim(); return t.split(".").length === 3 ? t : null; } catch { return null; }
+  const need = () => {
+    const t = opts.token();
+    if (!t) throw new CloudError(opts.business() === null ? "CLOUD_NOT_PAIRED" : "CLOUD_UNREACHABLE", 502);
+    return t;
   };
-  const need = () => { const t = token(); if (!t) throw new CloudError("CLOUD_NOT_PAIRED", 502); return t; };
 
   async function send(path: string, init: RequestInit, timeoutMs = TIMEOUT_MS, quit?: AbortSignal): Promise<Response> {
     const t = need();
@@ -105,7 +97,7 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
   const textOf = (r: Response) => r.text().catch((e) => { throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message); });
 
   return {
-    businessId: () => { const t = token(); return t ? businessOf(t) : null; },
+    businessId: opts.business,
 
     async read(table, search, headers = {}) {
       const r = await send(`/rest/v1/${encodeURIComponent(table)}?${search}`, {
@@ -156,24 +148,26 @@ export function createCloud(opts: { url: string; key: string; tokenFile: string;
     },
 
     watch(table, onChange, onConnected) {
-      const t = token();
-      if (!t) return () => undefined;
       // one Realtime subscription per business for the whole PC, never one per tablet (CLAUDE.md section 2)
-      const client = createClient(base, opts.key, { accessToken: async () => token() ?? t });
-      let channel: RealtimeChannel | null = null, stopped = false;
+      const client = createClient(base, opts.key, { accessToken: async () => opts.token() });
+      let channel: RealtimeChannel | null = null, stopped = false, waiting: NodeJS.Timeout | null = null;
       // the login first, then the join. Why: joined in the same instant, the join goes out without it, and the cloud keeps the
       // PC as a stranger: an empty "something changed" for every business's orders, instead of its own (owner, 2026-12-02)
-      const join = () => void client.realtime.setAuth().then(() => {
+      // no login yet (the PC started while the internet was down): joined once pairing has one, never as a stranger
+      const join = () => void (async () => {
+        if (stopped) return;
+        if (!opts.token()) { waiting = setTimeout(join, 5_000); waiting.unref(); return; }
+        await client.realtime.setAuth();
         if (stopped) return;
         channel = client.channel(`shop-pc-${table}`)
           .on("postgres_changes", { event: "*", schema: "public", table }, guarded("a change from the cloud", (p: { eventType: "INSERT" | "UPDATE" | "DELETE" }) => onChange(p.eventType)))
           .subscribe(guarded("a live connection to the cloud", (status) => { if (status === "SUBSCRIBED") onConnected(); }));
-      }).catch((e) => {   // without it the PC would hear nothing more from the cloud: tried again in a minute
+      })().catch((e) => {   // without it the PC would hear nothing more from the cloud: tried again in a minute
         failed("a live connection to the cloud", e);
         if (!stopped) setTimeout(join, 60_000).unref();
       });
       join();
-      return () => { stopped = true; if (channel) void client.removeChannel(channel); client.realtime.disconnect(); };
+      return () => { stopped = true; if (waiting) clearTimeout(waiting); if (channel) void client.removeChannel(channel); client.realtime.disconnect(); };
     },
   };
 }
