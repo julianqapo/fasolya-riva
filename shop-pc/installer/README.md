@@ -72,7 +72,8 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
    it is downloaded (`apps/staff/app/update-notice.tsx`); the card shows this PC's version and the next one. A newer version
    replaces one nobody installed, so downloads never pile up. A new PC whose program is too old to copy the business (PC_OLDER) has no
    owner's login yet: its setup page shows Update now to whoever sits at it (docs/staff/setup/README.md). (Replaced 2026-12-03: it installed by itself at 4 am.)
-4. To install, it writes `versions/next` and stops with exit code 75. The launcher starts the new version; the new
+4. To install, it writes `versions/next` and stops with exit code 75 (the same code with no `versions/next` starts the same
+   version again: a PC given to another business, shop-pc/server/README.md, step 7). The launcher starts the new version; the new
    version runs its migrations at start. Fully started and 2 minutes on, the program writes its number in `versions/works`
    (`updates.ts: markWorks`). If it stops before that (a failed migration, a crash), the launcher goes back to the version
    before and writes it into `versions/bad.json`; the updater skips that version for 20 hours.

@@ -1,6 +1,6 @@
 // shop-pc/server/src/lifecycle.test.ts — TRYING HYBRID AGAIN's guard on the PC (lifecycle.ts): only a PC switched off (or
 // whose business moved back to the cloud, or whose copy was refused as LOCAL_NOT_EMPTY) may start again, and changes that never reached the cloud are erased only once
-// the owner confirmed it (UNSENT_CHANGES until then). A pretend pairing and database: nothing is emptied here. Also: a finished copy ends the cloud's switch (hybrid_started) before the PC is ready; a login to the cloud it could not renew is asked for again within a minute.
+// the owner confirmed it (UNSENT_CHANGES until then). A pretend pairing and database: nothing is emptied here. Also: a finished copy ends the cloud's switch (hybrid_started) before the PC is ready; a login to the cloud it could not renew is asked for again within a minute; a PC given to another business starts its program again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startLifecycle } from "./lifecycle.ts";
@@ -263,6 +263,30 @@ test("a look at the cloud that fails halfway is made again in a minute", async (
   assert.ok(looks > 1, "looked again");
   t.mock.timers.reset();
   await life.stop();
+});
+
+// before, the program went on with what it had set up for the first business: Adam's tablets found riva.local.fasolya.com
+test("a PC given to another business: the program starts again for it before anything else; for the same business it does not", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
+  const riva = { slug: "riva", type: "restaurant", id_business: 1 }, adam = { slug: "adam", type: "restaurant", id_business: 2 };
+  const of = async (atStart: typeof riva | null, then: (typeof riva | null)[]) => {
+    let who = atStart, again = 0, copies = 0;
+    const pairing = { stage: () => (who ? "preparing" : "waiting"), identity: () => who, renew: async () => false,
+      state: () => ({ sync_type: "hybrid", switch_requested_to: null, moved: false }), markReady: async () => undefined } as unknown as Pairing;
+    const { db, cloud } = pretend(0);
+    const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
+      zone: async () => null, onOtherBusiness: () => { again++; }, download: async () => { copies++; throw new CloudError("CLOUD_UNREACHABLE", 502, "-"); } });
+    await settled();
+    for (const next of then) { who = next; copies = 0; void life.check(); await settled(); }
+    await life.stop();
+    return { again, copies };
+  };
+  assert.deepEqual(await of(riva, [null, adam]), { again: 1, copies: 0 }, "Riva's PC, emptied, then approved for Adam: nothing is copied before the new start");
+  assert.deepEqual(await of(null, [riva, null, adam]), { again: 1, copies: 0 }, "also when the program started with no business");
+  assert.deepEqual(await of(riva, [null, riva]), { again: 0, copies: 1 }, "started again for Riva herself: it goes on");
+  assert.deepEqual(await of(null, [adam]), { again: 0, copies: 1 }, "a new PC's first business: it goes on");
+  t.mock.timers.reset();
 });
 
 // the owner's switch (owner, 2026-12-02): heard live, never asked for every 15 seconds. The cloud's answers come from `answer`,

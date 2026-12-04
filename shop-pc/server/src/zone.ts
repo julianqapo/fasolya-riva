@@ -2,7 +2,8 @@
 // (print.ts) uses it, never this computer's own setting. Example: a mini-PC that came set to US time printed 09:05 on a grill
 // sent at 20:05.
 // Read from this PC's copy of the business, else from the cloud (a PC that only prints for a cloud business has no copy).
-// Kept once known: a business's time zone never changes (register_business alone writes it).
+// Kept once known: a business's time zone never changes (register_business alone writes it), and a PC given to another business
+// starts its program again (lifecycle.ts: onOtherBusiness).
 import { openClient } from "./db.ts";
 import type { Cloud } from "./cloud.ts";
 

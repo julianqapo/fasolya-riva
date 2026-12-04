@@ -70,6 +70,8 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   else: OWNER_ONLY); when changes never reached the cloud, "12 changes on this PC never reached the cloud. Starting again
   erases them: enter them on the cloud first", with **Show list** (the login, then the list) and **Start anyway**. Then
   the PC is emptied, asks again as a new PC, and shows "Waiting"; the owner approves it and switches to it on the cloud.
+  A PC then asked for with another business's login and approved for it starts its program once more by itself: the page waits a few
+  seconds and goes on (shop-pc/server/README.md, step 7).
   Why the owner's login: it erases what this PC holds. Why at the PC: a switched-off PC hears nothing from the cloud.
   The "Changes not sent to the cloud" screen never covers this page, and its **Start this PC again** leads here.
 - **Business closed**: the PC takes no more orders.

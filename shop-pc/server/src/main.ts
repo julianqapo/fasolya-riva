@@ -39,6 +39,8 @@ import { postgresFailed, usePostgres } from "./postgres-windows.ts";
 import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
+/** The launcher's "start the next version" code (shop-pc/installer/run.mjs); with no next version, the same one at once. */
+const SWAP = 75;
 const config = readConfig();
 const installed = !!(config.installDir && config.version);
 const runtimeDir = installed ? runtimeRoot(config.installDir, config.dataDir) : "";
@@ -140,6 +142,7 @@ if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
     send: printers.send, zone, photos: photoStore, onCloudChange: (c) => live.deliver(c),
     onOlder: () => void updates?.check(),
+    onOtherBusiness: () => { console.log("this PC serves another business now: starting the program again for it"); void stop(SWAP); },
     onReady: () => { if (!stopOrders && orders) stopOrders = keepHybridWork(); },
     // moved back to the cloud: the cloud approves the app orders itself now
     onMoved: () => { stopOrders?.(); stopOrders = null; } });
@@ -256,8 +259,6 @@ function postgresFixes() {
   };
 }
 
-/** The launcher's "start the next version" code (shop-pc/installer/run.mjs). */
-const SWAP = 75;
 let stopping = false;
 /** Stops cleanly: the tickets printing now are finished first (lifecycle.stop waits for the printer), then every
  *  connection; code SWAP tells the launcher to start the next version. At most 30 seconds. */

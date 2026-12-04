@@ -4,7 +4,7 @@
 //      the cloud writes for it (cloud/functions/shop-pc-dns, with this PC's device token: only its own name); the private
 //      key is made here and never leaves this PC;
 //   3. it renews the certificate by itself 30 days before it ends (certificates last 90), trying every hour; internet is
-//      needed only then. The certificate it holds is served first, whatever happens to the renewal, and a renewal still
+//      needed only then. The certificate it holds is served first, whatever happens to the renewal (never one for another name), and a renewal still
 //      failing with fewer than 20 days left is told to the developer once a day (warn);
 //   4. on start, and whenever its address on the shop's network changes (looked at every 5 minutes), it asks the cloud to
 //      point its name to that address.
@@ -31,9 +31,11 @@ export function daysLeft(certPem: string, now = Date.now()): number {
   try { return Math.floor((new Date(new X509Certificate(certPem).validTo).getTime() - now) / DAY); } catch { return 0; }
 }
 
-/** True when the certificate and the key can be served together (a crash between saving the two leaves a pair that cannot). */
-function loads(pem: Pem): boolean {
-  try { createSecureContext(pem); return true; } catch { return false; }
+/** True when the certificate is for this name, and it and the key can be served together (a crash between saving the two leaves a
+ *  pair that cannot). Why the name: a PC that another business took over still holds the first one's certificate, and every
+ *  tablet would refuse it. */
+function usable(pem: Pem, name: string): boolean {
+  try { createSecureContext(pem); return !!new X509Certificate(pem.cert).checkHost(name); } catch { return false; }
 }
 
 /** Let's Encrypt, DNS-01, through the cloud's DNS function. The account and the certificate's keys are made here. */
@@ -85,7 +87,7 @@ export function startHttps(opts: { dataDir: string; slug: string; port: number; 
    *  Example: 25 days left and a fault on our side; an update restarts the PC, and no tablet opens. */
   async function ensure() {
     const cert = read("cert.pem"), key = read("key.pem");
-    const held: Pem | null = cert && key && loads({ cert, key }) ? { cert, key } : null;
+    const held: Pem | null = cert && key && usable({ cert, key }, name) ? { cert, key } : null;
     if (held && !server) await serve(held);
     const days = held ? daysLeft(held.cert, opts.now?.()) : null;
     if (stopped || (days !== null && days >= RENEW_DAYS)) return;

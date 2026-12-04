@@ -4177,7 +4177,8 @@ GO BACK TO CLOUD (closed decision): while the switch is still in progress (cloud
   (UNSENT_CHANGES). Then the PC drops its database and makes it again, empty, with the same owner and settings, runs every
   migration from 0001 (shop-pc/server/src/fresh.ts), forgets its pairing and cloud logins, and asks at once, as the owner,
   with a new PC id (pairing.ts: startAgain). The owner approves it on the cloud and switches to it (steps 1-3), and the
-  business is copied fresh. Why on the PC and not from the cloud's switch: a switched-off PC hears nothing from the cloud
+  business is copied fresh. Approved for another business instead (asked for with its login), the PC's program starts once more by
+  itself, so nothing of the first one stays (its address, certificate, time zone: shop-pc/server/README.md, step 7). Why on the PC and not from the cloud's switch: a switched-off PC hears nothing from the cloud
   (SERVER_REPLACED), and the person erasing it must see there what it still holds.
 
 UNSENT CHANGES screen (closed decision): on a local server that was switched off (business_sync.is_replaced = true: GO BACK TO CLOUD, or a newer server approved, ONE ACTIVE SERVER RULE), the staff app opens "Changes not sent to the cloud". It shows exactly what staff must enter again on the cloud, so nothing is forgotten or entered twice.

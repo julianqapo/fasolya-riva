@@ -99,6 +99,19 @@ test("a version that said it works and stops weeks later is started again, never
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+// the shop PC was given to another business (lifecycle.ts: onOtherBusiness): the program asks to start once more, with no new version
+test("the program asks for a new start and no new version waits: the same one, at once, and never called bad", async () => {
+  const dir = folder(["1.0.0", "1.1.0"], "1.1.0");
+  try {
+    writeFileSync(join(dir, "previous"), "1.0.0");   // updated a minute ago: 1.1.0 has not said it works yet
+    const ran: string[] = [], waits: number[] = [];
+    await launch({ versionsDir: dir, rounds: 2, log: () => undefined, now: () => 0, wait: async (ms: number) => { waits.push(ms); },
+      start: async (v: string) => { ran.push(v); return SWAP; } });
+    assert.deepEqual([ran, waits], [["1.1.0", "1.1.0"], []]);
+    assert.equal(existsSync(join(dir, "bad.json")), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("a program that stops on a normal day starts again, waiting a little longer each time", async () => {
   const dir = folder(["1.0.0"], "1.0.0");
   try {

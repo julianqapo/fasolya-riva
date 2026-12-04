@@ -167,7 +167,8 @@ granted to staff logins.
 **The secure address** (https.ts; CLAUDE.md section 2, Local address and HTTPS): once paired, the PC gets a real
    certificate for `<slug>.local.fasolya.com` from Let's Encrypt (DNS proof: the cloud's `shop-pc-dns` function writes the
    one-time record for it, only for its own name), keeps the key in `<data>/tls/` (owner-only), renews it 30 days before it
-   ends (tried every hour; the one it holds is served first and meanwhile; still failing with fewer than 20 days left, or with
+   ends (tried every hour; the one it holds is served first and meanwhile, unless it is for another name, as on a PC another
+   business had before: that one is never served, and a new one is got at once; still failing with fewer than 20 days left, or with
    no certificate at all, it writes CERTIFICATE_NOT_RENEWED to the developer's error log once a day, critical in the last week:
    `errorlog.ts`), points its name to the address of the network card the tablets are on (Which network, below; on start, when it
    changes, looked at every 5 minutes, and at once when a card is chosen or the route is known). With several cards and no
@@ -204,6 +205,10 @@ granted to staff logins.
    warns first when changes never reached the cloud (UNSENT_CHANGES until "Start anyway"), then drops and rebuilds this
    PC's database from migration 0001 (`fresh.ts`), forgets its pairing and cloud logins, and asks again as a new PC
    (`pairing.ts`: startAgain). The owner approves it and switches; the copy follows as on the first day.
+   **Given to another business** (asked for with that business's login, then approved by its owner): before anything else the
+   program starts once more by itself, in seconds (`lifecycle.ts`: onOtherBusiness; exit code 75 with no next version, so the
+   launcher starts the same one). Why: its address, certificate and time zone are set up once per start. Example: Adam took
+   over Riva's PC; it went on answering as `riva.local.fasolya.com`, and none of his tablets could open it.
 
 ## Safety, and why
 

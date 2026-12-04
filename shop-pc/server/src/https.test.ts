@@ -1,7 +1,7 @@
 // shop-pc/server/src/https.test.ts — the shop PC's secure address (https.ts) with a pretend Let's Encrypt (certificates made
 // here with openssl): the first start gets a certificate, keeps it owner-only and serves the app over HTTPS; a certificate
 // with fewer than 30 days left is renewed; one with more is kept; one it holds is served while renewals fail, and the
-// developer is told once a day; the name is pointed to the PC's address once per change,
+// developer is told once a day; one for another business's name is never served; the name is pointed to the PC's address once per change,
 // and only to a private address.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,9 +13,9 @@ import { join } from "node:path";
 import { createServer as createTcp } from "node:net";
 import { daysLeft, startHttps, type Pem } from "./https.ts";
 
-function selfSigned(days: number): Pem {
+function selfSigned(days: number, slug = "riva"): Pem {
   const dir = mkdtempSync(join(tmpdir(), "fasolya-tls-"));
-  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", String(days), "-subj", "/CN=riva.local.fasolya.com",
+  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", String(days), "-subj", `/CN=${slug}.local.fasolya.com`,
     "-keyout", join(dir, "k.pem"), "-out", join(dir, "c.pem")], { stdio: "ignore" });
   return { key: readFileSync(join(dir, "k.pem"), "utf8"), cert: readFileSync(join(dir, "c.pem"), "utf8") };
 }
@@ -101,6 +101,24 @@ test("restarted while renewals fail: the certificate it holds is served at once,
   assert.equal(await get(x.port), "ok", "tablets open the app");
   assert.deepEqual(x.warned, [], "25 days left: there is still time, nobody is told");
   await x.h.stop();
+});
+
+// before, only "can it be loaded" was checked: a PC another business took over served the first one's certificate for months
+test("the certificate it holds is another business's: never served, a new one is got for its own name and kept", async () => {
+  const x = failing(selfSigned(80, "adam"));
+  await until(() => x.warned.length > 0);
+  assert.deepEqual([x.h.ready(), x.warned], [false, [null]], "no new one yet: nothing is served, and the developer is told");
+  await x.h.stop();
+  const asked: string[] = [];
+  const y = failing(selfSigned(80, "adam"), { obtain: async (n) => { asked.push(n); return selfSigned(90); } });
+  await until(() => y.h.ready());
+  assert.deepEqual(asked, ["riva.local.fasolya.com"], "once, for its own name");
+  assert.equal(await get(y.port), "ok");
+  await y.h.stop();
+  const z = failing(null, {}, y.dir);
+  await until(() => z.h.ready());
+  assert.equal(z.tries(), 0, "after a restart its own certificate is served, nothing asked");
+  await z.h.stop();
 });
 
 test("a failed renewal, then one that works: the new certificate is served without a restart", async () => {

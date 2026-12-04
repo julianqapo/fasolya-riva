@@ -47,6 +47,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   onCloudChange?: (c: { id_business: number; table: string | null; op: "INSERT" | "UPDATE" | "DELETE" }) => void;
   /** the copy just stopped because this PC's program is older than the cloud: the new version is looked for now, not at the next hour */
   onOlder?: () => void;
+  /** this PC serves another business than when the program started (started again, then approved for it): the program starts
+   *  once more (main.ts), and nothing else is done here before that */
+  onOtherBusiness?: () => void;
   /** the first copy (download.ts); a test passes its own so the steps around it can be tried without a database */
   download?: typeof downloadBusiness;
   /** the old Log rows after it (download.ts); a test passes its own, for the same reason */
@@ -57,6 +60,7 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   let logs: LogPush | null = null, printing: Printing | null = null, photoWork: PhotoWorker | null = null, hourly: Hourly | null = null;
   const took = new Map<number, Set<string>>();   // the tickets already printed, shared by both print workers (print.ts)
   let timer: NodeJS.Timeout | null = null, round = 0;
+  let served = p.identity()?.id_business ?? null;   // the business this program set itself up for
 
   function startWork() {
     const id = p.identity();
@@ -216,6 +220,11 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
       offline = true;
       problem = e instanceof PairingError ? e.code : "CLOUD_UNREACHABLE";
     }
+    // another business: what was set up for the first one (its address and certificate, its time zone) would stay. Example: Adam
+    // took over Riva's PC; it went on answering as riva.local.fasolya.com and none of his tablets could open it
+    const now = p.identity()?.id_business ?? null;
+    if (served !== null && now !== null && now !== served) { opts.onOtherBusiness?.(); return null; }
+    served ??= now;
     const stage = p.stage();
     // the owner asked to switch here again: the old copy must go first, and the setup page says so
     if (p.state().moved && stage === "approved") {

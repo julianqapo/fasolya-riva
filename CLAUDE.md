@@ -861,7 +861,8 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
    change other businesses' records.
 3. **Renewal:** automatic, about every 60 days (certificates last 90). Internet is needed only
    at renewal, so an outage shorter than about a month changes nothing. The PC always serves the certificate it holds
-   first and renews beside it (owner, 2026-12-02); a renewal still failing with fewer than 20 days left writes
+   first and renews beside it (owner, 2026-12-02), unless it is another business's (a PC given to a new one: its program starts once
+   more by itself and gets its own; owner, 2026-12-03); a renewal still failing with fewer than 20 days left writes
    CERTIFICATE_NOT_RENEWED to the developer's `system_error_log` once a day. Why: a PC restarted by an update while
    renewals failed served nothing in the morning, with 25 good days left.
 4. **Public record:** on start, and whenever its IP changes, the local server asks the cloud to

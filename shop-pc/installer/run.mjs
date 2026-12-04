@@ -2,7 +2,7 @@
 // It stays the same across updates (the installer puts it beside Node, outside every version folder) and runs the shop PC
 // program of the version named in versions/current (CLAUDE.md section 2, Releases and updates):
 //   - the program asks for the next version by writing versions/next and stopping with code 75 (updates.ts); the launcher
-//     then starts that one, keeping the one before in versions/previous;
+//     then starts that one, keeping the one before in versions/previous; code 75 with no versions/next starts the same one at once;
 //   - the program says itself that it works: fully started and 2 minutes on, it writes its version in versions/works
 //     (updates.ts: markWorks). A new version that stops before that (a migration that failed, a crash at start), however slow
 //     its start, also after the computer restarted, is set aside in bad.json and the launcher goes back to the one before, so
