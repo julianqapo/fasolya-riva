@@ -94,8 +94,10 @@ export function createCloud(opts: { url: string; key: string; token: () => strin
     }
   }
 
-  /** The answer's text; the line dropping halfway through it is the cloud out of reach too, not an unknown failure. */
-  const textOf = (r: Response) => r.text().catch((e) => { throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message); });
+  /** The answer, whole; the line dropping halfway through it is the cloud out of reach too, not an unknown failure. Why photos too:
+   *  the Wi-Fi dropped while a new PC fetched 300 photos, and the developer's log got a fault that does not exist. */
+  const whole = <T>(body: Promise<T>) => body.catch((e) => { throw new CloudError("CLOUD_UNREACHABLE", 502, (e as Error).message); });
+  const textOf = (r: Response) => whole(r.text());
 
   return {
     businessId: opts.business,
@@ -131,21 +133,21 @@ export function createCloud(opts: { url: string; key: string; token: () => strin
     async putPhoto(path, bytes) {
       const r = await send(`/storage/v1/object/products/${path}`, { method: "POST",
         headers: { "content-type": "image/webp", "x-upsert": "true", "cache-control": "max-age=3600" }, body: new Uint8Array(bytes) }, BULK_MS);
-      if (!r.ok) throw failure(r.status, await r.text());
+      if (!r.ok) throw failure(r.status, await textOf(r));
     },
 
     async getPhoto(path) {
       const r = await send(`/storage/v1/object/authenticated/products/${path}`, { method: "GET" }, BULK_MS);
       // the bucket answers a missing file with 400 or 404 (its "not found" error)
-      if (r.status === 404 || r.status === 400) { await r.body?.cancel(); return null; }
-      if (!r.ok) throw failure(r.status, await r.text());
-      return Buffer.from(await r.arrayBuffer());
+      if (r.status === 404 || r.status === 400) { await r.body?.cancel().catch(() => undefined); return null; }
+      if (!r.ok) throw failure(r.status, await textOf(r));
+      return Buffer.from(await whole(r.arrayBuffer()));
     },
 
     async removePhotos(paths) {
       const r = await send("/storage/v1/object/products", { method: "DELETE",
         headers: { "content-type": "application/json" }, body: JSON.stringify({ prefixes: paths }) });
-      if (!r.ok) throw failure(r.status, await r.text());
+      if (!r.ok) throw failure(r.status, await textOf(r));
     },
 
     watch(table, onChange, onConnected) {

@@ -97,6 +97,29 @@ test("the line dropping halfway through an answer is CLOUD_UNREACHABLE, not an u
   assert.equal(await code(cloud.rpc("download_rows", {}, {})), "CLOUD_UNREACHABLE");
 });
 
+test("the line dropping halfway through a photo is CLOUD_UNREACHABLE too, so the developer hears of no fault", async () => {
+  // a real server that promises 1,000 bytes, sends a few and cuts the line
+  const cut = createServer((req, res) => { req.resume(); req.on("end", () => {
+    res.writeHead(status, { "content-length": "1000" }); res.write("RIFF", () => setTimeout(() => res.destroy(), 20)); }); });
+  let status = 200;
+  await new Promise<void>((r) => cut.listen(0, "127.0.0.1", r));
+  const cloud = createCloud({ url: `http://127.0.0.1:${(cut.address() as { port: number }).port}`, key: "k", token: () => TOKEN, business: () => 7 });
+  try {
+    assert.equal(await code(cloud.getPhoto("7/products/1/a.webp")), "CLOUD_UNREACHABLE", "the photo itself");
+    status = 500;
+    assert.equal(await code(cloud.getPhoto("7/products/1/a.webp")), "CLOUD_UNREACHABLE", "the reason it was refused");
+    assert.equal(await code(cloud.putPhoto("7/products/1/a.webp", Buffer.from("x"))), "CLOUD_UNREACHABLE");
+    assert.equal(await code(cloud.removePhotos(["7/products/1/a.webp"])), "CLOUD_UNREACHABLE");
+    status = 404;
+    assert.equal(await cloud.getPhoto("7/products/1/a.webp"), null, "the cloud said it has none: that still counts");
+  } finally { cut.close(); }
+});
+
+test("GUARD: no cloud call reads an answer without whole()", () => {
+  const code = readFileSync(new URL("./cloud.ts", import.meta.url), "utf8");
+  assert.deepEqual(code.match(/(?<!whole\()\br\.(text|json|arrayBuffer|blob|bytes)\(\)/g), null);
+});
+
 test("GUARD: every cloud call that carries many rows has the long wait, and no other call does", () => {
   const BULK = ["apply_sync_batch", "download_rows", "push_system_errors", "get_sync_checksum"];
   const seenCalls = new Set<string>();
